@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildBodyMetricRecord,
+  buildDuplicatedTemplateRecords,
   buildGymProfileRecords,
   buildImportRecords,
   buildImportedTemplateRecords,
@@ -360,6 +361,50 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises[0].exerciseId).toBe('Zzz_Deleted_Exercise_9000')
   })
 })
+
+describe('buildDuplicatedTemplateRecords', () => {
+  it('mints a standalone copy with fresh ids, compact order, and reset provenance', () => {
+    const source = tpl({
+      id: 'wt_source',
+      name: '  Upper Day  ',
+      source: 'from_workout',
+      sourceWorkoutId: 'w_source',
+      programId: 'prog_source',
+      programOrderIndex: 2,
+      createdAt: 100,
+      updatedAt: 200,
+    })
+    const sourceExercises = [
+      te({ id: 'te_late', templateId: 'wt_source', orderIndex: 4, exerciseId: EXERCISES[1].id }),
+      te({ id: 'te_early', templateId: 'wt_source', orderIndex: 1, targetWeightKg: 70 }),
+    ]
+
+    const { template, templateExercises } = buildDuplicatedTemplateRecords(source, sourceExercises, {
+      now: 9000,
+      makeId: idGen(),
+    })
+
+    expect(template).toMatchObject({
+      id: 'wt_1',
+      name: 'Upper Day Copy',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: null,
+      programOrderIndex: null,
+      createdAt: 9000,
+      updatedAt: 9000,
+    })
+    expect(templateExercises.map((item) => item.id)).toEqual(['te_2', 'te_3'])
+    expect(templateExercises.map((item) => item.templateId)).toEqual(['wt_1', 'wt_1'])
+    expect(templateExercises.map((item) => item.orderIndex)).toEqual([0, 1])
+    expect(templateExercises.map((item) => item.exerciseId)).toEqual([
+      EXERCISES[0].id,
+      EXERCISES[1].id,
+    ])
+    expect(templateExercises[0].targetWeightKg).toBe(70)
+  })
+})
+
 describe('Workout template JSON export/import', () => {
   function templateExportFixture() {
     return {

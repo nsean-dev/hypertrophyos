@@ -7,6 +7,7 @@ import {
   generateAndCreateWorkout,
   createWorkoutFromTemplate,
   deleteTemplate,
+  duplicateTemplate,
   renameTemplate,
   exportWorkoutTemplateJson,
   importWorkoutTemplateJson,
@@ -19,6 +20,7 @@ export default function WorkoutHome() {
   const templateFileRef = useRef<HTMLInputElement>(null)
   const [generating, setGenerating] = useState(false)
   const [busyTemplate, setBusyTemplate] = useState<string | null>(null)
+  const [duplicatingTemplate, setDuplicatingTemplate] = useState<string | null>(null)
   const [exportingTemplate, setExportingTemplate] = useState<string | null>(null)
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
@@ -79,6 +81,19 @@ export default function WorkoutHome() {
     void surface(deleteTemplate(id), 'Could not delete template')
   }
 
+  async function duplicateTpl(id: string) {
+    if (duplicatingTemplate) return
+    setDuplicatingTemplate(id)
+    setTemplateMessage(null)
+    try {
+      await duplicateTemplate(id)
+      setTemplateMessage('Saved workout duplicated.')
+    } catch (err) {
+      reportError(err, 'Could not duplicate template')
+    } finally {
+      setDuplicatingTemplate(null)
+    }
+  }
 
   async function exportTpl(id: string, name: string) {
     if (exportingTemplate) return
@@ -209,6 +224,13 @@ export default function WorkoutHome() {
                     className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
                   >
                     {exportingTemplate === template.id ? 'Exporting...' : 'Export'}
+                  </button>
+                  <button
+                    onClick={() => duplicateTpl(template.id)}
+                    disabled={duplicatingTemplate === template.id}
+                    className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
+                  >
+                    {duplicatingTemplate === template.id ? 'Duplicating...' : 'Duplicate'}
                   </button>
                   <button
                     onClick={() => renameTpl(template.id, template.name)}

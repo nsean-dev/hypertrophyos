@@ -426,6 +426,35 @@ export function buildImportedTemplateRecords(
   return { template, templateExercises }
 }
 
+export function buildDuplicatedTemplateRecords(
+  source: WorkoutTemplate,
+  sourceExercises: TemplateExercise[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { template: WorkoutTemplate; templateExercises: TemplateExercise[] } {
+  const templateId = makeId('wt')
+  const template: WorkoutTemplate = {
+    ...source,
+    id: templateId,
+    name: `${source.name.trim() || 'Template'} Copy`,
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: null,
+    programOrderIndex: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const ordered = [...sourceExercises].sort(
+    (a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id),
+  )
+  const templateExercises = ordered.map((te, i) => ({
+    ...te,
+    id: makeId('te'),
+    templateId,
+    orderIndex: i,
+  }))
+  return { template, templateExercises }
+}
+
 export interface TemplateSummary {
   template: WorkoutTemplate
   exerciseCount: number
@@ -489,6 +518,18 @@ export async function deleteTemplate(templateId: string): Promise<void> {
     await db.templateExercises.where({ templateId }).delete()
     await db.workoutTemplates.delete(templateId)
   })
+}
+
+export async function duplicateTemplate(templateId: string): Promise<string> {
+  const source = await db.workoutTemplates.get(templateId)
+  if (!source) throw new Error('Template not found.')
+  const sourceExercises = await getTemplateExercises(templateId)
+  const { template, templateExercises } = buildDuplicatedTemplateRecords(source, sourceExercises)
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    await db.workoutTemplates.put(template)
+    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+  })
+  return template.id
 }
 
 export async function exportWorkoutTemplateJson(templateId: string): Promise<string> {

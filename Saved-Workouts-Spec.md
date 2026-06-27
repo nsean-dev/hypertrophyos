@@ -104,6 +104,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `renameTemplate(id, name)` — `name.trim() || 'Template'`, stamps `updatedAt` (matches
   `renameWorkout`). UI treats a cancelled prompt (`null`) as a no-op, distinct from empty string.
 - `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.
+- `duplicateTemplate(id)` — copies a saved workout into a fresh standalone template named
+  `<original> Copy`, mints fresh `wt`/`te` ids, re-indexes slots contiguously, and resets
+  source/program provenance so the copy cannot mutate the original or a future Program.
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
   and deterministically sorted `data.templateExercises`.
@@ -140,7 +143,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   double-tap can't start two workouts.
   Template import/export also lives here: the section stays visible with zero saved workouts so a
   fresh install can import one, per-row export downloads `hypertrophyos-template-<name>-<day>.json`,
-  and import accepts the portable template JSON file as an additive new saved workout.
+  duplicate creates an independent local copy, and import accepts the portable template JSON file as
+  an additive new saved workout.
 - **ActiveWorkout**: "Save as template" near Discard/Finish — **guarded/disabled at 0 exercises** and
   during the async save (mirrors WorkoutHome's `generating` flag); inline "Saved" confirmation.
 - **WorkoutDetail** (completed): "Save as Template" next to "Copy Report" — the repeat-a-past-workout
@@ -152,6 +156,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   correct `templateId`, `sourceWorkoutId`, nulls for program fields; **empty `wes` → 0 exercises**.
 - `buildWorkoutRecordsFromTemplate`: `in_progress` + `source: 'template'`, copied prescription, fresh
   links, **zero ExerciseSet rows**; unknown `exerciseId` preserved verbatim.
+- `buildDuplicatedTemplateRecords`: fresh template/slot ids, `<name> Copy`, compacted order, copied
+  prescriptions, and reset source/program links.
 - Template export/import: portable template files normalize with backup-grade sanitation; malformed
   files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
   get fresh local ids, standalone provenance, and contiguous slot order.
