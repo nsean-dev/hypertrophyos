@@ -3,6 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
+import { saveWorkoutAsTemplate } from '../../db/operations'
+import { reportError } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
@@ -14,6 +16,8 @@ export default function WorkoutDetail() {
   const navigate = useNavigate()
   const settings = useSettings()
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
+  const [savingTemplate, setSavingTemplate] = useState(false)
+  const [templateStatus, setTemplateStatus] = useState<string | null>(null)
 
   const data = useLiveQuery(async () => {
     if (!workoutId) return null
@@ -66,6 +70,19 @@ export default function WorkoutDetail() {
     }
   }
 
+  async function saveTemplate() {
+    if (savingTemplate) return // double-tap guard: saving is not idempotent
+    setSavingTemplate(true)
+    try {
+      await saveWorkoutAsTemplate(workout.id)
+      setTemplateStatus('Saved to templates')
+    } catch (err) {
+      reportError(err, 'Could not save template')
+    } finally {
+      setSavingTemplate(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
@@ -82,14 +99,22 @@ export default function WorkoutDetail() {
           <span>{formatWeight(volume, settings.units, 0)} volume</span>
           {calories > 0 && <span>{calories} kcal</span>}
         </div>
-        <div className="mt-3 flex items-center gap-2">
+        <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             onClick={copyReport}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
           >
             Copy Report
           </button>
+          <button
+            onClick={saveTemplate}
+            disabled={savingTemplate || blocks.length === 0}
+            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
+          >
+            {savingTemplate ? 'Saving...' : 'Save as Template'}
+          </button>
           {copyStatus && <span className="text-xs text-muted-deep">{copyStatus}</span>}
+          {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
         </div>
       </div>
 

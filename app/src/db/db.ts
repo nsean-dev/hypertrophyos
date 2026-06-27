@@ -2,7 +2,16 @@
 // static exercise content lives in memory (see content.ts).
 import Dexie, { type Table } from 'dexie'
 import { clamp } from '../lib/num'
-import type { Workout, WorkoutExercise, ExerciseSet, Settings, PlanConfig, BodyMetric } from '../types'
+import type {
+  Workout,
+  WorkoutExercise,
+  ExerciseSet,
+  Settings,
+  PlanConfig,
+  BodyMetric,
+  WorkoutTemplate,
+  TemplateExercise,
+} from '../types'
 
 export class WorkoutDB extends Dexie {
   workouts!: Table<Workout, string>
@@ -11,6 +20,8 @@ export class WorkoutDB extends Dexie {
   settings!: Table<Settings, string>
   planConfig!: Table<PlanConfig, string>
   bodyMetrics!: Table<BodyMetric, string>
+  workoutTemplates!: Table<WorkoutTemplate, string>
+  templateExercises!: Table<TemplateExercise, string>
 
   constructor(name = 'hypertrophyos') {
     super(name)
@@ -24,6 +35,12 @@ export class WorkoutDB extends Dexie {
     this.version(2).stores({ planConfig: 'id' })
     // v3: local body-composition snapshots (Phase 4 parity foundation).
     this.version(3).stores({ bodyMetrics: 'id, loggedAt' })
+    // v4: reusable workout templates (saved workouts) — the Program foundation (Phase 4).
+    // programId is indexed so a future Program can list its days as a keyed query.
+    this.version(4).stores({
+      workoutTemplates: 'id, updatedAt, programId',
+      templateExercises: 'id, templateId, orderIndex',
+    })
   }
 }
 
@@ -90,16 +107,36 @@ export const DEFAULT_PLAN: PlanConfig = {
 let legacyMigration: Promise<void> | null = null
 
 async function hasUserData(target: WorkoutDB): Promise<boolean> {
-  const [workouts, workoutExercises, exerciseSets, settings, planConfig, bodyMetrics] =
-    await Promise.all([
-      target.workouts.count(),
-      target.workoutExercises.count(),
-      target.exerciseSets.count(),
-      target.settings.count(),
-      target.planConfig.count(),
-      target.bodyMetrics.count(),
-    ])
-  return workouts + workoutExercises + exerciseSets + settings + planConfig + bodyMetrics > 0
+  const [
+    workouts,
+    workoutExercises,
+    exerciseSets,
+    settings,
+    planConfig,
+    bodyMetrics,
+    workoutTemplates,
+    templateExercises,
+  ] = await Promise.all([
+    target.workouts.count(),
+    target.workoutExercises.count(),
+    target.exerciseSets.count(),
+    target.settings.count(),
+    target.planConfig.count(),
+    target.bodyMetrics.count(),
+    target.workoutTemplates.count(),
+    target.templateExercises.count(),
+  ])
+  return (
+    workouts +
+      workoutExercises +
+      exerciseSets +
+      settings +
+      planConfig +
+      bodyMetrics +
+      workoutTemplates +
+      templateExercises >
+    0
+  )
 }
 
 async function doMigrateLegacyDatabase(): Promise<void> {
@@ -109,15 +146,25 @@ async function doMigrateLegacyDatabase(): Promise<void> {
   const legacy = new WorkoutDB(LEGACY_DB_NAME)
   try {
     if (!(await hasUserData(legacy))) return
-    const [workouts, workoutExercises, exerciseSets, settings, planConfig, bodyMetrics] =
-      await Promise.all([
-        legacy.workouts.toArray(),
-        legacy.workoutExercises.toArray(),
-        legacy.exerciseSets.toArray(),
-        legacy.settings.toArray(),
-        legacy.planConfig.toArray(),
-        legacy.bodyMetrics.toArray(),
-      ])
+    const [
+      workouts,
+      workoutExercises,
+      exerciseSets,
+      settings,
+      planConfig,
+      bodyMetrics,
+      workoutTemplates,
+      templateExercises,
+    ] = await Promise.all([
+      legacy.workouts.toArray(),
+      legacy.workoutExercises.toArray(),
+      legacy.exerciseSets.toArray(),
+      legacy.settings.toArray(),
+      legacy.planConfig.toArray(),
+      legacy.bodyMetrics.toArray(),
+      legacy.workoutTemplates.toArray(),
+      legacy.templateExercises.toArray(),
+    ])
 
     await db.transaction(
       'rw',
@@ -128,6 +175,8 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.settings,
         db.planConfig,
         db.bodyMetrics,
+        db.workoutTemplates,
+        db.templateExercises,
       ],
       async () => {
         if (workouts.length > 0) await db.workouts.bulkPut(workouts)
@@ -144,6 +193,8 @@ async function doMigrateLegacyDatabase(): Promise<void> {
           )
         }
         if (bodyMetrics.length > 0) await db.bodyMetrics.bulkPut(bodyMetrics)
+        if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
+        if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
       },
     )
   } finally {

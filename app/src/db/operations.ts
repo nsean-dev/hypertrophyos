@@ -39,10 +39,16 @@ import type {
   TrainingSplit,
   Goal,
   Variability,
+  WorkoutTemplate,
+  TemplateExercise,
+  TemplateSource,
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 1
+const BACKUP_VERSION = 2
+// Restore accepts every shipped backup version; export always writes the current one. v1 files
+// predate workout templates, so their template arrays normalize to [] (see normalizeHypertrophyOSBackup).
+const ACCEPTED_BACKUP_VERSIONS = [1, 2] as const
 
 export interface HypertrophyOSBackup {
   app: typeof BACKUP_APP
@@ -55,6 +61,8 @@ export interface HypertrophyOSBackup {
     workoutExercises: WorkoutExercise[]
     exerciseSets: ExerciseSet[]
     bodyMetrics: BodyMetric[]
+    workoutTemplates: WorkoutTemplate[]
+    templateExercises: TemplateExercise[]
   }
 }
 
@@ -63,7 +71,11 @@ export interface BackupRestoreResult {
   workoutExercisesRestored: number
   setsRestored: number
   bodyMetricsRestored: number
+  templatesRestored: number
+  templateExercisesRestored: number
 }
+
+const TEMPLATE_SOURCE_VALUES: TemplateSource[] = ['manual', 'from_workout', 'generated']
 
 /** Normalize the numeric fields of a set patch so NaN/Infinity/negatives never persist. */
 function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
@@ -250,6 +262,168 @@ export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> 
     day,
   })
   return createGeneratedWorkout(gen)
+}
+
+// ---- Workout templates (saved workouts, Phase 4) ---------------------------
+
+interface BuilderOptions {
+  now?: number
+  makeId?: (prefix: string) => string
+}
+
+/** Copy a workout-exercise prescription into a fresh template slot (pure). */
+function templateExerciseFromWorkoutExercise(
+  templateId: string,
+  we: WorkoutExercise,
+  orderIndex: number,
+  id: string,
+): TemplateExercise {
+  return {
+    id,
+    templateId,
+    exerciseId: we.exerciseId,
+    orderIndex,
+    isFocus: we.isFocus,
+    supersetGroup: we.supersetGroup,
+    targetSets: we.targetSets,
+    targetReps: we.targetReps,
+    targetWeightKg: we.targetWeightKg,
+    restSeconds: we.restSeconds,
+  }
+}
+
+/**
+ * Build a template + its slots from a workout's exercises (pure — no DB). Re-indexes orderIndex
+ * contiguously and mints fresh ids. Total on empty input (returns no slots); the DB op rejects an
+ * empty save. now/makeId are injectable for deterministic tests (mirrors buildBodyMetricRecord).
+ */
+export function buildTemplateFromWorkout(
+  input: {
+    name: string
+    source: TemplateSource
+    sourceWorkoutId: string | null
+    wes: WorkoutExercise[]
+  },
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { template: WorkoutTemplate; templateExercises: TemplateExercise[] } {
+  const templateId = makeId('wt')
+  const template: WorkoutTemplate = {
+    id: templateId,
+    name: input.name.trim() || 'Template',
+    notes: null,
+    source: input.source,
+    sourceWorkoutId: input.sourceWorkoutId,
+    programId: null,
+    programOrderIndex: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const ordered = [...input.wes].sort((a, b) => a.orderIndex - b.orderIndex)
+  const templateExercises = ordered.map((we, i) =>
+    templateExerciseFromWorkoutExercise(templateId, we, i, makeId('te')),
+  )
+  return { template, templateExercises }
+}
+
+/**
+ * Build an in-progress workout + its slots from a template (pure — no DB). Creates ZERO ExerciseSet
+ * rows: a template is a plan, not a log, so the logged set stays the single source of truth. An
+ * unknown/deleted exerciseId is preserved verbatim (the id is the source of truth; the UI falls back
+ * to the raw id).
+ */
+export function buildWorkoutRecordsFromTemplate(
+  template: WorkoutTemplate,
+  templateExercises: TemplateExercise[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { workout: Workout; workoutExercises: WorkoutExercise[] } {
+  const workoutId = makeId('w')
+  const workout: Workout = {
+    id: workoutId,
+    name: template.name.trim() || 'Workout',
+    status: 'in_progress',
+    source: 'template',
+    startedAt: now,
+    completedAt: null,
+  }
+  const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
+  const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => ({
+    id: makeId('we'),
+    workoutId,
+    exerciseId: te.exerciseId,
+    orderIndex: i,
+    isFocus: te.isFocus,
+    supersetGroup: te.supersetGroup,
+    targetSets: te.targetSets,
+    targetReps: te.targetReps,
+    targetWeightKg: te.targetWeightKg,
+    restSeconds: te.restSeconds,
+  }))
+  return { workout, workoutExercises }
+}
+
+export interface TemplateSummary {
+  template: WorkoutTemplate
+  exerciseCount: number
+}
+
+/** Templates with their exercise counts, newest first (one templates read + one grouped count). */
+export async function listTemplateSummaries(): Promise<TemplateSummary[]> {
+  const templates = await db.workoutTemplates.orderBy('updatedAt').reverse().toArray()
+  if (templates.length === 0) return []
+  const tes = await db.templateExercises.toArray()
+  const counts = new Map<string, number>()
+  for (const te of tes) counts.set(te.templateId, (counts.get(te.templateId) ?? 0) + 1)
+  return templates.map((template) => ({ template, exerciseCount: counts.get(template.id) ?? 0 }))
+}
+
+export async function getTemplateExercises(templateId: string): Promise<TemplateExercise[]> {
+  return db.templateExercises.where('templateId').equals(templateId).sortBy('orderIndex')
+}
+
+/** Save a workout (active or past) as a reusable template. Throws on a missing or empty workout. */
+export async function saveWorkoutAsTemplate(workoutId: string, name?: string): Promise<string> {
+  const workout = await db.workouts.get(workoutId)
+  if (!workout) throw new Error('Workout not found.')
+  const wes = await db.workoutExercises.where('workoutId').equals(workoutId).sortBy('orderIndex')
+  if (wes.length === 0) throw new Error('Add at least one exercise before saving a template.')
+  const { template, templateExercises } = buildTemplateFromWorkout({
+    name: name ?? workout.name,
+    source: 'from_workout',
+    sourceWorkoutId: workout.id,
+    wes,
+  })
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    await db.workoutTemplates.put(template)
+    await db.templateExercises.bulkPut(templateExercises)
+  })
+  return template.id
+}
+
+/** Instantiate a fresh in-progress workout from a saved template. Returns the new workout id. */
+export async function createWorkoutFromTemplate(templateId: string): Promise<string> {
+  const template = await db.workoutTemplates.get(templateId)
+  if (!template) throw new Error('Template not found.')
+  const tes = await getTemplateExercises(templateId)
+  const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, tes)
+  await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
+    await db.workouts.put(workout)
+    if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+  })
+  return workout.id
+}
+
+export async function renameTemplate(templateId: string, name: string): Promise<void> {
+  await db.workoutTemplates.update(templateId, {
+    name: name.trim() || 'Template',
+    updatedAt: Date.now(),
+  })
+}
+
+export async function deleteTemplate(templateId: string): Promise<void> {
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    await db.templateExercises.where({ templateId }).delete()
+    await db.workoutTemplates.delete(templateId)
+  })
 }
 
 // ---- Exercise slots --------------------------------------------------------
@@ -659,9 +833,43 @@ function normalizeBackupBodyMetric(value: unknown, label: string): BodyMetric {
   )
 }
 
+function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate {
+  const obj = asRecord(value, label)
+  return {
+    id: stringField(obj, 'id', label),
+    name: stringField(obj, 'name', label).trim() || 'Template',
+    notes: nullableStringField(obj, 'notes', label),
+    source: oneOf(obj.source, TEMPLATE_SOURCE_VALUES, `${label}.source`),
+    sourceWorkoutId: nullableStringField(obj, 'sourceWorkoutId', label),
+    programId: nullableStringField(obj, 'programId', label),
+    programOrderIndex: nullableWholeNumber(obj, 'programOrderIndex', label),
+    createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
+    updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
+  }
+}
+
+// Prescription fields are normalized byte-for-byte like normalizeBackupWorkoutExercise so a
+// from_workout template restores consistently with its origin workout.
+function normalizeBackupTemplateExercise(value: unknown, label: string): TemplateExercise {
+  const obj = asRecord(value, label)
+  return {
+    id: stringField(obj, 'id', label),
+    templateId: stringField(obj, 'templateId', label),
+    exerciseId: stringField(obj, 'exerciseId', label),
+    orderIndex: Math.max(0, Math.round(finiteNumberField(obj, 'orderIndex', label))),
+    isFocus: boolField(obj, 'isFocus', label),
+    supersetGroup: nullableWholeNumber(obj, 'supersetGroup', label),
+    targetSets: nullableWholeNumber(obj, 'targetSets', label),
+    targetReps: nullableWholeNumber(obj, 'targetReps', label),
+    targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
+  }
+}
+
 function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const workoutIds = new Set(data.workouts.map((w) => w.id))
   const workoutExerciseIds = new Set(data.workoutExercises.map((we) => we.id))
+  const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
   for (const we of data.workoutExercises) {
     if (!workoutIds.has(we.workoutId)) {
       throw new Error(`Backup exercise ${we.id} points to a missing workout.`)
@@ -672,12 +880,22 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
       throw new Error(`Backup set ${set.id} points to a missing workout exercise.`)
     }
   }
+  for (const te of data.templateExercises) {
+    if (!templateIds.has(te.templateId)) {
+      throw new Error(`Backup template exercise ${te.id} points to a missing template.`)
+    }
+  }
 }
 
 export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBackup {
   const backup = asRecord(value, 'backup')
   if (backup.app !== BACKUP_APP) throw new Error('Backup is not a HypertrophyOS file.')
-  if (backup.version !== BACKUP_VERSION) {
+  // Membership check, not equality: every shipped version must stay restorable. v1 files predate
+  // workout templates and have no template arrays, so they normalize to empty (coalesced below).
+  if (
+    typeof backup.version !== 'number' ||
+    !(ACCEPTED_BACKUP_VERSIONS as readonly number[]).includes(backup.version)
+  ) {
     throw new Error(`Unsupported HypertrophyOS backup version: ${String(backup.version)}.`)
   }
   const data = asRecord(backup.data, 'backup.data')
@@ -692,6 +910,14 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       workoutExercises: tableArray(data, 'workoutExercises', normalizeBackupWorkoutExercise),
       exerciseSets: tableArray(data, 'exerciseSets', normalizeBackupSet),
       bodyMetrics: tableArray(data, 'bodyMetrics', normalizeBackupBodyMetric),
+      // Absent on v1 files — coalesce instead of using the strict tableArray (which throws on a
+      // missing key) so older backups restore with no templates.
+      workoutTemplates: Array.isArray(data.workoutTemplates)
+        ? tableArray(data, 'workoutTemplates', normalizeBackupTemplate)
+        : [],
+      templateExercises: Array.isArray(data.templateExercises)
+        ? tableArray(data, 'templateExercises', normalizeBackupTemplateExercise)
+        : [],
     },
   }
   ensureBackupLinks(normalized.data)
@@ -708,15 +934,25 @@ export function parseHypertrophyOSBackupJson(text: string): HypertrophyOSBackup 
 }
 
 export async function exportHypertrophyOSBackup(): Promise<string> {
-  const [settings, planConfig, workouts, workoutExercises, exerciseSets, bodyMetrics] =
-    await Promise.all([
-      getSettings(),
-      getPlanConfig(),
-      db.workouts.toArray(),
-      db.workoutExercises.toArray(),
-      db.exerciseSets.toArray(),
-      db.bodyMetrics.toArray(),
-    ])
+  const [
+    settings,
+    planConfig,
+    workouts,
+    workoutExercises,
+    exerciseSets,
+    bodyMetrics,
+    workoutTemplates,
+    templateExercises,
+  ] = await Promise.all([
+    getSettings(),
+    getPlanConfig(),
+    db.workouts.toArray(),
+    db.workoutExercises.toArray(),
+    db.exerciseSets.toArray(),
+    db.bodyMetrics.toArray(),
+    db.workoutTemplates.toArray(),
+    db.templateExercises.toArray(),
+  ])
 
   const backup: HypertrophyOSBackup = {
     app: BACKUP_APP,
@@ -744,6 +980,15 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.id.localeCompare(b.id),
       ),
       bodyMetrics: bodyMetrics.sort((a, b) => a.loggedAt - b.loggedAt || a.id.localeCompare(b.id)),
+      workoutTemplates: workoutTemplates.sort(
+        (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
+      ),
+      templateExercises: templateExercises.sort(
+        (a, b) =>
+          a.templateId.localeCompare(b.templateId) ||
+          a.orderIndex - b.orderIndex ||
+          a.id.localeCompare(b.id),
+      ),
     },
   }
   return `${JSON.stringify(backup, null, 2)}\n`
@@ -751,8 +996,16 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
 
 export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRestoreResult> {
   const backup = parseHypertrophyOSBackupJson(text)
-  const { settings, planConfig, workouts, workoutExercises, exerciseSets, bodyMetrics } =
-    backup.data
+  const {
+    settings,
+    planConfig,
+    workouts,
+    workoutExercises,
+    exerciseSets,
+    bodyMetrics,
+    workoutTemplates,
+    templateExercises,
+  } = backup.data
 
   await db.transaction(
     'rw',
@@ -763,12 +1016,16 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.workoutExercises,
       db.exerciseSets,
       db.bodyMetrics,
+      db.workoutTemplates,
+      db.templateExercises,
     ],
     async () => {
       await db.exerciseSets.clear()
       await db.workoutExercises.clear()
       await db.workouts.clear()
       await db.bodyMetrics.clear()
+      await db.templateExercises.clear()
+      await db.workoutTemplates.clear()
       await db.settings.clear()
       await db.planConfig.clear()
       await db.settings.put(settings)
@@ -777,6 +1034,8 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
       if (exerciseSets.length > 0) await db.exerciseSets.bulkPut(exerciseSets)
       if (bodyMetrics.length > 0) await db.bodyMetrics.bulkPut(bodyMetrics)
+      if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
+      if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
     },
   )
   await syncBodyweightSettingFromLatestMetric()
@@ -786,6 +1045,8 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     workoutExercisesRestored: workoutExercises.length,
     setsRestored: exerciseSets.length,
     bodyMetricsRestored: bodyMetrics.length,
+    templatesRestored: workoutTemplates.length,
+    templateExercisesRestored: templateExercises.length,
   }
 }
 

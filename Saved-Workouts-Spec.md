@@ -1,0 +1,148 @@
+# Saved Workouts / Templates — Spec
+
+*P4 feature spec. Vetted by a four-lens adversarial design review (migration/back-compat, core
+invariants, forward-compat to structured Programs, tests/UX) before implementation. This is the
+atomic "program-first" unit a future structured `Program` composes from, and it resolves the open
+blocker "define the Program/template data model before coding structured programs."*
+
+---
+
+## Goal
+
+Let a user **save a workout as a reusable template** (from the active session or any past workout)
+and **start a fresh workout from a saved template**. A template is a *plan*, never a *log*: it holds
+exercise prescriptions, never `ExerciseSet` rows. This keeps the core invariant intact — the logged
+set remains the single source of truth; recovery/strength/targets/PRs stay derived and rebuildable.
+
+## Data model (`types.ts`)
+
+```ts
+export type TemplateSource = 'manual' | 'from_workout' | 'generated'
+
+/** A reusable workout template — a plan, not a log. Atomic unit of a future structured Program. */
+export interface WorkoutTemplate {
+  id: string
+  name: string
+  notes: string | null
+  source: TemplateSource
+  sourceWorkoutId: string | null   // provenance back-link (null for manual/generated origin)
+  programId: string | null         // forward-compat: owning Program (null = standalone saved workout)
+  programOrderIndex: number | null // forward-compat: position within its Program
+  createdAt: number
+  updatedAt: number
+}
+
+/** An exercise slot within a template, in order. Mirrors WorkoutExercise's prescription fields. */
+export interface TemplateExercise {
+  id: string
+  templateId: string
+  exerciseId: string
+  orderIndex: number
+  isFocus: boolean
+  supersetGroup: number | null
+  targetSets: number | null
+  targetReps: number | null
+  targetWeightKg: number | null   // kg internally, like WorkoutExercise
+  restSeconds: number | null
+}
+```
+
+`TemplateExercise` mirrors `WorkoutExercise`'s prescription shape exactly, so save-from-workout and
+instantiate-into-workout are pure field copies. `programId`/`programOrderIndex`/`sourceWorkoutId` are
+nullable now (always `null` for standalone saved workouts) so a future `Program = ordered templates +
+schedule + progression rules` is a purely additive Program table — zero template re-migration and no
+v2→v3 backup special-casing. Id prefixes: `wt` (template), `te` (template exercise); `prog`/`pd`
+reserved for the future Program/ProgramDay.
+
+## Dexie schema (`db.ts`) — v4
+
+```ts
+workoutTemplates!: Table<WorkoutTemplate, string>
+templateExercises!: Table<TemplateExercise, string>
+// incremental store, mirroring the v2/v3 pattern:
+this.version(4).stores({
+  workoutTemplates: 'id, updatedAt, programId',
+  templateExercises: 'id, templateId, orderIndex',
+})
+```
+
+`hasUserData()` counts both new tables (so a fresh v4 install holding only templates isn't
+misclassified as empty and clobbered by a legacy import). `doMigrateLegacyDatabase()` adds both to the
+`toArray` batch, the transaction table list, and guarded `bulkPut`s (legacy DBs predate templates, so
+the copy is always empty — but kept symmetric to avoid a future legacy-copy bug).
+
+## Operations (`operations.ts`)
+
+**Pure builders** (Dexie-free, deterministically testable — `now`/`makeId` injectable, mirroring
+`buildBodyMetricRecord`):
+
+- `buildTemplateFromWorkout({ name, source, sourceWorkoutId, wes }, { now?, makeId? })
+  → { template, templateExercises }` — sorts `wes` by `orderIndex`, re-indexes contiguously, mints
+  fresh `wt`/`te` ids, copies prescription fields, links to `template.id`. Total on empty input
+  (returns `templateExercises: []`); the *DB op* is what rejects an empty save.
+- `buildWorkoutRecordsFromTemplate(template, templateExercises, { now?, makeId? })
+  → { workout, workoutExercises }` — workout is `status: 'in_progress'`, `source: 'template'`,
+  `startedAt: now`, `completedAt: null`; workoutExercises copy prescription, contiguous order, fresh
+  `we` ids. **Creates zero `ExerciseSet` rows.** An unknown/deleted `exerciseId` is preserved verbatim
+  (the id is the source of truth; the UI falls back to the raw id like `WorkoutDetail`).
+
+**DB ops:**
+
+- `listTemplateSummaries() → { template, exerciseCount }[]` (one templates read + one grouped count).
+- `getTemplateExercises(templateId)` — `where('templateId').sortBy('orderIndex')`.
+- `saveWorkoutAsTemplate(workoutId, name?) → templateId` — reads workout + ordered wes; **throws on a
+  missing workout or 0 exercises**; default name = `workout.name`; `source: 'from_workout'`;
+  `sourceWorkoutId = workout.id`; one tx put + bulkPut.
+- `createWorkoutFromTemplate(templateId) → workoutId` — reads template + exercises; one tx put workout
+  + bulkPut wes (no `exerciseSets` table — matches `createGeneratedWorkout`).
+- `renameTemplate(id, name)` — `name.trim() || 'Template'`, stamps `updatedAt` (matches
+  `renameWorkout`). UI treats a cancelled prompt (`null`) as a no-op, distinct from empty string.
+- `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.
+
+## Backup / restore (`operations.ts`) — version 2, backward compatible
+
+- `BACKUP_VERSION = 2`; `ACCEPTED_BACKUP_VERSIONS = [1, 2]`. The version guard becomes **set
+  membership**, not equality — bumping the constant alone would make every existing v1 file
+  unrestorable and break the 4 existing `backupFixture()` tests. Export/normalize emit version 2.
+- `data` gains `workoutTemplates: WorkoutTemplate[]` and `templateExercises: TemplateExercise[]`.
+- v1 files lack those keys, so read them as
+  `Array.isArray(data.workoutTemplates) ? tableArray(...) : []` — **not** the strict `tableArray`
+  (which throws on an absent key). v1 → empty template arrays.
+- `normalizeBackupTemplate` / `normalizeBackupTemplateExercise` validate types; the exercise
+  normalizer reuses the **exact** `WorkoutExercise` helpers (`nullableWholeNumber`,
+  `sanitizeNonNegative(nullableFiniteField(...))` for kg, `Math.max(0, Math.round(...))` for order,
+  `boolField`) so a `from_workout` template normalizes byte-for-byte like its origin workout.
+- `ensureBackupLinks` adds an orphan check: every `templateExercise.templateId` must resolve to a
+  template id, else throw `Backup template exercise <id> points to a missing template.` (no-op for v1).
+- Export sorts both new tables deterministically: templates by `updatedAt` then `id`;
+  templateExercises by `templateId` then `orderIndex` then `id` (mirrors `workoutExercises`).
+- Restore adds both tables to the transaction list **and** the clear/bulkPut body (omitting the
+  tx-list entry is a guaranteed Dexie "table not part of transaction" throw). `BackupRestoreResult`
+  gains `templatesRestored` / `templateExercisesRestored`.
+
+## UI
+
+- **WorkoutHome**: a "Saved workouts" section backed by `useLiveQuery(() => listTemplateSummaries())`
+  (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
+  `/workout/:id`. Per-row rename (prompt, null = no-op) and delete (confirm). In-flight guard so a
+  double-tap can't start two workouts.
+- **ActiveWorkout**: "Save as template" near Discard/Finish — **guarded/disabled at 0 exercises** and
+  during the async save (mirrors WorkoutHome's `generating` flag); inline "Saved" confirmation.
+- **WorkoutDetail** (completed): "Save as Template" next to "Copy Report" — the repeat-a-past-workout
+  flow; same in-flight guard + inline status.
+
+## Tests (`operations.test.ts`, pure)
+
+- `buildTemplateFromWorkout`: copies prescription fields, contiguous order, fresh `wt`/`te` ids,
+  correct `templateId`, `sourceWorkoutId`, nulls for program fields; **empty `wes` → 0 exercises**.
+- `buildWorkoutRecordsFromTemplate`: `in_progress` + `source: 'template'`, copied prescription, fresh
+  links, **zero ExerciseSet rows**; unknown `exerciseId` preserved verbatim.
+- Backup: v2 export→normalize preserves templates; **v1 fixture (no template arrays) → empty arrays**;
+  a **version:3 fixture throws** `/unsupported.*version/i`; orphan `templateExercise` throws
+  `/missing template/i`; deterministic export ordering for multiple templates/exercises.
+
+## Non-goals (deferred to later slices)
+Full structured `Program` (ordered template days + weekly schedule + transparent progression rules);
+RIR/feedback capture on sets; in-place template editing (add/remove/reorder exercises) beyond
+rename/delete; compound `[templateId+orderIndex]` index and template-level rest defaults (additive
+later, no migration).

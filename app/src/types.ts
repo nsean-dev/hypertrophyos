@@ -77,6 +77,42 @@ export interface ExerciseSet {
   loggedAt: number
 }
 
+export type TemplateSource = 'manual' | 'from_workout' | 'generated'
+
+/**
+ * A reusable workout template — a *plan*, never a *log*. Holds exercise prescriptions only (no
+ * ExerciseSet rows), so the logged set stays the single source of truth. The atomic unit a future
+ * structured Program (ordered templates + schedule + progression) will compose from.
+ */
+export interface WorkoutTemplate {
+  id: string
+  name: string
+  notes: string | null
+  source: TemplateSource
+  /** Provenance back-link to the workout it was saved from (null for manual/generated origin). */
+  sourceWorkoutId: string | null
+  /** Forward-compat: owning Program (null = standalone saved workout). */
+  programId: string | null
+  /** Forward-compat: position within its Program. */
+  programOrderIndex: number | null
+  createdAt: number
+  updatedAt: number
+}
+
+/** An exercise slot within a template, in order. Mirrors WorkoutExercise's prescription fields. */
+export interface TemplateExercise {
+  id: string
+  templateId: string
+  exerciseId: string
+  orderIndex: number
+  isFocus: boolean
+  supersetGroup: number | null
+  targetSets: number | null
+  targetReps: number | null
+  targetWeightKg: number | null
+  restSeconds: number | null
+}
+
 export type Units = 'kg' | 'lb'
 
 /** Singleton app settings. */

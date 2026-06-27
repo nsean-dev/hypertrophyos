@@ -2,17 +2,26 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router-dom'
 import { db } from '../../db/db'
-import { createWorkout, generateAndCreateWorkout } from '../../db/operations'
-import { reportError } from '../../ui/errors'
+import {
+  createWorkout,
+  generateAndCreateWorkout,
+  createWorkoutFromTemplate,
+  deleteTemplate,
+  renameTemplate,
+  listTemplateSummaries,
+} from '../../db/operations'
+import { reportError, surface } from '../../ui/errors'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
   const [generating, setGenerating] = useState(false)
+  const [busyTemplate, setBusyTemplate] = useState<string | null>(null)
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
   const recent = useLiveQuery(
     () => db.workouts.where('status').equals('completed').reverse().limit(3).sortBy('completedAt'),
     [],
   )
+  const templates = useLiveQuery(() => listTemplateSummaries(), [])
 
   async function start() {
     let id: string
@@ -39,8 +48,34 @@ export default function WorkoutHome() {
     navigate(`/workout/${id}`)
   }
 
+  async function startFromTemplate(id: string) {
+    if (busyTemplate) return
+    setBusyTemplate(id)
+    let workoutId: string
+    try {
+      workoutId = await createWorkoutFromTemplate(id)
+    } catch (err) {
+      reportError(err, 'Could not start from template')
+      setBusyTemplate(null)
+      return
+    }
+    navigate(`/workout/${workoutId}`)
+  }
+
+  function renameTpl(id: string, current: string) {
+    const next = window.prompt('Rename template', current)
+    if (next == null) return // cancelled (distinct from an empty string)
+    void surface(renameTemplate(id, next), 'Could not rename template')
+  }
+
+  function removeTpl(id: string, name: string) {
+    if (!window.confirm(`Delete template "${name}"?`)) return
+    void surface(deleteTemplate(id), 'Could not delete template')
+  }
+
   const activeWorkout = active?.[0]
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+  const templateList = templates ?? []
 
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
@@ -82,6 +117,42 @@ export default function WorkoutHome() {
               My Plan
             </NavLink>
           </div>
+        </div>
+      )}
+
+      {templateList.length > 0 && (
+        <div>
+          <p className="eyebrow mb-2">Saved workouts</p>
+          <ul className="flex flex-col gap-2">
+            {templateList.map(({ template, exerciseCount }) => (
+              <li key={template.id} className="ol-card flex items-center gap-2 p-3">
+                <button
+                  onClick={() => startFromTemplate(template.id)}
+                  disabled={busyTemplate != null}
+                  className="min-w-0 flex-1 text-left disabled:opacity-60"
+                >
+                  <p className="truncate text-sm font-medium text-ink">{template.name}</p>
+                  <p className="text-xs text-muted-deep">
+                    {busyTemplate === template.id
+                      ? 'Starting...'
+                      : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
+                  </p>
+                </button>
+                <button
+                  onClick={() => renameTpl(template.id, template.name)}
+                  className="shrink-0 text-xs font-medium text-muted-deep hover:text-ink"
+                >
+                  Rename
+                </button>
+                <button
+                  onClick={() => removeTpl(template.id, template.name)}
+                  className="shrink-0 text-xs font-medium text-muted-deep hover:text-rose-400"
+                >
+                  Delete
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

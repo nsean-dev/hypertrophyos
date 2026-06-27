@@ -2,7 +2,12 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from '../../db/db'
-import { completeWorkout, deleteWorkout, renameWorkout } from '../../db/operations'
+import {
+  completeWorkout,
+  deleteWorkout,
+  renameWorkout,
+  saveWorkoutAsTemplate,
+} from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
@@ -16,6 +21,8 @@ export default function ActiveWorkout() {
   const settings = useSettings()
   const [restToken, setRestToken] = useState(0)
   const [restSeconds, setRestSeconds] = useState<number | null>(null)
+  const [savingTemplate, setSavingTemplate] = useState(false)
+  const [templateStatus, setTemplateStatus] = useState<string | null>(null)
 
   const workout = useLiveQuery(() => (workoutId ? db.workouts.get(workoutId) : undefined), [workoutId])
   const exercises = useLiveQuery(
@@ -53,6 +60,19 @@ export default function ActiveWorkout() {
     navigate('/')
   }
 
+  async function saveTemplate() {
+    if (savingTemplate) return // double-tap guard: saving is not idempotent
+    setSavingTemplate(true)
+    try {
+      await saveWorkoutAsTemplate(workout!.id)
+      setTemplateStatus('Saved to your templates')
+    } catch (err) {
+      reportError(err, 'Could not save template')
+    } finally {
+      setSavingTemplate(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       <input
@@ -85,6 +105,17 @@ export default function ActiveWorkout() {
       >
         + Add Exercise
       </button>
+
+      <div className="flex items-center gap-2">
+        <button
+          onClick={saveTemplate}
+          disabled={savingTemplate || (exercises?.length ?? 0) === 0}
+          className="rounded-card border border-ink/10 px-3 py-2 text-xs font-medium text-muted disabled:opacity-40"
+        >
+          {savingTemplate ? 'Saving...' : 'Save as template'}
+        </button>
+        {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
+      </div>
 
       <div className="mt-2 flex gap-2">
         <button onClick={discard} className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted">

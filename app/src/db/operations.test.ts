@@ -2,12 +2,68 @@ import { describe, it, expect } from 'vitest'
 import {
   buildBodyMetricRecord,
   buildImportRecords,
+  buildTemplateFromWorkout,
+  buildWorkoutRecordsFromTemplate,
   normalizeBodyMetricPatch,
   normalizeHypertrophyOSBackup,
   parseHypertrophyOSBackupJson,
 } from './operations'
 import { EXERCISES } from './content'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
+import type { WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
+
+/** Deterministic id factory for asserting fresh-id behavior in pure builders. */
+function idGen(): (prefix: string) => string {
+  let n = 0
+  return (prefix) => `${prefix}_${++n}`
+}
+
+function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
+  return {
+    id: 'we_x',
+    workoutId: 'w_x',
+    exerciseId: EXERCISES[0].id,
+    orderIndex: 0,
+    isFocus: false,
+    supersetGroup: null,
+    targetSets: 3,
+    targetReps: 10,
+    targetWeightKg: 60,
+    restSeconds: 90,
+    ...p,
+  }
+}
+
+function tpl(p: Partial<WorkoutTemplate> = {}): WorkoutTemplate {
+  return {
+    id: 'wt_x',
+    name: 'My Template',
+    notes: null,
+    source: 'from_workout',
+    sourceWorkoutId: 'w0',
+    programId: null,
+    programOrderIndex: null,
+    createdAt: 1,
+    updatedAt: 1,
+    ...p,
+  }
+}
+
+function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
+  return {
+    id: 'te_x',
+    templateId: 'wt_x',
+    exerciseId: EXERCISES[0].id,
+    orderIndex: 0,
+    isFocus: false,
+    supersetGroup: null,
+    targetSets: 3,
+    targetReps: 10,
+    targetWeightKg: 60,
+    restSeconds: 90,
+    ...p,
+  }
+}
 
 // EXERCISES[0].name is guaranteed to match exactly via findExerciseByName.
 const KNOWN = EXERCISES[0].name
@@ -108,6 +164,102 @@ describe('body metric records', () => {
       thighCm: null,
       note: null,
     })
+  })
+})
+
+describe('buildTemplateFromWorkout', () => {
+  it('copies prescription fields, reindexes order, mints fresh ids, links to template', () => {
+    const wes = [
+      we({
+        id: 'a',
+        orderIndex: 2,
+        isFocus: true,
+        supersetGroup: 1,
+        targetSets: 4,
+        targetReps: 8,
+        targetWeightKg: 80,
+        restSeconds: 120,
+      }),
+      we({ id: 'b', orderIndex: 5, exerciseId: EXERCISES[1].id }),
+    ]
+    const { template, templateExercises } = buildTemplateFromWorkout(
+      { name: '  Push Day  ', source: 'from_workout', sourceWorkoutId: 'w_origin', wes },
+      { now: 1000, makeId: idGen() },
+    )
+    expect(template.id).toBe('wt_1')
+    expect(template.name).toBe('Push Day') // trimmed
+    expect(template.source).toBe('from_workout')
+    expect(template.sourceWorkoutId).toBe('w_origin')
+    expect(template.programId).toBeNull()
+    expect(template.programOrderIndex).toBeNull()
+    expect(template.createdAt).toBe(1000)
+    expect(template.updatedAt).toBe(1000)
+
+    expect(templateExercises).toHaveLength(2)
+    expect(templateExercises.map((t) => t.orderIndex)).toEqual([0, 1]) // contiguous, source-sorted
+    expect(templateExercises[0].templateId).toBe('wt_1')
+    expect(templateExercises[0].isFocus).toBe(true)
+    expect(templateExercises[0].supersetGroup).toBe(1)
+    expect(templateExercises[0].targetWeightKg).toBe(80)
+    expect(templateExercises[0].restSeconds).toBe(120)
+    expect(templateExercises[0].id).toBe('te_2') // fresh ids, minted after the template id
+    expect(templateExercises[1].id).toBe('te_3')
+  })
+
+  it('is total on an empty workout (no slots; the DB op rejects the save)', () => {
+    const { template, templateExercises } = buildTemplateFromWorkout(
+      { name: 'Empty', source: 'from_workout', sourceWorkoutId: 'w', wes: [] },
+      { now: 1, makeId: idGen() },
+    )
+    expect(templateExercises).toHaveLength(0)
+    expect(template.name).toBe('Empty')
+  })
+
+  it('falls back to a default name when blank', () => {
+    const { template } = buildTemplateFromWorkout(
+      { name: '   ', source: 'manual', sourceWorkoutId: null, wes: [we()] },
+      { now: 1, makeId: idGen() },
+    )
+    expect(template.name).toBe('Template')
+    expect(template.sourceWorkoutId).toBeNull()
+  })
+})
+
+describe('buildWorkoutRecordsFromTemplate', () => {
+  it('creates an in-progress template workout with copied prescription and zero sets', () => {
+    const template = tpl({ name: 'Leg Day' })
+    const tes = [
+      te({ id: 't1', orderIndex: 1, targetWeightKg: 100, isFocus: true }),
+      te({ id: 't0', orderIndex: 0, exerciseId: EXERCISES[2].id }),
+    ]
+    const result = buildWorkoutRecordsFromTemplate(template, tes, { now: 5000, makeId: idGen() })
+
+    expect(result.workout.id).toBe('w_1')
+    expect(result.workout.status).toBe('in_progress')
+    expect(result.workout.source).toBe('template')
+    expect(result.workout.startedAt).toBe(5000)
+    expect(result.workout.completedAt).toBeNull()
+    expect(result.workout.name).toBe('Leg Day')
+
+    // re-sorted by template orderIndex, then contiguous
+    expect(result.workoutExercises.map((w) => w.exerciseId)).toEqual([
+      EXERCISES[2].id,
+      EXERCISES[0].id,
+    ])
+    expect(result.workoutExercises.map((w) => w.orderIndex)).toEqual([0, 1])
+    expect(result.workoutExercises.every((w) => w.workoutId === 'w_1')).toBe(true)
+    // A template is a plan, not a log: only workout + slots are produced, never ExerciseSet rows.
+    expect(Object.keys(result)).toEqual(['workout', 'workoutExercises'])
+  })
+
+  it('preserves an unknown/deleted exerciseId verbatim (id is the source of truth)', () => {
+    const result = buildWorkoutRecordsFromTemplate(
+      tpl(),
+      [te({ id: 't', exerciseId: 'Zzz_Deleted_Exercise_9000', orderIndex: 0 })],
+      { now: 1, makeId: idGen() },
+    )
+    expect(result.workoutExercises).toHaveLength(1)
+    expect(result.workoutExercises[0].exerciseId).toBe('Zzz_Deleted_Exercise_9000')
   })
 })
 
@@ -238,5 +390,69 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('reports invalid JSON clearly', () => {
     expect(() => parseHypertrophyOSBackupJson('{nope')).toThrow(/not valid JSON/i)
+  })
+
+  // --- Templates (backup v2) ---
+  function v2Fixture() {
+    const f = backupFixture() as ReturnType<typeof backupFixture> & {
+      version: number
+      data: Record<string, unknown>
+    }
+    f.version = 2
+    f.data.workoutTemplates = [
+      {
+        id: 'wt_1',
+        name: 'Push Day',
+        notes: null,
+        source: 'from_workout',
+        sourceWorkoutId: 'w_backup',
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1000,
+        updatedAt: 2000,
+      },
+    ]
+    f.data.templateExercises = [
+      {
+        id: 'te_1',
+        templateId: 'wt_1',
+        exerciseId: EXERCISES[0].id,
+        orderIndex: 0,
+        isFocus: false,
+        supersetGroup: null,
+        targetSets: 3,
+        targetReps: 10,
+        targetWeightKg: -5, // hand-edited bad value; must sanitize to null
+        restSeconds: 90,
+      },
+    ]
+    return f
+  }
+
+  it('round-trips v2 templates and sanitizes prescription fields like a workout exercise', () => {
+    const backup = normalizeHypertrophyOSBackup(v2Fixture())
+    expect(backup.data.workoutTemplates).toHaveLength(1)
+    expect(backup.data.workoutTemplates[0].source).toBe('from_workout')
+    expect(backup.data.workoutTemplates[0].sourceWorkoutId).toBe('w_backup')
+    expect(backup.data.templateExercises).toHaveLength(1)
+    expect(backup.data.templateExercises[0].targetWeightKg).toBeNull() // -5 sanitized
+  })
+
+  it('restores v1 files (no template arrays) with empty templates', () => {
+    const backup = normalizeHypertrophyOSBackup(backupFixture()) // version 1, no template keys
+    expect(backup.data.workoutTemplates).toEqual([])
+    expect(backup.data.templateExercises).toEqual([])
+  })
+
+  it('rejects an unsupported backup version', () => {
+    const f = v2Fixture()
+    f.version = 3
+    expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
+  })
+
+  it('rejects an orphan template exercise', () => {
+    const f = v2Fixture()
+    ;(f.data.templateExercises as { templateId: string }[])[0].templateId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/missing template/i)
   })
 })

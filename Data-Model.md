@@ -189,6 +189,42 @@ An exercise slot within a workout, in order.
 
 ---
 
+## Template entities (P4 — Saved Workouts)
+
+A **template is a plan, never a log**: it stores exercise *prescriptions* only, no `ExerciseSet`
+rows, so the logged set stays the single source of truth. A template is the atomic reusable unit a
+future structured `Program` (ordered templates + schedule + progression rules) will compose from.
+See `Saved-Workouts-Spec.md`.
+
+### WorkoutTemplate
+| Field | Type | Notes |
+|---|---|---|
+| id | text PK | prefix `wt` |
+| name | text | |
+| notes | text? | |
+| source | enum | manual / from_workout / generated |
+| source_workout_id | text? | provenance back-link (null for manual/generated origin) |
+| program_id | text? | forward-compat: owning Program (null = standalone saved workout) |
+| program_order_index | int? | forward-compat: position within its Program |
+| created_at / updated_at | datetime | |
+
+### TemplateExercise
+Mirrors `WorkoutExercise`'s prescription fields so save-from-workout / instantiate-into-workout are
+pure field copies.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | text PK | prefix `te` |
+| template_id | FK | |
+| exercise_id | FK | preserved verbatim even if the dataset later drops the id |
+| order_index | int | contiguous within the template |
+| is_focus | bool | |
+| superset_group | int? | |
+| target_sets / target_reps / target_weight_kg | num? | kg internally |
+| rest_seconds | int? | |
+
+---
+
 ## Derived / computed entities
 
 These are **caches** recomputed from `ExerciseSet`. Stored for performance; rebuildable anytime.
@@ -234,7 +270,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
-- **Full JSON backup:** `Settings`, `PlanConfig`, `Workout`, `WorkoutExercise`, `ExerciseSet`, and `BodyMetric` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log.
+- **Full JSON backup (format v2):** `Settings`, `PlanConfig`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log. **Restore accepts every shipped version** (v1 files predate templates and restore with none); export always writes the current version.
 
 ---
 

@@ -70,7 +70,8 @@ export default function Settings() {
       setMessage(null)
       const restored = await restoreHypertrophyOSBackup(await file.text())
       setMessage(
-        `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, and ${restored.bodyMetricsRestored} body snapshots.`,
+        `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, ` +
+          `${restored.templatesRestored} templates, and ${restored.bodyMetricsRestored} body snapshots.`,
       )
     } catch (err) {
       fail('Restore failed', err)
