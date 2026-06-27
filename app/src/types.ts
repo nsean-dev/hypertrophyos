@@ -162,6 +162,8 @@ export interface GymProfile {
   bodyweightOnly: boolean
   loadingIncrementKg: number
   availableWeightsKg: number[]
+  barWeightKg: number
+  availablePlatesKg: number[]
   createdAt: number
   updatedAt: number
 }
@@ -222,8 +224,12 @@ export interface PlanConfig {
   deprioritizedMuscleGroupIds: number[]
   /** User-entered injury/limitation note for local planning context. */
   limitationNotes: string | null
-  /** Generic loading step for progression/generator rounding until full gym profiles exist. */
+  /** Generic loading step for progression/generator rounding. */
   loadingIncrementKg: number
   /** Optional exact load inventory used by progression when present. */
   availableWeightsKg: number[]
+  /** Bar used by the plate calculator. */
+  barWeightKg: number
+  /** Available plate denominations per side, kg internally. */
+  availablePlatesKg: number[]
 }

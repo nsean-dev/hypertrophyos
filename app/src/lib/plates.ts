@@ -4,6 +4,7 @@
 // calculator works in display units (the caller converts kg->display first). All
 // tunables live in PLATE_CONFIG — no inline magic numbers.
 import type { Units } from '../types'
+import { kgToDisplay } from './units'
 
 export interface PlateConfig {
   barKg: number
@@ -32,6 +33,28 @@ export interface PlateResult {
 }
 
 const EPS = 1e-9
+
+function roundDisplay(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+/** Convert kg-internal bar/plate inventory into the display-unit calculator config. */
+export function plateConfigFromKgInventory(
+  barWeightKg: number,
+  availablePlatesKg: number[],
+): PlateConfig {
+  const safeBarKg = Number.isFinite(barWeightKg) && barWeightKg > 0 ? barWeightKg : PLATE_CONFIG.barKg
+  const safePlatesKg =
+    availablePlatesKg.length > 0
+      ? [...availablePlatesKg].filter((p) => Number.isFinite(p) && p > 0).sort((a, b) => b - a)
+      : PLATE_CONFIG.platesKg
+  return {
+    barKg: safeBarKg,
+    barLb: roundDisplay(kgToDisplay(safeBarKg, 'lb')),
+    platesKg: safePlatesKg,
+    platesLb: safePlatesKg.map((p) => roundDisplay(kgToDisplay(p, 'lb'))).sort((a, b) => b - a),
+  }
+}
 
 /** Plate breakdown per side for a barbell target weight (in the given display units). */
 export function calcPlates(

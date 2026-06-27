@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcPlates, platesList } from './plates'
+import { calcPlates, plateConfigFromKgInventory, platesList } from './plates'
 
 describe('calcPlates (kg)', () => {
   it('100kg on a 20kg bar = 25 + 15 per side', () => {
@@ -40,6 +40,14 @@ describe('calcPlates (kg)', () => {
     expect(platesList(r)).toEqual([2.5])
     expect(r.achieved).toBe(25)
   })
+
+  it('uses custom kg bar and plate inventory', () => {
+    const cfg = plateConfigFromKgInventory(15, [10, 5, 2.5])
+    const r = calcPlates(55, 'kg', cfg)
+    expect(r.bar).toBe(15)
+    expect(platesList(r)).toEqual([10, 10])
+    expect(r.achieved).toBe(55)
+  })
 })
 
 describe('calcPlates (lb)', () => {
@@ -53,5 +61,13 @@ describe('calcPlates (lb)', () => {
     const r = calcPlates(225, 'lb')
     expect(platesList(r)).toEqual([45, 45]) // 90/side
     expect(r.achieved).toBe(225)
+  })
+
+  it('converts custom kg inventory for lb displays', () => {
+    const cfg = plateConfigFromKgInventory(20.4117, [20.4117])
+    const r = calcPlates(135, 'lb', cfg)
+    expect(r.bar).toBeCloseTo(45, 2)
+    expect(platesList(r)).toEqual([45])
+    expect(r.achieved).toBeCloseTo(135, 2)
   })
 })

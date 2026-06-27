@@ -32,6 +32,10 @@ function parseWeightList(text: string): number[] {
   return [...new Set(values)].sort((a, b) => a - b)
 }
 
+function parsePlateList(text: string): number[] {
+  return parseWeightList(text).sort((a, b) => b - a)
+}
+
 function Segmented<T extends string>({
   value,
   options,
@@ -282,6 +286,9 @@ export default function PlanScreen() {
                           {' - '}
                           {profile.loadingIncrementKg} kg step
                           {profile.availableWeightsKg.length > 0 ? ` - ${profile.availableWeightsKg.length} loads` : ''}
+                          {' - '}
+                          {profile.barWeightKg} kg bar
+                          {profile.availablePlatesKg.length > 0 ? ` - ${profile.availablePlatesKg.length} plates` : ''}
                         </p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
@@ -357,6 +364,33 @@ export default function PlanScreen() {
           className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
         />
       </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Bar weight" hint="Used by the plate calculator.">
+          <input
+            type="number"
+            min={1}
+            max={100}
+            step={0.25}
+            defaultValue={plan.barWeightKg}
+            onBlur={(e) => save({ activeGymProfileId: null, barWeightKg: Number(e.target.value) || plan.barWeightKg })}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </Field>
+
+        <Field
+          label="Plate denominations"
+          hint={`${plan.availablePlatesKg.length} plate sizes, kg per side`}
+        >
+          <input
+            key={plan.availablePlatesKg.join(',')}
+            defaultValue={plan.availablePlatesKg.join(', ')}
+            onBlur={(e) => save({ activeGymProfileId: null, availablePlatesKg: parsePlateList(e.target.value) })}
+            placeholder="25, 20, 15, 10, 5, 2.5, 1.25"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </Field>
+      </div>
 
       <Field label="Focus muscles" hint={`${focusPointsUsed}/5 focus points used`}>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

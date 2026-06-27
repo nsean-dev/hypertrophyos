@@ -1,4 +1,4 @@
-import { calcPlates, platesList } from '../../lib/plates'
+import { calcPlates, plateConfigFromKgInventory, platesList } from '../../lib/plates'
 import type { Units } from '../../types'
 
 /** Compact per-side plate breakdown for a barbell target weight. Renders nothing
@@ -6,13 +6,17 @@ import type { Units } from '../../types'
 export default function PlateBreakdown({
   weightDisplay,
   units,
+  barWeightKg,
+  availablePlatesKg,
 }: {
   weightDisplay: number
   units: Units
+  barWeightKg: number
+  availablePlatesKg: number[]
 }) {
-  const r = calcPlates(weightDisplay, units)
+  const r = calcPlates(weightDisplay, units, plateConfigFromKgInventory(barWeightKg, availablePlatesKg))
   if (r.perSide.length === 0) return null
-  const list = platesList(r)
+  const list = platesList(r).map((p) => Number(p.toFixed(2)))
   return (
     <p className="mt-1 text-[11px] text-muted-deep">
       Plates: <span className="text-muted">{list.join(' - ')}</span>{' '}

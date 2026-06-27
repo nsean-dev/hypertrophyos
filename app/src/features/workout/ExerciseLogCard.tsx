@@ -164,7 +164,12 @@ export default function ExerciseLogCard({
             </div>
           )}
           {isBarbell && plateWeight != null && plateWeight > 0 && (
-            <PlateBreakdown weightDisplay={plateWeight} units={units} />
+            <PlateBreakdown
+              weightDisplay={plateWeight}
+              units={units}
+              barWeightKg={plan.barWeightKg}
+              availablePlatesKg={plan.availablePlatesKg}
+            />
           )}
           {warmupTargetWeightKg != null && (
             <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-deep">

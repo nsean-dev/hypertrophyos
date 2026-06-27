@@ -26,6 +26,8 @@ const PLAN: PlanConfig = {
   limitationNotes: null,
   loadingIncrementKg: 2.5,
   availableWeightsKg: [],
+  barWeightKg: 20,
+  availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
 }
 
 const freshRecovery = (): MuscleRecoveryState[] =>

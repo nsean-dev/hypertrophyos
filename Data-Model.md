@@ -111,6 +111,8 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | limitation_notes | text? | local injuries/limitations planning note |
 | loading_increment_kg | float | generic kg step used by generator/progression; copied from the active `GymProfile` or edited directly |
 | available_weights_kg | float[] | optional exact load inventory for equipment-constrained progression; copied from the active `GymProfile` or edited directly |
+| bar_weight_kg | float | bar used by the plate calculator; copied from the active `GymProfile` or edited directly |
+| available_plates_kg | float[] | plate denominations available per side for barbell loading; copied from the active `GymProfile` or edited directly |
 
 ### Settings (one per local install)
 Device-local app preferences and launch state. These are user-owned records included in full JSON backups.
@@ -136,6 +138,8 @@ included in full JSON backup/restore. Applying a profile copies its equipment/lo
 | bodyweight_only | bool | when true, generator restricts to body-only exercises |
 | loading_increment_kg | float | generic kg step for progression/generator rounding |
 | available_weights_kg | float[] | optional exact load inventory for equipment-constrained progression |
+| bar_weight_kg | float | bar used by the plate calculator |
+| available_plates_kg | float[] | available plate denominations per side for barbell loading |
 | created_at / updated_at | datetime | |
 
 ### GymEquipment

@@ -220,6 +220,8 @@ describe('gym profile records', () => {
         equipment: ['dumbbell', 'barbell'],
         loadingIncrementKg: 0.1,
         availableWeightsKg: [20, 20, -5, 1001, 30.1234],
+        barWeightKg: 0.5,
+        availablePlatesKg: [20, 20, -5, 101, 10.1234],
       },
       { now: 3000, makeId: idGen() },
     )
@@ -230,6 +232,8 @@ describe('gym profile records', () => {
       bodyweightOnly: true,
       loadingIncrementKg: 0.25,
       availableWeightsKg: [20, 30.123],
+      barWeightKg: 1,
+      availablePlatesKg: [20, 10.123],
       createdAt: 3000,
       updatedAt: 3000,
     })
@@ -244,11 +248,15 @@ describe('gym profile records', () => {
         equipment: ['machine', 'dumbbell', 'machine', ' '],
         loadingIncrementKg: 2.5,
         availableWeightsKg: [],
+        barWeightKg: 15,
+        availablePlatesKg: [5, 25, 10, 10],
       },
       { now: 1, makeId: idGen() },
     )
 
     expect(profile.name).toBe('Gym Profile')
+    expect(profile.barWeightKg).toBe(15)
+    expect(profile.availablePlatesKg).toEqual([25, 10, 5])
     expect(equipment.map((row) => row.id)).toEqual(['ge_2', 'ge_3'])
     expect(equipment.map((row) => row.gymProfileId)).toEqual(['gp_1', 'gp_1'])
     expect(equipment.map((row) => row.equipment)).toEqual(['dumbbell', 'machine'])
@@ -483,6 +491,8 @@ describe('HypertrophyOS JSON backup', () => {
           limitationNotes: '  cranky knee  ',
           loadingIncrementKg: 0.1,
           availableWeightsKg: [20, 20, -5, 30.1234, 1001],
+          barWeightKg: 0.5,
+          availablePlatesKg: [20, 20, -5, 101, 10.1234],
         },
         workouts: [
           {
@@ -567,6 +577,8 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.limitationNotes).toBe('cranky knee')
     expect(backup.data.planConfig.loadingIncrementKg).toBe(0.25)
     expect(backup.data.planConfig.availableWeightsKg).toEqual([20, 30.123])
+    expect(backup.data.planConfig.barWeightKg).toBe(1)
+    expect(backup.data.planConfig.availablePlatesKg).toEqual([20, 10.123])
     expect(backup.data.workoutExercises[0].progressionAction).toBe('add_reps')
     expect(backup.data.workoutExercises[0].progressionReasons).toEqual(['All sets met the target.'])
     expect(backup.data.exerciseSets[0].reps).toBeNull()
@@ -609,6 +621,8 @@ describe('HypertrophyOS JSON backup', () => {
     delete (fixture.data.planConfig as Record<string, unknown>).limitationNotes
     delete (fixture.data.planConfig as Record<string, unknown>).loadingIncrementKg
     delete (fixture.data.planConfig as Record<string, unknown>).availableWeightsKg
+    delete (fixture.data.planConfig as Record<string, unknown>).barWeightKg
+    delete (fixture.data.planConfig as Record<string, unknown>).availablePlatesKg
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
@@ -621,6 +635,8 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.limitationNotes).toBeNull()
     expect(backup.data.planConfig.loadingIncrementKg).toBe(2.5)
     expect(backup.data.planConfig.availableWeightsKg).toEqual([])
+    expect(backup.data.planConfig.barWeightKg).toBe(20)
+    expect(backup.data.planConfig.availablePlatesKg).toEqual([25, 20, 15, 10, 5, 2.5, 1.25])
     expect(backup.data.planConfig.activeGymProfileId).toBeNull()
   })
 
@@ -682,6 +698,8 @@ describe('HypertrophyOS JSON backup', () => {
         bodyweightOnly: false,
         loadingIncrementKg: 1,
         availableWeightsKg: [20, 20, -5, 30.1234],
+        barWeightKg: 15,
+        availablePlatesKg: [25, 25, 10, -1],
         createdAt: 1000,
         updatedAt: 2000,
       },
@@ -719,6 +737,8 @@ describe('HypertrophyOS JSON backup', () => {
       name: 'Home',
       loadingIncrementKg: 1,
       availableWeightsKg: [20, 30.123],
+      barWeightKg: 15,
+      availablePlatesKg: [25, 10],
     })
     expect(backup.data.gymEquipment.map((row) => row.equipment)).toEqual(['machine', 'dumbbell'])
   })

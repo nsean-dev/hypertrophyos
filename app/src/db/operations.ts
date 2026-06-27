@@ -728,6 +728,8 @@ export interface GymProfileInput {
   equipment: string[]
   loadingIncrementKg: number
   availableWeightsKg: number[]
+  barWeightKg: number
+  availablePlatesKg: number[]
 }
 
 export interface GymProfileSummary {
@@ -755,6 +757,23 @@ function sanitizeLoadingIncrement(value: unknown): number {
   return clamp(roundKgValue(n), 0.25, 50)
 }
 
+function sanitizeBarWeight(value: unknown): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_PLAN.barWeightKg
+  return clamp(roundKgValue(n), 1, 100)
+}
+
+function sanitizePlateList(values: unknown): number[] {
+  if (!Array.isArray(values)) return DEFAULT_PLAN.availablePlatesKg
+  const seen = new Set<number>()
+  for (const item of values) {
+    const n = typeof item === 'number' && Number.isFinite(item) ? item : null
+    if (n == null || n <= 0 || n > 100) continue
+    seen.add(roundKgValue(n))
+  }
+  const out = [...seen].sort((a, b) => b - a)
+  return out.length > 0 ? out : DEFAULT_PLAN.availablePlatesKg
+}
+
 function sanitizeEquipmentList(values: unknown): string[] {
   if (!Array.isArray(values)) return []
   return [...new Set(values.map((item) => String(item).trim()).filter(Boolean))].sort()
@@ -772,6 +791,8 @@ export function buildGymProfileRecords(
     bodyweightOnly,
     loadingIncrementKg: sanitizeLoadingIncrement(input.loadingIncrementKg),
     availableWeightsKg: sanitizeWeightList(input.availableWeightsKg),
+    barWeightKg: sanitizeBarWeight(input.barWeightKg),
+    availablePlatesKg: sanitizePlateList(input.availablePlatesKg),
     createdAt: now,
     updatedAt: now,
   }
@@ -807,6 +828,8 @@ export async function savePlanAsGymProfile(name: string): Promise<string> {
     equipment: plan.equipment,
     loadingIncrementKg: plan.loadingIncrementKg,
     availableWeightsKg: plan.availableWeightsKg,
+    barWeightKg: plan.barWeightKg,
+    availablePlatesKg: plan.availablePlatesKg,
   })
   await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
     await db.gymProfiles.put(profile)
@@ -827,6 +850,8 @@ export async function applyGymProfile(profileId: string): Promise<void> {
     equipment: profile.bodyweightOnly ? [] : equipment.map((row) => row.equipment),
     loadingIncrementKg: profile.loadingIncrementKg,
     availableWeightsKg: profile.availableWeightsKg,
+    barWeightKg: profile.barWeightKg,
+    availablePlatesKg: profile.availablePlatesKg,
   })
 }
 
@@ -1050,6 +1075,17 @@ function normalizeAvailableWeights(values: unknown[] | null): number[] {
   return [...seen].sort((a, b) => a - b)
 }
 
+function normalizeAvailablePlates(values: unknown[] | null): number[] {
+  if (!values) return DEFAULT_PLAN.availablePlatesKg
+  const seen = new Set<number>()
+  for (const item of values) {
+    if (typeof item !== 'number' || !Number.isFinite(item) || item <= 0 || item > 100) continue
+    seen.add(roundKg(item))
+  }
+  const out = [...seen].sort((a, b) => b - a)
+  return out.length > 0 ? out : DEFAULT_PLAN.availablePlatesKg
+}
+
 function normalizeBackupSettings(value: unknown): Settings {
   const obj = asRecord(value, 'backup.data.settings')
   const rawOnboardingCompletedAt = obj.onboardingCompletedAt
@@ -1168,6 +1204,21 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
     ),
     availableWeightsKg: normalizeAvailableWeights(
       optionalArrayField(obj, 'availableWeightsKg', 'backup.data.planConfig'),
+    ),
+    barWeightKg: clamp(
+      roundKg(
+        optionalFiniteNumberField(
+          obj,
+          'barWeightKg',
+          'backup.data.planConfig',
+          DEFAULT_PLAN.barWeightKg,
+        ),
+      ),
+      1,
+      100,
+    ),
+    availablePlatesKg: normalizeAvailablePlates(
+      optionalArrayField(obj, 'availablePlatesKg', 'backup.data.planConfig'),
     ),
   }
 }
@@ -1299,6 +1350,14 @@ function normalizeBackupGymProfile(value: unknown, label: string): GymProfile {
     ),
     availableWeightsKg: normalizeAvailableWeights(
       optionalArrayField(obj, 'availableWeightsKg', label),
+    ),
+    barWeightKg: clamp(
+      roundKg(optionalFiniteNumberField(obj, 'barWeightKg', label, DEFAULT_PLAN.barWeightKg)),
+      1,
+      100,
+    ),
+    availablePlatesKg: normalizeAvailablePlates(
+      optionalArrayField(obj, 'availablePlatesKg', label),
     ),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),

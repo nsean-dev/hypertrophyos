@@ -2,6 +2,7 @@
 // static exercise content lives in memory (see content.ts).
 import Dexie, { type Table } from 'dexie'
 import { clamp } from '../lib/num'
+import { PLATE_CONFIG } from '../lib/plates'
 import type {
   Workout,
   WorkoutExercise,
@@ -125,6 +126,8 @@ export const DEFAULT_PLAN: PlanConfig = {
   limitationNotes: null,
   loadingIncrementKg: 2.5,
   availableWeightsKg: [],
+  barWeightKg: PLATE_CONFIG.barKg,
+  availablePlatesKg: PLATE_CONFIG.platesKg,
 }
 
 let legacyMigration: Promise<void> | null = null
@@ -334,6 +337,23 @@ function clampAvailableWeights(value: unknown): number[] {
   return [...seen].sort((a, b) => a - b)
 }
 
+function clampBarWeight(value: unknown): number {
+  const n = finiteNumber(value)
+  return n == null ? DEFAULT_PLAN.barWeightKg : clamp(roundKg(n), 1, 100)
+}
+
+function clampAvailablePlates(value: unknown): number[] {
+  if (!Array.isArray(value)) return DEFAULT_PLAN.availablePlatesKg
+  const seen = new Set<number>()
+  for (const item of value) {
+    const n = finiteNumber(item)
+    if (n == null || n <= 0 || n > 100) continue
+    seen.add(roundKg(n))
+  }
+  const out = [...seen].sort((a, b) => b - a)
+  return out.length > 0 ? out : DEFAULT_PLAN.availablePlatesKg
+}
+
 /** Clamp plan numerics to sane ranges so bad input can't break generation. */
 function clampPlan(p: PlanConfig): PlanConfig {
   const focusMuscleTargets = clampPlanFocus(p.focusMuscleTargets)
@@ -362,6 +382,8 @@ function clampPlan(p: PlanConfig): PlanConfig {
     limitationNotes: clampNote(p.limitationNotes),
     loadingIncrementKg: clampLoadingIncrement(p.loadingIncrementKg),
     availableWeightsKg: clampAvailableWeights(p.availableWeightsKg),
+    barWeightKg: clampBarWeight(p.barWeightKg),
+    availablePlatesKg: clampAvailablePlates(p.availablePlatesKg),
   }
 }
 
