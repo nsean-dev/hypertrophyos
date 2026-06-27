@@ -56,7 +56,7 @@ One row per exercise, imported from `exercises.json`.
 | category | enum | strength / stretching / plyometrics / cardio / etc. |
 | instructions | text[] | ordered steps |
 | is_custom | bool | true for user-created exercises |
-| source | text | "free-exercise-db" / "user" / "wger" (license tracking) |
+| source | text | "free-exercise-db" / "hypertrophyos" / "user" / "wger" (license tracking) |
 
 ### ExerciseMuscle (join)
 Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.

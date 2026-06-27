@@ -1,6 +1,6 @@
 # Open-Source Fitbod Rebuild — MVP Prioritization
 
-*Sorts the complete feature set (see `Feature-Inventory.md` and `Fitbod-Feature-Audit.md`) into build phases. Goal: every Fitbod-like capability that makes sense for a free, open-source, self-hostable app, except exercise demonstration videos and paid subscription management. This roadmap orders work so the app stays usable while the harder coaching, platform, and community layers are added.*
+*Sorts the complete feature set (see `Feature-Inventory.md`, `Fitbod-Feature-Audit.md`, `MacroFactor-Workouts-Feature-Audit.md`, and `Competitive-Research-Grocery-List.md`) into build phases. Goal: every Fitbod-like capability that makes sense for a free, open-source, self-hostable app, except exercise demonstration videos and paid subscription management. This roadmap orders work so the app stays usable while the harder coaching, platform, and community layers are added.*
 
 ---
 
@@ -11,7 +11,9 @@ Fitbod is two products stacked together:
 1. **A workout tracker** — log sets, see history, browse exercises. Well-understood, mechanical, low-risk.
 2. **An AI coach** — generate workouts, model recovery, score strength, periodize progression. This is the differentiated, algorithm-heavy part and the bulk of the real engineering.
 
-Build the tracker first (it's independently useful and validates your data model), then build the coach on top of the data it collects.
+Current MacroFactor Workouts / Boostcamp-style market research adds a third layer: **a structured program system** — multi-week plans, reusable templates, transparent progression rules, and import/exportable program data.
+
+Build the tracker first (it's independently useful and validates your data model), then build the coach and program layer on top of the data it collects.
 
 ---
 
@@ -82,9 +84,12 @@ Build the tracker first (it's independently useful and validates your data model
 | Self-hosted PWA install foundation | Manifest, icons, service worker, headers, self-hosting docs, production route splitting. This is now started. |
 | Onboarding flow | Goal/discipline, experience, equipment, schedule days, split, duration, injuries/limitations, focus areas, body metrics. |
 | Plan completeness | Cardio, stretching, timed intervals, bodyweight-only, focus exercises, exercise diversity, equipment-weight inventories. |
+| Structured programs | Active program, weeks/cycles, scheduled program days, planned exercise targets, and program-derived workouts that remain editable. |
+| Program/template import-export | JSON import/export for programs and saved templates so open-source users can share and self-host plans without an account. |
 | Saved workouts | Save, reuse, edit, and regenerate saved sessions. Include adaptation options: original weights, latest logged weights, or current recommendations. |
 | Guided workout mode | Step-by-step execution flow for mobile/watch-style use. |
 | In-workout feedback | Exercise rating, recommend more/less, reps-in-reserve, no-more-reps/failure proximity, and notes. |
+| Transparent progression rules | Rep-range progression, available-equipment rounding, deload/backoff logic, RIR-aware adjustments, and explainable "why this changed" output. |
 | Timed intervals | Timed exercise blocks for circuits, conditioning, stretching, and mobility. |
 | On-demand workouts / exercise plans | Local guided templates and multi-week plans that self-hosters can extend. |
 | Workout report + sharing | Post-workout report, shareable image/text export, and richer finish flow. |
@@ -123,9 +128,10 @@ Build the tracker first (it's independently useful and validates your data model
 
 ## Recommended build order, in one line
 
-Tracker (P1) → Generator + recovery (P2) → Analytics + targets (P3) → local-first PWA polish + execution parity (P4) → sync/native integrations/optional community (P5).
+Tracker (P1) → Generator + recovery (P2) → Analytics + targets (P3) → programs/templates + local-first execution parity (P4) → sync/native integrations/optional community (P5).
 
-## The three things that will actually decide the project
+## The four things that will actually decide the project
 1. **Exercise database** — sourcing an openly-licensed dataset with accurate primary/secondary muscle mapping. Without this, nothing else works. Investigate options (e.g. open exercise datasets) before committing.
 2. **Recovery model** — Fitbod's is proprietary; you'll need to design your own (volume × muscle involvement, decaying over recovery days). Defines the whole "smart" experience.
 3. **Strength scoring formula** — also proprietary; pick or invent a transparent formula (e.g. based on estimated 1RM normalized by bodyweight) and document it.
+4. **Program/progression layer** — MacroFactor Workouts and program-first trackers make this table stakes. HypertrophyOS needs transparent multi-week programs, reusable templates, and progression rules that can be exported, edited, and explained.

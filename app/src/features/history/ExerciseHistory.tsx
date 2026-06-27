@@ -3,15 +3,20 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { useSettings, useExercise1RMSeries } from '../../ui/hooks'
+import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { setEst1RM, findPRSetIds, STRENGTH_CONFIG } from '../../engines/strength'
+import { GENERATOR_CONFIG } from '../../engines/generator'
+import { recommendProgression } from '../../engines/progression'
 import TrendChart from '../../ui/TrendChart'
 import type { ExerciseSet } from '../../types'
 
 interface Session {
   date: number
   workoutName: string
+  targetSets: number | null
+  targetReps: number | null
+  targetWeightKg: number | null
   sets: ExerciseSet[]
 }
 
@@ -19,6 +24,7 @@ export default function ExerciseHistory() {
   const { exerciseId } = useParams()
   const navigate = useNavigate()
   const settings = useSettings()
+  const plan = usePlanConfig()
   const exercise = exerciseId ? getExercise(exerciseId) : undefined
 
   const sessions = useLiveQuery(async () => {
@@ -32,6 +38,9 @@ export default function ExerciseHistory() {
       out.push({
         date: workout?.completedAt ?? workout?.startedAt ?? sets[0].loggedAt,
         workoutName: workout?.name ?? 'Workout',
+        targetSets: we.targetSets,
+        targetReps: we.targetReps,
+        targetWeightKg: we.targetWeightKg,
         sets,
       })
     }
@@ -42,20 +51,50 @@ export default function ExerciseHistory() {
   const series = useExercise1RMSeries(exerciseId, weeks)
 
   if (!exercise) return <div className="p-6 text-center text-sm text-muted-deep">Exercise not found.</div>
-  if (sessions === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading…</div>
+  if (sessions === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
   const list = sessions
   const prIds = findPRSetIds(list.flatMap((s) => s.sets), exercise.id, settings.bodyweightKg)
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
+  const latest = list[0]
+  const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
+  const topWeightKg = workingSets.reduce((max, set) => Math.max(max, set.weightKg ?? 0), 0)
+  const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
+  const nextProgression = latest && workingSets.length > 0
+    ? recommendProgression({
+        prescription: {
+          sets: latest.targetSets ?? Math.max(1, workingSets.length),
+          reps: latest.targetReps ?? repRange[0],
+          weightKg: latest.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
+          repRange,
+        },
+        performance: latest.sets,
+      })
+    : null
+  const nextTarget = nextProgression
+    ? `${nextProgression.targetSets} x ${nextProgression.targetReps}${
+        nextProgression.targetWeightKg != null
+          ? ` @ ${Number(kgToDisplay(nextProgression.targetWeightKg, settings.units).toFixed(1))} ${settings.units}`
+          : ''
+      }`
+    : null
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
-        ← Back
+        Back
       </button>
       <h1 className="font-display text-2xl tracking-tight text-ink">{exercise.name}</h1>
       <p className="-mt-2 text-xs text-muted-deep">{list.length} logged sessions</p>
 
       <TrendChart title="Est. 1RM trend" series={series} weeks={weeks} onWeeks={setWeeks} format={e1} />
+
+      {nextProgression && nextTarget && (
+        <div className="ol-card p-3">
+          <p className="eyebrow">Next target</p>
+          <p className="mt-1 text-sm font-semibold text-ink">{nextTarget}</p>
+          <p className="mt-1 text-xs text-muted-deep">{nextProgression.reasons.join(' ')}</p>
+        </div>
+      )}
 
       {list.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
@@ -78,7 +117,7 @@ export default function ExerciseHistory() {
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-medium">
                     {s.workoutName}
-                    {isPR && <span className="ml-1.5 text-amber-400" title="Personal record">🏆</span>}
+                    {isPR && <span className="ml-1.5 text-amber-400" title="Personal record">PR</span>}
                   </span>
                   <span className="text-xs text-slate-500">{new Date(s.date).toLocaleDateString()}</span>
                 </div>
@@ -99,9 +138,9 @@ export default function ExerciseHistory() {
                             : 'bg-slate-800 text-slate-300'
                       }`}
                     >
-                      {x.reps ?? '—'}
+                      {x.reps ?? '-'}
                       {x.weightKg != null && x.weightKg > 0
-                        ? ` × ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
+                        ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
                         : ''}
                     </span>
                   ))}

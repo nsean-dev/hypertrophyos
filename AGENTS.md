@@ -35,13 +35,16 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 |---|---|
 | `Technical-Design-Document.md` | **Start here.** Consolidated spec + index. |
 | `Feature-Inventory.md` | What every feature/screen does. |
+| `Fitbod-Feature-Audit.md` | Current Fitbod parity audit and roadmap deltas. |
+| `MacroFactor-Workouts-Feature-Audit.md` | Program-first, RIR/progression, import/export, and logging deep dive. |
+| `Competitive-Research-Grocery-List.md` | Grocery list from MacroFactor Workouts, Fitbod, and gym-tracker market research. |
 | `Free-First-Launch-Plan.md` | Distribution path: free PWA first, backup/restore, optional account sync, app stores later. |
-| `MVP-Prioritization.md` | Build order (P1→P4). |
+| `MVP-Prioritization.md` | Build order (P1→P5). |
 | `Data-Model.md` | Schema — entities, fields, relationships. |
 | `Dataset-Profile.md` | Exercise data + 14-group muscle taxonomy. |
 | `Exercise-Dataset-Assessment.md` | Dataset source + licensing. |
 | `Recovery-Model-Spec.md` / `Workout-Generator-Spec.md` / `Strength-Scoring-Spec.md` | The three engines. |
-| `exercises.json` (root) / `app/src/data/exercises.json` | The 873-exercise dataset. |
+| `exercises.json` (root) / `app/src/data/exercises.json` | The 875-exercise dataset. |
 | `app/README.md` | The build's own architecture notes. |
 
 ---
@@ -63,7 +66,7 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 2. **Weight stored in kg** internally; convert to lb only at display.
 3. **14-group canonical muscle taxonomy** everywhere (`lib/muscleMap.ts`). Primary involvement = 1.0, secondary = 0.5.
 4. **Engines are pure, unit-tested functions.** Tunable numbers in a single config per engine — no inline magic numbers.
-5. **Out of scope:** exercise videos/how-to media; social/community features.
+5. **Out of scope for the local-first core:** exercise videos/how-to media; mandatory cloud/social features. Optional self-hosted community is a later P5+ decision.
 
 ---
 
@@ -72,9 +75,9 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 - ✅ **P1 — Tracker:** library, logging, rest timer, history, CSV import/export, Dexie. *(committed)*
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
-- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md`; polish onboarding, plan editing, saved/guided workouts, local backup/restore, progress photos, and PWA launch before account sync.
+- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md` and the market grocery list in `Competitive-Research-Grocery-List.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync.
 - ⬜ **P5 — Native/platform & optional sync/community:** accounts/sync, app stores, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
-- ⬜ **Content/data tasks:** backfill equipment (77), enrich secondary muscles (272), bodyweight load fractions, bundle exercise images for full offline use.
+- ⬜ **Content/data tasks:** enrich secondary muscles (272), bundle exercise images for full offline use, and fill remaining instruction/mechanic/force metadata gaps.
 
 Always update `PROGRESS.md` after meaningful work so the design side (Cowork) sees current state.
 

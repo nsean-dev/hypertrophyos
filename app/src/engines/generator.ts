@@ -4,7 +4,15 @@
 // prescribed sets/reps/weight. Pure: every stage is a function of its inputs, so each
 // is unit-testable. Tunables live in GENERATOR_CONFIG.
 import { EXERCISES, getExercise } from '../db/content'
-import { muscleName } from '../lib/muscleMap'
+import { muscleGroupById, muscleName } from '../lib/muscleMap'
+import {
+  recommendProgression,
+  type LoadingConstraints,
+  type ProgressionAction,
+  type ProgressionMode,
+  type ProgressionPrescription,
+  type ProgressionSetPerformance,
+} from './progression'
 import type {
   Exercise,
   Experience,
@@ -80,9 +88,11 @@ export interface GeneratorConfig {
   repRanges: Record<Goal, [number, number]>
   /** Working weight for a compound as a fraction of bodyweight, by experience. */
   bodyweightStrengthFactor: Record<Experience, number>
-  /** Progressive-overload bump applied to the last working weight. */
+  /** Fallback bump when detailed progression history is not available. */
   progressionStep: number
   weightIncrementKg: number
+  supersetRestMultiplier: number
+  minSupersetRestSeconds: number
 }
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
@@ -97,6 +107,8 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
   progressionStep: 0.025,
   weightIncrementKg: 2.5,
+  supersetRestMultiplier: 0.65,
+  minSupersetRestSeconds: 30,
 }
 
 export interface GeneratedExercise {
@@ -107,6 +119,8 @@ export interface GeneratedExercise {
   targetWeightKg: number | null
   restSeconds: number
   supersetGroup: number | null
+  progressionAction?: ProgressionAction
+  progressionReasons?: string[]
 }
 
 export interface GeneratedWorkout {
@@ -117,12 +131,21 @@ export interface GeneratedWorkout {
   notes: string[]
 }
 
+export interface GeneratorProgressionHistory {
+  prescription: ProgressionPrescription
+  performance: ProgressionSetPerformance[]
+  mode?: ProgressionMode
+  loading?: LoadingConstraints
+}
+
 export interface GeneratorInput {
   plan: PlanConfig
   recovery: MuscleRecoveryState[]
   bodyweightKg: number
   /** Last working weight (kg) per exercise, for progressive overload. */
   lastWeightByExercise: Map<string, number>
+  /** Detailed recent performance by exercise, used before the last-weight fallback. */
+  progressionByExercise?: Map<string, GeneratorProgressionHistory>
   /** Exercise ids used recently, for the variability preference. */
   recentExerciseIds: Set<string>
   /** Explicit split day (Swap/Pick); otherwise the freshest day is auto-picked. */
@@ -279,9 +302,29 @@ function prescribe(
   ex: Exercise,
   input: GeneratorInput,
   cfg: GeneratorConfig,
-): { reps: number; weightKg: number | null } {
+): {
+  reps: number
+  weightKg: number | null
+  progressionAction?: ProgressionAction
+  progressionReasons?: string[]
+} {
   const [lo, hi] = cfg.repRanges[input.plan.goal]
   const reps = ex.mechanic === 'compound' ? lo : hi
+  const progression = input.progressionByExercise?.get(ex.id)
+  if (progression) {
+    const recommended = recommendProgression({
+      prescription: progression.prescription,
+      performance: progression.performance,
+      mode: progression.mode,
+      loading: progression.loading,
+    })
+    return {
+      reps: recommended.targetReps,
+      weightKg: recommended.targetWeightKg,
+      progressionAction: recommended.action,
+      progressionReasons: recommended.reasons,
+    }
+  }
 
   const last = input.lastWeightByExercise.get(ex.id)
   if (last != null && last > 0) {
@@ -291,6 +334,53 @@ function prescribe(
   const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
     (ex.mechanic === 'compound' ? 1 : 0.4)
   return { reps, weightKg: round(input.bodyweightKg * factor, cfg.weightIncrementKg) }
+}
+
+function primaryMuscles(exerciseId: string): number[] {
+  return getExercise(exerciseId)?.muscles.filter((m) => m.role === 'primary').map((m) => m.muscleGroupId) ?? []
+}
+
+function canSuperset(a: GeneratedExercise, b: GeneratedExercise): boolean {
+  if (a.isFocus || b.isFocus || a.supersetGroup != null || b.supersetGroup != null) return false
+  const exA = getExercise(a.exerciseId)
+  const exB = getExercise(b.exerciseId)
+  if (!exA || !exB) return false
+
+  const aMuscles = new Set(exA.muscles.map((m) => m.muscleGroupId))
+  if (exB.muscles.some((m) => aMuscles.has(m.muscleGroupId))) return false
+
+  const aRegions = new Set(primaryMuscles(a.exerciseId).map((id) => muscleGroupById(id)?.region))
+  const bRegions = new Set(primaryMuscles(b.exerciseId).map((id) => muscleGroupById(id)?.region))
+  for (const region of aRegions) {
+    if (region != null && bRegions.has(region)) return false
+  }
+  return true
+}
+
+function applySupersets(
+  exercises: GeneratedExercise[],
+  baseRestSeconds: number,
+  cfg: GeneratorConfig,
+): GeneratedExercise[] {
+  let group = 1
+  const restSeconds = Math.max(
+    cfg.minSupersetRestSeconds,
+    Math.round(baseRestSeconds * cfg.supersetRestMultiplier),
+  )
+  const next = exercises.map((e) => ({ ...e }))
+
+  for (let i = 0; i < next.length; i += 1) {
+    if (next[i].supersetGroup != null || next[i].isFocus) continue
+    const j = next.findIndex((candidate, idx) => idx > i && canSuperset(next[i], candidate))
+    if (j === -1) continue
+    next[i].supersetGroup = group
+    next[j].supersetGroup = group
+    next[i].restSeconds = restSeconds
+    next[j].restSeconds = restSeconds
+    group += 1
+  }
+
+  return next
 }
 
 /** Run the full pipeline and return an ordered, prescribed workout. */
@@ -308,7 +398,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   const primaryMuscle = candidates.find((id) => sets.has(id))
 
   let built: GeneratedExercise[] = chosen.map((c) => {
-    const { reps, weightKg } = prescribe(c.ex, input, cfg)
+    const { reps, weightKg, progressionAction, progressionReasons } = prescribe(c.ex, input, cfg)
     return {
       exerciseId: c.ex.id,
       isFocus: false,
@@ -317,6 +407,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetWeightKg: weightKg,
       restSeconds: rest,
       supersetGroup: null,
+      ...(progressionAction ? { progressionAction, progressionReasons } : {}),
     }
   })
 
@@ -341,6 +432,10 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       focus.isFocus = true
       built = [focus, ...built.filter((e) => e !== focus)]
     }
+  }
+
+  if (input.plan.circuitsSupersetsEnabled) {
+    built = applySupersets(built, rest, cfg)
   }
 
   return { name: DAY_NAME[day], day, exercises: built, notes }

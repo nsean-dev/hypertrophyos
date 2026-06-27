@@ -15,6 +15,7 @@ export default function ActiveWorkout() {
   const navigate = useNavigate()
   const settings = useSettings()
   const [restToken, setRestToken] = useState(0)
+  const [restSeconds, setRestSeconds] = useState<number | null>(null)
 
   const workout = useLiveQuery(() => (workoutId ? db.workouts.get(workoutId) : undefined), [workoutId])
   const exercises = useLiveQuery(
@@ -27,7 +28,7 @@ export default function ActiveWorkout() {
     return db.exerciseSets.where('workoutExerciseId').anyOf(ids).toArray()
   }, [exercises])
 
-  if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading…</div>
+  if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
 
   const volume = totalVolumeKg(allSets ?? [])
 
@@ -70,7 +71,10 @@ export default function ActiveWorkout() {
             key={we.id}
             we={we}
             units={settings.units}
-            onSetLogged={() => setRestToken((t) => t + 1)}
+            onSetLogged={(seconds) => {
+              setRestSeconds(seconds ?? settings.defaultRestSeconds)
+              setRestToken((t) => t + 1)
+            }}
           />
         ))}
       </div>
@@ -79,7 +83,7 @@ export default function ActiveWorkout() {
         onClick={() => navigate(`/library?pick=${workout.id}`)}
         className="rounded-card border border-dashed border-ink/10 py-3 text-sm font-medium text-muted"
       >
-        ＋ Add Exercise
+        + Add Exercise
       </button>
 
       <div className="mt-2 flex gap-2">
@@ -94,7 +98,7 @@ export default function ActiveWorkout() {
         </button>
       </div>
 
-      <RestTimer seconds={settings.defaultRestSeconds} startToken={restToken} />
+      <RestTimer seconds={restSeconds ?? settings.defaultRestSeconds} startToken={restToken} />
     </div>
   )
 }

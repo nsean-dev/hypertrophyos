@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'openworkout-shell-v1'
-const RUNTIME_CACHE = 'openworkout-runtime-v1'
+const SHELL_CACHE = 'hypertrophyos-shell-v1'
+const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
 
 const APP_SHELL = [
   '/',

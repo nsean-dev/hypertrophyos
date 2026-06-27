@@ -110,6 +110,7 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 
 **Weight** — from history + progressive overload:
 - If the user has logged this exercise: start from the **last working weight** and apply progression — if they hit/exceeded target reps last time (the "no more reps" signal in history), bump weight (e.g. +2.5–5% rounded to available increments); if they fell short, hold or reduce.
+- Current implementation delegates detailed progression decisions to `Progression-Rules-Spec.md` when the latest exercise session has target sets/reps/weight and logged working sets. If only a last weight is available, the generator keeps the older conservative fixed-step fallback.
 - If no history: estimate from a **related lift's est-1RM** (same muscle/pattern) scaled to the rep target, or fall back to a conservative percent-of-bodyweight default by experience level. First session is intentionally light to gather data.
 - Respect plate/increment granularity (and the **plate calculator** for barbells).
 

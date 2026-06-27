@@ -1,47 +1,71 @@
-# free-exercise-db — Data Profile
+# Exercise Dataset Profile
 
-*Profiling of the actual dataset (`exercises.json`, now in your project folder) to confirm it's buildable and to lock in a muscle taxonomy. Source: yuhonas/free-exercise-db, Unlicense (public domain).*
+*Profiling of the actual dataset (`exercises.json`, mirrored into
+`app/src/data/exercises.json`) to confirm it is buildable and to lock in the
+muscle taxonomy. Base source: yuhonas/free-exercise-db, Unlicense/public domain.
+Project-authored additions are marked with `source: "hypertrophyos"`.*
 
 ---
 
 ## Headline
 
-**873 exercises**, every one with a name, primary muscles, category, instructions, and exactly **2 static position photos**. The data is clean, complete enough to build on, and maps cleanly onto a 14-group muscle taxonomy. This is a viable foundation.
+**875 exercises**: 873 from free-exercise-db plus 2 HypertrophyOS-authored
+text-only entries (`Dead Hang` and `Biceps Curl To Shoulder Press`) added for
+workout-export coverage.
+
+Every exercise has a name, primary muscles, category, level, and instructions.
+The upstream 873 entries have exactly 2 static position photos each. The 2
+HypertrophyOS-authored entries intentionally have no photos yet, so the app
+shows the generic local placeholder for them.
+
+This is a viable foundation for the tracker, recovery model, generator, and
+import flow.
 
 ---
 
-## Field completeness (out of 873)
+## Field Completeness
+
+Out of 875 rows:
 
 | Field | Complete | % | Notes |
-|---|---|---|---|
-| name | 873 | 100% | |
-| primaryMuscles | 873 | 100% | Always present — critical for the recovery model. |
-| category | 873 | 100% | strength / stretching / plyometrics / etc. |
-| level | 873 | 100% | beginner / intermediate / expert |
-| images | 873 | 100% | **2 photos each** (start + end position). No videos — matches scope. |
-| instructions | 868 | 99.4% | 5 missing. |
-| force | 844 | 96.7% | push/pull/static — 29 missing. |
-| equipment | 796 | 91.2% | **77 missing** — need backfill. |
-| mechanic | 786 | 90.0% | compound/isolation — 87 missing. |
-| secondaryMuscles | 601 | 68.8% | **272 have none** — biggest gap; matters for recovery accuracy. |
+|---|---:|---:|---|
+| name | 875 | 100.0% | |
+| primaryMuscles | 875 | 100.0% | Critical for recovery and target accounting. |
+| category | 875 | 100.0% | strength / stretching / plyometrics / etc. |
+| level | 875 | 100.0% | beginner / intermediate / expert |
+| images | 873 | 99.8% | Upstream rows have 2 photos each; 2 project-authored entries are text-only. |
+| instructions | 870 | 99.4% | 5 upstream rows are missing instructions. |
+| force | 845 | 96.6% | push / pull / static; 30 are missing or null. |
+| equipment | 798 | 91.2% | 77 upstream blanks are covered by app-side backfill. |
+| mechanic | 788 | 90.1% | compound / isolation; 87 are missing. |
+| secondaryMuscles | 603 | 68.9% | 272 have no secondaries; this remains the biggest recovery-accuracy gap. |
 
-**The two gaps that matter:** missing `equipment` (91% — needed for the generator's equipment filter) and sparse `secondaryMuscles` (69% — needed so the recovery model credits assisting muscles). Both are fixable by hand or by enriching from wger.
-
----
-
-## Content composition
-
-- **By category:** strength 581, stretching 123, plyometrics 61, powerlifting 38, olympic weightlifting 35, strongman 21, cardio 14.
-- **By level:** beginner 523, intermediate 293, expert 57.
-- **By equipment:** barbell 170, dumbbell 123, "other" 122, body only 111, cable 81, machine 67, kettlebells 53, bands 20, plus medicine/exercise ball, foam roll, e-z bar. (77 unlabeled.)
-
-Plenty of strength coverage across all the common equipment a gym profile would specify. Cardio is thin (14) — expected, and lower priority for a lifting-focused app.
+The two gaps that matter most are still sparse secondary muscles and missing
+upstream equipment metadata. Equipment is normalized in
+`app/src/db/equipmentBackfill.ts`; secondary-muscle enrichment remains pending.
 
 ---
 
-## Proposed 14-group muscle taxonomy
+## Content Composition
 
-The dataset uses 17 raw muscle labels. These collapse cleanly into **14 canonical groups** for the recovery model and set targets. Every raw label is accounted for — no orphans.
+- **By category:** strength 583, stretching 123, plyometrics 61,
+  powerlifting 38, olympic weightlifting 35, strongman 21, cardio 14.
+- **By level:** beginner 525, intermediate 293, expert 57.
+- **By equipment:** barbell 170, dumbbell 124, other 123, body only 111,
+  cable 81, machine 67, kettlebells 53, bands 20, plus medicine ball,
+  exercise ball, foam roll, and e-z curl bar. 77 upstream rows are unlabeled
+  before app-side backfill.
+- **By source:** free-exercise-db 873, hypertrophyos 2.
+
+Cardio is intentionally thin. The app is lifting-first; cardio remains lower
+priority for P4.
+
+---
+
+## Canonical Muscle Taxonomy
+
+The dataset uses 17 raw muscle labels. These collapse into 14 canonical groups
+for recovery, target sets, generator split logic, and the body map.
 
 | Canonical group | Maps from raw labels |
 |---|---|
@@ -60,42 +84,53 @@ The dataset uses 17 raw muscle labels. These collapse cleanly into **14 canonica
 | Hips / Adductors | adductors, abductors |
 | Abdominals | abdominals |
 
-### Coverage per group (weighted: primary = 1 set, secondary = 0.5 — same rule Fitbod uses)
+### Current Coverage
+
+Weighted load uses the app invariant: primary = 1.0, secondary = 0.5. If raw
+primary and secondary labels collapse into the same canonical group, primary
+wins.
 
 | Group | As primary | Weighted load |
-|---|---|---|
-| Shoulders | 127 | 231.5 |
-| Quadriceps | 148 | 189.0 |
-| Hamstrings | 79 | 179.5 |
-| Triceps | 71 | 144.5 |
+|---|---:|---:|
+| Shoulders | 128 | 232.5 |
+| Quadriceps | 148 | 187.5 |
+| Hamstrings | 79 | 178.0 |
+| Triceps | 71 | 145.0 |
 | Glutes | 22 | 132.0 |
-| Upper Back | 72 | 132.0 |
 | Abdominals | 93 | 121.0 |
 | Calves | 28 | 118.5 |
 | Chest | 84 | 115.5 |
-| Biceps | 53 | 90.0 |
+| Upper Back | 72 | 103.5 |
+| Biceps | 54 | 91.0 |
 | Lower Back | 27 | 79.0 |
-| Forearms | 25 | 72.0 |
+| Forearms | 26 | 73.5 |
 | Traps | 23 | 64.5 |
-| Hips / Adductors | 21 | 59.0 |
+| Hips / Adductors | 21 | 56.0 |
 
-Every group has enough exercises to generate varied workouts. Glutes and Calves look light as *primary* movers but are well-covered as secondary (which is physiologically correct — they assist heavily in compound lifts), so the weighted view is the honest one.
-
----
-
-## What this means for the build
-
-1. **Green light on the dataset.** 873 exercises with guaranteed primary-muscle mapping and static photos is enough for Phase 1 (tracker) and Phase 2 (generator).
-2. **Cleanup tasks before the generator works well:**
-   - Backfill **equipment** on the 77 blanks (otherwise they're invisible to equipment-filtered generation). Initial app-side normalization is implemented in `app/src/db/equipmentBackfill.ts`.
-   - Enrich **secondaryMuscles** on the 272 blanks (otherwise the recovery model under-credits assisting muscles). wger is the source to pull from.
-3. **Adopt the 14-group taxonomy** as the canonical muscle model across recovery, set targets, and the body map. Store the raw→canonical mapping as a lookup table in the app.
+Every group has enough coverage to generate varied workouts. Glutes and calves
+are light as primary movers but are well represented as secondary muscles in
+compound lower-body work.
 
 ---
 
-## Files now in your folder
-- `exercises.json` — the full 873-exercise dataset (ready to import).
-- Images are referenced by path; they can be pulled from the repo when needed (not downloaded yet — ~2,600 files).
+## Build Implications
 
-## Suggested next step
-Two natural directions: (a) **define the data model / schema** for the app (exercises + logged sets + recovery state), now that we know the real shape of the source data; or (b) **do the data cleanup** — backfill equipment and enrich secondary muscles. I'd suggest the schema first, since it tells us exactly what fields the cleanup needs to produce.
+1. The dataset is green-lit for the app: 875 exercises with guaranteed primary
+   muscle mapping and 14-group canonical normalization.
+2. The app can import the attached sample workout export at 100/100 unique
+   exercise-name coverage after aliases plus the two project-authored entries.
+3. Outstanding cleanup:
+   - Enrich secondary muscles on 272 rows.
+   - Bundle or cache upstream exercise photos for full offline use.
+   - Add exact photos for project-authored text-only entries when licensed
+     assets are available.
+   - Fill the remaining instruction/mechanic/force metadata gaps.
+
+---
+
+## Files
+
+- `exercises.json` - root design-side copy of the 875-exercise dataset.
+- `app/src/data/exercises.json` - app runtime copy of the same dataset.
+- Images are still referenced by upstream path and loaded lazily from the pinned
+  CDN ref; full offline image bundling remains pending.

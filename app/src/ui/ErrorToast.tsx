@@ -25,14 +25,14 @@ export default function ErrorToast() {
         role="alert"
         className="pointer-events-auto flex max-w-md items-start gap-3 rounded-card border border-rose-500/40 bg-surface px-4 py-3 text-sm text-rose-200 shadow-lg backdrop-blur"
       >
-        <span className="mt-0.5 shrink-0">⚠️</span>
+        <span className="mt-0.5 shrink-0">!</span>
         <span className="min-w-0 flex-1 break-words">{message}</span>
         <button
           onClick={() => setMessage(null)}
           aria-label="Dismiss"
           className="shrink-0 text-muted hover:text-ink"
         >
-          ✕
+          x
         </button>
       </div>
     </div>

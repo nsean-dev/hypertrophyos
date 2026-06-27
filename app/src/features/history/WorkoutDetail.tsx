@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db } from '../../db/db'
@@ -5,12 +6,14 @@ import { getExercise } from '../../db/content'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
+import { buildWorkoutReport } from '../../lib/workoutReport'
 import { estimateCalories } from '../../engines/calories'
 
 export default function WorkoutDetail() {
   const { workoutId } = useParams()
   const navigate = useNavigate()
   const settings = useSettings()
+  const [copyStatus, setCopyStatus] = useState<string | null>(null)
 
   const data = useLiveQuery(async () => {
     if (!workoutId) return null
@@ -25,7 +28,7 @@ export default function WorkoutDetail() {
     return { workout, blocks }
   }, [workoutId])
 
-  if (data === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading…</div>
+  if (data === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
   if (data === null) return <div className="p-6 text-center text-sm text-muted-deep">Workout not found.</div>
 
   const { workout, blocks } = data
@@ -36,11 +39,37 @@ export default function WorkoutDetail() {
       ? (workout.completedAt - workout.startedAt) / 60000
       : undefined
   const calories = estimateCalories(allSets, settings.bodyweightKg, durationMin)
+  const completedLabel = workout.completedAt ? new Date(workout.completedAt).toLocaleString() : ''
+
+  async function copyReport() {
+    if (!navigator.clipboard) {
+      setCopyStatus('Clipboard unavailable')
+      return
+    }
+    const report = buildWorkoutReport({
+      workoutName: workout.name,
+      completedLabel,
+      durationMin,
+      volumeKg: volume,
+      calories,
+      units: settings.units,
+      exercises: blocks.map(({ we, exercise, sets }) => ({
+        name: exercise?.name ?? we.exerciseId,
+        sets,
+      })),
+    })
+    try {
+      await navigator.clipboard.writeText(report)
+      setCopyStatus('Copied')
+    } catch {
+      setCopyStatus('Copy failed')
+    }
+  }
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
-        ← Back
+        Back
       </button>
 
       <div>
@@ -52,6 +81,15 @@ export default function WorkoutDetail() {
           <span>{blocks.length} exercises</span>
           <span>{formatWeight(volume, settings.units, 0)} volume</span>
           {calories > 0 && <span>{calories} kcal</span>}
+        </div>
+        <div className="mt-3 flex items-center gap-2">
+          <button
+            onClick={copyReport}
+            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
+          >
+            Copy Report
+          </button>
+          {copyStatus && <span className="text-xs text-muted-deep">{copyStatus}</span>}
         </div>
       </div>
 
@@ -71,11 +109,11 @@ export default function WorkoutDetail() {
                     {s.isWarmup ? 'W' : i + 1}
                   </span>
                   <span className="text-muted">
-                    {s.reps ?? '—'} reps
+                    {s.reps ?? '-'} reps
                     {s.weightKg != null && s.weightKg > 0
-                      ? ` × ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
+                      ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
                       : ''}
-                    {s.multiplier !== 1 ? ` (×${s.multiplier})` : ''}
+                    {s.multiplier !== 1 ? ` (x${s.multiplier})` : ''}
                   </span>
                   {!s.isWarmup && effectiveLoad(s) > 0 && (
                     <span className="ml-auto text-xs text-muted-deep">

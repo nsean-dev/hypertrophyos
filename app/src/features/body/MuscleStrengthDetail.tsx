@@ -19,15 +19,15 @@ export default function MuscleStrengthDetail() {
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
-        ← Back
+        Back
       </button>
       <div>
-        <p className="eyebrow">{REGION_LABELS[group.region]} · strength</p>
+        <p className="eyebrow">{REGION_LABELS[group.region]} - strength</p>
         <h1 className="font-display text-3xl tracking-tight text-ink">{group.name}</h1>
       </div>
 
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="font-display text-5xl tabular-nums text-accent">{current || '—'}</p>
+        <p className="font-display text-5xl tabular-nums text-accent">{current || '-'}</p>
         <p className="mt-1 text-sm text-muted">Current {group.name} strength</p>
       </div>
 

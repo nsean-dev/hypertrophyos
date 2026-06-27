@@ -144,10 +144,13 @@ export default function PlanScreen() {
         <Toggle label="Focus exercises" on={plan.focusExercisesEnabled} onChange={(v) => save({ focusExercisesEnabled: v })} />
         <Toggle label="Warm-up sets" on={plan.warmupSetsEnabled} onChange={(v) => save({ warmupSetsEnabled: v })} />
         <Toggle label="Circuits & supersets" on={plan.circuitsSupersetsEnabled} onChange={(v) => save({ circuitsSupersetsEnabled: v })} />
+        <Toggle label="Timed intervals" on={plan.timedIntervalsEnabled} onChange={(v) => save({ timedIntervalsEnabled: v })} />
+        <Toggle label="Cardio" on={plan.cardioEnabled} onChange={(v) => save({ cardioEnabled: v })} />
+        <Toggle label="Stretching" on={plan.stretchingEnabled} onChange={(v) => save({ stretchingEnabled: v })} />
         <Toggle label="Bodyweight only" on={plan.bodyweightOnly} onChange={(v) => save({ bodyweightOnly: v })} />
       </div>
 
-      <Field label="Equipment" hint={plan.equipment.length === 0 ? 'None selected — all equipment is available.' : `${plan.equipment.length} selected`}>
+      <Field label="Equipment" hint={plan.equipment.length === 0 ? 'None selected - all equipment is available.' : `${plan.equipment.length} selected`}>
         <div className="flex flex-wrap gap-1.5">
           {EQUIPMENT.map((eq) => {
             const on = plan.equipment.includes(eq)

@@ -47,7 +47,7 @@ export default function TrendChart({
       </div>
 
       {series === undefined ? (
-        <p className="py-6 text-center text-xs text-muted-deep">Loading…</p>
+        <p className="py-6 text-center text-xs text-muted-deep">Loading...</p>
       ) : values.length < 2 ? (
         <p className="py-6 text-center text-xs text-muted-deep">Not enough history in this range yet.</p>
       ) : (

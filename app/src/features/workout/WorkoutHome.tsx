@@ -57,7 +57,7 @@ export default function WorkoutHome() {
         >
           <p className="eyebrow text-accent">In progress</p>
           <p className="mt-1 font-display text-2xl text-ink">{activeWorkout.name}</p>
-          <p className="mt-2 text-sm font-semibold text-accent">Resume workout →</p>
+          <p className="mt-2 text-sm font-semibold text-accent">Resume workout -&gt;</p>
         </button>
       ) : (
         <div className="flex flex-col gap-2.5">
@@ -66,14 +66,14 @@ export default function WorkoutHome() {
             disabled={generating}
             className="rounded-card bg-accent py-4 text-center text-sm font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-60"
           >
-            {generating ? 'Generating…' : '✦ Generate Workout'}
+            {generating ? 'Generating...' : 'Generate Workout'}
           </button>
           <div className="flex gap-2.5">
             <button
               onClick={start}
               className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-xs font-semibold uppercase tracking-label text-muted"
             >
-              ＋ Start blank
+              + Start blank
             </button>
             <NavLink
               to="/plan"
@@ -110,6 +110,22 @@ export default function WorkoutHome() {
           </ul>
         )}
       </div>
+
+      {recentSorted.length > 0 && (
+        <section className="rounded-card border border-accent/30 bg-focus p-4">
+          <p className="eyebrow text-accent">Local data</p>
+          <p className="mt-2 text-sm text-muted">
+            Your log is saved on this device. Export a full backup before clearing browser data,
+            changing devices, or switching domains.
+          </p>
+          <NavLink
+            to="/settings"
+            className="mt-3 inline-flex rounded-lg bg-accent px-3 py-2 text-xs font-semibold uppercase tracking-label text-accent-ink"
+          >
+            Open Settings
+          </NavLink>
+        </section>
+      )}
     </div>
   )
 }

@@ -255,6 +255,15 @@ export default function Settings() {
       </section>
 
       <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Install</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          HypertrophyOS is a local-first web app. Add it to your home screen from your browser
+          menu for app-style launch, and keep full JSON backups before clearing browser data or
+          moving devices.
+        </p>
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Backup</h2>
         <p className="text-xs text-muted-deep">
           Full backups include local workouts, sets, plan settings, app preferences, and body snapshots.

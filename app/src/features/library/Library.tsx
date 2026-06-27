@@ -58,7 +58,7 @@ export default function Library({
       <input
         value={query}
         onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search exercises…"
+        placeholder="Search exercises..."
         className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep focus:border-accent"
       />
 
@@ -100,11 +100,11 @@ export default function Library({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-ink">{e.name}</p>
                 <p className="mb-1 text-xs capitalize text-muted-deep">
-                  {e.equipment ?? 'no equipment'} · {e.level}
+                  {e.equipment ?? 'no equipment'} - {e.level}
                 </p>
                 <MuscleTags muscles={e.muscles.slice(0, 3)} />
               </div>
-              {picking && <span className="px-1 text-xl text-accent">＋</span>}
+              {picking && <span className="px-1 text-xl text-accent">+</span>}
             </button>
           </li>
         ))}

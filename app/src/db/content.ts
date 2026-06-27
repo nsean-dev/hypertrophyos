@@ -18,6 +18,8 @@ interface RawExercise {
   images?: string[]
   primaryMuscles?: string[]
   secondaryMuscles?: string[]
+  isCustom?: boolean
+  source?: string
 }
 
 function buildMuscles(raw: RawExercise): ExerciseMuscle[] {
@@ -60,8 +62,8 @@ function normalize(raw: RawExercise): Exercise {
     instructions: raw.instructions ?? [],
     images: raw.images ?? [],
     muscles: buildMuscles(raw),
-    isCustom: false,
-    source: 'free-exercise-db',
+    isCustom: raw.isCustom ?? false,
+    source: raw.source ?? 'free-exercise-db',
   }
 }
 

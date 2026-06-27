@@ -1,7 +1,7 @@
 import { Suspense, lazy } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, DEFAULT_SETTINGS } from './db/db'
+import { db, DEFAULT_SETTINGS, migrateLegacyDatabase } from './db/db'
 import Layout from './ui/Layout'
 
 const WorkoutHome = lazy(() => import('./features/workout/WorkoutHome'))
@@ -44,7 +44,10 @@ const router = createBrowserRouter([
 ])
 
 function AppContent() {
-  const settings = useLiveQuery(async () => (await db.settings.get('singleton')) ?? null, [])
+  const settings = useLiveQuery(async () => {
+    await migrateLegacyDatabase()
+    return (await db.settings.get('singleton')) ?? null
+  }, [])
   if (settings === undefined) return <PageFallback />
   const effectiveSettings = settings
     ? { ...DEFAULT_SETTINGS, ...settings, id: 'singleton' as const }

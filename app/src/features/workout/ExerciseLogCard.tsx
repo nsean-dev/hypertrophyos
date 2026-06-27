@@ -8,6 +8,7 @@ import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { effectiveLoad } from '../../lib/volume'
 import { reportError, surface } from '../../ui/errors'
+import { usePlanConfig } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
 import type { Units, WorkoutExercise } from '../../types'
 
@@ -18,46 +19,72 @@ export default function ExerciseLogCard({
 }: {
   we: WorkoutExercise
   units: Units
-  onSetLogged: () => void
+  onSetLogged: (restSeconds?: number | null) => void
 }) {
   const exercise = getExercise(we.exerciseId)
+  const plan = usePlanConfig()
   const sets = useLiveQuery(
     () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
     [we.id],
   )
   const [reps, setReps] = useState('')
   const [weight, setWeight] = useState('')
+  const [multiplier, setMultiplier] = useState('')
   const [warmup, setWarmup] = useState(false)
 
   if (!exercise) return null
   const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
+  const hasWarmups = rows.some((s) => s.isWarmup)
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
     we.targetWeightKg != null ? Number(kgToDisplay(we.targetWeightKg, units).toFixed(1)) : null
   const prescription =
     we.targetSets != null && we.targetReps != null
-      ? `${we.targetSets} × ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}`
+      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}`
       : null
 
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
   const plateWeight = parseNonNegative(weight) ?? targetWeightDisplay
+  const showWarmupSuggestions =
+    plan.warmupSetsEnabled &&
+    !hasWarmups &&
+    exercise.mechanic === 'compound' &&
+    we.targetWeightKg != null &&
+    we.targetWeightKg > 0
+  const warmupTargetWeightKg = showWarmupSuggestions ? we.targetWeightKg : null
 
   async function add() {
     const r = parseNonNegative(reps)
     const wDisplay = parseNonNegative(weight)
+    const m = parseNonNegative(multiplier)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
     try {
-      await logSet(we.id, { reps: r, weightKg, isWarmup: warmup })
+      await logSet(we.id, { reps: r, weightKg, isWarmup: warmup, multiplier: m ?? 1 })
     } catch (err) {
       reportError(err, 'Could not log set')
       return
     }
     setReps('')
     setWeight('')
-    if (!warmup) onSetLogged()
+    setMultiplier('')
+    if (!warmup) onSetLogged(we.restSeconds)
+  }
+
+  async function addWarmupSet(percent: number, warmupReps: number) {
+    if (we.targetWeightKg == null) return
+    try {
+      await logSet(we.id, {
+        reps: warmupReps,
+        weightKg: we.targetWeightKg * percent,
+        isWarmup: true,
+        multiplier: 1,
+      })
+    } catch (err) {
+      reportError(err, 'Could not log warm-up')
+    }
   }
 
   function prefillFromLast() {
@@ -66,6 +93,7 @@ export default function ExerciseLogCard({
     setWeight(
       lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
     )
+    setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
   }
 
   return (
@@ -81,7 +109,15 @@ export default function ExerciseLogCard({
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
               <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
-                ★ Focus
+                Focus
+              </span>
+            )}
+            {we.supersetGroup != null && (
+              <span
+                title="Superset group"
+                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted"
+              >
+                S{we.supersetGroup}
               </span>
             )}
             <Link to={`/library/${exercise.id}`} className="truncate text-sm font-semibold text-ink">
@@ -90,10 +126,27 @@ export default function ExerciseLogCard({
           </div>
           <p className="text-xs capitalize text-muted-deep">
             {exercise.equipment ?? 'bodyweight'}
-            {prescription && <span className="text-accent/80"> · {prescription}</span>}
+            {prescription && <span className="text-accent/80"> - {prescription}</span>}
           </p>
           {isBarbell && plateWeight != null && plateWeight > 0 && (
             <PlateBreakdown weightDisplay={plateWeight} units={units} />
+          )}
+          {warmupTargetWeightKg != null && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-deep">
+              <span>Warm-ups</span>
+              <button
+                onClick={() => addWarmupSet(0.5, 5)}
+                className="rounded bg-surface-2 px-2 py-1 text-muted hover:text-ink"
+              >
+                5 @ {Number(kgToDisplay(warmupTargetWeightKg * 0.5, units).toFixed(1))} {units}
+              </button>
+              <button
+                onClick={() => addWarmupSet(0.75, 3)}
+                className="rounded bg-surface-2 px-2 py-1 text-muted hover:text-ink"
+              >
+                3 @ {Number(kgToDisplay(warmupTargetWeightKg * 0.75, units).toFixed(1))} {units}
+              </button>
+            </div>
           )}
         </div>
         <button
@@ -106,10 +159,11 @@ export default function ExerciseLogCard({
 
       {rows.length > 0 && (
         <div className="px-3 py-2">
-          <div className="grid grid-cols-[2rem_1fr_1fr_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+          <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
             <span>Set</span>
             <span>Reps</span>
             <span>Weight ({units})</span>
+            <span>Mult</span>
             <span title="warm-up">W</span>
             <span></span>
           </div>
@@ -119,14 +173,14 @@ export default function ExerciseLogCard({
         </div>
       )}
 
-      <div className="grid grid-cols-[2rem_1fr_1fr_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
+      <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
         <button
           onClick={prefillFromLast}
           disabled={!lastWorking}
           title="Copy last set"
           className="text-xs text-muted-deep disabled:opacity-30"
         >
-          ⤴
+          Copy
         </button>
         <input
           value={reps}
@@ -143,6 +197,14 @@ export default function ExerciseLogCard({
           className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
         />
         <input
+          value={multiplier}
+          onChange={(e) => setMultiplier(e.target.value)}
+          inputMode="decimal"
+          placeholder="1"
+          title="multiplier"
+          className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+        />
+        <input
           type="checkbox"
           checked={warmup}
           onChange={(e) => setWarmup(e.target.checked)}
@@ -153,7 +215,7 @@ export default function ExerciseLogCard({
           onClick={add}
           className="rounded-md bg-accent py-1.5 text-sm font-bold text-accent-ink"
         >
-          ＋
+          +
         </button>
       </div>
     </div>
@@ -171,7 +233,7 @@ function SetRow({
 }) {
   const load = effectiveLoad(set)
   return (
-    <div className="grid grid-cols-[2rem_1fr_1fr_2rem_1.5rem] items-center gap-2 py-1">
+    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_1.5rem] items-center gap-2 py-1">
       <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
         {set.isWarmup ? 'W' : index + 1}
       </span>
@@ -190,11 +252,19 @@ function SetRow({
         inputMode="decimal"
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
       />
-      <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg·reps`}>
-        {set.multiplier !== 1 ? `×${set.multiplier}` : ''}
+      <input
+        defaultValue={set.multiplier !== 1 ? set.multiplier : ''}
+        onBlur={(e) => surface(updateSet(set.id, { multiplier: parseNonNegative(e.target.value) ?? 1 }), 'Could not save set')}
+        inputMode="decimal"
+        placeholder="1"
+        title={`${Math.round(load)} kg-reps`}
+        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg-reps`}>
+        {set.isWarmup ? 'W' : ''}
       </span>
       <button onClick={() => surface(deleteSet(set.id), 'Could not delete set')} className="text-xs text-muted-deep hover:text-rose-400">
-        ✕
+        x
       </button>
     </div>
   )

@@ -24,14 +24,14 @@ export default function ExerciseDetail() {
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
-        ← Back
+        Back
       </button>
 
       <div>
         <h1 className="font-display text-3xl tracking-tight text-ink">{exercise.name}</h1>
         <p className="mt-0.5 text-xs capitalize text-muted-deep">
-          {exercise.equipment ?? 'no equipment'} · {exercise.level} ·{' '}
-          {exercise.mechanic ?? 'n/a'} · {exercise.category}
+          {exercise.equipment ?? 'no equipment'} - {exercise.level} -{' '}
+          {exercise.mechanic ?? 'n/a'} - {exercise.category}
         </p>
       </div>
 

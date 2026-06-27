@@ -38,8 +38,8 @@ Why this first:
 
 Build tasks before public PWA launch:
 
-- First-run onboarding is implemented for goal, experience, split, equipment, schedule, units, and bodyweight; continue with install guidance and real-device polish.
-- Add a clear backup/export reminder in Settings and after the first completed workout.
+- First-run onboarding is implemented for goal, experience, split, equipment, schedule, units, and bodyweight; continue with real-device polish.
+- In-app install/storage guidance and a post-workout backup reminder are implemented; real-device copy and placement can still be tuned.
 - JSON backup/restore is implemented alongside CSV; keep hardening it with real-device testing because CSV is useful but lossy for full app state.
 - Add a small "data lives on this device" explanation until sync exists.
 - Test iOS Safari install, Android Chrome install, offline launch, workout logging, and reload persistence.
@@ -144,7 +144,7 @@ Use stores when one of these becomes true:
 
 Continue in this order:
 
-1. Finish P4 local-first parity work: plan editor completion, saved workouts, guided mode, in-workout feedback/RiR, workout report/share flow, and progress photos as local-only.
+1. Finish P4 local-first parity work in the order captured by `Competitive-Research-Grocery-List.md`: plan editor completion, program/template data model, saved workouts, guided mode, in-workout feedback/RiR, transparent progression rules, workout report/share flow, and progress photos as local-only.
 2. Harden PWA launch: install prompts, backup/restore, offline testing, app metadata, privacy copy, and public self-host instructions.
 3. Use the complete JSON backup/restore format as the seed contract for future sync.
 4. Design account sync against `Data-Model.md` before coding it.

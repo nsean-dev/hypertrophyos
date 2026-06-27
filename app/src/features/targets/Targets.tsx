@@ -50,7 +50,7 @@ export default function Targets() {
   const { end } = weekBounds(Date.now())
 
   if (data === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading targets…</div>
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading targets...</div>
   }
   const byId = new Map(data.muscles.map((m) => [m.muscleGroupId, m]))
   const setsLogged = Math.round(data.muscles.reduce((s, m) => s + m.completed, 0))
@@ -60,7 +60,7 @@ export default function Targets() {
   return (
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
-        <p className="eyebrow text-accent">This week · sets per muscle</p>
+        <p className="eyebrow text-accent">This week - sets per muscle</p>
         <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">Weekly Targets</h1>
       </div>
 

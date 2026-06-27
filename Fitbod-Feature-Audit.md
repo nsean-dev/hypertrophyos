@@ -33,6 +33,161 @@ The research pass found several important parity gaps or under-specified areas:
 - Platform parity is broader than "Apple Health/Watch + Strava/Fitbit": iOS widgets, Live Activities, Wear OS, Android Health Connect, and Bluetooth heart-rate device support are now part of the competitive set.
 - The old "Fitbod has no social/community features" statement is outdated. Fitbod now documents Clubs as a beta feature. For HypertrophyOS, this should become an explicit optional later-phase decision, preferably self-hosted and instance-local if built.
 
+## 2026-06-27 deep-dive additions
+
+Fitbod is still the recovery-aware single-session generation benchmark. The current help center shows that Fitbod's real product surface is broader than "generate a workout":
+
+### Plan and recommendation settings
+
+Fitbod's My Plan surface centralizes settings that affect future recommendations:
+- location/gym profile and equipment,
+- workout duration,
+- workouts per week and schedule,
+- training split,
+- fitness goal and fitness discipline,
+- fitness experience,
+- exercise variability/diversity,
+- focus exercises,
+- bodyweight-only,
+- warm-up sets,
+- circuits and supersets,
+- timed intervals,
+- cardio recommendations,
+- stretching/warm-up/cooldown,
+- manage exercises,
+- injuries and limitations,
+- pregnancy mode.
+
+HypertrophyOS implication:
+- Plan configuration must be more than a few toggles. It should become a stable recommendation contract read by generator, progression, warm-up, interval, and replacement logic.
+
+### Today's workout customization
+
+Fitbod separates durable plan settings from temporary session adjustments:
+- Swap within current training split.
+- Pick muscle groups for today's workout.
+- Load saved workouts.
+- Create from scratch.
+- Use on-demand workouts.
+- Adjust today's duration.
+- Adjust today's available equipment.
+
+HypertrophyOS implication:
+- Add a "today only" layer on top of `PlanConfig`, so users can change time/equipment/muscle focus without mutating the long-term plan.
+
+### Workout editing and execution
+
+Fitbod allows editing before, during, and after workouts:
+- add, delete, replace, reorder exercises,
+- edit target muscle groups,
+- edit duration/equipment before start,
+- pause workouts,
+- save workouts,
+- add exercise notes,
+- log reps/weight/duration,
+- capture RIR,
+- run rest timers,
+- use warm-ups,
+- use circuits/supersets,
+- use timed intervals,
+- review workout report afterward.
+
+HypertrophyOS implication:
+- Guided mode must not remove power-user editing. The right shape is fast guided logging plus an escape hatch to full workout editing.
+
+### Circuits and supersets
+
+Fitbod supports both automatic grouping and manual grouping. Groups can be created in planned or in-progress workouts, reordered as sections, duplicated, unbundled, logged together, and in some cases normalized to use common weights.
+
+HypertrophyOS implication:
+- `superset_group` is not enough long term. We likely need a `WorkoutSection` or `ExerciseGroup` abstraction for circuits/supersets with type, order, rounds, and section actions.
+
+### Custom exercises
+
+Fitbod custom exercises include:
+- name,
+- primary and secondary muscles,
+- reps or timed tracking,
+- weight-based or bodyweight tracking,
+- unilateral or bilateral,
+- equipment,
+- private user library,
+- saved-workout inclusion,
+- recovery and calorie contribution.
+
+Limitations from Fitbod's docs:
+- custom exercises are not automatically recommended by Fitbod's algorithm,
+- custom exercise details cannot be edited after creation.
+
+HypertrophyOS implication:
+- HypertrophyOS should exceed Fitbod here: custom exercises should be editable and eligible for generation when metadata is complete.
+
+### Feedback loops
+
+Fitbod documents several feedback surfaces:
+- recommend more,
+- recommend less,
+- exclude exercises,
+- RIR / exertion,
+- no-more-reps style failure signal,
+- injuries and limitations,
+- exercise notes.
+
+HypertrophyOS implication:
+- Treat feedback as source records, not UI-only flags. Feedback should influence generator eligibility, replacement ranking, progression, and future explainability.
+
+### Reports and analytics
+
+Fitbod's progress surface includes:
+- workout reports,
+- weekly set targets,
+- records and metrics,
+- live heart-rate tracking,
+- year-in-review reports,
+- muscle recovery,
+- body composition,
+- progress/performance tracking,
+- strength and estimated-max trends.
+
+HypertrophyOS implication:
+- Workout completion needs a report screen. Longer-term analytics should expose "all workouts" versus "active program" and make volume/target/recovery effects clear.
+
+### Platform and ecosystem
+
+Fitbod's current help center documents:
+- Apple Health,
+- Apple Watch,
+- Apple AirPods Pro support,
+- Health Connect on Android,
+- Wear OS on Android,
+- iOS widgets,
+- Clubs beta.
+
+HypertrophyOS implication:
+- PWA remains the correct first launch path, but native/platform work should be kept as P5. Avoid promising these surfaces before local-first core parity works.
+
+## Fitbod vs MacroFactor Workouts product distinction
+
+Fitbod is strongest at:
+- recovery-aware daily workout generation,
+- body map/recovery presentation,
+- quick swap/replacement flows,
+- integrated workout reports,
+- wearable/platform surfaces.
+
+MacroFactor Workouts is strongest at:
+- structured multi-cycle programs,
+- editable program targets,
+- RIR-aware smart progression,
+- equipment-aware progression constraints,
+- detailed program import/export and dashboard analytics.
+
+HypertrophyOS should combine the functional shape:
+- Fitbod-like daily recommendation and recovery,
+- MacroFactor-like program/template/progression architecture,
+- Strong/Hevy-like fast manual logging,
+- open-source local ownership and transparent engine explanations.
+
 ## Parity matrix
 
 Status key: Built = present in the current web app; Partial = some foundation exists but not full parity; Missing = not implemented; Excluded = intentionally out of scope.

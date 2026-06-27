@@ -384,7 +384,7 @@ function formatMetricLine(metric: BodyMetric, units: Units): string {
     const value = metric[key]
     if (value != null) parts.push(`${label} ${Number(value.toFixed(1))} cm`)
   }
-  return parts.length ? parts.join(' · ') : 'Note only'
+  return parts.length ? parts.join(' - ') : 'Note only'
 }
 
 function RegionGroups({ render }: { render: (id: number, name: string) => React.ReactNode }) {
@@ -404,7 +404,7 @@ function RecoveryView() {
   const recovery = useRecovery()
   const completed = useLiveQuery(() => db.workouts.where('status').equals('completed').toArray(), [])
   if (recovery === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading recovery…</div>
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading recovery...</div>
   }
   const byId = new Map(recovery.map((s) => [s.muscleGroupId, s]))
   const freshCount = recovery.filter((s) => s.recoveredPct >= FRESH_THRESHOLD).length
@@ -415,7 +415,7 @@ function RecoveryView() {
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3">
         <div className="ol-card p-4">
-          <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '—'}</p>
+          <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '-'}</p>
           <p className="mt-1 text-xs text-muted">
             {daysSince === null ? 'No workouts yet' : daysSince === 1 ? 'day since last workout' : 'days since last workout'}
           </p>
@@ -443,7 +443,7 @@ function StrengthView() {
   const strength = useStrength()
   const series = useStrengthSeries()
   if (strength === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading strength…</div>
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading strength...</div>
   }
   const byId = new Map(strength.perMuscle.map((s) => [s.muscleGroupId, s.score]))
   const trained = strength.perMuscle.filter((s) => s.score > 0).length
@@ -454,7 +454,7 @@ function StrengthView() {
   return (
     <div className="flex flex-col gap-5">
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '—'}</p>
+        <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '-'}</p>
         <p className="mt-1 text-sm text-muted">Overall strength score</p>
         {strength.overall === 0 && (
           <p className="mt-2 text-xs text-muted-deep">Log some weighted sets to build your score.</p>
@@ -462,7 +462,7 @@ function StrengthView() {
       </div>
       {values.length >= 2 && (
         <div className="ol-card p-4">
-          <p className="eyebrow mb-2">Trend · last {values.length} weeks</p>
+          <p className="eyebrow mb-2">Trend - last {values.length} weeks</p>
           <Sparkline values={values} />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
@@ -485,13 +485,13 @@ function StrengthView() {
           const score = byId.get(id) ?? 0
           return (
             <Link key={id} to={`/body/muscle/${id}`} className="block rounded-card px-1 hover:bg-surface-2">
-              <Bar name={name} pct={score} label={score > 0 ? String(score) : '—'} />
+              <Bar name={name} pct={score} label={score > 0 ? String(score) : '-'} />
             </Link>
           )
         }}
       />
       <p className="text-center text-xs text-muted-deep">
-        {trained}/14 muscle groups scored · tap a muscle for its trend.
+        {trained}/14 muscle groups scored - tap a muscle for its trend.
       </p>
     </div>
   )

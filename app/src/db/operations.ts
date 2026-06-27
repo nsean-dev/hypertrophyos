@@ -20,7 +20,13 @@ import {
 import { clamp, sanitizeFinite, sanitizeNonNegative, sanitizeMultiplier } from '../lib/num'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../engines/targets'
-import { generateWorkout, type GeneratedWorkout, type SplitDay } from '../engines/generator'
+import {
+  GENERATOR_CONFIG,
+  generateWorkout,
+  type GeneratedWorkout,
+  type GeneratorProgressionHistory,
+  type SplitDay,
+} from '../engines/generator'
 import type {
   Workout,
   WorkoutExercise,
@@ -188,12 +194,20 @@ export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> 
   })
   const targetDeficit = targetDeficitMultipliers(muscles)
 
-  // Last working weight per exercise (progression) + recently-used set (variability).
+  // Last working weight per exercise (legacy fallback), detailed progression source,
+  // and recently-used exercise ids (variability).
   const lastWeightByExercise = new Map<string, number>()
   const lastAtByExercise = new Map<string, number>()
+  const progressionByExercise = new Map<string, GeneratorProgressionHistory>()
+  const progressionAtByExercise = new Map<string, number>()
+  const setsByWorkoutExercise = new Map<string, ExerciseSet[]>()
   const recentExerciseIds = new Set<string>()
   const recentCut = now - 14 * 86_400_000
   for (const s of sets) {
+    const existingSets = setsByWorkoutExercise.get(s.workoutExerciseId)
+    if (existingSets) existingSets.push(s)
+    else setsByWorkoutExercise.set(s.workoutExerciseId, [s])
+
     if (s.isWarmup || s.weightKg == null || s.weightKg <= 0) continue
     const exId = exerciseIdByWe.get(s.workoutExerciseId)
     if (!exId) continue
@@ -203,12 +217,34 @@ export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> 
       lastWeightByExercise.set(exId, s.weightKg)
     }
   }
+  const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
+  for (const we of wes) {
+    if (!we) continue
+    const sessionSets = setsByWorkoutExercise.get(we.id) ?? []
+    const workingSets = sessionSets.filter((s) => !s.isWarmup && s.reps != null)
+    if (workingSets.length === 0) continue
+    const latestAt = workingSets.reduce((max, s) => Math.max(max, s.loggedAt), 0)
+    if (latestAt <= (progressionAtByExercise.get(we.exerciseId) ?? -1)) continue
+    const topWeightKg = workingSets.reduce((max, s) => Math.max(max, s.weightKg ?? 0), 0)
+    progressionAtByExercise.set(we.exerciseId, latestAt)
+    progressionByExercise.set(we.exerciseId, {
+      prescription: {
+        sets: we.targetSets ?? Math.max(1, workingSets.length),
+        reps: we.targetReps ?? repRange[0],
+        weightKg: we.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
+        repRange,
+      },
+      performance: sessionSets,
+      mode: plan.goal === 'strength' ? 'weight_first' : 'reps_first',
+    })
+  }
 
   const gen = generateWorkout({
     plan,
     recovery,
     bodyweightKg: settings.bodyweightKg,
     lastWeightByExercise,
+    progressionByExercise,
     recentExerciseIds,
     targetDeficit,
     day,
@@ -388,6 +424,18 @@ function boolField(obj: Record<string, unknown>, key: string, label: string): bo
   return value
 }
 
+function optionalBoolField(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+  fallback: boolean,
+): boolean {
+  const value = obj[key]
+  if (value == null) return fallback
+  if (typeof value !== 'boolean') throw new Error(`${label}.${key} must be a boolean.`)
+  return value
+}
+
 function finiteNumberField(obj: Record<string, unknown>, key: string, label: string): number {
   const value = obj[key]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
@@ -495,6 +543,24 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
       obj,
       'circuitsSupersetsEnabled',
       'backup.data.planConfig',
+    ),
+    timedIntervalsEnabled: optionalBoolField(
+      obj,
+      'timedIntervalsEnabled',
+      'backup.data.planConfig',
+      DEFAULT_PLAN.timedIntervalsEnabled,
+    ),
+    cardioEnabled: optionalBoolField(
+      obj,
+      'cardioEnabled',
+      'backup.data.planConfig',
+      DEFAULT_PLAN.cardioEnabled,
+    ),
+    stretchingEnabled: optionalBoolField(
+      obj,
+      'stretchingEnabled',
+      'backup.data.planConfig',
+      DEFAULT_PLAN.stretchingEnabled,
     ),
     equipment: [...new Set(equipment.map((item) => String(item).trim()).filter(Boolean))],
     bodyweightOnly: boolField(obj, 'bodyweightOnly', 'backup.data.planConfig'),

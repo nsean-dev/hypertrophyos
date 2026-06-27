@@ -1,0 +1,420 @@
+# MacroFactor Workouts Feature Audit
+
+*Research date: 2026-06-27. Purpose: capture MacroFactor Workouts' program, logging, settings, and customization surface so HypertrophyOS can compete cleanly without copying UI, copy, icons, or proprietary logic.*
+
+This document treats "MacroWorkouts" as MacroFactor Workouts, the training app in the MacroFactor ecosystem.
+
+## Sources checked
+
+Primary MacroFactor sources:
+- MacroFactor Workouts collection - https://help.macrofactorapp.com/en/collections/20-macrofactor-workouts
+- Programs collection - https://help.macrofactorapp.com/en/collections/23-programs
+- Create a New Program via Smart Generation - https://help.macrofactorapp.com/en/articles/285-create-a-new-program-via-smart-generation
+- Create a New Program via Build From Scratch - https://help.macrofactorapp.com/en/articles/286-create-a-new-program-via-build-from-scratch
+- How to Import a Workout or Program - https://help.macrofactorapp.com/en/articles/287-how-to-import-a-workout-or-program
+- Starting a New Program - https://help.macrofactorapp.com/en/articles/288-starting-a-new-program
+- Set or Swap Active Programs - https://help.macrofactorapp.com/en/articles/289-set-or-swap-active-programs
+- Duplicate a Program - https://help.macrofactorapp.com/en/articles/290-duplicate-a-program
+- Duplicate a Workout Within a Program - https://help.macrofactorapp.com/en/articles/291-duplicate-a-workout-within-a-program
+- Add or Remove Exercises From a Program - https://help.macrofactorapp.com/en/articles/292-add-or-remove-exercises-from-a-program
+- Setting RIR for Exercises in a Program - https://help.macrofactorapp.com/en/articles/293-setting-rir-for-exercises-in-a-program
+- Change Minimum and Maximum Reps for Exercises in a Program - https://help.macrofactorapp.com/en/articles/294-change-minimum-and-maximum-reps-for-exercises-in-a-program
+- Change Sets for Exercises in a Program - https://help.macrofactorapp.com/en/articles/295-change-sets-for-exercises-in-a-program
+- Reorder Exercises in a Program - https://help.macrofactorapp.com/en/articles/296-reorder-exercises-in-a-program
+- Deload First Cycle or Last Cycle - https://help.macrofactorapp.com/en/articles/297-deload-first-cycle-or-last-cycle
+- Set Up Your Gym Profiles - https://help.macrofactorapp.com/en/articles/300-set-up-your-gym-profiles
+- Change Program Schedule - https://help.macrofactorapp.com/en/articles/301-change-program-schedule
+- Change Number of Cycles in a Program - https://help.macrofactorapp.com/en/articles/302-change-number-of-cycles-in-a-program
+- Change Default Rest Timers - https://help.macrofactorapp.com/en/articles/303-change-default-rest-timers
+- Configuring Warm-Ups - https://help.macrofactorapp.com/en/articles/304-configuring-warm-ups
+- Understanding and Using Smart Progressions - https://help.macrofactorapp.com/en/articles/305-understanding-and-using-smart-progressions
+- What Does the Smart Progression Wand Mean? - https://help.macrofactorapp.com/en/articles/391-what-does-the-smart-progression-wand-mean
+- What Does the Update Program Toggle Do? - https://help.macrofactorapp.com/en/articles/395-what-does-the-update-program-toggle-do
+- What Happens When your Program Ends? - https://help.macrofactorapp.com/en/articles/396-what-happens-when-your-program-ends
+- How to Log a Workout - https://help.macrofactorapp.com/en/articles/310-how-to-log-a-workout
+- Using the Plate Calculator - https://help.macrofactorapp.com/en/articles/313-using-the-plate-calculator
+- Changing RIR During An Active Workout - https://help.macrofactorapp.com/en/articles/314-changing-rir-during-an-active-workout
+- Understanding Bodyweight Contribution - https://help.macrofactorapp.com/en/articles/315-understanding-bodyweight-contribution
+- Logging Full or Partial Reps - https://help.macrofactorapp.com/en/articles/316-logging-full-or-partial-reps
+- Logging Different Types of Sets - https://help.macrofactorapp.com/en/articles/317-logging-different-types-of-sets
+- Supersetting Exercises - https://help.macrofactorapp.com/en/articles/321-supersetting-exercises
+- How to Create a Custom Exercise - https://help.macrofactorapp.com/en/articles/328-how-to-create-a-custom-exercise
+- Editing the Settings of an Exercise - https://help.macrofactorapp.com/en/articles/329-editing-the-settings-of-an-exercise
+- How to Prevent Exercises From Being Suggested - https://help.macrofactorapp.com/en/articles/337-how-to-prevent-exercises-from-being-suggested
+- Seeing Detailed Stats and Data for Each Exercise - https://help.macrofactorapp.com/en/articles/334-seeing-detailed-stats-and-data-for-each-exercise
+- Viewing Sets and Volume Over Time - https://help.macrofactorapp.com/en/articles/343-viewing-sets-and-volume-over-time
+- Viewing Exercise Performance Over Time - https://help.macrofactorapp.com/en/articles/344-viewing-exercise-performance-over-time
+- Body metrics and photos articles - https://help.macrofactorapp.com/en/collections/20-macrofactor-workouts
+- Feature Setting Overview - https://help.macrofactorapp.com/en/articles/352-feature-setting-overview-workouts
+- Export Your Data - https://help.macrofactorapp.com/en/articles/356-export-your-data-workouts
+- Nutrition integration FAQ - https://help.macrofactorapp.com/en/articles/381-how-does-macrofactor-workouts-integrate-with-macrofactor-nutrition
+
+## Executive summary
+
+MacroFactor Workouts is program-first. It does not mainly sell "today's generated workout." It sells:
+- a structured program library,
+- a smart-generated program creator,
+- full manual program construction,
+- cycle/week-level target editing,
+- RIR-aware smart progression,
+- equipment-aware load recommendations,
+- high-fidelity workout logging,
+- analytics around sets, volume, muscle groups, exercises, records, and body metrics.
+
+The biggest implication for HypertrophyOS is that **single-session generation is not enough**. We need a local-first program system where generated sessions, saved workouts, and imported templates all become editable source records.
+
+## Product shape
+
+MacroFactor Workouts is organized around:
+- Dashboard: weekly progress, records, insights, muscle groups, exercises, body metrics, habits, weight trend, steps, period data, and dashboard customization.
+- Programs: smart-generated programs, build-from-scratch programs, spreadsheet import, active/library programs, cycles, days, rest days, deloads, periodization, schedule editing, gym profiles.
+- Workout logging: active workout screen, timers, set rows, previous performance, RIR, set types, warm-ups, plate calculator, bodyweight contribution, supersets, workout options, summaries.
+- Exercises: exercise library, custom exercise creation, exercise-specific settings, exercise exclusion, exercise stats.
+- History and insights: past workouts, editable logs, date/duration edits, levels/body-map volume, set/volume trends, exercise performance trends.
+- Body metrics and photos: measurements, progress photos, before/after photo builder.
+- Settings: dashboard, workouts, shortcuts, exercises, gym profiles, units, integrations, data export, theme, lifting/cardio experience.
+
+## Program creation and management
+
+### Creation paths
+
+MacroFactor supports three primary program entry points:
+- Smart Generation: creates a complete program from goal, focus/deprioritized muscles, schedule, session duration, gym profile, split, deload preference, experience, name/icon/color.
+- Build From Scratch: creates an empty program shell and lets the user add days, exercises, sets, rep ranges, RIR, rest timers, set types, cycles, and periodization.
+- Import: imports workouts or full programs using a spreadsheet format.
+
+HypertrophyOS target:
+- Support generated programs, hand-built programs, and importable programs as the same underlying source model.
+- Use JSON first for open-source/local portability; spreadsheet import can come later.
+- Do not treat generated programs as immutable. Every generated output should be editable.
+
+### Active program and library
+
+MacroFactor separates active program from workout/program library. Switching active programs does not delete logged workout history, muscle data, or exercise history.
+
+HypertrophyOS target:
+- Add `Program.status` or equivalent: active, library, archived, completed.
+- Switching programs must never mutate or delete historical logs.
+- Derived recovery, targets, strength, and analytics should rebuild from logged sets, not from program state.
+
+### Cycles and schedules
+
+MacroFactor programs use cycles rather than a strict calendar. Missed workouts do not automatically rewrite the program; users can skip, log rest, or resume where they left off. Programs can run 1-52 cycles. A cycle can include rest days and up to 14 unique training days.
+
+HypertrophyOS target:
+- Model cycle index and day order separately from calendar date.
+- Let users pause/resume without losing their place.
+- Allow calendar scheduling later, but do not make program logic depend on fixed dates.
+
+### Program ending
+
+When a MacroFactor program block ends, the user can repeat the block or complete it and start/generate/import another program. History remains saved.
+
+HypertrophyOS target:
+- Add program completion state.
+- Offer repeat block, duplicate and modify, or start/import/generate next block.
+
+## Program customization surface
+
+MacroFactor lets users customize:
+- program name, icon, color,
+- number of cycles,
+- day order and rest days,
+- workout duplication,
+- exercise add/remove/swap/reorder/move,
+- gym profile per program or day,
+- sets per exercise,
+- min/max rep ranges,
+- RIR targets,
+- rest timers,
+- set types,
+- deload first/last/none,
+- periodization on/off,
+- target save scope: current cycle, all cycles for exercise, all exercises for day, all exercises and cycles.
+
+HypertrophyOS target:
+- Treat program editing as scoped changes. Every edit needs an explicit apply scope:
+  - this session only,
+  - this cycle only,
+  - all cycles for this exercise,
+  - this day,
+  - full program.
+- Add an "update program" decision after in-session structural changes, so temporary substitutions do not accidentally rewrite the template.
+
+## Smart generation inputs
+
+MacroFactor's smart program generator uses:
+- primary training goal,
+- lifting experience,
+- training schedule,
+- days per week,
+- session length,
+- gym profile/equipment,
+- exercise exclusions,
+- program structure/split,
+- focus muscles,
+- deprioritized muscles,
+- deload preference.
+
+Screenshots and docs confirm:
+- 5 focus points are available for extra muscle focus.
+- Up to 5 muscle groups can be deprioritized.
+- Frequency uses a plus/minus stepper.
+- Goals include hypertrophy, strength, and mixed strength/hypertrophy in the observed flow.
+
+HypertrophyOS target:
+- Split "focus" and "deprioritized" muscles into separate fields.
+- Store focus as weighted priority points, not only booleans.
+- Cap deprioritized muscle count to avoid impossible generation.
+- Map primary goal directly to rep ranges, RIR targets, set volume, rest, and progression mode.
+
+## Smart progression
+
+MacroFactor's key behavior:
+- Program structure does not auto-change after creation; recommendations update based on logged sets.
+- Smart Progression works for smart-generated, edited, and custom programs.
+- It uses actual logged performance, including weight, reps, and RIR.
+- If targets cannot fit within the programmed rep range or equipment constraints, the app explains the limitation and may suggest recalculation or manual changes.
+- It may recommend lower weights/reps when performance indicates the target was too hard.
+- It may recommend high reps when the next available equipment jump would be too large.
+- New users must choose starting weights until enough logged performance exists.
+
+HypertrophyOS target:
+- Keep the program template stable while progression recommendations evolve.
+- Ensure progression recommendations are explainable and never hidden mutations.
+- Keep equipment constraints in the progression engine, not just the UI.
+- Explicitly represent recommendation states: recommended, blocked by equipment, outside rep range, insufficient history, deload/backoff, maintain.
+
+## RIR and effort tracking
+
+MacroFactor uses RIR as a first-class program and logging field:
+- RIR targets can be set per exercise/set in a program.
+- RIR can be edited during an active workout and after a set is completed.
+- RIR scale is 0 to 6+.
+- RIR improves future recommendations by describing effort, not just completed work.
+- Failure sets are effectively RIR 0.
+
+HypertrophyOS target:
+- Add `rir` and `targetRir` only after updating `Data-Model.md`.
+- Keep RIR optional, but make it easy during logging.
+- Use RIR to tune progression, not recovery source-of-truth math until the model is documented.
+
+## Advanced set logging
+
+MacroFactor supports:
+- standard sets,
+- warm-up sets,
+- drop sets,
+- myo sets/rest-pause,
+- failure sets,
+- full and partial reps,
+- unilateral left/right logging,
+- bodyweight contribution and added load,
+- set unchecking/editing after accidental logging.
+
+HypertrophyOS target:
+- Expand `ExerciseSet` carefully:
+  - `setType`,
+  - `rir`,
+  - `targetRir`,
+  - `partialReps`,
+  - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
+  - left/right side support for unilateral exercises.
+- Keep simple set entry fast. Advanced set types should not burden normal logging.
+
+## Active workout flow
+
+MacroFactor active logging includes:
+- workout duration timer,
+- rest timer,
+- top exercise navigation,
+- highlighted current exercise/set,
+- previous performance column,
+- weight and reps entry,
+- checkmark complete/uncomplete,
+- auto-advance after completed exercise,
+- workout menu with pause, minimize, complete, workout settings, gym settings, discard,
+- post-workout summary with muscles trained, records, volume, duration, start time, and exercise breakdown.
+
+HypertrophyOS target:
+- Guided mode should preserve fast table logging but offer a one-current-set phone flow.
+- Previous performance must be visible during logging.
+- Pause/minimize/complete/discard need explicit states.
+- Workout summary should be a first-class finish screen, not only history detail.
+
+## Warm-ups, rest timers, and plate loading
+
+MacroFactor warm-up behavior:
+- Smart warm-ups are on by default.
+- Warm-ups scale from current working loads.
+- Warm-up schemes can be universal, by exercise type, or exercise-specific.
+- Schemes use percentages, reps, and reference sets.
+- Users can add/remove warm-ups during active workouts.
+- Completed warm-up sets can be hidden.
+
+MacroFactor rest behavior:
+- Default rest timers vary by movement type.
+- Users can set default timers and exercise-specific timers.
+- Active rest timer can be adjusted during workouts.
+
+MacroFactor plate behavior:
+- Plate calculator uses total target weight including bar.
+- It depends on selected bar, base equipment weight, available plates, equipment units, and gym profile.
+
+HypertrophyOS target:
+- Add rest and warm-up config hierarchy:
+  - global default,
+  - movement type default,
+  - exercise-specific override,
+  - session override.
+- Extend equipment profiles with loadable bars, machine base weights, plate inventory, and increments.
+
+## Gym profiles and exercise availability
+
+MacroFactor gym profiles include:
+- multiple training environments,
+- prefilled equipment setups,
+- available equipment,
+- weight increments, plates, bands, loadable accessories,
+- default gym,
+- allow exercises despite missing equipment,
+- disallow exercises despite available equipment.
+
+HypertrophyOS target:
+- Gym profiles need both equipment categories and concrete loading capabilities.
+- Exercise recommendation should respect:
+  - equipment availability,
+  - explicit allow list,
+  - explicit disallow list,
+  - program/day selected gym.
+
+## Exercise library and custom exercises
+
+MacroFactor custom exercises include:
+- name,
+- trackable metric such as reps or weight,
+- exercise type such as compound upper/lower, isolation upper/lower, core,
+- laterality,
+- primary and secondary muscles,
+- resistance equipment,
+- bodyweight flag,
+- range of motion,
+- stability,
+- bodyweight contribution,
+- movement pattern,
+- alternate names,
+- description.
+
+Exercise-specific settings include:
+- info/instructions/history,
+- weights,
+- rest timer,
+- rest between left/right sets,
+- exercise note,
+- do not recommend,
+- edit duplicate.
+
+HypertrophyOS target:
+- Custom exercises need near-content parity with built-in exercises.
+- Add laterality, tracking metric, bodyweight contribution, aliases, exercise note, and do-not-recommend controls.
+
+## Dashboard and analytics
+
+MacroFactor dashboard and analytics include:
+- weekly workout rings for muscles, sets, and exercises,
+- current vs previous cycle comparison,
+- active program vs all workouts toggle,
+- recent records for volume, reps, estimated 1RM,
+- workouts insights for sets and volume over time,
+- resistance volume vs bodyweight volume separation,
+- top exercises by volume/sets,
+- weight trend,
+- habits/streak calendar,
+- body metrics,
+- muscle group set/volume trends,
+- exercises overview with recent load and trends,
+- exercise detail metrics: 1RM, 3RM, 10RM, total volume, best set volume, heaviest weight, total reps, best set reps, total sets,
+- customizable dashboard sections and order.
+
+HypertrophyOS target:
+- Keep Body/Targets/Log, but add a configurable dashboard later.
+- Add active-program vs all-workouts analytics.
+- Separate external-load volume from bodyweight-proxy volume.
+- Add 3RM/10RM estimates if useful, after 1RM is stable.
+
+## Body metrics and photos
+
+MacroFactor Workouts tracks:
+- scale weight,
+- body measurements,
+- progress photos from front/side/back,
+- configurable visibility,
+- before/after photo builder,
+- shared data with MacroFactor Nutrition for weight, circumference, and period data.
+
+HypertrophyOS target:
+- Keep body metrics local-first.
+- Add progress photos locally with export/delete controls before any cloud sync.
+- Add visibility toggles so users can hide unused metrics.
+
+## Import, export, sync, integrations
+
+MacroFactor supports:
+- spreadsheet import for workouts/programs,
+- quick export and granular export,
+- export categories including exercises, muscle groups, gym profiles, nutrition, and weight data,
+- Apple Health and Google Health Connect integrations,
+- no direct device integration except through health platforms in the docs reviewed,
+- separate Workouts and Nutrition apps with shared overlapping data but no automatic training/nutrition target adjustment.
+
+HypertrophyOS target:
+- JSON backup remains the core trust feature.
+- Add program/template JSON import/export before spreadsheet import.
+- Keep nutrition integration out of scope except bodyweight/body composition context.
+
+## What HypertrophyOS should copy functionally
+
+Do:
+- Program library plus one active program.
+- Smart-generated, build-from-scratch, and imported programs.
+- Editable cycles/days/rest days.
+- Stable program structure plus changing progression recommendations.
+- RIR targets and logged RIR.
+- Program target editing with apply scopes.
+- Temporary session edits versus update-program edits.
+- Equipment-aware weights and plate calculations.
+- Bodyweight contribution.
+- Full/partial reps.
+- Set types.
+- Unilateral side logging.
+- Dashboard widgets and active-program/all-workouts toggle.
+- Granular data export.
+
+Do not:
+- Build a full nutrition tracker.
+- Hide recommendation logic.
+- Require an account for programs.
+- Make the local PWA depend on health integrations.
+- Copy artwork, icons, UI layout, or proprietary names.
+
+## HypertrophyOS priority deltas
+
+P4 should now be ordered:
+1. Program data model and local JSON import/export.
+2. Program creator wizard: goal, frequency, duration, gym, split, experience, deload, focus points, deprioritized muscles.
+3. Program editor: cycles, days, rest days, exercises, sets, rep ranges, RIR, rest, set types.
+4. Saved workouts as a simpler template surface.
+5. Guided active workout mode.
+6. RIR, partial reps, failure, myo/drop sets.
+7. Update-program toggle for in-session structural edits.
+8. Dashboard/report polish.
+9. Progress photos and before/after comparison.
+10. Spreadsheet import only after JSON format is stable.
+
+## Open design questions
+
+- Should HypertrophyOS model programs by week, by cycle, or both? MacroFactor's cycle-first model is resilient to missed workouts and should be the starting point.
+- Should advanced set types be represented as child `SetSegment` records or encoded inside `ExerciseSet`? Prefer normalized child records if drop/myo logging needs multiple weight/reps entries under one set.
+- Should focus points live on `Program`, `PlanConfig`, or a separate `MusclePriority` table? Prefer a reusable table keyed by owner type.
+- Should session edits always ask whether to update the program, or only when structure changes? MacroFactor only surfaces the decision after structural changes; that is the less noisy path.
+- Should bodyweight contribution be editable per exercise by users? MacroFactor exposes it for custom exercises; HypertrophyOS should allow expert overrides eventually.

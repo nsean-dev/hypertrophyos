@@ -1,0 +1,91 @@
+# Progression Rules - Specification
+
+*A transparent, local-first progression engine for set and weight targets. This is
+separate from the workout generator: the generator chooses exercises and set
+budgets, while this engine explains how the next prescription should move after
+real logged performance.*
+
+## Goal
+
+Given a previous prescription, recent working sets, and available loading
+constraints, return the next target reps/weight plus a user-facing explanation.
+The engine must stay pure and rebuildable from the logged set history.
+
+## Inputs
+
+- Previous prescription:
+  - `sets`
+  - `reps`
+  - `weight_kg` (nullable for unloaded bodyweight work)
+  - `rep_range` as `[min, max]`
+- Recent performance:
+  - working sets only; warm-ups are ignored
+  - reps, weight_kg, and optional future effort fields (`rir`, `hit_failure`)
+- Progression mode:
+  - `reps_first`: add reps inside the rep range before increasing load
+  - `weight_first`: increase load once the lower bound is solid
+- Loading constraints:
+  - default kg increment
+  - optional explicit available weights, for dumbbells, kettlebells, machines,
+    or a constrained home gym
+
+## Output
+
+- `target_sets`
+- `target_reps`
+- `target_weight_kg`
+- action: `add_reps`, `increase_weight`, `hold`, `deload`, or `blocked`
+- reason strings suitable for the UI or a workout report
+
+## Rules
+
+1. Warm-up sets and null-rep sets do not count.
+2. If there is no usable recent performance, keep the prior target and explain
+   that more data is needed.
+3. If the user misses the minimum rep target badly, deload by a configurable
+   percentage and keep reps at the lower bound.
+4. If the user misses the lower bound only slightly, hold the current target.
+5. In `reps_first` mode:
+   - if every working set reaches the top of the rep range, increase weight and
+     reset reps to the lower bound.
+   - otherwise, add one target rep when every working set reaches the current
+     target.
+6. In `weight_first` mode:
+   - if every working set reaches the lower bound, increase weight.
+   - otherwise hold or deload based on the miss severity.
+7. RIR/failure signals adjust aggressiveness:
+   - high spare reps can use the larger increase step.
+   - failure or zero RIR prevents aggressive increases.
+8. Weight changes must round to available loading:
+   - if explicit weights are supplied, choose the next loadable weight in the
+     requested direction.
+   - otherwise round to the configured increment.
+   - if no heavier load exists when an increase is earned, return `blocked`
+     with an equipment explanation.
+
+## Data model impact
+
+The first engine pass does not require new persisted fields. It can run from the
+existing `ExerciseSet` records and optional in-memory effort fields. Future
+RIR/failure logging should extend `ExerciseSet` only after updating
+`Data-Model.md`.
+
+## Generator integration
+
+Generated workouts can pass the latest per-exercise progression history into the
+workout generator. The generator still owns exercise selection and set budgets,
+but it uses the progression recommendation for target reps/weight when detailed
+history exists. If history is too sparse for this engine, the generator falls
+back to its conservative last-weight step.
+
+## Tests
+
+Cover at least:
+
+- reps-first rep additions
+- top-of-range weight increases
+- explicit equipment inventory blocking
+- deload after a severe miss
+- RIR-aware larger increases
+- starting-prescription selection for original template, latest logged, and
+  current recommendation modes

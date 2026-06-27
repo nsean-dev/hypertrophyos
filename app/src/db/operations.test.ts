@@ -136,6 +136,9 @@ describe('HypertrophyOS JSON backup', () => {
           focusExercisesEnabled: true,
           warmupSetsEnabled: true,
           circuitsSupersetsEnabled: false,
+          timedIntervalsEnabled: true,
+          cardioEnabled: true,
+          stretchingEnabled: false,
           equipment: ['dumbbell', 'dumbbell', ' '],
           bodyweightOnly: false,
         },
@@ -205,10 +208,26 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.settings.onboardingCompletedAt).toBe(1234)
     expect(backup.data.planConfig.workoutsPerWeek).toBe(14)
     expect(backup.data.planConfig.sessionDurationMin).toBe(10)
+    expect(backup.data.planConfig.timedIntervalsEnabled).toBe(true)
+    expect(backup.data.planConfig.cardioEnabled).toBe(true)
+    expect(backup.data.planConfig.stretchingEnabled).toBe(false)
     expect(backup.data.planConfig.equipment).toEqual(['dumbbell'])
     expect(backup.data.exerciseSets[0].reps).toBeNull()
     expect(backup.data.exerciseSets[0].multiplier).toBe(1)
     expect(backup.data.bodyMetrics[0].bodyFatPct).toBe(100)
+  })
+
+  it('fills newer plan flags when restoring older backups', () => {
+    const fixture = backupFixture()
+    delete (fixture.data.planConfig as Record<string, unknown>).timedIntervalsEnabled
+    delete (fixture.data.planConfig as Record<string, unknown>).cardioEnabled
+    delete (fixture.data.planConfig as Record<string, unknown>).stretchingEnabled
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.data.planConfig.timedIntervalsEnabled).toBe(false)
+    expect(backup.data.planConfig.cardioEnabled).toBe(false)
+    expect(backup.data.planConfig.stretchingEnabled).toBe(false)
   })
 
   it('rejects backups with broken parent-child links', () => {

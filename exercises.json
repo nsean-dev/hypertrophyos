@@ -22613,5 +22613,58 @@
       "Zottman_Preacher_Curl/1.jpg"
     ],
     "id": "Zottman_Preacher_Curl"
+  },
+  {
+    "name": "Dead Hang",
+    "force": "static",
+    "level": "beginner",
+    "mechanic": "compound",
+    "equipment": "other",
+    "primaryMuscles": [
+      "forearms"
+    ],
+    "secondaryMuscles": [
+      "lats",
+      "shoulders",
+      "traps"
+    ],
+    "instructions": [
+      "Grip a pull-up bar with both hands and let your body hang with straight arms.",
+      "Keep your ribs down, brace your midsection, and avoid shrugging aggressively into your neck.",
+      "Hold the hang for the target time or controlled breath count.",
+      "Step down under control before your grip fails completely."
+    ],
+    "category": "strength",
+    "images": [],
+    "id": "Dead_Hang",
+    "isCustom": false,
+    "source": "hypertrophyos"
+  },
+  {
+    "name": "Biceps Curl To Shoulder Press",
+    "force": null,
+    "level": "beginner",
+    "mechanic": "compound",
+    "equipment": "dumbbell",
+    "primaryMuscles": [
+      "biceps",
+      "shoulders"
+    ],
+    "secondaryMuscles": [
+      "triceps",
+      "forearms"
+    ],
+    "instructions": [
+      "Stand tall with a dumbbell in each hand and your palms facing forward.",
+      "Curl the dumbbells to shoulder height while keeping your upper arms controlled.",
+      "From the shoulder-height position, press the dumbbells overhead until your elbows are extended.",
+      "Lower the dumbbells back to shoulder height, then reverse the curl under control.",
+      "Repeat without using leg drive unless intentionally performing a push-press variation."
+    ],
+    "category": "strength",
+    "images": [],
+    "id": "Biceps_Curl_To_Shoulder_Press",
+    "isCustom": false,
+    "source": "hypertrophyos"
   }
 ]

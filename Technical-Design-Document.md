@@ -12,21 +12,24 @@
 A free, open-source workout app that reproduces the capabilities of Fitbod — manual + AI-generated strength workouts, set logging, recovery-aware programming, strength analytics, weekly volume targets, rich customization, and platform integrations — **excluding exercise demonstration videos** and Fitbod's proprietary algorithms (which are reimplemented here as original, transparent designs). The current implementation is a local-first, self-hostable React/Vite PWA.
 
 **Companion docs** (read for full detail):
+- `MacroFactor-Workouts-Feature-Audit.md` - program-first, RIR/progression, import/export, and logging deep dive.
 - `Feature-Inventory.md` — every feature, screen by screen.
 - `Fitbod-Feature-Audit.md` — 2026 official-help parity audit and roadmap deltas.
+- `Competitive-Research-Grocery-List.md` — MacroFactor Workouts, Fitbod, and gym-tracker market grocery list.
 - `Free-First-Launch-Plan.md` - free-first distribution, PWA launch, and account-sync sequencing.
 - `MVP-Prioritization.md` — phased build order.
 - `Exercise-Dataset-Assessment.md` — dataset choice + licensing.
 - `Dataset-Profile.md` — profile of the actual data + 14-group taxonomy.
 - `Data-Model.md` — full schema.
 - `Recovery-Model-Spec.md`, `Workout-Generator-Spec.md`, `Strength-Scoring-Spec.md` — the engines.
-- `exercises.json` — the 873-exercise dataset, ready to import.
+- `Progression-Rules-Spec.md` - transparent progression, deload, and equipment-rounding rules.
+- `exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
 
 ## 1. Scope
 
-**In scope:** four-tab app (Workout / Body / Targets / Log), plan configuration, onboarding, manual + generated workouts, saved workouts, guided workouts, on-demand templates, set-level logging, rest timer, supersets, warm-ups, timed intervals, exercise feedback, reps-in-reserve/no-more-reps, exercise history & trends, workout reports, recovery body map, strength scores & est-1RM, weekly set targets, body composition, progress photos, calendar, PRs/streaks/milestones, gym/equipment profiles, units, data import/export, self-hosted PWA installability, and later platform integrations (Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, Bluetooth heart-rate support).
+**In scope:** four-tab app (Workout / Body / Targets / Log), plan configuration, onboarding, manual + generated workouts, structured programs, saved workouts/templates, guided workouts, on-demand templates, set-level logging, rest timer, supersets, warm-ups, timed intervals, exercise feedback, reps-in-reserve/no-more-reps, transparent progression rules, exercise history & trends, workout reports, recovery body map, strength scores & est-1RM, weekly set targets, body composition, progress photos, calendar, PRs/streaks/milestones, gym/equipment profiles, units, data import/export, self-hosted PWA installability, and later platform integrations (Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, Bluetooth heart-rate support).
 
 **Out of scope:** exercise demonstration videos / how-to media (text instructions + static photos only); paid subscription management. Community/Clubs is an optional later-phase decision because Fitbod now documents a beta Clubs feature; if implemented, it should be self-hosted, private by default, and easy to disable.
 
@@ -88,6 +91,9 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 ### Strength scoring (`Strength-Scoring-Spec.md`)
 Est-1RM per set (Epley, rep-capped); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Stored as a daily time-series → Body-tab charts, PRs, averages. Also seeds generator weights for new exercises.
 
+### Progression rules (`Progression-Rules-Spec.md`)
+Pure set/weight progression over logged working sets. Handles reps-first and weight-first modes, available-equipment rounding, deloads after severe misses, optional RIR/failure effort signals, and explainable blocked recommendations when the user has earned a heavier load but the configured equipment cannot provide it.
+
 ---
 
 ## 5. Build phases (from `MVP-Prioritization.md`)
@@ -97,7 +103,7 @@ Est-1RM per set (Epley, rep-capped); per-muscle scores normalize 1RMs to strengt
 | **P1 — Tracker (MVP)** | Exercise library, browse/search, manual workout build, set logging, rest timer, history, local DB, units | none (CRUD + timer) |
 | **P2 — Smart programming** | Plan config, **recovery model**, **generator**, splits, replace, warm-ups, supersets | Recovery, Generator |
 | **P3 — Analytics & goals** | est-1RM, **strength scores**, recovery body map, weekly set targets, periodization, PRs/streaks, calendar, calories | Strength scoring |
-| **P4 — Local-first parity & PWA** | Self-host installability, onboarding, complete plan controls, saved workouts, guided mode, in-workout feedback/RiR, timed intervals, on-demand templates, workout reports/sharing, body composition, progress photos, explainability, backup/restore | Existing engines plus UI/data extensions |
+| **P4 — Local-first parity & PWA** | Self-host installability, onboarding, complete plan controls, structured programs, saved workouts/templates, guided mode, in-workout feedback/RiR, transparent progression rules, timed intervals, on-demand templates, workout reports/sharing, body composition, progress photos, explainability, backup/restore | Existing engines plus UI/data extensions |
 | **P5 — Native/platform & optional community** | Self-hosted sync, Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, heart rate, exercise percentiles, coach chat, optional Clubs/community | Backend/native integration layers |
 
 **Critical path:** P1 produces the logged data → recovery model (P2) reads it → generator (P2) and analytics (P3) read recovery + scores.

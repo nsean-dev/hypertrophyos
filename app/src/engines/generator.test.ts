@@ -14,6 +14,9 @@ const PLAN: PlanConfig = {
   focusExercisesEnabled: true,
   warmupSetsEnabled: true,
   circuitsSupersetsEnabled: false,
+  timedIntervalsEnabled: false,
+  cardioEnabled: false,
+  stretchingEnabled: false,
   equipment: [],
   bodyweightOnly: false,
 }
@@ -85,10 +88,88 @@ describe('generator', () => {
     expect(same.targetWeightKg).toBe(102.5) // round(100 * 1.025, 2.5)
   })
 
+  it('uses detailed progression history before the last-weight fallback', () => {
+    const first = generateWorkout(input({ day: 'push' })).exercises[0]
+    const withHistory = generateWorkout(
+      input({
+        day: 'push',
+        lastWeightByExercise: new Map([[first.exerciseId, 100]]),
+        progressionByExercise: new Map([
+          [
+            first.exerciseId,
+            {
+              prescription: {
+                sets: first.targetSets,
+                reps: 8,
+                weightKg: 100,
+                repRange: GENERATOR_CONFIG.repRanges.build_muscle,
+              },
+              performance: [
+                { reps: 8, weightKg: 100 },
+                { reps: 9, weightKg: 100 },
+                { reps: 8, weightKg: 100 },
+                { reps: 8, weightKg: 100 },
+              ],
+            },
+          ],
+        ]),
+      }),
+    )
+    const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
+    expect(same.targetReps).toBe(9)
+    expect(same.targetWeightKg).toBe(100)
+    expect(same.progressionAction).toBe('add_reps')
+  })
+
+  it('carries progression blocks forward as explainable generated-exercise metadata', () => {
+    const first = generateWorkout(input({ day: 'push' })).exercises[0]
+    const withHistory = generateWorkout(
+      input({
+        day: 'push',
+        progressionByExercise: new Map([
+          [
+            first.exerciseId,
+            {
+              prescription: {
+                sets: first.targetSets,
+                reps: 12,
+                weightKg: 100,
+                repRange: GENERATOR_CONFIG.repRanges.build_muscle,
+              },
+              performance: [
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+              ],
+              loading: { availableWeightsKg: [80, 90, 100] },
+            },
+          ],
+        ]),
+      }),
+    )
+    const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
+    expect(same.targetReps).toBe(12)
+    expect(same.targetWeightKg).toBe(100)
+    expect(same.progressionAction).toBe('blocked')
+    expect(same.progressionReasons?.join(' ')).toMatch(/no heavier load/i)
+  })
+
   it('respects the bodyweight-only filter', () => {
     const gen = generateWorkout(input({ day: 'push', plan: { ...PLAN, bodyweightOnly: true } }))
     for (const e of gen.exercises) {
       expect(getExercise(e.exerciseId)?.equipment).toBe('body only')
     }
+  })
+
+  it('assigns non-competing exercises to supersets when enabled', () => {
+    const gen = generateWorkout(
+      input({ day: 'full', plan: { ...PLAN, trainingSplit: 'full_body', circuitsSupersetsEnabled: true } }),
+    )
+    const grouped = gen.exercises.filter((e) => e.supersetGroup != null)
+    expect(grouped.length).toBeGreaterThanOrEqual(2)
+    expect(new Set(grouped.map((e) => e.supersetGroup)).size).toBeGreaterThanOrEqual(1)
+    expect(grouped.every((e) => e.restSeconds < GENERATOR_CONFIG.restSecondsByExperience.intermediate)).toBe(true)
+    expect(gen.exercises.find((e) => e.isFocus)?.supersetGroup).toBeNull()
   })
 })

@@ -9,7 +9,7 @@ parity backlog, and engine contracts.
 
 ## What's implemented
 
-- **Exercise library** - browse/search 873 exercises, filter by muscle group and
+- **Exercise library** - browse/search 875 exercises, filter by muscle group and
   equipment, and view instructions plus static start/end photos.
 - **Workout logging** - build a session from scratch or use a generated workout;
   log reps, weight, warm-up flag, multiplier, notes, kg/lb display, and rest timer.
@@ -66,7 +66,8 @@ and achievements are derived and rebuildable.
 ## Data & licensing
 
 - Exercise dataset: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
-  (yuhonas) - **Unlicense** / public domain. 873 exercises, 2 photos each.
+  (yuhonas) - **Unlicense** / public domain. 873 upstream exercises with 2 photos each,
+  plus 2 HypertrophyOS-authored text-only entries.
 - Exercise images are currently lazy-loaded from the free-exercise-db jsDelivr CDN.
   Bundling them for full offline use is a later content task.
 - If wger-derived enrichment is added later, keep attribution and share-alike

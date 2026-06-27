@@ -55,14 +55,14 @@ export default function Log() {
         setCount: sets.length,
         volumeKg: sets.reduce((s, x) => s + effectiveLoad(x), 0),
         calories: estimateCalories(sets, settings.bodyweightKg),
-        preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
+        preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '-'),
       })
     }
     return result.sort((a, b) => b.date - a.date)
   }, [settings.bodyweightKg])
 
   if (summaries === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading…</div>
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
   }
   const list = summaries
 
@@ -132,12 +132,12 @@ export default function Log() {
                   </p>
                 </div>
                 <p className="mt-1 text-xs text-muted">
-                  {s.exerciseCount} exercises · {s.setCount} sets ·{' '}
+                  {s.exerciseCount} exercises - {s.setCount} sets -{' '}
                   {formatWeight(s.volumeKg, settings.units, 0)} volume
-                  {s.calories > 0 && ` · ${s.calories} kcal`}
+                  {s.calories > 0 && ` - ${s.calories} kcal`}
                 </p>
                 {s.preview.length > 0 && (
-                  <p className="mt-1 truncate text-xs text-muted-deep">{s.preview.join(' · ')}</p>
+                  <p className="mt-1 truncate text-xs text-muted-deep">{s.preview.join(' - ')}</p>
                 )}
               </Link>
             </li>

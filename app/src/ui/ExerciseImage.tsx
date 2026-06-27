@@ -15,9 +15,14 @@ export default function ExerciseImage({
   if (!path || failed) {
     return (
       <div
-        className={`flex items-center justify-center bg-surface-2 text-2xl text-muted-deep ${className}`}
+        role="img"
+        aria-label={alt}
+        className={`flex items-center justify-center bg-surface-2 ${className}`}
       >
-        🏋️
+        <span className="relative h-8 w-8 rounded-full border border-ink/10 bg-base-deep">
+          <span className="absolute left-1/2 top-1/2 h-0.5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-deep" />
+          <span className="absolute left-1/2 top-1/2 h-5 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-deep" />
+        </span>
       </div>
     )
   }

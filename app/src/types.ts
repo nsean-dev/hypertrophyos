@@ -131,6 +131,9 @@ export interface PlanConfig {
   focusExercisesEnabled: boolean
   warmupSetsEnabled: boolean
   circuitsSupersetsEnabled: boolean
+  timedIntervalsEnabled: boolean
+  cardioEnabled: boolean
+  stretchingEnabled: boolean
   /** Available equipment labels (from the dataset's equipment set). */
   equipment: string[]
   bodyweightOnly: boolean
