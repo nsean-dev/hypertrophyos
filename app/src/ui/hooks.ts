@@ -1,0 +1,136 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db, DEFAULT_SETTINGS, DEFAULT_PLAN } from '../db/db'
+import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
+import {
+  computeStrength,
+  computeStrengthSeries,
+  computeMuscleScoreSeries,
+  computeExercise1RMSeries,
+  STRENGTH_CONFIG,
+  type StrengthScores,
+  type StrengthPoint,
+  type SeriesPoint,
+} from '../engines/strength'
+import {
+  computeWeeklyTargets,
+  weekBounds,
+  type MuscleTargetProgress,
+} from '../engines/targets'
+import { computeAchievements, type Achievements } from '../engines/achievements'
+import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet } from '../types'
+
+const DAY_MS = 86_400_000
+
+/** Build a workoutExerciseId -> exerciseId map for a set of sets (one bulk read). */
+async function exerciseMapFor(sets: ExerciseSet[]): Promise<Map<string, string>> {
+  const weIds = [...new Set(sets.map((s) => s.workoutExerciseId))]
+  const wes = await db.workoutExercises.bulkGet(weIds)
+  const map = new Map<string, string>()
+  for (const we of wes) if (we) map.set(we.id, we.exerciseId)
+  return map
+}
+
+/**
+ * Reactive settings; returns defaults until the row exists.
+ * Read-only — never writes inside the liveQuery context (Dexie forbids that).
+ */
+export function useSettings(): Settings {
+  const settings = useLiveQuery(() => db.settings.get('singleton'), [])
+  return settings ? { ...DEFAULT_SETTINGS, ...settings, id: 'singleton' } : DEFAULT_SETTINGS
+}
+
+/** Reactive plan config; returns defaults until the row exists. */
+export function usePlanConfig(): PlanConfig {
+  const plan = useLiveQuery(() => db.planConfig.get('singleton'), [])
+  return plan ?? DEFAULT_PLAN
+}
+
+/**
+ * Reactive per-muscle recovery state, recomputed whenever sets change. Loads only
+ * the capacity window of recent sets (not the whole log). undefined while resolving.
+ */
+export function useRecovery(): MuscleRecoveryState[] | undefined {
+  const settings = useSettings()
+  const plan = usePlanConfig()
+  return useLiveQuery(async () => {
+    const now = Date.now()
+    const sets = await db.exerciseSets.where('loggedAt').above(now - RECOVERY_CONFIG.capacityWindowDays * DAY_MS).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeRecovery(sets, map, {
+      now,
+      bodyweightKg: settings.bodyweightKg,
+      experience: plan.experience,
+    })
+  }, [settings.bodyweightKg, plan.experience])
+}
+
+/** Reactive strength scores (est-1RM, per-muscle, overall). undefined while resolving. */
+export function useStrength(): StrengthScores | undefined {
+  const settings = useSettings()
+  return useLiveQuery(async () => {
+    const now = Date.now()
+    const sets = await db.exerciseSets.where('loggedAt').above(now - STRENGTH_CONFIG.recencyWindowDays * DAY_MS).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeStrength(sets, map, { now, bodyweightKg: settings.bodyweightKg })
+  }, [settings.bodyweightKg])
+}
+
+/** Reactive weekly per-muscle set targets for the current week. undefined while resolving. */
+export function useWeeklyTargets():
+  | { muscles: MuscleTargetProgress[]; overallPct: number }
+  | undefined {
+  const plan = usePlanConfig()
+  return useLiveQuery(async () => {
+    const { start, end } = weekBounds(Date.now())
+    const sets = await db.exerciseSets.where('loggedAt').above(start).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeWeeklyTargets(sets, map, { weekStart: start, weekEnd: end, goal: plan.goal })
+  }, [plan.goal])
+}
+
+/** Reactive weekly overall-strength trend. undefined while resolving. */
+export function useStrengthSeries(weeks = 16): StrengthPoint[] | undefined {
+  const settings = useSettings()
+  return useLiveQuery(async () => {
+    const now = Date.now()
+    // Each weekly point uses its own trailing recency window, so load that much extra.
+    const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
+    const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeStrengthSeries(sets, map, { now, bodyweightKg: settings.bodyweightKg, weeks })
+  }, [settings.bodyweightKg])
+}
+
+/** Reactive weekly score trend for one muscle group over `weeks`. */
+export function useMuscleScoreSeries(muscleId: number, weeks: number): SeriesPoint[] | undefined {
+  const settings = useSettings()
+  return useLiveQuery(async () => {
+    const now = Date.now()
+    const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
+    const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeMuscleScoreSeries(sets, map, muscleId, { now, bodyweightKg: settings.bodyweightKg, weeks })
+  }, [settings.bodyweightKg, muscleId, weeks])
+}
+
+/** Reactive weekly est-1RM trend for one exercise over `weeks`. */
+export function useExercise1RMSeries(exerciseId: string | undefined, weeks: number): SeriesPoint[] | undefined {
+  const settings = useSettings()
+  return useLiveQuery(async () => {
+    if (!exerciseId) return []
+    const now = Date.now()
+    const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
+    const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeExercise1RMSeries(sets, map, exerciseId, { now, bodyweightKg: settings.bodyweightKg, weeks })
+  }, [settings.bodyweightKg, exerciseId, weeks])
+}
+
+/** Reactive achievements (total workouts, streak, weekly goal, badges). */
+export function useAchievements(): Achievements | undefined {
+  const plan = usePlanConfig()
+  return useLiveQuery(async () => {
+    const workouts = await db.workouts.where('status').equals('completed').toArray()
+    return computeAchievements(workouts, { workoutsPerWeek: plan.workoutsPerWeek, now: Date.now() })
+  }, [plan.workoutsPerWeek])
+}

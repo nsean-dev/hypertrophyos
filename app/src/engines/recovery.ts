@@ -1,0 +1,201 @@
+// Recovery model — an original, transparent muscle-recovery engine.
+// Per Recovery-Model-Spec.md. Each working set deposits fatigue into the muscles it
+// works (effective_load x involvement), decaying exponentially per a per-muscle
+// half-life. Fatigue is normalized against a personalized capacity -> recovered_pct
+// (0..100) per muscle group. Pure functions over logged sets; all magic numbers live
+// in RECOVERY_CONFIG so the model can be tuned without touching logic.
+import { getExercise } from '../db/content'
+import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
+import { MUSCLE_GROUPS } from '../lib/muscleMap'
+import type { ExerciseSet, Experience, MuscleRecoveryState } from '../types'
+
+const HOUR_MS = 3_600_000
+const DAY_MS = 86_400_000
+
+export interface RecoveryConfig {
+  /** Sets older than this don't meaningfully contribute fatigue (already decayed). */
+  lookbackDays: number
+  /** Window used to personalize each muscle's capacity from training history. */
+  capacityWindowDays: number
+  /** Capacity multiplier k: a single hard session should fatigue a muscle most of
+   *  the way, but not necessarily max it. */
+  capacityK: number
+  /** Proxy load fraction of bodyweight for unloaded exercises (e.g. push-up ~0.65). */
+  defaultBodyweightFraction: number
+  /** Hours for a muscle's fatigue to halve (larger/compound movers recover slower). */
+  halfLifeHours: Record<number, number>
+  /** Fallback capacity per muscle (intermediate baseline) when history is thin. */
+  baseCapacity: Record<number, number>
+  /** Scales the fallback capacity by training experience. */
+  experienceMult: Record<Experience, number>
+}
+
+// Muscle ids are the 14 canonical groups from muscleMap.ts.
+export const RECOVERY_CONFIG: RecoveryConfig = {
+  lookbackDays: 10,
+  capacityWindowDays: 42,
+  capacityK: 1.5,
+  defaultBodyweightFraction: 0.65,
+  // half-lives (hours), Recovery-Model-Spec.md §5
+  halfLifeHours: {
+    1: 40, // Chest
+    2: 36, // Shoulders
+    3: 30, // Triceps
+    4: 40, // Upper Back
+    5: 60, // Lower Back
+    6: 36, // Traps
+    7: 30, // Biceps
+    8: 24, // Forearms
+    9: 48, // Quadriceps
+    10: 48, // Hamstrings
+    11: 48, // Glutes
+    12: 24, // Calves
+    13: 36, // Hips / Adductors
+    14: 24, // Abdominals
+  },
+  // default (intermediate) capacities in load-units (reps x kg per fatiguing session)
+  baseCapacity: {
+    1: 2000,
+    2: 1400,
+    3: 1200,
+    4: 2000,
+    5: 1800,
+    6: 1400,
+    7: 1000,
+    8: 800,
+    9: 2600,
+    10: 2000,
+    11: 2200,
+    12: 1400,
+    13: 1200,
+    14: 1000,
+  },
+  experienceMult: { beginner: 0.6, intermediate: 1.0, advanced: 1.6 },
+}
+
+/** A muscle group reads as "fresh" (neutral on the body map) at/above this %. */
+export const FRESH_THRESHOLD = 90
+
+/** Exponential recovery factor in [0,1]: 1 at dt=0, 0.5 at dt=half_life, etc. */
+export function decay(deltaHours: number, halfLifeHours: number): number {
+  if (deltaHours <= 0) return 1
+  if (halfLifeHours <= 0) return 0
+  return Math.exp((-Math.LN2 * deltaHours) / halfLifeHours)
+}
+
+/**
+ * Effective load (kg-reps) of one working set. Bodyweight / unloaded exercises use a
+ * proxy load (fraction x bodyweight x reps) so push-ups/pull-ups still create fatigue.
+ * Cardio/timed sets (no reps) and machine-only loads return 0.
+ */
+export function effectiveSetLoad(
+  set: ExerciseSet,
+  exerciseId: string,
+  bodyweightKg: number,
+  fraction: number,
+): number {
+  if (set.reps == null || set.reps <= 0) return 0
+  const mult = set.multiplier || 1
+  const ex = getExercise(exerciseId)
+  if (isBodyweightExercise(ex)) {
+    return set.reps * bodyweightWorkingLoadKg(exerciseId, bodyweightKg, set.weightKg, mult, fraction)
+  }
+  if (set.weightKg != null && set.weightKg > 0) {
+    return set.reps * set.weightKg * mult
+  }
+  return 0
+}
+
+function capacityFor(
+  muscleId: number,
+  sessionLoads: Map<number, number> | undefined,
+  experience: Experience,
+  cfg: RecoveryConfig,
+): number {
+  // Personalized: k x trailing average per-session load, once there's enough history.
+  if (sessionLoads && sessionLoads.size >= 2) {
+    let sum = 0
+    for (const v of sessionLoads.values()) sum += v
+    return cfg.capacityK * (sum / sessionLoads.size)
+  }
+  // Fallback: experience-scaled default until history accrues.
+  const base = cfg.baseCapacity[muscleId] ?? 1500
+  return base * (cfg.experienceMult[experience] ?? 1)
+}
+
+export interface RecoveryOpts {
+  now: number
+  bodyweightKg: number
+  experience: Experience
+  config?: RecoveryConfig
+}
+
+/**
+ * Compute recovered_pct for all 14 muscle groups from recent logged sets.
+ * `exerciseIdByWe` maps each set's workoutExerciseId -> exerciseId (so we can read
+ * muscle involvement from the static content). Untrained muscles read 100% (fresh).
+ */
+export function computeRecovery(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  opts: RecoveryOpts,
+): MuscleRecoveryState[] {
+  const cfg = opts.config ?? RECOVERY_CONFIG
+  const { now, bodyweightKg, experience } = opts
+  const lookbackCut = now - cfg.lookbackDays * DAY_MS
+  const capacityCut = now - cfg.capacityWindowDays * DAY_MS
+
+  const fatigue = new Map<number, number>() // muscle -> decayed fatigue (lookback)
+  const lastTrained = new Map<number, number>() // muscle -> latest set time
+  const sessionLoad = new Map<number, Map<number, number>>() // muscle -> dayBucket -> load
+
+  for (const set of sets) {
+    if (set.isWarmup) continue
+    if (set.loggedAt < capacityCut) continue
+    const exId = exerciseIdByWe.get(set.workoutExerciseId)
+    if (!exId) continue
+    const ex = getExercise(exId)
+    if (!ex || ex.muscles.length === 0) continue
+    const load = effectiveSetLoad(set, exId, bodyweightKg, cfg.defaultBodyweightFraction)
+    if (load <= 0) continue
+
+    const dayBucket = Math.floor(set.loggedAt / DAY_MS)
+    const inLookback = set.loggedAt >= lookbackCut
+    const dtHours = (now - set.loggedAt) / HOUR_MS
+
+    for (const m of ex.muscles) {
+      const contribution = load * m.weight
+
+      // Capacity history (full window).
+      let perDay = sessionLoad.get(m.muscleGroupId)
+      if (!perDay) {
+        perDay = new Map()
+        sessionLoad.set(m.muscleGroupId, perDay)
+      }
+      perDay.set(dayBucket, (perDay.get(dayBucket) ?? 0) + contribution)
+
+      // Fatigue (lookback window only).
+      if (inLookback) {
+        const hl = cfg.halfLifeHours[m.muscleGroupId] ?? 36
+        fatigue.set(
+          m.muscleGroupId,
+          (fatigue.get(m.muscleGroupId) ?? 0) + contribution * decay(dtHours, hl),
+        )
+        const prev = lastTrained.get(m.muscleGroupId)
+        if (prev == null || set.loggedAt > prev) lastTrained.set(m.muscleGroupId, set.loggedAt)
+      }
+    }
+  }
+
+  return MUSCLE_GROUPS.map((g) => {
+    const f = fatigue.get(g.id) ?? 0
+    const capacity = capacityFor(g.id, sessionLoad.get(g.id), experience, cfg)
+    const ratio = capacity > 0 ? Math.min(1, f / capacity) : 0
+    return {
+      muscleGroupId: g.id,
+      fatigue: ratio,
+      recoveredPct: Math.round(100 * (1 - ratio)),
+      lastTrainedAt: lastTrained.get(g.id) ?? null,
+    }
+  })
+}

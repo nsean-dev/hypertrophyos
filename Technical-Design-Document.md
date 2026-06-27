@@ -1,0 +1,131 @@
+# Technical Design Document — Open-Source Workout App
+
+*A single, build-ready spec consolidating all planning work. It stitches together the feature inventory, MVP roadmap, dataset work, data model, and the three algorithm engines into one document a developer (or Claude Code on a Mac) can build from. Each section links to the detailed companion doc in this folder.*
+
+**Status:** implementation in progress. P1-P3 are implemented in the React/Vite web app; P4 platform and parity work is underway.
+**Date:** June 2026.
+
+---
+
+## 0. Project summary
+
+A free, open-source workout app that reproduces the capabilities of Fitbod — manual + AI-generated strength workouts, set logging, recovery-aware programming, strength analytics, weekly volume targets, rich customization, and platform integrations — **excluding exercise demonstration videos** and Fitbod's proprietary algorithms (which are reimplemented here as original, transparent designs). The current implementation is a local-first, self-hostable React/Vite PWA.
+
+**Companion docs** (read for full detail):
+- `Feature-Inventory.md` — every feature, screen by screen.
+- `Fitbod-Feature-Audit.md` — 2026 official-help parity audit and roadmap deltas.
+- `Free-First-Launch-Plan.md` - free-first distribution, PWA launch, and account-sync sequencing.
+- `MVP-Prioritization.md` — phased build order.
+- `Exercise-Dataset-Assessment.md` — dataset choice + licensing.
+- `Dataset-Profile.md` — profile of the actual data + 14-group taxonomy.
+- `Data-Model.md` — full schema.
+- `Recovery-Model-Spec.md`, `Workout-Generator-Spec.md`, `Strength-Scoring-Spec.md` — the engines.
+- `exercises.json` — the 873-exercise dataset, ready to import.
+
+---
+
+## 1. Scope
+
+**In scope:** four-tab app (Workout / Body / Targets / Log), plan configuration, onboarding, manual + generated workouts, saved workouts, guided workouts, on-demand templates, set-level logging, rest timer, supersets, warm-ups, timed intervals, exercise feedback, reps-in-reserve/no-more-reps, exercise history & trends, workout reports, recovery body map, strength scores & est-1RM, weekly set targets, body composition, progress photos, calendar, PRs/streaks/milestones, gym/equipment profiles, units, data import/export, self-hosted PWA installability, and later platform integrations (Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, Bluetooth heart-rate support).
+
+**Out of scope:** exercise demonstration videos / how-to media (text instructions + static photos only); paid subscription management. Community/Clubs is an optional later-phase decision because Fitbod now documents a beta Clubs feature; if implemented, it should be self-hosted, private by default, and easy to disable.
+
+**Original reimplementations (not copied):** recovery model, workout generator, strength scoring. All documented and tunable.
+
+---
+
+## 2. Architecture
+
+**Offline-first, single-device for v1.** The actual build is a React 19 + TypeScript + Vite + Tailwind web app with Dexie/IndexedDB, packaged as a self-hostable PWA. The free-first launch path is documented in `Free-First-Launch-Plan.md`: publish the PWA/static site first, keep GitHub as the open-source home, and add optional account sync only after local backup/restore and the P4 workout loop are polished. Cloud accounts/sync, native mobile wrappers, wearable apps, and third-party integrations are later phases and additive.
+
+```
+┌─────────────────────────────────────────────┐
+│ UI layer  (4 tabs + plan config + logging)   │
+├─────────────────────────────────────────────┤
+│ Engines:  Recovery │ Generator │ Strength    │  ← pure functions over the data layer
+├─────────────────────────────────────────────┤
+│ Data layer:  local DB (SQLite/Core Data)     │  ← log is source of truth; derived data cached
+├─────────────────────────────────────────────┤
+│ Content:  exercises.json import + images     │
+└─────────────────────────────────────────────┘
+```
+
+**Key invariants:**
+- The **logged set is the source of truth**; recovery, scores, volume, and target progress are derived and rebuildable.
+- **Weight stored in kg**; converted to lb at display.
+- All muscle references use the **14-group canonical taxonomy**; a lookup maps raw dataset labels → canonical at import.
+- Every algorithm's magic numbers live in a **single config table** per engine for tuning without code changes.
+
+**Tech stack (actual):** React 19 + TypeScript + Vite + Tailwind, Dexie/IndexedDB for offline local storage, Vitest for unit tests, oxlint for linting. Native iOS/Android or wearable apps are future companion surfaces, not a silent migration path.
+
+---
+
+## 3. Data model (summary)
+
+Full detail in `Data-Model.md`. Entities:
+
+- **Content:** `Exercise`, `ExerciseMuscle` (weighted primary 1.0 / secondary 0.5 links to `MuscleGroup`), `ExerciseImage`, `Equipment`, `MuscleGroup` (14 fixed).
+- **Config:** `PlanConfig`, `GymProfile` + `GymEquipment`, `BodyMetric` snapshots.
+- **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (atomic; mirrors `WorkoutExport.csv` columns).
+- **Derived (cached, rebuildable):** `MuscleRecoveryState`, `StrengthScore` (time-series), `WeeklyTarget` + `MuscleTargetProgress`.
+
+**Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
+
+---
+
+## 4. The three engines (summary)
+
+### Recovery model (`Recovery-Model-Spec.md`)
+Each working set deposits fatigue into its muscles (`effective_load × involvement`), decaying exponentially per muscle half-life. Normalized against a personalized capacity → `recovered_pct` per muscle. Drives the body map and the generator.
+```
+fatigue(m) = Σ effective_load × involvement(m) × exp(−ln2 × Δt / half_life(m))
+recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
+```
+
+### Workout generator (`Workout-Generator-Spec.md`)
+7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline.
+
+### Strength scoring (`Strength-Scoring-Spec.md`)
+Est-1RM per set (Epley, rep-capped); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Stored as a daily time-series → Body-tab charts, PRs, averages. Also seeds generator weights for new exercises.
+
+---
+
+## 5. Build phases (from `MVP-Prioritization.md`)
+
+| Phase | Delivers | Engines needed |
+|---|---|---|
+| **P1 — Tracker (MVP)** | Exercise library, browse/search, manual workout build, set logging, rest timer, history, local DB, units | none (CRUD + timer) |
+| **P2 — Smart programming** | Plan config, **recovery model**, **generator**, splits, replace, warm-ups, supersets | Recovery, Generator |
+| **P3 — Analytics & goals** | est-1RM, **strength scores**, recovery body map, weekly set targets, periodization, PRs/streaks, calendar, calories | Strength scoring |
+| **P4 — Local-first parity & PWA** | Self-host installability, onboarding, complete plan controls, saved workouts, guided mode, in-workout feedback/RiR, timed intervals, on-demand templates, workout reports/sharing, body composition, progress photos, explainability, backup/restore | Existing engines plus UI/data extensions |
+| **P5 — Native/platform & optional community** | Self-hosted sync, Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, heart rate, exercise percentiles, coach chat, optional Clubs/community | Backend/native integration layers |
+
+**Critical path:** P1 produces the logged data → recovery model (P2) reads it → generator (P2) and analytics (P3) read recovery + scores.
+
+---
+
+## 6. Pre-build data tasks
+1. **Import** `exercises.json` → schema, applying raw→canonical muscle map and 1.0/0.5 weights.
+2. **Backfill equipment** on 77 exercises (else invisible to equipment-filtered generation). Implemented in `app/src/db/equipmentBackfill.ts` during content normalization.
+3. **Enrich secondaryMuscles** on 272 exercises (else recovery under-credits assisting muscles) — source: wger (track separately; CC-BY-SA attribution + share-alike).
+4. **Add bodyweight load fractions** per bodyweight exercise (for recovery + strength signal). Initial transparent estimates now live in `app/src/lib/bodyweightLoad.ts`; tune from real logs over time.
+
+---
+
+## 7. Implementation handoff notes
+- **This planning was done in Cowork; the build is in `app/`.** Continue in the existing React/Vite/Dexie web app unless the user explicitly asks to create a separate native client.
+- P1-P3 are implemented. Continue with P4 parity and self-host polish before starting native/wearable/backend work.
+- Implement each engine as **pure, unit-tested functions** over the data layer; keep parameters in config.
+- **Licensing:** core dataset is Unlicense (public domain, no obligations); any wger-derived data carries CC-BY-SA 4.0 (attribution + share-alike). Keep an attribution/licenses file in the repo. *(Not legal advice — review before publishing.)*
+
+---
+
+## 8. Open decisions deliberately left to the build
+- Exact tuning of all engine parameters (calibrate against real logged data).
+- Backend/auth choice for optional sync; see `Free-First-Launch-Plan.md` for the current free-first sequencing and backend options.
+- Whether to model cardio recovery (excluded in v1).
+- Whether optional community/Clubs belongs in the project, and if so whether it is local-only, self-hosted, or federation-capable.
+
+---
+
+*Planning phase complete. All companion specs and the dataset are in this folder, ready for implementation.*

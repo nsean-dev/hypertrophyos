@@ -1,0 +1,311 @@
+import { useRef, useState } from 'react'
+import { updateSettings } from '../../db/db'
+import {
+  importWorkoutCsv,
+  exportWorkoutsCsv,
+  exportHypertrophyOSBackup,
+  restoreHypertrophyOSBackup,
+  clearImportedWorkouts,
+  type ImportResult,
+} from '../../db/operations'
+import { useSettings } from '../../ui/hooks'
+import { EXERCISES } from '../../db/content'
+import { parseNonNegative } from '../../lib/num'
+import { displayToKg, kgToDisplay } from '../../lib/units'
+import { surface } from '../../ui/errors'
+import type { Units } from '../../types'
+
+export default function Settings() {
+  const settings = useSettings()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const backupFileRef = useRef<HTMLInputElement>(null)
+  const [importing, setImporting] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [result, setResult] = useState<ImportResult | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
+
+  function fail(context: string, err: unknown) {
+    setResult(null)
+    setMessage(`${context}: ${err instanceof Error ? err.message : String(err)}`)
+  }
+
+  async function runImport(text: string) {
+    setImporting(true)
+    setMessage(null)
+    try {
+      const res = await importWorkoutCsv(text)
+      setResult(res)
+    } catch (err) {
+      fail('Import failed', err)
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    try {
+      const file = input.files?.[0]
+      if (!file) return
+      await runImport(await file.text())
+    } catch (err) {
+      fail('Could not read file', err)
+    } finally {
+      input.value = '' // always reset so the same file can be re-selected
+    }
+  }
+
+  async function onBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    try {
+      const file = input.files?.[0]
+      if (!file) return
+      const ok = confirm(
+        'Restore this backup? It will replace workouts, settings, plan, and body metrics on this device.',
+      )
+      if (!ok) return
+      setRestoring(true)
+      setResult(null)
+      setMessage(null)
+      const restored = await restoreHypertrophyOSBackup(await file.text())
+      setMessage(
+        `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, and ${restored.bodyMetricsRestored} body snapshots.`,
+      )
+    } catch (err) {
+      fail('Restore failed', err)
+    } finally {
+      setRestoring(false)
+      input.value = ''
+    }
+  }
+
+  async function loadSample() {
+    try {
+      const res = await fetch('/hypertrophyos-workouts.csv')
+      if (!res.ok) {
+        setMessage('Sample file not found.')
+        return
+      }
+      await runImport(await res.text())
+    } catch (err) {
+      fail('Could not load sample', err)
+    }
+  }
+
+  async function doExport() {
+    try {
+      const csv = await exportWorkoutsCsv()
+      downloadText('hypertrophyos-workouts.csv', csv, 'text/csv')
+    } catch (err) {
+      fail('Export failed', err)
+    }
+  }
+
+  async function doBackup() {
+    try {
+      const json = await exportHypertrophyOSBackup()
+      const day = new Date().toISOString().slice(0, 10)
+      downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      setResult(null)
+      setMessage('Backup exported.')
+    } catch (err) {
+      fail('Backup failed', err)
+    }
+  }
+
+  async function clearImported() {
+    if (!confirm('Remove all imported workouts?')) return
+    try {
+      const n = await clearImportedWorkouts()
+      setResult(null)
+      setMessage(`Removed ${n} imported workouts.`)
+    } catch (err) {
+      fail('Could not clear imported workouts', err)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-6 px-4 py-5">
+      <h1 className="font-display text-3xl tracking-tight text-ink">Settings</h1>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Preferences</h2>
+
+        <Row label="Units">
+          <div className="flex overflow-hidden rounded-lg border border-ink/10">
+            {(['kg', 'lb'] as Units[]).map((u) => (
+              <button
+                key={u}
+                onClick={() => surface(updateSettings({ units: u }), 'Could not save setting')}
+                className={`px-4 py-1.5 text-sm font-medium ${
+                  settings.units === u ? 'bg-accent text-accent-ink' : 'text-muted'
+                }`}
+              >
+                {u}
+              </button>
+            ))}
+          </div>
+        </Row>
+
+        <Row label="Default rest (sec)">
+          <input
+            type="number"
+            min={0}
+            max={3600}
+            step={5}
+            defaultValue={settings.defaultRestSeconds}
+            onBlur={(e) =>
+              surface(
+                updateSettings({ defaultRestSeconds: parseNonNegative(e.target.value) ?? 0 }),
+                'Could not save setting',
+              )
+            }
+            className="w-24 rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-right text-sm text-ink"
+          />
+        </Row>
+
+        <Row label={`Bodyweight (${settings.units})`}>
+          <input
+            key={settings.units}
+            type="number"
+            min={0}
+            max={settings.units === 'kg' ? 1000 : 2205}
+            step={0.5}
+            defaultValue={bodyweightDisplay}
+            onBlur={(e) => {
+              const value = parseNonNegative(e.target.value) ?? 0
+              surface(
+                updateSettings({ bodyweightKg: displayToKg(value, settings.units) }),
+                'Could not save setting',
+              )
+            }}
+            className="w-24 rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-right text-sm text-ink"
+          />
+        </Row>
+
+        <Row label="Setup">
+          <button
+            onClick={() =>
+              surface(updateSettings({ onboardingCompletedAt: null }), 'Could not restart setup')
+            }
+            className="ol-card px-3 py-1.5 text-sm text-ink"
+          >
+            Run again
+          </button>
+        </Row>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Data</h2>
+        <p className="text-xs text-muted-deep">
+          Import a portable workout <code className="rounded bg-surface-2 px-1">.csv</code>{' '}
+          to populate your history, or export everything you've logged.
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => fileRef.current?.click()}
+            disabled={importing}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
+          >
+            {importing ? 'Importing...' : 'Import CSV'}
+          </button>
+          <button
+            onClick={loadSample}
+            disabled={importing}
+            className="ol-card px-4 py-2 text-sm text-ink disabled:opacity-50"
+          >
+            Load sample export
+          </button>
+          <button onClick={doExport} className="ol-card px-4 py-2 text-sm text-ink">
+            Export CSV
+          </button>
+          <button onClick={clearImported} className="ol-card px-4 py-2 text-sm text-rose-300">
+            Clear imported
+          </button>
+        </div>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
+
+        {message && <p className="text-xs text-muted">{message}</p>}
+        {result && (
+          <div className="rounded-card border border-ink/[0.07] bg-surface p-3 text-xs text-muted">
+            <p className="font-medium text-success">
+              Imported {result.setsImported} sets across {result.workoutsCreated} workouts.
+            </p>
+            {result.rowsSkipped > 0 && (
+              <p className="mt-1 text-brand/80">
+                {result.rowsSkipped} rows skipped (unrecognized date or malformed).
+              </p>
+            )}
+            {result.unmatchedExercises.length > 0 && (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-brand">
+                  {result.unmatchedExercises.length} exercise names didn't match the library
+                </summary>
+                <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
+                  {result.unmatchedExercises.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Backup</h2>
+        <p className="text-xs text-muted-deep">
+          Full backups include local workouts, sets, plan settings, app preferences, and body snapshots.
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={doBackup}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
+          >
+            Export backup
+          </button>
+          <button
+            onClick={() => backupFileRef.current?.click()}
+            disabled={restoring}
+            className="ol-card px-4 py-2 text-sm text-ink disabled:opacity-50"
+          >
+            {restoring ? 'Restoring...' : 'Restore backup'}
+          </button>
+        </div>
+        <input
+          ref={backupFileRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={onBackupFile}
+          className="hidden"
+        />
+      </section>
+
+      <p className="text-center text-[11px] text-muted-deep">
+        {EXERCISES.length} exercises - free-exercise-db (Unlicense) - HypertrophyOS
+      </p>
+    </div>
+  )
+}
+
+function downloadText(filename: string, text: string, type: string) {
+  const blob = new Blob([text], { type })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-sm text-muted">{label}</span>
+      {children}
+    </div>
+  )
+}

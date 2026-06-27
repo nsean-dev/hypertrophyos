@@ -1,0 +1,530 @@
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db'
+import { useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
+import { createBodyMetric, deleteBodyMetric, type BodyMetricInput } from '../../db/operations'
+import { FRESH_THRESHOLD } from '../../engines/recovery'
+import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
+import { localDayKey } from '../../lib/date'
+import { parseNonNegative } from '../../lib/num'
+import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
+import { surface, reportError } from '../../ui/errors'
+import Sparkline from '../../ui/Sparkline'
+import BodyMap from './BodyMap'
+import type { BodyMetric, Region, Units } from '../../types'
+
+const DAY_MS = 86_400_000
+const REGIONS: Region[] = ['push', 'pull', 'legs', 'core']
+const MEASUREMENTS = [
+  { key: 'chestCm', label: 'Chest' },
+  { key: 'waistCm', label: 'Waist' },
+  { key: 'hipsCm', label: 'Hips' },
+  { key: 'armCm', label: 'Arm' },
+  { key: 'thighCm', label: 'Thigh' },
+] as const
+type MeasurementKey = (typeof MEASUREMENTS)[number]['key']
+type BodyView = 'recovery' | 'strength' | 'composition'
+type BodyMetricNumberKey = 'bodyweightKg' | 'bodyFatPct' | MeasurementKey
+
+interface BodyMetricFormState {
+  loggedAt: string
+  weight: string
+  bodyFat: string
+  chest: string
+  waist: string
+  hips: string
+  arm: string
+  thigh: string
+  note: string
+}
+
+function emptyBodyMetricForm(): BodyMetricFormState {
+  return {
+    loggedAt: localDayKey(Date.now()),
+    weight: '',
+    bodyFat: '',
+    chest: '',
+    waist: '',
+    hips: '',
+    arm: '',
+    thigh: '',
+    note: '',
+  }
+}
+
+/** recovered% -> a red(fatigued) → amber → green(fresh) bar color. */
+function barColor(pct: number): string {
+  const hue = Math.round((pct / 100) * 130) // 0=red, 130=green
+  return `hsl(${hue} 65% 45%)`
+}
+
+function Bar({ name, pct, label }: { name: string; pct: number; label: string }) {
+  return (
+    <div className="flex items-center gap-3 py-1.5">
+      <span className="w-28 shrink-0 text-sm text-muted">{name}</span>
+      <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-base-deep">
+        <div className="h-full rounded-full" style={{ width: `${pct}%`, background: barColor(pct) }} />
+      </div>
+      <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted">{label}</span>
+    </div>
+  )
+}
+
+function dateInputToMs(value: string): number {
+  const [year, month, day] = value.split('-').map(Number)
+  if (!year || !month || !day) return Date.now()
+  return new Date(year, month - 1, day, 12).getTime()
+}
+
+function formatDate(ms: number): string {
+  return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function formatDelta(delta: number, suffix = ''): string {
+  if (Math.abs(delta) < 0.05) return `0${suffix}`
+  return `${delta > 0 ? '+' : ''}${Number(delta.toFixed(1))}${suffix}`
+}
+
+function numberValue(metric: BodyMetric, key: BodyMetricNumberKey): number | null {
+  return metric[key]
+}
+
+function latestPair(metrics: BodyMetric[], key: BodyMetricNumberKey): [number | null, number | null] {
+  const values = metrics.map((m) => numberValue(m, key)).filter((v): v is number => v != null)
+  return [values[0] ?? null, values[1] ?? null]
+}
+
+function metricSeries(metrics: BodyMetric[], key: BodyMetricNumberKey): number[] {
+  return [...metrics]
+    .reverse()
+    .map((m) => numberValue(m, key))
+    .filter((v): v is number => v != null)
+}
+
+function parseMetric(value: string): number | null {
+  return value.trim() === '' ? null : parseNonNegative(value)
+}
+
+function displayWeightInputToKg(value: string, units: Units): number | null {
+  const n = parseMetric(value)
+  return n == null ? null : displayToKg(n, units)
+}
+
+function MetricStat({
+  label,
+  value,
+  previous,
+  suffix,
+}: {
+  label: string
+  value: string
+  previous: number | null
+  suffix?: string
+}) {
+  return (
+    <div className="ol-card p-4">
+      <p className="eyebrow mb-1">{label}</p>
+      <p className="font-display text-2xl tabular-nums text-ink">{value}</p>
+      {previous != null && (
+        <p className="mt-1 text-xs tabular-nums text-muted-deep">
+          {formatDelta(Number(value.replace(/[^\d.-]/g, '')) - previous, suffix)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+function BodyMetricInputField({
+  label,
+  value,
+  onChange,
+  suffix,
+  max,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  suffix: string
+  max?: number
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted">
+      <span>{label}</span>
+      <div className="flex items-center rounded-lg border border-ink/10 bg-base-deep px-2">
+        <input
+          type="number"
+          min={0}
+          max={max}
+          step={0.1}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="min-w-0 flex-1 bg-transparent py-2 text-sm tabular-nums text-ink outline-none"
+        />
+        <span className="shrink-0 text-[11px] text-muted-deep">{suffix}</span>
+      </div>
+    </label>
+  )
+}
+
+function BodyCompositionView() {
+  const metrics = useLiveQuery(() => db.bodyMetrics.orderBy('loggedAt').reverse().toArray(), [])
+  const settings = useLiveQuery(() => db.settings.get('singleton'), [])
+  const units = settings?.units ?? 'kg'
+  const [form, setForm] = useState<BodyMetricFormState>(() => emptyBodyMetricForm())
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  if (metrics === undefined) {
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading body composition...</div>
+  }
+
+  const [latestWeightKg, previousWeightKg] = latestPair(metrics, 'bodyweightKg')
+  const [latestBodyFat, previousBodyFat] = latestPair(metrics, 'bodyFatPct')
+  const [latestWaist, previousWaist] = latestPair(metrics, 'waistCm')
+  const weightValues = metricSeries(metrics, 'bodyweightKg').map((kg) => kgToDisplay(kg, units))
+  const bodyFatValues = metricSeries(metrics, 'bodyFatPct')
+  const latest = metrics[0]
+
+  function updateForm(patch: Partial<BodyMetricFormState>) {
+    setForm((current) => ({ ...current, ...patch }))
+    setMessage(null)
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    const bodyweightKg = displayWeightInputToKg(form.weight, units)
+    const input: BodyMetricInput = {
+      loggedAt: dateInputToMs(form.loggedAt),
+      bodyweightKg,
+      bodyFatPct: parseMetric(form.bodyFat),
+      chestCm: parseMetric(form.chest),
+      waistCm: parseMetric(form.waist),
+      hipsCm: parseMetric(form.hips),
+      armCm: parseMetric(form.arm),
+      thighCm: parseMetric(form.thigh),
+      note: form.note,
+    }
+    const hasValue =
+      bodyweightKg != null ||
+      input.bodyFatPct != null ||
+      input.chestCm != null ||
+      input.waistCm != null ||
+      input.hipsCm != null ||
+      input.armCm != null ||
+      input.thighCm != null ||
+      form.note.trim() !== ''
+    if (!hasValue) {
+      setMessage('Add a value first.')
+      return
+    }
+    setSaving(true)
+    try {
+      await createBodyMetric(input)
+      setForm(emptyBodyMetricForm())
+      setMessage('Saved snapshot.')
+    } catch (err) {
+      reportError(err, 'Could not save body metric')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-3">
+        <MetricStat
+          label="Weight"
+          value={latestWeightKg == null ? '-' : formatWeight(latestWeightKg, units, 1)}
+          previous={previousWeightKg == null ? null : kgToDisplay(previousWeightKg, units)}
+          suffix={` ${units}`}
+        />
+        <MetricStat
+          label="Body fat"
+          value={latestBodyFat == null ? '-' : `${Number(latestBodyFat.toFixed(1))}%`}
+          previous={previousBodyFat}
+          suffix="%"
+        />
+        <MetricStat
+          label="Waist"
+          value={latestWaist == null ? '-' : `${Number(latestWaist.toFixed(1))} cm`}
+          previous={previousWaist}
+          suffix=" cm"
+        />
+        <div className="ol-card p-4">
+          <p className="eyebrow mb-1">Entries</p>
+          <p className="font-display text-2xl tabular-nums text-ink">{metrics.length}</p>
+          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.loggedAt) : 'No snapshots'}</p>
+        </div>
+      </div>
+
+      <div className="ol-card p-4">
+        <div className="mb-3 flex items-center justify-between">
+          <p className="eyebrow">Trends</p>
+          <span className="text-[11px] text-muted-deep">{metrics.length} snapshots</span>
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div>
+            <p className="mb-2 text-xs font-medium text-muted">Weight</p>
+            {weightValues.length >= 2 ? (
+              <Sparkline values={weightValues} color="#86B0FF" />
+            ) : (
+              <p className="py-6 text-center text-xs text-muted-deep">Not enough weight history yet.</p>
+            )}
+          </div>
+          <div>
+            <p className="mb-2 text-xs font-medium text-muted">Body fat</p>
+            {bodyFatValues.length >= 2 ? (
+              <Sparkline values={bodyFatValues} color="#5BD58A" />
+            ) : (
+              <p className="py-6 text-center text-xs text-muted-deep">Not enough body-fat history yet.</p>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <form onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-sm font-semibold text-ink">Add snapshot</h2>
+          <input
+            type="date"
+            value={form.loggedAt}
+            onChange={(e) => updateForm({ loggedAt: e.target.value })}
+            className="rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+          />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <BodyMetricInputField
+            label="Weight"
+            value={form.weight}
+            onChange={(weight) => updateForm({ weight })}
+            suffix={units}
+            max={units === 'kg' ? 1000 : 2205}
+          />
+          <BodyMetricInputField
+            label="Body fat"
+            value={form.bodyFat}
+            onChange={(bodyFat) => updateForm({ bodyFat })}
+            suffix="%"
+            max={100}
+          />
+          <BodyMetricInputField label="Chest" value={form.chest} onChange={(chest) => updateForm({ chest })} suffix="cm" />
+          <BodyMetricInputField label="Waist" value={form.waist} onChange={(waist) => updateForm({ waist })} suffix="cm" />
+          <BodyMetricInputField label="Hips" value={form.hips} onChange={(hips) => updateForm({ hips })} suffix="cm" />
+          <BodyMetricInputField label="Arm" value={form.arm} onChange={(arm) => updateForm({ arm })} suffix="cm" />
+          <BodyMetricInputField label="Thigh" value={form.thigh} onChange={(thigh) => updateForm({ thigh })} suffix="cm" />
+        </div>
+        <textarea
+          value={form.note}
+          onChange={(e) => updateForm({ note: e.target.value })}
+          placeholder="Note"
+          rows={2}
+          className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep"
+        />
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-h-4 text-xs text-muted-deep" aria-live="polite">
+            {message}
+          </p>
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+      </form>
+
+      <section className="flex flex-col gap-2">
+        <div className="flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold text-muted">Recent snapshots</h2>
+          <span className="text-xs text-muted-deep">{metrics.length}</span>
+        </div>
+        {metrics.length === 0 ? (
+          <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
+            No body snapshots yet.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {metrics.slice(0, 8).map((m) => (
+              <li key={m.id} className="ol-card p-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-ink">{formatDate(m.loggedAt)}</p>
+                    <p className="mt-1 text-xs text-muted">
+                      {formatMetricLine(m, units)}
+                    </p>
+                    {m.note && <p className="mt-1 text-xs text-muted-deep">{m.note}</p>}
+                  </div>
+                  <button
+                    onClick={() => {
+                      if (confirm('Delete this snapshot?')) {
+                        surface(deleteBodyMetric(m.id), 'Could not delete body metric')
+                      }
+                    }}
+                    className="rounded-md border border-ink/10 px-2 py-1 text-xs text-rose-300"
+                  >
+                    Delete
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </div>
+  )
+}
+
+function formatMetricLine(metric: BodyMetric, units: Units): string {
+  const parts: string[] = []
+  if (metric.bodyweightKg != null) parts.push(formatWeight(metric.bodyweightKg, units, 1))
+  if (metric.bodyFatPct != null) parts.push(`${Number(metric.bodyFatPct.toFixed(1))}% fat`)
+  for (const { key, label } of MEASUREMENTS) {
+    const value = metric[key]
+    if (value != null) parts.push(`${label} ${Number(value.toFixed(1))} cm`)
+  }
+  return parts.length ? parts.join(' · ') : 'Note only'
+}
+
+function RegionGroups({ render }: { render: (id: number, name: string) => React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4">
+      {REGIONS.map((region) => (
+        <div key={region}>
+          <h2 className="eyebrow mb-1">{REGION_LABELS[region]}</h2>
+          {MUSCLE_GROUPS.filter((g) => g.region === region).map((g) => render(g.id, g.name))}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function RecoveryView() {
+  const recovery = useRecovery()
+  const completed = useLiveQuery(() => db.workouts.where('status').equals('completed').toArray(), [])
+  if (recovery === undefined) {
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading recovery…</div>
+  }
+  const byId = new Map(recovery.map((s) => [s.muscleGroupId, s]))
+  const freshCount = recovery.filter((s) => s.recoveredPct >= FRESH_THRESHOLD).length
+  const lastAt = (completed ?? []).reduce((m, w) => Math.max(m, w.completedAt ?? 0), 0)
+  const daysSince = lastAt > 0 ? Math.floor((Date.now() - lastAt) / DAY_MS) : null
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="ol-card p-4">
+          <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '—'}</p>
+          <p className="mt-1 text-xs text-muted">
+            {daysSince === null ? 'No workouts yet' : daysSince === 1 ? 'day since last workout' : 'days since last workout'}
+          </p>
+        </div>
+        <div className="ol-card p-4">
+          <p className="font-display text-3xl tabular-nums text-success">
+            {freshCount}
+            <span className="text-base text-muted-deep">/14</span>
+          </p>
+          <p className="mt-1 text-xs text-muted">fresh muscle groups</p>
+        </div>
+      </div>
+      <BodyMap recovery={recovery} />
+      <RegionGroups
+        render={(id, name) => {
+          const pct = byId.get(id)?.recoveredPct ?? 100
+          return <Bar key={id} name={name} pct={pct} label={`${pct}%`} />
+        }}
+      />
+    </div>
+  )
+}
+
+function StrengthView() {
+  const strength = useStrength()
+  const series = useStrengthSeries()
+  if (strength === undefined) {
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading strength…</div>
+  }
+  const byId = new Map(strength.perMuscle.map((s) => [s.muscleGroupId, s.score]))
+  const trained = strength.perMuscle.filter((s) => s.score > 0).length
+  const values = (series ?? []).map((p) => p.overall)
+  const pr = values.reduce((m, v) => Math.max(m, v), 0)
+  const avg = values.length ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : 0
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
+        <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '—'}</p>
+        <p className="mt-1 text-sm text-muted">Overall strength score</p>
+        {strength.overall === 0 && (
+          <p className="mt-2 text-xs text-muted-deep">Log some weighted sets to build your score.</p>
+        )}
+      </div>
+      {values.length >= 2 && (
+        <div className="ol-card p-4">
+          <p className="eyebrow mb-2">Trend · last {values.length} weeks</p>
+          <Sparkline values={values} />
+          <div className="mt-3 grid grid-cols-3 gap-2 text-center">
+            <div>
+              <p className="font-display text-lg tabular-nums text-ink">{strength.overall}</p>
+              <p className="text-[11px] text-muted-deep">Current</p>
+            </div>
+            <div>
+              <p className="font-display text-lg tabular-nums text-ink">{avg}</p>
+              <p className="text-[11px] text-muted-deep">Average</p>
+            </div>
+            <div>
+              <p className="font-display text-lg tabular-nums text-brand">{pr}</p>
+              <p className="text-[11px] text-muted-deep">Personal record</p>
+            </div>
+          </div>
+        </div>
+      )}
+      <RegionGroups
+        render={(id, name) => {
+          const score = byId.get(id) ?? 0
+          return (
+            <Link key={id} to={`/body/muscle/${id}`} className="block rounded-card px-1 hover:bg-surface-2">
+              <Bar name={name} pct={score} label={score > 0 ? String(score) : '—'} />
+            </Link>
+          )
+        }}
+      />
+      <p className="text-center text-xs text-muted-deep">
+        {trained}/14 muscle groups scored · tap a muscle for its trend.
+      </p>
+    </div>
+  )
+}
+
+export default function Body() {
+  const [view, setView] = useState<BodyView>('recovery')
+  return (
+    <div className="flex flex-col gap-5 px-4 py-6">
+      <div>
+        <h1 className="font-display text-3xl tracking-tight text-ink">Body</h1>
+        <div className="mt-3 inline-flex max-w-full rounded-xl bg-surface p-1">
+          {(['recovery', 'strength', 'composition'] as const).map((v) => (
+            <button
+              key={v}
+              onClick={() => setView(v)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium capitalize sm:px-4 ${
+                view === v ? 'bg-accent text-accent-ink' : 'text-muted'
+              }`}
+            >
+              {v}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {view === 'recovery' && <RecoveryView />}
+      {view === 'strength' && <StrengthView />}
+      {view === 'composition' && <BodyCompositionView />}
+
+      <p className="rounded-xl border border-dashed border-ink/[0.07] p-3 text-center text-xs text-muted-deep">
+        Recovery drives the workout generator; strength scores and body snapshots track progress over time.
+      </p>
+    </div>
+  )
+}

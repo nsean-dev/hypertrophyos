@@ -1,0 +1,74 @@
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { getExercise } from '../../db/content'
+import { addExerciseToWorkout } from '../../db/operations'
+import ExerciseImage from '../../ui/ExerciseImage'
+import MuscleTags from '../../ui/MuscleTags'
+
+export default function ExerciseDetail() {
+  const { exerciseId } = useParams()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const pickWorkoutId = params.get('pick')
+  const exercise = exerciseId ? getExercise(exerciseId) : undefined
+
+  if (!exercise) {
+    return <div className="p-6 text-center text-sm text-muted-deep">Exercise not found.</div>
+  }
+
+  async function add() {
+    if (!pickWorkoutId || !exercise) return
+    await addExerciseToWorkout(pickWorkoutId, exercise.id)
+    navigate(`/workout/${pickWorkoutId}`)
+  }
+
+  return (
+    <div className="flex flex-col gap-4 px-4 py-4">
+      <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
+        ← Back
+      </button>
+
+      <div>
+        <h1 className="font-display text-3xl tracking-tight text-ink">{exercise.name}</h1>
+        <p className="mt-0.5 text-xs capitalize text-muted-deep">
+          {exercise.equipment ?? 'no equipment'} · {exercise.level} ·{' '}
+          {exercise.mechanic ?? 'n/a'} · {exercise.category}
+        </p>
+      </div>
+
+      <MuscleTags muscles={exercise.muscles} />
+
+      <div className="grid grid-cols-2 gap-2">
+        <ExerciseImage path={exercise.images[0]} alt={`${exercise.name} start`} className="aspect-square w-full rounded-xl" />
+        <ExerciseImage path={exercise.images[1]} alt={`${exercise.name} end`} className="aspect-square w-full rounded-xl" />
+      </div>
+
+      {exercise.instructions.length > 0 && (
+        <div>
+          <h2 className="mb-1 text-sm font-semibold text-ink">Instructions</h2>
+          <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted">
+            {exercise.instructions.map((step, i) => (
+              <li key={i}>{step}</li>
+            ))}
+          </ol>
+        </div>
+      )}
+
+      <div className="flex gap-2">
+        <button
+          onClick={() => navigate(`/exercise/${exercise.id}/history`)}
+          className="flex-1 rounded-lg border border-ink/10 py-2.5 text-sm font-medium text-ink"
+        >
+          View History
+        </button>
+        {pickWorkoutId && (
+          <button
+            onClick={add}
+            className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-ink"
+          >
+            Add to Workout
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}

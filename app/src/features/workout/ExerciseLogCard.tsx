@@ -1,0 +1,201 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router-dom'
+import { db } from '../../db/db'
+import { getExercise } from '../../db/content'
+import { logSet, updateSet, deleteSet, removeWorkoutExercise } from '../../db/operations'
+import { displayToKg, kgToDisplay } from '../../lib/units'
+import { parseNonNegative } from '../../lib/num'
+import { effectiveLoad } from '../../lib/volume'
+import { reportError, surface } from '../../ui/errors'
+import PlateBreakdown from './PlateBreakdown'
+import type { Units, WorkoutExercise } from '../../types'
+
+export default function ExerciseLogCard({
+  we,
+  units,
+  onSetLogged,
+}: {
+  we: WorkoutExercise
+  units: Units
+  onSetLogged: () => void
+}) {
+  const exercise = getExercise(we.exerciseId)
+  const sets = useLiveQuery(
+    () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
+    [we.id],
+  )
+  const [reps, setReps] = useState('')
+  const [weight, setWeight] = useState('')
+  const [warmup, setWarmup] = useState(false)
+
+  if (!exercise) return null
+  const rows = sets ?? []
+  const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
+
+  // Generator prescription (if this slot was generated), shown + used as placeholders.
+  const targetWeightDisplay =
+    we.targetWeightKg != null ? Number(kgToDisplay(we.targetWeightKg, units).toFixed(1)) : null
+  const prescription =
+    we.targetSets != null && we.targetReps != null
+      ? `${we.targetSets} × ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}`
+      : null
+
+  // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
+  const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
+  const plateWeight = parseNonNegative(weight) ?? targetWeightDisplay
+
+  async function add() {
+    const r = parseNonNegative(reps)
+    const wDisplay = parseNonNegative(weight)
+    const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
+    try {
+      await logSet(we.id, { reps: r, weightKg, isWarmup: warmup })
+    } catch (err) {
+      reportError(err, 'Could not log set')
+      return
+    }
+    setReps('')
+    setWeight('')
+    if (!warmup) onSetLogged()
+  }
+
+  function prefillFromLast() {
+    if (!lastWorking) return
+    setReps(lastWorking.reps != null ? String(lastWorking.reps) : '')
+    setWeight(
+      lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
+    )
+  }
+
+  return (
+    <div
+      className={
+        we.isFocus
+          ? 'rounded-card border border-accent/40 bg-focus'
+          : 'ol-card'
+      }
+    >
+      <div className="flex items-start justify-between gap-2 border-b border-ink/[0.07] px-3 py-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            {we.isFocus && (
+              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                ★ Focus
+              </span>
+            )}
+            <Link to={`/library/${exercise.id}`} className="truncate text-sm font-semibold text-ink">
+              {exercise.name}
+            </Link>
+          </div>
+          <p className="text-xs capitalize text-muted-deep">
+            {exercise.equipment ?? 'bodyweight'}
+            {prescription && <span className="text-accent/80"> · {prescription}</span>}
+          </p>
+          {isBarbell && plateWeight != null && plateWeight > 0 && (
+            <PlateBreakdown weightDisplay={plateWeight} units={units} />
+          )}
+        </div>
+        <button
+          onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}
+          className="shrink-0 text-xs text-muted-deep hover:text-rose-400"
+        >
+          Remove
+        </button>
+      </div>
+
+      {rows.length > 0 && (
+        <div className="px-3 py-2">
+          <div className="grid grid-cols-[2rem_1fr_1fr_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+            <span>Set</span>
+            <span>Reps</span>
+            <span>Weight ({units})</span>
+            <span title="warm-up">W</span>
+            <span></span>
+          </div>
+          {rows.map((s, i) => (
+            <SetRow key={s.id} index={i} set={s} units={units} />
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-[2rem_1fr_1fr_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
+        <button
+          onClick={prefillFromLast}
+          disabled={!lastWorking}
+          title="Copy last set"
+          className="text-xs text-muted-deep disabled:opacity-30"
+        >
+          ⤴
+        </button>
+        <input
+          value={reps}
+          onChange={(e) => setReps(e.target.value)}
+          inputMode="numeric"
+          placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+          className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+        />
+        <input
+          value={weight}
+          onChange={(e) => setWeight(e.target.value)}
+          inputMode="decimal"
+          placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
+          className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+        />
+        <input
+          type="checkbox"
+          checked={warmup}
+          onChange={(e) => setWarmup(e.target.checked)}
+          title="warm-up set"
+          className="mx-auto h-4 w-4 accent-brand"
+        />
+        <button
+          onClick={add}
+          className="rounded-md bg-accent py-1.5 text-sm font-bold text-accent-ink"
+        >
+          ＋
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function SetRow({
+  index,
+  set,
+  units,
+}: {
+  index: number
+  set: import('../../types').ExerciseSet
+  units: Units
+}) {
+  const load = effectiveLoad(set)
+  return (
+    <div className="grid grid-cols-[2rem_1fr_1fr_2rem_1.5rem] items-center gap-2 py-1">
+      <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
+        {set.isWarmup ? 'W' : index + 1}
+      </span>
+      <input
+        defaultValue={set.reps ?? ''}
+        onBlur={(e) => surface(updateSet(set.id, { reps: parseNonNegative(e.target.value) }), 'Could not save set')}
+        inputMode="numeric"
+        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      <input
+        defaultValue={set.weightKg != null ? Number(kgToDisplay(set.weightKg, units).toFixed(2)) : ''}
+        onBlur={(e) => {
+          const v = parseNonNegative(e.target.value)
+          surface(updateSet(set.id, { weightKg: v == null ? null : displayToKg(v, units) }), 'Could not save set')
+        }}
+        inputMode="decimal"
+        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg·reps`}>
+        {set.multiplier !== 1 ? `×${set.multiplier}` : ''}
+      </span>
+      <button onClick={() => surface(deleteSet(set.id), 'Could not delete set')} className="text-xs text-muted-deep hover:text-rose-400">
+        ✕
+      </button>
+    </div>
+  )
+}

@@ -1,0 +1,115 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useNavigate, NavLink } from 'react-router-dom'
+import { db } from '../../db/db'
+import { createWorkout, generateAndCreateWorkout } from '../../db/operations'
+import { reportError } from '../../ui/errors'
+
+export default function WorkoutHome() {
+  const navigate = useNavigate()
+  const [generating, setGenerating] = useState(false)
+  const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
+  const recent = useLiveQuery(
+    () => db.workouts.where('status').equals('completed').reverse().limit(3).sortBy('completedAt'),
+    [],
+  )
+
+  async function start() {
+    let id: string
+    try {
+      id = await createWorkout('New Workout')
+    } catch (err) {
+      reportError(err, 'Could not start workout')
+      return
+    }
+    navigate(`/workout/${id}`)
+  }
+
+  async function generate() {
+    setGenerating(true)
+    let id: string
+    try {
+      id = await generateAndCreateWorkout()
+    } catch (err) {
+      reportError(err, 'Could not generate workout')
+      return
+    } finally {
+      setGenerating(false)
+    }
+    navigate(`/workout/${id}`)
+  }
+
+  const activeWorkout = active?.[0]
+  const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+
+  return (
+    <div className="flex flex-col gap-6 px-4 py-6">
+      <div>
+        <p className="eyebrow text-accent">Today</p>
+        <h1 className="mt-1 font-display text-4xl tracking-tight text-ink">Train</h1>
+        <p className="mt-1 text-sm text-muted">Build a session and log your sets.</p>
+      </div>
+
+      {activeWorkout ? (
+        <button
+          onClick={() => navigate(`/workout/${activeWorkout.id}`)}
+          className="rounded-card border border-accent/40 bg-focus p-4 text-left"
+        >
+          <p className="eyebrow text-accent">In progress</p>
+          <p className="mt-1 font-display text-2xl text-ink">{activeWorkout.name}</p>
+          <p className="mt-2 text-sm font-semibold text-accent">Resume workout →</p>
+        </button>
+      ) : (
+        <div className="flex flex-col gap-2.5">
+          <button
+            onClick={generate}
+            disabled={generating}
+            className="rounded-card bg-accent py-4 text-center text-sm font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-60"
+          >
+            {generating ? 'Generating…' : '✦ Generate Workout'}
+          </button>
+          <div className="flex gap-2.5">
+            <button
+              onClick={start}
+              className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-xs font-semibold uppercase tracking-label text-muted"
+            >
+              ＋ Start blank
+            </button>
+            <NavLink
+              to="/plan"
+              className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-muted"
+            >
+              My Plan
+            </NavLink>
+          </div>
+        </div>
+      )}
+
+      <div>
+        <p className="eyebrow mb-2">Recent workouts</p>
+        {recentSorted.length === 0 ? (
+          <p className="rounded-card border border-dashed border-ink/10 p-4 text-center text-sm text-muted-deep">
+            No workouts yet. Start one above, or import your history from{' '}
+            <span className="text-muted">Settings</span>.
+          </p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {recentSorted.map((w) => (
+              <li key={w.id}>
+                <button
+                  onClick={() => navigate(`/log/${w.id}`)}
+                  className="ol-card w-full p-3 text-left"
+                >
+                  <p className="text-sm font-medium text-ink">{w.name}</p>
+                  <p className="text-xs text-muted-deep">
+                    {w.completedAt ? new Date(w.completedAt).toLocaleDateString() : ''}
+                  </p>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}

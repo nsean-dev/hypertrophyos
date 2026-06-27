@@ -1,0 +1,238 @@
+// Parse / serialize HypertrophyOS's portable workout CSV format. Columns:
+// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier
+// Values in the real export carry leading spaces and dates look like
+// "2026-06-23 23:00:45 +0000". This parser is tolerant of both.
+
+import { parseFinite, parseNonNegative } from './num'
+
+export interface ParsedSetRow {
+  date: string // raw date string from the file
+  loggedAt: number // parsed epoch ms
+  exercise: string
+  reps: number | null
+  weightKg: number | null
+  durationS: number | null
+  distanceM: number | null
+  incline: number | null
+  resistance: number | null
+  isWarmup: boolean
+  note: string | null
+  multiplier: number
+}
+
+export const CSV_HEADER =
+  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier'
+
+/** Split a single CSV line into fields, honoring double-quoted fields. */
+function splitCsvLine(line: string): string[] {
+  const fields: string[] = []
+  let cur = ''
+  let inQuotes = false
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i]
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') {
+          cur += '"'
+          i++
+        } else {
+          inQuotes = false
+        }
+      } else {
+        cur += ch
+      }
+    } else if (ch === '"') {
+      inQuotes = true
+    } else if (ch === ',') {
+      fields.push(cur)
+      cur = ''
+    } else {
+      cur += ch
+    }
+  }
+  fields.push(cur)
+  return fields
+}
+
+/** Finite decimal or null (rejects hex/NaN/Infinity/"12k"). */
+const num = parseFinite
+/** Finite, non-negative decimal or null (reps, weight, distance, duration). */
+const nonNeg = parseNonNegative
+
+/**
+ * Parse an exported date "2026-06-23 23:00:45 +0000" into epoch ms, or null
+ * if unparseable. Returning null (not 0) lets the importer skip-and-count bad
+ * rows instead of collapsing them all into a phantom 1970 session.
+ */
+export function parseExportDate(raw: string): number | null {
+  const t = raw.trim()
+  if (t === '') return null
+  // Convert "YYYY-MM-DD HH:MM:SS +0000" -> ISO "YYYY-MM-DDTHH:MM:SS+00:00"
+  const m = t.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/)
+  if (m) {
+    const iso = `${m[1]}T${m[2]}${m[3]}:${m[4]}`
+    const ms = Date.parse(iso)
+    if (Number.isFinite(ms)) return ms
+  }
+  // Only trust the lenient Date.parse fallback when the string actually LOOKS like
+  // a date (ISO YYYY-MM-DD or slash M/D/Y). Otherwise bare tokens like "1970",
+  // "70", or "0" sneak through Date.parse into a phantom ~1970 session, uncounted.
+  if (/\d{4}-\d{1,2}-\d{1,2}/.test(t) || /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(t)) {
+    const fallback = Date.parse(t)
+    if (Number.isFinite(fallback)) return fallback
+  }
+  return null
+}
+
+/** Format epoch ms back to the export's "YYYY-MM-DD HH:MM:SS +0000" (UTC). */
+export function formatExportDate(ms: number): string {
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return (
+    `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())} ` +
+    `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())} +0000`
+  )
+}
+
+export interface ParseStats {
+  rows: ParsedSetRow[]
+  /** Rows dropped because of too few fields or an unparseable date. */
+  rowsSkipped: number
+}
+
+/** Parse the export, also reporting how many rows were dropped (and why-by-count). */
+export function parseWorkoutCsvWithStats(text: string): ParseStats {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '')
+  if (lines.length === 0) return { rows: [], rowsSkipped: 0 }
+  // Drop the header if present.
+  const start = lines[0].toLowerCase().startsWith('date,') ? 1 : 0
+  const rows: ParsedSetRow[] = []
+  let rowsSkipped = 0
+  for (let i = start; i < lines.length; i++) {
+    const f = splitCsvLine(lines[i])
+    if (f.length < 11) {
+      rowsSkipped++
+      continue
+    }
+    const date = f[0].trim()
+    const loggedAt = parseExportDate(date)
+    if (loggedAt == null) {
+      // Unparseable date: skip rather than silently bucket into a 1970 session.
+      rowsSkipped++
+      continue
+    }
+    const mult = nonNeg(f[10])
+    rows.push({
+      date,
+      loggedAt,
+      exercise: f[1].trim(),
+      reps: nonNeg(f[2]),
+      weightKg: nonNeg(f[3]),
+      durationS: nonNeg(f[4]),
+      distanceM: nonNeg(f[5]),
+      incline: num(f[6]), // incline can be negative (decline)
+      resistance: nonNeg(f[7]),
+      isWarmup: f[8].trim().toLowerCase() === 'true',
+      note: f[9].trim() === '' ? null : f[9].trim(),
+      multiplier: mult != null && mult > 0 ? mult : 1,
+    })
+  }
+  return { rows, rowsSkipped }
+}
+
+export function parseWorkoutCsv(text: string): ParsedSetRow[] {
+  return parseWorkoutCsvWithStats(text).rows
+}
+
+/**
+ * Serialize one CSV field, neutralizing spreadsheet formula injection. Excel and
+ * Sheets ignore leading whitespace, so " =1+1", a leading newline/tab/VT/FF/NBSP
+ * before a trigger, all still execute as formulas. We treat a field as dangerous
+ * when a trigger char (= + - @ | %) appears after any run of leading whitespace or
+ * control chars, OR when the field itself begins with a control char — and prefix
+ * an apostrophe so the cell stays literal text. charCodeAt avoids embedding control
+ * chars in a regex literal.
+ */
+function csvField(v: string): string {
+  const TRIGGERS = '=+-@|%'
+  let i = 0
+  while (i < v.length) {
+    const c = v.charCodeAt(i)
+    if (c <= 0x20 || c === 0xa0) i++ // skip space/tab/CR/LF/VT/FF/NBSP and C0 controls
+    else break
+  }
+  const firstCode = v.length > 0 ? v.charCodeAt(0) : -1
+  const startsWithControl = firstCode >= 0 && firstCode < 0x20
+  const danger = (i < v.length && TRIGGERS.includes(v[i])) || startsWithControl
+  const guarded = danger ? `'${v}` : v
+  return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded
+}
+
+/** Serialize parsed rows back to the export CSV (round-trip compatible). */
+export function toWorkoutCsv(rows: ParsedSetRow[]): string {
+  const body = rows.map((r) =>
+    [
+      r.date,
+      csvField(r.exercise),
+      r.reps ?? '',
+      r.weightKg ?? '',
+      r.durationS ?? 0,
+      r.distanceM ?? 0,
+      r.incline ?? 0,
+      r.resistance ?? 0,
+      r.isWarmup ? 'true' : 'false',
+      csvField(r.note ?? ''),
+      r.multiplier,
+    ].join(','),
+  )
+  return [CSV_HEADER, ...body].join('\n')
+}
+
+/** YYYY-MM-DD key for grouping sets into per-day sessions. */
+export function dayKey(loggedAt: number): string {
+  const d = new Date(loggedAt)
+  const y = d.getFullYear()
+  const mo = String(d.getMonth() + 1).padStart(2, '0')
+  const da = String(d.getDate()).padStart(2, '0')
+  return `${y}-${mo}-${da}`
+}
+
+export interface GroupedSession {
+  dayKey: string
+  loggedAt: number // earliest set time in the session
+  exercises: { name: string; rows: ParsedSetRow[] }[]
+}
+
+/** Group flat rows into one session per calendar day, sets bucketed by exercise. */
+export function groupRowsIntoSessions(rows: ParsedSetRow[]): GroupedSession[] {
+  const byDay = new Map<string, ParsedSetRow[]>()
+  for (const r of rows) {
+    const key = dayKey(r.loggedAt)
+    const arr = byDay.get(key)
+    if (arr) arr.push(r)
+    else byDay.set(key, [r])
+  }
+  const sessions: GroupedSession[] = []
+  for (const [key, dayRows] of byDay) {
+    const order: string[] = []
+    const byExercise = new Map<string, ParsedSetRow[]>()
+    for (const r of dayRows) {
+      const arr = byExercise.get(r.exercise)
+      if (arr) arr.push(r)
+      else {
+        byExercise.set(r.exercise, [r])
+        order.push(r.exercise)
+      }
+    }
+    sessions.push({
+      dayKey: key,
+      // reduce, not Math.min(...spread): a huge single-day bucket would blow the
+      // argument-count limit and throw RangeError, aborting the whole import.
+      loggedAt: dayRows.reduce((m, r) => Math.min(m, r.loggedAt), Infinity),
+      exercises: order.map((name) => ({ name, rows: byExercise.get(name)! })),
+    })
+  }
+  // newest first
+  sessions.sort((a, b) => b.loggedAt - a.loggedAt)
+  return sessions
+}

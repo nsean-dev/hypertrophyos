@@ -1,0 +1,347 @@
+// Workout generator — an original, transparent 7-stage pipeline.
+// Per Workout-Generator-Spec.md. Consumes plan config + recovery state + the exercise
+// DB (+ recent history for progression) and produces an ordered workout with
+// prescribed sets/reps/weight. Pure: every stage is a function of its inputs, so each
+// is unit-testable. Tunables live in GENERATOR_CONFIG.
+import { EXERCISES, getExercise } from '../db/content'
+import { muscleName } from '../lib/muscleMap'
+import type {
+  Exercise,
+  Experience,
+  Goal,
+  MuscleRecoveryState,
+  PlanConfig,
+  TrainingSplit,
+  Variability,
+} from '../types'
+
+export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
+
+/** Candidate muscle-group ids per split day (ids from muscleMap.ts). */
+const DAY_MUSCLES: Record<SplitDay, number[]> = {
+  push: [1, 2, 3], // Chest, Shoulders, Triceps
+  pull: [4, 7, 6, 8, 5], // Upper Back, Biceps, Traps, Forearms, Lower Back
+  legs: [9, 10, 11, 12, 13, 14], // Quads, Hams, Glutes, Calves, Hips, Abs
+  upper: [1, 2, 3, 4, 7, 6, 8], // push + pull
+  lower: [9, 10, 11, 12, 13, 14],
+  full: [1, 2, 4, 7, 9, 10, 11, 14], // balanced across regions
+}
+
+const SPLIT_DAYS: Record<TrainingSplit, SplitDay[]> = {
+  full_body: ['full'],
+  upper_lower: ['upper', 'lower'],
+  push_pull_legs: ['push', 'pull', 'legs'],
+}
+
+const DAY_NAME: Record<SplitDay, string> = {
+  push: 'Push Day',
+  pull: 'Pull Day',
+  legs: 'Leg Day',
+  upper: 'Upper Body',
+  lower: 'Lower Body',
+  full: 'Full Body',
+}
+
+const LEVEL_RANK: Record<Exercise['level'], number> = { beginner: 0, intermediate: 1, expert: 2 }
+const EXP_RANK: Record<Experience, number> = { beginner: 0, intermediate: 1, advanced: 2 }
+// Strength-family categories the generator will program (skips stretching/cardio).
+const STRENGTH_CATEGORIES = new Set([
+  'strength',
+  'powerlifting',
+  'olympic weightlifting',
+  'strongman',
+])
+
+// Equipment quality tier: prefer standard gym lifts (barbell/dumbbell/machine) over
+// odd "other"/band movements, so a real squat outranks a sled drag on a tie.
+const EQUIPMENT_TIER: Record<string, number> = {
+  barbell: 40,
+  dumbbell: 36,
+  machine: 32,
+  cable: 28,
+  'e-z curl bar': 26,
+  kettlebells: 20,
+  'body only': 18,
+  bands: 10,
+  'medicine ball': 8,
+  'exercise ball': 8,
+  'foam roll': 0,
+  other: 6,
+}
+
+export interface GeneratorConfig {
+  utilization: number
+  avgSetSeconds: number
+  restSecondsByExperience: Record<Experience, number>
+  minSetsPerMuscle: number
+  maxSetsPerMuscle: number
+  maxSetsPerExercise: number
+  recoveryDropThreshold: number
+  repRanges: Record<Goal, [number, number]>
+  /** Working weight for a compound as a fraction of bodyweight, by experience. */
+  bodyweightStrengthFactor: Record<Experience, number>
+  /** Progressive-overload bump applied to the last working weight. */
+  progressionStep: number
+  weightIncrementKg: number
+}
+
+export const GENERATOR_CONFIG: GeneratorConfig = {
+  utilization: 0.8,
+  avgSetSeconds: 40,
+  restSecondsByExperience: { beginner: 75, intermediate: 90, advanced: 120 },
+  minSetsPerMuscle: 2,
+  maxSetsPerMuscle: 9,
+  maxSetsPerExercise: 4,
+  recoveryDropThreshold: 35,
+  repRanges: { strength: [4, 6], build_muscle: [8, 12], endurance: [15, 20], general: [8, 15] },
+  bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
+  progressionStep: 0.025,
+  weightIncrementKg: 2.5,
+}
+
+export interface GeneratedExercise {
+  exerciseId: string
+  isFocus: boolean
+  targetSets: number
+  targetReps: number
+  targetWeightKg: number | null
+  restSeconds: number
+  supersetGroup: number | null
+}
+
+export interface GeneratedWorkout {
+  name: string
+  day: SplitDay
+  exercises: GeneratedExercise[]
+  /** Human-readable notes about guards that fired (e.g. a fatigued muscle dropped). */
+  notes: string[]
+}
+
+export interface GeneratorInput {
+  plan: PlanConfig
+  recovery: MuscleRecoveryState[]
+  bodyweightKg: number
+  /** Last working weight (kg) per exercise, for progressive overload. */
+  lastWeightByExercise: Map<string, number>
+  /** Exercise ids used recently, for the variability preference. */
+  recentExerciseIds: Set<string>
+  /** Explicit split day (Swap/Pick); otherwise the freshest day is auto-picked. */
+  day?: SplitDay
+  /** Per-muscle weekly-target deficit multiplier (behind -> boost). Defaults to 1.0. */
+  targetDeficit?: Map<number, number>
+  config?: GeneratorConfig
+}
+
+function recoveredPctOf(recovery: MuscleRecoveryState[], muscleId: number): number {
+  return recovery.find((s) => s.muscleGroupId === muscleId)?.recoveredPct ?? 100
+}
+
+function isPrimaryFor(ex: Exercise, muscleId: number): boolean {
+  return ex.muscles.some((m) => m.muscleGroupId === muscleId && m.role === 'primary')
+}
+
+function isEligible(ex: Exercise, plan: PlanConfig): boolean {
+  if (!STRENGTH_CATEGORIES.has(ex.category)) return false
+  if (LEVEL_RANK[ex.level] > EXP_RANK[plan.experience] + 1) return false
+  if (plan.bodyweightOnly) return ex.equipment === 'body only'
+  if (plan.equipment.length > 0 && ex.equipment != null && !plan.equipment.includes(ex.equipment)) {
+    return false
+  }
+  return true
+}
+
+/** Pick the split day whose candidate muscles are most recovered on average. */
+export function pickDay(plan: PlanConfig, recovery: MuscleRecoveryState[]): SplitDay {
+  const days = SPLIT_DAYS[plan.trainingSplit]
+  let best = days[0]
+  let bestScore = -1
+  for (const d of days) {
+    const ids = DAY_MUSCLES[d]
+    const avg = ids.reduce((s, id) => s + recoveredPctOf(recovery, id), 0) / ids.length
+    if (avg > bestScore) {
+      bestScore = avg
+      best = d
+    }
+  }
+  return best
+}
+
+/** Stage 2 — translate session length into a working-set budget. */
+export function setBudget(plan: PlanConfig, cfg: GeneratorConfig): number {
+  const rest = cfg.restSecondsByExperience[plan.experience]
+  const timePerSet = cfg.avgSetSeconds + rest
+  return Math.max(0, Math.floor((plan.sessionDurationMin * 60 * cfg.utilization) / timePerSet))
+}
+
+/** Stage 1 + 3 — emphasis (recovery-weighted) then a set allocation per muscle. */
+export function allocateSets(
+  candidates: number[],
+  recovery: MuscleRecoveryState[],
+  budget: number,
+  cfg: GeneratorConfig,
+  targetDeficit?: Map<number, number>,
+): { sets: Map<number, number>; notes: string[] } {
+  const notes: string[] = []
+  const emphasis = new Map<number, number>()
+  for (const id of candidates) {
+    const rec = recoveredPctOf(recovery, id)
+    if (rec < cfg.recoveryDropThreshold) {
+      notes.push(`${muscleName(id)} skipped — only ${rec}% recovered`)
+      continue
+    }
+    // emphasis = recovery x split_priority(1.0) x weekly-target deficit
+    emphasis.set(id, (rec / 100) * (targetDeficit?.get(id) ?? 1))
+  }
+
+  const sets = new Map<number, number>()
+  if (budget <= 0) return { sets, notes }
+
+  // Rank included muscles by emphasis; drop the lowest until the floor fits the budget.
+  let included = [...emphasis.keys()].sort((a, b) => emphasis.get(b)! - emphasis.get(a)!)
+  while (included.length * cfg.minSetsPerMuscle > budget && included.length > 1) {
+    included = included.slice(0, -1)
+  }
+  const incTotal = included.reduce((s, id) => s + emphasis.get(id)!, 0)
+  if (incTotal <= 0) return { sets, notes }
+
+  // Proportional allocation: sets(m) = budget x emphasis(m)/Σemphasis, floored/capped.
+  // (A proportional split, not all-to-the-freshest, so no single muscle hogs the budget.)
+  for (const id of included) {
+    const quota = (budget * emphasis.get(id)!) / incTotal
+    sets.set(id, Math.min(cfg.maxSetsPerMuscle, Math.max(cfg.minSetsPerMuscle, Math.round(quota))))
+  }
+  return { sets, notes }
+}
+
+function rankExercise(ex: Exercise, recent: Set<string>, variability: Variability): number {
+  let score = ex.mechanic === 'compound' ? 60 : 0
+  score += EQUIPMENT_TIER[ex.equipment ?? ''] ?? 12 // standard equipment beats odd/other
+  score += Math.min(ex.muscles.length, 4) * 5 // prefer broader, more complete movements
+  const usedRecently = recent.has(ex.id)
+  if (variability === 'consistent') score += usedRecently ? 25 : 0
+  else if (variability === 'varied') score += usedRecently ? 0 : 25
+  else score += 12 // balanced
+  return score
+}
+
+/** Stage 4 — pick exercises per muscle, crediting compound lifts to secondaries.
+ *  Muscles are processed in `orderedMuscleIds` order (primary movers first) so the
+ *  big compounds anchor the session before their accessory volume is credited away. */
+function selectExercises(
+  sets: Map<number, number>,
+  orderedMuscleIds: number[],
+  input: GeneratorInput,
+  cfg: GeneratorConfig,
+): { ex: Exercise; primaryMuscle: number; sets: number }[] {
+  const need = new Map(sets)
+  const order = orderedMuscleIds.filter((id) => sets.has(id))
+  const used = new Set<string>()
+  const chosen: { ex: Exercise; primaryMuscle: number; sets: number }[] = []
+
+  for (const muscleId of order) {
+    let toFill = need.get(muscleId) ?? 0
+    while (toFill >= cfg.minSetsPerMuscle) {
+      const pool = EXERCISES.filter(
+        (e) => !used.has(e.id) && isPrimaryFor(e, muscleId) && isEligible(e, input.plan),
+      )
+      if (pool.length === 0) break
+      pool.sort((a, b) => {
+        const d = rankExercise(b, input.recentExerciseIds, input.plan.exerciseVariability) -
+          rankExercise(a, input.recentExerciseIds, input.plan.exerciseVariability)
+        return d !== 0 ? d : a.id.localeCompare(b.id)
+      })
+      const ex = pool[0]
+      used.add(ex.id)
+      const exSets = Math.min(toFill, cfg.maxSetsPerExercise)
+      chosen.push({ ex, primaryMuscle: muscleId, sets: exSets })
+      toFill -= exSets
+      need.set(muscleId, toFill)
+
+      // Compound credit: a compound also works its secondaries, so reduce their need.
+      if (ex.mechanic === 'compound') {
+        for (const m of ex.muscles) {
+          if (m.role === 'secondary' && need.has(m.muscleGroupId)) {
+            need.set(m.muscleGroupId, Math.max(0, (need.get(m.muscleGroupId) ?? 0) - exSets * 0.5))
+          }
+        }
+      }
+    }
+  }
+  return chosen
+}
+
+function round(weight: number, increment: number): number {
+  return Math.max(increment, Math.round(weight / increment) * increment)
+}
+
+/** Stage 5 — prescribe reps and weight for one chosen exercise. */
+function prescribe(
+  ex: Exercise,
+  input: GeneratorInput,
+  cfg: GeneratorConfig,
+): { reps: number; weightKg: number | null } {
+  const [lo, hi] = cfg.repRanges[input.plan.goal]
+  const reps = ex.mechanic === 'compound' ? lo : hi
+
+  const last = input.lastWeightByExercise.get(ex.id)
+  if (last != null && last > 0) {
+    return { reps, weightKg: round(last * (1 + cfg.progressionStep), cfg.weightIncrementKg) }
+  }
+  if (ex.equipment === 'body only') return { reps, weightKg: null }
+  const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
+    (ex.mechanic === 'compound' ? 1 : 0.4)
+  return { reps, weightKg: round(input.bodyweightKg * factor, cfg.weightIncrementKg) }
+}
+
+/** Run the full pipeline and return an ordered, prescribed workout. */
+export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
+  const cfg = input.config ?? GENERATOR_CONFIG
+  const day = input.day ?? pickDay(input.plan, input.recovery)
+  const candidates = DAY_MUSCLES[day]
+
+  const budget = setBudget(input.plan, cfg)
+  const { sets, notes } = allocateSets(candidates, input.recovery, budget, cfg, input.targetDeficit)
+  const chosen = selectExercises(sets, candidates, input, cfg)
+
+  const rest = cfg.restSecondsByExperience[input.plan.experience]
+  // The day's primary muscle = the first candidate that survived the recovery guard.
+  const primaryMuscle = candidates.find((id) => sets.has(id))
+
+  let built: GeneratedExercise[] = chosen.map((c) => {
+    const { reps, weightKg } = prescribe(c.ex, input, cfg)
+    return {
+      exerciseId: c.ex.id,
+      isFocus: false,
+      targetSets: c.sets,
+      targetReps: reps,
+      targetWeightKg: weightKg,
+      restSeconds: rest,
+      supersetGroup: null,
+    }
+  })
+
+  // Stage 6 — ordering: focus → compounds → isolation, abdominals (core) last.
+  const isCore = (id: string) => getExercise(id)?.muscles.some((m) => m.muscleGroupId === 14)
+  const isCompound = (id: string) => getExercise(id)?.mechanic === 'compound'
+  built.sort((a, b) => {
+    const ca = isCore(a.exerciseId) ? 1 : 0
+    const cb = isCore(b.exerciseId) ? 1 : 0
+    if (ca !== cb) return ca - cb // core last
+    const ka = isCompound(a.exerciseId) ? 0 : 1
+    const kb = isCompound(b.exerciseId) ? 0 : 1
+    return ka - kb // compounds before isolation
+  })
+
+  // Focus exercise: the top compound for the day's primary muscle.
+  if (input.plan.focusExercisesEnabled && primaryMuscle != null) {
+    const focus = built.find(
+      (e) => isCompound(e.exerciseId) && isPrimaryFor(getExercise(e.exerciseId)!, primaryMuscle),
+    )
+    if (focus) {
+      focus.isFocus = true
+      built = [focus, ...built.filter((e) => e !== focus)]
+    }
+  }
+
+  return { name: DAY_NAME[day], day, exercises: built, notes }
+}

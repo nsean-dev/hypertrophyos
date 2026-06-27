@@ -1,0 +1,172 @@
+# Fitbod Feature Parity Audit
+
+*Research date: 2026-06-26. Purpose: keep HypertrophyOS's roadmap aligned with the current Fitbod capability set while staying clean-room, open-source, and self-hostable.*
+
+This is a functional inventory only. Do not copy Fitbod's UI, copy, icons, illustrations, videos, screenshots, names for proprietary systems, or proprietary algorithms. The HypertrophyOS implementation should use original UX, original engine formulas, transparent configuration, and openly licensed content.
+
+## Sources checked
+
+Primary sources:
+- Fitbod help center: Workout & Training Features category - https://help.fitbod.me/hc/en-us/categories/1500000286421-Workout-Training-Features
+- Feature Overview section - https://help.fitbod.me/hc/en-us/sections/360012732693-Feature-Overview
+- My Plan article - https://help.fitbod.me/hc/en-us/articles/34336407191191-My-Plan
+- Exercise & Workout Customization section - https://help.fitbod.me/hc/en-us/sections/31812780318743-Exercise-Workout-Customization
+- Workout Schedule & Logging section - https://help.fitbod.me/hc/en-us/sections/1500000505721-Workout-Schedule-Logging
+- Training Program & Goals section list - https://help.fitbod.me/hc/en-us/categories/1500000286421-Workout-Training-Features
+- Progress & Performance Tracking section - https://help.fitbod.me/hc/en-us/sections/1500000536822-Progress-Performance-Tracking
+- Integrations section - https://help.fitbod.me/hc/en-us/sections/35305345636375-Integrations
+- Clubs article - https://help.fitbod.me/hc/en-us/articles/38657483026967-Clubs
+- iOS Widget article - https://help.fitbod.me/hc/en-us/articles/360058341233-iOS-Widget
+- Health Connect article - https://help.fitbod.me/hc/en-us/articles/22109292991895-Health-Connect-on-Android
+
+Secondary current-market signal:
+- TechRadar interview with Fitbod CEO, published 2026-06-20, mentioning 2026 rollouts and prototypes such as Injury Mode, Exercise Percentiles, Live Heart Rate, Workout Insights, and Coach Chat - https://www.techradar.com/health-fitness/fitness-apps/its-no-longer-enough-for-an-app-to-tell-you-what-to-do-people-want-to-know-why-fitness-app-fitbods-founder-on-the-reason-behind-the-ai-fitness-boom
+
+## Executive summary
+
+HypertrophyOS already covers the core of Fitbod's older public feature set: workout logging, exercise library, history, rest timer, recovery model, generated workouts, strength scoring, weekly targets, calories, calendar, achievements, plate calculator, and offline-first storage.
+
+The research pass found several important parity gaps or under-specified areas:
+- Plan setup is larger than the current docs captured: onboarding, workout schedule, split choice, goal, experience, equipment, gym profiles, cardio, stretching, warm-up/circuit/timed-interval toggles, exercise variability, focus exercises, fitness discipline, injuries/limitations, and focus areas.
+- Workout execution needs richer feedback loops: exercise rating, reps-in-reserve/no-more-reps, saved workout adaptation options, guided workout mode, pause/stop/report flows, workout sharing, notes, and on-demand workouts.
+- Analytics needs body composition, workout reports, exercise percentiles, workout insights/explainability, live heart-rate surfaces, and progress photo comparisons.
+- Platform parity is broader than "Apple Health/Watch + Strava/Fitbit": iOS widgets, Live Activities, Wear OS, Android Health Connect, and Bluetooth heart-rate device support are now part of the competitive set.
+- The old "Fitbod has no social/community features" statement is outdated. Fitbod now documents Clubs as a beta feature. For HypertrophyOS, this should become an explicit optional later-phase decision, preferably self-hosted and instance-local if built.
+
+## Parity matrix
+
+Status key: Built = present in the current web app; Partial = some foundation exists but not full parity; Missing = not implemented; Excluded = intentionally out of scope.
+
+| Area | Fitbod capability | HypertrophyOS status | Notes / desired HypertrophyOS shape |
+|---|---|---:|---|
+| Core navigation | Workout, Body, Targets, Log/Profile surfaces | Built | Current app follows the four-surface structure. Keep original visual language. |
+| Exercise library | Search, filter, detail pages, equipment and muscle metadata | Built | Content enrichment still needed: secondary muscles and offline images. Equipment gaps and bodyweight fractions now have app-side coverage. |
+| Exercise media | Demonstration videos / how-to media | Excluded | Keep excluded for licensing and scope. Use text instructions and openly licensed static images only. |
+| Manual workouts | Create workout from scratch, add exercises, log sets | Built | Continue preserving kg internally and lb/kg display conversion. |
+| Generated workouts | Recovery-aware generated sessions from plan settings | Built | Generator exists; plan inputs need more Fitbod-parity controls. |
+| Rest timer | Auto rest timer and per-exercise rest durations | Built / Partial | Timer exists. Per-exercise recommended rest and notification polish can improve. |
+| Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
+| Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
+| Supersets/circuits | Group exercises and run them back-to-back | Partial | Data/plan concepts exist; execution flow should become first-class. |
+| Timed intervals | Timed exercise mode | Missing | Needed for circuits, conditioning, stretching, and some bodyweight sessions. |
+| Cardio logging | Duration, distance, incline, resistance | Partial | CSV/data model supports these fields; UI coverage should be audited. |
+| Add set / notes | Add sets and free-form notes during logging | Built / Partial | Set rows exist; note entry should be easy in active workout and past logging. |
+| Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Present as generator concept; UX should support "more/less often" and preference feedback. |
+| Excluded exercises | Block exercises from recommendations | Built / Partial | Manage-exercises settings exist; make exclusions visible in onboarding and exercise detail. |
+| Preferred exercises | Prefer/favorite exercises in generation | Partial | Add explicit preference and "recommend more/less" feedback. |
+| Custom exercises | User-created exercises | Built / Partial | Verify full metadata, equipment, muscles, and history integration. |
+| Saved workouts | Save sessions and reuse later | Missing / Partial | Need save, load, edit, and generate variants from saved templates. |
+| Saved workout adaptation | Original weights, current recommendations, or latest logged weights | Missing | Add when saved workouts are built. |
+| On-demand workouts | Browse prebuilt/guided sessions | Missing | For open source, ship local templates and let self-hosters add their own. |
+| Exercise plans/programs | Multi-week plans such as "Beginner Strength" | Missing | Distinct from single-session generator; add as optional plan templates. |
+| Guided workout mode | Step-by-step exercise/set flow | Missing / Partial | Active workout exists; guided mode should reduce choices and support watch/mobile use. |
+| Workout sharing | Share completed/planned workout summaries | Missing | Implement as image/card export and text export; keep private/local by default. |
+| Workout report | Post-workout summary with records, volume, muscles, calories | Partial | Detail page has stats; add a dedicated report after finish. |
+| Exercise rating | In-workout feedback for recommendation quality | Missing | Add structured feedback to inform generator and exclusions/preferences. |
+| Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
+| Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |
+| Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Partial | Active logging exists; flow polish needed. |
+| Workout schedule | Weekly training goal/schedule and reminders | Partial | Workouts/week exists; add planned training days and reminders. |
+| Fitness goal | Muscle tone, bodybuilding, strength, powerlifting, general fitness, Olympic weightlifting | Partial | Current goals are simpler. Expand only where generator prescriptions change. |
+| Fitness discipline | Plan-level training discipline selector | Missing / Partial | Treat as a goal/programming dimension, not marketing copy. |
+| Experience | Beginner/intermediate/advanced | Built | Used by generator/recovery after support pass. |
+| Splits | PPL and other split choices | Built / Partial | Expand split catalog and expose tradeoffs. |
+| Focus exercises | Prioritize selected cornerstone lifts | Partial | Toggle exists in docs; make selection and progression tracking explicit. |
+| Focus areas | Prioritize body areas/muscles | Missing / Partial | Could merge with target-muscle and weekly target flows. |
+| Target muscles / pick muscles | Generate a workout around chosen muscles | Partial | Need a polished "pick muscles" entry point. |
+| Exercise diversity | More consistent vs more varied recommendations | Built / Partial | Generator has variability concept; UX should make it concrete. |
+| Gym profiles | Named locations and equipment sets | Built / Partial | Ensure profile switching is fast and visible on Workout tab. |
+| Equipment inventory | Available equipment and equipment weights | Partial | Need detailed weights for dumbbells/kettlebells/barbells/bands/machines. |
+| Bodyweight-only | Toggle bodyweight-only workouts | Built / Partial | Per-exercise bodyweight load fractions now feed recovery/strength; keep tuning as real logs accumulate. |
+| Cardio preferences | Add cardio to plan | Missing / Partial | Data model supports cardio fields; generator and UI need parity. |
+| Stretching / mobility | Dynamic, static, primers, soft tissue, warm-up routines | Missing / Partial | Keep as non-video text/timed blocks. |
+| Pregnancy mode | Pregnancy-aware workout constraints | Missing | If built, make it cautious, transparent, and clearly not medical advice. |
+| Injuries / limitations | Avoid or modify movements around injuries | Missing | High-value safety feature. Needs careful UX and conservative generator constraints. |
+| Body tab recovery | Muscle recovery percentage and body map | Built | Keep transparent model, not Fitbod's proprietary formula. |
+| Body tab strength | Overall and per-muscle strength, est-1RM trends | Built | Current strength engine and charts cover most core parity. |
+| Body composition | Weight/body fat/measurements tracking | Missing | Add local metrics and optional Apple Health/Health Connect sync later. |
+| Progress photos | Local photo storage/comparison | Missing | P4 buildable in browser with local storage/File System APIs where available. |
+| Weekly targets | Weekly set targets by muscle group | Built | Already follows primary=1 / secondary=0.5 weighting. |
+| Exercise history | Per-exercise results and trends | Built | Add exercise percentiles later if source data/privacy model supports it. |
+| Workout history | Calendar, past workouts, volume, calories, records | Built | Add richer report/share flow. |
+| Achievements/rewards | Badges, milestones, streaks, Fitbod Rewards-like motivation | Built / Partial | Achievements exist. Fitbod Rewards specifically is not needed unless replacing with non-monetized local milestones. |
+| Explainability | Why this workout/exercise/weight was chosen | Missing / Partial | Add generator explanations and "insights" before any chatbot. |
+| Coach chat | Chat-style training interpreter/analyst/coach | Missing | Watchlist only; build after explainable engines and local privacy posture are settled. |
+| Apple Health | Workouts, calories, body metrics sync | Missing | Requires native wrapper or user-mediated export/import. |
+| Apple Watch | Log sets, timer, heart rate | Missing | Requires native companion app. |
+| Live Activities | iOS lock-screen/live workout surfaces | Missing | Native iOS phase, not browser-only. |
+| iOS widgets | Widget surfaces | Missing | Native/iOS phase; web PWA can add installability first. |
+| Wear OS | Android wearable app | Missing | Later native/platform phase. |
+| Android Health Connect | Android health sync | Missing | Later native/platform phase. |
+| Strava / Fitbit | Ecosystem integrations | Missing | Needs account/auth/backend or per-device auth. |
+| Bluetooth heart rate | Live heart-rate capture from compatible devices | Missing | Browser support is possible but uneven; native support is stronger. |
+| Accounts/sync | Cross-device sync | Missing | Optional self-hosted backend; keep local-first and open-source. |
+| Data import/export | CSV portability | Built | This is core to self-host trust. |
+| Subscription management | Paid subscription controls | Excluded | Not relevant for a free open-source app. Replace with donation/support links only if desired. |
+| Clubs/community | Beta group/community feature | Missing / Decision needed | Old docs said no social. Update scope: optional P5/P6 self-hosted clubs, disabled by default. |
+
+## Roadmap implications
+
+### P4A - Self-hosted PWA and install polish
+
+Already started: manifest, service worker, icons, deployment headers, self-hosting docs, production route splitting.
+
+Finish:
+- Install prompts and iOS home-screen guidance.
+- Offline verification for app shell and local data.
+- Full local/static exercise images or a documented optional media bundle.
+
+### P4B - Onboarding and plan completeness
+
+Add a proper first-run wizard and plan editor for:
+- Fitness goal / discipline.
+- Experience, workouts per week, workout duration, schedule days.
+- Location/gym profile and equipment inventory, including available weights.
+- Split, exercise diversity, focus exercises, target muscles/focus areas.
+- Warm-up sets, circuits/supersets, timed intervals, cardio, stretching, bodyweight-only.
+- Excluded/preferred exercises.
+- Injuries/limitations and pregnancy mode as conservative constraints.
+
+### P4C - Workout execution parity
+
+Build the missing active-session features:
+- Guided workout mode.
+- Saved workouts with adaptation options.
+- On-demand workout templates.
+- Exercise rating / recommend more / recommend less.
+- Reps-in-reserve, no-more-reps, failure/effort feedback.
+- Better pause, finish, report, and share flows.
+- Timed interval blocks and first-class supersets/circuits.
+
+### P4D - Body, reports, and progress
+
+Add:
+- Body composition metrics and local progress photos.
+- Post-workout report screen.
+- Generator/exercise/weight explanations.
+- Exercise percentiles only if HypertrophyOS can define an ethical, local or opt-in aggregate data model.
+
+### P5 - Native/platform integrations
+
+Add only after the PWA/local app is solid:
+- Optional self-hosted account/sync backend.
+- Apple Health, Apple Watch, Live Activities, and iOS widgets.
+- Android Health Connect and Wear OS.
+- Strava/Fitbit and other third-party integrations.
+- Bluetooth heart-rate capture.
+
+### P6 - Optional community
+
+If the project wants parity with Fitbod Clubs, design an open-source version as:
+- Self-hosted, instance-local clubs.
+- Private by default.
+- No public feed required.
+- Easy to disable for solo users.
+- Clear export/delete controls.
+
+## Scope corrections
+
+- Replace "Fitbod has no social/community features" with "Fitbod has a beta Clubs feature; HypertrophyOS community is an optional later-phase decision."
+- Keep exercise videos/how-to media out of scope. Text instructions, static images, and local diagrams remain in scope.
+- Keep paid subscription management out of scope. The project goal is free and open source.
+- Treat native mobile integrations as later platform work. The current app is a React/Vite web app and PWA; do not silently migrate it to React Native or SwiftUI.

@@ -1,0 +1,36 @@
+# Dependencies & build output
+node_modules/
+app/node_modules/
+app/dist/
+app/dist-ssr/
+
+# Logs
+*.log
+npm-debug.log*
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+*.local
+
+# Personal data — the real workout export is private; don't commit it.
+# (Kept on disk so the local "Load sample export" still works.)
+app/public/WorkoutExport.csv
+WorkoutExport.csv
+
+# Large planning image dumps (optional — uncomment to exclude from VCS)
+# IMG_*.png
+
+# Local agent/workspace handoff files are not part of the public project.
+.agents/
+.claude/
+CLAUDE.md
+
+# Reference screenshots and image dumps stay out of the public repo.
+IMG_*.png
+codex-clipboard-*.png
+
+# Private design explorations.
+design/

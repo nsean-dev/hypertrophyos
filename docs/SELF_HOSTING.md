@@ -1,0 +1,80 @@
+# Self-Hosting HypertrophyOS
+
+HypertrophyOS is currently a static, local-first web app. The practical self-hosted
+iOS path is an installable PWA: host the built files over HTTPS, open the site in
+Safari, then add it to the Home Screen.
+
+This keeps the app free to use and self-hostable while preserving the current data
+model: workout data stays in the browser's local IndexedDB unless the user imports,
+exports CSV, or restores a full JSON backup.
+
+## Build
+
+```bash
+npm --prefix app install
+npm --prefix app run build
+```
+
+The static site is written to `app/dist/`.
+
+## Local Preview
+
+```bash
+npm --prefix app run preview -- --host 127.0.0.1
+```
+
+Vite will print the local preview URL.
+
+## Host Requirements
+
+- Serve `app/dist/` as a static site.
+- Use HTTPS for real devices. iOS install/offline behavior expects a secure origin.
+- Configure a single-page-app fallback so every route serves `index.html`.
+- Keep `sw.js` uncached or short-cached so offline updates roll out promptly.
+- Apply the same security headers as `app/public/_headers` if your host does not
+  read `_headers` automatically.
+
+Hosts that commonly work well: Caddy, Nginx, Cloudflare Pages, Netlify, static
+object storage behind a CDN, or a small container serving the `dist` folder.
+
+## Example Caddyfile
+
+```caddyfile
+hypertrophyos.example.com {
+  root * /srv/hypertrophyos
+  encode zstd gzip
+  try_files {path} /index.html
+  file_server
+
+  header {
+    Content-Security-Policy "default-src 'self'; img-src 'self' https://cdn.jsdelivr.net data:; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://cdn.jsdelivr.net; font-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    X-Frame-Options "DENY"
+    X-Content-Type-Options "nosniff"
+    Referrer-Policy "no-referrer"
+  }
+
+  header /sw.js Cache-Control "no-cache"
+}
+```
+
+Copy the contents of `app/dist/` to `/srv/hypertrophyos`.
+
+## Install On iOS
+
+1. Open the hosted site in Safari.
+2. Use Share.
+3. Choose Add to Home Screen.
+4. Launch HypertrophyOS from the new Home Screen icon.
+
+The app shell and same-origin assets are cached for offline use. User workouts,
+settings, plan configuration, and imported history are stored locally in IndexedDB.
+
+## Current Offline Limitations
+
+- Exercise photos still load from the free-exercise-db CDN and are cached after
+  first view. Full bundled offline photos remain a content task.
+- There is no cloud sync yet. Export a full JSON backup before clearing browser
+  data, moving devices, or changing self-hosted domains. CSV export remains useful
+  for set-level analysis, but the JSON backup preserves more app state.
+- Native iOS Health/Watch integrations require a future native wrapper or native
+  app decision; they are not part of the self-hosted PWA path.

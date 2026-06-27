@@ -1,0 +1,93 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { db } from '../../db/db'
+import { getExercise } from '../../db/content'
+import { useSettings } from '../../ui/hooks'
+import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
+import { formatWeight, kgToDisplay } from '../../lib/units'
+import { estimateCalories } from '../../engines/calories'
+
+export default function WorkoutDetail() {
+  const { workoutId } = useParams()
+  const navigate = useNavigate()
+  const settings = useSettings()
+
+  const data = useLiveQuery(async () => {
+    if (!workoutId) return null
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) return null
+    const wes = await db.workoutExercises.where('workoutId').equals(workoutId).sortBy('orderIndex')
+    const blocks = []
+    for (const we of wes) {
+      const sets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
+      blocks.push({ we, exercise: getExercise(we.exerciseId), sets })
+    }
+    return { workout, blocks }
+  }, [workoutId])
+
+  if (data === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading…</div>
+  if (data === null) return <div className="p-6 text-center text-sm text-muted-deep">Workout not found.</div>
+
+  const { workout, blocks } = data
+  const allSets = blocks.flatMap((b) => b.sets)
+  const volume = totalVolumeKg(allSets)
+  const durationMin =
+    workout.startedAt && workout.completedAt && workout.completedAt > workout.startedAt
+      ? (workout.completedAt - workout.startedAt) / 60000
+      : undefined
+  const calories = estimateCalories(allSets, settings.bodyweightKg, durationMin)
+
+  return (
+    <div className="flex flex-col gap-4 px-4 py-4">
+      <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
+        ← Back
+      </button>
+
+      <div>
+        <h1 className="font-display text-2xl tracking-tight text-ink">{workout.name}</h1>
+        <p className="text-xs text-muted-deep">
+          {workout.completedAt ? new Date(workout.completedAt).toLocaleString() : ''}
+        </p>
+        <div className="mt-2 flex gap-4 text-xs text-muted">
+          <span>{blocks.length} exercises</span>
+          <span>{formatWeight(volume, settings.units, 0)} volume</span>
+          {calories > 0 && <span>{calories} kcal</span>}
+        </div>
+      </div>
+
+      <div className="flex flex-col gap-3">
+        {blocks.map(({ we, exercise, sets }) => (
+          <div key={we.id} className="ol-card p-3">
+            <Link
+              to={`/exercise/${we.exerciseId}/history`}
+              className="text-sm font-semibold text-ink"
+            >
+              {exercise?.name ?? we.exerciseId}
+            </Link>
+            <div className="mt-2 flex flex-col gap-1">
+              {sets.map((s, i) => (
+                <div key={s.id} className="flex items-center gap-3 text-sm">
+                  <span className={`w-5 text-xs ${s.isWarmup ? 'text-brand' : 'text-muted-deep'}`}>
+                    {s.isWarmup ? 'W' : i + 1}
+                  </span>
+                  <span className="text-muted">
+                    {s.reps ?? '—'} reps
+                    {s.weightKg != null && s.weightKg > 0
+                      ? ` × ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
+                      : ''}
+                    {s.multiplier !== 1 ? ` (×${s.multiplier})` : ''}
+                  </span>
+                  {!s.isWarmup && effectiveLoad(s) > 0 && (
+                    <span className="ml-auto text-xs text-muted-deep">
+                      {formatWeight(effectiveLoad(s), settings.units, 0)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

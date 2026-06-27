@@ -1,0 +1,291 @@
+// Strength scoring — est-1RM, per-muscle strength scores, and an overall score.
+// Per Strength-Scoring-Spec.md. Pure functions over logged working sets; tunables in
+// STRENGTH_CONFIG. est-1RM uses Epley with a low-rep guard; muscle scores normalize a
+// lift's strength-to-bodyweight ratio against a per-muscle reference so the 14 groups
+// land on a comparable 0..~99 band, then the overall score weights muscles by region.
+import { getExercise } from '../db/content'
+import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
+import { MUSCLE_GROUPS } from '../lib/muscleMap'
+import type { ExerciseSet } from '../types'
+
+export interface StrengthConfig {
+  /** Reps above this estimate 1RM from this cap (endurance work isn't max-strength). */
+  repCap: number
+  /** Only sets within this trailing window count toward the current score. */
+  recencyWindowDays: number
+  /** Proxy load fraction of bodyweight for unloaded exercises. */
+  bodyweightFraction: number
+  /** A strength-to-bodyweight ratio at this anchor reads ~this score. */
+  scoreAnchor: number
+  scoreCap: number
+  /** Per-muscle bw-ratio that should read ~scoreAnchor (the reference standard). */
+  refRatio: Record<number, number>
+  /** Per-muscle weight in the overall score (big movers count more). */
+  regionWeight: Record<number, number>
+}
+
+export const STRENGTH_CONFIG: StrengthConfig = {
+  repCap: 12,
+  recencyWindowDays: 42,
+  bodyweightFraction: 0.65,
+  scoreAnchor: 90,
+  scoreCap: 99,
+  // bw-ratio anchors per muscle id (rough intermediate standards; tunable)
+  refRatio: {
+    1: 1.1, // Chest (bench)
+    2: 0.65, // Shoulders (OHP)
+    3: 0.55, // Triceps
+    4: 1.1, // Upper Back (row/pulldown)
+    5: 1.6, // Lower Back (deadlift)
+    6: 1.1, // Traps (shrug)
+    7: 0.45, // Biceps (curl)
+    8: 0.45, // Forearms
+    9: 1.6, // Quadriceps (squat)
+    10: 1.1, // Hamstrings
+    11: 1.6, // Glutes
+    12: 1.6, // Calves
+    13: 0.6, // Hips / Adductors
+    14: 0.55, // Abdominals
+  },
+  regionWeight: {
+    1: 1.0, 2: 0.8, 3: 0.5, 4: 1.0, 5: 0.8, 6: 0.5, 7: 0.5,
+    8: 0.3, 9: 1.2, 10: 1.0, 11: 1.0, 12: 0.5, 13: 0.5, 14: 0.5,
+  },
+}
+
+const DAY_MS = 86_400_000
+
+/** Epley estimated 1-rep-max (kg) with a low-rep guard; reps are capped. */
+export function est1RM(weightKg: number, reps: number, repCap: number): number {
+  if (weightKg <= 0 || reps <= 0) return 0
+  const r = Math.min(reps, repCap)
+  return weightKg * (1 + r / 30)
+}
+
+/** est-1RM for a single working set, using a bodyweight proxy for unloaded lifts. */
+export function setEst1RM(
+  set: ExerciseSet,
+  exerciseId: string,
+  bodyweightKg: number,
+  cfg: StrengthConfig,
+): number {
+  if (set.isWarmup || set.reps == null || set.reps <= 0) return 0
+  const ex = getExercise(exerciseId)
+  if (isBodyweightExercise(ex)) {
+    return est1RM(
+      bodyweightWorkingLoadKg(exerciseId, bodyweightKg, set.weightKg, set.multiplier || 1, cfg.bodyweightFraction),
+      set.reps,
+      cfg.repCap,
+    )
+  }
+  if (set.weightKg != null && set.weightKg > 0) {
+    return est1RM(set.weightKg * (set.multiplier || 1), set.reps, cfg.repCap)
+  }
+  return 0
+}
+
+export interface MuscleScore {
+  muscleGroupId: number
+  score: number // 0 = no recent history
+}
+
+export interface StrengthScores {
+  overall: number
+  perMuscle: MuscleScore[]
+  /** exerciseId -> current best est-1RM (kg) within the recency window. */
+  perExercise: Map<string, number>
+}
+
+/** Compute current per-exercise est-1RM, per-muscle scores, and the overall score. */
+export function computeStrength(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  opts: { now: number; bodyweightKg: number; config?: StrengthConfig },
+): StrengthScores {
+  const cfg = opts.config ?? STRENGTH_CONFIG
+  const cut = opts.now - cfg.recencyWindowDays * DAY_MS
+  const bw = opts.bodyweightKg
+
+  // Best recent est-1RM per exercise.
+  const perExercise = new Map<string, number>()
+  for (const set of sets) {
+    if (set.loggedAt < cut) continue
+    const exId = exerciseIdByWe.get(set.workoutExerciseId)
+    if (!exId) continue
+    const e1 = setEst1RM(set, exId, bw, cfg)
+    if (e1 <= 0) continue
+    if (e1 > (perExercise.get(exId) ?? 0)) perExercise.set(exId, e1)
+  }
+
+  // Per-muscle score = best strength-to-bodyweight index among the muscle's primary
+  // lifts, normalized against the muscle's reference ratio and scaled.
+  const bestIndex = new Map<number, number>()
+  if (bw > 0) {
+    for (const [exId, e1] of perExercise) {
+      const ex = getExercise(exId)
+      if (!ex) continue
+      const index = e1 / bw
+      for (const m of ex.muscles) {
+        if (m.role !== 'primary') continue
+        if (index > (bestIndex.get(m.muscleGroupId) ?? 0)) bestIndex.set(m.muscleGroupId, index)
+      }
+    }
+  }
+
+  const perMuscle: MuscleScore[] = MUSCLE_GROUPS.map((g) => {
+    const idx = bestIndex.get(g.id)
+    if (idx == null) return { muscleGroupId: g.id, score: 0 }
+    const ref = cfg.refRatio[g.id] ?? 1
+    const score = Math.min(cfg.scoreCap, Math.round((cfg.scoreAnchor * idx) / ref))
+    return { muscleGroupId: g.id, score }
+  })
+
+  // Overall = region-weighted average over muscles that have a score.
+  let wSum = 0
+  let sSum = 0
+  for (const ms of perMuscle) {
+    if (ms.score <= 0) continue
+    const w = cfg.regionWeight[ms.muscleGroupId] ?? 0.5
+    wSum += w
+    sSum += ms.score * w
+  }
+  const overall = wSum > 0 ? Math.round(sSum / wSum) : 0
+
+  return { overall, perMuscle, perExercise }
+}
+
+export interface StrengthPoint {
+  date: number
+  overall: number
+}
+
+/** First index i with times[i] >= target (times sorted ascending). */
+function lowerBound(times: number[], target: number): number {
+  let lo = 0
+  let hi = times.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (times[mid] < target) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+/** First index i with times[i] > target (times sorted ascending). */
+function upperBound(times: number[], target: number): number {
+  let lo = 0
+  let hi = times.length
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1
+    if (times[mid] <= target) lo = mid + 1
+    else hi = mid
+  }
+  return lo
+}
+
+export interface SeriesPoint {
+  date: number
+  value: number
+}
+
+interface SeriesOpts {
+  now: number
+  bodyweightKg: number
+  weeks?: number
+  config?: StrengthConfig
+}
+
+/**
+ * Shared weekly as-of series. Each point recomputes scores over only its trailing
+ * window [asOf - recency, asOf] (sorted once + binary search, not a full rescan per
+ * week) — and the upper bound at asOf keeps sets logged *after* that week out, so the
+ * trend reflects real history. `pick` extracts the value charted at each point; weeks
+ * with no value (>0) are dropped.
+ */
+function seriesWith(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  opts: SeriesOpts,
+  pick: (scores: StrengthScores) => number | null,
+): SeriesPoint[] {
+  const cfg = opts.config ?? STRENGTH_CONFIG
+  const weeks = opts.weeks ?? 16
+  const recencyMs = cfg.recencyWindowDays * DAY_MS
+  const sorted = [...sets].sort((a, b) => a.loggedAt - b.loggedAt)
+  const times = sorted.map((s) => s.loggedAt)
+  const out: SeriesPoint[] = []
+  for (let i = weeks - 1; i >= 0; i--) {
+    const asOf = opts.now - i * 7 * DAY_MS
+    const lo = lowerBound(times, asOf - recencyMs)
+    const hi = upperBound(times, asOf)
+    if (hi <= lo) continue
+    const scores = computeStrength(sorted.slice(lo, hi), exerciseIdByWe, {
+      now: asOf,
+      bodyweightKg: opts.bodyweightKg,
+      config: cfg,
+    })
+    const value = pick(scores)
+    if (value != null && value > 0) out.push({ date: asOf, value })
+  }
+  return out
+}
+
+/** Weekly time-series of the overall strength score. */
+export function computeStrengthSeries(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  opts: SeriesOpts,
+): StrengthPoint[] {
+  return seriesWith(sets, exerciseIdByWe, opts, (s) => s.overall).map((p) => ({
+    date: p.date,
+    overall: p.value,
+  }))
+}
+
+/** Weekly time-series of one muscle group's score. */
+export function computeMuscleScoreSeries(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  muscleId: number,
+  opts: SeriesOpts,
+): SeriesPoint[] {
+  return seriesWith(
+    sets,
+    exerciseIdByWe,
+    opts,
+    (s) => s.perMuscle.find((m) => m.muscleGroupId === muscleId)?.score ?? null,
+  )
+}
+
+/** Weekly time-series of one exercise's best est-1RM (kg). */
+export function computeExercise1RMSeries(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  exerciseId: string,
+  opts: SeriesOpts,
+): SeriesPoint[] {
+  return seriesWith(sets, exerciseIdByWe, opts, (s) => s.perExercise.get(exerciseId) ?? null)
+}
+
+/**
+ * Mark which of an exercise's chronologically-ordered working sets set a new est-1RM
+ * personal record (running max). Returns a Set of set ids that were PRs.
+ */
+export function findPRSetIds(
+  sets: ExerciseSet[],
+  exerciseId: string,
+  bodyweightKg: number,
+  cfg: StrengthConfig = STRENGTH_CONFIG,
+): Set<string> {
+  const ordered = [...sets].filter((s) => !s.isWarmup).sort((a, b) => a.loggedAt - b.loggedAt)
+  const prs = new Set<string>()
+  let best = 0
+  for (const s of ordered) {
+    const e1 = setEst1RM(s, exerciseId, bodyweightKg, cfg)
+    if (e1 > 0 && e1 > best) {
+      best = e1
+      prs.add(s.id)
+    }
+  }
+  return prs
+}

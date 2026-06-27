@@ -1,0 +1,330 @@
+import { useState } from 'react'
+import { updatePlanConfig, updateSettings } from '../../db/db'
+import { EQUIPMENT } from '../../db/content'
+import { usePlanConfig, useSettings } from '../../ui/hooks'
+import { displayToKg, kgToDisplay } from '../../lib/units'
+import { parseNonNegative } from '../../lib/num'
+import type { Experience, Goal, TrainingSplit, Units } from '../../types'
+
+const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
+
+function Segmented<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (v: T) => void
+}) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          onClick={() => onChange(o.value)}
+          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
+            value === o.value ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-ink">{label}</span>
+      {children}
+    </label>
+  )
+}
+
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: {
+  label: string
+  value: number
+  min: number
+  max: number
+  step?: number
+  onChange: (value: number) => void
+}) {
+  return (
+    <Field label={label}>
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={step}
+        value={Number(value.toFixed(step < 1 ? 1 : 0))}
+        onChange={(e) => onChange(parseNonNegative(e.target.value) ?? min)}
+        className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+      />
+    </Field>
+  )
+}
+
+export default function Onboarding() {
+  const settings = useSettings()
+  const plan = usePlanConfig()
+  const [step, setStep] = useState(0)
+  const [goal, setGoal] = useState<Goal>(plan.goal)
+  const [experience, setExperience] = useState<Experience>(plan.experience)
+  const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(plan.trainingSplit)
+  const [workoutsPerWeek, setWorkoutsPerWeek] = useState(plan.workoutsPerWeek)
+  const [sessionDurationMin, setSessionDurationMin] = useState(plan.sessionDurationMin)
+  const [units, setUnits] = useState<Units>(settings.units)
+  const [bodyweightKg, setBodyweightKg] = useState(settings.bodyweightKg)
+  const [bodyweightOnly, setBodyweightOnly] = useState(plan.bodyweightOnly)
+  const [equipment, setEquipment] = useState(plan.equipment)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function changeUnits(next: Units) {
+    setUnits(next)
+  }
+
+  function toggleEquipment(item: string) {
+    setEquipment((current) =>
+      current.includes(item) ? current.filter((x) => x !== item) : [...current, item],
+    )
+  }
+
+  async function finish() {
+    setSaving(true)
+    setError(null)
+    try {
+      await Promise.all([
+        updatePlanConfig({
+          goal,
+          experience,
+          trainingSplit,
+          workoutsPerWeek,
+          sessionDurationMin,
+          bodyweightOnly,
+          equipment: bodyweightOnly ? [] : equipment,
+        }),
+        updateSettings({
+          units,
+          bodyweightKg,
+          onboardingCompletedAt: Date.now(),
+        }),
+      ])
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+      setSaving(false)
+    }
+  }
+
+  function bodyweightDisplay() {
+    return Number(kgToDisplay(bodyweightKg, units).toFixed(1))
+  }
+
+  const canBack = step > 0
+  const isLast = step === steps.length - 1
+
+  return (
+    <div className="mx-auto flex h-full max-w-md flex-col bg-base px-4 py-5">
+      <header className="shrink-0">
+        <p className="eyebrow text-accent">HypertrophyOS setup</p>
+        <h1 className="mt-2 font-display text-4xl leading-tight text-ink">Make the first workout fit.</h1>
+        <div className="mt-4 grid grid-cols-4 gap-1.5">
+          {steps.map((name, index) => (
+            <div key={name} className="flex flex-col gap-1">
+              <span
+                className={`h-1.5 rounded-full ${index <= step ? 'bg-accent' : 'bg-surface-2'}`}
+              />
+              <span className={`text-[10px] ${index === step ? 'text-accent' : 'text-muted-deep'}`}>
+                {name}
+              </span>
+            </div>
+          ))}
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto py-6">
+        {step === 0 && (
+          <section className="flex flex-col gap-5">
+            <Field label="Primary goal">
+              <Segmented<Goal>
+                value={goal}
+                onChange={setGoal}
+                options={[
+                  { value: 'build_muscle', label: 'Muscle' },
+                  { value: 'strength', label: 'Strength' },
+                  { value: 'endurance', label: 'Endurance' },
+                  { value: 'general', label: 'General' },
+                ]}
+              />
+            </Field>
+            <Field label="Training experience">
+              <Segmented<Experience>
+                value={experience}
+                onChange={setExperience}
+                options={[
+                  { value: 'beginner', label: 'Beginner' },
+                  { value: 'intermediate', label: 'Intermediate' },
+                  { value: 'advanced', label: 'Advanced' },
+                ]}
+              />
+            </Field>
+            <Field label="Training split">
+              <Segmented<TrainingSplit>
+                value={trainingSplit}
+                onChange={setTrainingSplit}
+                options={[
+                  { value: 'full_body', label: 'Full Body' },
+                  { value: 'upper_lower', label: 'Upper / Lower' },
+                  { value: 'push_pull_legs', label: 'Push / Pull / Legs' },
+                ]}
+              />
+            </Field>
+          </section>
+        )}
+
+        {step === 1 && (
+          <section className="flex flex-col gap-5">
+            <div className="grid grid-cols-2 gap-4">
+              <NumberField
+                label="Workouts / week"
+                value={workoutsPerWeek}
+                min={1}
+                max={14}
+                onChange={setWorkoutsPerWeek}
+              />
+              <NumberField
+                label="Session minutes"
+                value={sessionDurationMin}
+                min={10}
+                max={180}
+                step={5}
+                onChange={setSessionDurationMin}
+              />
+            </div>
+            <Field label="Units">
+              <Segmented<Units>
+                value={units}
+                onChange={changeUnits}
+                options={[
+                  { value: 'lb', label: 'lb' },
+                  { value: 'kg', label: 'kg' },
+                ]}
+              />
+            </Field>
+            <NumberField
+              label={`Bodyweight (${units})`}
+              value={bodyweightDisplay()}
+              min={0}
+              max={units === 'kg' ? 1000 : 2205}
+              step={0.5}
+              onChange={(value) => setBodyweightKg(displayToKg(value, units))}
+            />
+          </section>
+        )}
+
+        {step === 2 && (
+          <section className="flex flex-col gap-5">
+            <button
+              onClick={() => setBodyweightOnly((v) => !v)}
+              className="flex items-center justify-between rounded-card border border-ink/[0.07] bg-surface p-4 text-left"
+            >
+              <span>
+                <span className="block text-sm font-semibold text-ink">Bodyweight only</span>
+                <span className="mt-1 block text-xs text-muted-deep">Hide equipment-based lifts.</span>
+              </span>
+              <span
+                className={`relative h-6 w-11 rounded-full transition ${
+                  bodyweightOnly ? 'bg-accent' : 'bg-raised'
+                }`}
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
+                    bodyweightOnly ? 'left-[22px]' : 'left-0.5'
+                  }`}
+                />
+              </span>
+            </button>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Available equipment</p>
+              <div className="flex flex-wrap gap-1.5">
+                {EQUIPMENT.map((item) => {
+                  const on = equipment.includes(item)
+                  return (
+                    <button
+                      key={item}
+                      disabled={bodyweightOnly}
+                      onClick={() => toggleEquipment(item)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
+                        on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
+                      }`}
+                    >
+                      {item}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </section>
+        )}
+
+        {step === 3 && (
+          <section className="flex flex-col gap-4">
+            <div className="rounded-card border border-accent/40 bg-focus p-4">
+              <p className="text-sm font-semibold text-ink">You can start training now.</p>
+              <p className="mt-2 text-xs leading-5 text-muted">
+                Workouts, sets, settings, and body snapshots stay on this device until you export a
+                backup or restore one somewhere else.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs text-muted">
+              <div className="ol-card p-3">
+                <p className="font-semibold text-ink">{workoutsPerWeek} days</p>
+                <p className="mt-1">per week</p>
+              </div>
+              <div className="ol-card p-3">
+                <p className="font-semibold text-ink">{sessionDurationMin} min</p>
+                <p className="mt-1">per session</p>
+              </div>
+              <div className="ol-card p-3">
+                <p className="font-semibold text-ink">{units}</p>
+                <p className="mt-1">display units</p>
+              </div>
+              <div className="ol-card p-3">
+                <p className="font-semibold text-ink">{bodyweightOnly ? 'Bodyweight' : 'Equipped'}</p>
+                <p className="mt-1">training mode</p>
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      <footer className="flex shrink-0 items-center gap-2 border-t border-ink/[0.07] pt-4">
+        {canBack && (
+          <button
+            onClick={() => setStep((s) => s - 1)}
+            className="rounded-lg border border-ink/10 px-4 py-2 text-sm text-muted"
+          >
+            Back
+          </button>
+        )}
+        <button
+          onClick={() => (isLast ? finish() : setStep((s) => s + 1))}
+          disabled={saving}
+          className="flex-1 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
+        >
+          {isLast ? (saving ? 'Saving...' : 'Start training') : 'Next'}
+        </button>
+      </footer>
+      {error && <p className="mt-3 text-center text-xs text-rose-300">{error}</p>}
+    </div>
+  )
+}

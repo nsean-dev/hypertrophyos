@@ -1,0 +1,148 @@
+import { describe, it, expect } from 'vitest'
+import {
+  est1RM,
+  setEst1RM,
+  computeStrength,
+  computeStrengthSeries,
+  computeMuscleScoreSeries,
+  computeExercise1RMSeries,
+  findPRSetIds,
+  STRENGTH_CONFIG,
+} from './strength'
+import { EXERCISES } from '../db/content'
+import type { ExerciseSet } from '../types'
+
+const CHEST = EXERCISES.find((e) => e.muscles.some((m) => m.muscleGroupId === 1 && m.role === 'primary'))!
+const PULLUP = EXERCISES.find((e) => e.id === 'Pullups')!
+const HAMSTRING_STRETCH = EXERCISES.find((e) => e.id === '90_90_Hamstring')!
+const NOW = 1_700_000_000_000
+
+function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
+  return {
+    id: 's',
+    workoutExerciseId: 'we1',
+    setIndex: 0,
+    reps: 5,
+    weightKg: 80,
+    durationS: null,
+    distanceM: null,
+    incline: null,
+    resistance: null,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    loggedAt: NOW,
+    ...over,
+  }
+}
+
+describe('est1RM', () => {
+  it('Epley: 80 x 5 -> ~93.3kg (spec worked example)', () => {
+    expect(est1RM(80, 5, 12)).toBeCloseTo(93.33, 1)
+  })
+  it('reps of 1 returns the weight', () => {
+    expect(est1RM(100, 1, 12)).toBeCloseTo(103.33, 1) // Epley still adds 1/30; ~equal at 1 rep
+  })
+  it('caps reps so endurance sets do not inflate 1RM', () => {
+    expect(est1RM(50, 30, 12)).toBe(est1RM(50, 12, 12))
+  })
+})
+
+describe('setEst1RM', () => {
+  it('uses multiplier for loaded sets', () => {
+    expect(setEst1RM(set({ weightKg: 20, reps: 10, multiplier: 2 }), CHEST.id, 85, STRENGTH_CONFIG)).toBeCloseTo(
+      est1RM(40, 10, 12),
+      5,
+    )
+  })
+  it('is 0 for warm-ups', () => {
+    expect(setEst1RM(set({ isWarmup: true }), CHEST.id, 85, STRENGTH_CONFIG)).toBe(0)
+  })
+  it('uses exercise-specific bodyweight loads and added load', () => {
+    expect(setEst1RM(set({ reps: 5, weightKg: null }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
+      est1RM(80, 5, 12),
+      5,
+    )
+    expect(setEst1RM(set({ reps: 5, weightKg: 20 }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
+      est1RM(100, 5, 12),
+      5,
+    )
+  })
+  it('does not produce strength from passive zero-fraction mobility work', () => {
+    expect(setEst1RM(set({ reps: 10, weightKg: null }), HAMSTRING_STRETCH.id, 80, STRENGTH_CONFIG)).toBe(0)
+  })
+})
+
+describe('computeStrength', () => {
+  const map = new Map([['we1', CHEST.id]])
+
+  it('scores a chest lift near the reference band (~90 for bench 80x5 @ 85kg bw)', () => {
+    const scores = computeStrength([set({ reps: 5, weightKg: 80 })], map, { now: NOW, bodyweightKg: 85 })
+    const chest = scores.perMuscle.find((s) => s.muscleGroupId === 1)!
+    expect(chest.score).toBeGreaterThanOrEqual(85)
+    expect(chest.score).toBeLessThanOrEqual(95)
+    expect(scores.perExercise.get(CHEST.id)).toBeCloseTo(93.33, 1)
+    expect(scores.overall).toBeGreaterThan(0)
+  })
+
+  it('leaves untrained muscles at 0', () => {
+    const scores = computeStrength([set()], map, { now: NOW, bodyweightKg: 85 })
+    expect(scores.perMuscle.find((s) => s.muscleGroupId === 9)!.score).toBe(0) // quads
+  })
+
+  it('ignores sets outside the recency window', () => {
+    const old = set({ loggedAt: NOW - 200 * 86_400_000 })
+    const scores = computeStrength([old], map, { now: NOW, bodyweightKg: 85 })
+    expect(scores.overall).toBe(0)
+  })
+})
+
+describe('computeStrengthSeries', () => {
+  const map = new Map([['we1', CHEST.id]])
+  const WEEK = 7 * 86_400_000
+
+  it('shows a real as-of trend and excludes future sets (not a flat "now" line)', () => {
+    // Light bench 12 weeks ago, heavy bench now. Recency window is 42d, so the early
+    // weekly points see only the light set; if future sets leaked, they'd already read
+    // the heavy score and the series would be flat.
+    const sets = [
+      set({ id: 'light', reps: 5, weightKg: 60, loggedAt: NOW - 12 * WEEK }),
+      set({ id: 'heavy', reps: 5, weightKg: 110, loggedAt: NOW }),
+    ]
+    const series = computeStrengthSeries(sets, map, { now: NOW, bodyweightKg: 85, weeks: 16 })
+    expect(series.length).toBeGreaterThanOrEqual(2)
+    expect(series[series.length - 1].overall).toBeGreaterThan(series[0].overall)
+  })
+
+  it('returns an empty series when there is no scored history', () => {
+    expect(computeStrengthSeries([], map, { now: NOW, bodyweightKg: 85 })).toEqual([])
+  })
+
+  it('per-muscle and per-exercise series trend up as the lift gets heavier', () => {
+    const sets = [
+      set({ id: 'light', reps: 5, weightKg: 60, loggedAt: NOW - 12 * WEEK }),
+      set({ id: 'heavy', reps: 5, weightKg: 110, loggedAt: NOW }),
+    ]
+    const muscle = computeMuscleScoreSeries(sets, map, 1, { now: NOW, bodyweightKg: 85, weeks: 16 })
+    expect(muscle.length).toBeGreaterThanOrEqual(2)
+    expect(muscle[muscle.length - 1].value).toBeGreaterThan(muscle[0].value)
+
+    const ex = computeExercise1RMSeries(sets, map, CHEST.id, { now: NOW, bodyweightKg: 85, weeks: 16 })
+    expect(ex.length).toBeGreaterThanOrEqual(2)
+    expect(ex[ex.length - 1].value).toBeCloseTo(est1RM(110, 5, 12), 1)
+  })
+})
+
+describe('findPRSetIds', () => {
+  it('flags each new running-max est-1RM as a PR', () => {
+    const sets = [
+      set({ id: 'a', weightKg: 60, loggedAt: NOW - 3 * 86_400_000 }),
+      set({ id: 'b', weightKg: 80, loggedAt: NOW - 2 * 86_400_000 }),
+      set({ id: 'c', weightKg: 70, loggedAt: NOW - 1 * 86_400_000 }), // not a PR
+    ]
+    const prs = findPRSetIds(sets, CHEST.id, 85)
+    expect(prs.has('a')).toBe(true)
+    expect(prs.has('b')).toBe(true)
+    expect(prs.has('c')).toBe(false)
+  })
+})

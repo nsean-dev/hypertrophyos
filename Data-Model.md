@@ -1,0 +1,250 @@
+# Data Model / Schema
+
+*Original schema design for the open-source workout app. Aligned with the real shape of `exercises.json` (the source dataset) and the `WorkoutExport.csv` field set (so import/export round-trips cleanly). This is storage-agnostic — it maps to SQLite/Core Data on-device or Postgres on a server. Types are described generically.*
+
+---
+
+## Design principles
+
+- **Offline-first.** Everything works on one device with no account. Sync is additive later.
+- **Set-level granularity.** The atomic record is a single logged set — matches the CSV export and enables all analytics.
+- **Canonical muscle taxonomy.** All muscle references use the 14-group taxonomy (see `Dataset-Profile.md`), not the raw dataset labels. A lookup table maps raw → canonical at import.
+- **Derived data is derived.** Recovery state, strength scores, 1RM, volume, and target progress are *computed* from logged sets, not hand-stored (cache them for speed, but the log is the source of truth).
+- **Metric internally.** Store weight in **kg** (as the export does); convert to lb at the display layer per user preference.
+
+---
+
+## Entity overview
+
+```
+MuscleGroup (14 fixed rows)
+Exercise ──< ExerciseMuscle >── MuscleGroup
+Exercise ──< ExerciseImage
+PlanConfig (singleton per user) ──< PlanEquipment >── Equipment
+GymProfile ──< GymEquipment >── Equipment
+Workout ──< WorkoutExercise ──< ExerciseSet
+MuscleRecoveryState (1 per MuscleGroup, derived)
+WeeklyTarget ──< MuscleTargetProgress (derived)
+StrengthScore (per Exercise & per MuscleGroup, derived, time-series)
+```
+
+---
+
+## Reference / content entities
+
+### MuscleGroup
+The 14 canonical groups. Fixed seed data.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | int PK | |
+| name | text | e.g. "Quadriceps" |
+| region | enum | push / pull / legs / core — for split logic & UI grouping |
+| display_order | int | |
+
+### Exercise
+One row per exercise, imported from `exercises.json`.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | text PK | dataset `id` (e.g. `Alternate_Incline_Dumbbell_Curl`) |
+| name | text | |
+| force | enum? | push / pull / static (nullable — 3% missing) |
+| level | enum | beginner / intermediate / expert |
+| mechanic | enum? | compound / isolation (nullable — 10% missing) |
+| equipment_id | FK? | nullable — **77 to backfill** |
+| category | enum | strength / stretching / plyometrics / cardio / etc. |
+| instructions | text[] | ordered steps |
+| is_custom | bool | true for user-created exercises |
+| source | text | "free-exercise-db" / "user" / "wger" (license tracking) |
+
+### ExerciseMuscle (join)
+Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.
+
+| Field | Type | Notes |
+|---|---|---|
+| exercise_id | FK | |
+| muscle_group_id | FK | canonical 14-group |
+| role | enum | primary / secondary |
+| weight | float | **primary = 1.0, secondary = 0.5** — drives recovery & target math |
+
+### ExerciseImage
+| Field | Type | Notes |
+|---|---|---|
+| exercise_id | FK | |
+| position | int | 0 = start, 1 = end |
+| path | text | relative path; resolve to bundled/remote URL. **No video field — out of scope.** |
+
+### Equipment
+| Field | Type | Notes |
+|---|---|---|
+| id | int PK | |
+| name | text | barbell, dumbbell, cable, machine, body only, … |
+| is_bodyweight | bool | for the bodyweight-only toggle |
+
+---
+
+## Configuration entities
+
+### PlanConfig (one per user)
+Drives the workout generator. Mirrors the "My Plan" screen.
+
+| Field | Type | Notes |
+|---|---|---|
+| workouts_per_week | int | |
+| session_duration_min | int | 15–90 |
+| experience | enum | beginner / intermediate / advanced |
+| training_split | enum | full_body / push_pull_legs / upper_lower / custom |
+| exercise_variability | enum | consistent ↔ varied |
+| focus_exercises_enabled | bool | |
+| warmup_sets_enabled | bool | |
+| circuits_supersets_enabled | bool | |
+| timed_intervals_enabled | bool | |
+| units | enum | kg / lb (display only) |
+| cardio_enabled / stretching_enabled | bool | |
+| active_gym_profile_id | FK | |
+| goal | enum | build_muscle / strength / endurance / general |
+
+### Settings (one per local install)
+Device-local app preferences and launch state. These are user-owned records included in full JSON backups.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | singleton PK | |
+| units | enum | kg / lb display preference |
+| default_rest_seconds | int | default rest timer duration |
+| bodyweight_kg | float | kg internally; latest body metric may update it |
+| onboarding_completed_at | datetime? | null means show first-run setup |
+
+### GymProfile + GymEquipment
+Named equipment sets (e.g. "Home", "Commercial Gym"). `bodyweight_only` flag at profile level. `GymEquipment` is the many-to-many of which equipment is available at that profile.
+
+### BodyMetric
+Local body-composition snapshot. These records power the Body tab's weight/body-fat/measurement trends and can later sync with Apple Health / Android Health Connect. They are user-owned local data, exportable and deletable.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| logged_at | datetime | |
+| bodyweight_kg | float? | kg internally; latest non-null value may update `Settings.bodyweightKg` for recovery/strength calculations |
+| body_fat_pct | float? | 0-100 |
+| chest_cm | float? | optional measurement |
+| waist_cm | float? | optional measurement |
+| hips_cm | float? | optional measurement |
+| arm_cm | float? | optional measurement |
+| thigh_cm | float? | optional measurement |
+| note | text? | optional local note |
+
+---
+
+## Logging entities (the core)
+
+### Workout
+A single session (planned or completed).
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| name | text | "Pull Day", "Push Day", custom |
+| scheduled_for / started_at / completed_at | datetime? | |
+| status | enum | planned / in_progress / completed |
+| source | enum | generated / manual / template |
+| gym_profile_id | FK? | where it was done |
+| est_calories | int? | derived/cached |
+| total_volume_kg | float? | derived/cached (Σ reps×weight×multiplier of working sets) |
+
+### WorkoutExercise
+An exercise slot within a workout, in order.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| workout_id | FK | |
+| exercise_id | FK | |
+| order_index | int | |
+| is_focus | bool | the highlighted "Focus Exercise" |
+| superset_group | int? | same value = grouped as a superset/circuit |
+| target_sets / target_reps / target_weight_kg | num? | prescription from generator |
+| rest_seconds | int? | for the rest timer |
+
+### ExerciseSet (atomic record — mirrors WorkoutExport.csv)
+| Field | Type | CSV column | Notes |
+|---|---|---|---|
+| id | uuid PK | | |
+| workout_exercise_id | FK | | |
+| set_index | int | | order within the exercise |
+| reps | int? | Reps | |
+| weight_kg | float? | Weight(kg) | |
+| duration_s | float? | Duration(s) | cardio / timed |
+| distance_m | float? | Distance(m) | cardio |
+| incline | float? | Incline | machine/treadmill |
+| resistance | float? | Resistance | machine |
+| is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
+| note | text? | Note | |
+| multiplier | float | multiplier | per-side loading (e.g. dumbbells = 2.0) |
+| logged_at | datetime | Date | |
+| is_pr | bool | | derived flag |
+
+> **Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
+
+---
+
+## Derived / computed entities
+
+These are **caches** recomputed from `ExerciseSet`. Stored for performance; rebuildable anytime.
+
+### MuscleRecoveryState (1 per muscle group)
+The recovery model's output — powers the body map and the generator.
+
+| Field | Type | Notes |
+|---|---|---|
+| muscle_group_id | FK | |
+| fatigue | float 0–1 | accumulated from recent weighted volume, decays over time |
+| last_trained_at | datetime? | |
+| recovered_pct | float | 1 − fatigue, shown on the body map |
+
+*Model sketch (to be designed in detail later): each logged set adds fatigue to its muscles proportional to `effective_load × exercise_muscle.weight`; fatigue decays exponentially with a per-muscle recovery half-life. Documented separately when we build the engine.*
+
+### StrengthScore (time-series)
+| Field | Type | Notes |
+|---|---|---|
+| scope | enum | exercise / muscle_group / overall |
+| ref_id | FK | exercise or muscle id (null for overall) |
+| value | float | est-1RM (exercise) or aggregate "strength score" (muscle/overall) |
+| computed_for_date | date | one point per day with activity |
+
+*Est. 1RM formula and the muscle "strength score" aggregation are to be defined (transparent, documented) — flagged in the MVP doc as a core decision.*
+
+### WeeklyTarget + MuscleTargetProgress
+| Field | Type | Notes |
+|---|---|---|
+| week_start | date | |
+| muscle_group_id | FK | |
+| target_sets | float | goal (e.g. 12) |
+| completed_sets | float | Σ of exercise_muscle.weight across logged working sets that week (primary 1 / secondary 0.5) |
+
+Overall weekly % = Σ completed / Σ target across groups.
+
+### Aggregates for the Log tab
+Workout count, current streak (consecutive weeks meeting `workouts_per_week`), milestones/badges, and the calendar (per-day session duration) are all queries/derived counters over `Workout` — no separate schema needed beyond optional cached counters.
+
+---
+
+## Import & export
+
+- **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
+- **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
+- **Full JSON backup:** `Settings`, `PlanConfig`, `Workout`, `WorkoutExercise`, `ExerciseSet`, and `BodyMetric` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log.
+
+---
+
+## Open design decisions (deliberately deferred)
+1. **Recovery model math** — fatigue accumulation + decay curve per muscle.
+2. **Est. 1RM formula** — e.g. Epley/Brzycki, applied to working sets.
+3. **Muscle "strength score"** — how per-exercise 1RMs roll up to a per-muscle and overall number (Fitbod's is proprietary; ours must be our own and documented).
+4. **Generator algorithm** — selection given plan config + recovery + variability.
+
+These are the "intelligence" pieces from the MVP roadmap (Phase 2/3); the schema above gives them everything they need to read and write.
+
+## Suggested next step
+Pick one of the deferred engines to design — I'd start with the **recovery model**, since the generator and the body map both depend on it, and it's the single feature that most defines the app. I can write a detailed spec for it (inputs, formula, decay, worked example) next.

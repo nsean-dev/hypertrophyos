@@ -1,0 +1,96 @@
+# AGENTS.md — Project Context for Codex
+
+This file anchors Codex to the project's design. **Read it at the start of every session.** It is the bridge between the design work (done in Cowork, at the repo root) and the build (done in Codex, under `app/`). Both tools operate on this same folder.
+
+---
+
+## What this project is
+
+**HypertrophyOS** — a free, **open-source** workout app reproducing Fitbod's capabilities: manual + AI-generated strength workouts, set logging, recovery-aware programming, strength analytics, and weekly volume targets. **Excludes** exercise demonstration videos and reimplements Fitbod's proprietary algorithms as original, transparent designs.
+
+## Actual stack (already in place — do not change without good reason)
+
+- **React 19 + TypeScript + Vite + Tailwind**, in `app/`.
+- **Offline-first** local storage via **Dexie (IndexedDB)** — no account, runs in the browser.
+- **Vitest** for unit tests; **oxlint** for linting.
+- This is a **React web app** (react-dom + react-router), *not* React Native. If a true native mobile app is wanted later, that's a deliberate future decision — flag it, don't silently migrate.
+
+## Build / test commands
+
+```bash
+npm --prefix app install
+npm --prefix app run dev      # http://localhost:5173
+npm --prefix app run test     # Vitest
+npm --prefix app run build    # tsc -b + vite build
+```
+(VS Code launch config: `.Codex/launch.json` → "hypertrophyos".)
+
+---
+
+## Where the design lives (read before implementing)
+
+Design docs are at the **repo root**. Reconcile against them before coding — don't invent behavior that contradicts them.
+
+| Doc | Use it for |
+|---|---|
+| `Technical-Design-Document.md` | **Start here.** Consolidated spec + index. |
+| `Feature-Inventory.md` | What every feature/screen does. |
+| `Free-First-Launch-Plan.md` | Distribution path: free PWA first, backup/restore, optional account sync, app stores later. |
+| `MVP-Prioritization.md` | Build order (P1→P4). |
+| `Data-Model.md` | Schema — entities, fields, relationships. |
+| `Dataset-Profile.md` | Exercise data + 14-group muscle taxonomy. |
+| `Exercise-Dataset-Assessment.md` | Dataset source + licensing. |
+| `Recovery-Model-Spec.md` / `Workout-Generator-Spec.md` / `Strength-Scoring-Spec.md` | The three engines. |
+| `exercises.json` (root) / `app/src/data/exercises.json` | The 873-exercise dataset. |
+| `app/README.md` | The build's own architecture notes. |
+
+---
+
+## Code map (app/src)
+
+- `types.ts` — domain entities (mirrors `Data-Model.md`).
+- `lib/` — pure, tested helpers: `units`, `volume`, `muscleMap`, `csv`, `date`, `num`.
+- `db/` — `content.ts` (normalized exercise library), `db.ts` (Dexie), `operations.ts` (mutations + CSV import/export), `exerciseAliases.ts`.
+- `engines/` — `recovery`, `generator`, `strength`, `targets`, `achievements`, `calories` (each with `.test.ts`).
+- `features/` — `workout`, `body`, `targets`, `history`, `library`, `plan`, `settings`.
+- `ui/` — layout shell, shared components, hooks.
+
+---
+
+## Core invariants (do not violate)
+
+1. **The logged set is the source of truth.** Recovery, scores, volume, target progress are *derived* and rebuildable.
+2. **Weight stored in kg** internally; convert to lb only at display.
+3. **14-group canonical muscle taxonomy** everywhere (`lib/muscleMap.ts`). Primary involvement = 1.0, secondary = 0.5.
+4. **Engines are pure, unit-tested functions.** Tunable numbers in a single config per engine — no inline magic numbers.
+5. **Out of scope:** exercise videos/how-to media; social/community features.
+
+---
+
+## Build status & what's next
+
+- ✅ **P1 — Tracker:** library, logging, rest timer, history, CSV import/export, Dexie. *(committed)*
+- ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
+- ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
+- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md`; polish onboarding, plan editing, saved/guided workouts, local backup/restore, progress photos, and PWA launch before account sync.
+- ⬜ **P5 — Native/platform & optional sync/community:** accounts/sync, app stores, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
+- ⬜ **Content/data tasks:** backfill equipment (77), enrich secondary muscles (272), bodyweight load fractions, bundle exercise images for full offline use.
+
+Always update `PROGRESS.md` after meaningful work so the design side (Cowork) sees current state.
+
+---
+
+## Workflow rules
+
+- **Before a feature:** open the relevant spec + `Data-Model.md`; match field names and behavior exactly.
+- **If design is wrong/missing:** update the design doc *and* note it in `PROGRESS.md`. Don't silently diverge.
+- **Tests:** each engine/helper has unit tests; use the worked examples in the spec docs as fixtures. Keep `npm --prefix app run test` green.
+- **Commits:** small, focused, reference the phase/feature.
+- **Licensing:** core dataset is Unlicense (public domain). wger-derived data is CC-BY-SA 4.0 — keep a `LICENSES`/attribution file. *(Not legal advice.)*
+- **Repeatable workflows:** slash commands in `.Codex/commands/` (`/implement-next-phase`, `/design-sync`, `/log-progress`); skill in `.Codex/skills/spec-driven-build`.
+
+---
+
+## How Cowork ↔ Codex stay in sync
+
+Both tools edit this one folder. Design changes (Cowork) show up as edited root `.md` docs; build progress (Codex) shows up as code under `app/` + `PROGRESS.md` updates. **Git history is the shared timeline** — commit often so either side can see what changed.

@@ -1,0 +1,169 @@
+# Workout Generator — Specification
+
+*An original algorithm for building a single workout session. Fitbod's generator is proprietary; this is our own transparent design. It consumes the **plan config**, the **recovery state** (see `Recovery-Model-Spec.md`), and the **exercise DB** (`exercises.json` → schema), and outputs an ordered `Workout` with `WorkoutExercise` slots and prescribed sets/reps/weight.*
+
+**Inputs → Output**
+```
+PlanConfig + GymProfile equipment + MuscleRecoveryState + Exercise DB + recent history
+            │
+            ▼
+   ordered Workout (focus exercise, supersets, warm-ups, set/rep/weight targets)
+```
+
+---
+
+## Pipeline overview
+
+```
+1. Decide today's muscle emphasis      (split + recovery)
+2. Compute a target-set budget          (duration → total working sets)
+3. Allocate sets across muscles         (emphasis × recovery × weekly targets)
+4. Select exercises per muscle          (equipment, variability, level, dedup)
+5. Prescribe sets/reps/weight           (goal + history + progressive overload)
+6. Add warm-ups, order, group supersets (format toggles)
+7. Assemble & return                     (focus exercise, rest times)
+```
+
+Each stage is a pure function of its inputs — easy to test in isolation.
+
+---
+
+## Stage 1 — Today's muscle emphasis
+
+Combine the **training split** (what's nominally scheduled) with **recovery** (what's actually ready).
+
+- **Split provides the candidate muscle set.** e.g. on a Push/Pull/Legs split, a "Pull" day proposes Upper Back, Lats, Biceps, (rear) Shoulders, Forearms. Full-body proposes all regions.
+- **Recovery filters/reweights it.** Each candidate muscle gets an **eligibility weight**:
+  ```
+  emphasis(m) = recovered_pct(m)/100 × split_priority(m) × target_deficit(m)
+  ```
+  - `recovered_pct` — from the recovery model; fatigued muscles get downweighted, fresh ones upweighted.
+  - `split_priority` — 1.0 for the day's primary muscles, lower for incidental ones.
+  - `target_deficit` — how far below the **weekly set target** this muscle is (muscles behind for the week get a boost). Ties the generator to the Targets tab.
+- **Hard guard:** if a scheduled muscle is severely fatigued (`recovered_pct < ~35%`), drop or minimize it and optionally suggest swapping the day (mirrors the "Swap Workout" UI).
+
+Output: a ranked list of muscles with emphasis weights.
+
+---
+
+## Stage 2 — Set budget from duration
+
+Translate session length into a total number of **working sets** (the thing that actually consumes time).
+
+```
+time_per_set ≈ avg_set_seconds + rest_seconds         (e.g. ~40s work + ~90s rest ≈ 130s)
+working_set_budget = floor( (duration_min × 60 × utilization) / time_per_set )
+```
+- `utilization` ≈ 0.8 (accounts for setup/transitions).
+- Warm-up sets and rest between supersets are added after, then the budget is trimmed if the estimate overshoots `duration`.
+- `experience` nudges `rest_seconds` (advanced lifters rest longer on heavy compounds) and per-exercise rest comes from the rest-timer defaults.
+
+---
+
+## Stage 3 — Allocate sets across muscles
+
+Distribute the budget proportionally to emphasis, with sane floors/caps.
+
+```
+sets(m) = round( working_set_budget × emphasis(m) / Σ emphasis )
+```
+- **Floor:** a muscle that's included gets ≥ a minimum (e.g. 2–3 sets) or it's dropped entirely (no token 1-set entries).
+- **Cap:** per-muscle per-session cap (e.g. ≤ ~10 sets) to avoid dumping the whole budget on one fresh muscle.
+- **Compound credit:** because compound lifts hit multiple muscles, allocation is reconciled in Stage 4 (a bench press spends chest *and* triceps/shoulder sets), so the budget isn't double-counted.
+
+---
+
+## Stage 4 — Select exercises per muscle
+
+For each muscle needing sets, pick exercises from the DB.
+
+**Filter** the candidate pool:
+- `equipment_id ∈ active gym profile` (respect bodyweight-only toggle).
+- `category` allowed by config (strength always; stretching/cardio only if enabled).
+- `level ≤ experience + 1` (don't hand a beginner expert-only lifts).
+- Muscle is `primary` for the exercise (prefer primary movers; secondaries are credited but not selected *for* that muscle).
+
+**Rank** the filtered pool:
+- **Compound-first:** prefer `mechanic = compound` early (better time-efficiency, multi-muscle credit), isolation later.
+- **Variability:** `exercise_variability` controls how much we rotate.
+  - *Consistent* → favor exercises the user has done recently (progression continuity).
+  - *Varied* → penalize recently-used exercises (novelty), pulling from the deduped pool.
+- **Focus exercises:** if enabled, the top compound for the day's main muscle is flagged `is_focus` and gets priority in ordering and progression.
+
+**Dedup & coverage:** track muscles already satisfied by chosen compounds; stop adding exercises for a muscle once its `sets(m)` is met (counting secondary credit). Avoid two near-identical movements (e.g. two flat barbell presses) unless variability is high and budget allows.
+
+---
+
+## Stage 5 — Prescribe sets / reps / weight
+
+Per chosen exercise:
+
+**Reps** — from `goal`:
+| Goal | Rep range |
+|---|---|
+| Strength | 3–6 |
+| Build muscle (hypertrophy) | 8–12 |
+| Endurance | 15–20 |
+| General | 8–15 |
+
+Compounds skew to the lower end of the range, isolations to the higher end.
+
+**Weight** — from history + progressive overload:
+- If the user has logged this exercise: start from the **last working weight** and apply progression — if they hit/exceeded target reps last time (the "no more reps" signal in history), bump weight (e.g. +2.5–5% rounded to available increments); if they fell short, hold or reduce.
+- If no history: estimate from a **related lift's est-1RM** (same muscle/pattern) scaled to the rep target, or fall back to a conservative percent-of-bodyweight default by experience level. First session is intentionally light to gather data.
+- Respect plate/increment granularity (and the **plate calculator** for barbells).
+
+**Sets** — the per-exercise share of `sets(m)` from Stage 3.
+
+---
+
+## Stage 6 — Warm-ups, ordering, supersets
+
+- **Warm-up sets** (if enabled): add 1–2 ramp-up sets before the first heavy compound for a muscle (e.g. ~50% then ~75% of working weight), flagged `is_warmup = true` so they're excluded from analytics/recovery.
+- **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
+- **Supersets / circuits** (if enabled): pair non-competing muscles (e.g. a push + a pull, or upper + lower) into a `superset_group`; shorten inter-set rest accordingly and recompute time budget.
+- **Timed intervals** (if enabled): convert prescribed sets to duration-based targets for eligible exercises.
+
+---
+
+## Stage 7 — Assemble & return
+
+Build the `Workout`:
+- `name` from the day's emphasis ("Pull Day", "Full Body", or muscle-based for custom).
+- ordered `WorkoutExercise` rows (order_index, is_focus, superset_group, target_sets/reps/weight, rest_seconds).
+- `source = generated`.
+- Re-estimate total time; if over `duration`, trim from the lowest-emphasis accessory sets until within budget.
+
+The **Swap / Replace** actions reuse Stages 4–5: "Replace exercise" re-runs selection for that one muscle excluding the current pick; "Pick Muscles" / "Create from scratch" bypass Stage 1 and let the user define the muscle set directly.
+
+---
+
+## Worked sketch (Pull day, 45 min, hypertrophy, intermediate, full commercial gym)
+
+1. **Emphasis:** split proposes Upper Back, Lats, Biceps, Rear Delts, Forearms. Recovery: back ~95%, biceps ~70% (trained 2 days ago). Targets: back behind for the week → boosted.
+2. **Budget:** 45 min → ~16 working sets.
+3. **Allocate:** Upper Back/Lats ~9, Biceps ~4, Rear Delts ~2, Forearms ~1 (folds into pulls).
+4. **Select:** Focus = Pull-Up (compound, lats/upper back). Then Barbell Row, Lat Pulldown, Face Pull, Incline Dumbbell Curl, Hammer Curl.
+5. **Prescribe:** Pull-Up 4×7 bodyweight (progress from history), Row 3×8 @ last weight +2.5%, etc.
+6. **Format:** warm-ups before first row; no supersets (toggle off); isolation curls last.
+7. **Return:** 6 exercises, ~16 working sets, est. 44 min. Matches the kind of session in the reference screenshots.
+
+---
+
+## Parameters to tune (one config)
+- `utilization`, `time_per_set`, default `rest_seconds` by exercise type/experience
+- per-muscle min/max sets per session
+- recovery thresholds (drop muscle below X% recovered)
+- progression step sizes and rep ranges per goal
+- variability penalty/bonus weights
+- warm-up ramp percentages
+
+---
+
+## How it ties together
+- Reads **recovery** (Stage 1) and **weekly targets** (Stages 1, 3) → consistent with Body and Targets tabs.
+- Writes a **Workout** the logging flow (Phase 1) already understands.
+- "Swap", "Replace", "Pick Muscles", "Create from scratch" are entry-point variations on the same pipeline.
+
+## Suggested next step
+Two good options: (a) **strength-scoring / est-1RM spec** — the last proprietary engine, needed for the Body tab analytics and to seed weights for new exercises in Stage 5; or (b) consolidate everything into a single **technical design doc / spec** you can hand to Claude Code on a Mac to start the actual build. I'd lean toward (a) to finish the algorithm set, then (b) to package it.
