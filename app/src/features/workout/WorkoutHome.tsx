@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router-dom'
 import { db } from '../../db/db'
@@ -8,14 +8,20 @@ import {
   createWorkoutFromTemplate,
   deleteTemplate,
   renameTemplate,
+  exportWorkoutTemplateJson,
+  importWorkoutTemplateJson,
   listTemplateSummaries,
 } from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
+  const templateFileRef = useRef<HTMLInputElement>(null)
   const [generating, setGenerating] = useState(false)
   const [busyTemplate, setBusyTemplate] = useState<string | null>(null)
+  const [exportingTemplate, setExportingTemplate] = useState<string | null>(null)
+  const [importingTemplate, setImportingTemplate] = useState(false)
+  const [templateMessage, setTemplateMessage] = useState<string | null>(null)
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
   const recent = useLiveQuery(
     () => db.workouts.where('status').equals('completed').reverse().limit(3).sortBy('completedAt'),
@@ -73,6 +79,43 @@ export default function WorkoutHome() {
     void surface(deleteTemplate(id), 'Could not delete template')
   }
 
+
+  async function exportTpl(id: string, name: string) {
+    if (exportingTemplate) return
+    setExportingTemplate(id)
+    setTemplateMessage(null)
+    try {
+      const json = await exportWorkoutTemplateJson(id)
+      const day = new Date().toISOString().slice(0, 10)
+      downloadText(
+        `hypertrophyos-template-${safeFileNamePart(name)}-${day}.json`,
+        json,
+        'application/json',
+      )
+      setTemplateMessage('Saved workout exported.')
+    } catch (err) {
+      reportError(err, 'Could not export template')
+    } finally {
+      setExportingTemplate(null)
+    }
+  }
+
+  async function onTemplateFile(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    try {
+      const file = input.files?.[0]
+      if (!file) return
+      setImportingTemplate(true)
+      setTemplateMessage(null)
+      await importWorkoutTemplateJson(await file.text())
+      setTemplateMessage('Saved workout imported.')
+    } catch (err) {
+      reportError(err, 'Could not import template')
+    } finally {
+      setImportingTemplate(false)
+      input.value = ''
+    }
+  }
   const activeWorkout = active?.[0]
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
   const templateList = templates ?? []
@@ -120,12 +163,33 @@ export default function WorkoutHome() {
         </div>
       )}
 
-      {templateList.length > 0 && (
-        <div>
-          <p className="eyebrow mb-2">Saved workouts</p>
+      <section className="flex flex-col gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <p className="eyebrow">Saved workouts</p>
+          <button
+            onClick={() => templateFileRef.current?.click()}
+            disabled={importingTemplate}
+            className="rounded-lg border border-ink/[0.07] bg-surface px-3 py-1.5 text-xs font-semibold uppercase tracking-label text-muted disabled:opacity-50"
+          >
+            {importingTemplate ? 'Importing...' : 'Import'}
+          </button>
+        </div>
+        <input
+          ref={templateFileRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={onTemplateFile}
+          className="hidden"
+        />
+        {templateMessage && <p className="text-xs text-muted">{templateMessage}</p>}
+        {templateList.length === 0 ? (
+          <p className="rounded-card border border-dashed border-ink/10 p-4 text-center text-sm text-muted-deep">
+            Save a finished workout as a template, or import one from another HypertrophyOS device.
+          </p>
+        ) : (
           <ul className="flex flex-col gap-2">
             {templateList.map(({ template, exerciseCount }) => (
-              <li key={template.id} className="ol-card flex items-center gap-2 p-3">
+              <li key={template.id} className="ol-card flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
                 <button
                   onClick={() => startFromTemplate(template.id)}
                   disabled={busyTemplate != null}
@@ -138,23 +202,32 @@ export default function WorkoutHome() {
                       : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
                   </p>
                 </button>
-                <button
-                  onClick={() => renameTpl(template.id, template.name)}
-                  className="shrink-0 text-xs font-medium text-muted-deep hover:text-ink"
-                >
-                  Rename
-                </button>
-                <button
-                  onClick={() => removeTpl(template.id, template.name)}
-                  className="shrink-0 text-xs font-medium text-muted-deep hover:text-rose-400"
-                >
-                  Delete
-                </button>
+                <div className="flex shrink-0 flex-wrap gap-3">
+                  <button
+                    onClick={() => exportTpl(template.id, template.name)}
+                    disabled={exportingTemplate === template.id}
+                    className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
+                  >
+                    {exportingTemplate === template.id ? 'Exporting...' : 'Export'}
+                  </button>
+                  <button
+                    onClick={() => renameTpl(template.id, template.name)}
+                    className="text-xs font-medium text-muted-deep hover:text-ink"
+                  >
+                    Rename
+                  </button>
+                  <button
+                    onClick={() => removeTpl(template.id, template.name)}
+                    className="text-xs font-medium text-muted-deep hover:text-rose-400"
+                  >
+                    Delete
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
-        </div>
-      )}
+        )}
+      </section>
 
       <div>
         <p className="eyebrow mb-2">Recent workouts</p>
@@ -199,4 +272,19 @@ export default function WorkoutHome() {
       )}
     </div>
   )
+}
+
+function downloadText(filename: string, text: string, type: string) {
+  const blob = new Blob([text], { type })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function safeFileNamePart(name: string): string {
+  const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return safe || 'template'
 }

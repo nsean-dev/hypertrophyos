@@ -1,35 +1,87 @@
 import { NavLink } from 'react-router-dom'
-import { useWeeklyTargets } from '../../ui/hooks'
-import { weekBounds, type MuscleTargetProgress } from '../../engines/targets'
-import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { useWeeklyTargetHistory, useWeeklyTargets } from '../../ui/hooks'
+import {
+  summarizeTargets,
+  summarizeTargetsByRegion,
+  weekBounds,
+  type MuscleTargetProgress,
+  type RegionTargetProgress,
+  type TargetSummary,
+  type WeeklyTargetSummary,
+} from '../../engines/targets'
+import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
+import { CheckIcon, DumbbellIcon } from '../../ui/icons'
 
 const DAY_MS = 86_400_000
+const HEX_CLIP = 'polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%)'
+
+function formatSetCount(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}
+
+function targetPct(completed: number, target: number): number {
+  return target > 0 ? Math.min(100, (completed / target) * 100) : 0
+}
+
+function remainingLabel(target: number, completed: number): string {
+  if (target <= 0) return 'No target'
+  const remaining = Math.max(0, target - completed)
+  return remaining === 0 ? 'Complete' : `${formatSetCount(remaining)} to go`
+}
+
+function shortDate(ms: number): string {
+  return new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+function ProgressRing({ pct }: { pct: number }) {
+  const r = 42
+  const c = 2 * Math.PI * r
+  const dash = (Math.max(0, Math.min(100, pct)) / 100) * c
+  return (
+    <div className="relative grid h-28 w-28 shrink-0 place-items-center">
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+        <circle cx="50" cy="50" r={r} className="fill-none stroke-base-deep" strokeWidth="10" />
+        <circle
+          cx="50"
+          cy="50"
+          r={r}
+          className="fill-none stroke-accent"
+          strokeWidth="10"
+          strokeLinecap="round"
+          strokeDasharray={`${dash} ${c - dash}`}
+        />
+      </svg>
+      <span className="absolute font-display text-3xl tabular-nums text-ink">{pct}%</span>
+    </div>
+  )
+}
 
 function MuscleCard({ name, t }: { name: string; t: MuscleTargetProgress | undefined }) {
   const target = t?.target ?? 0
   const completed = t?.completed ?? 0
-  const pct = target > 0 ? Math.min(100, (completed / target) * 100) : 0
+  const pct = targetPct(completed, target)
   const met = target > 0 && completed >= target
   return (
     <div className="ol-card flex items-center gap-3 p-3">
       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted-deep">
-        <svg viewBox="0 0 24 24" className="h-4 w-4 fill-none stroke-current" strokeWidth="2" strokeLinecap="round">
-          <path d="M6.5 7v10M3.5 9.5v5M17.5 7v10M20.5 9.5v5M6.5 12h11" />
-        </svg>
+        <DumbbellIcon className="h-4 w-4" />
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate text-sm font-medium text-ink">{name}</span>
-          <span className="shrink-0 text-xs tabular-nums text-muted">
-            {met && <span className="text-success">✓ </span>}
-            {completed} / {target} sets
+          <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted">
+            {met && <CheckIcon className="h-3.5 w-3.5 text-success" />}
+            {formatSetCount(completed)} / {formatSetCount(target)} sets
           </span>
         </div>
-        <div className="mt-2 h-2 overflow-hidden rounded-full bg-base-deep">
-          <div
-            className={`h-full rounded-full ${met ? 'bg-success' : 'bg-accent'}`}
-            style={{ width: `${pct}%` }}
-          />
+        <div className="mt-1 flex items-center gap-2">
+          <div className="h-2 flex-1 overflow-hidden rounded-full bg-base-deep">
+            <div
+              className={`h-full rounded-full ${met ? 'bg-success' : 'bg-accent'}`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+          <span className="w-14 shrink-0 text-right text-[11px] text-muted-deep">{remainingLabel(target, completed)}</span>
         </div>
       </div>
     </div>
@@ -45,16 +97,81 @@ function Stat({ value, label }: { value: string | number; label: string }) {
   )
 }
 
+function RegionCard({ summary }: { summary: RegionTargetProgress }) {
+  const remaining = Math.max(0, summary.target - summary.completed)
+  return (
+    <div className="rounded-lg border border-ink/[0.07] bg-surface p-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm font-semibold text-ink">{REGION_LABELS[summary.region]}</p>
+        <p className="text-xs tabular-nums text-muted">{summary.overallPct}%</p>
+      </div>
+      <div className="mt-2 h-2 overflow-hidden rounded-full bg-base-deep">
+        <div
+          className="h-full rounded-full bg-accent"
+          style={{ width: `${summary.overallPct}%` }}
+        />
+      </div>
+      <p className="mt-2 text-[11px] text-muted-deep">
+        {formatSetCount(summary.completed)} / {formatSetCount(summary.target)} sets
+        {remaining > 0 ? ` - ${formatSetCount(remaining)} left` : ' - complete'}
+      </p>
+    </div>
+  )
+}
+
+function HistoryHex({ week, index }: { week: WeeklyTargetSummary; index: number }) {
+  const label = index === 0 ? 'This week' : shortDate(week.weekStart)
+  const pct = Math.max(0, Math.min(100, week.overallPct))
+  return (
+    <div className="flex flex-col items-center gap-1.5 text-center">
+      <div
+        className="grid h-14 w-14 place-items-center text-xs font-semibold text-ink"
+        style={{
+          clipPath: HEX_CLIP,
+          background: `conic-gradient(#86B0FF ${pct * 3.6}deg, #15110F 0deg)`,
+        }}
+      >
+        <span
+          className="grid h-11 w-11 place-items-center bg-surface text-[11px] tabular-nums"
+          style={{ clipPath: HEX_CLIP }}
+        >
+          {pct}%
+        </span>
+      </div>
+      <span className="text-[11px] text-muted-deep">{label}</span>
+    </div>
+  )
+}
+
+function Overview({ summary, daysLeft }: { summary: TargetSummary; daysLeft: number }) {
+  return (
+    <div className="ol-card flex items-center gap-4 p-4">
+      <ProgressRing pct={summary.overallPct} />
+      <div className="min-w-0 flex-1">
+        <p className="eyebrow text-accent">Weekly completion</p>
+        <h2 className="mt-1 font-display text-2xl tracking-tight text-ink">
+          {formatSetCount(summary.cappedCompleted)} of {formatSetCount(summary.target)} target sets
+        </h2>
+        <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted">
+          <span>{summary.goalsHit}/{summary.muscleCount} goals hit</span>
+          <span>{daysLeft} days left</span>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function Targets() {
   const data = useWeeklyTargets()
+  const history = useWeeklyTargetHistory(6)
   const { end } = weekBounds(Date.now())
 
   if (data === undefined) {
     return <div className="p-6 text-center text-sm text-muted-deep">Loading targets...</div>
   }
   const byId = new Map(data.muscles.map((m) => [m.muscleGroupId, m]))
-  const setsLogged = Math.round(data.muscles.reduce((s, m) => s + m.completed, 0))
-  const goalsHit = data.muscles.filter((m) => m.target > 0 && m.completed >= m.target).length
+  const summary = summarizeTargets(data.muscles)
+  const regionSummaries = summarizeTargetsByRegion(data.muscles)
   const daysLeft = Math.max(0, Math.ceil((end - Date.now()) / DAY_MS))
 
   return (
@@ -64,17 +181,53 @@ export default function Targets() {
         <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">Weekly Targets</h1>
       </div>
 
+      <Overview summary={summary} daysLeft={daysLeft} />
+
       <div className="flex gap-2.5">
-        <Stat value={setsLogged} label="Sets logged" />
-        <Stat value={goalsHit} label="Goals hit" />
+        <Stat value={formatSetCount(summary.completed)} label="Sets logged" />
+        <Stat value={`${summary.goalsHit}/${summary.muscleCount}`} label="Goals hit" />
         <Stat value={daysLeft} label="Days left" />
       </div>
 
-      <div className="flex flex-col gap-2">
-        {MUSCLE_GROUPS.map((g) => (
-          <MuscleCard key={g.id} name={g.name} t={byId.get(g.id)} />
-        ))}
-      </div>
+      <section>
+        <div className="mb-2 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold text-muted">Training regions</h2>
+          <span className="text-xs text-muted-deep">{summary.overallPct}% overall</span>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          {regionSummaries.map((region) => (
+            <RegionCard key={region.region} summary={region} />
+          ))}
+        </div>
+      </section>
+
+      <section className="ol-card p-4">
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold text-muted">Recent weeks</h2>
+          <span className="text-xs text-muted-deep">{history?.length ?? 0} weeks</span>
+        </div>
+        {history === undefined ? (
+          <p className="py-4 text-center text-xs text-muted-deep">Loading target history...</p>
+        ) : (
+          <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
+            {history.map((week, index) => (
+              <HistoryHex key={week.weekStart} week={week} index={index} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <div className="mb-2 flex items-baseline justify-between">
+          <h2 className="text-sm font-semibold text-muted">Muscle targets</h2>
+          <span className="text-xs text-muted-deep">Primary 1.0 - secondary 0.5</span>
+        </div>
+        <div className="flex flex-col gap-2">
+          {MUSCLE_GROUPS.map((g) => (
+            <MuscleCard key={g.id} name={g.name} t={byId.get(g.id)} />
+          ))}
+        </div>
+      </section>
 
       <p className="rounded-card border border-dashed border-ink/10 p-3 text-center text-xs text-muted-deep">
         Targets scale with your goal in{' '}

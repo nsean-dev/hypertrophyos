@@ -20,7 +20,7 @@ The engine must stay pure and rebuildable from the logged set history.
   - `rep_range` as `[min, max]`
 - Recent performance:
   - working sets only; warm-ups are ignored
-  - reps, weight_kg, and optional future effort fields (`rir`, `hit_failure`)
+  - reps, weight_kg, and optional effort fields (`rir`, `hit_failure`)
 - Progression mode:
   - `reps_first`: add reps inside the rep range before increasing load
   - `weight_first`: increase load once the lower bound is solid
@@ -65,10 +65,11 @@ The engine must stay pure and rebuildable from the logged set history.
 
 ## Data model impact
 
-The first engine pass does not require new persisted fields. It can run from the
-existing `ExerciseSet` records and optional in-memory effort fields. Future
-RIR/failure logging should extend `ExerciseSet` only after updating
-`Data-Model.md`.
+The first engine pass ran from existing `ExerciseSet` records and optional
+in-memory effort fields. The P4 logging pass now persists `rir` and
+`hit_failure` on `ExerciseSet` after updating `Data-Model.md`, so progression can
+use actual logged effort signals while keeping the logged set as the source of
+truth.
 
 ## Generator integration
 

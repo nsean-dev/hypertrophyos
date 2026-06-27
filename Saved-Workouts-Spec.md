@@ -51,8 +51,9 @@ export interface TemplateExercise {
 instantiate-into-workout are pure field copies. `programId`/`programOrderIndex`/`sourceWorkoutId` are
 nullable now (always `null` for standalone saved workouts) so a future `Program = ordered templates +
 schedule + progression rules` is a purely additive Program table — zero template re-migration and no
-v2→v3 backup special-casing. Id prefixes: `wt` (template), `te` (template exercise); `prog`/`pd`
-reserved for the future Program/ProgramDay.
+template rewrite when Program is added. Id prefixes: `wt` (template), `te` (template exercise);
+`prog`/`pd` reserved for the future Program/ProgramDay. Full-device backup versions may advance for
+other source records; the Program addition should remain additive to templates.
 
 ## Dexie schema (`db.ts`) — v4
 
@@ -85,6 +86,11 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   `startedAt: now`, `completedAt: null`; workoutExercises copy prescription, contiguous order, fresh
   `we` ids. **Creates zero `ExerciseSet` rows.** An unknown/deleted `exerciseId` is preserved verbatim
   (the id is the source of truth; the UI falls back to the raw id like `WorkoutDetail`).
+- `buildImportedTemplateRecords(exported, { now?, makeId? }) -> { template, templateExercises }`
+  takes a validated portable template export, mints fresh local `wt`/`te` ids, resets stale
+  `sourceWorkoutId` / `programId` / `programOrderIndex`, coerces `source: 'manual'`, preserves the
+  prescription fields, and re-indexes slots contiguously. Import is additive and never overwrites an
+  existing saved workout.
 
 **DB ops:**
 
@@ -98,12 +104,18 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `renameTemplate(id, name)` — `name.trim() || 'Template'`, stamps `updatedAt` (matches
   `renameWorkout`). UI treats a cancelled prompt (`null`) as a no-op, distinct from empty string.
 - `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.
+- `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
+  `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
+  and deterministically sorted `data.templateExercises`.
+- `importWorkoutTemplateJson(text) -> templateId` parses/normalizes that file, builds fresh local
+  records with `buildImportedTemplateRecords`, and inserts the new template + slots in one tx.
 
-## Backup / restore (`operations.ts`) — version 2, backward compatible
+## Backup / restore (`operations.ts`) — template addition in version 2, backward compatible
 
-- `BACKUP_VERSION = 2`; `ACCEPTED_BACKUP_VERSIONS = [1, 2]`. The version guard becomes **set
-  membership**, not equality — bumping the constant alone would make every existing v1 file
-  unrestorable and break the 4 existing `backupFixture()` tests. Export/normalize emit version 2.
+- This slice introduced `BACKUP_VERSION = 2` and `ACCEPTED_BACKUP_VERSIONS = [1, 2]`. The version
+  guard became **set membership**, not equality — bumping the constant alone would make every existing
+  v1 file unrestorable and break the 4 existing `backupFixture()` tests. Later source-record additions
+  may advance the current export version while keeping v1/v2 restore compatibility.
 - `data` gains `workoutTemplates: WorkoutTemplate[]` and `templateExercises: TemplateExercise[]`.
 - v1 files lack those keys, so read them as
   `Array.isArray(data.workoutTemplates) ? tableArray(...) : []` — **not** the strict `tableArray`
@@ -126,6 +138,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
   `/workout/:id`. Per-row rename (prompt, null = no-op) and delete (confirm). In-flight guard so a
   double-tap can't start two workouts.
+  Template import/export also lives here: the section stays visible with zero saved workouts so a
+  fresh install can import one, per-row export downloads `hypertrophyos-template-<name>-<day>.json`,
+  and import accepts the portable template JSON file as an additive new saved workout.
 - **ActiveWorkout**: "Save as template" near Discard/Finish — **guarded/disabled at 0 exercises** and
   during the async save (mirrors WorkoutHome's `generating` flag); inline "Saved" confirmation.
 - **WorkoutDetail** (completed): "Save as Template" next to "Copy Report" — the repeat-a-past-workout
@@ -137,6 +152,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   correct `templateId`, `sourceWorkoutId`, nulls for program fields; **empty `wes` → 0 exercises**.
 - `buildWorkoutRecordsFromTemplate`: `in_progress` + `source: 'template'`, copied prescription, fresh
   links, **zero ExerciseSet rows**; unknown `exerciseId` preserved verbatim.
+- Template export/import: portable template files normalize with backup-grade sanitation; malformed
+  files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
+  get fresh local ids, standalone provenance, and contiguous slot order.
 - Backup: v2 export→normalize preserves templates; **v1 fixture (no template arrays) → empty arrays**;
   a **version:3 fixture throws** `/unsupported.*version/i`; orphan `templateExercise` throws
   `/missing template/i`; deterministic export ordering for multiple templates/exercises.

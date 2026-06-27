@@ -46,6 +46,8 @@ export interface Workout {
   completedAt: number | null
 }
 
+export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
+
 /** An exercise slot within a workout, in order. */
 export interface WorkoutExercise {
   id: string
@@ -58,6 +60,8 @@ export interface WorkoutExercise {
   targetReps: number | null
   targetWeightKg: number | null
   restSeconds: number | null
+  progressionAction: ProgressionAction | null
+  progressionReasons: string[]
 }
 
 /** The atomic logged record mirrored by the portable workout CSV. */
@@ -74,6 +78,8 @@ export interface ExerciseSet {
   isWarmup: boolean
   note: string | null
   multiplier: number
+  rir: number | null
+  hitFailure: boolean
   loggedAt: number
 }
 
@@ -138,6 +144,34 @@ export interface BodyMetric {
   note: string | null
 }
 
+export type ProgressPhotoPose = 'front' | 'side' | 'back' | 'other'
+
+/** Local progress photo. Stored on-device and exportable in full JSON backups. */
+export interface ProgressPhoto {
+  id: string
+  takenAt: number
+  pose: ProgressPhotoPose
+  imageDataUrl: string
+  note: string | null
+  createdAt: number
+}
+
+export interface GymProfile {
+  id: string
+  name: string
+  bodyweightOnly: boolean
+  loadingIncrementKg: number
+  availableWeightsKg: number[]
+  createdAt: number
+  updatedAt: number
+}
+
+export interface GymEquipment {
+  id: string
+  gymProfileId: string
+  equipment: string
+}
+
 export type Experience = 'beginner' | 'intermediate' | 'advanced'
 
 /**
@@ -155,10 +189,17 @@ export type TrainingSplit = 'full_body' | 'upper_lower' | 'push_pull_legs'
 export type Goal = 'build_muscle' | 'strength' | 'endurance' | 'general'
 export type Variability = 'consistent' | 'balanced' | 'varied'
 
+export interface PlanMuscleFocus {
+  muscleGroupId: number
+  points: number
+}
+
 /** Singleton plan configuration — the "My Plan" screen; drives the generator. */
 export interface PlanConfig {
   id: 'singleton'
   workoutsPerWeek: number
+  /** Day ids, Sunday = 0 through Saturday = 6. */
+  scheduleDays: number[]
   sessionDurationMin: number
   experience: Experience
   trainingSplit: TrainingSplit
@@ -170,7 +211,19 @@ export interface PlanConfig {
   timedIntervalsEnabled: boolean
   cardioEnabled: boolean
   stretchingEnabled: boolean
+  /** Selected gym/equipment profile; null means the plan uses inline equipment settings. */
+  activeGymProfileId: string | null
   /** Available equipment labels (from the dataset's equipment set). */
   equipment: string[]
   bodyweightOnly: boolean
+  /** Weighted extra-focus muscles; total points are capped by the plan clamp. */
+  focusMuscleTargets: PlanMuscleFocus[]
+  /** Canonical muscle-group ids capped separately from focus points. */
+  deprioritizedMuscleGroupIds: number[]
+  /** User-entered injury/limitation note for local planning context. */
+  limitationNotes: string | null
+  /** Generic loading step for progression/generator rounding until full gym profiles exist. */
+  loadingIncrementKg: number
+  /** Optional exact load inventory used by progression when present. */
+  availableWeightsKg: number[]
 }

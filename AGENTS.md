@@ -90,7 +90,7 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 - **Tests:** each engine/helper has unit tests; use the worked examples in the spec docs as fixtures. Keep `npm --prefix app run test` green.
 - **Commits:** small, focused, reference the phase/feature.
 - **Licensing:** core dataset is Unlicense (public domain). wger-derived data is CC-BY-SA 4.0 — keep a `LICENSES`/attribution file. *(Not legal advice.)*
-- **Repeatable workflows:** slash commands in `.Codex/commands/` (`/implement-next-phase`, `/design-sync`, `/log-progress`); skill in `.Codex/skills/spec-driven-build`.
+- **Repeatable workflows:** Codex-readable project skills in `.agents/skills/` (`spec-driven-build`, `source-command-design-sync`, `feature-build`); portable workflow notes in `.agents/workflows/` including `loop.md`. Legacy Claude slash commands remain in `.claude/commands/` (`/implement-next-phase`, `/design-sync`, `/log-progress`, `/loop`).
 
 ---
 

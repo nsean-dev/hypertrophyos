@@ -8,7 +8,11 @@ import type {
   ExerciseSet,
   Settings,
   PlanConfig,
+  PlanMuscleFocus,
   BodyMetric,
+  ProgressPhoto,
+  GymProfile,
+  GymEquipment,
   WorkoutTemplate,
   TemplateExercise,
 } from '../types'
@@ -20,6 +24,9 @@ export class WorkoutDB extends Dexie {
   settings!: Table<Settings, string>
   planConfig!: Table<PlanConfig, string>
   bodyMetrics!: Table<BodyMetric, string>
+  progressPhotos!: Table<ProgressPhoto, string>
+  gymProfiles!: Table<GymProfile, string>
+  gymEquipment!: Table<GymEquipment, string>
   workoutTemplates!: Table<WorkoutTemplate, string>
   templateExercises!: Table<TemplateExercise, string>
 
@@ -40,6 +47,15 @@ export class WorkoutDB extends Dexie {
     this.version(4).stores({
       workoutTemplates: 'id, updatedAt, programId',
       templateExercises: 'id, templateId, orderIndex',
+    })
+    // v5: named local gym/equipment profiles for P4 plan completeness.
+    this.version(5).stores({
+      gymProfiles: 'id, updatedAt',
+      gymEquipment: 'id, gymProfileId, equipment',
+    })
+    // v6: local progress photos for P4 body-composition parity.
+    this.version(6).stores({
+      progressPhotos: 'id, takenAt, pose, createdAt',
     })
   }
 }
@@ -89,6 +105,7 @@ export async function updateSettings(patch: Partial<Settings>): Promise<void> {
 export const DEFAULT_PLAN: PlanConfig = {
   id: 'singleton',
   workoutsPerWeek: 4,
+  scheduleDays: [1, 3, 5, 6],
   sessionDurationMin: 45,
   experience: 'intermediate',
   trainingSplit: 'push_pull_legs',
@@ -100,8 +117,14 @@ export const DEFAULT_PLAN: PlanConfig = {
   timedIntervalsEnabled: false,
   cardioEnabled: false,
   stretchingEnabled: false,
+  activeGymProfileId: null,
   equipment: [], // empty = no equipment restriction (all available)
   bodyweightOnly: false,
+  focusMuscleTargets: [],
+  deprioritizedMuscleGroupIds: [],
+  limitationNotes: null,
+  loadingIncrementKg: 2.5,
+  availableWeightsKg: [],
 }
 
 let legacyMigration: Promise<void> | null = null
@@ -114,6 +137,9 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     settings,
     planConfig,
     bodyMetrics,
+    progressPhotos,
+    gymProfiles,
+    gymEquipment,
     workoutTemplates,
     templateExercises,
   ] = await Promise.all([
@@ -123,6 +149,9 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     target.settings.count(),
     target.planConfig.count(),
     target.bodyMetrics.count(),
+    target.progressPhotos.count(),
+    target.gymProfiles.count(),
+    target.gymEquipment.count(),
     target.workoutTemplates.count(),
     target.templateExercises.count(),
   ])
@@ -133,6 +162,9 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
       settings +
       planConfig +
       bodyMetrics +
+      progressPhotos +
+      gymProfiles +
+      gymEquipment +
       workoutTemplates +
       templateExercises >
     0
@@ -153,6 +185,9 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       settings,
       planConfig,
       bodyMetrics,
+      progressPhotos,
+      gymProfiles,
+      gymEquipment,
       workoutTemplates,
       templateExercises,
     ] = await Promise.all([
@@ -162,6 +197,9 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       legacy.settings.toArray(),
       legacy.planConfig.toArray(),
       legacy.bodyMetrics.toArray(),
+      legacy.progressPhotos.toArray(),
+      legacy.gymProfiles.toArray(),
+      legacy.gymEquipment.toArray(),
       legacy.workoutTemplates.toArray(),
       legacy.templateExercises.toArray(),
     ])
@@ -175,6 +213,9 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.settings,
         db.planConfig,
         db.bodyMetrics,
+        db.progressPhotos,
+        db.gymProfiles,
+        db.gymEquipment,
         db.workoutTemplates,
         db.templateExercises,
       ],
@@ -193,6 +234,9 @@ async function doMigrateLegacyDatabase(): Promise<void> {
           )
         }
         if (bodyMetrics.length > 0) await db.bodyMetrics.bulkPut(bodyMetrics)
+        if (progressPhotos.length > 0) await db.progressPhotos.bulkPut(progressPhotos)
+        if (gymProfiles.length > 0) await db.gymProfiles.bulkPut(gymProfiles)
+        if (gymEquipment.length > 0) await db.gymEquipment.bulkPut(gymEquipment)
         if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
         if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
       },
@@ -220,12 +264,85 @@ function planBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
 
+function finiteNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
+}
+
+function uniqueWholeNumbers(
+  value: unknown,
+  min: number,
+  max: number,
+  limit: number,
+  fallback: number[] = [],
+): number[] {
+  if (!Array.isArray(value)) return fallback
+  const seen = new Set<number>()
+  for (const item of value) {
+    const n = finiteNumber(item)
+    if (n == null) continue
+    const whole = Math.round(n)
+    if (whole < min || whole > max) continue
+    seen.add(whole)
+    if (seen.size >= limit) break
+  }
+  const out = [...seen].sort((a, b) => a - b)
+  return out.length > 0 ? out : fallback
+}
+
+function clampPlanFocus(value: unknown): PlanMuscleFocus[] {
+  if (!Array.isArray(value)) return []
+  const out: PlanMuscleFocus[] = []
+  const seen = new Set<number>()
+  let remaining = 5
+  for (const item of value) {
+    if (typeof item !== 'object' || item == null || Array.isArray(item)) continue
+    const record = item as Partial<PlanMuscleFocus>
+    const muscleGroupId = finiteNumber(record.muscleGroupId)
+    const points = finiteNumber(record.points)
+    if (muscleGroupId == null || points == null) continue
+    const id = Math.round(muscleGroupId)
+    if (id < 1 || id > 14 || seen.has(id) || remaining <= 0) continue
+    const safePoints = clamp(Math.round(points), 1, remaining)
+    out.push({ muscleGroupId: id, points: safePoints })
+    seen.add(id)
+    remaining -= safePoints
+  }
+  return out.sort((a, b) => a.muscleGroupId - b.muscleGroupId)
+}
+
+function clampNote(value: unknown): string | null {
+  return typeof value === 'string' ? value.trim() || null : null
+}
+
+function roundKg(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+function clampLoadingIncrement(value: unknown): number {
+  const n = finiteNumber(value)
+  return n == null ? DEFAULT_PLAN.loadingIncrementKg : clamp(roundKg(n), 0.25, 50)
+}
+
+function clampAvailableWeights(value: unknown): number[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<number>()
+  for (const item of value) {
+    const n = finiteNumber(item)
+    if (n == null || n <= 0 || n > 1000) continue
+    seen.add(roundKg(n))
+  }
+  return [...seen].sort((a, b) => a - b)
+}
+
 /** Clamp plan numerics to sane ranges so bad input can't break generation. */
 function clampPlan(p: PlanConfig): PlanConfig {
+  const focusMuscleTargets = clampPlanFocus(p.focusMuscleTargets)
+  const focusIds = new Set(focusMuscleTargets.map((item) => item.muscleGroupId))
   return {
     ...p,
     id: 'singleton',
     workoutsPerWeek: clamp(Math.round(p.workoutsPerWeek), 1, 14),
+    scheduleDays: uniqueWholeNumbers(p.scheduleDays, 0, 6, 7, DEFAULT_PLAN.scheduleDays),
     sessionDurationMin: clamp(Math.round(p.sessionDurationMin), 10, 180),
     focusExercisesEnabled: planBool(p.focusExercisesEnabled, DEFAULT_PLAN.focusExercisesEnabled),
     warmupSetsEnabled: planBool(p.warmupSetsEnabled, DEFAULT_PLAN.warmupSetsEnabled),
@@ -236,8 +353,15 @@ function clampPlan(p: PlanConfig): PlanConfig {
     timedIntervalsEnabled: planBool(p.timedIntervalsEnabled, DEFAULT_PLAN.timedIntervalsEnabled),
     cardioEnabled: planBool(p.cardioEnabled, DEFAULT_PLAN.cardioEnabled),
     stretchingEnabled: planBool(p.stretchingEnabled, DEFAULT_PLAN.stretchingEnabled),
+    activeGymProfileId: clampNote(p.activeGymProfileId),
     equipment: Array.isArray(p.equipment) ? p.equipment : [],
     bodyweightOnly: planBool(p.bodyweightOnly, DEFAULT_PLAN.bodyweightOnly),
+    focusMuscleTargets,
+    deprioritizedMuscleGroupIds: uniqueWholeNumbers(p.deprioritizedMuscleGroupIds, 1, 14, 5)
+      .filter((id) => !focusIds.has(id)),
+    limitationNotes: clampNote(p.limitationNotes),
+    loadingIncrementKg: clampLoadingIncrement(p.loadingIncrementKg),
+    availableWeightsKg: clampAvailableWeights(p.availableWeightsKg),
   }
 }
 

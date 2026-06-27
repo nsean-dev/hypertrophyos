@@ -1,10 +1,36 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
 import { updatePlanConfig } from '../../db/db'
+import {
+  applyGymProfile,
+  deleteGymProfile,
+  listGymProfileSummaries,
+  savePlanAsGymProfile,
+} from '../../db/operations'
 import { EQUIPMENT } from '../../db/content'
+import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { surface } from '../../ui/errors'
 import type { Experience, Goal, PlanConfig, TrainingSplit, Variability } from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
+const DAY_OPTIONS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 0, label: 'Sun' },
+]
+
+function parseWeightList(text: string): number[] {
+  const values = text
+    .split(/[,\s]+/)
+    .map((item) => Number(item.trim()))
+    .filter((item) => Number.isFinite(item) && item > 0 && item <= 1000)
+    .map((item) => Math.round(item * 1000) / 1000)
+  return [...new Set(values)].sort((a, b) => a - b)
+}
 
 function Segmented<T extends string>({
   value,
@@ -59,6 +85,53 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 
 export default function PlanScreen() {
   const plan = usePlanConfig()
+  const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
+  const focusPointsUsed = plan.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
+  const focusPointsFor = (muscleGroupId: number) =>
+    plan.focusMuscleTargets.find((item) => item.muscleGroupId === muscleGroupId)?.points ?? 0
+
+  function toggleScheduleDay(day: number) {
+    const selected = plan.scheduleDays.includes(day)
+    const next = selected ? plan.scheduleDays.filter((item) => item !== day) : [...plan.scheduleDays, day]
+    save({ scheduleDays: next.length > 0 ? next : plan.scheduleDays })
+  }
+
+  function setFocusPoints(muscleGroupId: number, points: number) {
+    const current = focusPointsFor(muscleGroupId)
+    const remainingWithoutCurrent = 5 - (focusPointsUsed - current)
+    const safePoints = Math.max(0, Math.min(points, remainingWithoutCurrent))
+    const focusMuscleTargets = plan.focusMuscleTargets
+      .filter((item) => item.muscleGroupId !== muscleGroupId)
+      .concat(safePoints > 0 ? [{ muscleGroupId, points: safePoints }] : [])
+      .sort((a, b) => a.muscleGroupId - b.muscleGroupId)
+    save({
+      focusMuscleTargets,
+      deprioritizedMuscleGroupIds: plan.deprioritizedMuscleGroupIds.filter(
+        (id) => id !== muscleGroupId,
+      ),
+    })
+  }
+
+  function toggleDeprioritized(muscleGroupId: number) {
+    const selected = plan.deprioritizedMuscleGroupIds.includes(muscleGroupId)
+    if (selected) {
+      save({ deprioritizedMuscleGroupIds: plan.deprioritizedMuscleGroupIds.filter((id) => id !== muscleGroupId) })
+      return
+    }
+    if (plan.deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscleGroupId) > 0) return
+    save({ deprioritizedMuscleGroupIds: [...plan.deprioritizedMuscleGroupIds, muscleGroupId] })
+  }
+
+  function saveCurrentGymProfile() {
+    const name = prompt('Gym profile name', 'Gym Profile')
+    if (name == null) return
+    surface(savePlanAsGymProfile(name), 'Could not save gym profile')
+  }
+
+  function removeGymProfile(id: string) {
+    if (!confirm('Delete this gym profile?')) return
+    surface(deleteGymProfile(id), 'Could not delete gym profile')
+  }
 
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
@@ -140,6 +213,25 @@ export default function PlanScreen() {
         </Field>
       </div>
 
+      <Field label="Training days" hint={`${plan.scheduleDays.length} selected`}>
+        <div className="grid grid-cols-7 gap-1.5">
+          {DAY_OPTIONS.map((day) => {
+            const on = plan.scheduleDays.includes(day.value)
+            return (
+              <button
+                key={day.value}
+                onClick={() => toggleScheduleDay(day.value)}
+                className={`rounded-lg px-2 py-2 text-xs font-semibold ${
+                  on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
+                }`}
+              >
+                {day.label}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+
       <div className="flex flex-col gap-1 rounded-card border border-ink/[0.07] p-3">
         <Toggle label="Focus exercises" on={plan.focusExercisesEnabled} onChange={(v) => save({ focusExercisesEnabled: v })} />
         <Toggle label="Warm-up sets" on={plan.warmupSetsEnabled} onChange={(v) => save({ warmupSetsEnabled: v })} />
@@ -147,8 +239,74 @@ export default function PlanScreen() {
         <Toggle label="Timed intervals" on={plan.timedIntervalsEnabled} onChange={(v) => save({ timedIntervalsEnabled: v })} />
         <Toggle label="Cardio" on={plan.cardioEnabled} onChange={(v) => save({ cardioEnabled: v })} />
         <Toggle label="Stretching" on={plan.stretchingEnabled} onChange={(v) => save({ stretchingEnabled: v })} />
-        <Toggle label="Bodyweight only" on={plan.bodyweightOnly} onChange={(v) => save({ bodyweightOnly: v })} />
+        <Toggle
+          label="Bodyweight only"
+          on={plan.bodyweightOnly}
+          onChange={(v) =>
+            save(v
+              ? { bodyweightOnly: v, equipment: [], activeGymProfileId: null }
+              : { bodyweightOnly: v, activeGymProfileId: null })
+          }
+        />
       </div>
+
+      <Field
+        label="Gym profiles"
+        hint={plan.activeGymProfileId ? 'A saved profile is active for equipment and loading.' : 'Save and reuse equipment setups.'}
+      >
+        <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
+          <button
+            onClick={saveCurrentGymProfile}
+            className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+          >
+            Save current setup
+          </button>
+          {(gymProfiles ?? []).length === 0 ? (
+            <p className="text-xs text-muted-deep">No saved gym profiles yet.</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {(gymProfiles ?? []).map(({ profile, equipment }) => {
+                const active = plan.activeGymProfileId === profile.id
+                return (
+                  <div
+                    key={profile.id}
+                    className={`rounded-lg border px-3 py-2 ${
+                      active ? 'border-accent/40 bg-focus' : 'border-ink/[0.07] bg-surface-2'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">{profile.name}</p>
+                        <p className="mt-0.5 text-xs text-muted-deep">
+                          {profile.bodyweightOnly ? 'Bodyweight only' : equipment.length === 0 ? 'All equipment' : `${equipment.length} equipment`}
+                          {' - '}
+                          {profile.loadingIncrementKg} kg step
+                          {profile.availableWeightsKg.length > 0 ? ` - ${profile.availableWeightsKg.length} loads` : ''}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <button
+                          onClick={() => surface(applyGymProfile(profile.id), 'Could not apply gym profile')}
+                          disabled={active}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                        >
+                          {active ? 'Active' : 'Use'}
+                        </button>
+                        <button
+                          onClick={() => removeGymProfile(profile.id)}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </Field>
 
       <Field label="Equipment" hint={plan.equipment.length === 0 ? 'None selected - all equipment is available.' : `${plan.equipment.length} selected`}>
         <div className="flex flex-wrap gap-1.5">
@@ -160,6 +318,7 @@ export default function PlanScreen() {
                 disabled={plan.bodyweightOnly}
                 onClick={() =>
                   save({
+                    activeGymProfileId: null,
                     equipment: on ? plan.equipment.filter((x) => x !== eq) : [...plan.equipment, eq],
                   })
                 }
@@ -172,6 +331,96 @@ export default function PlanScreen() {
             )
           })}
         </div>
+      </Field>
+
+      <Field label="Loading increment" hint="Used for generated targets and progression rounding.">
+        <input
+          type="number"
+          min={0.25}
+          max={50}
+          step={0.25}
+          defaultValue={plan.loadingIncrementKg}
+          onBlur={(e) => save({ activeGymProfileId: null, loadingIncrementKg: Number(e.target.value) || plan.loadingIncrementKg })}
+          className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+        />
+      </Field>
+
+      <Field
+        label="Exact available loads"
+        hint={plan.availableWeightsKg.length === 0 ? 'Optional; comma-separated kg values.' : `${plan.availableWeightsKg.length} loads`}
+      >
+        <input
+          key={plan.availableWeightsKg.join(',')}
+          defaultValue={plan.availableWeightsKg.join(', ')}
+          onBlur={(e) => save({ activeGymProfileId: null, availableWeightsKg: parseWeightList(e.target.value) })}
+          placeholder="10, 12.5, 15, 17.5"
+          className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+        />
+      </Field>
+
+      <Field label="Focus muscles" hint={`${focusPointsUsed}/5 focus points used`}>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {MUSCLE_GROUPS.map((muscle) => {
+            const points = focusPointsFor(muscle.id)
+            const blocked = points === 0 && focusPointsUsed >= 5
+            return (
+              <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
+                <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => setFocusPoints(muscle.id, points - 1)}
+                    disabled={points === 0}
+                    className="h-7 w-7 rounded bg-base-deep text-sm text-muted disabled:opacity-30"
+                  >
+                    -
+                  </button>
+                  <span className="w-4 text-center text-sm font-semibold text-ink">{points}</span>
+                  <button
+                    onClick={() => setFocusPoints(muscle.id, points + 1)}
+                    disabled={blocked}
+                    className="h-7 w-7 rounded bg-base-deep text-sm text-muted disabled:opacity-30"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </Field>
+
+      <Field
+        label="Deprioritized muscles"
+        hint={`${plan.deprioritizedMuscleGroupIds.length}/5 selected`}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {MUSCLE_GROUPS.map((muscle) => {
+            const on = plan.deprioritizedMuscleGroupIds.includes(muscle.id)
+            const disabled = !on && (plan.deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscle.id) > 0)
+            return (
+              <button
+                key={muscle.id}
+                disabled={disabled}
+                onClick={() => toggleDeprioritized(muscle.id)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
+                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
+                }`}
+              >
+                {muscle.name}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+
+      <Field label="Injuries / limitations">
+        <textarea
+          key={plan.limitationNotes ?? ''}
+          defaultValue={plan.limitationNotes ?? ''}
+          rows={3}
+          onBlur={(e) => save({ limitationNotes: e.target.value })}
+          className="w-full resize-none rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+        />
       </Field>
     </div>
   )

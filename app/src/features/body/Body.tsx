@@ -1,9 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
-import { createBodyMetric, deleteBodyMetric, type BodyMetricInput } from '../../db/operations'
+import {
+  createBodyMetric,
+  createProgressPhoto,
+  deleteBodyMetric,
+  deleteProgressPhoto,
+  listProgressPhotos,
+  type BodyMetricInput,
+  type ProgressPhotoInput,
+} from '../../db/operations'
 import { FRESH_THRESHOLD } from '../../engines/recovery'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { localDayKey } from '../../lib/date'
@@ -12,10 +20,17 @@ import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
 import { surface, reportError } from '../../ui/errors'
 import Sparkline from '../../ui/Sparkline'
 import BodyMap from './BodyMap'
-import type { BodyMetric, Region, Units } from '../../types'
+import type { BodyMetric, ProgressPhoto, ProgressPhotoPose, Region, Units } from '../../types'
 
 const DAY_MS = 86_400_000
+const MAX_PROGRESS_PHOTO_FILE_BYTES = 6_000_000
 const REGIONS: Region[] = ['push', 'pull', 'legs', 'core']
+const PHOTO_POSES: { value: ProgressPhotoPose; label: string }[] = [
+  { value: 'front', label: 'Front' },
+  { value: 'side', label: 'Side' },
+  { value: 'back', label: 'Back' },
+  { value: 'other', label: 'Other' },
+]
 const MEASUREMENTS = [
   { key: 'chestCm', label: 'Chest' },
   { key: 'waistCm', label: 'Waist' },
@@ -24,7 +39,7 @@ const MEASUREMENTS = [
   { key: 'thighCm', label: 'Thigh' },
 ] as const
 type MeasurementKey = (typeof MEASUREMENTS)[number]['key']
-type BodyView = 'recovery' | 'strength' | 'composition'
+type BodyView = 'recovery' | 'strength' | 'composition' | 'photos'
 type BodyMetricNumberKey = 'bodyweightKg' | 'bodyFatPct' | MeasurementKey
 
 interface BodyMetricFormState {
@@ -39,6 +54,12 @@ interface BodyMetricFormState {
   note: string
 }
 
+interface ProgressPhotoFormState {
+  takenAt: string
+  pose: ProgressPhotoPose
+  note: string
+}
+
 function emptyBodyMetricForm(): BodyMetricFormState {
   return {
     loggedAt: localDayKey(Date.now()),
@@ -49,6 +70,14 @@ function emptyBodyMetricForm(): BodyMetricFormState {
     hips: '',
     arm: '',
     thigh: '',
+    note: '',
+  }
+}
+
+function emptyProgressPhotoForm(): ProgressPhotoFormState {
+  return {
+    takenAt: localDayKey(Date.now()),
+    pose: 'front',
     note: '',
   }
 }
@@ -109,6 +138,22 @@ function parseMetric(value: string): number | null {
 function displayWeightInputToKg(value: string, units: Units): number | null {
   const n = parseMetric(value)
   return n == null ? null : displayToKg(n, units)
+}
+
+function readFileAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = () => reject(new Error('Could not read photo file.'))
+    reader.onload = () => {
+      if (typeof reader.result === 'string') resolve(reader.result)
+      else reject(new Error('Could not read photo file.'))
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+function formatPose(pose: ProgressPhotoPose): string {
+  return PHOTO_POSES.find((p) => p.value === pose)?.label ?? 'Other'
 }
 
 function MetricStat({
@@ -376,6 +421,224 @@ function BodyCompositionView() {
   )
 }
 
+function ProgressPhotosView() {
+  const photos = useLiveQuery(() => listProgressPhotos(), [])
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [form, setForm] = useState<ProgressPhotoFormState>(() => emptyProgressPhotoForm())
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const [comparePose, setComparePose] = useState<ProgressPhotoPose>('front')
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+
+  if (photos === undefined) {
+    return <div className="p-6 text-center text-sm text-muted-deep">Loading progress photos...</div>
+  }
+
+  const latest = photos[0]
+  const comparePhotos = photos.filter((photo) => photo.pose === comparePose)
+  const beforePhoto = comparePhotos[comparePhotos.length - 1] ?? null
+  const afterPhoto = comparePhotos[0] ?? null
+
+  function updateForm(patch: Partial<ProgressPhotoFormState>) {
+    setForm((current) => ({ ...current, ...patch }))
+    setMessage(null)
+  }
+
+  function onFileChange(file: File | null) {
+    setSelectedFile(file)
+    setMessage(null)
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      setMessage('Choose an image file.')
+      setSelectedFile(null)
+      return
+    }
+    if (file.size > MAX_PROGRESS_PHOTO_FILE_BYTES) {
+      setMessage('Choose an image under 6 MB.')
+      setSelectedFile(null)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!selectedFile) {
+      setMessage('Choose a photo first.')
+      return
+    }
+    setSaving(true)
+    try {
+      const input: ProgressPhotoInput = {
+        takenAt: dateInputToMs(form.takenAt),
+        pose: form.pose,
+        imageDataUrl: await readFileAsDataUrl(selectedFile),
+        note: form.note,
+      }
+      await createProgressPhoto(input)
+      setForm(emptyProgressPhotoForm())
+      setSelectedFile(null)
+      if (fileRef.current) fileRef.current.value = ''
+      setMessage('Saved photo.')
+    } catch (err) {
+      reportError(err, 'Could not save progress photo')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-2 gap-3">
+        <div className="ol-card p-4">
+          <p className="eyebrow mb-1">Photos</p>
+          <p className="font-display text-2xl tabular-nums text-ink">{photos.length}</p>
+          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'No photos'}</p>
+        </div>
+        <div className="ol-card p-4">
+          <p className="eyebrow mb-1">Latest pose</p>
+          <p className="font-display text-2xl text-ink">{latest ? formatPose(latest.pose) : '-'}</p>
+          <p className="mt-1 text-xs text-muted-deep">Local device record</p>
+        </div>
+      </div>
+
+      <form onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-ink">Add photo</h2>
+          <input
+            type="date"
+            value={form.takenAt}
+            onChange={(e) => updateForm({ takenAt: e.target.value })}
+            className="rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+          />
+        </div>
+        <div className="grid gap-3 sm:grid-cols-[1fr_9rem]">
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
+            className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-accent-ink"
+          />
+          <select
+            value={form.pose}
+            onChange={(e) => updateForm({ pose: e.target.value as ProgressPhotoPose })}
+            className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            {PHOTO_POSES.map((pose) => (
+              <option key={pose.value} value={pose.value}>
+                {pose.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        <textarea
+          value={form.note}
+          onChange={(e) => updateForm({ note: e.target.value })}
+          placeholder="Note"
+          rows={2}
+          className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep"
+        />
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-h-4 text-xs text-muted-deep" aria-live="polite">
+            {message}
+          </p>
+          <button
+            type="submit"
+            disabled={saving}
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
+          >
+            {saving ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+      </form>
+
+      <section className="ol-card p-4">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-sm font-semibold text-ink">Compare</h2>
+          <select
+            value={comparePose}
+            onChange={(e) => setComparePose(e.target.value as ProgressPhotoPose)}
+            className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            {PHOTO_POSES.map((pose) => (
+              <option key={pose.value} value={pose.value}>
+                {pose.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {beforePhoto && afterPhoto && beforePhoto.id !== afterPhoto.id ? (
+          <div className="grid gap-3 sm:grid-cols-2">
+            <ProgressPhotoCompareImage label="Before" photo={beforePhoto} />
+            <ProgressPhotoCompareImage label="After" photo={afterPhoto} />
+          </div>
+        ) : (
+          <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
+            Add two {formatPose(comparePose).toLowerCase()} photos to compare.
+          </p>
+        )}
+      </section>
+
+      {photos.length === 0 ? (
+        <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
+          No progress photos yet.
+        </p>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2">
+          {photos.map((photo) => (
+            <ProgressPhotoCard key={photo.id} photo={photo} />
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+function ProgressPhotoCompareImage({ label, photo }: { label: string; photo: ProgressPhoto }) {
+  return (
+    <figure>
+      <img
+        src={photo.imageDataUrl}
+        alt={`${label} ${formatPose(photo.pose).toLowerCase()} progress photo`}
+        className="aspect-[3/4] w-full rounded-lg bg-base-deep object-cover"
+      />
+      <figcaption className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
+        <span>{label}</span>
+        <span>{formatDate(photo.takenAt)}</span>
+      </figcaption>
+    </figure>
+  )
+}
+
+function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
+  return (
+    <li className="ol-card overflow-hidden">
+      <img
+        src={photo.imageDataUrl}
+        alt={`${formatPose(photo.pose)} progress photo from ${formatDate(photo.takenAt)}`}
+        className="aspect-[3/4] w-full bg-base-deep object-cover"
+      />
+      <div className="flex items-start justify-between gap-3 p-3">
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-ink">{formatDate(photo.takenAt)}</p>
+          <p className="mt-1 text-xs text-muted">{formatPose(photo.pose)}</p>
+          {photo.note && <p className="mt-1 text-xs text-muted-deep">{photo.note}</p>}
+        </div>
+        <button
+          onClick={() => {
+            if (confirm('Delete this photo?')) {
+              surface(deleteProgressPhoto(photo.id), 'Could not delete progress photo')
+            }
+          }}
+          className="rounded-md border border-ink/10 px-2 py-1 text-xs text-rose-300"
+        >
+          Delete
+        </button>
+      </div>
+    </li>
+  )
+}
+
 function formatMetricLine(metric: BodyMetric, units: Units): string {
   const parts: string[] = []
   if (metric.bodyweightKg != null) parts.push(formatWeight(metric.bodyweightKg, units, 1))
@@ -504,7 +767,7 @@ export default function Body() {
       <div>
         <h1 className="font-display text-3xl tracking-tight text-ink">Body</h1>
         <div className="mt-3 inline-flex max-w-full rounded-xl bg-surface p-1">
-          {(['recovery', 'strength', 'composition'] as const).map((v) => (
+          {(['recovery', 'strength', 'composition', 'photos'] as const).map((v) => (
             <button
               key={v}
               onClick={() => setView(v)}
@@ -521,9 +784,10 @@ export default function Body() {
       {view === 'recovery' && <RecoveryView />}
       {view === 'strength' && <StrengthView />}
       {view === 'composition' && <BodyCompositionView />}
+      {view === 'photos' && <ProgressPhotosView />}
 
       <p className="rounded-xl border border-dashed border-ink/[0.07] p-3 text-center text-xs text-muted-deep">
-        Recovery drives the workout generator; strength scores and body snapshots track progress over time.
+        Recovery drives the workout generator; strength scores, body snapshots, and photos track progress over time.
       </p>
     </div>
   )

@@ -16,6 +16,8 @@ function set(partial: Partial<ExerciseSet>): ExerciseSet {
     isWarmup: false,
     note: null,
     multiplier: 1,
+    rir: null,
+    hitFailure: false,
     loggedAt: 0,
     ...partial,
   }

@@ -25,6 +25,8 @@ function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
     isWarmup: false,
     note: null,
     multiplier: 1,
+    rir: null,
+    hitFailure: false,
     loggedAt: NOW - 24 * HOUR,
     ...over,
   }

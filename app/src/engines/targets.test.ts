@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest'
-import { computeWeeklyTargets, targetsFor, weekBounds, targetDeficitMultipliers } from './targets'
+import {
+  computeWeeklyTargetHistory,
+  computeWeeklyTargets,
+  summarizeTargets,
+  summarizeTargetsByRegion,
+  targetDeficitMultipliers,
+  targetsFor,
+  weekBounds,
+} from './targets'
 import { EXERCISES } from '../db/content'
 import type { ExerciseSet } from '../types'
 
@@ -21,6 +29,8 @@ function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
     isWarmup: false,
     note: null,
     multiplier: 1,
+    rir: null,
+    hitFailure: false,
     loggedAt: start + 86_400_000, // inside the week
     ...over,
   }
@@ -67,5 +77,48 @@ describe('targets', () => {
     ])
     expect(m.get(1)!).toBeCloseTo(1.5, 5)
     expect(m.get(2)!).toBeCloseTo(0.5, 5)
+  })
+
+  it('summarizes overall target progress with capped completion', () => {
+    const summary = summarizeTargets([
+      { muscleGroupId: 1, target: 10, completed: 12 },
+      { muscleGroupId: 2, target: 10, completed: 5 },
+    ])
+    expect(summary.completed).toBe(17)
+    expect(summary.cappedCompleted).toBe(15)
+    expect(summary.overallPct).toBe(75)
+    expect(summary.goalsHit).toBe(1)
+  })
+
+  it('rolls targets up by push/pull/legs/core regions', () => {
+    const regions = summarizeTargetsByRegion([
+      { muscleGroupId: 1, target: 10, completed: 8 },
+      { muscleGroupId: 2, target: 10, completed: 10 },
+      { muscleGroupId: 4, target: 10, completed: 5 },
+      { muscleGroupId: 14, target: 10, completed: 0 },
+    ])
+    const push = regions.find((r) => r.region === 'push')!
+    const pull = regions.find((r) => r.region === 'pull')!
+    const core = regions.find((r) => r.region === 'core')!
+    expect(push.completed).toBe(18)
+    expect(push.goalsHit).toBe(1)
+    expect(pull.completed).toBe(5)
+    expect(core.target).toBe(10)
+  })
+
+  it('builds recent weekly history newest first', () => {
+    const history = computeWeeklyTargetHistory(
+      [
+        set({ id: 'current', loggedAt: start + 86_400_000 }),
+        set({ id: 'prior', loggedAt: start - 86_400_000 }),
+      ],
+      map,
+      { latestWeekStart: start, weeks: 2, goal: 'general' },
+    )
+    expect(history).toHaveLength(2)
+    expect(history[0].weekStart).toBe(start)
+    expect(history[0].completed).toBeGreaterThan(0)
+    expect(history[1].weekStart).toBe(start - 7 * 86_400_000)
+    expect(history[1].completed).toBeGreaterThan(0)
   })
 })

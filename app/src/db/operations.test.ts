@@ -1,12 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import {
   buildBodyMetricRecord,
+  buildGymProfileRecords,
   buildImportRecords,
+  buildImportedTemplateRecords,
+  buildProgressPhotoRecord,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
   normalizeBodyMetricPatch,
   normalizeHypertrophyOSBackup,
+  normalizeWorkoutTemplateExport,
   parseHypertrophyOSBackupJson,
+  parseWorkoutTemplateExportJson,
 } from './operations'
 import { EXERCISES } from './content'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
@@ -30,6 +35,8 @@ function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
     targetReps: 10,
     targetWeightKg: 60,
     restSeconds: 90,
+    progressionAction: null,
+    progressionReasons: [],
     ...p,
   }
 }
@@ -68,6 +75,7 @@ function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
 // EXERCISES[0].name is guaranteed to match exactly via findExerciseByName.
 const KNOWN = EXERCISES[0].name
 const FAKE = 'Zzz Nonexistent Lift 9000'
+const TINY_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo='
 
 function row(p: Partial<ParsedSetRow> = {}): ParsedSetRow {
   return {
@@ -112,6 +120,8 @@ describe('buildImportRecords', () => {
     expect(r.workouts).toHaveLength(1)
     expect(r.workoutExercises).toHaveLength(1) // unmatched dropped
     expect(r.workoutExercises[0].orderIndex).toBe(0)
+    expect(r.workoutExercises[0].progressionAction).toBeNull()
+    expect(r.workoutExercises[0].progressionReasons).toEqual([])
     expect(r.exerciseSets).toHaveLength(2)
     expect(r.unmatched).toContain(FAKE)
   })
@@ -129,6 +139,8 @@ describe('buildImportRecords', () => {
     expect(s.reps).toBeNull() // negative -> null
     expect(s.weightKg).toBeNull() // NaN -> null
     expect(s.multiplier).toBe(1) // 0 -> 1
+    expect(s.rir).toBeNull()
+    expect(s.hitFailure).toBe(false)
   })
 })
 
@@ -164,6 +176,82 @@ describe('body metric records', () => {
       thighCm: null,
       note: null,
     })
+  })
+})
+
+describe('progress photo records', () => {
+  it('sanitizes photo metadata and builds a deterministic local record', () => {
+    const photo = buildProgressPhotoRecord(
+      {
+        takenAt: 2000,
+        pose: 'side',
+        imageDataUrl: `  ${TINY_PNG_DATA_URL}  `,
+        note: '  week 4  ',
+      },
+      'pp_test',
+      3000,
+    )
+
+    expect(photo).toEqual({
+      id: 'pp_test',
+      takenAt: 2000,
+      pose: 'side',
+      imageDataUrl: TINY_PNG_DATA_URL,
+      note: 'week 4',
+      createdAt: 3000,
+    })
+  })
+
+  it('rejects non-image data URLs', () => {
+    expect(() =>
+      buildProgressPhotoRecord({
+        imageDataUrl: 'data:text/html;base64,PHNjcmlwdD4=',
+      }),
+    ).toThrow(/png, jpeg, webp, or gif/i)
+  })
+})
+
+describe('gym profile records', () => {
+  it('sanitizes profile fields, drops equipment in bodyweight-only mode, and mints child ids', () => {
+    const { profile, equipment } = buildGymProfileRecords(
+      {
+        name: '  Home Gym  ',
+        bodyweightOnly: true,
+        equipment: ['dumbbell', 'barbell'],
+        loadingIncrementKg: 0.1,
+        availableWeightsKg: [20, 20, -5, 1001, 30.1234],
+      },
+      { now: 3000, makeId: idGen() },
+    )
+
+    expect(profile).toEqual({
+      id: 'gp_1',
+      name: 'Home Gym',
+      bodyweightOnly: true,
+      loadingIncrementKg: 0.25,
+      availableWeightsKg: [20, 30.123],
+      createdAt: 3000,
+      updatedAt: 3000,
+    })
+    expect(equipment).toEqual([])
+  })
+
+  it('stores sorted unique equipment rows for equipped profiles', () => {
+    const { profile, equipment } = buildGymProfileRecords(
+      {
+        name: '',
+        bodyweightOnly: false,
+        equipment: ['machine', 'dumbbell', 'machine', ' '],
+        loadingIncrementKg: 2.5,
+        availableWeightsKg: [],
+      },
+      { now: 1, makeId: idGen() },
+    )
+
+    expect(profile.name).toBe('Gym Profile')
+    expect(equipment.map((row) => row.id)).toEqual(['ge_2', 'ge_3'])
+    expect(equipment.map((row) => row.gymProfileId)).toEqual(['gp_1', 'gp_1'])
+    expect(equipment.map((row) => row.equipment)).toEqual(['dumbbell', 'machine'])
   })
 })
 
@@ -248,6 +336,8 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     ])
     expect(result.workoutExercises.map((w) => w.orderIndex)).toEqual([0, 1])
     expect(result.workoutExercises.every((w) => w.workoutId === 'w_1')).toBe(true)
+    expect(result.workoutExercises.every((w) => w.progressionAction == null)).toBe(true)
+    expect(result.workoutExercises.every((w) => w.progressionReasons.length === 0)).toBe(true)
     // A template is a plan, not a log: only workout + slots are produced, never ExerciseSet rows.
     expect(Object.keys(result)).toEqual(['workout', 'workoutExercises'])
   })
@@ -260,6 +350,95 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     )
     expect(result.workoutExercises).toHaveLength(1)
     expect(result.workoutExercises[0].exerciseId).toBe('Zzz_Deleted_Exercise_9000')
+  })
+})
+describe('Workout template JSON export/import', () => {
+  function templateExportFixture() {
+    return {
+      app: 'HypertrophyOS',
+      kind: 'workout_template',
+      version: 1,
+      exportedAt: 2000,
+      data: {
+        template: tpl({
+          id: 'wt_exported',
+          name: '  Push Template  ',
+          source: 'from_workout',
+          sourceWorkoutId: 'w_remote',
+          programId: 'prog_remote',
+          programOrderIndex: 3,
+          createdAt: 1000,
+          updatedAt: 1500,
+        }),
+        templateExercises: [
+          te({
+            id: 'te_late',
+            templateId: 'wt_exported',
+            exerciseId: EXERCISES[1].id,
+            orderIndex: 4,
+            targetWeightKg: -5,
+          }),
+          te({
+            id: 'te_early',
+            templateId: 'wt_exported',
+            exerciseId: EXERCISES[2].id,
+            orderIndex: 1,
+          }),
+        ],
+      },
+    }
+  }
+
+  it('normalizes a portable template file with backup-grade sanitation', () => {
+    const exported = normalizeWorkoutTemplateExport(templateExportFixture())
+
+    expect(exported.app).toBe('HypertrophyOS')
+    expect(exported.kind).toBe('workout_template')
+    expect(exported.version).toBe(1)
+    expect(exported.exportedAt).toBe(2000)
+    expect(exported.data.template.name).toBe('Push Template')
+    expect(exported.data.templateExercises[0].targetWeightKg).toBeNull()
+  })
+
+  it('builds imported template records with fresh standalone ids and contiguous order', () => {
+    const exported = normalizeWorkoutTemplateExport(templateExportFixture())
+    const result = buildImportedTemplateRecords(exported, { now: 8000, makeId: idGen() })
+
+    expect(result.template.id).toBe('wt_1')
+    expect(result.template.name).toBe('Push Template')
+    expect(result.template.source).toBe('manual')
+    expect(result.template.sourceWorkoutId).toBeNull()
+    expect(result.template.programId).toBeNull()
+    expect(result.template.programOrderIndex).toBeNull()
+    expect(result.template.createdAt).toBe(8000)
+    expect(result.template.updatedAt).toBe(8000)
+
+    expect(result.templateExercises.map((t) => t.id)).toEqual(['te_2', 'te_3'])
+    expect(result.templateExercises.map((t) => t.templateId)).toEqual(['wt_1', 'wt_1'])
+    expect(result.templateExercises.map((t) => t.orderIndex)).toEqual([0, 1])
+    expect(result.templateExercises.map((t) => t.exerciseId)).toEqual([
+      EXERCISES[2].id,
+      EXERCISES[1].id,
+    ])
+  })
+
+  it('rejects an exercise that points outside the exported template', () => {
+    const fixture = templateExportFixture()
+    fixture.data.templateExercises[0].templateId = 'wt_other'
+
+    expect(() => normalizeWorkoutTemplateExport(fixture)).toThrow(/different template/i)
+  })
+
+  it('reports wrong files and invalid JSON clearly', () => {
+    const wrongKind = templateExportFixture()
+    wrongKind.kind = 'backup'
+    expect(() => normalizeWorkoutTemplateExport(wrongKind)).toThrow(/wrong kind/i)
+
+    const wrongVersion = templateExportFixture()
+    wrongVersion.version = 2
+    expect(() => normalizeWorkoutTemplateExport(wrongVersion)).toThrow(/unsupported.*template version/i)
+
+    expect(() => parseWorkoutTemplateExportJson('{nope')).toThrow(/not valid JSON/i)
   })
 })
 
@@ -280,6 +459,7 @@ describe('HypertrophyOS JSON backup', () => {
         planConfig: {
           id: 'singleton',
           workoutsPerWeek: 20,
+          scheduleDays: [5, 1, 1, 99],
           sessionDurationMin: 5,
           experience: 'intermediate',
           trainingSplit: 'push_pull_legs',
@@ -293,6 +473,16 @@ describe('HypertrophyOS JSON backup', () => {
           stretchingEnabled: false,
           equipment: ['dumbbell', 'dumbbell', ' '],
           bodyweightOnly: false,
+          focusMuscleTargets: [
+            { muscleGroupId: 2, points: 3 },
+            { muscleGroupId: 1, points: 4 },
+            { muscleGroupId: 2, points: 1 },
+            { muscleGroupId: 99, points: 1 },
+          ],
+          deprioritizedMuscleGroupIds: [1, 3, 3, 4, 5, 6, 7],
+          limitationNotes: '  cranky knee  ',
+          loadingIncrementKg: 0.1,
+          availableWeightsKg: [20, 20, -5, 30.1234, 1001],
         },
         workouts: [
           {
@@ -316,6 +506,8 @@ describe('HypertrophyOS JSON backup', () => {
             targetReps: 10,
             targetWeightKg: null,
             restSeconds: 90,
+            progressionAction: 'add_reps',
+            progressionReasons: ['All sets met the target.'],
           },
         ],
         exerciseSets: [
@@ -332,6 +524,8 @@ describe('HypertrophyOS JSON backup', () => {
             isWarmup: false,
             note: 'felt good',
             multiplier: 0,
+            rir: 15,
+            hitFailure: true,
             loggedAt: 1500,
           },
         ],
@@ -364,9 +558,44 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.cardioEnabled).toBe(true)
     expect(backup.data.planConfig.stretchingEnabled).toBe(false)
     expect(backup.data.planConfig.equipment).toEqual(['dumbbell'])
+    expect(backup.data.planConfig.scheduleDays).toEqual([1, 5])
+    expect(backup.data.planConfig.focusMuscleTargets).toEqual([
+      { muscleGroupId: 1, points: 2 },
+      { muscleGroupId: 2, points: 3 },
+    ])
+    expect(backup.data.planConfig.deprioritizedMuscleGroupIds).toEqual([3, 4, 5, 6])
+    expect(backup.data.planConfig.limitationNotes).toBe('cranky knee')
+    expect(backup.data.planConfig.loadingIncrementKg).toBe(0.25)
+    expect(backup.data.planConfig.availableWeightsKg).toEqual([20, 30.123])
+    expect(backup.data.workoutExercises[0].progressionAction).toBe('add_reps')
+    expect(backup.data.workoutExercises[0].progressionReasons).toEqual(['All sets met the target.'])
     expect(backup.data.exerciseSets[0].reps).toBeNull()
     expect(backup.data.exerciseSets[0].multiplier).toBe(1)
+    expect(backup.data.exerciseSets[0].rir).toBe(10)
+    expect(backup.data.exerciseSets[0].hitFailure).toBe(true)
     expect(backup.data.bodyMetrics[0].bodyFatPct).toBe(100)
+  })
+
+  it('fills effort fields when restoring older backups', () => {
+    const fixture = backupFixture()
+    delete (fixture.data.exerciseSets[0] as Record<string, unknown>).rir
+    delete (fixture.data.exerciseSets[0] as Record<string, unknown>).hitFailure
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.data.exerciseSets[0].rir).toBeNull()
+    expect(backup.data.exerciseSets[0].hitFailure).toBe(false)
+  })
+
+  it('fills progression explanation fields when restoring older workout slots', () => {
+    const fixture = backupFixture()
+    delete (fixture.data.workoutExercises[0] as Record<string, unknown>).progressionAction
+    delete (fixture.data.workoutExercises[0] as Record<string, unknown>).progressionReasons
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.data.workoutExercises[0].progressionAction).toBeNull()
+    expect(backup.data.workoutExercises[0].progressionReasons).toEqual([])
   })
 
   it('fills newer plan flags when restoring older backups', () => {
@@ -374,12 +603,25 @@ describe('HypertrophyOS JSON backup', () => {
     delete (fixture.data.planConfig as Record<string, unknown>).timedIntervalsEnabled
     delete (fixture.data.planConfig as Record<string, unknown>).cardioEnabled
     delete (fixture.data.planConfig as Record<string, unknown>).stretchingEnabled
+    delete (fixture.data.planConfig as Record<string, unknown>).scheduleDays
+    delete (fixture.data.planConfig as Record<string, unknown>).focusMuscleTargets
+    delete (fixture.data.planConfig as Record<string, unknown>).deprioritizedMuscleGroupIds
+    delete (fixture.data.planConfig as Record<string, unknown>).limitationNotes
+    delete (fixture.data.planConfig as Record<string, unknown>).loadingIncrementKg
+    delete (fixture.data.planConfig as Record<string, unknown>).availableWeightsKg
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
     expect(backup.data.planConfig.timedIntervalsEnabled).toBe(false)
     expect(backup.data.planConfig.cardioEnabled).toBe(false)
     expect(backup.data.planConfig.stretchingEnabled).toBe(false)
+    expect(backup.data.planConfig.scheduleDays).toEqual([1, 3, 5, 6])
+    expect(backup.data.planConfig.focusMuscleTargets).toEqual([])
+    expect(backup.data.planConfig.deprioritizedMuscleGroupIds).toEqual([])
+    expect(backup.data.planConfig.limitationNotes).toBeNull()
+    expect(backup.data.planConfig.loadingIncrementKg).toBe(2.5)
+    expect(backup.data.planConfig.availableWeightsKg).toEqual([])
+    expect(backup.data.planConfig.activeGymProfileId).toBeNull()
   })
 
   it('rejects backups with broken parent-child links', () => {
@@ -429,6 +671,73 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v3Fixture() {
+    const f = v2Fixture()
+    f.version = 3
+    ;(f.data.planConfig as Record<string, unknown>).activeGymProfileId = 'gp_1'
+    f.data.gymProfiles = [
+      {
+        id: 'gp_1',
+        name: '  Home  ',
+        bodyweightOnly: false,
+        loadingIncrementKg: 1,
+        availableWeightsKg: [20, 20, -5, 30.1234],
+        createdAt: 1000,
+        updatedAt: 2000,
+      },
+    ]
+    f.data.gymEquipment = [
+      { id: 'ge_2', gymProfileId: 'gp_1', equipment: 'machine' },
+      { id: 'ge_1', gymProfileId: 'gp_1', equipment: 'dumbbell' },
+    ]
+    return f
+  }
+
+  function v4Fixture() {
+    const f = v3Fixture()
+    f.version = 4
+    f.data.progressPhotos = [
+      {
+        id: 'pp_1',
+        takenAt: 2100,
+        pose: 'front',
+        imageDataUrl: TINY_PNG_DATA_URL,
+        note: '  start  ',
+        createdAt: 2200,
+      },
+    ]
+    return f
+  }
+
+  it('restores v3 gym profiles and validates the active plan link', () => {
+    const backup = normalizeHypertrophyOSBackup(v3Fixture())
+    expect(backup.version).toBe(4)
+    expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
+    expect(backup.data.gymProfiles).toHaveLength(1)
+    expect(backup.data.gymProfiles[0]).toMatchObject({
+      id: 'gp_1',
+      name: 'Home',
+      loadingIncrementKg: 1,
+      availableWeightsKg: [20, 30.123],
+    })
+    expect(backup.data.gymEquipment.map((row) => row.equipment)).toEqual(['machine', 'dumbbell'])
+  })
+
+  it('round-trips v4 progress photos', () => {
+    const backup = normalizeHypertrophyOSBackup(v4Fixture())
+    expect(backup.version).toBe(4)
+    expect(backup.data.progressPhotos).toEqual([
+      {
+        id: 'pp_1',
+        takenAt: 2100,
+        pose: 'front',
+        imageDataUrl: TINY_PNG_DATA_URL,
+        note: 'start',
+        createdAt: 2200,
+      },
+    ])
+  })
+
   it('round-trips v2 templates and sanitizes prescription fields like a workout exercise', () => {
     const backup = normalizeHypertrophyOSBackup(v2Fixture())
     expect(backup.data.workoutTemplates).toHaveLength(1)
@@ -440,14 +749,27 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('restores v1 files (no template arrays) with empty templates', () => {
     const backup = normalizeHypertrophyOSBackup(backupFixture()) // version 1, no template keys
+    expect(backup.data.progressPhotos).toEqual([])
+    expect(backup.data.gymProfiles).toEqual([])
+    expect(backup.data.gymEquipment).toEqual([])
     expect(backup.data.workoutTemplates).toEqual([])
     expect(backup.data.templateExercises).toEqual([])
   })
 
   it('rejects an unsupported backup version', () => {
-    const f = v2Fixture()
-    f.version = 3
+    const f = v4Fixture()
+    f.version = 5
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
+  })
+
+  it('rejects broken gym profile links', () => {
+    const orphan = v3Fixture()
+    ;(orphan.data.gymEquipment as { gymProfileId: string }[])[0].gymProfileId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(orphan)).toThrow(/missing gym profile/i)
+
+    const missingActive = v3Fixture()
+    ;(missingActive.data.planConfig as Record<string, unknown>).activeGymProfileId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(missingActive)).toThrow(/missing gym profile/i)
   })
 
   it('rejects an orphan template exercise', () => {

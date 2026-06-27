@@ -59,6 +59,10 @@ export default function ExerciseHistory() {
   const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
   const topWeightKg = workingSets.reduce((max, set) => Math.max(max, set.weightKg ?? 0), 0)
   const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
+  const loading = {
+    incrementKg: plan.loadingIncrementKg,
+    ...(plan.availableWeightsKg.length > 0 ? { availableWeightsKg: plan.availableWeightsKg } : {}),
+  }
   const nextProgression = latest && workingSets.length > 0
     ? recommendProgression({
         prescription: {
@@ -68,6 +72,7 @@ export default function ExerciseHistory() {
           repRange,
         },
         performance: latest.sets,
+        loading,
       })
     : null
   const nextTarget = nextProgression

@@ -23,6 +23,7 @@ Exercise ──< ExerciseImage
 PlanConfig (singleton per user) ──< PlanEquipment >── Equipment
 GymProfile ──< GymEquipment >── Equipment
 Workout ──< WorkoutExercise ──< ExerciseSet
+ProgressPhoto
 MuscleRecoveryState (1 per MuscleGroup, derived)
 WeeklyTarget ──< MuscleTargetProgress (derived)
 StrengthScore (per Exercise & per MuscleGroup, derived, time-series)
@@ -92,6 +93,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | Field | Type | Notes |
 |---|---|---|
 | workouts_per_week | int | |
+| schedule_days | int[] | Sunday = 0 through Saturday = 6 |
 | session_duration_min | int | 15–90 |
 | experience | enum | beginner / intermediate / advanced |
 | training_split | enum | full_body / push_pull_legs / upper_lower / custom |
@@ -102,8 +104,13 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | timed_intervals_enabled | bool | |
 | units | enum | kg / lb (display only) |
 | cardio_enabled / stretching_enabled | bool | |
-| active_gym_profile_id | FK | |
+| active_gym_profile_id | FK? | selected `GymProfile`; generator still reads the copied plan fields below |
 | goal | enum | build_muscle / strength / endurance / general |
+| focus_muscle_targets | array | canonical muscle id + point count; total points capped at 5 |
+| deprioritized_muscle_group_ids | int[] | canonical muscle ids; capped at 5 and mutually exclusive with focus |
+| limitation_notes | text? | local injuries/limitations planning note |
+| loading_increment_kg | float | generic kg step used by generator/progression; copied from the active `GymProfile` or edited directly |
+| available_weights_kg | float[] | optional exact load inventory for equipment-constrained progression; copied from the active `GymProfile` or edited directly |
 
 ### Settings (one per local install)
 Device-local app preferences and launch state. These are user-owned records included in full JSON backups.
@@ -117,7 +124,26 @@ Device-local app preferences and launch state. These are user-owned records incl
 | onboarding_completed_at | datetime? | null means show first-run setup |
 
 ### GymProfile + GymEquipment
-Named equipment sets (e.g. "Home", "Commercial Gym"). `bodyweight_only` flag at profile level. `GymEquipment` is the many-to-many of which equipment is available at that profile.
+Named local equipment environments (e.g. "Home", "Commercial Gym"). A profile is a source record
+included in full JSON backup/restore. Applying a profile copies its equipment/loading fields into
+`PlanConfig` so the current generator/progression paths keep one read contract.
+
+### GymProfile
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| name | text | user-visible profile name |
+| bodyweight_only | bool | when true, generator restricts to body-only exercises |
+| loading_increment_kg | float | generic kg step for progression/generator rounding |
+| available_weights_kg | float[] | optional exact load inventory for equipment-constrained progression |
+| created_at / updated_at | datetime | |
+
+### GymEquipment
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| gym_profile_id | FK | |
+| equipment | text | dataset equipment label such as `barbell`, `dumbbell`, `machine` |
 
 ### BodyMetric
 Local body-composition snapshot. These records power the Body tab's weight/body-fat/measurement trends and can later sync with Apple Health / Android Health Connect. They are user-owned local data, exportable and deletable.
@@ -134,6 +160,20 @@ Local body-composition snapshot. These records power the Body tab's weight/body-
 | arm_cm | float? | optional measurement |
 | thigh_cm | float? | optional measurement |
 | note | text? | optional local note |
+
+### ProgressPhoto
+Local progress photo record. Photos are private on-device source data for the Body tab; they do not
+feed recovery, strength, volume, targets, or other derived analytics. Full JSON backups include the
+image data so a local restore can recreate the gallery without cloud storage.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| taken_at | datetime | photo date |
+| pose | enum | front / side / back / other |
+| image_data_url | text | PNG/JPEG/WebP/GIF data URL stored locally |
+| note | text? | optional local note |
+| created_at | datetime | insertion timestamp |
 
 ---
 
@@ -166,6 +206,8 @@ An exercise slot within a workout, in order.
 | superset_group | int? | same value = grouped as a superset/circuit |
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
 | rest_seconds | int? | for the rest timer |
+| progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable for manual/template slots |
+| progression_reasons | text[] | explain why generated reps/weight changed |
 
 ### ExerciseSet (atomic record — mirrors WorkoutExport.csv)
 | Field | Type | CSV column | Notes |
@@ -182,6 +224,8 @@ An exercise slot within a workout, in order.
 | is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
 | note | text? | Note | |
 | multiplier | float | multiplier | per-side loading (e.g. dumbbells = 2.0) |
+| rir | int? | | reps in reserve, 0–10; optional effort signal for progression |
+| hit_failure | bool | | true when the set reached failure / no more reps |
 | logged_at | datetime | Date | |
 | is_pr | bool | | derived flag |
 
@@ -270,7 +314,11 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
-- **Full JSON backup (format v2):** `Settings`, `PlanConfig`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log. **Restore accepts every shipped version** (v1 files predate templates and restore with none); export always writes the current version.
+- **Full JSON backup (format v4):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log. **Restore accepts every shipped version** (v1 files predate templates, gym profiles, and progress photos; v2 files predate gym profiles and progress photos; v3 files predate progress photos); export always writes the current version.
+- **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
+  be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
+  it mints fresh local ids, clears stale source/program links from the exporting device, and leaves
+  existing workouts/templates untouched.
 
 ---
 

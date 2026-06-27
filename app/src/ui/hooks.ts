@@ -12,9 +12,11 @@ import {
   type SeriesPoint,
 } from '../engines/strength'
 import {
+  computeWeeklyTargetHistory,
   computeWeeklyTargets,
   weekBounds,
   type MuscleTargetProgress,
+  type WeeklyTargetSummary,
 } from '../engines/targets'
 import { computeAchievements, type Achievements } from '../engines/achievements'
 import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet } from '../types'
@@ -42,7 +44,7 @@ export function useSettings(): Settings {
 /** Reactive plan config; returns defaults until the row exists. */
 export function usePlanConfig(): PlanConfig {
   const plan = useLiveQuery(() => db.planConfig.get('singleton'), [])
-  return plan ?? DEFAULT_PLAN
+  return plan ? { ...DEFAULT_PLAN, ...plan, id: 'singleton' } : DEFAULT_PLAN
 }
 
 /**
@@ -86,6 +88,22 @@ export function useWeeklyTargets():
     const map = await exerciseMapFor(sets)
     return computeWeeklyTargets(sets, map, { weekStart: start, weekEnd: end, goal: plan.goal })
   }, [plan.goal])
+}
+
+/** Reactive recent weekly target summaries, newest first. undefined while resolving. */
+export function useWeeklyTargetHistory(weeks = 6): WeeklyTargetSummary[] | undefined {
+  const plan = usePlanConfig()
+  return useLiveQuery(async () => {
+    const { start } = weekBounds(Date.now())
+    const oldestStart = start - Math.max(0, weeks - 1) * 7 * DAY_MS
+    const sets = await db.exerciseSets.where('loggedAt').above(oldestStart - 1).toArray()
+    const map = await exerciseMapFor(sets)
+    return computeWeeklyTargetHistory(sets, map, {
+      latestWeekStart: start,
+      weeks,
+      goal: plan.goal,
+    })
+  }, [plan.goal, weeks])
 }
 
 /** Reactive weekly overall-strength trend. undefined while resolving. */

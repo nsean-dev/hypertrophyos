@@ -18,14 +18,14 @@ parity backlog, and engine contracts.
 - **Onboarding** - first-run setup for goal, experience, split, schedule,
   bodyweight, units, and equipment, with a Settings control to rerun it.
 - **Body tab** - per-muscle recovery map, strength scores, muscle detail pages,
-  body-composition snapshots, and weight/body-fat trends.
+  body-composition snapshots, progress photos, and weight/body-fat trends.
 - **Targets tab** - weekly weighted set targets using primary = 1 and secondary =
   0.5 involvement.
 - **Log tab** - workout history, calendar, workout detail, per-exercise history,
   estimated calories, achievements, streaks, and PR indicators.
 - **Settings/data** - local rest/unit preferences, CSV import/export, full JSON
-  backup/restore, and clearing imported workouts. The latest logged bodyweight
-  feeds recovery and strength math.
+  backup/restore, gym profiles, and clearing imported workouts. The latest
+  logged bodyweight feeds recovery and strength math.
 - **Plate calculator** - unit-aware per-side barbell plate breakdown in the logging
   flow.
 

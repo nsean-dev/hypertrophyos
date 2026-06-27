@@ -7,6 +7,7 @@ import { effectiveLoad } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import { estimateCalories } from '../../engines/calories'
 import { localDayKey } from '../../lib/date'
+import { MedalIcon } from '../../ui/icons'
 import Calendar from './Calendar'
 
 interface Summary {
@@ -96,9 +97,10 @@ export default function Log() {
                 <span
                   key={b.id}
                   title={b.detail}
-                  className="rounded-md bg-brand/10 px-2 py-0.5 text-[11px] text-brand"
+                  className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[11px] text-brand"
                 >
-                  🏅 {b.label}
+                  <MedalIcon className="h-3.5 w-3.5" />
+                  {b.label}
                 </span>
               ))}
             </div>

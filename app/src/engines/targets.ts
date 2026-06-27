@@ -3,9 +3,11 @@
 // and feeds the generator's emphasis (muscles behind for the week get boosted).
 import { getExercise } from '../db/content'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
-import type { ExerciseSet, Goal } from '../types'
+import type { ExerciseSet, Goal, Region } from '../types'
 
 const DAY_MS = 86_400_000
+const WEEK_MS = 7 * DAY_MS
+const REGION_ORDER: Region[] = ['push', 'pull', 'legs', 'core']
 
 export interface TargetsConfig {
   /** Base weekly working-set target per muscle id (intermediate baseline). */
@@ -28,6 +30,24 @@ export interface MuscleTargetProgress {
   completed: number
 }
 
+export interface TargetSummary {
+  target: number
+  completed: number
+  cappedCompleted: number
+  overallPct: number
+  goalsHit: number
+  muscleCount: number
+}
+
+export interface RegionTargetProgress extends TargetSummary {
+  region: Region
+}
+
+export interface WeeklyTargetSummary extends TargetSummary {
+  weekStart: number
+  weekEnd: number
+}
+
 /** Local week bounds [Mon 00:00, next Mon 00:00) containing `now`. */
 export function weekBounds(now: number): { start: number; end: number } {
   const d = new Date(now)
@@ -35,6 +55,28 @@ export function weekBounds(now: number): { start: number; end: number } {
   const dayFromMon = (d.getDay() + 6) % 7 // Mon=0 .. Sun=6
   const start = d.getTime() - dayFromMon * DAY_MS
   return { start, end: start + 7 * DAY_MS }
+}
+
+export function summarizeTargets(muscles: MuscleTargetProgress[]): TargetSummary {
+  const target = muscles.reduce((s, m) => s + m.target, 0)
+  const completed = muscles.reduce((s, m) => s + m.completed, 0)
+  const cappedCompleted = muscles.reduce((s, m) => s + Math.min(m.completed, m.target), 0)
+  const goalsHit = muscles.filter((m) => m.target > 0 && m.completed >= m.target).length
+  return {
+    target,
+    completed: Math.round(completed * 2) / 2,
+    cappedCompleted: Math.round(cappedCompleted * 2) / 2,
+    overallPct: target > 0 ? Math.round((cappedCompleted / target) * 100) : 0,
+    goalsHit,
+    muscleCount: muscles.length,
+  }
+}
+
+export function summarizeTargetsByRegion(muscles: MuscleTargetProgress[]): RegionTargetProgress[] {
+  return REGION_ORDER.map((region) => {
+    const ids = new Set(MUSCLE_GROUPS.filter((g) => g.region === region).map((g) => g.id))
+    return { region, ...summarizeTargets(muscles.filter((m) => ids.has(m.muscleGroupId))) }
+  })
 }
 
 /** Per-muscle weekly target counts for a goal. */
@@ -70,10 +112,29 @@ export function computeWeeklyTargets(
     target: target.get(g.id) ?? 0,
     completed: Math.round((completed.get(g.id) ?? 0) * 2) / 2, // nearest 0.5
   }))
-  const totalTarget = muscles.reduce((s, m) => s + m.target, 0)
-  const totalDone = muscles.reduce((s, m) => s + Math.min(m.completed, m.target), 0)
-  const overallPct = totalTarget > 0 ? Math.round((totalDone / totalTarget) * 100) : 0
-  return { muscles, overallPct }
+  return { muscles, overallPct: summarizeTargets(muscles).overallPct }
+}
+
+/** Recent weekly target summaries, newest first, for the Targets history strip. */
+export function computeWeeklyTargetHistory(
+  sets: ExerciseSet[],
+  exerciseIdByWe: Map<string, string>,
+  opts: { latestWeekStart: number; weeks: number; goal: Goal; config?: TargetsConfig },
+): WeeklyTargetSummary[] {
+  const weeks = Math.max(1, Math.floor(opts.weeks))
+  const out: WeeklyTargetSummary[] = []
+  for (let i = 0; i < weeks; i++) {
+    const weekStart = opts.latestWeekStart - i * WEEK_MS
+    const weekEnd = weekStart + WEEK_MS
+    const { muscles } = computeWeeklyTargets(sets, exerciseIdByWe, {
+      weekStart,
+      weekEnd,
+      goal: opts.goal,
+      config: opts.config,
+    })
+    out.push({ weekStart, weekEnd, ...summarizeTargets(muscles) })
+  }
+  return out
 }
 
 /**

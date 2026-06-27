@@ -7,6 +7,15 @@ import { parseNonNegative } from '../../lib/num'
 import type { Experience, Goal, TrainingSplit, Units } from '../../types'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
+const DAY_OPTIONS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 0, label: 'Sun' },
+]
 
 function Segmented<T extends string>({
   value,
@@ -81,6 +90,7 @@ export default function Onboarding() {
   const [experience, setExperience] = useState<Experience>(plan.experience)
   const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(plan.trainingSplit)
   const [workoutsPerWeek, setWorkoutsPerWeek] = useState(plan.workoutsPerWeek)
+  const [scheduleDays, setScheduleDays] = useState(plan.scheduleDays)
   const [sessionDurationMin, setSessionDurationMin] = useState(plan.sessionDurationMin)
   const [units, setUnits] = useState<Units>(settings.units)
   const [bodyweightKg, setBodyweightKg] = useState(settings.bodyweightKg)
@@ -99,6 +109,13 @@ export default function Onboarding() {
     )
   }
 
+  function toggleScheduleDay(day: number) {
+    setScheduleDays((current) => {
+      const next = current.includes(day) ? current.filter((item) => item !== day) : [...current, day]
+      return next.length > 0 ? next : current
+    })
+  }
+
   async function finish() {
     setSaving(true)
     setError(null)
@@ -109,6 +126,7 @@ export default function Onboarding() {
           experience,
           trainingSplit,
           workoutsPerWeek,
+          scheduleDays,
           sessionDurationMin,
           bodyweightOnly,
           equipment: bodyweightOnly ? [] : equipment,
@@ -210,6 +228,25 @@ export default function Onboarding() {
                 onChange={setSessionDurationMin}
               />
             </div>
+            <div>
+              <p className="mb-2 text-sm font-medium text-ink">Training days</p>
+              <div className="grid grid-cols-7 gap-1.5">
+                {DAY_OPTIONS.map((day) => {
+                  const on = scheduleDays.includes(day.value)
+                  return (
+                    <button
+                      key={day.value}
+                      onClick={() => toggleScheduleDay(day.value)}
+                      className={`rounded-lg px-2 py-2 text-xs font-semibold ${
+                        on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
+                      }`}
+                    >
+                      {day.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
             <Field label="Units">
               <Segmented<Units>
                 value={units}
@@ -287,7 +324,7 @@ export default function Onboarding() {
             </div>
             <div className="grid grid-cols-2 gap-3 text-xs text-muted">
               <div className="ol-card p-3">
-                <p className="font-semibold text-ink">{workoutsPerWeek} days</p>
+                <p className="font-semibold text-ink">{scheduleDays.length} days</p>
                 <p className="mt-1">per week</p>
               </div>
               <div className="ol-card p-3">

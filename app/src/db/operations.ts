@@ -5,6 +5,7 @@ import {
   getSettings,
   getPlanConfig,
   updateSettings,
+  updatePlanConfig,
   DEFAULT_SETTINGS,
   DEFAULT_PLAN,
 } from './db'
@@ -32,8 +33,13 @@ import type {
   WorkoutExercise,
   ExerciseSet,
   BodyMetric,
+  ProgressPhoto,
+  ProgressPhotoPose,
+  GymProfile,
+  GymEquipment,
   Settings,
   PlanConfig,
+  PlanMuscleFocus,
   Units,
   Experience,
   TrainingSplit,
@@ -45,10 +51,13 @@ import type {
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 2
+const BACKUP_VERSION = 4
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
-// predate workout templates, so their template arrays normalize to [] (see normalizeHypertrophyOSBackup).
-const ACCEPTED_BACKUP_VERSIONS = [1, 2] as const
+// predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
+// photos. Missing arrays normalize to [].
+const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4] as const
+const TEMPLATE_EXPORT_KIND = 'workout_template'
+const TEMPLATE_EXPORT_VERSION = 1
 
 export interface HypertrophyOSBackup {
   app: typeof BACKUP_APP
@@ -61,6 +70,9 @@ export interface HypertrophyOSBackup {
     workoutExercises: WorkoutExercise[]
     exerciseSets: ExerciseSet[]
     bodyMetrics: BodyMetric[]
+    progressPhotos: ProgressPhoto[]
+    gymProfiles: GymProfile[]
+    gymEquipment: GymEquipment[]
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
   }
@@ -71,8 +83,22 @@ export interface BackupRestoreResult {
   workoutExercisesRestored: number
   setsRestored: number
   bodyMetricsRestored: number
+  progressPhotosRestored: number
+  gymProfilesRestored: number
+  gymEquipmentRestored: number
   templatesRestored: number
   templateExercisesRestored: number
+}
+
+export interface HypertrophyOSWorkoutTemplateExport {
+  app: typeof BACKUP_APP
+  kind: typeof TEMPLATE_EXPORT_KIND
+  version: typeof TEMPLATE_EXPORT_VERSION
+  exportedAt: number
+  data: {
+    template: WorkoutTemplate
+    templateExercises: TemplateExercise[]
+  }
 }
 
 const TEMPLATE_SOURCE_VALUES: TemplateSource[] = ['manual', 'from_workout', 'generated']
@@ -87,6 +113,8 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   if ('resistance' in out) out.resistance = sanitizeNonNegative(out.resistance)
   if ('incline' in out) out.incline = sanitizeFinite(out.incline)
   if ('multiplier' in out) out.multiplier = sanitizeMultiplier(out.multiplier)
+  if ('rir' in out) out.rir = sanitizeRange(out.rir, 10)
+  if ('hitFailure' in out) out.hitFailure = out.hitFailure === true
   return out
 }
 
@@ -168,6 +196,8 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
     restSeconds: e.restSeconds,
+    progressionAction: e.progressionAction ?? null,
+    progressionReasons: e.progressionReasons ?? [],
   }))
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
     await db.workouts.put(workout)
@@ -357,8 +387,43 @@ export function buildWorkoutRecordsFromTemplate(
     targetReps: te.targetReps,
     targetWeightKg: te.targetWeightKg,
     restSeconds: te.restSeconds,
+    progressionAction: null,
+    progressionReasons: [],
   }))
   return { workout, workoutExercises }
+}
+
+/**
+ * Build a local standalone template from a portable template export (pure - no DB). Import always
+ * mints fresh ids so the file cannot overwrite an existing local saved workout. Provenance/program
+ * links point at the exporting device, so they intentionally reset on import.
+ */
+export function buildImportedTemplateRecords(
+  exported: HypertrophyOSWorkoutTemplateExport,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { template: WorkoutTemplate; templateExercises: TemplateExercise[] } {
+  const templateId = makeId('wt')
+  const template: WorkoutTemplate = {
+    ...exported.data.template,
+    id: templateId,
+    name: exported.data.template.name.trim() || 'Template',
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: null,
+    programOrderIndex: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const ordered = [...exported.data.templateExercises].sort(
+    (a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id),
+  )
+  const templateExercises = ordered.map((te, i) => ({
+    ...te,
+    id: makeId('te'),
+    templateId,
+    orderIndex: i,
+  }))
+  return { template, templateExercises }
 }
 
 export interface TemplateSummary {
@@ -426,6 +491,32 @@ export async function deleteTemplate(templateId: string): Promise<void> {
   })
 }
 
+export async function exportWorkoutTemplateJson(templateId: string): Promise<string> {
+  const template = await db.workoutTemplates.get(templateId)
+  if (!template) throw new Error('Template not found.')
+  const templateExercises = (await getTemplateExercises(templateId)).sort(
+    (a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id),
+  )
+  const exported: HypertrophyOSWorkoutTemplateExport = {
+    app: BACKUP_APP,
+    kind: TEMPLATE_EXPORT_KIND,
+    version: TEMPLATE_EXPORT_VERSION,
+    exportedAt: Date.now(),
+    data: { template, templateExercises },
+  }
+  return `${JSON.stringify(exported, null, 2)}\n`
+}
+
+export async function importWorkoutTemplateJson(text: string): Promise<string> {
+  const exported = parseWorkoutTemplateExportJson(text)
+  const { template, templateExercises } = buildImportedTemplateRecords(exported)
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    await db.workoutTemplates.put(template)
+    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+  })
+  return template.id
+}
+
 // ---- Exercise slots --------------------------------------------------------
 
 export async function addExerciseToWorkout(
@@ -446,6 +537,8 @@ export async function addExerciseToWorkout(
     targetReps: 10,
     targetWeightKg: null,
     restSeconds: settings.defaultRestSeconds,
+    progressionAction: null,
+    progressionReasons: [],
   }
   await db.workoutExercises.put(we)
   return id
@@ -480,6 +573,8 @@ export async function logSet(
     isWarmup: clean.isWarmup ?? false,
     note: clean.note ?? null,
     multiplier: sanitizeMultiplier(data.multiplier),
+    rir: clean.rir ?? null,
+    hitFailure: clean.hitFailure ?? false,
     loggedAt: validLoggedAt(data.loggedAt),
   }
   await db.exerciseSets.put(set)
@@ -569,6 +664,183 @@ export async function latestBodyMetric(): Promise<BodyMetric | undefined> {
   return db.bodyMetrics.orderBy('loggedAt').reverse().first()
 }
 
+// ---- Progress photos -------------------------------------------------------
+
+const PROGRESS_PHOTO_POSES: readonly ProgressPhotoPose[] = ['front', 'side', 'back', 'other']
+const MAX_PROGRESS_PHOTO_DATA_URL_LENGTH = 8_000_000
+const PROGRESS_PHOTO_DATA_URL_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i
+
+export type ProgressPhotoInput = Pick<ProgressPhoto, 'imageDataUrl'> &
+  Partial<Omit<ProgressPhoto, 'id' | 'imageDataUrl' | 'createdAt'>>
+
+function sanitizeProgressPhotoPose(value: unknown): ProgressPhotoPose {
+  return typeof value === 'string' && (PROGRESS_PHOTO_POSES as readonly string[]).includes(value)
+    ? (value as ProgressPhotoPose)
+    : 'other'
+}
+
+function sanitizeProgressPhotoDataUrl(value: unknown): string {
+  if (typeof value !== 'string') throw new Error('Progress photo image data is required.')
+  const dataUrl = value.trim()
+  if (dataUrl.length > MAX_PROGRESS_PHOTO_DATA_URL_LENGTH) {
+    throw new Error('Progress photo image data is too large.')
+  }
+  if (!PROGRESS_PHOTO_DATA_URL_RE.test(dataUrl)) {
+    throw new Error('Progress photo must be a PNG, JPEG, WebP, or GIF image.')
+  }
+  return dataUrl
+}
+
+export function buildProgressPhotoRecord(
+  data: ProgressPhotoInput,
+  id = newId('pp'),
+  now = Date.now(),
+): ProgressPhoto {
+  return {
+    id,
+    takenAt: validLoggedAt(data.takenAt ?? now),
+    pose: sanitizeProgressPhotoPose(data.pose),
+    imageDataUrl: sanitizeProgressPhotoDataUrl(data.imageDataUrl),
+    note: sanitizeNote(data.note),
+    createdAt: validLoggedAt(now),
+  }
+}
+
+export async function createProgressPhoto(data: ProgressPhotoInput): Promise<string> {
+  const photo = buildProgressPhotoRecord(data)
+  await db.progressPhotos.put(photo)
+  return photo.id
+}
+
+export async function deleteProgressPhoto(id: string): Promise<void> {
+  await db.progressPhotos.delete(id)
+}
+
+export async function listProgressPhotos(): Promise<ProgressPhoto[]> {
+  return db.progressPhotos.orderBy('takenAt').reverse().toArray()
+}
+
+// ---- Gym profiles ----------------------------------------------------------
+
+export interface GymProfileInput {
+  name: string
+  bodyweightOnly: boolean
+  equipment: string[]
+  loadingIncrementKg: number
+  availableWeightsKg: number[]
+}
+
+export interface GymProfileSummary {
+  profile: GymProfile
+  equipment: string[]
+}
+
+function roundKgValue(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+function sanitizeWeightList(values: unknown): number[] {
+  if (!Array.isArray(values)) return []
+  const seen = new Set<number>()
+  for (const item of values) {
+    const n = typeof item === 'number' && Number.isFinite(item) ? item : null
+    if (n == null || n <= 0 || n > 1000) continue
+    seen.add(roundKgValue(n))
+  }
+  return [...seen].sort((a, b) => a - b)
+}
+
+function sanitizeLoadingIncrement(value: unknown): number {
+  const n = typeof value === 'number' && Number.isFinite(value) ? value : DEFAULT_PLAN.loadingIncrementKg
+  return clamp(roundKgValue(n), 0.25, 50)
+}
+
+function sanitizeEquipmentList(values: unknown): string[] {
+  if (!Array.isArray(values)) return []
+  return [...new Set(values.map((item) => String(item).trim()).filter(Boolean))].sort()
+}
+
+export function buildGymProfileRecords(
+  input: GymProfileInput,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { profile: GymProfile; equipment: GymEquipment[] } {
+  const profileId = makeId('gp')
+  const bodyweightOnly = input.bodyweightOnly === true
+  const profile: GymProfile = {
+    id: profileId,
+    name: input.name.trim() || 'Gym Profile',
+    bodyweightOnly,
+    loadingIncrementKg: sanitizeLoadingIncrement(input.loadingIncrementKg),
+    availableWeightsKg: sanitizeWeightList(input.availableWeightsKg),
+    createdAt: now,
+    updatedAt: now,
+  }
+  const equipment = (bodyweightOnly ? [] : sanitizeEquipmentList(input.equipment)).map((item) => ({
+    id: makeId('ge'),
+    gymProfileId: profileId,
+    equipment: item,
+  }))
+  return { profile, equipment }
+}
+
+export async function listGymProfileSummaries(): Promise<GymProfileSummary[]> {
+  const profiles = await db.gymProfiles.orderBy('updatedAt').reverse().toArray()
+  if (profiles.length === 0) return []
+  const equipmentRows = await db.gymEquipment.toArray()
+  const byProfile = new Map<string, string[]>()
+  for (const row of equipmentRows) {
+    const list = byProfile.get(row.gymProfileId)
+    if (list) list.push(row.equipment)
+    else byProfile.set(row.gymProfileId, [row.equipment])
+  }
+  return profiles.map((profile) => ({
+    profile,
+    equipment: (byProfile.get(profile.id) ?? []).sort(),
+  }))
+}
+
+export async function savePlanAsGymProfile(name: string): Promise<string> {
+  const plan = await getPlanConfig()
+  const { profile, equipment } = buildGymProfileRecords({
+    name,
+    bodyweightOnly: plan.bodyweightOnly,
+    equipment: plan.equipment,
+    loadingIncrementKg: plan.loadingIncrementKg,
+    availableWeightsKg: plan.availableWeightsKg,
+  })
+  await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
+    await db.gymProfiles.put(profile)
+    if (equipment.length > 0) await db.gymEquipment.bulkPut(equipment)
+    const current = await getPlanConfig()
+    await db.planConfig.put({ ...current, activeGymProfileId: profile.id })
+  })
+  return profile.id
+}
+
+export async function applyGymProfile(profileId: string): Promise<void> {
+  const profile = await db.gymProfiles.get(profileId)
+  if (!profile) throw new Error('Gym profile not found.')
+  const equipment = await db.gymEquipment.where('gymProfileId').equals(profileId).sortBy('equipment')
+  await updatePlanConfig({
+    activeGymProfileId: profile.id,
+    bodyweightOnly: profile.bodyweightOnly,
+    equipment: profile.bodyweightOnly ? [] : equipment.map((row) => row.equipment),
+    loadingIncrementKg: profile.loadingIncrementKg,
+    availableWeightsKg: profile.availableWeightsKg,
+  })
+}
+
+export async function deleteGymProfile(profileId: string): Promise<void> {
+  await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
+    await db.gymEquipment.where({ gymProfileId: profileId }).delete()
+    await db.gymProfiles.delete(profileId)
+    const current = await getPlanConfig()
+    if (current.activeGymProfileId === profileId) {
+      await db.planConfig.put({ ...current, activeGymProfileId: null })
+    }
+  })
+}
+
 // ---- Full JSON backup / restore -------------------------------------------
 
 const UNIT_VALUES: Units[] = ['kg', 'lb']
@@ -576,6 +848,13 @@ const EXPERIENCE_VALUES: Experience[] = ['beginner', 'intermediate', 'advanced']
 const SPLIT_VALUES: TrainingSplit[] = ['full_body', 'upper_lower', 'push_pull_legs']
 const GOAL_VALUES: Goal[] = ['build_muscle', 'strength', 'endurance', 'general']
 const VARIABILITY_VALUES: Variability[] = ['consistent', 'balanced', 'varied']
+const PROGRESSION_ACTION_VALUES = [
+  'add_reps',
+  'increase_weight',
+  'hold',
+  'deload',
+  'blocked',
+] as const
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== 'object' || value == null || Array.isArray(value)) {
@@ -607,6 +886,31 @@ function optionalBoolField(
   const value = obj[key]
   if (value == null) return fallback
   if (typeof value !== 'boolean') throw new Error(`${label}.${key} must be a boolean.`)
+  return value
+}
+
+function optionalNullableStringField(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+): string | null {
+  const value = obj[key]
+  if (value == null) return null
+  if (typeof value !== 'string') throw new Error(`${label}.${key} must be a string or null.`)
+  return value.trim() || null
+}
+
+function optionalFiniteNumberField(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+  fallback: number,
+): number {
+  const value = obj[key]
+  if (value == null) return fallback
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    throw new Error(`${label}.${key} must be a finite number.`)
+  }
   return value
 }
 
@@ -663,6 +967,89 @@ function tableArray<T>(
   return value.map((item, index) => mapper(item, `backup.data.${key}[${index}]`))
 }
 
+function optionalArrayField(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+): unknown[] | null {
+  const value = obj[key]
+  if (value == null) return null
+  if (!Array.isArray(value)) throw new Error(`${label}.${key} must be an array.`)
+  return value
+}
+
+function optionalStringArrayField(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+): string[] {
+  const value = obj[key]
+  if (value == null) return []
+  if (!Array.isArray(value)) throw new Error(`${label}.${key} must be an array.`)
+  return value.map((item, index) => {
+    if (typeof item !== 'string') throw new Error(`${label}.${key}[${index}] must be a string.`)
+    return item
+  }).filter((item) => item.trim() !== '')
+}
+
+function uniqueWholeNumbers(
+  values: unknown[] | null,
+  min: number,
+  max: number,
+  limit: number,
+  fallback: number[] = [],
+): number[] {
+  if (!values) return fallback
+  const seen = new Set<number>()
+  for (const item of values) {
+    if (typeof item !== 'number' || !Number.isFinite(item)) continue
+    const whole = Math.round(item)
+    if (whole < min || whole > max) continue
+    seen.add(whole)
+    if (seen.size >= limit) break
+  }
+  const out = [...seen].sort((a, b) => a - b)
+  return out.length > 0 ? out : fallback
+}
+
+function normalizePlanFocusTargets(values: unknown[] | null): PlanMuscleFocus[] {
+  if (!values) return DEFAULT_PLAN.focusMuscleTargets
+  const out: PlanMuscleFocus[] = []
+  const seen = new Set<number>()
+  let remaining = 5
+  for (const item of values) {
+    const record = asRecord(item, 'backup.data.planConfig.focusMuscleTargets[]')
+    const muscleGroupId = Math.round(
+      finiteNumberField(record, 'muscleGroupId', 'backup.data.planConfig.focusMuscleTargets[]'),
+    )
+    const points = Math.round(
+      finiteNumberField(record, 'points', 'backup.data.planConfig.focusMuscleTargets[]'),
+    )
+    if (muscleGroupId < 1 || muscleGroupId > 14 || seen.has(muscleGroupId) || remaining <= 0) {
+      continue
+    }
+    const safePoints = clamp(points, 1, remaining)
+    out.push({ muscleGroupId, points: safePoints })
+    seen.add(muscleGroupId)
+    remaining -= safePoints
+  }
+  return out.sort((a, b) => a.muscleGroupId - b.muscleGroupId)
+}
+
+function roundKg(value: number): number {
+  return Math.round(value * 1000) / 1000
+}
+
+function normalizeAvailableWeights(values: unknown[] | null): number[] {
+  if (!values) return DEFAULT_PLAN.availableWeightsKg
+  const seen = new Set<number>()
+  for (const item of values) {
+    if (typeof item !== 'number' || !Number.isFinite(item) || item <= 0 || item > 1000) continue
+    seen.add(roundKg(item))
+  }
+  return [...seen].sort((a, b) => a - b)
+}
+
 function normalizeBackupSettings(value: unknown): Settings {
   const obj = asRecord(value, 'backup.data.settings')
   const rawOnboardingCompletedAt = obj.onboardingCompletedAt
@@ -691,12 +1078,23 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
   if (!Array.isArray(equipment)) {
     throw new Error('backup.data.planConfig.equipment must be an array.')
   }
+  const focusMuscleTargets = normalizePlanFocusTargets(
+    optionalArrayField(obj, 'focusMuscleTargets', 'backup.data.planConfig'),
+  )
+  const focusIds = new Set(focusMuscleTargets.map((item) => item.muscleGroupId))
   return {
     id: 'singleton',
     workoutsPerWeek: clamp(
       Math.round(finiteNumberField(obj, 'workoutsPerWeek', 'backup.data.planConfig')),
       1,
       14,
+    ),
+    scheduleDays: uniqueWholeNumbers(
+      optionalArrayField(obj, 'scheduleDays', 'backup.data.planConfig'),
+      0,
+      6,
+      7,
+      DEFAULT_PLAN.scheduleDays,
     ),
     sessionDurationMin: clamp(
       Math.round(finiteNumberField(obj, 'sessionDurationMin', 'backup.data.planConfig')),
@@ -736,8 +1134,41 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
       'backup.data.planConfig',
       DEFAULT_PLAN.stretchingEnabled,
     ),
+    activeGymProfileId: optionalNullableStringField(
+      obj,
+      'activeGymProfileId',
+      'backup.data.planConfig',
+    ),
     equipment: [...new Set(equipment.map((item) => String(item).trim()).filter(Boolean))],
     bodyweightOnly: boolField(obj, 'bodyweightOnly', 'backup.data.planConfig'),
+    focusMuscleTargets,
+    deprioritizedMuscleGroupIds: uniqueWholeNumbers(
+      optionalArrayField(obj, 'deprioritizedMuscleGroupIds', 'backup.data.planConfig'),
+      1,
+      14,
+      5,
+      DEFAULT_PLAN.deprioritizedMuscleGroupIds,
+    ).filter((id) => !focusIds.has(id)),
+    limitationNotes: optionalNullableStringField(
+      obj,
+      'limitationNotes',
+      'backup.data.planConfig',
+    ),
+    loadingIncrementKg: clamp(
+      roundKg(
+        optionalFiniteNumberField(
+          obj,
+          'loadingIncrementKg',
+          'backup.data.planConfig',
+          DEFAULT_PLAN.loadingIncrementKg,
+        ),
+      ),
+      0.25,
+      50,
+    ),
+    availableWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'availableWeightsKg', 'backup.data.planConfig'),
+    ),
   }
 }
 
@@ -784,6 +1215,11 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
+    progressionAction:
+      obj.progressionAction == null
+        ? null
+        : oneOf(obj.progressionAction, PROGRESSION_ACTION_VALUES, `${label}.progressionAction`),
+    progressionReasons: optionalStringArrayField(obj, 'progressionReasons', label),
   }
 }
 
@@ -797,6 +1233,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     incline: nullableFiniteField(obj, 'incline', label),
     resistance: nullableFiniteField(obj, 'resistance', label),
     multiplier: finiteNumberField(obj, 'multiplier', label),
+    rir: nullableFiniteField(obj, 'rir', label),
   })
   return {
     id: stringField(obj, 'id', label),
@@ -811,6 +1248,8 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     isWarmup: boolField(obj, 'isWarmup', label),
     note: nullableStringField(obj, 'note', label),
     multiplier: clean.multiplier ?? 1,
+    rir: clean.rir ?? null,
+    hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
     loggedAt: validLoggedAt(finiteNumberField(obj, 'loggedAt', label)),
   }
 }
@@ -831,6 +1270,48 @@ function normalizeBackupBodyMetric(value: unknown, label: string): BodyMetric {
     },
     stringField(obj, 'id', label),
   )
+}
+
+function normalizeBackupProgressPhoto(value: unknown, label: string): ProgressPhoto {
+  const obj = asRecord(value, label)
+  return buildProgressPhotoRecord(
+    {
+      takenAt: finiteNumberField(obj, 'takenAt', label),
+      pose: stringField(obj, 'pose', label) as ProgressPhotoPose,
+      imageDataUrl: stringField(obj, 'imageDataUrl', label),
+      note: nullableStringField(obj, 'note', label),
+    },
+    stringField(obj, 'id', label),
+    finiteNumberField(obj, 'createdAt', label),
+  )
+}
+
+function normalizeBackupGymProfile(value: unknown, label: string): GymProfile {
+  const obj = asRecord(value, label)
+  return {
+    id: stringField(obj, 'id', label),
+    name: stringField(obj, 'name', label).trim() || 'Gym Profile',
+    bodyweightOnly: boolField(obj, 'bodyweightOnly', label),
+    loadingIncrementKg: clamp(
+      roundKg(optionalFiniteNumberField(obj, 'loadingIncrementKg', label, DEFAULT_PLAN.loadingIncrementKg)),
+      0.25,
+      50,
+    ),
+    availableWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'availableWeightsKg', label),
+    ),
+    createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
+    updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
+  }
+}
+
+function normalizeBackupGymEquipment(value: unknown, label: string): GymEquipment {
+  const obj = asRecord(value, label)
+  return {
+    id: stringField(obj, 'id', label),
+    gymProfileId: stringField(obj, 'gymProfileId', label),
+    equipment: stringField(obj, 'equipment', label).trim(),
+  }
 }
 
 function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate {
@@ -866,10 +1347,55 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
   }
 }
 
+export function normalizeWorkoutTemplateExport(
+  value: unknown,
+): HypertrophyOSWorkoutTemplateExport {
+  const file = asRecord(value, 'template export')
+  if (file.app !== BACKUP_APP) throw new Error('Template file is not a HypertrophyOS file.')
+  if (file.kind !== TEMPLATE_EXPORT_KIND) throw new Error('Template file has the wrong kind.')
+  if (file.version !== TEMPLATE_EXPORT_VERSION) {
+    throw new Error(`Unsupported HypertrophyOS template version: ${String(file.version)}.`)
+  }
+  const data = asRecord(file.data, 'template export.data')
+  const template = normalizeBackupTemplate(data.template, 'template export.data.template')
+  const rawExercises = data.templateExercises
+  if (!Array.isArray(rawExercises)) {
+    throw new Error('template export.data.templateExercises must be an array.')
+  }
+  const templateExercises = rawExercises.map((item, index) =>
+    normalizeBackupTemplateExercise(item, `template export.data.templateExercises[${index}]`),
+  )
+  for (const te of templateExercises) {
+    if (te.templateId !== template.id) {
+      throw new Error(`Template export exercise ${te.id} points to a different template.`)
+    }
+  }
+  return {
+    app: BACKUP_APP,
+    kind: TEMPLATE_EXPORT_KIND,
+    version: TEMPLATE_EXPORT_VERSION,
+    exportedAt: validLoggedAt(finiteNumberField(file, 'exportedAt', 'template export')),
+    data: { template, templateExercises },
+  }
+}
+
+export function parseWorkoutTemplateExportJson(text: string): HypertrophyOSWorkoutTemplateExport {
+  try {
+    return normalizeWorkoutTemplateExport(JSON.parse(text) as unknown)
+  } catch (err) {
+    if (err instanceof SyntaxError) throw new Error('Template file is not valid JSON.')
+    throw err
+  }
+}
+
 function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const workoutIds = new Set(data.workouts.map((w) => w.id))
   const workoutExerciseIds = new Set(data.workoutExercises.map((we) => we.id))
+  const gymProfileIds = new Set(data.gymProfiles.map((profile) => profile.id))
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
+  if (data.planConfig.activeGymProfileId != null && !gymProfileIds.has(data.planConfig.activeGymProfileId)) {
+    throw new Error(`Plan points to missing gym profile ${data.planConfig.activeGymProfileId}.`)
+  }
   for (const we of data.workoutExercises) {
     if (!workoutIds.has(we.workoutId)) {
       throw new Error(`Backup exercise ${we.id} points to a missing workout.`)
@@ -878,6 +1404,11 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   for (const set of data.exerciseSets) {
     if (!workoutExerciseIds.has(set.workoutExerciseId)) {
       throw new Error(`Backup set ${set.id} points to a missing workout exercise.`)
+    }
+  }
+  for (const row of data.gymEquipment) {
+    if (!gymProfileIds.has(row.gymProfileId)) {
+      throw new Error(`Backup gym equipment ${row.id} points to a missing gym profile.`)
     }
   }
   for (const te of data.templateExercises) {
@@ -910,6 +1441,15 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       workoutExercises: tableArray(data, 'workoutExercises', normalizeBackupWorkoutExercise),
       exerciseSets: tableArray(data, 'exerciseSets', normalizeBackupSet),
       bodyMetrics: tableArray(data, 'bodyMetrics', normalizeBackupBodyMetric),
+      progressPhotos: Array.isArray(data.progressPhotos)
+        ? tableArray(data, 'progressPhotos', normalizeBackupProgressPhoto)
+        : [],
+      gymProfiles: Array.isArray(data.gymProfiles)
+        ? tableArray(data, 'gymProfiles', normalizeBackupGymProfile)
+        : [],
+      gymEquipment: Array.isArray(data.gymEquipment)
+        ? tableArray(data, 'gymEquipment', normalizeBackupGymEquipment)
+        : [],
       // Absent on v1 files — coalesce instead of using the strict tableArray (which throws on a
       // missing key) so older backups restore with no templates.
       workoutTemplates: Array.isArray(data.workoutTemplates)
@@ -941,6 +1481,9 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     workoutExercises,
     exerciseSets,
     bodyMetrics,
+    progressPhotos,
+    gymProfiles,
+    gymEquipment,
     workoutTemplates,
     templateExercises,
   ] = await Promise.all([
@@ -950,6 +1493,9 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.workoutExercises.toArray(),
     db.exerciseSets.toArray(),
     db.bodyMetrics.toArray(),
+    db.progressPhotos.toArray(),
+    db.gymProfiles.toArray(),
+    db.gymEquipment.toArray(),
     db.workoutTemplates.toArray(),
     db.templateExercises.toArray(),
   ])
@@ -980,6 +1526,14 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.id.localeCompare(b.id),
       ),
       bodyMetrics: bodyMetrics.sort((a, b) => a.loggedAt - b.loggedAt || a.id.localeCompare(b.id)),
+      progressPhotos: progressPhotos.sort((a, b) => a.takenAt - b.takenAt || a.id.localeCompare(b.id)),
+      gymProfiles: gymProfiles.sort((a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)),
+      gymEquipment: gymEquipment.sort(
+        (a, b) =>
+          a.gymProfileId.localeCompare(b.gymProfileId) ||
+          a.equipment.localeCompare(b.equipment) ||
+          a.id.localeCompare(b.id),
+      ),
       workoutTemplates: workoutTemplates.sort(
         (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
       ),
@@ -1003,6 +1557,9 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     workoutExercises,
     exerciseSets,
     bodyMetrics,
+    progressPhotos,
+    gymProfiles,
+    gymEquipment,
     workoutTemplates,
     templateExercises,
   } = backup.data
@@ -1016,6 +1573,9 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.workoutExercises,
       db.exerciseSets,
       db.bodyMetrics,
+      db.progressPhotos,
+      db.gymProfiles,
+      db.gymEquipment,
       db.workoutTemplates,
       db.templateExercises,
     ],
@@ -1024,6 +1584,9 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       await db.workoutExercises.clear()
       await db.workouts.clear()
       await db.bodyMetrics.clear()
+      await db.progressPhotos.clear()
+      await db.gymEquipment.clear()
+      await db.gymProfiles.clear()
       await db.templateExercises.clear()
       await db.workoutTemplates.clear()
       await db.settings.clear()
@@ -1034,6 +1597,9 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
       if (exerciseSets.length > 0) await db.exerciseSets.bulkPut(exerciseSets)
       if (bodyMetrics.length > 0) await db.bodyMetrics.bulkPut(bodyMetrics)
+      if (progressPhotos.length > 0) await db.progressPhotos.bulkPut(progressPhotos)
+      if (gymProfiles.length > 0) await db.gymProfiles.bulkPut(gymProfiles)
+      if (gymEquipment.length > 0) await db.gymEquipment.bulkPut(gymEquipment)
       if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
       if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
     },
@@ -1045,6 +1611,9 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     workoutExercisesRestored: workoutExercises.length,
     setsRestored: exerciseSets.length,
     bodyMetricsRestored: bodyMetrics.length,
+    progressPhotosRestored: progressPhotos.length,
+    gymProfilesRestored: gymProfiles.length,
+    gymEquipmentRestored: gymEquipment.length,
     templatesRestored: workoutTemplates.length,
     templateExercisesRestored: templateExercises.length,
   }
@@ -1098,6 +1667,8 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         targetReps: null,
         targetWeightKg: null,
         restSeconds: null,
+        progressionAction: null,
+        progressionReasons: [],
       })
       let setIndex = 0
       for (const r of ex.rows) sessionSets.push(rowToSet(weId, setIndex++, r))
@@ -1156,6 +1727,8 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
     isWarmup: r.isWarmup,
     note: r.note,
     multiplier: sanitizeMultiplier(r.multiplier),
+    rir: null,
+    hitFailure: false,
     loggedAt: r.loggedAt,
   }
 }

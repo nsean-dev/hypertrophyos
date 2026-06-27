@@ -12,6 +12,14 @@ import { usePlanConfig } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
 import type { Units, WorkoutExercise } from '../../types'
 
+const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
+  add_reps: 'Add reps',
+  increase_weight: 'Increase load',
+  hold: 'Hold',
+  deload: 'Deload',
+  blocked: 'Blocked',
+}
+
 export default function ExerciseLogCard({
   we,
   units,
@@ -30,12 +38,15 @@ export default function ExerciseLogCard({
   const [reps, setReps] = useState('')
   const [weight, setWeight] = useState('')
   const [multiplier, setMultiplier] = useState('')
+  const [rir, setRir] = useState('')
+  const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
 
   if (!exercise) return null
   const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
   const hasWarmups = rows.some((s) => s.isWarmup)
+  const progressionReasons = we.progressionReasons ?? []
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
@@ -60,9 +71,17 @@ export default function ExerciseLogCard({
     const r = parseNonNegative(reps)
     const wDisplay = parseNonNegative(weight)
     const m = parseNonNegative(multiplier)
+    const rpeReserve = parseNonNegative(rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
     try {
-      await logSet(we.id, { reps: r, weightKg, isWarmup: warmup, multiplier: m ?? 1 })
+      await logSet(we.id, {
+        reps: r,
+        weightKg,
+        isWarmup: warmup,
+        multiplier: m ?? 1,
+        rir: rpeReserve,
+        hitFailure,
+      })
     } catch (err) {
       reportError(err, 'Could not log set')
       return
@@ -70,6 +89,8 @@ export default function ExerciseLogCard({
     setReps('')
     setWeight('')
     setMultiplier('')
+    setRir('')
+    setHitFailure(false)
     if (!warmup) onSetLogged(we.restSeconds)
   }
 
@@ -81,6 +102,8 @@ export default function ExerciseLogCard({
         weightKg: we.targetWeightKg * percent,
         isWarmup: true,
         multiplier: 1,
+        rir: null,
+        hitFailure: false,
       })
     } catch (err) {
       reportError(err, 'Could not log warm-up')
@@ -94,6 +117,8 @@ export default function ExerciseLogCard({
       lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
     )
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
+    setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
+    setHitFailure(lastWorking.hitFailure === true)
   }
 
   return (
@@ -128,6 +153,16 @@ export default function ExerciseLogCard({
             {exercise.equipment ?? 'bodyweight'}
             {prescription && <span className="text-accent/80"> - {prescription}</span>}
           </p>
+          {progressionReasons.length > 0 && (
+            <div className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
+              <p className="text-[11px] font-semibold uppercase text-accent">
+                {we.progressionAction ? PROGRESSION_LABELS[we.progressionAction] : 'Recommendation'}
+              </p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-deep">
+                {progressionReasons.join(' ')}
+              </p>
+            </div>
+          )}
           {isBarbell && plateWeight != null && plateWeight > 0 && (
             <PlateBreakdown weightDisplay={plateWeight} units={units} />
           )}
@@ -159,11 +194,13 @@ export default function ExerciseLogCard({
 
       {rows.length > 0 && (
         <div className="px-3 py-2">
-          <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+          <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
             <span>Set</span>
             <span>Reps</span>
             <span>Weight ({units})</span>
             <span>Mult</span>
+            <span>RIR</span>
+            <span title="failure">F</span>
             <span title="warm-up">W</span>
             <span></span>
           </div>
@@ -173,7 +210,7 @@ export default function ExerciseLogCard({
         </div>
       )}
 
-      <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
+      <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
         <button
           onClick={prefillFromLast}
           disabled={!lastWorking}
@@ -205,6 +242,21 @@ export default function ExerciseLogCard({
           className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
         />
         <input
+          value={rir}
+          onChange={(e) => setRir(e.target.value)}
+          inputMode="numeric"
+          placeholder="-"
+          title="reps in reserve"
+          className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+        />
+        <input
+          type="checkbox"
+          checked={hitFailure}
+          onChange={(e) => setHitFailure(e.target.checked)}
+          title="failure / no more reps"
+          className="mx-auto h-4 w-4 accent-brand"
+        />
+        <input
           type="checkbox"
           checked={warmup}
           onChange={(e) => setWarmup(e.target.checked)}
@@ -233,7 +285,7 @@ function SetRow({
 }) {
   const load = effectiveLoad(set)
   return (
-    <div className="grid grid-cols-[2.25rem_minmax(0,1fr)_minmax(0,1fr)_3rem_2rem_1.5rem] items-center gap-2 py-1">
+    <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 py-1">
       <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
         {set.isWarmup ? 'W' : index + 1}
       </span>
@@ -259,6 +311,21 @@ function SetRow({
         placeholder="1"
         title={`${Math.round(load)} kg-reps`}
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      <input
+        defaultValue={set.rir ?? ''}
+        onBlur={(e) => surface(updateSet(set.id, { rir: parseNonNegative(e.target.value) }), 'Could not save set')}
+        inputMode="numeric"
+        placeholder="-"
+        title="reps in reserve"
+        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      <input
+        type="checkbox"
+        defaultChecked={set.hitFailure}
+        onChange={(e) => surface(updateSet(set.id, { hitFailure: e.target.checked }), 'Could not save set')}
+        title="failure / no more reps"
+        className="mx-auto h-4 w-4 accent-brand"
       />
       <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg-reps`}>
         {set.isWarmup ? 'W' : ''}

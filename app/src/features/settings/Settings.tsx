@@ -62,7 +62,7 @@ export default function Settings() {
       const file = input.files?.[0]
       if (!file) return
       const ok = confirm(
-        'Restore this backup? It will replace workouts, settings, plan, and body metrics on this device.',
+        'Restore this backup? It will replace local workouts, settings, plan, body data, gym profiles, and photos on this device.',
       )
       if (!ok) return
       setRestoring(true)
@@ -71,7 +71,8 @@ export default function Settings() {
       const restored = await restoreHypertrophyOSBackup(await file.text())
       setMessage(
         `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, ` +
-          `${restored.templatesRestored} templates, and ${restored.bodyMetricsRestored} body snapshots.`,
+          `${restored.templatesRestored} templates, ${restored.gymProfilesRestored} gym profiles, ` +
+          `${restored.bodyMetricsRestored} body snapshots, and ${restored.progressPhotosRestored} photos.`,
       )
     } catch (err) {
       fail('Restore failed', err)
@@ -267,7 +268,7 @@ export default function Settings() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Backup</h2>
         <p className="text-xs text-muted-deep">
-          Full backups include local workouts, sets, plan settings, app preferences, and body snapshots.
+          Full backups include local workouts, sets, plan settings, app preferences, gym profiles, body snapshots, and photos.
         </p>
 
         <div className="flex flex-wrap gap-2">

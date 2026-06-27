@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { dayKeyYMD } from '../../lib/date'
+import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons'
 
 const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
@@ -26,12 +27,22 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
   return (
     <div className="ol-card p-3">
       <div className="mb-2 flex items-center justify-between">
-        <button onClick={() => shift(-1)} aria-label="Previous month" className="px-2 text-muted hover:text-ink">
-          ◀
+        <button
+          onClick={() => shift(-1)}
+          aria-label="Previous month"
+          title="Previous month"
+          className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+        >
+          <ChevronLeftIcon className="h-4 w-4" />
         </button>
         <span className="text-sm font-medium text-ink">{monthLabel}</span>
-        <button onClick={() => shift(1)} aria-label="Next month" className="px-2 text-muted hover:text-ink">
-          ▶
+        <button
+          onClick={() => shift(1)}
+          aria-label="Next month"
+          title="Next month"
+          className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+        >
+          <ChevronRightIcon className="h-4 w-4" />
         </button>
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-muted-deep">

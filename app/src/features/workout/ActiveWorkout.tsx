@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router-dom'
 import { db } from '../../db/db'
@@ -23,6 +23,8 @@ export default function ActiveWorkout() {
   const [restSeconds, setRestSeconds] = useState<number | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
+  const [guidedMode, setGuidedMode] = useState(false)
+  const [guidedIndex, setGuidedIndex] = useState(0)
 
   const workout = useLiveQuery(() => (workoutId ? db.workouts.get(workoutId) : undefined), [workoutId])
   const exercises = useLiveQuery(
@@ -35,9 +37,29 @@ export default function ActiveWorkout() {
     return db.exerciseSets.where('workoutExerciseId').anyOf(ids).toArray()
   }, [exercises])
 
+  useEffect(() => {
+    const count = exercises?.length ?? 0
+    if (count === 0) {
+      setGuidedIndex(0)
+    } else if (guidedIndex >= count) {
+      setGuidedIndex(count - 1)
+    }
+  }, [exercises, guidedIndex])
+
   if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
 
   const volume = totalVolumeKg(allSets ?? [])
+  const exerciseList = exercises ?? []
+  const currentExercise = guidedMode ? exerciseList[guidedIndex] : undefined
+  const loggedByExercise = new Map<string, number>()
+  for (const set of allSets ?? []) {
+    loggedByExercise.set(set.workoutExerciseId, (loggedByExercise.get(set.workoutExerciseId) ?? 0) + 1)
+  }
+
+  function onSetLogged(seconds?: number | null) {
+    setRestSeconds(seconds ?? settings.defaultRestSeconds)
+    setRestToken((t) => t + 1)
+  }
 
   async function finish() {
     try {
@@ -81,22 +103,72 @@ export default function ActiveWorkout() {
         className="bg-transparent font-display text-xl text-ink outline-none"
       />
       <div className="flex gap-4 text-xs text-muted">
-        <span>{exercises?.length ?? 0} exercises</span>
+        <span>{exerciseList.length} exercises</span>
         <span>{formatWeight(volume, settings.units, 0)} volume</span>
       </div>
 
+      {exerciseList.length > 0 && (
+        <div className="flex items-center justify-between rounded-card border border-ink/[0.07] bg-surface px-3 py-2">
+          <div>
+            <p className="text-sm font-semibold text-ink">Guided mode</p>
+            {guidedMode && (
+              <p className="text-xs text-muted-deep">
+                Exercise {guidedIndex + 1} of {exerciseList.length}
+              </p>
+            )}
+          </div>
+          <button
+            onClick={() => setGuidedMode((value) => !value)}
+            className={`relative h-6 w-11 rounded-full transition ${guidedMode ? 'bg-accent' : 'bg-raised'}`}
+          >
+            <span
+              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
+                guidedMode ? 'left-[22px]' : 'left-0.5'
+              }`}
+            />
+          </button>
+        </div>
+      )}
+
       <div className="flex flex-col gap-3">
-        {(exercises ?? []).map((we) => (
-          <ExerciseLogCard
-            key={we.id}
-            we={we}
-            units={settings.units}
-            onSetLogged={(seconds) => {
-              setRestSeconds(seconds ?? settings.defaultRestSeconds)
-              setRestToken((t) => t + 1)
-            }}
-          />
-        ))}
+        {guidedMode && currentExercise ? (
+          <>
+            <ExerciseLogCard
+              key={currentExercise.id}
+              we={currentExercise}
+              units={settings.units}
+              onSetLogged={onSetLogged}
+            />
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <button
+                onClick={() => setGuidedIndex((index) => Math.max(0, index - 1))}
+                disabled={guidedIndex === 0}
+                className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="text-xs text-muted-deep">
+                {loggedByExercise.get(currentExercise.id) ?? 0} sets
+              </span>
+              <button
+                onClick={() => setGuidedIndex((index) => Math.min(exerciseList.length - 1, index + 1))}
+                disabled={guidedIndex >= exerciseList.length - 1}
+                className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
+          </>
+        ) : (
+          exerciseList.map((we) => (
+            <ExerciseLogCard
+              key={we.id}
+              we={we}
+              units={settings.units}
+              onSetLogged={onSetLogged}
+            />
+          ))
+        )}
       </div>
 
       <button
@@ -109,7 +181,7 @@ export default function ActiveWorkout() {
       <div className="flex items-center gap-2">
         <button
           onClick={saveTemplate}
-          disabled={savingTemplate || (exercises?.length ?? 0) === 0}
+          disabled={savingTemplate || exerciseList.length === 0}
           className="rounded-card border border-ink/10 px-3 py-2 text-xs font-medium text-muted disabled:opacity-40"
         >
           {savingTemplate ? 'Saving...' : 'Save as template'}

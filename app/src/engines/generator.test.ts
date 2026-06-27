@@ -6,6 +6,7 @@ import type { MuscleRecoveryState, PlanConfig } from '../types'
 const PLAN: PlanConfig = {
   id: 'singleton',
   workoutsPerWeek: 4,
+  scheduleDays: [1, 3, 5, 6],
   sessionDurationMin: 45,
   experience: 'intermediate',
   trainingSplit: 'push_pull_legs',
@@ -17,8 +18,14 @@ const PLAN: PlanConfig = {
   timedIntervalsEnabled: false,
   cardioEnabled: false,
   stretchingEnabled: false,
+  activeGymProfileId: null,
   equipment: [],
   bodyweightOnly: false,
+  focusMuscleTargets: [],
+  deprioritizedMuscleGroupIds: [],
+  limitationNotes: null,
+  loadingIncrementKg: 2.5,
+  availableWeightsKg: [],
 }
 
 const freshRecovery = (): MuscleRecoveryState[] =>
@@ -37,6 +44,16 @@ const input = (over: Partial<GeneratorInput> = {}): GeneratorInput => ({
   recentExerciseIds: new Set<string>(),
   ...over,
 })
+
+function primarySetTotal(gen: ReturnType<typeof generateWorkout>, muscleGroupId: number): number {
+  return gen.exercises.reduce((sum, item) => {
+    const exercise = getExercise(item.exerciseId)
+    const isPrimary = exercise?.muscles.some(
+      (muscle) => muscle.muscleGroupId === muscleGroupId && muscle.role === 'primary',
+    )
+    return sum + (isPrimary ? item.targetSets : 0)
+  }, 0)
+}
 
 describe('generator', () => {
   it('setBudget: 45min intermediate -> 16 working sets', () => {
@@ -77,6 +94,21 @@ describe('generator', () => {
       getExercise(e.exerciseId)?.muscles.some((m) => m.muscleGroupId === 1 && m.role === 'primary'),
     )
     expect(hasChestPrimary).toBe(false)
+  })
+
+  it('uses plan focus points and deprioritized muscles when allocating sets', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'push',
+        plan: {
+          ...PLAN,
+          focusMuscleTargets: [{ muscleGroupId: 2, points: 5 }],
+          deprioritizedMuscleGroupIds: [1],
+        },
+      }),
+    )
+
+    expect(primarySetTotal(gen, 2)).toBeGreaterThan(primarySetTotal(gen, 1))
   })
 
   it('applies progressive overload from the last working weight', () => {
@@ -153,6 +185,38 @@ describe('generator', () => {
     expect(same.targetWeightKg).toBe(100)
     expect(same.progressionAction).toBe('blocked')
     expect(same.progressionReasons?.join(' ')).toMatch(/no heavier load/i)
+  })
+
+  it('uses plan loading inventory for detailed progression when history has none', () => {
+    const first = generateWorkout(input({ day: 'push' })).exercises[0]
+    const withPlanInventory = generateWorkout(
+      input({
+        day: 'push',
+        plan: { ...PLAN, availableWeightsKg: [80, 90, 100] },
+        progressionByExercise: new Map([
+          [
+            first.exerciseId,
+            {
+              prescription: {
+                sets: first.targetSets,
+                reps: 12,
+                weightKg: 100,
+                repRange: GENERATOR_CONFIG.repRanges.build_muscle,
+              },
+              performance: [
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+              ],
+            },
+          ],
+        ]),
+      }),
+    )
+    const same = withPlanInventory.exercises.find((e) => e.exerciseId === first.exerciseId)!
+    expect(same.progressionAction).toBe('blocked')
+    expect(same.targetWeightKg).toBe(100)
   })
 
   it('respects the bodyweight-only filter', () => {

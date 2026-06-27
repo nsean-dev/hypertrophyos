@@ -6,6 +6,8 @@ export interface WorkoutReportSet {
   weightKg: number | null
   isWarmup: boolean
   multiplier: number
+  rir?: number | null
+  hitFailure?: boolean | null
 }
 
 export interface WorkoutReportExercise {
@@ -31,7 +33,11 @@ function setLabel(set: WorkoutReportSet, index: number, units: Units): string {
       ? ` x ${Number(kgToDisplay(set.weightKg, units).toFixed(1))} ${units}`
       : ''
   const multiplier = set.multiplier !== 1 ? ` (x${set.multiplier})` : ''
-  return `${slot}. ${reps}${weight}${multiplier}`
+  const effort = [
+    set.rir != null ? `RIR ${set.rir}` : '',
+    set.hitFailure ? 'failure' : '',
+  ].filter(Boolean)
+  return `${slot}. ${reps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`
 }
 
 export function buildWorkoutReport(input: WorkoutReportInput): string {

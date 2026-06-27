@@ -93,6 +93,8 @@ export interface GeneratorConfig {
   weightIncrementKg: number
   supersetRestMultiplier: number
   minSupersetRestSeconds: number
+  focusPointMultiplier: number
+  deprioritizedMultiplier: number
 }
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
@@ -109,6 +111,8 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   weightIncrementKg: 2.5,
   supersetRestMultiplier: 0.65,
   minSupersetRestSeconds: 30,
+  focusPointMultiplier: 0.25,
+  deprioritizedMultiplier: 0.5,
 }
 
 export interface GeneratedExercise {
@@ -157,6 +161,39 @@ export interface GeneratorInput {
 
 function recoveredPctOf(recovery: MuscleRecoveryState[], muscleId: number): number {
   return recovery.find((s) => s.muscleGroupId === muscleId)?.recoveredPct ?? 100
+}
+
+function planLoading(plan: PlanConfig): LoadingConstraints {
+  return {
+    incrementKg: plan.loadingIncrementKg,
+    ...(plan.availableWeightsKg.length > 0 ? { availableWeightsKg: plan.availableWeightsKg } : {}),
+  }
+}
+
+function planTargetMultipliers(
+  plan: PlanConfig,
+  cfg: GeneratorConfig,
+  targetDeficit?: Map<number, number>,
+): Map<number, number> | undefined {
+  if (
+    !targetDeficit &&
+    plan.focusMuscleTargets.length === 0 &&
+    plan.deprioritizedMuscleGroupIds.length === 0
+  ) {
+    return undefined
+  }
+  const multipliers = new Map(targetDeficit ?? [])
+  for (const target of plan.focusMuscleTargets) {
+    multipliers.set(
+      target.muscleGroupId,
+      (multipliers.get(target.muscleGroupId) ?? 1) *
+        (1 + target.points * cfg.focusPointMultiplier),
+    )
+  }
+  for (const id of plan.deprioritizedMuscleGroupIds) {
+    multipliers.set(id, (multipliers.get(id) ?? 1) * cfg.deprioritizedMultiplier)
+  }
+  return multipliers
 }
 
 function isPrimaryFor(ex: Exercise, muscleId: number): boolean {
@@ -316,7 +353,7 @@ function prescribe(
       prescription: progression.prescription,
       performance: progression.performance,
       mode: progression.mode,
-      loading: progression.loading,
+      loading: progression.loading ?? planLoading(input.plan),
     })
     return {
       reps: recommended.targetReps,
@@ -328,12 +365,15 @@ function prescribe(
 
   const last = input.lastWeightByExercise.get(ex.id)
   if (last != null && last > 0) {
-    return { reps, weightKg: round(last * (1 + cfg.progressionStep), cfg.weightIncrementKg) }
+    return {
+      reps,
+      weightKg: round(last * (1 + cfg.progressionStep), input.plan.loadingIncrementKg),
+    }
   }
   if (ex.equipment === 'body only') return { reps, weightKg: null }
   const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
     (ex.mechanic === 'compound' ? 1 : 0.4)
-  return { reps, weightKg: round(input.bodyweightKg * factor, cfg.weightIncrementKg) }
+  return { reps, weightKg: round(input.bodyweightKg * factor, input.plan.loadingIncrementKg) }
 }
 
 function primaryMuscles(exerciseId: string): number[] {
@@ -390,7 +430,8 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   const candidates = DAY_MUSCLES[day]
 
   const budget = setBudget(input.plan, cfg)
-  const { sets, notes } = allocateSets(candidates, input.recovery, budget, cfg, input.targetDeficit)
+  const emphasisMultipliers = planTargetMultipliers(input.plan, cfg, input.targetDeficit)
+  const { sets, notes } = allocateSets(candidates, input.recovery, budget, cfg, emphasisMultipliers)
   const chosen = selectExercises(sets, candidates, input, cfg)
 
   const rest = cfg.restSecondsByExperience[input.plan.experience]
