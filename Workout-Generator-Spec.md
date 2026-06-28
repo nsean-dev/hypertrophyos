@@ -112,7 +112,7 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 - If the user has logged this exercise: start from the **last working weight** and apply progression — if they hit/exceeded target reps last time (the "no more reps" signal in history), bump weight (e.g. +2.5–5% rounded to available increments); if they fell short, hold or reduce.
 - Current implementation delegates detailed progression decisions to `Progression-Rules-Spec.md` when the latest exercise session has target sets/reps/weight and logged working sets. If only a last weight is available, the generator keeps the older conservative fixed-step fallback, rounded through the exercise's loading constraints.
 - If no history: estimate from a **related lift's est-1RM** (same muscle/pattern) scaled to the rep target, or fall back to a conservative percent-of-bodyweight default by experience level. First session is intentionally light to gather data.
-- Respect plate/increment granularity. Barbell prescriptions derive their default loading step from the smallest configured paired plates unless an exact load inventory is supplied.
+- Respect plate/increment granularity. Dumbbell, kettlebell, cable, and machine prescriptions use equipment-specific exact load lists when configured, then the fallback exact list, then the generic increment. Barbell prescriptions derive their default loading step from the smallest configured paired plates unless an exact load inventory is supplied.
 
 **Sets** — the per-exercise share of `sets(m)` from Stage 3.
 

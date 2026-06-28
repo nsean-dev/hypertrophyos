@@ -162,6 +162,10 @@ export interface GymProfile {
   bodyweightOnly: boolean
   loadingIncrementKg: number
   availableWeightsKg: number[]
+  dumbbellWeightsKg: number[]
+  kettlebellWeightsKg: number[]
+  cableWeightsKg: number[]
+  machineWeightsKg: number[]
   barWeightKg: number
   availablePlatesKg: number[]
   createdAt: number
@@ -228,6 +232,11 @@ export interface PlanConfig {
   loadingIncrementKg: number
   /** Optional exact load inventory used by progression when present. */
   availableWeightsKg: number[]
+  /** Equipment-specific exact load inventories; empty falls back to availableWeightsKg/increment. */
+  dumbbellWeightsKg: number[]
+  kettlebellWeightsKg: number[]
+  cableWeightsKg: number[]
+  machineWeightsKg: number[]
   /** Bar used by the plate calculator. */
   barWeightKg: number
   /** Available plate denominations per side, kg internally. */

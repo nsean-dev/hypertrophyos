@@ -26,6 +26,10 @@ const PLAN: PlanConfig = {
   limitationNotes: null,
   loadingIncrementKg: 2.5,
   availableWeightsKg: [],
+  dumbbellWeightsKg: [],
+  kettlebellWeightsKg: [],
+  cableWeightsKg: [],
+  machineWeightsKg: [],
   barWeightKg: 20,
   availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
 }
@@ -270,6 +274,46 @@ describe('generator', () => {
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
     expect(same.targetWeightKg).toBe(110)
     expect(same.progressionReasons?.join(' ')).toMatch(/10 kg step/)
+  })
+
+  it('uses equipment-specific exact loads before the generic inventory', () => {
+    const plan = {
+      ...PLAN,
+      equipment: ['dumbbell'],
+      availableWeightsKg: [80, 90, 100],
+      dumbbellWeightsKg: [30, 35, 40],
+    }
+    const first = generateWorkout(input({ day: 'push', plan })).exercises[0]
+    expect(getExercise(first.exerciseId)?.equipment).toBe('dumbbell')
+
+    const withHistory = generateWorkout(
+      input({
+        day: 'push',
+        plan,
+        progressionByExercise: new Map([
+          [
+            first.exerciseId,
+            {
+              prescription: {
+                sets: first.targetSets,
+                reps: 12,
+                weightKg: 35,
+                repRange: GENERATOR_CONFIG.repRanges.build_muscle,
+              },
+              performance: [
+                { reps: 12, weightKg: 35 },
+                { reps: 12, weightKg: 35 },
+                { reps: 12, weightKg: 35 },
+                { reps: 12, weightKg: 35 },
+              ],
+            },
+          ],
+        ]),
+      }),
+    )
+
+    const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
+    expect(same.targetWeightKg).toBe(40)
   })
 
   it('respects the bodyweight-only filter', () => {

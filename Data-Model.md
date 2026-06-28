@@ -110,7 +110,11 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | deprioritized_muscle_group_ids | int[] | canonical muscle ids; capped at 5 and mutually exclusive with focus |
 | limitation_notes | text? | local injuries/limitations planning note |
 | loading_increment_kg | float | generic kg step used by generator/progression; copied from the active `GymProfile` or edited directly |
-| available_weights_kg | float[] | optional exact load inventory for equipment-constrained progression; copied from the active `GymProfile` or edited directly |
+| available_weights_kg | float[] | optional fallback exact load inventory for equipment-constrained progression; copied from the active `GymProfile` or edited directly |
+| dumbbell_weights_kg | float[] | optional exact dumbbell load inventory |
+| kettlebell_weights_kg | float[] | optional exact kettlebell load inventory |
+| cable_weights_kg | float[] | optional exact cable-stack load inventory |
+| machine_weights_kg | float[] | optional exact machine load inventory |
 | bar_weight_kg | float | bar used by the plate calculator; copied from the active `GymProfile` or edited directly |
 | available_plates_kg | float[] | plate denominations available per side for barbell loading; copied from the active `GymProfile` or edited directly; also derives barbell progression/generator load steps when no exact load list overrides it |
 
@@ -137,7 +141,11 @@ included in full JSON backup/restore. Applying a profile copies its equipment/lo
 | name | text | user-visible profile name |
 | bodyweight_only | bool | when true, generator restricts to body-only exercises |
 | loading_increment_kg | float | generic kg step for progression/generator rounding |
-| available_weights_kg | float[] | optional exact load inventory for equipment-constrained progression |
+| available_weights_kg | float[] | optional fallback exact load inventory for equipment-constrained progression |
+| dumbbell_weights_kg | float[] | optional exact dumbbell load inventory |
+| kettlebell_weights_kg | float[] | optional exact kettlebell load inventory |
+| cable_weights_kg | float[] | optional exact cable-stack load inventory |
+| machine_weights_kg | float[] | optional exact machine load inventory |
 | bar_weight_kg | float | bar used by the plate calculator |
 | available_plates_kg | float[] | available plate denominations per side for barbell loading; used for plate breakdowns and barbell loading-step rounding |
 | created_at / updated_at | datetime | |

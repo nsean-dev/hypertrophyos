@@ -6,7 +6,7 @@ import { getExercise } from '../../db/content'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { setEst1RM, findPRSetIds, STRENGTH_CONFIG } from '../../engines/strength'
-import { GENERATOR_CONFIG } from '../../engines/generator'
+import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
 import TrendChart from '../../ui/TrendChart'
 import type { ExerciseSet } from '../../types'
@@ -59,10 +59,7 @@ export default function ExerciseHistory() {
   const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
   const topWeightKg = workingSets.reduce((max, set) => Math.max(max, set.weightKg ?? 0), 0)
   const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
-  const loading = {
-    incrementKg: plan.loadingIncrementKg,
-    ...(plan.availableWeightsKg.length > 0 ? { availableWeightsKg: plan.availableWeightsKg } : {}),
-  }
+  const loading = loadingConstraintsForExercise(plan, exercise)
   const nextProgression = latest && workingSets.length > 0
     ? recommendProgression({
         prescription: {

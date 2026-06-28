@@ -72,6 +72,32 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   )
 }
 
+function WeightListField({
+  label,
+  value,
+  hint,
+  placeholder,
+  onSave,
+}: {
+  label: string
+  value: number[]
+  hint: string
+  placeholder: string
+  onSave: (weights: number[]) => void
+}) {
+  return (
+    <Field label={label} hint={hint}>
+      <input
+        key={value.join(',')}
+        defaultValue={value.join(', ')}
+        onBlur={(e) => onSave(parseWeightList(e.target.value))}
+        placeholder={placeholder}
+        className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+      />
+    </Field>
+  )
+}
+
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
     <button onClick={() => onChange(!on)} className="flex items-center justify-between py-1 text-left">
@@ -271,6 +297,13 @@ export default function PlanScreen() {
             <div className="flex flex-col gap-2">
               {(gymProfiles ?? []).map(({ profile, equipment }) => {
                 const active = plan.activeGymProfileId === profile.id
+                const loadLists = [
+                  profile.availableWeightsKg,
+                  profile.dumbbellWeightsKg,
+                  profile.kettlebellWeightsKg,
+                  profile.cableWeightsKg,
+                  profile.machineWeightsKg,
+                ].filter((list) => list.length > 0).length
                 return (
                   <div
                     key={profile.id}
@@ -285,7 +318,7 @@ export default function PlanScreen() {
                           {profile.bodyweightOnly ? 'Bodyweight only' : equipment.length === 0 ? 'All equipment' : `${equipment.length} equipment`}
                           {' - '}
                           {profile.loadingIncrementKg} kg step
-                          {profile.availableWeightsKg.length > 0 ? ` - ${profile.availableWeightsKg.length} loads` : ''}
+                          {loadLists > 0 ? ` - ${loadLists} load lists` : ''}
                           {' - '}
                           {profile.barWeightKg} kg bar
                           {profile.availablePlatesKg.length > 0 ? ` - ${profile.availablePlatesKg.length} plates` : ''}
@@ -353,8 +386,8 @@ export default function PlanScreen() {
       </Field>
 
       <Field
-        label="Exact available loads"
-        hint={plan.availableWeightsKg.length === 0 ? 'Optional; comma-separated kg values.' : `${plan.availableWeightsKg.length} loads`}
+        label="Fallback exact loads"
+        hint={plan.availableWeightsKg.length === 0 ? 'Optional loads for fixed bars or other equipment.' : `${plan.availableWeightsKg.length} loads`}
       >
         <input
           key={plan.availableWeightsKg.join(',')}
@@ -364,6 +397,37 @@ export default function PlanScreen() {
           className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
         />
       </Field>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <WeightListField
+          label="Dumbbell loads"
+          value={plan.dumbbellWeightsKg}
+          hint={plan.dumbbellWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.dumbbellWeightsKg.length} loads`}
+          placeholder="10, 12.5, 15, 17.5"
+          onSave={(weights) => save({ activeGymProfileId: null, dumbbellWeightsKg: weights })}
+        />
+        <WeightListField
+          label="Kettlebell loads"
+          value={plan.kettlebellWeightsKg}
+          hint={plan.kettlebellWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.kettlebellWeightsKg.length} loads`}
+          placeholder="8, 12, 16, 20, 24"
+          onSave={(weights) => save({ activeGymProfileId: null, kettlebellWeightsKg: weights })}
+        />
+        <WeightListField
+          label="Cable loads"
+          value={plan.cableWeightsKg}
+          hint={plan.cableWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.cableWeightsKg.length} loads`}
+          placeholder="5, 10, 15, 20"
+          onSave={(weights) => save({ activeGymProfileId: null, cableWeightsKg: weights })}
+        />
+        <WeightListField
+          label="Machine loads"
+          value={plan.machineWeightsKg}
+          hint={plan.machineWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.machineWeightsKg.length} loads`}
+          placeholder="10, 20, 30, 40"
+          onSave={(weights) => save({ activeGymProfileId: null, machineWeightsKg: weights })}
+        />
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bar weight" hint="Used by the plate calculator.">

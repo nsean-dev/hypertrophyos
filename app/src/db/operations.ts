@@ -825,6 +825,10 @@ export interface GymProfileInput {
   equipment: string[]
   loadingIncrementKg: number
   availableWeightsKg: number[]
+  dumbbellWeightsKg: number[]
+  kettlebellWeightsKg: number[]
+  cableWeightsKg: number[]
+  machineWeightsKg: number[]
   barWeightKg: number
   availablePlatesKg: number[]
 }
@@ -888,6 +892,10 @@ export function buildGymProfileRecords(
     bodyweightOnly,
     loadingIncrementKg: sanitizeLoadingIncrement(input.loadingIncrementKg),
     availableWeightsKg: sanitizeWeightList(input.availableWeightsKg),
+    dumbbellWeightsKg: sanitizeWeightList(input.dumbbellWeightsKg),
+    kettlebellWeightsKg: sanitizeWeightList(input.kettlebellWeightsKg),
+    cableWeightsKg: sanitizeWeightList(input.cableWeightsKg),
+    machineWeightsKg: sanitizeWeightList(input.machineWeightsKg),
     barWeightKg: sanitizeBarWeight(input.barWeightKg),
     availablePlatesKg: sanitizePlateList(input.availablePlatesKg),
     createdAt: now,
@@ -925,6 +933,10 @@ export async function savePlanAsGymProfile(name: string): Promise<string> {
     equipment: plan.equipment,
     loadingIncrementKg: plan.loadingIncrementKg,
     availableWeightsKg: plan.availableWeightsKg,
+    dumbbellWeightsKg: plan.dumbbellWeightsKg,
+    kettlebellWeightsKg: plan.kettlebellWeightsKg,
+    cableWeightsKg: plan.cableWeightsKg,
+    machineWeightsKg: plan.machineWeightsKg,
     barWeightKg: plan.barWeightKg,
     availablePlatesKg: plan.availablePlatesKg,
   })
@@ -947,6 +959,10 @@ export async function applyGymProfile(profileId: string): Promise<void> {
     equipment: profile.bodyweightOnly ? [] : equipment.map((row) => row.equipment),
     loadingIncrementKg: profile.loadingIncrementKg,
     availableWeightsKg: profile.availableWeightsKg,
+    dumbbellWeightsKg: profile.dumbbellWeightsKg,
+    kettlebellWeightsKg: profile.kettlebellWeightsKg,
+    cableWeightsKg: profile.cableWeightsKg,
+    machineWeightsKg: profile.machineWeightsKg,
     barWeightKg: profile.barWeightKg,
     availablePlatesKg: profile.availablePlatesKg,
   })
@@ -1302,6 +1318,18 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
     availableWeightsKg: normalizeAvailableWeights(
       optionalArrayField(obj, 'availableWeightsKg', 'backup.data.planConfig'),
     ),
+    dumbbellWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'dumbbellWeightsKg', 'backup.data.planConfig'),
+    ),
+    kettlebellWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'kettlebellWeightsKg', 'backup.data.planConfig'),
+    ),
+    cableWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'cableWeightsKg', 'backup.data.planConfig'),
+    ),
+    machineWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'machineWeightsKg', 'backup.data.planConfig'),
+    ),
     barWeightKg: clamp(
       roundKg(
         optionalFiniteNumberField(
@@ -1447,6 +1475,18 @@ function normalizeBackupGymProfile(value: unknown, label: string): GymProfile {
     ),
     availableWeightsKg: normalizeAvailableWeights(
       optionalArrayField(obj, 'availableWeightsKg', label),
+    ),
+    dumbbellWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'dumbbellWeightsKg', label),
+    ),
+    kettlebellWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'kettlebellWeightsKg', label),
+    ),
+    cableWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'cableWeightsKg', label),
+    ),
+    machineWeightsKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'machineWeightsKg', label),
     ),
     barWeightKg: clamp(
       roundKg(optionalFiniteNumberField(obj, 'barWeightKg', label, DEFAULT_PLAN.barWeightKg)),

@@ -164,12 +164,21 @@ function recoveredPctOf(recovery: MuscleRecoveryState[], muscleId: number): numb
   return recovery.find((s) => s.muscleGroupId === muscleId)?.recoveredPct ?? 100
 }
 
-function loadingForExercise(plan: PlanConfig, ex: Exercise): LoadingConstraints {
+function exactLoadsForExercise(plan: PlanConfig, ex: Exercise): number[] {
+  if (ex.equipment === 'dumbbell' && plan.dumbbellWeightsKg.length > 0) return plan.dumbbellWeightsKg
+  if (ex.equipment === 'kettlebells' && plan.kettlebellWeightsKg.length > 0) return plan.kettlebellWeightsKg
+  if (ex.equipment === 'cable' && plan.cableWeightsKg.length > 0) return plan.cableWeightsKg
+  if (ex.equipment === 'machine' && plan.machineWeightsKg.length > 0) return plan.machineWeightsKg
+  return plan.availableWeightsKg
+}
+
+export function loadingConstraintsForExercise(plan: PlanConfig, ex: Exercise): LoadingConstraints {
+  const availableWeightsKg = exactLoadsForExercise(plan, ex)
   return {
     incrementKg: ex.equipment === 'barbell'
       ? barbellLoadingIncrementKg(plan.availablePlatesKg)
       : plan.loadingIncrementKg,
-    ...(plan.availableWeightsKg.length > 0 ? { availableWeightsKg: plan.availableWeightsKg } : {}),
+    ...(availableWeightsKg.length > 0 ? { availableWeightsKg } : {}),
   }
 }
 
@@ -351,7 +360,7 @@ function prescribe(
   const [lo, hi] = cfg.repRanges[input.plan.goal]
   const reps = ex.mechanic === 'compound' ? lo : hi
   const progression = input.progressionByExercise?.get(ex.id)
-  const loading = loadingForExercise(input.plan, ex)
+  const loading = loadingConstraintsForExercise(input.plan, ex)
   if (progression) {
     const recommended = recommendProgression({
       prescription: progression.prescription,

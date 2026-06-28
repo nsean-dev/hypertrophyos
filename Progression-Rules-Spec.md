@@ -26,8 +26,9 @@ The engine must stay pure and rebuildable from the logged set history.
   - `weight_first`: increase load once the lower bound is solid
 - Loading constraints:
   - default kg increment
-  - optional explicit available weights, for dumbbells, kettlebells, machines,
-    or a constrained home gym
+  - optional explicit available weights, selected by the caller from the active
+    equipment-specific inventory for dumbbells, kettlebells, cables, machines,
+    or the fallback exact load list
   - barbell calls may pass an increment derived from the configured plate
     denominations when no explicit exact load list is supplied
 
