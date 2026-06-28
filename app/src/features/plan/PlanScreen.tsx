@@ -6,6 +6,7 @@ import {
   applyGymProfile,
   deleteProgram,
   deleteGymProfile,
+  duplicateProgram,
   exportProgramJson,
   importProgramJson,
   listGymProfileSummaries,
@@ -227,6 +228,20 @@ export default function PlanScreen() {
     }
   }
 
+  async function copyProgram(id: string) {
+    if (busyProgram) return
+    setBusyProgram(`copy:${id}`)
+    setProgramMessage(null)
+    try {
+      await duplicateProgram(id)
+      setProgramMessage('Program duplicated.')
+    } catch (err) {
+      reportError(err, 'Could not duplicate program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   async function removeProgram(id: string, name: string) {
     if (busyProgram || !confirm(`Delete program "${name}"? Historical workouts stay in your log.`)) return
     setBusyProgram(`delete:${id}`)
@@ -312,6 +327,15 @@ export default function PlanScreen() {
                           className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
                           {busyProgram === `export:${program.id}` ? 'Exporting...' : 'Export'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            void copyProgram(program.id)
+                          }}
+                          disabled={busyProgram != null}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                        >
+                          {busyProgram === `copy:${program.id}` ? 'Copying...' : 'Duplicate'}
                         </button>
                         <button
                           onClick={() => {

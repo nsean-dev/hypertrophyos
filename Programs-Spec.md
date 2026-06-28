@@ -102,7 +102,8 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `createWorkoutFromProgramNextDay(programId)` requires an active program, instantiates the current
   template, stamps workout program provenance, then advances the program pointer only after creation
   succeeds.
-- `duplicateProgram(programId)` creates an independent library copy with fresh program/template/slot ids.
+- `duplicateProgram(programId)` creates an independent manual library copy with fresh
+  program/template/slot ids and resets its cycle/template pointer to the first day.
 - `deleteProgram(programId)` deletes only program-owned templates/slots and the program source row;
   historical workouts remain.
 

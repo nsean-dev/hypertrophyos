@@ -531,6 +531,69 @@ export function buildImportedProgramRecords(
   return { program, workoutTemplates, templateExercises }
 }
 
+export function buildDuplicatedProgramRecords(
+  source: Program,
+  sourceTemplates: WorkoutTemplate[],
+  sourceExercises: TemplateExercise[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  const programId = makeId('prog')
+  const program: Program = {
+    ...source,
+    id: programId,
+    name: `${source.name.trim() || 'Program'} Copy`,
+    notes: sanitizeNote(source.notes),
+    status: 'library',
+    source: 'manual',
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const orderedTemplates = [...sourceTemplates].sort(
+    (a, b) =>
+      (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
+      a.id.localeCompare(b.id),
+  )
+  const templateIdBySource = new Map<string, string>()
+  const templateOrderBySource = new Map<string, number>()
+  const workoutTemplates = orderedTemplates.map((template, index) => {
+    const templateId = makeId('wt')
+    templateIdBySource.set(template.id, templateId)
+    templateOrderBySource.set(template.id, index)
+    return {
+      ...template,
+      id: templateId,
+      source: 'manual' as TemplateSource,
+      sourceWorkoutId: null,
+      programId,
+      programOrderIndex: index,
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+  const orderByTemplate = new Map<string, number>()
+  const orderedExercises = [...sourceExercises].sort(
+    (a, b) =>
+      (templateOrderBySource.get(a.templateId) ?? 0) - (templateOrderBySource.get(b.templateId) ?? 0) ||
+      a.orderIndex - b.orderIndex ||
+      a.id.localeCompare(b.id),
+  )
+  const templateExercises = orderedExercises.map((exercise) => {
+    const templateId = templateIdBySource.get(exercise.templateId)
+    if (!templateId) throw new Error(`Program exercise ${exercise.id} points to a missing template.`)
+    const orderIndex = orderByTemplate.get(templateId) ?? 0
+    orderByTemplate.set(templateId, orderIndex + 1)
+    return {
+      ...exercise,
+      id: makeId('te'),
+      templateId,
+      orderIndex,
+    }
+  })
+  return { program, workoutTemplates, templateExercises }
+}
+
 export function buildDuplicatedTemplateRecords(
   source: WorkoutTemplate,
   sourceExercises: TemplateExercise[],
@@ -745,6 +808,27 @@ export async function exportProgramJson(programId: string): Promise<string> {
 export async function importProgramJson(text: string): Promise<string> {
   const exported = parseProgramExportJson(text)
   const { program, workoutTemplates, templateExercises } = buildImportedProgramRecords(exported)
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    await db.programs.put(program)
+    if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
+    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+  })
+  return program.id
+}
+
+export async function duplicateProgram(programId: string): Promise<string> {
+  const source = await db.programs.get(programId)
+  if (!source) throw new Error('Program not found.')
+  const sourceTemplates = await db.workoutTemplates.where('programId').equals(programId).toArray()
+  const templateIds = new Set(sourceTemplates.map((template) => template.id))
+  const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
+    templateIds.has(exercise.templateId),
+  )
+  const { program, workoutTemplates, templateExercises } = buildDuplicatedProgramRecords(
+    source,
+    sourceTemplates,
+    sourceExercises,
+  )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
     await db.programs.put(program)
     if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)

@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   advanceProgramPointer,
   buildBodyMetricRecord,
+  buildDuplicatedProgramRecords,
   buildDuplicatedTemplateRecords,
   buildGymProfileRecords,
   buildImportRecords,
@@ -543,6 +544,78 @@ describe('buildDuplicatedTemplateRecords', () => {
       EXERCISES[1].id,
     ])
     expect(templateExercises[0].targetWeightKg).toBe(70)
+  })
+})
+
+describe('buildDuplicatedProgramRecords', () => {
+  function sourceProgram() {
+    return buildProgramRecord(
+      {
+        name: '  Hypertrophy Block  ',
+        notes: '  copy me  ',
+        status: 'active',
+        source: 'generated',
+        cycleCount: 3,
+        currentCycleIndex: 2,
+        currentTemplateIndex: 1,
+        workoutsPerWeek: 2,
+        scheduleDays: [1, 4],
+        sessionDurationMin: 50,
+        trainingSplit: 'upper_lower',
+        goal: 'build_muscle',
+      },
+      { now: 1000, makeId: idGen() },
+    )
+  }
+
+  it('mints an independent library copy with fresh program, template, and slot ids', () => {
+    const source = sourceProgram()
+    source.id = 'prog_source'
+    const sourceTemplates = [
+      tpl({ id: 'wt_lower', name: 'Lower', programId: 'prog_source', programOrderIndex: 1 }),
+      tpl({ id: 'wt_upper', name: 'Upper', programId: 'prog_source', programOrderIndex: 0 }),
+    ]
+    const sourceExercises = [
+      te({ id: 'te_lower', templateId: 'wt_lower', orderIndex: 0, exerciseId: EXERCISES[1].id }),
+      te({ id: 'te_upper', templateId: 'wt_upper', orderIndex: 0, exerciseId: EXERCISES[0].id }),
+    ]
+
+    const result = buildDuplicatedProgramRecords(source, sourceTemplates, sourceExercises, {
+      now: 9000,
+      makeId: idGen(),
+    })
+
+    expect(result.program).toMatchObject({
+      id: 'prog_1',
+      name: 'Hypertrophy Block Copy',
+      notes: 'copy me',
+      status: 'library',
+      source: 'manual',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      createdAt: 9000,
+      updatedAt: 9000,
+    })
+    expect(result.workoutTemplates.map((template) => template.id)).toEqual(['wt_2', 'wt_3'])
+    expect(result.workoutTemplates.map((template) => template.name)).toEqual(['Upper', 'Lower'])
+    expect(result.workoutTemplates.map((template) => template.programId)).toEqual(['prog_1', 'prog_1'])
+    expect(result.workoutTemplates.map((template) => template.programOrderIndex)).toEqual([0, 1])
+    expect(result.workoutTemplates.every((template) => template.source === 'manual')).toBe(true)
+    expect(result.workoutTemplates.every((template) => template.sourceWorkoutId == null)).toBe(true)
+    expect(result.templateExercises.map((exercise) => exercise.id)).toEqual(['te_4', 'te_5'])
+    expect(result.templateExercises.map((exercise) => exercise.templateId)).toEqual(['wt_2', 'wt_3'])
+  })
+
+  it('rejects a source slot that is not attached to a copied program day', () => {
+    const source = sourceProgram()
+    source.id = 'prog_source'
+    expect(() =>
+      buildDuplicatedProgramRecords(
+        source,
+        [tpl({ id: 'wt_day', programId: 'prog_source', programOrderIndex: 0 })],
+        [te({ id: 'te_orphan', templateId: 'wt_missing' })],
+      ),
+    ).toThrow(/missing template/i)
   })
 })
 
