@@ -10,7 +10,9 @@ import {
   exportProgramJson,
   importProgramJson,
   listGymProfileSummaries,
+  listProgramDaySummaries,
   listProgramSummaries,
+  moveProgramDay,
   savePlanAsGymProfile,
   setActiveProgram,
 } from '../../db/operations'
@@ -18,6 +20,7 @@ import { EQUIPMENT } from '../../db/content'
 import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
+import { ChevronDownIcon, ChevronUpIcon } from '../../ui/icons'
 import type { Experience, Goal, PlanConfig, ProgramStatus, TrainingSplit, Variability } from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
@@ -127,6 +130,7 @@ export default function PlanScreen() {
   const programs = useLiveQuery(() => listProgramSummaries(), [])
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
   const [busyProgram, setBusyProgram] = useState<string | null>(null)
+  const [expandedProgram, setExpandedProgram] = useState<string | null>(null)
   const [importingProgram, setImportingProgram] = useState(false)
   const [programMessage, setProgramMessage] = useState<string | null>(null)
   const focusPointsUsed = plan.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
@@ -311,6 +315,14 @@ export default function PlanScreen() {
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1.5">
                         <button
+                          onClick={() =>
+                            setExpandedProgram(expandedProgram === program.id ? null : program.id)
+                          }
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted"
+                        >
+                          {expandedProgram === program.id ? 'Done' : 'Days'}
+                        </button>
+                        <button
                           onClick={() => {
                             void activateProgram(program.id)
                           }}
@@ -348,6 +360,7 @@ export default function PlanScreen() {
                         </button>
                       </div>
                     </div>
+                    {expandedProgram === program.id && <ProgramDayList programId={program.id} />}
                   </div>
                 )
               })}
@@ -707,6 +720,75 @@ export default function PlanScreen() {
         />
       </Field>
     </div>
+  )
+}
+
+function ProgramDayList({ programId }: { programId: string }) {
+  const [movingDay, setMovingDay] = useState<string | null>(null)
+  const days = useLiveQuery(() => listProgramDaySummaries(programId), [programId])
+
+  async function moveDay(templateId: string, direction: -1 | 1) {
+    if (movingDay) return
+    setMovingDay(templateId)
+    try {
+      await surface(moveProgramDay(programId, templateId, direction), 'Could not move program day')
+    } finally {
+      setMovingDay(null)
+    }
+  }
+
+  if (days === undefined) {
+    return <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">Loading days...</p>
+  }
+  if (days.length === 0) {
+    return <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">No days in this program.</p>
+  }
+
+  return (
+    <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
+      {days.map(({ template, exerciseCount }, index) => {
+        const disabled = movingDay != null
+        return (
+          <li
+            key={template.id}
+            className="flex flex-col gap-2 rounded-lg bg-base-deep px-3 py-2 sm:flex-row sm:items-center"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-ink">
+                Day {index + 1}: {template.name}
+              </p>
+              <p className="text-xs text-muted-deep">
+                {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                onClick={() => {
+                  void moveDay(template.id, -1)
+                }}
+                disabled={disabled || index === 0}
+                aria-label="Move day up"
+                title="Move day up"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+              >
+                <ChevronUpIcon className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => {
+                  void moveDay(template.id, 1)
+                }}
+                disabled={disabled || index === days.length - 1}
+                aria-label="Move day down"
+                title="Move day down"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+              >
+                <ChevronDownIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

@@ -97,6 +97,8 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `buildProgramRecords(input, { now?, makeId? })` creates a `Program`, ordered program templates,
   and template exercises with fresh ids and contiguous order.
 - `listProgramSummaries()` returns programs with day count and active marker.
+- `listProgramDaySummaries(programId)` returns ordered template days with exercise counts for a
+  compact detail view.
 - `setActiveProgram(programId)` makes one program active and demotes the previous active program to
   library status without deleting logs.
 - `createWorkoutFromProgramNextDay(programId)` requires an active program, instantiates the current
@@ -104,6 +106,9 @@ First code slice should provide pure builders plus thin Dexie operations:
   succeeds.
 - `duplicateProgram(programId)` creates an independent manual library copy with fresh
   program/template/slot ids and resets its cycle/template pointer to the first day.
+- `moveProgramDay(programId, templateId, direction)` reorders the existing program-owned
+  `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
+  by identity when possible.
 - `deleteProgram(programId)` deletes only program-owned templates/slots and the program source row;
   historical workouts remain.
 

@@ -861,6 +861,40 @@ export interface ProgramSummary {
   dayCount: number
 }
 
+export interface ProgramDaySummary {
+  template: WorkoutTemplate
+  exerciseCount: number
+}
+
+function orderedProgramTemplates(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
+  return [...sourceTemplates].sort(
+    (a, b) =>
+      (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
+      a.id.localeCompare(b.id),
+  )
+}
+
+function compactProgramTemplateOrder(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
+  return sourceTemplates.map((template, index) => ({ ...template, programOrderIndex: index }))
+}
+
+export function moveProgramDayInList(
+  sourceTemplates: WorkoutTemplate[],
+  templateId: string,
+  direction: -1 | 1,
+): WorkoutTemplate[] {
+  const ordered = orderedProgramTemplates(sourceTemplates)
+  const index = ordered.findIndex((template) => template.id === templateId)
+  if (index < 0) throw new Error('Program day not found.')
+  const nextIndex = index + direction
+  if (nextIndex < 0 || nextIndex >= ordered.length) return compactProgramTemplateOrder(ordered)
+  const next = [...ordered]
+  const moving = next[index]
+  next[index] = next[nextIndex]
+  next[nextIndex] = moving
+  return compactProgramTemplateOrder(next)
+}
+
 export function advanceProgramPointer(
   program: Program,
   dayCount: number,
@@ -938,6 +972,21 @@ export async function listProgramSummaries(): Promise<ProgramSummary[]> {
   return programs.map((program) => ({ program, dayCount: counts.get(program.id) ?? 0 }))
 }
 
+export async function listProgramDaySummaries(programId: string): Promise<ProgramDaySummary[]> {
+  const templates = orderedProgramTemplates(
+    await db.workoutTemplates.where('programId').equals(programId).toArray(),
+  )
+  if (templates.length === 0) return []
+  const templateIds = new Set(templates.map((template) => template.id))
+  const counts = new Map<string, number>()
+  for (const exercise of await db.templateExercises.toArray()) {
+    if (templateIds.has(exercise.templateId)) {
+      counts.set(exercise.templateId, (counts.get(exercise.templateId) ?? 0) + 1)
+    }
+  }
+  return templates.map((template) => ({ template, exerciseCount: counts.get(template.id) ?? 0 }))
+}
+
 export async function setActiveProgram(programId: string): Promise<void> {
   await db.transaction('rw', db.programs, async () => {
     const target = await db.programs.get(programId)
@@ -949,6 +998,33 @@ export async function setActiveProgram(programId: string): Promise<void> {
       .map((program) => ({ ...program, status: 'library' as ProgramStatus, updatedAt: now }))
     if (demoted.length > 0) await db.programs.bulkPut(demoted)
     await db.programs.put({ ...target, status: 'active', updatedAt: now })
+  })
+}
+
+export async function moveProgramDay(
+  programId: string,
+  templateId: string,
+  direction: -1 | 1,
+): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const sourceTemplates = orderedProgramTemplates(
+      await db.workoutTemplates.where('programId').equals(programId).toArray(),
+    )
+    const currentTemplateId =
+      sourceTemplates[clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)]
+        ?.id ?? null
+    const next = moveProgramDayInList(sourceTemplates, templateId, direction)
+    const now = Date.now()
+    const currentTemplateIndex =
+      currentTemplateId == null
+        ? program.currentTemplateIndex
+        : Math.max(0, next.findIndex((template) => template.id === currentTemplateId))
+    if (next.length > 0) {
+      await db.workoutTemplates.bulkPut(next.map((template) => ({ ...template, updatedAt: now })))
+    }
+    await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
   })
 }
 

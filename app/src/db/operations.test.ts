@@ -12,6 +12,7 @@ import {
   buildProgressPhotoRecord,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
+  moveProgramDayInList,
   moveTemplateExerciseInList,
   normalizeBodyMetricPatch,
   normalizeHypertrophyOSBackup,
@@ -616,6 +617,30 @@ describe('buildDuplicatedProgramRecords', () => {
         [te({ id: 'te_orphan', templateId: 'wt_missing' })],
       ),
     ).toThrow(/missing template/i)
+  })
+})
+
+describe('program day editing helpers', () => {
+  const days = () => [
+    tpl({ id: 'wt_b', programId: 'prog_x', programOrderIndex: 1 }),
+    tpl({ id: 'wt_a', programId: 'prog_x', programOrderIndex: 0 }),
+    tpl({ id: 'wt_c', programId: 'prog_x', programOrderIndex: 2 }),
+  ]
+
+  it('moves a program day and compacts order indexes', () => {
+    const moved = moveProgramDayInList(days(), 'wt_c', -1)
+    expect(moved.map((item) => item.id)).toEqual(['wt_a', 'wt_c', 'wt_b'])
+    expect(moved.map((item) => item.programOrderIndex)).toEqual([0, 1, 2])
+  })
+
+  it('keeps boundary moves valid and compact', () => {
+    const moved = moveProgramDayInList(days(), 'wt_a', -1)
+    expect(moved.map((item) => item.id)).toEqual(['wt_a', 'wt_b', 'wt_c'])
+    expect(moved.map((item) => item.programOrderIndex)).toEqual([0, 1, 2])
+  })
+
+  it('rejects a missing program day', () => {
+    expect(() => moveProgramDayInList(days(), 'wt_missing', 1)).toThrow(/program day/i)
   })
 })
 
