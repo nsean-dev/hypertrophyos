@@ -62,6 +62,8 @@ const BACKUP_VERSION = 4
 const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
+const PROGRAM_EXPORT_KIND = 'program'
+const PROGRAM_EXPORT_VERSION = 1
 
 export interface HypertrophyOSBackup {
   app: typeof BACKUP_APP
@@ -103,6 +105,18 @@ export interface HypertrophyOSWorkoutTemplateExport {
   exportedAt: number
   data: {
     template: WorkoutTemplate
+    templateExercises: TemplateExercise[]
+  }
+}
+
+export interface HypertrophyOSProgramExport {
+  app: typeof BACKUP_APP
+  kind: typeof PROGRAM_EXPORT_KIND
+  version: typeof PROGRAM_EXPORT_VERSION
+  exportedAt: number
+  data: {
+    program: Program
+    workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
   }
 }
@@ -444,6 +458,67 @@ export function buildImportedTemplateRecords(
   return { template, templateExercises }
 }
 
+export function buildImportedProgramRecords(
+  exported: HypertrophyOSProgramExport,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  const programId = makeId('prog')
+  const program: Program = {
+    ...exported.data.program,
+    id: programId,
+    name: exported.data.program.name.trim() || 'Program',
+    notes: sanitizeNote(exported.data.program.notes),
+    status: 'library',
+    source: 'imported',
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const orderedTemplates = [...exported.data.workoutTemplates].sort(
+    (a, b) =>
+      (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
+      a.id.localeCompare(b.id),
+  )
+  const templateIdBySource = new Map<string, string>()
+  const templateOrderBySource = new Map<string, number>()
+  const workoutTemplates = orderedTemplates.map((template, index) => {
+    const templateId = makeId('wt')
+    templateIdBySource.set(template.id, templateId)
+    templateOrderBySource.set(template.id, index)
+    return {
+      ...template,
+      id: templateId,
+      source: 'manual' as TemplateSource,
+      sourceWorkoutId: null,
+      programId,
+      programOrderIndex: index,
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+  const orderByTemplate = new Map<string, number>()
+  const orderedExercises = [...exported.data.templateExercises].sort(
+    (a, b) =>
+      (templateOrderBySource.get(a.templateId) ?? 0) - (templateOrderBySource.get(b.templateId) ?? 0) ||
+      a.orderIndex - b.orderIndex ||
+      a.id.localeCompare(b.id),
+  )
+  const templateExercises = orderedExercises.map((exercise) => {
+    const templateId = templateIdBySource.get(exercise.templateId)
+    if (!templateId) throw new Error(`Program exercise ${exercise.id} points to a missing template.`)
+    const orderIndex = orderByTemplate.get(templateId) ?? 0
+    orderByTemplate.set(templateId, orderIndex + 1)
+    return {
+      ...exercise,
+      id: makeId('te'),
+      templateId,
+      orderIndex,
+    }
+  })
+  return { program, workoutTemplates, templateExercises }
+}
+
 export function buildDuplicatedTemplateRecords(
   source: WorkoutTemplate,
   sourceExercises: TemplateExercise[],
@@ -630,6 +705,40 @@ export async function importWorkoutTemplateJson(text: string): Promise<string> {
     if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
   })
   return template.id
+}
+
+export async function exportProgramJson(programId: string): Promise<string> {
+  const program = await db.programs.get(programId)
+  if (!program) throw new Error('Program not found.')
+  const workoutTemplates = await db.workoutTemplates.where('programId').equals(programId).sortBy('programOrderIndex')
+  const templateIds = new Set(workoutTemplates.map((template) => template.id))
+  const templateExercises = (await db.templateExercises.toArray())
+    .filter((exercise) => templateIds.has(exercise.templateId))
+    .sort(
+      (a, b) =>
+        a.templateId.localeCompare(b.templateId) ||
+        a.orderIndex - b.orderIndex ||
+        a.id.localeCompare(b.id),
+    )
+  const exported: HypertrophyOSProgramExport = {
+    app: BACKUP_APP,
+    kind: PROGRAM_EXPORT_KIND,
+    version: PROGRAM_EXPORT_VERSION,
+    exportedAt: Date.now(),
+    data: { program, workoutTemplates, templateExercises },
+  }
+  return `${JSON.stringify(exported, null, 2)}\n`
+}
+
+export async function importProgramJson(text: string): Promise<string> {
+  const exported = parseProgramExportJson(text)
+  const { program, workoutTemplates, templateExercises } = buildImportedProgramRecords(exported)
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    await db.programs.put(program)
+    if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
+    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+  })
+  return program.id
 }
 
 // ---- Structured programs ---------------------------------------------------
@@ -1729,6 +1838,61 @@ export function parseWorkoutTemplateExportJson(text: string): HypertrophyOSWorko
     return normalizeWorkoutTemplateExport(JSON.parse(text) as unknown)
   } catch (err) {
     if (err instanceof SyntaxError) throw new Error('Template file is not valid JSON.')
+    throw err
+  }
+}
+
+export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExport {
+  const file = asRecord(value, 'program export')
+  if (file.app !== BACKUP_APP) throw new Error('Program file is not a HypertrophyOS file.')
+  if (file.kind !== PROGRAM_EXPORT_KIND) throw new Error('Program file has the wrong kind.')
+  if (file.version !== PROGRAM_EXPORT_VERSION) {
+    throw new Error(`Unsupported HypertrophyOS program version: ${String(file.version)}.`)
+  }
+  const data = asRecord(file.data, 'program export.data')
+  const program = normalizeBackupProgram(data.program, 'program export.data.program')
+  const rawTemplates = data.workoutTemplates
+  if (!Array.isArray(rawTemplates)) {
+    throw new Error('program export.data.workoutTemplates must be an array.')
+  }
+  const workoutTemplates = rawTemplates.map((item, index) =>
+    normalizeBackupTemplate(item, `program export.data.workoutTemplates[${index}]`),
+  )
+  const templateIds = new Set(workoutTemplates.map((template) => template.id))
+  for (const template of workoutTemplates) {
+    if (template.programId !== program.id) {
+      throw new Error(`Program template ${template.id} points to a different program.`)
+    }
+    if (template.programOrderIndex == null) {
+      throw new Error(`Program template ${template.id} is missing an order index.`)
+    }
+  }
+  const rawExercises = data.templateExercises
+  if (!Array.isArray(rawExercises)) {
+    throw new Error('program export.data.templateExercises must be an array.')
+  }
+  const templateExercises = rawExercises.map((item, index) =>
+    normalizeBackupTemplateExercise(item, `program export.data.templateExercises[${index}]`),
+  )
+  for (const te of templateExercises) {
+    if (!templateIds.has(te.templateId)) {
+      throw new Error(`Program exercise ${te.id} points to a missing template.`)
+    }
+  }
+  return {
+    app: BACKUP_APP,
+    kind: PROGRAM_EXPORT_KIND,
+    version: PROGRAM_EXPORT_VERSION,
+    exportedAt: validLoggedAt(finiteNumberField(file, 'exportedAt', 'program export')),
+    data: { program, workoutTemplates, templateExercises },
+  }
+}
+
+export function parseProgramExportJson(text: string): HypertrophyOSProgramExport {
+  try {
+    return normalizeProgramExport(JSON.parse(text) as unknown)
+  } catch (err) {
+    if (err instanceof SyntaxError) throw new Error('Program file is not valid JSON.')
     throw err
   }
 }

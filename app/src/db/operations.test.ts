@@ -4,6 +4,7 @@ import {
   buildDuplicatedTemplateRecords,
   buildGymProfileRecords,
   buildImportRecords,
+  buildImportedProgramRecords,
   buildImportedTemplateRecords,
   buildProgramRecord,
   buildProgressPhotoRecord,
@@ -12,8 +13,10 @@ import {
   moveTemplateExerciseInList,
   normalizeBodyMetricPatch,
   normalizeHypertrophyOSBackup,
+  normalizeProgramExport,
   normalizeWorkoutTemplateExport,
   parseHypertrophyOSBackupJson,
+  parseProgramExportJson,
   parseWorkoutTemplateExportJson,
   removeTemplateExerciseFromList,
 } from './operations'
@@ -578,6 +581,94 @@ describe('Workout template JSON export/import', () => {
     expect(() => normalizeWorkoutTemplateExport(wrongVersion)).toThrow(/unsupported.*template version/i)
 
     expect(() => parseWorkoutTemplateExportJson('{nope')).toThrow(/not valid JSON/i)
+  })
+})
+
+describe('Program JSON export/import', () => {
+  function programExportFixture() {
+    return {
+      app: 'HypertrophyOS',
+      kind: 'program',
+      version: 1,
+      exportedAt: 7000,
+      data: {
+        program: {
+          id: 'prog_old',
+          name: '  Program  ',
+          notes: null,
+          status: 'active',
+          source: 'manual',
+          cycleCount: 4,
+          currentCycleIndex: 2,
+          currentTemplateIndex: 1,
+          workoutsPerWeek: 3,
+          scheduleDays: [1, 3, 5],
+          sessionDurationMin: 45,
+          trainingSplit: 'upper_lower',
+          goal: 'build_muscle',
+          gymProfileId: null,
+          deloadMode: 'none',
+          createdAt: 1000,
+          updatedAt: 2000,
+        },
+        workoutTemplates: [
+          tpl({ id: 'wt_second', name: 'Lower', programId: 'prog_old', programOrderIndex: 1 }),
+          tpl({ id: 'wt_first', name: 'Upper', programId: 'prog_old', programOrderIndex: 0 }),
+        ],
+        templateExercises: [
+          te({ id: 'te_second', templateId: 'wt_second', orderIndex: 0, exerciseId: EXERCISES[1].id }),
+          te({ id: 'te_first', templateId: 'wt_first', orderIndex: 0, exerciseId: EXERCISES[0].id }),
+        ],
+      },
+    }
+  }
+
+  it('normalizes a portable program export', () => {
+    const exported = normalizeProgramExport(programExportFixture())
+    expect(exported.kind).toBe('program')
+    expect(exported.data.program.name).toBe('Program')
+    expect(exported.data.workoutTemplates).toHaveLength(2)
+    expect(exported.data.templateExercises).toHaveLength(2)
+  })
+
+  it('imports a portable program with fresh local ids and library status', () => {
+    const exported = normalizeProgramExport(programExportFixture())
+    const result = buildImportedProgramRecords(exported, { now: 9000, makeId: idGen() })
+
+    expect(result.program).toMatchObject({
+      id: 'prog_1',
+      name: 'Program',
+      status: 'library',
+      source: 'imported',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      createdAt: 9000,
+      updatedAt: 9000,
+    })
+    expect(result.workoutTemplates.map((template) => template.id)).toEqual(['wt_2', 'wt_3'])
+    expect(result.workoutTemplates.map((template) => template.name)).toEqual(['Upper', 'Lower'])
+    expect(result.workoutTemplates.map((template) => template.programId)).toEqual(['prog_1', 'prog_1'])
+    expect(result.workoutTemplates.map((template) => template.programOrderIndex)).toEqual([0, 1])
+    expect(result.templateExercises.map((exercise) => exercise.id)).toEqual(['te_4', 'te_5'])
+    expect(result.templateExercises.map((exercise) => exercise.templateId)).toEqual(['wt_2', 'wt_3'])
+  })
+
+  it('rejects malformed portable program exports', () => {
+    const wrongProgram = programExportFixture()
+    wrongProgram.data.workoutTemplates[0].programId = 'other'
+    expect(() => normalizeProgramExport(wrongProgram)).toThrow(/different program/i)
+
+    const missingTemplate = programExportFixture()
+    missingTemplate.data.templateExercises[0].templateId = 'missing'
+    expect(() => normalizeProgramExport(missingTemplate)).toThrow(/missing template/i)
+
+    const wrongKind = { ...programExportFixture(), kind: 'workout_template' }
+    expect(() => normalizeProgramExport(wrongKind)).toThrow(/wrong kind/i)
+
+    const wrongVersion = { ...programExportFixture(), version: 99 }
+    expect(() => normalizeProgramExport(wrongVersion)).toThrow(/unsupported.*program version/i)
+
+    expect(() => parseProgramExportJson('{nope')).toThrow(/not valid JSON/i)
   })
 })
 
