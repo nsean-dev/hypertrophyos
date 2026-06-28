@@ -4,6 +4,7 @@ import { usePlanConfig } from '../../ui/hooks'
 import { updatePlanConfig } from '../../db/db'
 import {
   applyGymProfile,
+  archiveProgram,
   createProgramFromTemplates,
   deleteProgramDay,
   deleteProgram,
@@ -17,6 +18,8 @@ import {
   listProgramSummaries,
   listTemplateSummaries,
   moveProgramDay,
+  renameProgram,
+  restoreProgram,
   savePlanAsGymProfile,
   setActiveProgram,
 } from '../../db/operations'
@@ -252,6 +255,50 @@ export default function PlanScreen() {
     }
   }
 
+  async function renameProgramUi(id: string, current: string) {
+    if (busyProgram) return
+    const next = prompt('Rename program', current)
+    if (next == null) return
+    setBusyProgram(`rename:${id}`)
+    setProgramMessage(null)
+    try {
+      await renameProgram(id, next)
+      setProgramMessage('Program renamed.')
+    } catch (err) {
+      reportError(err, 'Could not rename program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
+  async function archiveProgramUi(id: string, name: string) {
+    if (busyProgram || !confirm(`Archive program "${name}"?`)) return
+    setBusyProgram(`archive:${id}`)
+    setProgramMessage(null)
+    try {
+      await archiveProgram(id)
+      setProgramMessage('Program archived.')
+    } catch (err) {
+      reportError(err, 'Could not archive program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
+  async function restoreProgramUi(id: string) {
+    if (busyProgram) return
+    setBusyProgram(`restore:${id}`)
+    setProgramMessage(null)
+    try {
+      await restoreProgram(id)
+      setProgramMessage('Program restored.')
+    } catch (err) {
+      reportError(err, 'Could not restore program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   async function removeProgram(id: string, name: string) {
     if (busyProgram || !confirm(`Delete program "${name}"? Historical workouts stay in your log.`)) return
     setBusyProgram(`delete:${id}`)
@@ -353,6 +400,15 @@ export default function PlanScreen() {
                         </button>
                         <button
                           onClick={() => {
+                            void renameProgramUi(program.id, program.name)
+                          }}
+                          disabled={busyProgram != null}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                        >
+                          {busyProgram === `rename:${program.id}` ? 'Renaming...' : 'Rename'}
+                        </button>
+                        <button
+                          onClick={() => {
                             void copyProgram(program.id)
                           }}
                           disabled={busyProgram != null}
@@ -360,6 +416,27 @@ export default function PlanScreen() {
                         >
                           {busyProgram === `copy:${program.id}` ? 'Copying...' : 'Duplicate'}
                         </button>
+                        {program.status === 'archived' ? (
+                          <button
+                            onClick={() => {
+                              void restoreProgramUi(program.id)
+                            }}
+                            disabled={busyProgram != null}
+                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                          >
+                            {busyProgram === `restore:${program.id}` ? 'Restoring...' : 'Restore'}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              void archiveProgramUi(program.id, program.name)
+                            }}
+                            disabled={busyProgram != null}
+                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                          >
+                            {busyProgram === `archive:${program.id}` ? 'Archiving...' : 'Archive'}
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             void removeProgram(program.id, program.name)

@@ -1135,6 +1135,18 @@ export async function listProgramDaySummaries(programId: string): Promise<Progra
   return templates.map((template) => ({ template, exerciseCount: counts.get(template.id) ?? 0 }))
 }
 
+export async function renameProgram(programId: string, name: string): Promise<void> {
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    await db.programs.put({
+      ...program,
+      name: name.trim() || 'Program',
+      updatedAt: Date.now(),
+    })
+  })
+}
+
 export async function setActiveProgram(programId: string): Promise<void> {
   await db.transaction('rw', db.programs, async () => {
     const target = await db.programs.get(programId)
@@ -1146,6 +1158,23 @@ export async function setActiveProgram(programId: string): Promise<void> {
       .map((program) => ({ ...program, status: 'library' as ProgramStatus, updatedAt: now }))
     if (demoted.length > 0) await db.programs.bulkPut(demoted)
     await db.programs.put({ ...target, status: 'active', updatedAt: now })
+  })
+}
+
+export async function archiveProgram(programId: string): Promise<void> {
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    await db.programs.put({ ...program, status: 'archived', updatedAt: Date.now() })
+  })
+}
+
+export async function restoreProgram(programId: string): Promise<void> {
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    if (program.status !== 'archived') throw new Error('Only archived programs can be restored.')
+    await db.programs.put({ ...program, status: 'library', updatedAt: Date.now() })
   })
 }
 

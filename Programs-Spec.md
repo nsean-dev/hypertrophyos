@@ -104,8 +104,12 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `listProgramSummaries()` returns programs with day count and active marker.
 - `listProgramDaySummaries(programId)` returns ordered template days with exercise counts for a
   compact detail view.
+- `renameProgram(programId, name)` updates the local program name without touching its days or logs.
 - `setActiveProgram(programId)` makes one program active and demotes the previous active program to
   library status without deleting logs.
+- `archiveProgram(programId)` marks a program archived without deleting program days or historical
+  workouts.
+- `restoreProgram(programId)` returns an archived program to library status.
 - `createWorkoutFromProgramNextDay(programId)` requires an active program, instantiates the current
   template, stamps workout program provenance, then advances the program pointer only after creation
   succeeds.
