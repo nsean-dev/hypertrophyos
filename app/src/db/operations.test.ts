@@ -10,6 +10,7 @@ import {
   buildImportedProgramRecords,
   buildImportedTemplateRecords,
   buildProgramRecord,
+  buildProgramDayRecordsFromTemplate,
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
   buildTemplateFromWorkout,
@@ -748,6 +749,52 @@ describe('program day editing helpers', () => {
       EXERCISES[1].id,
     ])
     expect(result.templateExercises.map((item) => item.orderIndex)).toEqual([0, 1])
+  })
+
+  it('adds a standalone saved workout as a fresh program day', () => {
+    const result = buildProgramDayRecordsFromTemplate(
+      tpl({ id: 'wt_saved', name: 'Saved Upper', source: 'from_workout', sourceWorkoutId: 'w_old' }),
+      [
+        te({ id: 'te_late', templateId: 'wt_saved', orderIndex: 2, exerciseId: EXERCISES[1].id }),
+        te({ id: 'te_early', templateId: 'wt_saved', orderIndex: 0, exerciseId: EXERCISES[0].id }),
+      ],
+      'prog_x',
+      3,
+      { now: 6000, makeId: idGen() },
+    )
+
+    expect(result.workoutTemplate).toMatchObject({
+      id: 'wt_1',
+      name: 'Saved Upper',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: 'prog_x',
+      programOrderIndex: 3,
+      createdAt: 6000,
+      updatedAt: 6000,
+    })
+    expect(result.templateExercises.map((item) => item.id)).toEqual(['te_2', 'te_3'])
+    expect(result.templateExercises.map((item) => item.templateId)).toEqual(['wt_1', 'wt_1'])
+    expect(result.templateExercises.map((item) => item.exerciseId)).toEqual([
+      EXERCISES[0].id,
+      EXERCISES[1].id,
+    ])
+    expect(result.templateExercises.map((item) => item.orderIndex)).toEqual([0, 1])
+  })
+
+  it('does not add program-owned or empty saved workouts as days', () => {
+    expect(() =>
+      buildProgramDayRecordsFromTemplate(
+        tpl({ id: 'wt_program', programId: 'prog_old', programOrderIndex: 0 }),
+        [te({ templateId: 'wt_program' })],
+        'prog_x',
+        0,
+      ),
+    ).toThrow(/standalone/i)
+
+    expect(() =>
+      buildProgramDayRecordsFromTemplate(tpl({ id: 'wt_empty' }), [], 'prog_x', 0),
+    ).toThrow(/at least one exercise/i)
   })
 
   it('removes a program day and compacts order indexes', () => {

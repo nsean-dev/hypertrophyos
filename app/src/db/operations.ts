@@ -1006,6 +1006,42 @@ export function buildDuplicatedProgramDayRecords(
   return { duplicatedTemplateId, workoutTemplates, templateExercises }
 }
 
+export function buildProgramDayRecordsFromTemplate(
+  source: WorkoutTemplate,
+  sourceExercises: TemplateExercise[],
+  programId: string,
+  programOrderIndex: number,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { workoutTemplate: WorkoutTemplate; templateExercises: TemplateExercise[] } {
+  if (source.programId != null) {
+    throw new Error('Only standalone saved workouts can be added to a program.')
+  }
+  const ordered = orderedTemplateExercises(sourceExercises)
+  if (ordered.length === 0) throw new Error('A program day needs at least one exercise.')
+  if (ordered.some((exercise) => exercise.templateId !== source.id)) {
+    throw new Error('Program day exercise points to a different saved workout.')
+  }
+  const templateId = makeId('wt')
+  const workoutTemplate: WorkoutTemplate = {
+    ...source,
+    id: templateId,
+    name: source.name.trim() || 'Day',
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId,
+    programOrderIndex: Math.max(0, Math.round(programOrderIndex)),
+    createdAt: now,
+    updatedAt: now,
+  }
+  const templateExercises = ordered.map((exercise, orderIndex) => ({
+    ...exercise,
+    id: makeId('te'),
+    templateId,
+    orderIndex,
+  }))
+  return { workoutTemplate, templateExercises }
+}
+
 export function removeProgramDayFromList(
   sourceTemplates: WorkoutTemplate[],
   templateId: string,
@@ -1233,6 +1269,30 @@ export async function duplicateProgramDay(programId: string, templateId: string)
     duplicatedTemplateId = built.duplicatedTemplateId
   })
   return duplicatedTemplateId
+}
+
+export async function addProgramDayFromTemplate(programId: string, templateId: string): Promise<string> {
+  let addedTemplateId = ''
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const source = await db.workoutTemplates.get(templateId)
+    if (!source) throw new Error('Saved workout not found.')
+    const programOrderIndex = await db.workoutTemplates.where('programId').equals(programId).count()
+    const now = Date.now()
+    const built = buildProgramDayRecordsFromTemplate(
+      source,
+      await getTemplateExercises(templateId),
+      programId,
+      programOrderIndex,
+      { now },
+    )
+    await db.workoutTemplates.put(built.workoutTemplate)
+    await db.templateExercises.bulkPut(built.templateExercises)
+    await db.programs.put({ ...program, updatedAt: now })
+    addedTemplateId = built.workoutTemplate.id
+  })
+  return addedTemplateId
 }
 
 export async function deleteProgramDay(programId: string, templateId: string): Promise<void> {

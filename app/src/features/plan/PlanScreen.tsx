@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
 import { updatePlanConfig } from '../../db/db'
 import {
+  addProgramDayFromTemplate,
   applyGymProfile,
   archiveProgram,
   createProgramFromTemplates,
@@ -929,7 +930,9 @@ function ProgramCreator({
 
 function ProgramDayList({ programId }: { programId: string }) {
   const [busyDay, setBusyDay] = useState<string | null>(null)
+  const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const days = useLiveQuery(() => listProgramDaySummaries(programId), [programId])
+  const templates = useLiveQuery(() => listTemplateSummaries(), [])
 
   async function moveDay(templateId: string, direction: -1 | 1) {
     if (busyDay) return
@@ -951,6 +954,20 @@ function ProgramDayList({ programId }: { programId: string }) {
     }
   }
 
+  async function addDay() {
+    if (busyDay || !selectedTemplateId) return
+    setBusyDay(`add:${selectedTemplateId}`)
+    try {
+      await surface(
+        addProgramDayFromTemplate(programId, selectedTemplateId),
+        'Could not add program day',
+      )
+      setSelectedTemplateId('')
+    } finally {
+      setBusyDay(null)
+    }
+  }
+
   async function removeDay(templateId: string, name: string) {
     if (busyDay || !confirm(`Delete day "${name}" from this program?`)) return
     setBusyDay(`delete:${templateId}`)
@@ -964,75 +981,106 @@ function ProgramDayList({ programId }: { programId: string }) {
   if (days === undefined) {
     return <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">Loading days...</p>
   }
-  if (days.length === 0) {
-    return <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">No days in this program.</p>
-  }
+  const templateList = templates ?? []
 
   return (
-    <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
-      {days.map(({ template, exerciseCount }, index) => {
-        const disabled = busyDay != null
-        return (
-          <li
-            key={template.id}
-            className="flex flex-col gap-2 rounded-lg bg-base-deep px-3 py-2 sm:flex-row sm:items-center"
+    <div className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
+      {templates === undefined ? (
+        <p className="text-xs text-muted-deep">Loading saved workouts...</p>
+      ) : templateList.length > 0 ? (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <select
+            value={selectedTemplateId}
+            onChange={(e) => setSelectedTemplateId(e.target.value)}
+            className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink"
           >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-ink">
-                Day {index + 1}: {template.name}
-              </p>
-              <p className="text-xs text-muted-deep">
-                {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
-              </p>
-            </div>
-            <div className="flex shrink-0 gap-1.5">
-              <button
-                onClick={() => {
-                  void moveDay(template.id, -1)
-                }}
-                disabled={disabled || index === 0}
-                aria-label="Move day up"
-                title="Move day up"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+            <option value="">Add saved workout</option>
+            {templateList.map(({ template, exerciseCount }) => (
+              <option key={template.id} value={template.id}>
+                {template.name} ({exerciseCount})
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => {
+              void addDay()
+            }}
+            disabled={busyDay != null || !selectedTemplateId}
+            className="min-h-9 rounded bg-surface-2 px-3 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+          >
+            {busyDay?.startsWith('add:') ? 'Adding...' : 'Add day'}
+          </button>
+        </div>
+      ) : null}
+      {days.length === 0 ? (
+        <p className="text-xs text-muted-deep">No days in this program.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {days.map(({ template, exerciseCount }, index) => {
+            const disabled = busyDay != null
+            return (
+              <li
+                key={template.id}
+                className="flex flex-col gap-2 rounded-lg bg-base-deep px-3 py-2 sm:flex-row sm:items-center"
               >
-                <ChevronUpIcon className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => {
-                  void moveDay(template.id, 1)
-                }}
-                disabled={disabled || index === days.length - 1}
-                aria-label="Move day down"
-                title="Move day down"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
-              >
-                <ChevronDownIcon className="h-4 w-4" />
-              </button>
-              <button
-                onClick={() => {
-                  void copyDay(template.id)
-                }}
-                disabled={disabled}
-                className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
-              >
-                {busyDay === `copy:${template.id}` ? 'Copying...' : 'Duplicate'}
-              </button>
-              <button
-                onClick={() => {
-                  void removeDay(template.id, template.name)
-                }}
-                disabled={disabled || days.length <= 1}
-                aria-label="Delete day"
-                title="Delete day"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-rose-300 disabled:opacity-30"
-              >
-                <TrashIcon className="h-4 w-4" />
-              </button>
-            </div>
-          </li>
-        )
-      })}
-    </ul>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-ink">
+                    Day {index + 1}: {template.name}
+                  </p>
+                  <p className="text-xs text-muted-deep">
+                    {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+                  </p>
+                </div>
+                <div className="flex shrink-0 gap-1.5">
+                  <button
+                    onClick={() => {
+                      void moveDay(template.id, -1)
+                    }}
+                    disabled={disabled || index === 0}
+                    aria-label="Move day up"
+                    title="Move day up"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+                  >
+                    <ChevronUpIcon className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      void moveDay(template.id, 1)
+                    }}
+                    disabled={disabled || index === days.length - 1}
+                    aria-label="Move day down"
+                    title="Move day down"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+                  >
+                    <ChevronDownIcon className="h-4 w-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      void copyDay(template.id)
+                    }}
+                    disabled={disabled}
+                    className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+                  >
+                    {busyDay === `copy:${template.id}` ? 'Copying...' : 'Duplicate'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      void removeDay(template.id, template.name)
+                    }}
+                    disabled={disabled || days.length <= 1}
+                    aria-label="Delete day"
+                    title="Delete day"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-rose-300 disabled:opacity-30"
+                  >
+                    <TrashIcon className="h-4 w-4" />
+                  </button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 
