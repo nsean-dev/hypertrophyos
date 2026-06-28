@@ -48,6 +48,22 @@ export function ChevronRightIcon({ className }: IconProps) {
   )
 }
 
+export function ChevronUpIcon({ className }: IconProps) {
+  return (
+    <IconBase className={className}>
+      <path d="m18 15-6-6-6 6" />
+    </IconBase>
+  )
+}
+
+export function ChevronDownIcon({ className }: IconProps) {
+  return (
+    <IconBase className={className}>
+      <path d="m6 9 6 6 6-6" />
+    </IconBase>
+  )
+}
+
 export function DumbbellIcon({ className }: IconProps) {
   return (
     <IconBase className={className}>
@@ -66,6 +82,18 @@ export function MedalIcon({ className }: IconProps) {
       <path d="m8 3 4 5 4-5" />
       <path d="M12 8a6 6 0 1 0 0 12 6 6 0 0 0 0-12Z" />
       <path d="m10.2 14.3 1.2 1.2 2.4-3" />
+    </IconBase>
+  )
+}
+
+export function TrashIcon({ className }: IconProps) {
+  return (
+    <IconBase className={className}>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="m6 6 1 15h10l1-15" />
+      <path d="M10 11v6" />
+      <path d="M14 11v6" />
     </IconBase>
   )
 }

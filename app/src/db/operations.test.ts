@@ -8,11 +8,13 @@ import {
   buildProgressPhotoRecord,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
+  moveTemplateExerciseInList,
   normalizeBodyMetricPatch,
   normalizeHypertrophyOSBackup,
   normalizeWorkoutTemplateExport,
   parseHypertrophyOSBackupJson,
   parseWorkoutTemplateExportJson,
+  removeTemplateExerciseFromList,
 } from './operations'
 import { EXERCISES } from './content'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
@@ -402,6 +404,33 @@ describe('buildDuplicatedTemplateRecords', () => {
       EXERCISES[1].id,
     ])
     expect(templateExercises[0].targetWeightKg).toBe(70)
+  })
+})
+
+describe('template exercise editing helpers', () => {
+  const rows = () => [
+    te({ id: 'te_b', templateId: 'wt_x', orderIndex: 1, exerciseId: EXERCISES[1].id }),
+    te({ id: 'te_a', templateId: 'wt_x', orderIndex: 0, exerciseId: EXERCISES[0].id }),
+    te({ id: 'te_c', templateId: 'wt_x', orderIndex: 2, exerciseId: EXERCISES[2].id }),
+  ]
+
+  it('moves a template exercise and compacts order indexes', () => {
+    const moved = moveTemplateExerciseInList(rows(), 'te_c', -1)
+    expect(moved.map((item) => item.id)).toEqual(['te_a', 'te_c', 'te_b'])
+    expect(moved.map((item) => item.orderIndex)).toEqual([0, 1, 2])
+  })
+
+  it('keeps boundary moves valid and compact', () => {
+    const moved = moveTemplateExerciseInList(rows(), 'te_a', -1)
+    expect(moved.map((item) => item.id)).toEqual(['te_a', 'te_b', 'te_c'])
+    expect(moved.map((item) => item.orderIndex)).toEqual([0, 1, 2])
+  })
+
+  it('removes a template exercise without allowing empty saved workouts', () => {
+    const removed = removeTemplateExerciseFromList(rows(), 'te_b')
+    expect(removed.map((item) => item.id)).toEqual(['te_a', 'te_c'])
+    expect(removed.map((item) => item.orderIndex)).toEqual([0, 1])
+    expect(() => removeTemplateExerciseFromList([te({ id: 'only' })], 'only')).toThrow(/at least one/i)
   })
 })
 

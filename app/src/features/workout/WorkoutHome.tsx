@@ -2,18 +2,23 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router-dom'
 import { db } from '../../db/db'
+import { getExercise } from '../../db/content'
 import {
   createWorkout,
   generateAndCreateWorkout,
   createWorkoutFromTemplate,
   deleteTemplate,
   duplicateTemplate,
+  getTemplateExercises,
+  moveTemplateExercise,
   renameTemplate,
   exportWorkoutTemplateJson,
   importWorkoutTemplateJson,
   listTemplateSummaries,
+  removeTemplateExercise,
 } from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
+import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
@@ -21,6 +26,7 @@ export default function WorkoutHome() {
   const [generating, setGenerating] = useState(false)
   const [busyTemplate, setBusyTemplate] = useState<string | null>(null)
   const [duplicatingTemplate, setDuplicatingTemplate] = useState<string | null>(null)
+  const [expandedTemplate, setExpandedTemplate] = useState<string | null>(null)
   const [exportingTemplate, setExportingTemplate] = useState<string | null>(null)
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
@@ -204,47 +210,56 @@ export default function WorkoutHome() {
         ) : (
           <ul className="flex flex-col gap-2">
             {templateList.map(({ template, exerciseCount }) => (
-              <li key={template.id} className="ol-card flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
-                <button
-                  onClick={() => startFromTemplate(template.id)}
-                  disabled={busyTemplate != null}
-                  className="min-w-0 flex-1 text-left disabled:opacity-60"
-                >
-                  <p className="truncate text-sm font-medium text-ink">{template.name}</p>
-                  <p className="text-xs text-muted-deep">
-                    {busyTemplate === template.id
-                      ? 'Starting...'
-                      : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
-                  </p>
-                </button>
-                <div className="flex shrink-0 flex-wrap gap-3">
+              <li key={template.id} className="ol-card p-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <button
-                    onClick={() => exportTpl(template.id, template.name)}
-                    disabled={exportingTemplate === template.id}
-                    className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
+                    onClick={() => startFromTemplate(template.id)}
+                    disabled={busyTemplate != null}
+                    className="min-w-0 flex-1 text-left disabled:opacity-60"
                   >
-                    {exportingTemplate === template.id ? 'Exporting...' : 'Export'}
+                    <p className="truncate text-sm font-medium text-ink">{template.name}</p>
+                    <p className="text-xs text-muted-deep">
+                      {busyTemplate === template.id
+                        ? 'Starting...'
+                        : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
+                    </p>
                   </button>
-                  <button
-                    onClick={() => duplicateTpl(template.id)}
-                    disabled={duplicatingTemplate === template.id}
-                    className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
-                  >
-                    {duplicatingTemplate === template.id ? 'Duplicating...' : 'Duplicate'}
-                  </button>
-                  <button
-                    onClick={() => renameTpl(template.id, template.name)}
-                    className="text-xs font-medium text-muted-deep hover:text-ink"
-                  >
-                    Rename
-                  </button>
-                  <button
-                    onClick={() => removeTpl(template.id, template.name)}
-                    className="text-xs font-medium text-muted-deep hover:text-rose-400"
-                  >
-                    Delete
-                  </button>
+                  <div className="flex shrink-0 flex-wrap gap-3">
+                    <button
+                      onClick={() => setExpandedTemplate(expandedTemplate === template.id ? null : template.id)}
+                      className="text-xs font-medium text-muted-deep hover:text-ink"
+                    >
+                      {expandedTemplate === template.id ? 'Done' : 'Edit'}
+                    </button>
+                    <button
+                      onClick={() => exportTpl(template.id, template.name)}
+                      disabled={exportingTemplate === template.id}
+                      className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
+                    >
+                      {exportingTemplate === template.id ? 'Exporting...' : 'Export'}
+                    </button>
+                    <button
+                      onClick={() => duplicateTpl(template.id)}
+                      disabled={duplicatingTemplate === template.id}
+                      className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
+                    >
+                      {duplicatingTemplate === template.id ? 'Duplicating...' : 'Duplicate'}
+                    </button>
+                    <button
+                      onClick={() => renameTpl(template.id, template.name)}
+                      className="text-xs font-medium text-muted-deep hover:text-ink"
+                    >
+                      Rename
+                    </button>
+                    <button
+                      onClick={() => removeTpl(template.id, template.name)}
+                      className="text-xs font-medium text-muted-deep hover:text-rose-400"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </div>
+                {expandedTemplate === template.id && <TemplateExerciseEditor templateId={template.id} />}
               </li>
             ))}
           </ul>
@@ -293,6 +308,92 @@ export default function WorkoutHome() {
         </section>
       )}
     </div>
+  )
+}
+
+function TemplateExerciseEditor({ templateId }: { templateId: string }) {
+  const [editingSlot, setEditingSlot] = useState<string | null>(null)
+  const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
+  async function moveSlot(id: string, direction: -1 | 1) {
+    if (editingSlot) return
+    setEditingSlot(id)
+    try {
+      await surface(moveTemplateExercise(id, direction), 'Could not move exercise')
+    } finally {
+      setEditingSlot(null)
+    }
+  }
+
+  async function removeSlot(id: string) {
+    if (editingSlot || !window.confirm('Remove this exercise from the saved workout?')) return
+    setEditingSlot(id)
+    try {
+      await surface(removeTemplateExercise(id), 'Could not remove exercise')
+    } finally {
+      setEditingSlot(null)
+    }
+  }
+
+  if (exercises === undefined) {
+    return <p className="mt-3 text-xs text-muted-deep">Loading exercises...</p>
+  }
+  if (exercises.length === 0) {
+    return <p className="mt-3 text-xs text-muted-deep">No exercises in this saved workout.</p>
+  }
+  return (
+    <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
+      {exercises.map((slot, index) => {
+        const exercise = getExercise(slot.exerciseId)
+        const prescription =
+          slot.targetSets != null && slot.targetReps != null
+            ? `${slot.targetSets} x ${slot.targetReps}${slot.targetWeightKg != null ? ` @ ${slot.targetWeightKg} kg` : ''}`
+            : 'No target'
+        const disabled = editingSlot != null
+        return (
+          <li key={slot.id} className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2 sm:flex-row sm:items-center">
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-sm font-medium text-ink">{exercise?.name ?? slot.exerciseId}</p>
+              <p className="text-xs text-muted-deep">{prescription}</p>
+            </div>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                onClick={() => {
+                  void moveSlot(slot.id, -1)
+                }}
+                disabled={disabled || index === 0}
+                aria-label="Move exercise up"
+                title="Move exercise up"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+              >
+                <ChevronUpIcon className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => {
+                  void moveSlot(slot.id, 1)
+                }}
+                disabled={disabled || index === exercises.length - 1}
+                aria-label="Move exercise down"
+                title="Move exercise down"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+              >
+                <ChevronDownIcon className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => {
+                  void removeSlot(slot.id)
+                }}
+                disabled={disabled || exercises.length <= 1}
+                aria-label="Remove exercise"
+                title="Remove exercise"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-rose-400 disabled:opacity-30"
+              >
+                <TrashIcon className="h-4 w-4" />
+              </button>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

@@ -107,6 +107,10 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `duplicateTemplate(id)` — copies a saved workout into a fresh standalone template named
   `<original> Copy`, mints fresh `wt`/`te` ids, re-indexes slots contiguously, and resets
   source/program provenance so the copy cannot mutate the original or a future Program.
+- `moveTemplateExercise(templateExerciseId, direction)` — reorders a slot within its saved workout
+  and compacts `orderIndex` values; boundary moves are no-ops except for order normalization.
+- `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and
+  rejects deletion of the final exercise so saved workouts stay directly startable.
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
   and deterministically sorted `data.templateExercises`.
@@ -139,8 +143,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 - **WorkoutHome**: a "Saved workouts" section backed by `useLiveQuery(() => listTemplateSummaries())`
   (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
-  `/workout/:id`. Per-row rename (prompt, null = no-op) and delete (confirm). In-flight guard so a
-  double-tap can't start two workouts.
+  `/workout/:id`. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
+  guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
+  up/down/remove controls for existing exercise slots.
   Template import/export also lives here: the section stays visible with zero saved workouts so a
   fresh install can import one, per-row export downloads `hypertrophyos-template-<name>-<day>.json`,
   duplicate creates an independent local copy, and import accepts the portable template JSON file as
@@ -158,6 +163,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   links, **zero ExerciseSet rows**; unknown `exerciseId` preserved verbatim.
 - `buildDuplicatedTemplateRecords`: fresh template/slot ids, `<name> Copy`, compacted order, copied
   prescriptions, and reset source/program links.
+- Template exercise editing: move up/down preserves all prescription fields and compacts order;
+  remove compacts order and rejects deleting the final exercise.
 - Template export/import: portable template files normalize with backup-grade sanitation; malformed
   files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
   get fresh local ids, standalone provenance, and contiguous slot order.
@@ -167,6 +174,5 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 ## Non-goals (deferred to later slices)
 Full structured `Program` (ordered template days + weekly schedule + transparent progression rules);
-RIR/feedback capture on sets; in-place template editing (add/remove/reorder exercises) beyond
-rename/delete; compound `[templateId+orderIndex]` index and template-level rest defaults (additive
-later, no migration).
+RIR/feedback capture on sets; adding or swapping exercises inside saved templates; compound
+`[templateId+orderIndex]` index and template-level rest defaults (additive later, no migration).

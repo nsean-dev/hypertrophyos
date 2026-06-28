@@ -455,6 +455,41 @@ export function buildDuplicatedTemplateRecords(
   return { template, templateExercises }
 }
 
+function orderedTemplateExercises(sourceExercises: TemplateExercise[]): TemplateExercise[] {
+  return [...sourceExercises].sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
+}
+
+function compactTemplateExerciseOrder(sourceExercises: TemplateExercise[]): TemplateExercise[] {
+  return sourceExercises.map((te, i) => ({ ...te, orderIndex: i }))
+}
+
+export function moveTemplateExerciseInList(
+  sourceExercises: TemplateExercise[],
+  templateExerciseId: string,
+  direction: -1 | 1,
+): TemplateExercise[] {
+  const ordered = orderedTemplateExercises(sourceExercises)
+  const index = ordered.findIndex((te) => te.id === templateExerciseId)
+  if (index < 0) throw new Error('Template exercise not found.')
+  const nextIndex = index + direction
+  if (nextIndex < 0 || nextIndex >= ordered.length) return compactTemplateExerciseOrder(ordered)
+  const next = [...ordered]
+  const moving = next[index]
+  next[index] = next[nextIndex]
+  next[nextIndex] = moving
+  return compactTemplateExerciseOrder(next)
+}
+
+export function removeTemplateExerciseFromList(
+  sourceExercises: TemplateExercise[],
+  templateExerciseId: string,
+): TemplateExercise[] {
+  const ordered = orderedTemplateExercises(sourceExercises)
+  if (ordered.length <= 1) throw new Error('A saved workout needs at least one exercise.')
+  if (!ordered.some((te) => te.id === templateExerciseId)) throw new Error('Template exercise not found.')
+  return compactTemplateExerciseOrder(ordered.filter((te) => te.id !== templateExerciseId))
+}
+
 export interface TemplateSummary {
   template: WorkoutTemplate
   exerciseCount: number
@@ -530,6 +565,27 @@ export async function duplicateTemplate(templateId: string): Promise<string> {
     if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
   })
   return template.id
+}
+
+export async function moveTemplateExercise(templateExerciseId: string, direction: -1 | 1): Promise<void> {
+  const row = await db.templateExercises.get(templateExerciseId)
+  if (!row) throw new Error('Template exercise not found.')
+  const next = moveTemplateExerciseInList(await getTemplateExercises(row.templateId), templateExerciseId, direction)
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    await db.templateExercises.bulkPut(next)
+    await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
+  })
+}
+
+export async function removeTemplateExercise(templateExerciseId: string): Promise<void> {
+  const row = await db.templateExercises.get(templateExerciseId)
+  if (!row) throw new Error('Template exercise not found.')
+  const next = removeTemplateExerciseFromList(await getTemplateExercises(row.templateId), templateExerciseId)
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    await db.templateExercises.delete(templateExerciseId)
+    if (next.length > 0) await db.templateExercises.bulkPut(next)
+    await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
+  })
 }
 
 export async function exportWorkoutTemplateJson(templateId: string): Promise<string> {
