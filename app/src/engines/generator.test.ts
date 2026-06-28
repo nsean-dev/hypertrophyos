@@ -221,6 +221,57 @@ describe('generator', () => {
     expect(same.targetWeightKg).toBe(100)
   })
 
+  it('rounds barbell last-weight fallback to the configured plate inventory', () => {
+    const plan = { ...PLAN, equipment: ['barbell'], availablePlatesKg: [5] }
+    const first = generateWorkout(input({ day: 'push', plan })).exercises[0]
+    expect(getExercise(first.exerciseId)?.equipment).toBe('barbell')
+
+    const withHistory = generateWorkout(
+      input({
+        day: 'push',
+        plan,
+        lastWeightByExercise: new Map([[first.exerciseId, 105]]),
+      }),
+    )
+
+    const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
+    expect(same.targetWeightKg).toBe(110)
+  })
+
+  it('rounds barbell progression recommendations to the configured plate inventory', () => {
+    const plan = { ...PLAN, equipment: ['barbell'], availablePlatesKg: [5] }
+    const first = generateWorkout(input({ day: 'push', plan })).exercises[0]
+    const withHistory = generateWorkout(
+      input({
+        day: 'push',
+        plan,
+        progressionByExercise: new Map([
+          [
+            first.exerciseId,
+            {
+              prescription: {
+                sets: first.targetSets,
+                reps: 12,
+                weightKg: 100,
+                repRange: GENERATOR_CONFIG.repRanges.build_muscle,
+              },
+              performance: [
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+                { reps: 12, weightKg: 100 },
+              ],
+            },
+          ],
+        ]),
+      }),
+    )
+
+    const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
+    expect(same.targetWeightKg).toBe(110)
+    expect(same.progressionReasons?.join(' ')).toMatch(/10 kg step/)
+  })
+
   it('respects the bodyweight-only filter', () => {
     const gen = generateWorkout(input({ day: 'push', plan: { ...PLAN, bodyweightOnly: true } }))
     for (const e of gen.exercises) {

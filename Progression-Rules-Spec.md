@@ -28,6 +28,8 @@ The engine must stay pure and rebuildable from the logged set history.
   - default kg increment
   - optional explicit available weights, for dumbbells, kettlebells, machines,
     or a constrained home gym
+  - barbell calls may pass an increment derived from the configured plate
+    denominations when no explicit exact load list is supplied
 
 ## Output
 
@@ -59,7 +61,8 @@ The engine must stay pure and rebuildable from the logged set history.
 8. Weight changes must round to available loading:
    - if explicit weights are supplied, choose the next loadable weight in the
      requested direction.
-   - otherwise round to the configured increment.
+   - otherwise round to the configured increment; for barbells, the generator
+     derives this from the smallest configured paired plates.
    - if no heavier load exists when an increase is earned, return `blocked`
      with an equipment explanation.
 

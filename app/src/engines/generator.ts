@@ -5,6 +5,7 @@
 // is unit-testable. Tunables live in GENERATOR_CONFIG.
 import { EXERCISES, getExercise } from '../db/content'
 import { muscleGroupById, muscleName } from '../lib/muscleMap'
+import { barbellLoadingIncrementKg } from '../lib/plates'
 import {
   recommendProgression,
   type LoadingConstraints,
@@ -163,9 +164,11 @@ function recoveredPctOf(recovery: MuscleRecoveryState[], muscleId: number): numb
   return recovery.find((s) => s.muscleGroupId === muscleId)?.recoveredPct ?? 100
 }
 
-function planLoading(plan: PlanConfig): LoadingConstraints {
+function loadingForExercise(plan: PlanConfig, ex: Exercise): LoadingConstraints {
   return {
-    incrementKg: plan.loadingIncrementKg,
+    incrementKg: ex.equipment === 'barbell'
+      ? barbellLoadingIncrementKg(plan.availablePlatesKg)
+      : plan.loadingIncrementKg,
     ...(plan.availableWeightsKg.length > 0 ? { availableWeightsKg: plan.availableWeightsKg } : {}),
   }
 }
@@ -348,12 +351,13 @@ function prescribe(
   const [lo, hi] = cfg.repRanges[input.plan.goal]
   const reps = ex.mechanic === 'compound' ? lo : hi
   const progression = input.progressionByExercise?.get(ex.id)
+  const loading = loadingForExercise(input.plan, ex)
   if (progression) {
     const recommended = recommendProgression({
       prescription: progression.prescription,
       performance: progression.performance,
       mode: progression.mode,
-      loading: progression.loading ?? planLoading(input.plan),
+      loading: progression.loading ?? loading,
     })
     return {
       reps: recommended.targetReps,
@@ -367,13 +371,13 @@ function prescribe(
   if (last != null && last > 0) {
     return {
       reps,
-      weightKg: round(last * (1 + cfg.progressionStep), input.plan.loadingIncrementKg),
+      weightKg: round(last * (1 + cfg.progressionStep), loading.incrementKg ?? input.plan.loadingIncrementKg),
     }
   }
   if (ex.equipment === 'body only') return { reps, weightKg: null }
   const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
     (ex.mechanic === 'compound' ? 1 : 0.4)
-  return { reps, weightKg: round(input.bodyweightKg * factor, input.plan.loadingIncrementKg) }
+  return { reps, weightKg: round(input.bodyweightKg * factor, loading.incrementKg ?? input.plan.loadingIncrementKg) }
 }
 
 function primaryMuscles(exerciseId: string): number[] {

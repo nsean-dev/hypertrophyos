@@ -56,6 +56,16 @@ export function plateConfigFromKgInventory(
   }
 }
 
+/** Smallest load jump a barbell can make when plates are added symmetrically. */
+export function barbellLoadingIncrementKg(availablePlatesKg: number[]): number {
+  const plates =
+    availablePlatesKg.length > 0
+      ? availablePlatesKg.filter((p) => Number.isFinite(p) && p > 0)
+      : PLATE_CONFIG.platesKg
+  const smallest = plates.reduce((min, plate) => Math.min(min, plate), Number.POSITIVE_INFINITY)
+  return roundDisplay((Number.isFinite(smallest) ? smallest : Math.min(...PLATE_CONFIG.platesKg)) * 2)
+}
+
 /** Plate breakdown per side for a barbell target weight (in the given display units). */
 export function calcPlates(
   targetDisplay: number,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calcPlates, plateConfigFromKgInventory, platesList } from './plates'
+import { barbellLoadingIncrementKg, calcPlates, plateConfigFromKgInventory, platesList } from './plates'
 
 describe('calcPlates (kg)', () => {
   it('100kg on a 20kg bar = 25 + 15 per side', () => {
@@ -47,6 +47,11 @@ describe('calcPlates (kg)', () => {
     expect(r.bar).toBe(15)
     expect(platesList(r)).toEqual([10, 10])
     expect(r.achieved).toBe(55)
+  })
+
+  it('derives the barbell loading increment from the smallest paired plates', () => {
+    expect(barbellLoadingIncrementKg([20, 10, 5])).toBe(10)
+    expect(barbellLoadingIncrementKg([])).toBe(2.5)
   })
 })
 
