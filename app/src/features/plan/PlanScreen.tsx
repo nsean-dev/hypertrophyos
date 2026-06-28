@@ -19,6 +19,7 @@ import {
   listProgramSummaries,
   listTemplateSummaries,
   moveProgramDay,
+  renameProgramDay,
   renameProgram,
   restoreProgram,
   savePlanAsGymProfile,
@@ -954,6 +955,18 @@ function ProgramDayList({ programId }: { programId: string }) {
     }
   }
 
+  async function renameDay(templateId: string, current: string) {
+    if (busyDay) return
+    const next = prompt('Rename program day', current)
+    if (next == null) return
+    setBusyDay(`rename:${templateId}`)
+    try {
+      await surface(renameProgramDay(programId, templateId, next), 'Could not rename program day')
+    } finally {
+      setBusyDay(null)
+    }
+  }
+
   async function addDay() {
     if (busyDay || !selectedTemplateId) return
     setBusyDay(`add:${selectedTemplateId}`)
@@ -1062,6 +1075,15 @@ function ProgramDayList({ programId }: { programId: string }) {
                     className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
                   >
                     {busyDay === `copy:${template.id}` ? 'Copying...' : 'Duplicate'}
+                  </button>
+                  <button
+                    onClick={() => {
+                      void renameDay(template.id, template.name)
+                    }}
+                    disabled={disabled}
+                    className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+                  >
+                    {busyDay === `rename:${template.id}` ? 'Renaming...' : 'Rename'}
                   </button>
                   <button
                     onClick={() => {

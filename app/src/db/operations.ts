@@ -1222,6 +1222,26 @@ export async function restoreProgram(programId: string): Promise<void> {
   })
 }
 
+export async function renameProgramDay(
+  programId: string,
+  templateId: string,
+  name: string,
+): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const template = await db.workoutTemplates.get(templateId)
+    if (!template || template.programId !== programId) throw new Error('Program day not found.')
+    const now = Date.now()
+    await db.workoutTemplates.put({
+      ...template,
+      name: name.trim() || 'Day',
+      updatedAt: now,
+    })
+    await db.programs.put({ ...program, updatedAt: now })
+  })
+}
+
 export async function moveProgramDay(
   programId: string,
   templateId: string,

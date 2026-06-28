@@ -116,6 +116,8 @@ First code slice should provide pure builders plus thin Dexie operations:
   succeeds.
 - `duplicateProgram(programId)` creates an independent manual library copy with fresh
   program/template/slot ids and resets its cycle/template pointer to the first day.
+- `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
+  exercise prescriptions or historical workouts.
 - `moveProgramDay(programId, templateId, direction)` reorders the existing program-owned
   `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
   by identity when possible.
