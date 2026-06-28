@@ -3,6 +3,7 @@ import {
   advanceProgramPointer,
   buildBodyMetricRecord,
   buildDuplicatedProgramRecords,
+  buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
   buildGymProfileRecords,
   buildImportRecords,
@@ -21,6 +22,7 @@ import {
   parseHypertrophyOSBackupJson,
   parseProgramExportJson,
   parseWorkoutTemplateExportJson,
+  removeProgramDayFromList,
   removeTemplateExerciseFromList,
 } from './operations'
 import { EXERCISES } from './content'
@@ -641,6 +643,48 @@ describe('program day editing helpers', () => {
 
   it('rejects a missing program day', () => {
     expect(() => moveProgramDayInList(days(), 'wt_missing', 1)).toThrow(/program day/i)
+  })
+
+  it('duplicates a day after the source day with fresh slot ids', () => {
+    const result = buildDuplicatedProgramDayRecords(
+      days(),
+      [
+        te({ id: 'te_late', templateId: 'wt_b', orderIndex: 2, exerciseId: EXERCISES[1].id }),
+        te({ id: 'te_early', templateId: 'wt_b', orderIndex: 0, exerciseId: EXERCISES[0].id }),
+      ],
+      'wt_b',
+      { now: 8000, makeId: idGen() },
+    )
+
+    expect(result.duplicatedTemplateId).toBe('wt_1')
+    expect(result.workoutTemplates.map((item) => item.id)).toEqual(['wt_a', 'wt_b', 'wt_1', 'wt_c'])
+    expect(result.workoutTemplates.map((item) => item.programOrderIndex)).toEqual([0, 1, 2, 3])
+    expect(result.workoutTemplates[2]).toMatchObject({
+      id: 'wt_1',
+      name: 'My Template Copy',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: 'prog_x',
+      createdAt: 8000,
+      updatedAt: 8000,
+    })
+    expect(result.templateExercises.map((item) => item.id)).toEqual(['te_2', 'te_3'])
+    expect(result.templateExercises.map((item) => item.templateId)).toEqual(['wt_1', 'wt_1'])
+    expect(result.templateExercises.map((item) => item.exerciseId)).toEqual([
+      EXERCISES[0].id,
+      EXERCISES[1].id,
+    ])
+    expect(result.templateExercises.map((item) => item.orderIndex)).toEqual([0, 1])
+  })
+
+  it('removes a program day and compacts order indexes', () => {
+    const removed = removeProgramDayFromList(days(), 'wt_b')
+    expect(removed.map((item) => item.id)).toEqual(['wt_a', 'wt_c'])
+    expect(removed.map((item) => item.programOrderIndex)).toEqual([0, 1])
+  })
+
+  it('does not remove the final program day', () => {
+    expect(() => removeProgramDayFromList([tpl({ id: 'only', programId: 'prog_x' })], 'only')).toThrow(/at least one/i)
   })
 })
 

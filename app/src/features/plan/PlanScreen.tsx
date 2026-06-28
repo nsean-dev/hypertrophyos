@@ -4,8 +4,10 @@ import { usePlanConfig } from '../../ui/hooks'
 import { updatePlanConfig } from '../../db/db'
 import {
   applyGymProfile,
+  deleteProgramDay,
   deleteProgram,
   deleteGymProfile,
+  duplicateProgramDay,
   duplicateProgram,
   exportProgramJson,
   importProgramJson,
@@ -20,7 +22,7 @@ import { EQUIPMENT } from '../../db/content'
 import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
-import { ChevronDownIcon, ChevronUpIcon } from '../../ui/icons'
+import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
 import type { Experience, Goal, PlanConfig, ProgramStatus, TrainingSplit, Variability } from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
@@ -724,16 +726,36 @@ export default function PlanScreen() {
 }
 
 function ProgramDayList({ programId }: { programId: string }) {
-  const [movingDay, setMovingDay] = useState<string | null>(null)
+  const [busyDay, setBusyDay] = useState<string | null>(null)
   const days = useLiveQuery(() => listProgramDaySummaries(programId), [programId])
 
   async function moveDay(templateId: string, direction: -1 | 1) {
-    if (movingDay) return
-    setMovingDay(templateId)
+    if (busyDay) return
+    setBusyDay(`move:${templateId}`)
     try {
       await surface(moveProgramDay(programId, templateId, direction), 'Could not move program day')
     } finally {
-      setMovingDay(null)
+      setBusyDay(null)
+    }
+  }
+
+  async function copyDay(templateId: string) {
+    if (busyDay) return
+    setBusyDay(`copy:${templateId}`)
+    try {
+      await surface(duplicateProgramDay(programId, templateId), 'Could not duplicate program day')
+    } finally {
+      setBusyDay(null)
+    }
+  }
+
+  async function removeDay(templateId: string, name: string) {
+    if (busyDay || !confirm(`Delete day "${name}" from this program?`)) return
+    setBusyDay(`delete:${templateId}`)
+    try {
+      await surface(deleteProgramDay(programId, templateId), 'Could not delete program day')
+    } finally {
+      setBusyDay(null)
     }
   }
 
@@ -747,7 +769,7 @@ function ProgramDayList({ programId }: { programId: string }) {
   return (
     <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
       {days.map(({ template, exerciseCount }, index) => {
-        const disabled = movingDay != null
+        const disabled = busyDay != null
         return (
           <li
             key={template.id}
@@ -783,6 +805,26 @@ function ProgramDayList({ programId }: { programId: string }) {
                 className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
               >
                 <ChevronDownIcon className="h-4 w-4" />
+              </button>
+              <button
+                onClick={() => {
+                  void copyDay(template.id)
+                }}
+                disabled={disabled}
+                className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+              >
+                {busyDay === `copy:${template.id}` ? 'Copying...' : 'Duplicate'}
+              </button>
+              <button
+                onClick={() => {
+                  void removeDay(template.id, template.name)
+                }}
+                disabled={disabled || days.length <= 1}
+                aria-label="Delete day"
+                title="Delete day"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-rose-300 disabled:opacity-30"
+              >
+                <TrashIcon className="h-4 w-4" />
               </button>
             </div>
           </li>

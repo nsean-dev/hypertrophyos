@@ -895,6 +895,54 @@ export function moveProgramDayInList(
   return compactProgramTemplateOrder(next)
 }
 
+export function buildDuplicatedProgramDayRecords(
+  sourceTemplates: WorkoutTemplate[],
+  sourceExercises: TemplateExercise[],
+  templateId: string,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { duplicatedTemplateId: string; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  const ordered = orderedProgramTemplates(sourceTemplates)
+  const index = ordered.findIndex((template) => template.id === templateId)
+  if (index < 0) throw new Error('Program day not found.')
+  const source = ordered[index]
+  if (source.programId == null) throw new Error('Program day is not attached to a program.')
+  const duplicatedTemplateId = makeId('wt')
+  const duplicate: WorkoutTemplate = {
+    ...source,
+    id: duplicatedTemplateId,
+    name: `${source.name.trim() || 'Day'} Copy`,
+    source: 'manual',
+    sourceWorkoutId: null,
+    programOrderIndex: index + 1,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const workoutTemplates = compactProgramTemplateOrder([
+    ...ordered.slice(0, index + 1),
+    duplicate,
+    ...ordered.slice(index + 1),
+  ]).map((template) => ({ ...template, updatedAt: now }))
+  const templateExercises = orderedTemplateExercises(
+    sourceExercises.filter((exercise) => exercise.templateId === templateId),
+  ).map((exercise, orderIndex) => ({
+    ...exercise,
+    id: makeId('te'),
+    templateId: duplicatedTemplateId,
+    orderIndex,
+  }))
+  return { duplicatedTemplateId, workoutTemplates, templateExercises }
+}
+
+export function removeProgramDayFromList(
+  sourceTemplates: WorkoutTemplate[],
+  templateId: string,
+): WorkoutTemplate[] {
+  const ordered = orderedProgramTemplates(sourceTemplates)
+  if (ordered.length <= 1) throw new Error('A program needs at least one day.')
+  if (!ordered.some((template) => template.id === templateId)) throw new Error('Program day not found.')
+  return compactProgramTemplateOrder(ordered.filter((template) => template.id !== templateId))
+}
+
 export function advanceProgramPointer(
   program: Program,
   dayCount: number,
@@ -1024,6 +1072,61 @@ export async function moveProgramDay(
     if (next.length > 0) {
       await db.workoutTemplates.bulkPut(next.map((template) => ({ ...template, updatedAt: now })))
     }
+    await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
+  })
+}
+
+export async function duplicateProgramDay(programId: string, templateId: string): Promise<string> {
+  let duplicatedTemplateId = ''
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const sourceTemplates = orderedProgramTemplates(
+      await db.workoutTemplates.where('programId').equals(programId).toArray(),
+    )
+    const currentTemplateId =
+      sourceTemplates[clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)]
+        ?.id ?? null
+    const now = Date.now()
+    const built = buildDuplicatedProgramDayRecords(
+      sourceTemplates,
+      await db.templateExercises.toArray(),
+      templateId,
+      { now },
+    )
+    const currentTemplateIndex =
+      currentTemplateId == null
+        ? program.currentTemplateIndex
+        : Math.max(0, built.workoutTemplates.findIndex((template) => template.id === currentTemplateId))
+    await db.workoutTemplates.bulkPut(built.workoutTemplates)
+    if (built.templateExercises.length > 0) await db.templateExercises.bulkPut(built.templateExercises)
+    await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
+    duplicatedTemplateId = built.duplicatedTemplateId
+  })
+  return duplicatedTemplateId
+}
+
+export async function deleteProgramDay(programId: string, templateId: string): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const sourceTemplates = orderedProgramTemplates(
+      await db.workoutTemplates.where('programId').equals(programId).toArray(),
+    )
+    const sourceIndex = sourceTemplates.findIndex((template) => template.id === templateId)
+    if (sourceIndex < 0) throw new Error('Program day not found.')
+    const currentTemplateId =
+      sourceTemplates[clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)]
+        ?.id ?? null
+    const next = removeProgramDayFromList(sourceTemplates, templateId)
+    const now = Date.now()
+    const currentTemplateIndex =
+      currentTemplateId === templateId
+        ? Math.min(sourceIndex, next.length - 1)
+        : Math.max(0, next.findIndex((template) => template.id === currentTemplateId))
+    await db.templateExercises.where({ templateId }).delete()
+    await db.workoutTemplates.delete(templateId)
+    if (next.length > 0) await db.workoutTemplates.bulkPut(next.map((template) => ({ ...template, updatedAt: now })))
     await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
   })
 }

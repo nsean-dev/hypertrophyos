@@ -109,6 +109,11 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `moveProgramDay(programId, templateId, direction)` reorders the existing program-owned
   `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
   by identity when possible.
+- `duplicateProgramDay(programId, templateId)` inserts a fresh manual copy of the selected day after
+  the source day with copied `TemplateExercise` prescriptions and compacted day order.
+- `deleteProgramDay(programId, templateId)` removes one program day and its slots, rejects deleting
+  the final day, compacts day order, and preserves the current next-day template by identity when
+  possible.
 - `deleteProgram(programId)` deletes only program-owned templates/slots and the program source row;
   historical workouts remain.
 
