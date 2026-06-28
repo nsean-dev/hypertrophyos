@@ -393,19 +393,31 @@ export function buildTemplateFromWorkout(
 export function buildWorkoutRecordsFromTemplate(
   template: WorkoutTemplate,
   templateExercises: TemplateExercise[],
-  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+  {
+    now = Date.now(),
+    makeId = newId,
+    source = 'template',
+    programId = null,
+    programTemplateId = null,
+    programCycleIndex = null,
+  }: BuilderOptions & {
+    source?: Extract<Workout['source'], 'template' | 'program'>
+    programId?: string | null
+    programTemplateId?: string | null
+    programCycleIndex?: number | null
+  } = {},
 ): { workout: Workout; workoutExercises: WorkoutExercise[] } {
   const workoutId = makeId('w')
   const workout: Workout = {
     id: workoutId,
     name: template.name.trim() || 'Workout',
     status: 'in_progress',
-    source: 'template',
+    source,
     startedAt: now,
     completedAt: null,
-    programId: null,
-    programTemplateId: null,
-    programCycleIndex: null,
+    programId,
+    programTemplateId,
+    programCycleIndex,
   }
   const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
   const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => ({
@@ -765,6 +777,39 @@ export interface ProgramSummary {
   dayCount: number
 }
 
+export function advanceProgramPointer(
+  program: Program,
+  dayCount: number,
+): Pick<Program, 'currentCycleIndex' | 'currentTemplateIndex' | 'status'> {
+  const safeDayCount = Math.floor(dayCount)
+  if (safeDayCount < 1) throw new Error('Program has no workout days.')
+
+  const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
+  const currentCycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
+  const currentTemplateIndex = clamp(Math.round(program.currentTemplateIndex), 0, safeDayCount - 1)
+  const nextTemplateIndex = currentTemplateIndex + 1
+
+  if (nextTemplateIndex < safeDayCount) {
+    return {
+      currentCycleIndex,
+      currentTemplateIndex: nextTemplateIndex,
+      status: program.status,
+    }
+  }
+  if (currentCycleIndex + 1 < cycleCount) {
+    return {
+      currentCycleIndex: currentCycleIndex + 1,
+      currentTemplateIndex: 0,
+      status: program.status,
+    }
+  }
+  return {
+    currentCycleIndex,
+    currentTemplateIndex,
+    status: 'completed',
+  }
+}
+
 export function buildProgramRecord(
   input: ProgramInput,
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
@@ -821,6 +866,57 @@ export async function setActiveProgram(programId: string): Promise<void> {
     if (demoted.length > 0) await db.programs.bulkPut(demoted)
     await db.programs.put({ ...target, status: 'active', updatedAt: now })
   })
+}
+
+export async function createWorkoutFromProgramNextDay(programId: string): Promise<string> {
+  let workoutId = ''
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.workouts,
+    db.workoutExercises,
+    async () => {
+      const program = await db.programs.get(programId)
+      if (!program) throw new Error('Program not found.')
+      if (program.status !== 'active') throw new Error('Program must be active to start its next workout.')
+
+      const templates = (
+        await db.workoutTemplates.where('programId').equals(programId).toArray()
+      ).sort(
+        (a, b) =>
+          (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
+          a.id.localeCompare(b.id),
+      )
+      if (templates.length === 0) throw new Error('Program has no workout days.')
+
+      const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
+      const dayIndex = clamp(Math.round(program.currentTemplateIndex), 0, templates.length - 1)
+      const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
+      const template = templates[dayIndex]
+      const templateExercises = await getTemplateExercises(template.id)
+      if (templateExercises.length === 0) throw new Error('Program day has no exercises.')
+
+      const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(
+        template,
+        templateExercises,
+        {
+          source: 'program',
+          programId,
+          programTemplateId: template.id,
+          programCycleIndex: cycleIndex,
+        },
+      )
+      const pointer = advanceProgramPointer(program, templates.length)
+
+      await db.workouts.put(workout)
+      if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+      await db.programs.put({ ...program, ...pointer, updatedAt: Date.now() })
+      workoutId = workout.id
+    },
+  )
+  return workoutId
 }
 
 export async function deleteProgram(programId: string): Promise<void> {

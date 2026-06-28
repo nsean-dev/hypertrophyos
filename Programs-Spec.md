@@ -66,6 +66,12 @@ fields to `Workout`:
 and extend `Workout.source` with `program`. Older workouts/backups default these fields to `null`.
 Analytics continue to derive from logged sets, not from program state.
 
+The first start operation requires an active program. After the workout and workout-exercise slots
+are created successfully, the program pointer advances to the next ordered template day. The pointer
+wraps to day 0 on the next cycle after the final day in a cycle. After the final day of the final
+cycle is started, the program status becomes `completed` and the pointer remains on that completed
+day until a later reactivation/duplicate flow is added.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -93,8 +99,9 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `listProgramSummaries()` returns programs with day count and active marker.
 - `setActiveProgram(programId)` makes one program active and demotes the previous active program to
   library status without deleting logs.
-- `createWorkoutFromProgramNextDay(programId)` instantiates the current template, stamps workout
-  program provenance, then advances the program pointer only after creation succeeds.
+- `createWorkoutFromProgramNextDay(programId)` requires an active program, instantiates the current
+  template, stamps workout program provenance, then advances the program pointer only after creation
+  succeeds.
 - `duplicateProgram(programId)` creates an independent library copy with fresh program/template/slot ids.
 - `deleteProgram(programId)` deletes only program-owned templates/slots and the program source row;
   historical workouts remain.

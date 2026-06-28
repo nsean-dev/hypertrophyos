@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  advanceProgramPointer,
   buildBodyMetricRecord,
   buildDuplicatedTemplateRecords,
   buildGymProfileRecords,
@@ -326,6 +327,58 @@ describe('buildProgramRecord', () => {
   })
 })
 
+describe('advanceProgramPointer', () => {
+  const activeProgram = () =>
+    buildProgramRecord(
+      {
+        name: 'Program',
+        status: 'active',
+        cycleCount: 2,
+        workoutsPerWeek: 3,
+        scheduleDays: [1, 3, 5],
+        sessionDurationMin: 45,
+        trainingSplit: 'upper_lower',
+        goal: 'build_muscle',
+      },
+      { now: 4000, makeId: idGen() },
+    )
+
+  it('advances to the next program day inside the same cycle', () => {
+    expect(advanceProgramPointer(activeProgram(), 3)).toEqual({
+      currentCycleIndex: 0,
+      currentTemplateIndex: 1,
+      status: 'active',
+    })
+  })
+
+  it('wraps to the next cycle after the last day', () => {
+    const program = activeProgram()
+    program.currentTemplateIndex = 2
+
+    expect(advanceProgramPointer(program, 3)).toEqual({
+      currentCycleIndex: 1,
+      currentTemplateIndex: 0,
+      status: 'active',
+    })
+  })
+
+  it('marks the program completed after the final day of the final cycle', () => {
+    const program = activeProgram()
+    program.currentCycleIndex = 1
+    program.currentTemplateIndex = 2
+
+    expect(advanceProgramPointer(program, 3)).toEqual({
+      currentCycleIndex: 1,
+      currentTemplateIndex: 2,
+      status: 'completed',
+    })
+  })
+
+  it('rejects programs with no days', () => {
+    expect(() => advanceProgramPointer(activeProgram(), 0)).toThrow(/no workout days/i)
+  })
+})
+
 describe('buildTemplateFromWorkout', () => {
   it('copies prescription fields, reindexes order, mints fresh ids, links to template', () => {
     const wes = [
@@ -399,6 +452,9 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workout.startedAt).toBe(5000)
     expect(result.workout.completedAt).toBeNull()
     expect(result.workout.name).toBe('Leg Day')
+    expect(result.workout.programId).toBeNull()
+    expect(result.workout.programTemplateId).toBeNull()
+    expect(result.workout.programCycleIndex).toBeNull()
 
     // re-sorted by template orderIndex, then contiguous
     expect(result.workoutExercises.map((w) => w.exerciseId)).toEqual([
@@ -421,6 +477,29 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     )
     expect(result.workoutExercises).toHaveLength(1)
     expect(result.workoutExercises[0].exerciseId).toBe('Zzz_Deleted_Exercise_9000')
+  })
+
+  it('stamps program provenance when instantiating a program day', () => {
+    const result = buildWorkoutRecordsFromTemplate(
+      tpl({ id: 'wt_day', name: 'Upper', programId: 'prog_1', programOrderIndex: 0 }),
+      [te({ id: 'te_day', templateId: 'wt_day', orderIndex: 0 })],
+      {
+        now: 6000,
+        makeId: idGen(),
+        source: 'program',
+        programId: 'prog_1',
+        programTemplateId: 'wt_day',
+        programCycleIndex: 2,
+      },
+    )
+
+    expect(result.workout).toMatchObject({
+      source: 'program',
+      programId: 'prog_1',
+      programTemplateId: 'wt_day',
+      programCycleIndex: 2,
+    })
+    expect(result.workoutExercises).toHaveLength(1)
   })
 })
 
