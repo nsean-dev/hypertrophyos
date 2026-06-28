@@ -5,6 +5,7 @@ import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import {
   createWorkout,
+  createWorkoutFromProgramNextDay,
   generateAndCreateWorkout,
   createWorkoutFromTemplate,
   deleteTemplate,
@@ -14,11 +15,13 @@ import {
   renameTemplate,
   exportWorkoutTemplateJson,
   importWorkoutTemplateJson,
+  listProgramSummaries,
   listTemplateSummaries,
   removeTemplateExercise,
+  type ProgramSummary,
 } from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
-import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
+import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
@@ -29,6 +32,7 @@ export default function WorkoutHome() {
   const [expandedTemplate, setExpandedTemplate] = useState<string | null>(null)
   const [exportingTemplate, setExportingTemplate] = useState<string | null>(null)
   const [importingTemplate, setImportingTemplate] = useState(false)
+  const [startingProgram, setStartingProgram] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
   const recent = useLiveQuery(
@@ -36,6 +40,7 @@ export default function WorkoutHome() {
     [],
   )
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
+  const programs = useLiveQuery(() => listProgramSummaries(), [])
 
   async function start() {
     let id: string
@@ -71,6 +76,20 @@ export default function WorkoutHome() {
     } catch (err) {
       reportError(err, 'Could not start from template')
       setBusyTemplate(null)
+      return
+    }
+    navigate(`/workout/${workoutId}`)
+  }
+
+  async function startNextProgramWorkout(programId: string) {
+    if (startingProgram) return
+    setStartingProgram(programId)
+    let workoutId: string
+    try {
+      workoutId = await createWorkoutFromProgramNextDay(programId)
+    } catch (err) {
+      reportError(err, 'Could not start program workout')
+      setStartingProgram(null)
       return
     }
     navigate(`/workout/${workoutId}`)
@@ -140,6 +159,7 @@ export default function WorkoutHome() {
   const activeWorkout = active?.[0]
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
   const templateList = templates ?? []
+  const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
 
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
@@ -160,6 +180,31 @@ export default function WorkoutHome() {
         </button>
       ) : (
         <div className="flex flex-col gap-2.5">
+          {activeProgram && (
+            <section className="rounded-card border border-accent/30 bg-focus p-4">
+              <p className="eyebrow text-accent">Active program</p>
+              <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                  <h2 className="truncate font-display text-2xl text-ink">
+                    {activeProgram.program.name}
+                  </h2>
+                  <p className="mt-1 text-sm text-muted">
+                    {programProgressLabel(activeProgram)}
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    void startNextProgramWorkout(activeProgram.program.id)
+                  }}
+                  disabled={startingProgram != null || activeProgram.dayCount === 0}
+                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-50"
+                >
+                  <PlayIcon className="h-4 w-4" />
+                  {startingProgram === activeProgram.program.id ? 'Starting...' : 'Start next'}
+                </button>
+              </div>
+            </section>
+          )}
           <button
             onClick={generate}
             disabled={generating}
@@ -405,6 +450,14 @@ function downloadText(filename: string, text: string, type: string) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
+}
+
+function programProgressLabel({ program, dayCount }: ProgramSummary) {
+  if (dayCount === 0) return 'No workout days yet'
+  const dayIndex = Math.min(Math.max(Math.round(program.currentTemplateIndex), 0), dayCount - 1)
+  const cycleCount = Math.max(1, Math.round(program.cycleCount))
+  const cycleIndex = Math.min(Math.max(Math.round(program.currentCycleIndex), 0), cycleCount - 1)
+  return `Cycle ${cycleIndex + 1} of ${cycleCount} - Day ${dayIndex + 1} of ${dayCount}`
 }
 
 function safeFileNamePart(name: string): string {

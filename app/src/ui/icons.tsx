@@ -76,6 +76,14 @@ export function DumbbellIcon({ className }: IconProps) {
   )
 }
 
+export function PlayIcon({ className }: IconProps) {
+  return (
+    <IconBase className={className}>
+      <path d="M8 5v14l11-7Z" />
+    </IconBase>
+  )
+}
+
 export function MedalIcon({ className }: IconProps) {
   return (
     <IconBase className={className}>
