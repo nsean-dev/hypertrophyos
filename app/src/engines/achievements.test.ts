@@ -8,7 +8,17 @@ const WEEK = 7 * DAY
 const NOW = new Date('2026-06-24T12:00:00').getTime()
 
 function w(completedAt: number | null, status: Workout['status'] = 'completed'): Workout {
-  return { id: `w${completedAt}`, name: 'W', status, source: 'manual', startedAt: completedAt, completedAt }
+  return {
+    id: `w${completedAt}`,
+    name: 'W',
+    status,
+    source: 'manual',
+    startedAt: completedAt,
+    completedAt,
+    programId: null,
+    programTemplateId: null,
+    programCycleIndex: null,
+  }
 }
 
 describe('computeAchievements', () => {

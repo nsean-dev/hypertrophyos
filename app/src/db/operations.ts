@@ -48,13 +48,17 @@ import type {
   WorkoutTemplate,
   TemplateExercise,
   TemplateSource,
+  Program,
+  ProgramStatus,
+  ProgramSource,
+  ProgramDeloadMode,
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
 const BACKUP_VERSION = 4
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
-// photos. Missing arrays normalize to [].
+// photos; all earlier files predate structured programs. Missing arrays normalize to [].
 const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
@@ -73,6 +77,7 @@ export interface HypertrophyOSBackup {
     progressPhotos: ProgressPhoto[]
     gymProfiles: GymProfile[]
     gymEquipment: GymEquipment[]
+    programs: Program[]
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
   }
@@ -86,6 +91,7 @@ export interface BackupRestoreResult {
   progressPhotosRestored: number
   gymProfilesRestored: number
   gymEquipmentRestored: number
+  programsRestored: number
   templatesRestored: number
   templateExercisesRestored: number
 }
@@ -102,6 +108,9 @@ export interface HypertrophyOSWorkoutTemplateExport {
 }
 
 const TEMPLATE_SOURCE_VALUES: TemplateSource[] = ['manual', 'from_workout', 'generated']
+const PROGRAM_STATUS_VALUES: ProgramStatus[] = ['active', 'library', 'completed', 'archived']
+const PROGRAM_SOURCE_VALUES: ProgramSource[] = ['manual', 'generated', 'imported']
+const PROGRAM_DELOAD_VALUES: ProgramDeloadMode[] = ['none', 'first_cycle', 'last_cycle']
 
 /** Normalize the numeric fields of a set patch so NaN/Infinity/negatives never persist. */
 function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
@@ -144,6 +153,9 @@ export async function createWorkout(name: string): Promise<string> {
     source: 'manual',
     startedAt: Date.now(),
     completedAt: null,
+    programId: null,
+    programTemplateId: null,
+    programCycleIndex: null,
   }
   await db.workouts.put(workout)
   return id
@@ -184,6 +196,9 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     source: 'generated',
     startedAt: Date.now(),
     completedAt: null,
+    programId: null,
+    programTemplateId: null,
+    programCycleIndex: null,
   }
   const wes: WorkoutExercise[] = gen.exercises.map((e, i) => ({
     id: newId('we'),
@@ -374,6 +389,9 @@ export function buildWorkoutRecordsFromTemplate(
     source: 'template',
     startedAt: now,
     completedAt: null,
+    programId: null,
+    programTemplateId: null,
+    programCycleIndex: null,
   }
   const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
   const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => ({
@@ -612,6 +630,100 @@ export async function importWorkoutTemplateJson(text: string): Promise<string> {
     if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
   })
   return template.id
+}
+
+// ---- Structured programs ---------------------------------------------------
+
+export interface ProgramInput {
+  name: string
+  notes?: string | null
+  status?: ProgramStatus
+  source?: ProgramSource
+  cycleCount: number
+  currentCycleIndex?: number
+  currentTemplateIndex?: number
+  workoutsPerWeek: number
+  scheduleDays: number[]
+  sessionDurationMin: number
+  trainingSplit: TrainingSplit
+  goal: Goal
+  gymProfileId?: string | null
+  deloadMode?: ProgramDeloadMode
+}
+
+export interface ProgramSummary {
+  program: Program
+  dayCount: number
+}
+
+export function buildProgramRecord(
+  input: ProgramInput,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): Program {
+  const cycleCount = clamp(Math.round(input.cycleCount), 1, 52)
+  return {
+    id: makeId('prog'),
+    name: input.name.trim() || 'Program',
+    notes: sanitizeNote(input.notes),
+    status: input.status ?? 'library',
+    source: input.source ?? 'manual',
+    cycleCount,
+    currentCycleIndex: clamp(Math.round(input.currentCycleIndex ?? 0), 0, cycleCount - 1),
+    currentTemplateIndex: Math.max(0, Math.round(input.currentTemplateIndex ?? 0)),
+    workoutsPerWeek: clamp(Math.round(input.workoutsPerWeek), 1, 14),
+    scheduleDays: uniqueWholeNumbers(input.scheduleDays, 0, 6, 7, DEFAULT_PLAN.scheduleDays),
+    sessionDurationMin: clamp(Math.round(input.sessionDurationMin), 10, 180),
+    trainingSplit: input.trainingSplit,
+    goal: input.goal,
+    gymProfileId: sanitizeNote(input.gymProfileId),
+    deloadMode: input.deloadMode ?? 'none',
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+export async function createProgram(input: ProgramInput): Promise<string> {
+  const program = buildProgramRecord(input)
+  await db.programs.put(program)
+  return program.id
+}
+
+export async function listProgramSummaries(): Promise<ProgramSummary[]> {
+  const programs = await db.programs.orderBy('updatedAt').reverse().toArray()
+  if (programs.length === 0) return []
+  const templates = await db.workoutTemplates.toArray()
+  const counts = new Map<string, number>()
+  for (const template of templates) {
+    if (template.programId == null) continue
+    counts.set(template.programId, (counts.get(template.programId) ?? 0) + 1)
+  }
+  return programs.map((program) => ({ program, dayCount: counts.get(program.id) ?? 0 }))
+}
+
+export async function setActiveProgram(programId: string): Promise<void> {
+  await db.transaction('rw', db.programs, async () => {
+    const target = await db.programs.get(programId)
+    if (!target) throw new Error('Program not found.')
+    const now = Date.now()
+    const activePrograms = await db.programs.where('status').equals('active').toArray()
+    const demoted = activePrograms
+      .filter((program) => program.id !== programId)
+      .map((program) => ({ ...program, status: 'library' as ProgramStatus, updatedAt: now }))
+    if (demoted.length > 0) await db.programs.bulkPut(demoted)
+    await db.programs.put({ ...target, status: 'active', updatedAt: now })
+  })
+}
+
+export async function deleteProgram(programId: string): Promise<void> {
+  const templates = await db.workoutTemplates.where('programId').equals(programId).toArray()
+  const templateIds = templates.map((template) => template.id)
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    for (const templateId of templateIds) {
+      await db.templateExercises.where({ templateId }).delete()
+    }
+    await db.workoutTemplates.where('programId').equals(programId).delete()
+    await db.programs.delete(programId)
+  })
 }
 
 // ---- Exercise slots --------------------------------------------------------
@@ -1361,11 +1473,14 @@ function normalizeBackupWorkout(value: unknown, label: string): Workout {
     status: oneOf(obj.status, ['planned', 'in_progress', 'completed'] as const, `${label}.status`),
     source: oneOf(
       obj.source,
-      ['manual', 'generated', 'template', 'import'] as const,
+      ['manual', 'generated', 'template', 'program', 'import'] as const,
       `${label}.source`,
     ),
     startedAt: nullableTimestamp(obj, 'startedAt', label),
     completedAt: nullableTimestamp(obj, 'completedAt', label),
+    programId: nullableStringField(obj, 'programId', label),
+    programTemplateId: nullableStringField(obj, 'programTemplateId', label),
+    programCycleIndex: nullableWholeNumber(obj, 'programCycleIndex', label),
   }
 }
 
@@ -1510,6 +1625,40 @@ function normalizeBackupGymEquipment(value: unknown, label: string): GymEquipmen
   }
 }
 
+function normalizeBackupProgram(value: unknown, label: string): Program {
+  const obj = asRecord(value, label)
+  const cycleCount = clamp(Math.round(finiteNumberField(obj, 'cycleCount', label)), 1, 52)
+  return {
+    id: stringField(obj, 'id', label),
+    name: stringField(obj, 'name', label).trim() || 'Program',
+    notes: sanitizeNote(nullableStringField(obj, 'notes', label)),
+    status: oneOf(obj.status, PROGRAM_STATUS_VALUES, `${label}.status`),
+    source: oneOf(obj.source, PROGRAM_SOURCE_VALUES, `${label}.source`),
+    cycleCount,
+    currentCycleIndex: clamp(
+      Math.round(finiteNumberField(obj, 'currentCycleIndex', label)),
+      0,
+      cycleCount - 1,
+    ),
+    currentTemplateIndex: Math.max(0, Math.round(finiteNumberField(obj, 'currentTemplateIndex', label))),
+    workoutsPerWeek: clamp(Math.round(finiteNumberField(obj, 'workoutsPerWeek', label)), 1, 14),
+    scheduleDays: uniqueWholeNumbers(
+      optionalArrayField(obj, 'scheduleDays', label),
+      0,
+      6,
+      7,
+      DEFAULT_PLAN.scheduleDays,
+    ),
+    sessionDurationMin: clamp(Math.round(finiteNumberField(obj, 'sessionDurationMin', label)), 10, 180),
+    trainingSplit: oneOf(obj.trainingSplit, SPLIT_VALUES, `${label}.trainingSplit`),
+    goal: oneOf(obj.goal, GOAL_VALUES, `${label}.goal`),
+    gymProfileId: optionalNullableStringField(obj, 'gymProfileId', label),
+    deloadMode: obj.deloadMode == null ? 'none' : oneOf(obj.deloadMode, PROGRAM_DELOAD_VALUES, `${label}.deloadMode`),
+    createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
+    updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
+  }
+}
+
 function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate {
   const obj = asRecord(value, label)
   return {
@@ -1588,13 +1737,29 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const workoutIds = new Set(data.workouts.map((w) => w.id))
   const workoutExerciseIds = new Set(data.workoutExercises.map((we) => we.id))
   const gymProfileIds = new Set(data.gymProfiles.map((profile) => profile.id))
+  const programIds = new Set(data.programs.map((program) => program.id))
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
+  const activePrograms = data.programs.filter((program) => program.status === 'active')
+  if (activePrograms.length > 1) throw new Error('Backup has more than one active program.')
   if (data.planConfig.activeGymProfileId != null && !gymProfileIds.has(data.planConfig.activeGymProfileId)) {
     throw new Error(`Plan points to missing gym profile ${data.planConfig.activeGymProfileId}.`)
+  }
+  for (const program of data.programs) {
+    if (program.gymProfileId != null && !gymProfileIds.has(program.gymProfileId)) {
+      throw new Error(`Backup program ${program.id} points to a missing gym profile.`)
+    }
   }
   for (const we of data.workoutExercises) {
     if (!workoutIds.has(we.workoutId)) {
       throw new Error(`Backup exercise ${we.id} points to a missing workout.`)
+    }
+  }
+  for (const workout of data.workouts) {
+    if (workout.programId != null && !programIds.has(workout.programId)) {
+      throw new Error(`Backup workout ${workout.id} points to a missing program.`)
+    }
+    if (workout.programTemplateId != null && !templateIds.has(workout.programTemplateId)) {
+      throw new Error(`Backup workout ${workout.id} points to a missing program template.`)
     }
   }
   for (const set of data.exerciseSets) {
@@ -1605,6 +1770,11 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   for (const row of data.gymEquipment) {
     if (!gymProfileIds.has(row.gymProfileId)) {
       throw new Error(`Backup gym equipment ${row.id} points to a missing gym profile.`)
+    }
+  }
+  for (const template of data.workoutTemplates) {
+    if (template.programId != null && !programIds.has(template.programId)) {
+      throw new Error(`Backup template ${template.id} points to a missing program.`)
     }
   }
   for (const te of data.templateExercises) {
@@ -1646,6 +1816,9 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       gymEquipment: Array.isArray(data.gymEquipment)
         ? tableArray(data, 'gymEquipment', normalizeBackupGymEquipment)
         : [],
+      programs: Array.isArray(data.programs)
+        ? tableArray(data, 'programs', normalizeBackupProgram)
+        : [],
       // Absent on v1 files — coalesce instead of using the strict tableArray (which throws on a
       // missing key) so older backups restore with no templates.
       workoutTemplates: Array.isArray(data.workoutTemplates)
@@ -1680,6 +1853,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     progressPhotos,
     gymProfiles,
     gymEquipment,
+    programs,
     workoutTemplates,
     templateExercises,
   ] = await Promise.all([
@@ -1692,6 +1866,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.progressPhotos.toArray(),
     db.gymProfiles.toArray(),
     db.gymEquipment.toArray(),
+    db.programs.toArray(),
     db.workoutTemplates.toArray(),
     db.templateExercises.toArray(),
   ])
@@ -1730,6 +1905,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.equipment.localeCompare(b.equipment) ||
           a.id.localeCompare(b.id),
       ),
+      programs: programs.sort((a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)),
       workoutTemplates: workoutTemplates.sort(
         (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
       ),
@@ -1756,6 +1932,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     progressPhotos,
     gymProfiles,
     gymEquipment,
+    programs,
     workoutTemplates,
     templateExercises,
   } = backup.data
@@ -1772,6 +1949,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.progressPhotos,
       db.gymProfiles,
       db.gymEquipment,
+      db.programs,
       db.workoutTemplates,
       db.templateExercises,
     ],
@@ -1783,6 +1961,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       await db.progressPhotos.clear()
       await db.gymEquipment.clear()
       await db.gymProfiles.clear()
+      await db.programs.clear()
       await db.templateExercises.clear()
       await db.workoutTemplates.clear()
       await db.settings.clear()
@@ -1796,6 +1975,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (progressPhotos.length > 0) await db.progressPhotos.bulkPut(progressPhotos)
       if (gymProfiles.length > 0) await db.gymProfiles.bulkPut(gymProfiles)
       if (gymEquipment.length > 0) await db.gymEquipment.bulkPut(gymEquipment)
+      if (programs.length > 0) await db.programs.bulkPut(programs)
       if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
       if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
     },
@@ -1810,6 +1990,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     progressPhotosRestored: progressPhotos.length,
     gymProfilesRestored: gymProfiles.length,
     gymEquipmentRestored: gymEquipment.length,
+    programsRestored: programs.length,
     templatesRestored: workoutTemplates.length,
     templateExercisesRestored: templateExercises.length,
   }
@@ -1878,6 +2059,9 @@ export function buildImportRecords(sessions: GroupedSession[]): {
       source: 'import',
       startedAt: session.loggedAt,
       completedAt: session.loggedAt,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
     })
     // Append without spread: a huge single session could exceed the arg-count limit.
     for (const we of sessionWes) workoutExercises.push(we)

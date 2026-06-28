@@ -16,6 +16,7 @@ import type {
   GymEquipment,
   WorkoutTemplate,
   TemplateExercise,
+  Program,
 } from '../types'
 
 export class WorkoutDB extends Dexie {
@@ -28,6 +29,7 @@ export class WorkoutDB extends Dexie {
   progressPhotos!: Table<ProgressPhoto, string>
   gymProfiles!: Table<GymProfile, string>
   gymEquipment!: Table<GymEquipment, string>
+  programs!: Table<Program, string>
   workoutTemplates!: Table<WorkoutTemplate, string>
   templateExercises!: Table<TemplateExercise, string>
 
@@ -57,6 +59,10 @@ export class WorkoutDB extends Dexie {
     // v6: local progress photos for P4 body-composition parity.
     this.version(6).stores({
       progressPhotos: 'id, takenAt, pose, createdAt',
+    })
+    // v7: structured programs composed from ordered workout templates.
+    this.version(7).stores({
+      programs: 'id, status, updatedAt',
     })
   }
 }
@@ -147,6 +153,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     progressPhotos,
     gymProfiles,
     gymEquipment,
+    programs,
     workoutTemplates,
     templateExercises,
   ] = await Promise.all([
@@ -159,6 +166,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     target.progressPhotos.count(),
     target.gymProfiles.count(),
     target.gymEquipment.count(),
+    target.programs.count(),
     target.workoutTemplates.count(),
     target.templateExercises.count(),
   ])
@@ -172,6 +180,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
       progressPhotos +
       gymProfiles +
       gymEquipment +
+      programs +
       workoutTemplates +
       templateExercises >
     0
@@ -195,6 +204,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       progressPhotos,
       gymProfiles,
       gymEquipment,
+      programs,
       workoutTemplates,
       templateExercises,
     ] = await Promise.all([
@@ -207,6 +217,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       legacy.progressPhotos.toArray(),
       legacy.gymProfiles.toArray(),
       legacy.gymEquipment.toArray(),
+      legacy.programs.toArray(),
       legacy.workoutTemplates.toArray(),
       legacy.templateExercises.toArray(),
     ])
@@ -223,6 +234,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.progressPhotos,
         db.gymProfiles,
         db.gymEquipment,
+        db.programs,
         db.workoutTemplates,
         db.templateExercises,
       ],
@@ -244,6 +256,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         if (progressPhotos.length > 0) await db.progressPhotos.bulkPut(progressPhotos)
         if (gymProfiles.length > 0) await db.gymProfiles.bulkPut(gymProfiles)
         if (gymEquipment.length > 0) await db.gymEquipment.bulkPut(gymEquipment)
+        if (programs.length > 0) await db.programs.bulkPut(programs)
         if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
         if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
       },

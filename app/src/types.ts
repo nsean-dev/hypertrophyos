@@ -41,9 +41,12 @@ export interface Workout {
   id: string
   name: string
   status: 'planned' | 'in_progress' | 'completed'
-  source: 'manual' | 'generated' | 'template' | 'import'
+  source: 'manual' | 'generated' | 'template' | 'program' | 'import'
   startedAt: number | null
   completedAt: number | null
+  programId: string | null
+  programTemplateId: string | null
+  programCycleIndex: number | null
 }
 
 export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
@@ -117,6 +120,31 @@ export interface TemplateExercise {
   targetReps: number | null
   targetWeightKg: number | null
   restSeconds: number | null
+}
+
+export type ProgramStatus = 'active' | 'library' | 'completed' | 'archived'
+export type ProgramSource = 'manual' | 'generated' | 'imported'
+export type ProgramDeloadMode = 'none' | 'first_cycle' | 'last_cycle'
+
+/** A structured multi-day plan composed from ordered WorkoutTemplate day plans. */
+export interface Program {
+  id: string
+  name: string
+  notes: string | null
+  status: ProgramStatus
+  source: ProgramSource
+  cycleCount: number
+  currentCycleIndex: number
+  currentTemplateIndex: number
+  workoutsPerWeek: number
+  scheduleDays: number[]
+  sessionDurationMin: number
+  trainingSplit: TrainingSplit
+  goal: Goal
+  gymProfileId: string | null
+  deloadMode: ProgramDeloadMode
+  createdAt: number
+  updatedAt: number
 }
 
 export type Units = 'kg' | 'lb'

@@ -5,6 +5,7 @@ import {
   buildGymProfileRecords,
   buildImportRecords,
   buildImportedTemplateRecords,
+  buildProgramRecord,
   buildProgressPhotoRecord,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
@@ -275,6 +276,50 @@ describe('gym profile records', () => {
     expect(equipment.map((row) => row.id)).toEqual(['ge_2', 'ge_3'])
     expect(equipment.map((row) => row.gymProfileId)).toEqual(['gp_1', 'gp_1'])
     expect(equipment.map((row) => row.equipment)).toEqual(['dumbbell', 'machine'])
+  })
+})
+
+describe('buildProgramRecord', () => {
+  it('sanitizes a program source row without creating logs', () => {
+    const program = buildProgramRecord(
+      {
+        name: '  Upper Lower  ',
+        notes: '  start light  ',
+        status: 'active',
+        source: 'generated',
+        cycleCount: 99,
+        currentCycleIndex: 50,
+        currentTemplateIndex: -3,
+        workoutsPerWeek: 20,
+        scheduleDays: [3, 1, 1, 99],
+        sessionDurationMin: 5,
+        trainingSplit: 'upper_lower',
+        goal: 'strength',
+        gymProfileId: '  gp_1  ',
+        deloadMode: 'last_cycle',
+      },
+      { now: 4000, makeId: idGen() },
+    )
+
+    expect(program).toEqual({
+      id: 'prog_1',
+      name: 'Upper Lower',
+      notes: 'start light',
+      status: 'active',
+      source: 'generated',
+      cycleCount: 52,
+      currentCycleIndex: 50,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 14,
+      scheduleDays: [1, 3],
+      sessionDurationMin: 10,
+      trainingSplit: 'upper_lower',
+      goal: 'strength',
+      gymProfileId: 'gp_1',
+      deloadMode: 'last_cycle',
+      createdAt: 4000,
+      updatedAt: 4000,
+    })
   })
 })
 
@@ -673,6 +718,9 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.machineWeightsKg).toEqual([30, 40])
     expect(backup.data.planConfig.barWeightKg).toBe(1)
     expect(backup.data.planConfig.availablePlatesKg).toEqual([20, 10.123])
+    expect(backup.data.workouts[0].programId).toBeNull()
+    expect(backup.data.workouts[0].programTemplateId).toBeNull()
+    expect(backup.data.workouts[0].programCycleIndex).toBeNull()
     expect(backup.data.workoutExercises[0].progressionAction).toBe('add_reps')
     expect(backup.data.workoutExercises[0].progressionReasons).toEqual(['All sets met the target.'])
     expect(backup.data.exerciseSets[0].reps).toBeNull()
@@ -833,6 +881,38 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v4ProgramFixture() {
+    const f = v4Fixture()
+    f.data.programs = [
+      {
+        id: 'prog_1',
+        name: '  Strength Block  ',
+        notes: '  base  ',
+        status: 'active',
+        source: 'manual',
+        cycleCount: 8,
+        currentCycleIndex: 2,
+        currentTemplateIndex: 0,
+        workoutsPerWeek: 3,
+        scheduleDays: [1, 3, 5],
+        sessionDurationMin: 60,
+        trainingSplit: 'upper_lower',
+        goal: 'strength',
+        gymProfileId: 'gp_1',
+        deloadMode: 'last_cycle',
+        createdAt: 3000,
+        updatedAt: 4000,
+      },
+    ]
+    ;(f.data.workoutTemplates as Record<string, unknown>[])[0].programId = 'prog_1'
+    ;(f.data.workoutTemplates as Record<string, unknown>[])[0].programOrderIndex = 0
+    ;(f.data.workouts as Record<string, unknown>[])[0].source = 'program'
+    ;(f.data.workouts as Record<string, unknown>[])[0].programId = 'prog_1'
+    ;(f.data.workouts as Record<string, unknown>[])[0].programTemplateId = 'wt_1'
+    ;(f.data.workouts as Record<string, unknown>[])[0].programCycleIndex = 2
+    return f
+  }
+
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
     expect(backup.version).toBe(4)
@@ -868,6 +948,35 @@ describe('HypertrophyOS JSON backup', () => {
     ])
   })
 
+  it('round-trips v4 programs and validates program-owned templates', () => {
+    const backup = normalizeHypertrophyOSBackup(v4ProgramFixture())
+    expect(backup.data.programs).toEqual([
+      {
+        id: 'prog_1',
+        name: 'Strength Block',
+        notes: 'base',
+        status: 'active',
+        source: 'manual',
+        cycleCount: 8,
+        currentCycleIndex: 2,
+        currentTemplateIndex: 0,
+        workoutsPerWeek: 3,
+        scheduleDays: [1, 3, 5],
+        sessionDurationMin: 60,
+        trainingSplit: 'upper_lower',
+        goal: 'strength',
+        gymProfileId: 'gp_1',
+        deloadMode: 'last_cycle',
+        createdAt: 3000,
+        updatedAt: 4000,
+      },
+    ])
+    expect(backup.data.workoutTemplates[0].programId).toBe('prog_1')
+    expect(backup.data.workoutTemplates[0].programOrderIndex).toBe(0)
+    expect(backup.data.workouts[0].source).toBe('program')
+    expect(backup.data.workouts[0].programTemplateId).toBe('wt_1')
+  })
+
   it('round-trips v2 templates and sanitizes prescription fields like a workout exercise', () => {
     const backup = normalizeHypertrophyOSBackup(v2Fixture())
     expect(backup.data.workoutTemplates).toHaveLength(1)
@@ -882,6 +991,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.progressPhotos).toEqual([])
     expect(backup.data.gymProfiles).toEqual([])
     expect(backup.data.gymEquipment).toEqual([])
+    expect(backup.data.programs).toEqual([])
     expect(backup.data.workoutTemplates).toEqual([])
     expect(backup.data.templateExercises).toEqual([])
   })
@@ -900,6 +1010,23 @@ describe('HypertrophyOS JSON backup', () => {
     const missingActive = v3Fixture()
     ;(missingActive.data.planConfig as Record<string, unknown>).activeGymProfileId = 'missing'
     expect(() => normalizeHypertrophyOSBackup(missingActive)).toThrow(/missing gym profile/i)
+  })
+
+  it('rejects broken program links', () => {
+    const missingTemplateProgram = v4ProgramFixture()
+    ;(missingTemplateProgram.data.workoutTemplates as Record<string, unknown>[])[0].programId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(missingTemplateProgram)).toThrow(/missing program/i)
+
+    const missingWorkoutProgram = v4ProgramFixture()
+    ;(missingWorkoutProgram.data.workouts as Record<string, unknown>[])[0].programId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(missingWorkoutProgram)).toThrow(/missing program/i)
+
+    const duplicateActive = v4ProgramFixture()
+    ;(duplicateActive.data.programs as Record<string, unknown>[]).push({
+      ...(duplicateActive.data.programs as Record<string, unknown>[])[0],
+      id: 'prog_2',
+    })
+    expect(() => normalizeHypertrophyOSBackup(duplicateActive)).toThrow(/more than one active program/i)
   })
 
   it('rejects an orphan template exercise', () => {

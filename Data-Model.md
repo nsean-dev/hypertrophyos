@@ -201,7 +201,10 @@ A single session (planned or completed).
 | name | text | "Pull Day", "Push Day", custom |
 | scheduled_for / started_at / completed_at | datetime? | |
 | status | enum | planned / in_progress / completed |
-| source | enum | generated / manual / template |
+| source | enum | generated / manual / template / program / import |
+| program_id | FK? | program provenance for program-derived workouts |
+| program_template_id | FK? | template day used to create the workout |
+| program_cycle_index | int? | cycle when the program workout was started |
 | gym_profile_id | FK? | where it was done |
 | est_calories | int? | derived/cached |
 | total_volume_kg | float? | derived/cached (Σ reps×weight×multiplier of working sets) |
