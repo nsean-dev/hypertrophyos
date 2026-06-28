@@ -1,0 +1,154 @@
+# Structured Programs - Spec
+
+*P4 feature spec. This defines the local-first program layer before coding it, so the app can move
+from standalone saved workouts to ordered multi-day plans without weakening the logged-set
+source-of-truth invariant.*
+
+## Goal
+
+Let a user keep a local library of structured programs, set one as active, start the next planned
+day, and export/import a complete program as JSON. A program is a plan, never a log: it composes
+`WorkoutTemplate` days and `TemplateExercise` prescriptions, while real performance stays in
+`Workout`, `WorkoutExercise`, and `ExerciseSet`.
+
+## First data model
+
+The first implementation should add the smallest source records needed for ordered program days:
+
+```ts
+export type ProgramStatus = 'active' | 'library' | 'completed' | 'archived'
+export type ProgramSource = 'manual' | 'generated' | 'imported'
+export type ProgramDeloadMode = 'none' | 'first_cycle' | 'last_cycle'
+
+export interface Program {
+  id: string
+  name: string
+  notes: string | null
+  status: ProgramStatus
+  source: ProgramSource
+  cycleCount: number
+  currentCycleIndex: number
+  currentTemplateIndex: number
+  workoutsPerWeek: number
+  scheduleDays: number[]
+  sessionDurationMin: number
+  trainingSplit: TrainingSplit
+  goal: Goal
+  gymProfileId: string | null
+  deloadMode: ProgramDeloadMode
+  createdAt: number
+  updatedAt: number
+}
+```
+
+Program days are existing `WorkoutTemplate` rows:
+
+- `WorkoutTemplate.programId = program.id`
+- `WorkoutTemplate.programOrderIndex = 0..n-1`
+- `TemplateExercise` rows remain the exercise prescriptions for that day
+- standalone saved workouts keep `programId = null`
+
+This deliberately avoids a separate `ProgramDay` table for the first build. Rest days are implied by
+`scheduleDays` and the current template pointer. If later cycle-specific rest days, calendar dates,
+or per-cycle day overrides become necessary, add a `ProgramDay`/override table additively rather than
+rewriting templates.
+
+## Program-derived workouts
+
+Starting a program day creates a fresh in-progress workout from that day's template. The workout
+creation must still create zero `ExerciseSet` rows. The code phase should add nullable provenance
+fields to `Workout`:
+
+- `programId`
+- `programTemplateId`
+- `programCycleIndex`
+
+and extend `Workout.source` with `program`. Older workouts/backups default these fields to `null`.
+Analytics continue to derive from logged sets, not from program state.
+
+## Progression and targets
+
+The first program version reuses the existing transparent progression engine:
+
+- Template exercises store the current prescription.
+- At start time, the app may choose original template targets, latest logged targets, or current
+  progression recommendations using `Progression-Rules-Spec.md`.
+- The program template is stable by default; changing a workout during execution does not mutate the
+  program unless a later "update program" flow explicitly applies that structural change.
+
+Deferred additive fields for richer programs:
+
+- per-template-exercise rep range (`minReps`, `maxReps`)
+- `targetRir`
+- progression mode (`reps_first` / `weight_first`)
+- set type and tempo notes
+- scoped edits: this session, current cycle, all cycles for exercise, this day, whole program
+
+## Operations
+
+First code slice should provide pure builders plus thin Dexie operations:
+
+- `buildProgramRecords(input, { now?, makeId? })` creates a `Program`, ordered program templates,
+  and template exercises with fresh ids and contiguous order.
+- `listProgramSummaries()` returns programs with day count and active marker.
+- `setActiveProgram(programId)` makes one program active and demotes the previous active program to
+  library status without deleting logs.
+- `createWorkoutFromProgramNextDay(programId)` instantiates the current template, stamps workout
+  program provenance, then advances the program pointer only after creation succeeds.
+- `duplicateProgram(programId)` creates an independent library copy with fresh program/template/slot ids.
+- `deleteProgram(programId)` deletes only program-owned templates/slots and the program source row;
+  historical workouts remain.
+
+## Backup and portable export
+
+Full JSON backup should include `programs` with deterministic ordering. Because `WorkoutTemplate`
+and `TemplateExercise` are already in backup v4, adding `Program` is an additive source-record
+expansion: old files restore with `programs: []`; export can remain v4 if restore defaults are
+membership-based and the exported shape is still accepted by current code.
+
+Portable program JSON should be separate from full-device backup:
+
+```json
+{
+  "app": "HypertrophyOS",
+  "kind": "program",
+  "version": 1,
+  "exportedAt": 0,
+  "data": {
+    "program": {},
+    "workoutTemplates": [],
+    "templateExercises": []
+  }
+}
+```
+
+Import is additive and mints fresh local ids. Program/template links from the exporting device are
+rewritten to the new local ids.
+
+## UI scope
+
+First program UI should stay utilitarian:
+
+- Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
+- Workout tab: "Next program workout" starts the active program's current template.
+- Program detail: ordered day list using template names, exercise counts, and move/duplicate/delete
+  controls.
+
+Do not build a social program marketplace in the local-first core.
+
+## Tests
+
+Cover pure builders and backup normalization first:
+
+- program ids, template ids, and template-exercise ids are fresh and internally linked
+- program template order is contiguous
+- setting one active program demotes the previous active program
+- starting a program day creates a workout and workout exercises but zero sets
+- older backups restore with empty programs
+- orphan program-owned templates or missing program links are rejected in backup restore
+- portable program import rewrites all ids and remains additive
+
+## Non-goals
+
+Native widgets, account sync, social program marketplace, spreadsheet import, cycle-specific scoped
+edits, and exercise-level override tables are later additive slices.

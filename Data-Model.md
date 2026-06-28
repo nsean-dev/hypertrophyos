@@ -22,6 +22,7 @@ Exercise ──< ExerciseMuscle >── MuscleGroup
 Exercise ──< ExerciseImage
 PlanConfig (singleton per user) ──< PlanEquipment >── Equipment
 GymProfile ──< GymEquipment >── Equipment
+Program ──< WorkoutTemplate ──< TemplateExercise
 Workout ──< WorkoutExercise ──< ExerciseSet
 ProgressPhoto
 MuscleRecoveryState (1 per MuscleGroup, derived)
@@ -279,6 +280,36 @@ pure field copies.
 | target_sets / target_reps / target_weight_kg | num? | kg internally |
 | rest_seconds | int? | |
 
+## Program entities (P4 - Structured Programs)
+
+A **program is a plan, never a log**. It owns an ordered set of `WorkoutTemplate` days via
+`WorkoutTemplate.program_id` and `program_order_index`. Starting a program day creates a fresh
+workout; the logged sets from that workout remain the only performance source of truth. See
+`Programs-Spec.md`.
+
+### Program
+| Field | Type | Notes |
+|---|---|---|
+| id | text PK | prefix `prog` |
+| name | text | |
+| notes | text? | |
+| status | enum | active / library / completed / archived |
+| source | enum | manual / generated / imported |
+| cycle_count | int | 1-52 |
+| current_cycle_index | int | zero-based pointer |
+| current_template_index | int | zero-based pointer into ordered program templates |
+| workouts_per_week | int | copied from plan at creation/import time |
+| schedule_days | int[] | Sunday = 0 through Saturday = 6 |
+| session_duration_min | int | |
+| training_split | enum | mirrors `PlanConfig.training_split` |
+| goal | enum | mirrors `PlanConfig.goal` |
+| gym_profile_id | FK? | optional selected gym profile |
+| deload_mode | enum | none / first_cycle / last_cycle |
+| created_at / updated_at | datetime | |
+
+Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep
+`program_id = null`.
+
 ---
 
 ## Derived / computed entities
@@ -326,11 +357,14 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
-- **Full JSON backup (format v4):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log. **Restore accepts every shipped version** (v1 files predate templates, gym profiles, and progress photos; v2 files predate gym profiles and progress photos; v3 files predate progress photos); export always writes the current version.
+- **Full JSON backup (format v4):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log. **Restore accepts every shipped version** (v1 files predate templates, gym profiles, and progress photos; v2 files predate gym profiles and progress photos; v3 files predate progress photos; program support should restore older files with empty programs); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves
   existing workouts/templates untouched.
+- **Program JSON (format v1):** one `Program` plus its ordered `WorkoutTemplate` day plans and
+  `TemplateExercise` slots can be exported as a portable `kind: "program"` file. Import is additive
+  and rewrites all program/template/slot ids locally.
 
 ---
 
