@@ -1111,6 +1111,13 @@ export function buildProgramRecord(
   }
 }
 
+export function assertProgramCanBeActivated(program: Pick<Program, 'status'>): void {
+  if (program.status === 'archived') throw new Error('Restore the program before activating it.')
+  if (program.status === 'completed') {
+    throw new Error('Duplicate the completed program before activating it again.')
+  }
+}
+
 export async function createProgram(input: ProgramInput): Promise<string> {
   const program = buildProgramRecord(input)
   await db.programs.put(program)
@@ -1187,6 +1194,7 @@ export async function setActiveProgram(programId: string): Promise<void> {
   await db.transaction('rw', db.programs, async () => {
     const target = await db.programs.get(programId)
     if (!target) throw new Error('Program not found.')
+    assertProgramCanBeActivated(target)
     const now = Date.now()
     const activePrograms = await db.programs.where('status').equals('active').toArray()
     const demoted = activePrograms

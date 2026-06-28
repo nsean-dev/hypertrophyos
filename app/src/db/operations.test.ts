@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  assertProgramCanBeActivated,
   advanceProgramPointer,
   buildBodyMetricRecord,
   buildDuplicatedProgramRecords,
@@ -330,6 +331,18 @@ describe('buildProgramRecord', () => {
       createdAt: 4000,
       updatedAt: 4000,
     })
+  })
+})
+
+describe('assertProgramCanBeActivated', () => {
+  it('allows library or active programs', () => {
+    expect(() => assertProgramCanBeActivated({ status: 'library' })).not.toThrow()
+    expect(() => assertProgramCanBeActivated({ status: 'active' })).not.toThrow()
+  })
+
+  it('blocks archived and completed programs', () => {
+    expect(() => assertProgramCanBeActivated({ status: 'archived' })).toThrow(/restore/i)
+    expect(() => assertProgramCanBeActivated({ status: 'completed' })).toThrow(/duplicate/i)
   })
 })
 
