@@ -1,16 +1,23 @@
+import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
 import { updatePlanConfig } from '../../db/db'
 import {
   applyGymProfile,
+  deleteProgram,
   deleteGymProfile,
+  exportProgramJson,
+  importProgramJson,
   listGymProfileSummaries,
+  listProgramSummaries,
   savePlanAsGymProfile,
+  setActiveProgram,
 } from '../../db/operations'
 import { EQUIPMENT } from '../../db/content'
+import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
-import { surface } from '../../ui/errors'
-import type { Experience, Goal, PlanConfig, TrainingSplit, Variability } from '../../types'
+import { reportError, surface } from '../../ui/errors'
+import type { Experience, Goal, PlanConfig, ProgramStatus, TrainingSplit, Variability } from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
 const DAY_OPTIONS = [
@@ -114,11 +121,17 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 }
 
 export default function PlanScreen() {
+  const programFileRef = useRef<HTMLInputElement>(null)
   const plan = usePlanConfig()
+  const programs = useLiveQuery(() => listProgramSummaries(), [])
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
+  const [busyProgram, setBusyProgram] = useState<string | null>(null)
+  const [importingProgram, setImportingProgram] = useState(false)
+  const [programMessage, setProgramMessage] = useState<string | null>(null)
   const focusPointsUsed = plan.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
   const focusPointsFor = (muscleGroupId: number) =>
     plan.focusMuscleTargets.find((item) => item.muscleGroupId === muscleGroupId)?.points ?? 0
+  const programList = programs ?? []
 
   function toggleScheduleDay(day: number) {
     const selected = plan.scheduleDays.includes(day)
@@ -163,12 +176,161 @@ export default function PlanScreen() {
     surface(deleteGymProfile(id), 'Could not delete gym profile')
   }
 
+  async function onProgramFile(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    try {
+      const file = input.files?.[0]
+      if (!file) return
+      setImportingProgram(true)
+      setProgramMessage(null)
+      await importProgramJson(await file.text())
+      setProgramMessage('Program imported.')
+    } catch (err) {
+      reportError(err, 'Could not import program')
+    } finally {
+      setImportingProgram(false)
+      input.value = ''
+    }
+  }
+
+  async function activateProgram(id: string) {
+    if (busyProgram) return
+    setBusyProgram(`use:${id}`)
+    setProgramMessage(null)
+    try {
+      await setActiveProgram(id)
+      setProgramMessage('Program activated.')
+    } catch (err) {
+      reportError(err, 'Could not activate program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
+  async function exportProgram(id: string, name: string) {
+    if (busyProgram) return
+    setBusyProgram(`export:${id}`)
+    setProgramMessage(null)
+    try {
+      const json = await exportProgramJson(id)
+      const day = new Date().toISOString().slice(0, 10)
+      downloadText(
+        `hypertrophyos-program-${safeFileNamePart(name)}-${day}.json`,
+        json,
+        'application/json',
+      )
+      setProgramMessage('Program exported.')
+    } catch (err) {
+      reportError(err, 'Could not export program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
+  async function removeProgram(id: string, name: string) {
+    if (busyProgram || !confirm(`Delete program "${name}"? Historical workouts stay in your log.`)) return
+    setBusyProgram(`delete:${id}`)
+    setProgramMessage(null)
+    try {
+      await deleteProgram(id)
+      setProgramMessage('Program deleted.')
+    } catch (err) {
+      reportError(err, 'Could not delete program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
         <h1 className="font-display text-3xl tracking-tight text-ink">My Plan</h1>
         <p className="text-sm text-muted">Tunes how workouts are generated for you.</p>
       </div>
+
+      <Field
+        label="Programs"
+        hint="Structured programs stored on this device."
+      >
+        <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
+          <button
+            onClick={() => programFileRef.current?.click()}
+            disabled={importingProgram}
+            className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+          >
+            {importingProgram ? 'Importing...' : 'Import program'}
+          </button>
+          <input
+            ref={programFileRef}
+            type="file"
+            accept=".json,application/json"
+            onChange={onProgramFile}
+            className="hidden"
+          />
+          {programMessage && <p className="text-xs text-muted">{programMessage}</p>}
+          {programList.length === 0 ? (
+            <p className="text-xs text-muted-deep">No structured programs yet.</p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {programList.map(({ program, dayCount }) => {
+                const active = program.status === 'active'
+                const canActivate =
+                  dayCount > 0 && program.status !== 'completed' && program.status !== 'archived'
+                return (
+                  <div
+                    key={program.id}
+                    className={`rounded-lg border px-3 py-2 ${
+                      active ? 'border-accent/40 bg-focus' : 'border-ink/[0.07] bg-surface-2'
+                    }`}
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-ink">{program.name}</p>
+                        <p className="mt-0.5 text-xs text-muted-deep">
+                          {programStatusLabel(program.status)}
+                          {' - '}
+                          {dayCount} {dayCount === 1 ? 'day' : 'days'}
+                          {' - '}
+                          {formatProgramProgress(program, dayCount)}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 flex-wrap gap-1.5">
+                        <button
+                          onClick={() => {
+                            void activateProgram(program.id)
+                          }}
+                          disabled={active || !canActivate || busyProgram != null}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                        >
+                          {active ? 'Active' : busyProgram === `use:${program.id}` ? 'Using...' : 'Use'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            void exportProgram(program.id, program.name)
+                          }}
+                          disabled={busyProgram != null}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                        >
+                          {busyProgram === `export:${program.id}` ? 'Exporting...' : 'Export'}
+                        </button>
+                        <button
+                          onClick={() => {
+                            void removeProgram(program.id, program.name)
+                          }}
+                          disabled={busyProgram != null}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300 disabled:opacity-40"
+                        >
+                          {busyProgram === `delete:${program.id}` ? 'Deleting...' : 'Delete'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </Field>
 
       <Field label="Training split">
         <Segmented<TrainingSplit>
@@ -522,4 +684,32 @@ export default function PlanScreen() {
       </Field>
     </div>
   )
+}
+
+function programStatusLabel(status: ProgramStatus): string {
+  switch (status) {
+    case 'active':
+      return 'Active'
+    case 'completed':
+      return 'Completed'
+    case 'archived':
+      return 'Archived'
+    case 'library':
+      return 'Library'
+  }
+}
+
+function downloadText(filename: string, text: string, type: string) {
+  const blob = new Blob([text], { type })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function safeFileNamePart(name: string): string {
+  const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return safe || 'program'
 }

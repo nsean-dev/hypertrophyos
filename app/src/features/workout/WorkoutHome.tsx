@@ -18,8 +18,8 @@ import {
   listProgramSummaries,
   listTemplateSummaries,
   removeTemplateExercise,
-  type ProgramSummary,
 } from '../../db/operations'
+import { formatProgramProgress } from '../../lib/programs'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 
@@ -189,7 +189,7 @@ export default function WorkoutHome() {
                     {activeProgram.program.name}
                   </h2>
                   <p className="mt-1 text-sm text-muted">
-                    {programProgressLabel(activeProgram)}
+                    {formatProgramProgress(activeProgram.program, activeProgram.dayCount)}
                   </p>
                 </div>
                 <button
@@ -450,14 +450,6 @@ function downloadText(filename: string, text: string, type: string) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
-}
-
-function programProgressLabel({ program, dayCount }: ProgramSummary) {
-  if (dayCount === 0) return 'No workout days yet'
-  const dayIndex = Math.min(Math.max(Math.round(program.currentTemplateIndex), 0), dayCount - 1)
-  const cycleCount = Math.max(1, Math.round(program.cycleCount))
-  const cycleIndex = Math.min(Math.max(Math.round(program.currentCycleIndex), 0), cycleCount - 1)
-  return `Cycle ${cycleIndex + 1} of ${cycleCount} - Day ${dayIndex + 1} of ${dayCount}`
 }
 
 function safeFileNamePart(name: string): string {
