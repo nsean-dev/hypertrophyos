@@ -594,6 +594,73 @@ export function buildDuplicatedProgramRecords(
   return { program, workoutTemplates, templateExercises }
 }
 
+export function buildProgramRecordsFromTemplates(
+  input: ProgramInput,
+  sourceTemplates: WorkoutTemplate[],
+  sourceExercises: TemplateExercise[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  if (sourceTemplates.length === 0) throw new Error('Choose at least one saved workout.')
+  const sourceTemplateIds = new Set<string>()
+  for (const template of sourceTemplates) {
+    if (sourceTemplateIds.has(template.id)) throw new Error('Program days must be unique.')
+    if (template.programId != null) {
+      throw new Error('Only standalone saved workouts can be added to a new program.')
+    }
+    sourceTemplateIds.add(template.id)
+  }
+
+  const program = buildProgramRecord(input, { now, makeId })
+  program.currentTemplateIndex = clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)
+
+  const templateIdBySource = new Map<string, string>()
+  const workoutTemplates = sourceTemplates.map((template, index) => {
+    const templateId = makeId('wt')
+    templateIdBySource.set(template.id, templateId)
+    return {
+      ...template,
+      id: templateId,
+      name: template.name.trim() || `Day ${index + 1}`,
+      source: 'manual' as TemplateSource,
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: index,
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+
+  const exercisesByTemplate = new Map<string, TemplateExercise[]>()
+  for (const exercise of sourceExercises) {
+    if (!sourceTemplateIds.has(exercise.templateId)) {
+      throw new Error(`Program exercise ${exercise.id} points to a missing template.`)
+    }
+    const existing = exercisesByTemplate.get(exercise.templateId)
+    if (existing) existing.push(exercise)
+    else exercisesByTemplate.set(exercise.templateId, [exercise])
+  }
+
+  const templateExercises: TemplateExercise[] = []
+  for (const sourceTemplate of sourceTemplates) {
+    const templateId = templateIdBySource.get(sourceTemplate.id)
+    if (!templateId) throw new Error(`Program template ${sourceTemplate.id} was not copied.`)
+    const ordered = orderedTemplateExercises(exercisesByTemplate.get(sourceTemplate.id) ?? [])
+    if (ordered.length === 0) {
+      throw new Error(`Program day "${sourceTemplate.name.trim() || 'Day'}" needs at least one exercise.`)
+    }
+    for (const [orderIndex, exercise] of ordered.entries()) {
+      templateExercises.push({
+        ...exercise,
+        id: makeId('te'),
+        templateId,
+        orderIndex,
+      })
+    }
+  }
+
+  return { program, workoutTemplates, templateExercises }
+}
+
 export function buildDuplicatedTemplateRecords(
   source: WorkoutTemplate,
   sourceExercises: TemplateExercise[],
@@ -665,7 +732,9 @@ export interface TemplateSummary {
 
 /** Templates with their exercise counts, newest first (one templates read + one grouped count). */
 export async function listTemplateSummaries(): Promise<TemplateSummary[]> {
-  const templates = await db.workoutTemplates.orderBy('updatedAt').reverse().toArray()
+  const templates = (await db.workoutTemplates.orderBy('updatedAt').reverse().toArray()).filter(
+    (template) => template.programId == null,
+  )
   if (templates.length === 0) return []
   const tes = await db.templateExercises.toArray()
   const counts = new Map<string, number>()
@@ -856,6 +925,10 @@ export interface ProgramInput {
   deloadMode?: ProgramDeloadMode
 }
 
+export interface ProgramFromTemplatesInput extends ProgramInput {
+  templateIds: string[]
+}
+
 export interface ProgramSummary {
   program: Program
   dayCount: number
@@ -1005,6 +1078,33 @@ export function buildProgramRecord(
 export async function createProgram(input: ProgramInput): Promise<string> {
   const program = buildProgramRecord(input)
   await db.programs.put(program)
+  return program.id
+}
+
+export async function createProgramFromTemplates(input: ProgramFromTemplatesInput): Promise<string> {
+  const templateIds = [...new Set(input.templateIds.map((id) => id.trim()).filter(Boolean))]
+  if (templateIds.length === 0) throw new Error('Choose at least one saved workout.')
+
+  const sourceRows = await db.workoutTemplates.bulkGet(templateIds)
+  const sourceTemplates = templateIds.map((templateId, index) => {
+    const template = sourceRows[index]
+    if (!template) throw new Error(`Saved workout ${templateId} was not found.`)
+    return template
+  })
+  const templateIdSet = new Set(templateIds)
+  const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
+    templateIdSet.has(exercise.templateId),
+  )
+  const { program, workoutTemplates, templateExercises } = buildProgramRecordsFromTemplates(
+    input,
+    sourceTemplates,
+    sourceExercises,
+  )
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    await db.programs.put(program)
+    await db.workoutTemplates.bulkPut(workoutTemplates)
+    await db.templateExercises.bulkPut(templateExercises)
+  })
   return program.id
 }
 

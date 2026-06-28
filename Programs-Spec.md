@@ -96,6 +96,11 @@ First code slice should provide pure builders plus thin Dexie operations:
 
 - `buildProgramRecords(input, { now?, makeId? })` creates a `Program`, ordered program templates,
   and template exercises with fresh ids and contiguous order.
+- `buildProgramRecordsFromTemplates(input, templates, templateExercises, { now?, makeId? })` copies
+  standalone saved workouts into fresh program-owned days with fresh ids and contiguous day/slot
+  order.
+- `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
+  workouts, preserving the originals as reusable saved workouts.
 - `listProgramSummaries()` returns programs with day count and active marker.
 - `listProgramDaySummaries(programId)` returns ordered template days with exercise counts for a
   compact detail view.

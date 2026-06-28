@@ -4,6 +4,7 @@ import { usePlanConfig } from '../../ui/hooks'
 import { updatePlanConfig } from '../../db/db'
 import {
   applyGymProfile,
+  createProgramFromTemplates,
   deleteProgramDay,
   deleteProgram,
   deleteGymProfile,
@@ -14,6 +15,7 @@ import {
   listGymProfileSummaries,
   listProgramDaySummaries,
   listProgramSummaries,
+  listTemplateSummaries,
   moveProgramDay,
   savePlanAsGymProfile,
   setActiveProgram,
@@ -23,6 +25,7 @@ import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
+import type { TemplateSummary } from '../../db/operations'
 import type { Experience, Goal, PlanConfig, ProgramStatus, TrainingSplit, Variability } from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
@@ -130,6 +133,7 @@ export default function PlanScreen() {
   const programFileRef = useRef<HTMLInputElement>(null)
   const plan = usePlanConfig()
   const programs = useLiveQuery(() => listProgramSummaries(), [])
+  const templates = useLiveQuery(() => listTemplateSummaries(), [])
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
   const [busyProgram, setBusyProgram] = useState<string | null>(null)
   const [expandedProgram, setExpandedProgram] = useState<string | null>(null)
@@ -287,6 +291,11 @@ export default function PlanScreen() {
             accept=".json,application/json"
             onChange={onProgramFile}
             className="hidden"
+          />
+          <ProgramCreator
+            plan={plan}
+            templates={templates}
+            onCreated={() => setProgramMessage('Program created.')}
           />
           {programMessage && <p className="text-xs text-muted">{programMessage}</p>}
           {programList.length === 0 ? (
@@ -721,6 +730,122 @@ export default function PlanScreen() {
           className="w-full resize-none rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
         />
       </Field>
+    </div>
+  )
+}
+
+function ProgramCreator({
+  plan,
+  templates,
+  onCreated,
+}: {
+  plan: PlanConfig
+  templates: TemplateSummary[] | undefined
+  onCreated: () => void
+}) {
+  const [name, setName] = useState('My Program')
+  const [cycleCount, setCycleCount] = useState(4)
+  const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([])
+  const [creating, setCreating] = useState(false)
+  const templateList = templates ?? []
+  const selectedSet = new Set(selectedTemplateIds)
+  const selectedIdsInList = templateList
+    .filter(({ template }) => selectedSet.has(template.id))
+    .map(({ template }) => template.id)
+
+  function toggleTemplate(id: string) {
+    setSelectedTemplateIds((current) =>
+      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
+    )
+  }
+
+  async function createFromTemplates() {
+    if (creating || selectedIdsInList.length === 0) return
+    setCreating(true)
+    try {
+      await createProgramFromTemplates({
+        name,
+        cycleCount,
+        workoutsPerWeek: plan.workoutsPerWeek,
+        scheduleDays: plan.scheduleDays,
+        sessionDurationMin: plan.sessionDurationMin,
+        trainingSplit: plan.trainingSplit,
+        goal: plan.goal,
+        gymProfileId: plan.activeGymProfileId,
+        deloadMode: 'none',
+        templateIds: selectedIdsInList,
+      })
+      setSelectedTemplateIds([])
+      onCreated()
+    } catch (err) {
+      reportError(err, 'Could not create program')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-3 border-b border-ink/[0.07] pb-3">
+      <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
+        <Field label="New program">
+          <input
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </Field>
+        <Field label="Cycles">
+          <input
+            type="number"
+            min={1}
+            max={52}
+            value={cycleCount}
+            onChange={(e) => setCycleCount(Number(e.target.value) || 1)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </Field>
+      </div>
+      {templates === undefined ? (
+        <p className="text-xs text-muted-deep">Loading saved workouts...</p>
+      ) : templateList.length === 0 ? (
+        <p className="text-xs text-muted-deep">No saved workouts available.</p>
+      ) : (
+        <div className="grid gap-2 sm:grid-cols-2">
+          {templateList.map(({ template, exerciseCount }) => {
+            const checked = selectedSet.has(template.id)
+            return (
+              <label
+                key={template.id}
+                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${
+                  checked ? 'bg-focus ring-1 ring-accent/40' : 'bg-surface-2'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => toggleTemplate(template.id)}
+                  className="h-4 w-4 accent-accent"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-medium text-ink">{template.name}</span>
+                  <span className="block text-xs text-muted-deep">
+                    {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+                  </span>
+                </span>
+              </label>
+            )
+          })}
+        </div>
+      )}
+      <button
+        onClick={() => {
+          void createFromTemplates()
+        }}
+        disabled={creating || selectedIdsInList.length === 0}
+        className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+      >
+        {creating ? 'Creating...' : `Create program${selectedIdsInList.length > 0 ? ` (${selectedIdsInList.length})` : ''}`}
+      </button>
     </div>
   )
 }

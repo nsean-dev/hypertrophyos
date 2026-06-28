@@ -10,6 +10,7 @@ import {
   buildImportedProgramRecords,
   buildImportedTemplateRecords,
   buildProgramRecord,
+  buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
@@ -619,6 +620,78 @@ describe('buildDuplicatedProgramRecords', () => {
         [te({ id: 'te_orphan', templateId: 'wt_missing' })],
       ),
     ).toThrow(/missing template/i)
+  })
+})
+
+describe('buildProgramRecordsFromTemplates', () => {
+  const input = {
+    name: '  Four Week Split  ',
+    notes: '  base block  ',
+    cycleCount: 4,
+    currentTemplateIndex: 99,
+    workoutsPerWeek: 2,
+    scheduleDays: [1, 4],
+    sessionDurationMin: 50,
+    trainingSplit: 'upper_lower' as const,
+    goal: 'build_muscle' as const,
+    gymProfileId: null,
+    deloadMode: 'none' as const,
+  }
+
+  it('creates a program from standalone saved workouts with fresh day and slot ids', () => {
+    const result = buildProgramRecordsFromTemplates(
+      input,
+      [
+        tpl({ id: 'wt_upper', name: 'Upper', source: 'from_workout', sourceWorkoutId: 'w_old' }),
+        tpl({ id: 'wt_lower', name: 'Lower' }),
+      ],
+      [
+        te({ id: 'te_lower', templateId: 'wt_lower', orderIndex: 0, exerciseId: EXERCISES[2].id }),
+        te({ id: 'te_upper_late', templateId: 'wt_upper', orderIndex: 4, exerciseId: EXERCISES[1].id }),
+        te({ id: 'te_upper_early', templateId: 'wt_upper', orderIndex: 1, exerciseId: EXERCISES[0].id }),
+      ],
+      { now: 7000, makeId: idGen() },
+    )
+
+    expect(result.program).toMatchObject({
+      id: 'prog_1',
+      name: 'Four Week Split',
+      notes: 'base block',
+      status: 'library',
+      source: 'manual',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 1,
+      createdAt: 7000,
+      updatedAt: 7000,
+    })
+    expect(result.workoutTemplates.map((template) => template.id)).toEqual(['wt_2', 'wt_3'])
+    expect(result.workoutTemplates.map((template) => template.name)).toEqual(['Upper', 'Lower'])
+    expect(result.workoutTemplates.map((template) => template.programId)).toEqual(['prog_1', 'prog_1'])
+    expect(result.workoutTemplates.map((template) => template.programOrderIndex)).toEqual([0, 1])
+    expect(result.workoutTemplates.every((template) => template.source === 'manual')).toBe(true)
+    expect(result.workoutTemplates.every((template) => template.sourceWorkoutId == null)).toBe(true)
+    expect(result.templateExercises.map((exercise) => exercise.id)).toEqual(['te_4', 'te_5', 'te_6'])
+    expect(result.templateExercises.map((exercise) => exercise.templateId)).toEqual(['wt_2', 'wt_2', 'wt_3'])
+    expect(result.templateExercises.map((exercise) => exercise.exerciseId)).toEqual([
+      EXERCISES[0].id,
+      EXERCISES[1].id,
+      EXERCISES[2].id,
+    ])
+    expect(result.templateExercises.map((exercise) => exercise.orderIndex)).toEqual([0, 1, 0])
+  })
+
+  it('rejects program-owned templates and empty source days', () => {
+    expect(() =>
+      buildProgramRecordsFromTemplates(
+        input,
+        [tpl({ id: 'wt_program', programId: 'prog_old', programOrderIndex: 0 })],
+        [te({ templateId: 'wt_program' })],
+      ),
+    ).toThrow(/standalone/i)
+
+    expect(() =>
+      buildProgramRecordsFromTemplates(input, [tpl({ id: 'wt_empty' })], []),
+    ).toThrow(/at least one exercise/i)
   })
 })
 
