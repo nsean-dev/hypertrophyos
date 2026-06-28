@@ -162,7 +162,7 @@ rewritten to the new local ids.
 First program UI should stay utilitarian:
 
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
-- Workout tab: "Next program workout" starts the active program's current template.
+- Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, and move/duplicate/delete
   controls.
 

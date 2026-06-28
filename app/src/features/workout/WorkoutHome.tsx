@@ -15,6 +15,7 @@ import {
   renameTemplate,
   exportWorkoutTemplateJson,
   importWorkoutTemplateJson,
+  listProgramDaySummaries,
   listProgramSummaries,
   listTemplateSummaries,
   removeTemplateExercise,
@@ -160,6 +161,19 @@ export default function WorkoutHome() {
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
   const templateList = templates ?? []
   const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
+  const activeProgramDays = useLiveQuery(
+    () => activeProgram ? listProgramDaySummaries(activeProgram.program.id) : Promise.resolve([]),
+    [activeProgram?.program.id],
+  )
+  const activeProgramDay =
+    activeProgram && activeProgramDays && activeProgramDays.length > 0
+      ? activeProgramDays[
+          Math.min(
+            Math.max(Math.round(activeProgram.program.currentTemplateIndex), 0),
+            activeProgramDays.length - 1,
+          )
+        ]
+      : null
 
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
@@ -188,6 +202,11 @@ export default function WorkoutHome() {
                   <h2 className="truncate font-display text-2xl text-ink">
                     {activeProgram.program.name}
                   </h2>
+                  {activeProgramDay && (
+                    <p className="mt-1 truncate text-sm font-semibold text-ink">
+                      Next: {activeProgramDay.template.name}
+                    </p>
+                  )}
                   <p className="mt-1 text-sm text-muted">
                     {formatProgramProgress(activeProgram.program, activeProgram.dayCount)}
                   </p>
