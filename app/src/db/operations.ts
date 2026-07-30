@@ -778,6 +778,85 @@ export async function createWorkoutFromTemplate(templateId: string): Promise<str
   return workout.id
 }
 
+/** Get the most recent non‑warmup logged weight (kg) for an exercise. */
+async function getLatestLoggedWeight(exerciseId: string): Promise<number | null> {
+  const sets = await db.exerciseSets.toArray()
+  const workoutExercises = await db.workoutExercises.toArray()
+  
+  // Map workoutExerciseId → exerciseId
+  const exerciseIdByWe = new Map<string, string>()
+  for (const we of workoutExercises) {
+    exerciseIdByWe.set(we.id, we.exerciseId)
+  }
+  
+  let latestWeight: number | null = null
+  let latestTime = 0
+  
+  for (const set of sets) {
+    if (set.isWarmup || set.weightKg == null || set.weightKg <= 0) continue
+    
+    const exId = exerciseIdByWe.get(set.workoutExerciseId)
+    if (exId === exerciseId && set.loggedAt && set.loggedAt > latestTime) {
+      latestWeight = set.weightKg
+      latestTime = set.loggedAt
+    }
+  }
+  
+  return latestWeight
+}
+
+export interface TemplateStartOptions {
+  /** Whether to regenerate the workout with current recovery/equipment */
+  regenerate?: boolean
+  /** Weight adaptation mode: 'original_template' | 'latest_logged' | 'current_recommendation' */
+  weightAdaptation?: 'original_template' | 'latest_logged' | 'current_recommendation'
+}
+
+/**
+ * Create workout from template with advanced options for regeneration and weight adaptation.
+ * Returns the new workout id.
+ */
+export async function createWorkoutFromTemplateWithOptions(
+  templateId: string,
+  options: TemplateStartOptions = {}
+): Promise<string> {
+  const template = await db.workoutTemplates.get(templateId)
+  if (!template) throw new Error('Template not found.')
+  
+  const tes = await getTemplateExercises(templateId)
+  
+  // If regeneration is requested, we need to implement that logic
+  // For now, we'll just use the standard template creation
+  // TODO: Implement regeneration logic
+  
+  // Apply weight adaptation if requested
+  let adaptedExercises = tes
+  if (options.weightAdaptation && options.weightAdaptation !== 'original_template') {
+    if (options.weightAdaptation === 'latest_logged') {
+      // Create a new array with updated weights
+      adaptedExercises = []
+      for (const te of tes) {
+        let targetWeightKg = te.targetWeightKg
+        if (te.targetWeightKg != null) {
+          const latestWeight = await getLatestLoggedWeight(te.exerciseId)
+          if (latestWeight !== null) {
+            targetWeightKg = latestWeight
+          }
+        }
+        adaptedExercises.push({ ...te, targetWeightKg })
+      }
+    }
+    // 'current_recommendation' not yet implemented
+  }
+  
+  const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, adaptedExercises)
+  await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
+    await db.workouts.put(workout)
+    if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+  })
+  return workout.id
+}
+
 export async function renameTemplate(templateId: string, name: string): Promise<void> {
   await db.workoutTemplates.update(templateId, {
     name: name.trim() || 'Template',

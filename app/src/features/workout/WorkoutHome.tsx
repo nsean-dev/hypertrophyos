@@ -8,6 +8,7 @@ import {
   createWorkoutFromProgramNextDay,
   generateAndCreateWorkout,
   createWorkoutFromTemplate,
+  createWorkoutFromTemplateWithOptions,
   deleteTemplate,
   duplicateTemplate,
   getTemplateExercises,
@@ -20,6 +21,7 @@ import {
   listTemplateSummaries,
   removeTemplateExercise,
 } from '../../db/operations'
+import type { TemplateStartOptions } from '../../db/operations'
 import { formatProgramProgress } from '../../lib/programs'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
@@ -43,6 +45,9 @@ export default function WorkoutHome() {
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
+  const [showTemplateOptions, setShowTemplateOptions] = useState(false)
+  const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
   const recent = useLiveQuery(
     () => db.workouts.where('status').equals('completed').reverse().limit(3).sortBy('completedAt'),
@@ -82,6 +87,20 @@ export default function WorkoutHome() {
     let workoutId: string
     try {
       workoutId = await createWorkoutFromTemplate(id)
+    } catch (err) {
+      reportError(err, 'Could not start from template')
+      setBusyTemplate(null)
+      return
+    }
+    navigate(`/workout/${workoutId}`)
+  }
+
+  async function startFromTemplateWithOptions(id: string, options: TemplateStartOptions) {
+    if (busyTemplate) return
+    setBusyTemplate(id)
+    let workoutId: string
+    try {
+      workoutId = await createWorkoutFromTemplateWithOptions(id, options)
     } catch (err) {
       reportError(err, 'Could not start from template')
       setBusyTemplate(null)
