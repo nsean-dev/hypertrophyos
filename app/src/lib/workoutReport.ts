@@ -61,3 +61,14 @@ export function buildWorkoutReport(input: WorkoutReportInput): string {
 
   return lines.join('\n')
 }
+
+// Re-export enhanced workout report functionality
+export { buildEnhancedWorkoutReport, enhancedReportToText } from './enhancedWorkoutReport'
+export type {
+  EnhancedWorkoutReport,
+  PRSection,
+  MuscleTargetProgressSection,
+  RecoveryImpactSection,
+  NextSessionHint,
+  ExerciseSummary,
+} from './enhancedWorkoutReport'

@@ -1,0 +1,211 @@
+import { describe, expect, it, vi } from 'vitest'
+import { buildEnhancedWorkoutReport, enhancedReportToText } from './enhancedWorkoutReport'
+import { db } from '../db/db'
+
+// Mock the database module
+vi.mock('../db/db', () => ({
+  db: {
+    workouts: {
+      get: vi.fn(),
+    },
+    workoutExercises: {
+      where: vi.fn(() => ({
+        equals: vi.fn(() => ({
+          sortBy: vi.fn(),
+        })),
+      })),
+    },
+    exerciseSets: {
+      where: vi.fn(() => ({
+        equals: vi.fn(() => ({
+          sortBy: vi.fn(),
+        })),
+      })),
+    },
+    settings: {
+      get: vi.fn(),
+    },
+    planConfig: {
+      get: vi.fn(),
+    },
+  },
+}))
+
+// Mock the content module
+vi.mock('../db/content', () => ({
+  getExercise: vi.fn((id: string) => ({
+    id,
+    name: `Mock ${id}`,
+    muscles: [{ muscleGroupId: 1, role: 'primary', weight: 1 }],
+  })),
+}))
+
+// Mock the engines
+vi.mock('../engines/strength', () => ({
+  findPRSetIds: vi.fn(() => new Set()),
+  STRENGTH_CONFIG: {},
+}))
+
+vi.mock('../engines/targets', () => ({
+  computeWeeklyTargets: vi.fn(() => ({
+    muscles: [],
+    overallPct: -1,
+  })),
+}))
+
+vi.mock('../engines/recovery', () => ({
+  computeRecovery: vi.fn(() => []),
+  RECOVERY_CONFIG: {},
+}))
+
+vi.mock('../lib/volume', () => ({
+  totalVolumeKg: vi.fn(() => 1800),
+}))
+
+vi.mock('../engines/calories', () => ({
+  estimateCalories: vi.fn(() => 240),
+}))
+
+describe('enhancedWorkoutReport', () => {
+  it('should build an enhanced workout report', async () => {
+    // Mock workout data
+    const mockWorkout = {
+      id: 'test-workout',
+      name: 'Push Day',
+      completedAt: Date.now(),
+      startedAt: Date.now() - 45 * 60000,
+    }
+
+    const mockWorkoutExercises = [
+      {
+        id: 'we1',
+        workoutId: 'test-workout',
+        exerciseId: 'bench-press',
+        orderIndex: 0,
+      },
+    ]
+
+    const mockSets = [
+      {
+        id: 'set1',
+        workoutExerciseId: 'we1',
+        setIndex: 0,
+        reps: 8,
+        weightKg: 60,
+        isWarmup: true,
+        multiplier: 1,
+        loggedAt: Date.now(),
+      },
+      {
+        id: 'set2',
+        workoutExerciseId: 'we1',
+        setIndex: 1,
+        reps: 10,
+        weightKg: 80,
+        isWarmup: false,
+        multiplier: 1,
+        rir: 2,
+        hitFailure: true,
+        loggedAt: Date.now(),
+      },
+    ]
+
+    const mockSettings = {
+      bodyweightKg: 70,
+      units: 'kg' as const,
+    }
+
+    const mockPlan = {
+      experience: 'intermediate' as const,
+      goal: 'build_muscle' as const,
+    }
+
+    // Setup mocks
+    vi.mocked(db.workouts.get).mockResolvedValue(mockWorkout)
+    vi.mocked(db.workoutExercises.where).mockReturnValue({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve(mockWorkoutExercises)),
+      })),
+    } as any)
+    vi.mocked(db.exerciseSets.where).mockReturnValue({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve(mockSets)),
+      })),
+    } as any)
+    vi.mocked(db.settings.get).mockResolvedValue(mockSettings)
+    vi.mocked(db.planConfig.get).mockResolvedValue(mockPlan)
+
+    // Call the function
+    const report = await buildEnhancedWorkoutReport('test-workout')
+
+    // Verify basic structure
+    expect(report).toHaveProperty('workoutId', 'test-workout')
+    expect(report).toHaveProperty('workoutName', 'Push Day')
+    expect(report).toHaveProperty('volumeKg', 1800)
+    expect(report).toHaveProperty('calories', 240)
+    expect(report).toHaveProperty('units', 'kg')
+    
+    // Verify enhanced sections exist
+    expect(report).toHaveProperty('prs')
+    expect(report).toHaveProperty('muscleTargetProgress')
+    expect(report).toHaveProperty('recoveryImpact')
+    expect(report).toHaveProperty('nextSessionHints')
+    expect(report).toHaveProperty('exercises')
+  })
+
+  it('should convert enhanced report to text', () => {
+    const mockReport = {
+      workoutId: 'test-workout',
+      workoutName: 'Push Day',
+      completedAt: Date.now(),
+      durationMin: 45,
+      volumeKg: 1800,
+      calories: 240,
+      units: 'kg' as const,
+      prs: [],
+      muscleTargetProgress: {
+        weekStart: Date.now() - 86400000,
+        weekEnd: Date.now() + 6 * 86400000,
+        muscles: [],
+        overallPct: 75,
+        goalsHit: 8,
+        totalMuscles: 14,
+      },
+      recoveryImpact: {
+        muscles: [],
+        overallRecovery: 85,
+        mostFatiguedMuscles: ['Chest', 'Shoulders'],
+        mostFreshMuscles: ['Calves', 'Forearms'],
+      },
+      nextSessionHints: [
+        {
+          type: 'muscle_focus' as const,
+          priority: 'high' as const,
+          message: 'Chest is behind weekly target (60%)',
+          suggestion: 'Consider focusing on Chest in your next session',
+        },
+      ],
+      exercises: [
+        {
+          name: 'Bench Press',
+          sets: [
+            { reps: 8, weightKg: 60, isWarmup: true, multiplier: 1 },
+            { reps: 10, weightKg: 80, isWarmup: false, multiplier: 1, rir: 2, hitFailure: true },
+          ],
+        },
+      ],
+    }
+
+    const text = enhancedReportToText(mockReport as any)
+    
+    // Verify text contains expected sections
+    expect(text).toContain('Push Day')
+    expect(text).toContain('1800 kg volume')
+    expect(text).toContain('240 kcal')
+    expect(text).toContain('Weekly Muscle Targets')
+    expect(text).toContain('Recovery Impact')
+    expect(text).toContain('Next Session Hints')
+    expect(text).toContain('Exercise Details')
+    expect(text).toContain('Bench Press')
+  })
+})

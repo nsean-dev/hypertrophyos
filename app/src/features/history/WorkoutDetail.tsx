@@ -8,7 +8,7 @@ import { reportError } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
-import { buildWorkoutReport } from '../../lib/workoutReport'
+import { buildEnhancedWorkoutReport, enhancedReportToText } from '../../lib/workoutReport'
 import { estimateCalories } from '../../engines/calories'
 
 export default function WorkoutDetail() {
@@ -43,29 +43,19 @@ export default function WorkoutDetail() {
       ? (workout.completedAt - workout.startedAt) / 60000
       : undefined
   const calories = estimateCalories(allSets, settings.bodyweightKg, durationMin)
-  const completedLabel = workout.completedAt ? new Date(workout.completedAt).toLocaleString() : ''
 
   async function copyReport() {
     if (!navigator.clipboard) {
       setCopyStatus('Clipboard unavailable')
       return
     }
-    const report = buildWorkoutReport({
-      workoutName: workout.name,
-      completedLabel,
-      durationMin,
-      volumeKg: volume,
-      calories,
-      units: settings.units,
-      exercises: blocks.map(({ we, exercise, sets }) => ({
-        name: exercise?.name ?? we.exerciseId,
-        sets,
-      })),
-    })
     try {
-      await navigator.clipboard.writeText(report)
+      const report = await buildEnhancedWorkoutReport(workout.id)
+      const textReport = enhancedReportToText(report)
+      await navigator.clipboard.writeText(textReport)
       setCopyStatus('Copied')
-    } catch {
+    } catch (err) {
+      reportError(err, 'Could not generate enhanced report')
       setCopyStatus('Copy failed')
     }
   }
