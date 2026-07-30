@@ -7,7 +7,6 @@ import {
   createWorkout,
   createWorkoutFromProgramNextDay,
   generateAndCreateWorkout,
-  createWorkoutFromTemplate,
   createWorkoutFromTemplateWithOptions,
   deleteTemplate,
   duplicateTemplate,
@@ -45,8 +44,7 @@ export default function WorkoutHome() {
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
-  const [showTemplateOptions, setShowTemplateOptions] = useState(false)
+
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
   const recent = useLiveQuery(
@@ -81,19 +79,7 @@ export default function WorkoutHome() {
     navigate(`/workout/${id}`)
   }
 
-  async function startFromTemplate(id: string) {
-    if (busyTemplate) return
-    setBusyTemplate(id)
-    let workoutId: string
-    try {
-      workoutId = await createWorkoutFromTemplate(id)
-    } catch (err) {
-      reportError(err, 'Could not start from template')
-      setBusyTemplate(null)
-      return
-    }
-    navigate(`/workout/${workoutId}`)
-  }
+
 
   async function startFromTemplateWithOptions(id: string, options: TemplateStartOptions) {
     if (busyTemplate) return
@@ -319,7 +305,7 @@ export default function WorkoutHome() {
               <li key={template.id} className="ol-card p-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <button
-                    onClick={() => startFromTemplate(template.id)}
+                    onClick={() => startFromTemplateWithOptions(template.id, templateOptions[template.id] || {})}
                     disabled={busyTemplate != null}
                     className="min-w-0 flex-1 text-left disabled:opacity-60"
                   >
@@ -365,7 +351,48 @@ export default function WorkoutHome() {
                     </button>
                   </div>
                 </div>
-                {expandedTemplate === template.id && <TemplateExerciseEditor templateId={template.id} />}
+                {expandedTemplate === template.id && (
+                  <div>
+                    <div className="mt-3 border-t border-ink/[0.07] pt-3">
+                      <div className="flex flex-col gap-2">
+                        <Toggle
+                          label="Regenerate with current recovery"
+                          on={templateOptions[template.id]?.regenerate || false}
+                          onChange={(checked) => {
+                            setTemplateOptions(prev => ({
+                              ...prev,
+                              [template.id]: {
+                                ...prev[template.id],
+                                regenerate: checked
+                              }
+                            }))
+                          }}
+                        />
+                        <div className="flex items-center justify-between py-1">
+                          <span className="text-sm text-ink">Weight adaptation</span>
+                          <select
+                            className="rounded border border-ink/20 bg-base px-2 py-1 text-sm"
+                            value={templateOptions[template.id]?.weightAdaptation || 'original_template'}
+                            onChange={(e) => {
+                              setTemplateOptions(prev => ({
+                                ...prev,
+                                [template.id]: {
+                                  ...prev[template.id],
+                                  weightAdaptation: e.target.value as 'original_template' | 'latest_logged' | 'current_recommendation'
+                                }
+                              }))
+                            }}
+                          >
+                            <option value="original_template">Keep template weights</option>
+                            <option value="latest_logged">Use latest logged weight</option>
+                            <option value="current_recommendation">Use current recommendation</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+                    <TemplateExerciseEditor templateId={template.id} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>
@@ -500,6 +527,21 @@ function TemplateExerciseEditor({ templateId }: { templateId: string }) {
         )
       })}
     </ul>
+  )
+}
+
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <button onClick={() => onChange(!on)} className="flex items-center justify-between py-1 text-left">
+      <span className="text-sm text-ink">{label}</span>
+      <span
+        className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-accent' : 'bg-raised'}`}
+      >
+        <span
+          className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${on ? 'left-[22px]' : 'left-0.5'}`}
+        />
+      </span>
+    </button>
   )
 }
 

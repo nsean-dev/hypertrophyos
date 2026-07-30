@@ -1,0 +1,364 @@
+import { useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router-dom'
+import { db } from '../../db/db'
+import { getExercise } from '../../db/content'
+import { logSet } from '../../db/operations'
+import { displayToKg, kgToDisplay } from '../../lib/units'
+import { parseNonNegative } from '../../lib/num'
+import { effectiveLoad } from '../../lib/volume'
+import { reportError } from '../../ui/errors'
+import { usePlanConfig } from '../../ui/hooks'
+import PlateBreakdown from './PlateBreakdown'
+import type { Units, WorkoutExercise } from '../../types'
+
+const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
+  add_reps: 'Add reps',
+  increase_weight: 'Increase load',
+  hold: 'Hold',
+  deload: 'Deload',
+  blocked: 'Blocked',
+}
+
+interface GuidedExerciseLogCardProps {
+  we: WorkoutExercise
+  units: Units
+  onSetLogged: (restSeconds?: number | null) => void
+  onPrevious: () => void
+  onNext: () => void
+  isFirst: boolean
+  isLast: boolean
+}
+
+export default function GuidedExerciseLogCard({
+  we,
+  units,
+  onSetLogged,
+  onPrevious,
+  onNext,
+  isFirst,
+  isLast,
+}: GuidedExerciseLogCardProps) {
+  const exercise = getExercise(we.exerciseId)
+  const plan = usePlanConfig()
+  const sets = useLiveQuery(
+    () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
+    [we.id],
+  )
+  const [reps, setReps] = useState('')
+  const [weight, setWeight] = useState('')
+  const [multiplier, setMultiplier] = useState('')
+  const [rir, setRir] = useState('')
+  const [hitFailure, setHitFailure] = useState(false)
+  const [warmup, setWarmup] = useState(false)
+
+  if (!exercise) return null
+  const rows = sets ?? []
+  const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
+  const hasWarmups = rows.some((s) => s.isWarmup)
+  const progressionReasons = we.progressionReasons ?? []
+
+  // Generator prescription (if this slot was generated), shown + used as placeholders.
+  const targetWeightDisplay =
+    we.targetWeightKg != null ? Number(kgToDisplay(we.targetWeightKg, units).toFixed(1)) : null
+  const prescription =
+    we.targetSets != null && we.targetReps != null
+      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}`
+      : null
+
+  // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
+  const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
+  const plateWeight = parseNonNegative(weight) ?? targetWeightDisplay
+  const showWarmupSuggestions =
+    plan.warmupSetsEnabled &&
+    !hasWarmups &&
+    exercise.mechanic === 'compound' &&
+    we.targetWeightKg != null &&
+    we.targetWeightKg > 0
+  const warmupTargetWeightKg = showWarmupSuggestions ? we.targetWeightKg : null
+
+  async function add() {
+    const r = parseNonNegative(reps)
+    const wDisplay = parseNonNegative(weight)
+    const m = parseNonNegative(multiplier)
+    const rpeReserve = parseNonNegative(rir)
+    const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
+    try {
+      await logSet(we.id, {
+        reps: r,
+        weightKg,
+        isWarmup: warmup,
+        multiplier: m ?? 1,
+        rir: rpeReserve,
+        hitFailure,
+      })
+    } catch (err) {
+      reportError(err, 'Could not log set')
+      return
+    }
+    setReps('')
+    setWeight('')
+    setMultiplier('')
+    setRir('')
+    setHitFailure(false)
+    if (!warmup) onSetLogged(we.restSeconds)
+  }
+
+  async function addWarmupSet(percent: number, warmupReps: number) {
+    if (we.targetWeightKg == null) return
+    try {
+      await logSet(we.id, {
+        reps: warmupReps,
+        weightKg: we.targetWeightKg * percent,
+        isWarmup: true,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    } catch (err) {
+      reportError(err, 'Could not log warm-up')
+    }
+  }
+
+  function prefillFromLast() {
+    if (!lastWorking) return
+    setReps(lastWorking.reps != null ? String(lastWorking.reps) : '')
+    setWeight(
+      lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
+    )
+    setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
+    setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
+    setHitFailure(lastWorking.hitFailure === true)
+  }
+
+  function quickAdd(repsValue: number, weightValue?: number) {
+    if (weightValue !== undefined) {
+      setWeight(String(weightValue))
+    }
+    setReps(String(repsValue))
+    // Auto-submit after a short delay
+    setTimeout(() => {
+      add()
+    }, 100)
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* Exercise header */}
+      <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
+        <div className="flex items-center justify-between">
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              {we.isFocus && (
+                <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                  Focus
+                </span>
+              )}
+              {we.supersetGroup != null && (
+                <span
+                  title="Superset group"
+                  className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted"
+                >
+                  S{we.supersetGroup}
+                </span>
+              )}
+              <Link to={`/library/${exercise.id}`} className="truncate text-lg font-semibold text-ink">
+                {exercise.name}
+              </Link>
+            </div>
+            <p className="text-sm capitalize text-muted-deep">
+              {exercise.equipment ?? 'bodyweight'}
+              {prescription && <span className="text-accent/80"> - {prescription}</span>}
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-deep">
+              {rows.filter(s => !s.isWarmup).length} sets
+            </span>
+          </div>
+        </div>
+
+        {progressionReasons.length > 0 && (
+          <div className="mt-3 rounded-lg bg-base-deep px-3 py-2">
+            <p className="text-xs font-semibold uppercase text-accent">
+              {we.progressionAction ? PROGRESSION_LABELS[we.progressionAction] : 'Recommendation'}
+            </p>
+            <p className="mt-0.5 text-sm leading-5 text-muted-deep">
+              {progressionReasons.join(' ')}
+            </p>
+          </div>
+        )}
+
+        {isBarbell && plateWeight != null && plateWeight > 0 && (
+          <div className="mt-3">
+            <PlateBreakdown
+              weightDisplay={plateWeight}
+              units={units}
+              barWeightKg={plan.barWeightKg}
+              availablePlatesKg={plan.availablePlatesKg}
+            />
+          </div>
+        )}
+
+        {warmupTargetWeightKg != null && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+            <span className="text-muted-deep">Quick warm-ups:</span>
+            <button
+              onClick={() => addWarmupSet(0.5, 5)}
+              className="rounded-lg bg-surface-2 px-3 py-2 text-muted hover:text-ink"
+            >
+              5 @ {Number(kgToDisplay(warmupTargetWeightKg * 0.5, units).toFixed(1))} {units}
+            </button>
+            <button
+              onClick={() => addWarmupSet(0.75, 3)}
+              className="rounded-lg bg-surface-2 px-3 py-2 text-muted hover:text-ink"
+            >
+              3 @ {Number(kgToDisplay(warmupTargetWeightKg * 0.75, units).toFixed(1))} {units}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Previous performance */}
+      {rows.length > 0 && (
+        <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
+          <h3 className="mb-2 text-sm font-semibold text-ink">Previous Sets</h3>
+          <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
+            <span>Set</span>
+            <span>Reps</span>
+            <span>Weight</span>
+            <span>RIR</span>
+            <span>Load</span>
+          </div>
+          {rows.map((s, i) => (
+            <div key={s.id} className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 py-2 border-t border-ink/[0.07]">
+              <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
+                {s.isWarmup ? 'W' : i + 1}
+              </span>
+              <span className="text-sm text-ink">{s.reps ?? '-'}</span>
+              <span className="text-sm text-ink">
+                {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
+              </span>
+              <span className="text-sm text-ink">{s.rir ?? '-'}</span>
+              <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
+                {Math.round(effectiveLoad(s))}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Fast log controls */}
+      <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
+        <h3 className="mb-3 text-sm font-semibold text-ink">Quick Log</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <button
+            onClick={() => quickAdd(we.targetReps || 8, targetWeightDisplay || undefined)}
+            className="rounded-lg bg-accent/20 py-3 text-sm font-semibold text-accent hover:bg-accent/30"
+          >
+            Target: {we.targetReps || 8} reps
+          </button>
+          <button
+            onClick={() => quickAdd(we.targetReps || 8)}
+            className="rounded-lg bg-surface-2 py-3 text-sm font-semibold text-muted hover:text-ink"
+          >
+            {we.targetReps || 8} reps (no weight)
+          </button>
+          <button
+            onClick={() => quickAdd(5)}
+            className="rounded-lg bg-surface-2 py-3 text-sm font-semibold text-muted hover:text-ink"
+          >
+            5 reps
+          </button>
+          <button
+            onClick={() => quickAdd(10)}
+            className="rounded-lg bg-surface-2 py-3 text-sm font-semibold text-muted hover:text-ink"
+          >
+            10 reps
+          </button>
+        </div>
+
+        {/* Manual entry */}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1 block text-xs text-muted-deep">Reps</label>
+            <input
+              value={reps}
+              onChange={(e) => setReps(e.target.value)}
+              inputMode="numeric"
+              placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+              className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-muted-deep">Weight ({units})</label>
+            <input
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              inputMode="decimal"
+              placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
+              className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={prefillFromLast}
+              disabled={!lastWorking}
+              title="Copy last set"
+              className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted-deep disabled:opacity-30"
+            >
+              Copy Last
+            </button>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={hitFailure}
+                onChange={(e) => setHitFailure(e.target.checked)}
+                title="failure / no more reps"
+                className="h-4 w-4 accent-brand"
+              />
+              <span className="text-xs text-muted-deep">Failure</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={warmup}
+                onChange={(e) => setWarmup(e.target.checked)}
+                title="warm-up set"
+                className="h-4 w-4 accent-brand"
+              />
+              <span className="text-xs text-muted-deep">Warm-up</span>
+            </div>
+          </div>
+          <button
+            onClick={add}
+            className="rounded-lg bg-accent px-6 py-3 text-sm font-bold text-accent-ink"
+          >
+            Log Set
+          </button>
+        </div>
+      </div>
+
+      {/* Navigation */}
+      <div className="grid grid-cols-2 gap-3">
+        <button
+          onClick={onPrevious}
+          disabled={isFirst}
+          className={`rounded-card px-4 py-3 text-sm font-medium ${isFirst ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+        >
+          ← Previous Exercise
+        </button>
+        <button
+          onClick={onNext}
+          disabled={isLast}
+          className={`rounded-card px-4 py-3 text-sm font-medium ${isLast ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+        >
+          Next Exercise →
+        </button>
+      </div>
+    </div>
+  )
+}

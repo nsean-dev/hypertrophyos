@@ -7,12 +7,14 @@ import {
   deleteWorkout,
   renameWorkout,
   saveWorkoutAsTemplate,
+  pauseWorkout,
 } from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import ExerciseLogCard from './ExerciseLogCard'
+import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 import RestTimer from './RestTimer'
 
 export default function ActiveWorkout() {
@@ -59,6 +61,16 @@ export default function ActiveWorkout() {
   function onSetLogged(seconds?: number | null) {
     setRestSeconds(seconds ?? settings.defaultRestSeconds)
     setRestToken((t) => t + 1)
+  }
+
+  async function pause() {
+    try {
+      await pauseWorkout(workout!.id)
+    } catch (err) {
+      reportError(err, 'Could not pause workout')
+      return
+    }
+    navigate('/')
   }
 
   async function finish() {
@@ -132,33 +144,16 @@ export default function ActiveWorkout() {
 
       <div className="flex flex-col gap-3">
         {guidedMode && currentExercise ? (
-          <>
-            <ExerciseLogCard
-              key={currentExercise.id}
-              we={currentExercise}
-              units={settings.units}
-              onSetLogged={onSetLogged}
-            />
-            <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-              <button
-                onClick={() => setGuidedIndex((index) => Math.max(0, index - 1))}
-                disabled={guidedIndex === 0}
-                className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
-              >
-                Previous
-              </button>
-              <span className="text-xs text-muted-deep">
-                {loggedByExercise.get(currentExercise.id) ?? 0} sets
-              </span>
-              <button
-                onClick={() => setGuidedIndex((index) => Math.min(exerciseList.length - 1, index + 1))}
-                disabled={guidedIndex >= exerciseList.length - 1}
-                className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
-              >
-                Next
-              </button>
-            </div>
-          </>
+          <GuidedExerciseLogCard
+            key={currentExercise.id}
+            we={currentExercise}
+            units={settings.units}
+            onSetLogged={onSetLogged}
+            onPrevious={() => setGuidedIndex((index) => Math.max(0, index - 1))}
+            onNext={() => setGuidedIndex((index) => Math.min(exerciseList.length - 1, index + 1))}
+            isFirst={guidedIndex === 0}
+            isLast={guidedIndex >= exerciseList.length - 1}
+          />
         ) : (
           exerciseList.map((we) => (
             <ExerciseLogCard
@@ -192,6 +187,12 @@ export default function ActiveWorkout() {
       <div className="mt-2 flex gap-2">
         <button onClick={discard} className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted">
           Discard
+        </button>
+        <button
+          onClick={pause}
+          className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted"
+        >
+          Pause
         </button>
         <button
           onClick={finish}

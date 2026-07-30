@@ -186,6 +186,13 @@ export async function completeWorkout(workoutId: string): Promise<void> {
   })
 }
 
+export async function pauseWorkout(workoutId: string): Promise<void> {
+  await db.workouts.update(workoutId, {
+    status: 'planned',
+    completedAt: null,
+  })
+}
+
 export async function deleteWorkout(workoutId: string): Promise<void> {
   const wes = await db.workoutExercises.where({ workoutId }).toArray()
   const weIds = wes.map((w) => w.id)
