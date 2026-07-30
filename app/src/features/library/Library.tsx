@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { EXERCISES, EQUIPMENT } from '../../db/content'
-import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
-import type { Exercise } from '../../types'
+import type { Exercise, Region } from '../../types'
 
 /**
  * Browse / search the 873-exercise library. When opened with ?pick=<workoutId>
@@ -23,20 +23,42 @@ export default function Library({
   const picking = pickMode || !!pickWorkoutId
 
   const [query, setQuery] = useState('')
+  const [debouncedQuery, setDebouncedQuery] = useState('')
   const [muscleId, setMuscleId] = useState<number | null>(null)
   const [equipment, setEquipment] = useState<string | null>(null)
+  const [level, setLevel] = useState<Exercise['level'] | null>(null)
+  const [mechanic, setMechanic] = useState<Exercise['mechanic']>(null)
+  const [force, setForce] = useState<Exercise['force']>(null)
+  const [category, setCategory] = useState<string | null>(null)
+  const [region, setRegion] = useState<Region | null>(null)
+
+  // Debounce search query
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedQuery(query)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [query])
 
   const CAP = 400
   const { results, matchCount } = useMemo(() => {
-    const q = query.trim().toLowerCase()
+    const q = debouncedQuery.trim().toLowerCase()
     const matched = EXERCISES.filter((e) => {
       if (q && !e.name.toLowerCase().includes(q)) return false
       if (equipment && e.equipment !== equipment) return false
       if (muscleId != null && !e.muscles.some((m) => m.muscleGroupId === muscleId)) return false
+      if (level && e.level !== level) return false
+      if (mechanic && e.mechanic !== mechanic) return false
+      if (force && e.force !== force) return false
+      if (category && e.category !== category) return false
+      if (region) {
+        const muscleGroup = MUSCLE_GROUPS.find(m => m.id === e.muscles[0]?.muscleGroupId)
+        if (!muscleGroup || muscleGroup.region !== region) return false
+      }
       return true
     })
     return { results: matched.slice(0, CAP), matchCount: matched.length }
-  }, [query, muscleId, equipment])
+  }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region])
 
   function handleClick(e: Exercise) {
     if (onPick) onPick(e)
@@ -44,8 +66,44 @@ export default function Library({
     else navigate(`/library/${e.id}`)
   }
 
+  // Get unique categories, forces, mechanics, and levels from exercises
+  const uniqueCategories = useMemo(() => 
+    [...new Set(EXERCISES.map(e => e.category).filter(Boolean))].sort(),
+    []
+  )
+  
+  const uniqueForces = useMemo(() => 
+    [...new Set(EXERCISES.map(e => e.force).filter((f): f is NonNullable<Exercise['force']> => f !== null))].sort(),
+    []
+  )
+  
+  const uniqueMechanics = useMemo(() => 
+    [...new Set(EXERCISES.map(e => e.mechanic).filter((m): m is 'compound' | 'isolation' => m !== null))].sort(),
+    []
+  )
+  
+  const uniqueLevels = useMemo(() => 
+    [...new Set(EXERCISES.map(e => e.level))].sort(),
+    []
+  )
+
+  // Check if any filters are active
+  const hasActiveFilters = muscleId !== null || equipment !== null || level !== null || 
+                          mechanic !== null || force !== null || category !== null || region !== null
+
+  // Clear all filters
+  function clearAllFilters() {
+    setMuscleId(null)
+    setEquipment(null)
+    setLevel(null)
+    setMechanic(null)
+    setForce(null)
+    setCategory(null)
+    setRegion(null)
+  }
+
   return (
-    <div className="flex flex-col gap-3 px-4 py-4">
+    <div className="flex flex-col gap-4 px-4 py-4">
       <div className="flex items-baseline justify-between">
         <h1 className="font-display text-3xl tracking-tight text-ink">
           {picking ? 'Add Exercise' : 'Exercise Library'}
@@ -55,61 +113,263 @@ export default function Library({
         </span>
       </div>
 
-      <input
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder="Search exercises..."
-        className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep focus:border-accent"
-      />
-
-      <div className="flex gap-2">
-        <select
-          value={muscleId ?? ''}
-          onChange={(e) => setMuscleId(e.target.value ? Number(e.target.value) : null)}
-          className="flex-1 rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink"
-        >
-          <option value="">All muscles</option>
-          {MUSCLE_GROUPS.map((m) => (
-            <option key={m.id} value={m.id}>
-              {m.name}
-            </option>
-          ))}
-        </select>
-        <select
-          value={equipment ?? ''}
-          onChange={(e) => setEquipment(e.target.value || null)}
-          className="flex-1 rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink"
-        >
-          <option value="">All equipment</option>
-          {EQUIPMENT.map((eq) => (
-            <option key={eq} value={eq}>
-              {eq}
-            </option>
-          ))}
-        </select>
+      {/* Search Bar */}
+      <div className="relative">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search exercises..."
+          className="w-full rounded-lg border border-ink/10 bg-base-deep px-4 py-3 text-sm text-ink outline-none placeholder:text-muted-deep focus:border-accent focus:ring-2 focus:ring-accent/20"
+        />
+        {query && (
+          <button
+            onClick={() => setQuery('')}
+            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-deep hover:text-ink"
+            aria-label="Clear search"
+          >
+            ✕
+          </button>
+        )}
       </div>
 
-      <ul className="flex flex-col gap-2">
+      {/* Filter Chips */}
+      {hasActiveFilters && (
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={clearAllFilters}
+            className="rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/20"
+          >
+            Clear all filters
+          </button>
+          
+          {muscleId && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Muscle: {MUSCLE_GROUPS.find(m => m.id === muscleId)?.name}
+              <button onClick={() => setMuscleId(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+          
+          {equipment && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Equipment: {equipment}
+              <button onClick={() => setEquipment(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+          
+          {level && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Level: {level}
+              <button onClick={() => setLevel(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+          
+          {mechanic && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Mechanic: {mechanic}
+              <button onClick={() => setMechanic(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+          
+          {force && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Force: {force}
+              <button onClick={() => setForce(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+          
+          {category && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Category: {category}
+              <button onClick={() => setCategory(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+          
+          {region && (
+            <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
+              Region: {REGION_LABELS[region]}
+              <button onClick={() => setRegion(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Filter Grid */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Muscle Group</label>
+          <select
+            value={muscleId ?? ''}
+            onChange={(e) => setMuscleId(e.target.value ? Number(e.target.value) : null)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          >
+            <option value="">All muscles</option>
+            {MUSCLE_GROUPS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Equipment</label>
+          <select
+            value={equipment ?? ''}
+            onChange={(e) => setEquipment(e.target.value || null)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          >
+            <option value="">All equipment</option>
+            {EQUIPMENT.map((eq) => (
+              <option key={eq} value={eq}>
+                {eq}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Level</label>
+          <select
+            value={level ?? ''}
+            onChange={(e) => setLevel(e.target.value as Exercise['level'] || null)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          >
+            <option value="">All levels</option>
+            {uniqueLevels.map((lvl) => (
+              <option key={lvl} value={lvl}>
+                {lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Mechanic</label>
+          <select
+            value={mechanic ?? ''}
+            onChange={(e) => setMechanic(e.target.value as Exercise['mechanic'] || null)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          >
+            <option value="">All mechanics</option>
+            {uniqueMechanics.map((mech) => (
+              <option key={mech} value={mech}>
+                {mech.charAt(0).toUpperCase() + mech.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Force</label>
+          <select
+            value={force ?? ''}
+            onChange={(e) => setForce(e.target.value as Exercise['force'] || null)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          >
+            <option value="">All forces</option>
+            {uniqueForces.map((frc) => (
+              <option key={frc} value={frc}>
+                {frc.charAt(0).toUpperCase() + frc.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Category</label>
+          <select
+            value={category ?? ''}
+            onChange={(e) => setCategory(e.target.value || null)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+          >
+            <option value="">All categories</option>
+            {uniqueCategories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat.charAt(0).toUpperCase() + cat.slice(1)}
+              </option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Region Filter */}
+      <div>
+        <label className="mb-2 block text-xs font-medium text-muted-deep">Movement Pattern</label>
+        <div className="flex flex-wrap gap-2">
+          {(['push', 'pull', 'legs', 'core'] as Region[]).map((reg) => (
+            <button
+              key={reg}
+              onClick={() => setRegion(region === reg ? null : reg)}
+              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                region === reg
+                  ? 'bg-accent text-white'
+                  : 'bg-ink/5 text-ink hover:bg-ink/10'
+              }`}
+            >
+              {REGION_LABELS[reg]}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Results */}
+      <ul className="flex flex-col gap-3">
         {results.map((e) => (
           <li key={e.id}>
             <button
               onClick={() => handleClick(e)}
-              className="ol-card flex w-full items-center gap-3 p-2 text-left transition hover:border-ink/10"
+              className="ol-card flex w-full items-center gap-4 p-3 text-left transition hover:border-ink/10 hover:shadow-md"
             >
-              <ExerciseImage path={e.images[0]} alt={e.name} className="h-14 w-14 shrink-0 rounded-lg" />
+              <ExerciseImage path={e.images[0]} alt={e.name} className="h-16 w-16 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-ink">{e.name}</p>
-                <p className="mb-1 text-xs capitalize text-muted-deep">
-                  {e.equipment ?? 'no equipment'} - {e.level}
-                </p>
-                <MuscleTags muscles={e.muscles.slice(0, 3)} />
+                <div className="flex items-start justify-between">
+                  <p className="truncate text-sm font-semibold text-ink">{e.name}</p>
+                  <span className="ml-2 shrink-0 rounded-full bg-ink/5 px-2 py-1 text-xs font-medium capitalize text-ink">
+                    {e.level}
+                  </span>
+                </div>
+                <div className="mt-1 flex flex-wrap gap-2">
+                  {e.equipment && (
+                    <span className="rounded-full bg-ink/5 px-2 py-1 text-xs text-muted-deep">
+                      {e.equipment}
+                    </span>
+                  )}
+                  {e.mechanic && (
+                    <span className="rounded-full bg-ink/5 px-2 py-1 text-xs text-muted-deep">
+                      {e.mechanic}
+                    </span>
+                  )}
+                  {e.force && (
+                    <span className="rounded-full bg-ink/5 px-2 py-1 text-xs text-muted-deep">
+                      {e.force}
+                    </span>
+                  )}
+                </div>
+                <div className="mt-2">
+                  <MuscleTags muscles={e.muscles.slice(0, 3)} />
+                </div>
               </div>
-              {picking && <span className="px-1 text-xl text-accent">+</span>}
+              {picking && <span className="px-2 text-2xl font-bold text-accent">+</span>}
             </button>
           </li>
         ))}
         {results.length === 0 && (
-          <li className="py-8 text-center text-sm text-muted-deep">No exercises match.</li>
+          <li className="py-12 text-center">
+            <div className="text-sm text-muted-deep">
+              {debouncedQuery || hasActiveFilters ? 'No exercises match your search.' : 'No exercises found.'}
+            </div>
+            {(debouncedQuery || hasActiveFilters) && (
+              <button
+                onClick={() => {
+                  setQuery('')
+                  clearAllFilters()
+                }}
+                className="mt-3 text-sm font-medium text-accent hover:text-accent/80"
+              >
+                Clear search and filters
+              </button>
+            )}
+          </li>
         )}
       </ul>
     </div>

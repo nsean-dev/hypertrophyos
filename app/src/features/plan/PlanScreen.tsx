@@ -826,6 +826,11 @@ function ProgramCreator({
   const [cycleCount, setCycleCount] = useState(4)
   const [selectedTemplateIds, setSelectedTemplateIds] = useState<string[]>([])
   const [creating, setCreating] = useState(false)
+  const [workoutsPerWeek, setWorkoutsPerWeek] = useState(plan.workoutsPerWeek)
+  const [sessionDurationMin, setSessionDurationMin] = useState(plan.sessionDurationMin)
+  const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(plan.trainingSplit)
+  const [goal, setGoal] = useState<Goal>(plan.goal)
+  const [scheduleDays, setScheduleDays] = useState<number[]>(plan.scheduleDays)
   const templateList = templates ?? []
   const selectedSet = new Set(selectedTemplateIds)
   const selectedIdsInList = templateList
@@ -838,6 +843,12 @@ function ProgramCreator({
     )
   }
 
+  function toggleScheduleDay(day: number) {
+    const selected = scheduleDays.includes(day)
+    const next = selected ? scheduleDays.filter((item) => item !== day) : [...scheduleDays, day]
+    setScheduleDays(next.length > 0 ? next : scheduleDays)
+  }
+
   async function createFromTemplates() {
     if (creating || selectedIdsInList.length === 0) return
     setCreating(true)
@@ -845,11 +856,11 @@ function ProgramCreator({
       await createProgramFromTemplates({
         name,
         cycleCount,
-        workoutsPerWeek: plan.workoutsPerWeek,
-        scheduleDays: plan.scheduleDays,
-        sessionDurationMin: plan.sessionDurationMin,
-        trainingSplit: plan.trainingSplit,
-        goal: plan.goal,
+        workoutsPerWeek,
+        scheduleDays,
+        sessionDurationMin,
+        trainingSplit,
+        goal,
         gymProfileId: plan.activeGymProfileId,
         deloadMode: 'none',
         templateIds: selectedIdsInList,
@@ -884,6 +895,74 @@ function ProgramCreator({
           />
         </Field>
       </div>
+
+      <Field label="Training split">
+        <Segmented<TrainingSplit>
+          value={trainingSplit}
+          onChange={(v) => setTrainingSplit(v)}
+          options={[
+            { value: 'full_body', label: 'Full Body' },
+            { value: 'upper_lower', label: 'Upper / Lower' },
+            { value: 'push_pull_legs', label: 'Push / Pull / Legs' },
+          ]}
+        />
+      </Field>
+
+      <Field label="Goal">
+        <Segmented<Goal>
+          value={goal}
+          onChange={(v) => setGoal(v)}
+          options={[
+            { value: 'build_muscle', label: 'Muscle' },
+            { value: 'strength', label: 'Strength' },
+            { value: 'endurance', label: 'Endurance' },
+            { value: 'general', label: 'General' },
+          ]}
+        />
+      </Field>
+
+      <div className="grid grid-cols-2 gap-4">
+        <Field label="Workouts / week">
+          <input
+            type="number"
+            min={1}
+            max={14}
+            defaultValue={workoutsPerWeek}
+            onBlur={(e) => setWorkoutsPerWeek(Number(e.target.value) || plan.workoutsPerWeek)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </Field>
+        <Field label="Session (min)">
+          <input
+            type="number"
+            min={10}
+            max={180}
+            step={5}
+            defaultValue={sessionDurationMin}
+            onBlur={(e) => setSessionDurationMin(Number(e.target.value) || plan.sessionDurationMin)}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </Field>
+      </div>
+
+      <Field label="Training days" hint={`${scheduleDays.length} selected`}>
+        <div className="grid grid-cols-7 gap-1.5">
+          {DAY_OPTIONS.map((day) => {
+            const on = scheduleDays.includes(day.value)
+            return (
+              <button
+                key={day.value}
+                onClick={() => toggleScheduleDay(day.value)}
+                className={`rounded-lg px-2 py-2 text-xs font-semibold ${
+                  on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
+                }`}
+              >
+                {day.label}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
       {templates === undefined ? (
         <p className="text-xs text-muted-deep">Loading saved workouts...</p>
       ) : templateList.length === 0 ? (

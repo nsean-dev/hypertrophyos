@@ -1,0 +1,6 @@
+export { NextWorkoutWidget } from './NextWorkoutWidget'
+export { RecoveryStatusWidget } from './RecoveryStatusWidget'
+export { WeeklyTargetWidget } from './WeeklyTargetWidget'
+export { StrengthTrendWidget } from './StrengthTrendWidget'
+export { RecentPRsWidget } from './RecentPRsWidget'
+export { ProgramAdherenceWidget } from './ProgramAdherenceWidget'

@@ -23,6 +23,14 @@ import {
 import { formatProgramProgress } from '../../lib/programs'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
+import {
+  NextWorkoutWidget,
+  RecoveryStatusWidget,
+  WeeklyTargetWidget,
+  StrengthTrendWidget,
+  RecentPRsWidget,
+  ProgramAdherenceWidget,
+} from '../../ui/widgets'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
@@ -181,6 +189,21 @@ export default function WorkoutHome() {
         <p className="eyebrow text-accent">Today</p>
         <h1 className="mt-1 font-display text-4xl tracking-tight text-ink">Train</h1>
         <p className="mt-1 text-sm text-muted">Build a session and log your sets.</p>
+      </div>
+
+      {/* Dashboard Widgets */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <NextWorkoutWidget 
+          onStartWorkout={(_templateId) => {
+            // Handle starting workout from template
+            // This would need to be implemented
+          }}
+        />
+        <RecoveryStatusWidget />
+        <WeeklyTargetWidget />
+        <StrengthTrendWidget />
+        <RecentPRsWidget />
+        <ProgramAdherenceWidget />
       </div>
 
       {activeWorkout ? (
