@@ -61,11 +61,12 @@ const { MockDexie } = vi.hoisted(() => {
 
 vi.mock('dexie', () => ({ default: MockDexie }))
 
-import { db, DEFAULT_PLAN, getPlanConfig, getSettings } from './db'
+import { db, DEFAULT_PLAN, DEFAULT_SETTINGS, getPlanConfig, getSettings } from './db'
 import type { PlanConfig, Settings } from '../types'
 
 describe('early database schema upgrades', () => {
   beforeEach(async () => {
+    vi.restoreAllMocks()
     await db.settings.clear()
     await db.planConfig.clear()
   })
@@ -108,5 +109,25 @@ describe('early database schema upgrades', () => {
       ...DEFAULT_PLAN,
       ...legacyPlan,
     })
+  })
+
+  it('seeds default settings once, then reads the persisted singleton', async () => {
+    const put = vi.spyOn(db.settings, 'put')
+
+    await expect(getSettings()).resolves.toEqual(DEFAULT_SETTINGS)
+    await expect(getSettings()).resolves.toEqual(DEFAULT_SETTINGS)
+
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledWith(DEFAULT_SETTINGS)
+  })
+
+  it('seeds the default plan once, then reads the persisted singleton', async () => {
+    const put = vi.spyOn(db.planConfig, 'put')
+
+    await expect(getPlanConfig()).resolves.toEqual(DEFAULT_PLAN)
+    await expect(getPlanConfig()).resolves.toEqual(DEFAULT_PLAN)
+
+    expect(put).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledWith(DEFAULT_PLAN)
   })
 })
