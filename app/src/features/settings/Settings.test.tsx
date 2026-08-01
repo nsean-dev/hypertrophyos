@@ -121,6 +121,17 @@ describe('Settings backup controls', () => {
     expect(await screen.findByText('Backup failed: storage unavailable')).toBeVisible()
   })
 
+  it('shows local-first installation guidance and the browser-data backup reminder', () => {
+    render(<Settings />)
+
+    expect(screen.getByRole('heading', { name: 'Install' })).toBeVisible()
+    expect(
+      screen.getByText(
+        /HypertrophyOS is a local-first web app\. Add it to your home screen from your browser menu for app-style launch, and keep full JSON backups before clearing browser data or moving devices\./,
+      ),
+    ).toBeVisible()
+  })
+
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {
     const confirmMock = vi.fn().mockReturnValue(false)
     vi.stubGlobal('confirm', confirmMock)
