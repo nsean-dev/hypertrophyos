@@ -1,0 +1,174 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { BackupRestoreResult } from '../../db/operations'
+import Settings from './Settings'
+
+const mocks = vi.hoisted(() => ({
+  exportBackup: vi.fn<() => Promise<string>>(),
+  restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
+  settings: {
+    id: 'singleton',
+    units: 'kg' as const,
+    defaultRestSeconds: 90,
+    bodyweightKg: 80,
+    onboardingCompletedAt: null,
+  },
+}))
+
+vi.mock('../../db/db', () => ({
+  updateSettings: vi.fn(),
+}))
+
+vi.mock('../../db/operations', () => ({
+  clearImportedWorkouts: vi.fn(),
+  exportHypertrophyOSBackup: mocks.exportBackup,
+  exportWorkoutsCsv: vi.fn(),
+  importWorkoutCsv: vi.fn(),
+  restoreHypertrophyOSBackup: mocks.restoreBackup,
+}))
+
+vi.mock('../../db/content', () => ({
+  EXERCISES: [{ id: 'exercise-1' }],
+}))
+
+vi.mock('../../ui/hooks', () => ({
+  useSettings: () => mocks.settings,
+}))
+
+const RESTORE_CONFIRMATION =
+  'Restore this backup? It will replace local workouts, programs, settings, plan, body data, gym profiles, and photos on this device.'
+
+const RESTORED_COUNTS: BackupRestoreResult = {
+  workoutsRestored: 3,
+  workoutExercisesRestored: 4,
+  setsRestored: 12,
+  bodyMetricsRestored: 5,
+  progressPhotosRestored: 6,
+  gymProfilesRestored: 1,
+  gymEquipmentRestored: 2,
+  programsRestored: 2,
+  templatesRestored: 4,
+  templateExercisesRestored: 7,
+}
+
+function getBackupInput(container: HTMLElement): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>(
+    'input[type="file"][accept=".json,application/json"]',
+  )
+  if (!input) throw new Error('Backup file input was not rendered')
+  return input
+}
+
+describe('Settings backup controls', () => {
+  beforeEach(() => {
+    mocks.exportBackup.mockReset()
+    mocks.restoreBackup.mockReset()
+    mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
+
+  it('exports a JSON backup and starts a dated download', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-01T12:34:56.000Z'))
+
+    const createObjectURL = vi.fn<(object: Blob | MediaSource) => string>(
+      () => 'blob:hypertrophyos-backup',
+    )
+    const revokeObjectURL = vi.fn<(url: string) => void>()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+
+    let clickedAnchor: HTMLAnchorElement | undefined
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedAnchor = this
+    })
+
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Export backup' }))
+
+    expect(mocks.exportBackup).toHaveBeenCalledOnce()
+    expect(screen.getByText('Backup exported.')).toBeVisible()
+    expect(createObjectURL).toHaveBeenCalledOnce()
+
+    const blob = createObjectURL.mock.calls[0]?.[0]
+    expect(blob).toBeInstanceOf(Blob)
+    const backupBlob = blob as Blob
+    expect(backupBlob.type).toBe('application/json')
+    expect(await backupBlob.text()).toBe('{"app":"HypertrophyOS"}')
+    const anchor = clickedAnchor!
+    expect(anchor.download).toBe('hypertrophyos-backup-2026-08-01.json')
+    expect(anchor.href).toBe('blob:hypertrophyos-backup')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:hypertrophyos-backup')
+  })
+
+  it('shows an error when backup export fails', async () => {
+    mocks.exportBackup.mockRejectedValue(new Error('storage unavailable'))
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Export backup' }))
+
+    expect(await screen.findByText('Backup failed: storage unavailable')).toBeVisible()
+  })
+
+  it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+
+    await user.upload(
+      getBackupInput(container),
+      new File(['backup payload'], 'hypertrophyos-backup.json', { type: 'application/json' }),
+    )
+
+    expect(confirmMock).toHaveBeenCalledOnce()
+    expect(confirmMock).toHaveBeenCalledWith(RESTORE_CONFIRMATION)
+    expect(mocks.restoreBackup).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()
+    expect(screen.queryByText(/Restored \d+ sets/)).not.toBeInTheDocument()
+  })
+
+  it('restores a confirmed backup, shows progress, and reports restored records', async () => {
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', confirmMock)
+
+    let resolveRestore: (result: BackupRestoreResult) => void = () => undefined
+    const restorePromise = new Promise<BackupRestoreResult>((resolve) => {
+      resolveRestore = resolve
+    })
+    mocks.restoreBackup.mockReturnValue(restorePromise)
+
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const input = getBackupInput(container)
+    await user.upload(
+      input,
+      new File(['{"backup":true}'], 'hypertrophyos-backup.json', { type: 'application/json' }),
+    )
+
+    await waitFor(() => expect(mocks.restoreBackup).toHaveBeenCalledWith('{"backup":true}'))
+    expect(confirmMock).toHaveBeenCalledWith(RESTORE_CONFIRMATION)
+    expect(screen.getByRole('button', { name: 'Restoring...' })).toBeDisabled()
+
+    resolveRestore(RESTORED_COUNTS)
+
+    expect(
+      await screen.findByText(
+        'Restored 12 sets, 3 workouts, 2 programs, 4 templates, 1 gym profiles, 5 body snapshots, and 6 photos.',
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()
+    expect(input.value).toBe('')
+  })
+})
