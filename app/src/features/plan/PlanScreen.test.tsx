@@ -9,6 +9,7 @@ import type { PlanConfig } from '../../types'
 import PlanScreen from './PlanScreen'
 
 const mocks = vi.hoisted(() => ({
+  savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
@@ -45,7 +46,7 @@ vi.mock('../../db/operations', () => ({
   renameProgram: vi.fn(),
   renameProgramDay: vi.fn(),
   restoreProgram: vi.fn(),
-  savePlanAsGymProfile: vi.fn(),
+  savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
   setActiveProgram: vi.fn(),
 }))
 
@@ -113,11 +114,20 @@ function getMainSessionInput(): HTMLInputElement {
   return within(field).getByRole('spinbutton')
 }
 
+function getFieldInput(label: string, role: 'spinbutton' | 'textbox' = 'spinbutton'): HTMLInputElement {
+  const labelElement = screen.getByText(label, { exact: true })
+  const field = labelElement.parentElement
+  if (!field) throw new Error(`${label} field was not rendered`)
+  return within(field).getByRole(role) as HTMLInputElement
+}
+
 describe('PlanScreen plan input edges', () => {
   beforeEach(() => {
     mocks.plan = makePlan()
     mocks.updatePlanConfig.mockReset()
     mocks.updatePlanConfig.mockResolvedValue(undefined)
+    mocks.savePlanAsGymProfile.mockReset()
+    mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
     vi.mocked(useLiveQuery).mockReset()
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
   })
@@ -167,5 +177,82 @@ describe('PlanScreen plan input edges', () => {
     await user.tab()
 
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ sessionDurationMin: 45 })
+  })
+
+  it('persists a toggle immediately but waits for a loading edit to blur', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Cardio' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ cardioEnabled: true })
+
+    const loadingIncrement = getFieldInput('Loading increment')
+    await user.clear(loadingIncrement)
+    await user.type(loadingIncrement, '5')
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledTimes(1)
+
+    await user.tab()
+
+    expect(mocks.updatePlanConfig).toHaveBeenNthCalledWith(2, {
+      activeGymProfileId: null,
+      loadingIncrementKg: 5,
+    })
+  })
+
+  it('normalizes fallback loads only when the field is blurred', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    const fallbackLoads = getFieldInput('Fallback exact loads', 'textbox')
+    await user.clear(fallbackLoads)
+    await user.type(fallbackLoads, '20, 10, 20, 5.5555')
+
+    expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+
+    await user.tab()
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
+      activeGymProfileId: null,
+      availableWeightsKg: [5.556, 10, 20],
+    })
+  })
+
+  it('saves the current gym setup after a name is entered', async () => {
+    const user = userEvent.setup()
+    const promptMock = vi.fn().mockReturnValue('Home gym')
+    vi.stubGlobal('prompt', promptMock)
+
+    try {
+      render(<PlanScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Save current setup' }))
+
+      expect(promptMock).toHaveBeenCalledWith('Gym profile name', 'Gym Profile')
+      expect(mocks.savePlanAsGymProfile).toHaveBeenCalledWith('Home gym')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('leaves the stored plan untouched when gym setup saving is cancelled', async () => {
+    const user = userEvent.setup()
+    const promptMock = vi.fn().mockReturnValue(null)
+    vi.stubGlobal('prompt', promptMock)
+
+    try {
+      render(<PlanScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Save current setup' }))
+
+      expect(promptMock).toHaveBeenCalledWith('Gym profile name', 'Gym Profile')
+      expect(mocks.savePlanAsGymProfile).not.toHaveBeenCalled()
+      expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })
