@@ -116,6 +116,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Triceps_Pushdown: ['forearms'],
   'Triceps_Pushdown_-_Rope_Attachment': ['forearms'],
   'Triceps_Pushdown_-_V-Bar_Attachment': ['forearms'],
+  // Rope-overhead extensions keep the same forearm-stabilization demand on the cable handle.
+  Cable_Rope_Overhead_Triceps_Extension: ['forearms'],
+  Triceps_Overhead_Extension_with_Rope: ['forearms'],
   // Loaded side bends and torso twists follow the source convention that the lower back assists trunk control.
   Cable_Russian_Twists: ['lower back'],
   Dumbbell_Side_Bend: ['lower back'],

@@ -261,6 +261,17 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const cableRopeOverheadVariants = [
+      'Cable_Rope_Overhead_Triceps_Extension',
+      'Triceps_Overhead_Extension_with_Rope',
+    ]
+    for (const id of cableRopeOverheadVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const loadedTrunkRotationVariants = [
       'Cable_Russian_Twists',
       'Dumbbell_Side_Bend',
