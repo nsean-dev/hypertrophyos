@@ -152,6 +152,23 @@ describe('content / exercise matching', () => {
     expect(getExercise('Brachialis-SMR')?.muscles).toEqual([
       { muscleGroupId: 7, role: 'primary', weight: 1 },
     ])
+    const lateralRaiseVariants = [
+      'Alternating_Deltoid_Raise',
+      'Lateral_Raise_-_With_Bands',
+      'Lying_One-Arm_Lateral_Raise',
+      'One-Arm_Incline_Lateral_Raise',
+      'One-Arm_Side_Laterals',
+      'Power_Partials',
+      'Seated_Side_Lateral_Raise',
+      'Side_Lateral_Raise',
+    ]
+    for (const id of lateralRaiseVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 6,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',

@@ -63,6 +63,15 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench': ['forearms'],
   'Two-Arm_Dumbbell_Preacher_Curl': ['forearms'],
   'Wide-Grip_Standing_Barbell_Curl': ['forearms'],
+  // Lateral/side raises follow the source convention that the upper traps assist shoulder elevation.
+  Alternating_Deltoid_Raise: ['traps'],
+  'Lateral_Raise_-_With_Bands': ['traps'],
+  'Lying_One-Arm_Lateral_Raise': ['traps'],
+  'One-Arm_Incline_Lateral_Raise': ['traps'],
+  'One-Arm_Side_Laterals': ['traps'],
+  Power_Partials: ['traps'],
+  Seated_Side_Lateral_Raise: ['traps'],
+  Side_Lateral_Raise: ['traps'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.
