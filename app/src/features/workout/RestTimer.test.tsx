@@ -1,0 +1,128 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import RestTimer from './RestTimer'
+
+function stubAudioContext() {
+  const oscillator = {
+    connect: vi.fn(),
+    frequency: { value: 0 },
+    start: vi.fn(),
+    stop: vi.fn(),
+  }
+  const gain = {
+    connect: vi.fn(),
+    gain: {
+      exponentialRampToValueAtTime: vi.fn(),
+      setValueAtTime: vi.fn(),
+    },
+  }
+  const context = {
+    currentTime: 0,
+    destination: {},
+    createGain: vi.fn(() => gain),
+    createOscillator: vi.fn(() => oscillator),
+  }
+  const AudioContextMock = vi.fn(function () {
+    return context
+  })
+
+  vi.stubGlobal('AudioContext', AudioContextMock)
+
+  return { AudioContextMock, context, gain, oscillator }
+}
+
+describe('RestTimer', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('renders nothing when startToken is zero', () => {
+    const { container } = render(<RestTimer seconds={60} startToken={0} />)
+
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it('starts the countdown from seconds when startToken is nonzero', () => {
+    render(<RestTimer seconds={5} startToken={1} />)
+
+    expect(screen.getByText('Resting')).toBeVisible()
+    expect(screen.getByText('0:05')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
+  })
+
+  it('shows completion and invokes the audio path when the countdown reaches zero', () => {
+    const audio = stubAudioContext()
+    render(<RestTimer seconds={2} startToken={1} />)
+
+    act(() => {
+      vi.advanceTimersByTime(2_000)
+    })
+
+    expect(screen.getByText('Rest complete!')).toBeVisible()
+    expect(screen.getByText('0:00')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+    expect(audio.AudioContextMock).toHaveBeenCalledOnce()
+    expect(audio.context.createOscillator).toHaveBeenCalledOnce()
+    expect(audio.context.createGain).toHaveBeenCalledOnce()
+    expect(audio.oscillator.start).toHaveBeenCalledOnce()
+    expect(audio.oscillator.stop).toHaveBeenCalledWith(0.6)
+  })
+
+  it('hides the running timer when Skip is clicked', () => {
+    render(<RestTimer seconds={5} startToken={1} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+    expect(screen.queryByText('Resting')).not.toBeInTheDocument()
+    expect(screen.queryByText('0:05')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Skip' })).not.toBeInTheDocument()
+  })
+
+  it('restarts a completed timer', () => {
+    stubAudioContext()
+    render(<RestTimer seconds={2} startToken={1} />)
+
+    act(() => {
+      vi.advanceTimersByTime(2_000)
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
+
+    expect(screen.getByText('Resting')).toBeVisible()
+    expect(screen.getByText('0:02')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
+    expect(screen.queryByText('Rest complete!')).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(screen.getByText('0:01')).toBeVisible()
+  })
+
+  it.each([
+    ['zero', 0],
+    ['NaN', Number.NaN],
+    ['positive infinity', Number.POSITIVE_INFINITY],
+    ['negative infinity', Number.NEGATIVE_INFINITY],
+  ])('does not show a negative countdown for %s seconds', (_label, seconds) => {
+    stubAudioContext()
+    render(<RestTimer seconds={seconds} startToken={1} />)
+
+    expect(screen.getByText('0:00')).toBeVisible()
+
+    act(() => {
+      vi.advanceTimersByTime(1_000)
+    })
+
+    expect(screen.getByText('0:00')).toBeVisible()
+    expect(screen.queryByText(/-\d/)).not.toBeInTheDocument()
+  })
+})
