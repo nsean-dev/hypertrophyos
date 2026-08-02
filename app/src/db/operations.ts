@@ -949,12 +949,13 @@ export async function createWorkoutFromTemplateWithOptions(
 ): Promise<string> {
   const template = await db.workoutTemplates.get(templateId)
   if (!template) throw new Error('Template not found.')
-  
+
+  // Regeneration intentionally leaves the saved template untouched and delegates to the same
+  // recovery/equipment-aware generator used by the primary Generate Workout action. It takes
+  // precedence over weight adaptation because the generator chooses a fresh exercise prescription.
+  if (options.regenerate) return generateAndCreateWorkout()
+
   const tes = await getTemplateExercises(templateId)
-  
-  // If regeneration is requested, we need to implement that logic
-  // For now, we'll just use the standard template creation
-  // TODO: Implement regeneration logic
   
   // Apply weight adaptation if requested
   let adaptedExercises = tes

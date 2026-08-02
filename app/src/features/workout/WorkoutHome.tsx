@@ -356,7 +356,7 @@ export default function WorkoutHome() {
                     <div className="mt-3 border-t border-ink/[0.07] pt-3">
                       <div className="flex flex-col gap-2">
                         <Toggle
-                          label="Regenerate with current recovery"
+                          label="Generate fresh workout from current recovery"
                           on={templateOptions[template.id]?.regenerate || false}
                           onChange={(checked) => {
                             setTemplateOptions(prev => ({
@@ -368,10 +368,16 @@ export default function WorkoutHome() {
                             }))
                           }}
                         />
+                        {templateOptions[template.id]?.regenerate && (
+                          <p className="text-xs text-muted-deep">
+                            Uses your current plan, recovery, and equipment. The saved template stays unchanged.
+                          </p>
+                        )}
                         <div className="flex items-center justify-between py-1">
                           <span className="text-sm text-ink">Weight adaptation</span>
                           <select
                             className="rounded border border-ink/20 bg-base px-2 py-1 text-sm"
+                            disabled={templateOptions[template.id]?.regenerate || false}
                             value={templateOptions[template.id]?.weightAdaptation || 'original_template'}
                             onChange={(e) => {
                               setTemplateOptions(prev => ({

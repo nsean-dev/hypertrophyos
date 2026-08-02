@@ -106,7 +106,10 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   targets, `latest_logged` uses the latest non-warm-up logged weight per exercise, and
   `current_recommendation` runs the pure progression engine against the latest logged exercise
   session using the active plan's rep range and equipment loading constraints. The template rows are
-  never mutated; slots without usable recent working-set history keep their saved targets.
+  never mutated; slots without usable recent working-set history keep their saved targets. When
+  `regenerate` is true, the operation instead delegates to the recovery/equipment-aware workout
+  generator and returns a fresh generated workout; this takes precedence over weight adaptation and
+  still creates no logged sets or changes to the saved template.
 - `renameTemplate(id, name)` — `name.trim() || 'Template'`, stamps `updatedAt` (matches
   `renameWorkout`). UI treats a cancelled prompt (`null`) as a no-op, distinct from empty string.
 - `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.
