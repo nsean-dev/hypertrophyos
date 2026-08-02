@@ -27,10 +27,16 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Decline_Dumbbell_Flyes: ['shoulders'],
   // The forearm flexors assist the elbow-flexion demand of a high cable curl.
   High_Cable_Curls: ['forearms'],
+  // Neutral-grip hammer curls increase brachioradialis/forearm contribution.
+  'Cable_Hammer_Curls_-_Rope_Attachment': ['forearms'],
+  Hammer_Curls: ['forearms'],
+  Incline_Hammer_Curls: ['forearms'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.
   Side_Jackknife: ['shoulders'],
+  // A shrug named for the middle back still elevates the scapula through the traps.
+  Middle_Back_Shrug: ['traps'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */

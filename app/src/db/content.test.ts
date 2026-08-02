@@ -75,6 +75,21 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Cable_Hammer_Curls_-_Rope_Attachment')?.muscles).toContainEqual({
+      muscleGroupId: 8,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Hammer_Curls')?.muscles).toContainEqual({
+      muscleGroupId: 8,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Incline_Hammer_Curls')?.muscles).toContainEqual({
+      muscleGroupId: 8,
+      role: 'secondary',
+      weight: 0.5,
+    })
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
@@ -82,6 +97,11 @@ describe('content / exercise matching', () => {
     })
     expect(getExercise('Side_Jackknife')?.muscles).toContainEqual({
       muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Middle_Back_Shrug')?.muscles).toContainEqual({
+      muscleGroupId: 6,
       role: 'secondary',
       weight: 0.5,
     })
