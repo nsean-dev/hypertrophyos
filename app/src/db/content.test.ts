@@ -218,6 +218,18 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const cableTricepsExtensionVariants = [
+      'Cable_One_Arm_Tricep_Extension',
+      'Kneeling_Cable_Triceps_Extension',
+      'Low_Cable_Triceps_Extension',
+    ]
+    for (const id of cableTricepsExtensionVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const loadedTrunkRotationVariants = [
       'Cable_Russian_Twists',
       'Dumbbell_Side_Bend',

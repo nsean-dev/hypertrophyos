@@ -97,6 +97,10 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head': ['forearms'],
   'Lying_Close-Grip_Barbell_Triceps_Press_To_Chin': ['forearms'],
   Lying_Triceps_Press: ['forearms'],
+  // Single-handle and cable triceps extensions keep the same forearm-grip demand.
+  Cable_One_Arm_Tricep_Extension: ['forearms'],
+  Kneeling_Cable_Triceps_Extension: ['forearms'],
+  Low_Cable_Triceps_Extension: ['forearms'],
   // Loaded side bends and torso twists follow the source convention that the lower back assists trunk control.
   Cable_Russian_Twists: ['lower back'],
   Dumbbell_Side_Bend: ['lower back'],
