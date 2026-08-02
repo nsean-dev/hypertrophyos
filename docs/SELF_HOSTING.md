@@ -33,7 +33,9 @@ Vite will print the local preview URL.
 
 - Serve `app/dist/` as a static site.
 - Use HTTPS for real devices. iOS install/offline behavior expects a secure origin.
-- Configure a single-page-app fallback so every route serves `index.html`.
+- Configure a single-page-app fallback so every route serves `index.html`. The
+  included `_redirects` file covers hosts such as Cloudflare Pages and Netlify;
+  use the equivalent rule for Caddy, Nginx, GitHub Pages, or another host.
 - Keep `sw.js` uncached or short-cached so offline updates roll out promptly.
 - Apply the same security headers as `app/public/_headers` if your host does not
   read `_headers` automatically.

@@ -1,0 +1,22 @@
+# Privacy and data handling
+
+HypertrophyOS is currently a local-first browser application.
+
+- No account or required cloud service is used.
+- Workouts, sets, settings, plans, programs, body metrics, and progress photos
+  are stored in this browser's IndexedDB database.
+- Exported CSV and JSON backup files are created only when you request a
+  download. A full JSON backup includes the local records listed in Settings,
+  including progress photos.
+- Clearing browser data, changing the site origin, or losing the device can
+  remove local data. Export a full JSON backup before doing so.
+- Exercise photos are currently requested from the free-exercise-db CDN when
+  viewed and may be cached by the browser/service worker. Full bundled offline
+  photos are not yet part of the product.
+- There is no built-in analytics, advertising, social feed, or workout-data
+  upload in the local-first app.
+
+If you self-host the app, your hosting provider may receive ordinary HTTP
+metadata such as the request IP address and user agent. Configure retention and
+security policies for the host you choose. This is a product disclosure, not
+legal advice; review it for the jurisdiction and deployment where you publish.

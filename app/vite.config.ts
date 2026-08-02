@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react'
 const PUBLIC_DIR = fileURLToPath(new URL('./public/', import.meta.url))
 const PUBLIC_ASSETS = [
   '_headers',
+  '_redirects',
   'apple-touch-icon.png',
   'favicon.svg',
   'icon-192.png',

@@ -40,6 +40,9 @@ npm run build
 
 The dev server defaults to `http://localhost:5173`.
 
+For the current privacy/data-handling disclosure, see
+[`../docs/PRIVACY.md`](../docs/PRIVACY.md).
+
 ## Self-hosting and iOS install
 
 HypertrophyOS builds to a static site in `dist/` and now includes PWA metadata,
