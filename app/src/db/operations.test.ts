@@ -10,6 +10,7 @@ import {
   buildImportRecords,
   buildImportedProgramRecords,
   buildImportedTemplateRecords,
+  buildOnDemandWorkoutRecords,
   buildProgramRecord,
   buildProgramDayRecordsFromTemplate,
   buildProgramRecordsFromTemplates,
@@ -31,6 +32,7 @@ import {
 } from './operations'
 import { EXERCISES } from './content'
 import { DEFAULT_PLAN } from './db'
+import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
@@ -522,6 +524,36 @@ describe('buildWorkoutRecordsFromTemplate', () => {
       programCycleIndex: 2,
     })
     expect(result.workoutExercises).toHaveLength(1)
+  })
+})
+
+describe('buildOnDemandWorkoutRecords', () => {
+  it('creates an ordinary template-sourced session with ordered prescriptions and no sets', () => {
+    const definition = listOnDemandWorkouts()[0]
+    const result = buildOnDemandWorkoutRecords(definition, { now: 7000, makeId: idGen() })
+
+    expect(result.workout).toMatchObject({
+      id: 'w_1',
+      name: definition.name,
+      source: 'template',
+      status: 'in_progress',
+      startedAt: 7000,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
+    })
+    expect(result.workoutExercises).toHaveLength(definition.exercises.length)
+    expect(result.workoutExercises.map((exercise) => exercise.orderIndex)).toEqual(
+      definition.exercises.map((_, index) => index),
+    )
+    expect(result.workoutExercises.map((exercise) => exercise.exerciseId)).toEqual(
+      definition.exercises.map((exercise) => exercise.exerciseId),
+    )
+    expect(result.workoutExercises[0].isFocus).toBe(true)
+    expect(result.workoutExercises[0].targetSets).toBe(definition.exercises[0].targetSets)
+    expect(result.workoutExercises[0].targetReps).toBe(definition.exercises[0].targetReps)
+    expect(result.workoutExercises[0].restSeconds).toBe(definition.exercises[0].restSeconds)
+    expect(Object.keys(result)).toEqual(['workout', 'workoutExercises'])
   })
 })
 

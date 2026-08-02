@@ -6,6 +6,7 @@ import { getExercise } from '../../db/content'
 import {
   createWorkout,
   createWorkoutFromProgramNextDay,
+  createWorkoutFromOnDemand,
   generateAndCreateWorkout,
   createWorkoutFromTemplateWithOptions,
   deleteTemplate,
@@ -22,6 +23,7 @@ import {
 } from '../../db/operations'
 import type { TemplateStartOptions } from '../../db/operations'
 import { formatProgramProgress } from '../../lib/programs'
+import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 import {
@@ -32,6 +34,7 @@ import {
   RecentPRsWidget,
   ProgramAdherenceWidget,
 } from '../../ui/widgets'
+import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
@@ -43,6 +46,7 @@ export default function WorkoutHome() {
   const [exportingTemplate, setExportingTemplate] = useState<string | null>(null)
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
+  const [startingOnDemand, setStartingOnDemand] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
 
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
@@ -104,6 +108,20 @@ export default function WorkoutHome() {
     } catch (err) {
       reportError(err, 'Could not start program workout')
       setStartingProgram(null)
+      return
+    }
+    navigate(`/workout/${workoutId}`)
+  }
+
+  async function startOnDemand(slug: string) {
+    if (startingOnDemand) return
+    setStartingOnDemand(slug)
+    let workoutId: string
+    try {
+      workoutId = await createWorkoutFromOnDemand(slug)
+    } catch (err) {
+      reportError(err, 'Could not start on-demand workout')
+      setStartingOnDemand(null)
       return
     }
     navigate(`/workout/${workoutId}`)
@@ -171,6 +189,7 @@ export default function WorkoutHome() {
     }
   }
   const activeWorkout = active?.[0]
+  const onDemandWorkouts = listOnDemandWorkouts()
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
   const templateList = templates ?? []
   const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
@@ -202,7 +221,7 @@ export default function WorkoutHome() {
           onStartWorkout={(programId) => {
             void startNextProgramWorkout(programId)
           }}
-          disabled={activeWorkout != null || startingProgram != null}
+          disabled={activeWorkout != null || startingProgram != null || startingOnDemand != null || generating}
         />
         <RecoveryStatusWidget />
         <WeeklyTargetWidget />
@@ -243,7 +262,12 @@ export default function WorkoutHome() {
                   onClick={() => {
                     void startNextProgramWorkout(activeProgram.program.id)
                   }}
-                  disabled={startingProgram != null || activeProgram.dayCount === 0}
+                  disabled={
+                    startingProgram != null ||
+                    startingOnDemand != null ||
+                    generating ||
+                    activeProgram.dayCount === 0
+                  }
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-50"
                 >
                   <PlayIcon className="h-4 w-4" />
@@ -275,6 +299,15 @@ export default function WorkoutHome() {
           </div>
         </div>
       )}
+
+      <OnDemandWorkoutSection
+        workouts={onDemandWorkouts}
+        onStartWorkout={(slug) => {
+          void startOnDemand(slug)
+        }}
+        disabled={activeWorkout != null || startingProgram != null || generating}
+        startingSlug={startingOnDemand}
+      />
 
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">

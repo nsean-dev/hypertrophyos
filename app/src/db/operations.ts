@@ -33,6 +33,10 @@ import {
   recommendProgression,
   type ProgressionSetPerformance,
 } from '../engines/progression'
+import {
+  resolveOnDemandWorkout,
+  type ResolvedOnDemandWorkout,
+} from '../lib/onDemandWorkouts'
 import type {
   Workout,
   WorkoutExercise,
@@ -449,6 +453,37 @@ export function buildWorkoutRecordsFromTemplate(
   return { workout, workoutExercises }
 }
 
+/** Build a catalog workout without persisting a synthetic template or any logged sets. */
+export function buildOnDemandWorkoutRecords(
+  definition: ResolvedOnDemandWorkout,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { workout: Workout; workoutExercises: WorkoutExercise[] } {
+  const template: WorkoutTemplate = {
+    id: `on-demand:${definition.slug}`,
+    name: definition.name,
+    notes: definition.description,
+    source: 'generated',
+    sourceWorkoutId: null,
+    programId: null,
+    programOrderIndex: null,
+    createdAt: now,
+    updatedAt: now,
+  }
+  const templateExercises: TemplateExercise[] = definition.exercises.map((exercise, index) => ({
+    id: `on-demand:${definition.slug}:${index}`,
+    templateId: template.id,
+    exerciseId: exercise.exerciseId,
+    orderIndex: index,
+    isFocus: index === 0,
+    supersetGroup: null,
+    targetSets: exercise.targetSets,
+    targetReps: exercise.targetReps,
+    targetWeightKg: null,
+    restSeconds: exercise.restSeconds,
+  }))
+  return buildWorkoutRecordsFromTemplate(template, templateExercises, { now, makeId })
+}
+
 /**
  * Build a local standalone template from a portable template export (pure - no DB). Import always
  * mints fresh ids so the file cannot overwrite an existing local saved workout. Provenance/program
@@ -786,6 +821,18 @@ export async function createWorkoutFromTemplate(templateId: string): Promise<str
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
     await db.workouts.put(workout)
     if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+  })
+  return workout.id
+}
+
+/** Instantiate one bundled on-demand workout as a normal in-progress session. */
+export async function createWorkoutFromOnDemand(slug: string): Promise<string> {
+  const definition = resolveOnDemandWorkout(slug)
+  if (!definition) throw new Error('On-demand workout is not available.')
+  const { workout, workoutExercises } = buildOnDemandWorkoutRecords(definition)
+  await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
+    await db.workouts.put(workout)
+    await db.workoutExercises.bulkPut(workoutExercises)
   })
   return workout.id
 }

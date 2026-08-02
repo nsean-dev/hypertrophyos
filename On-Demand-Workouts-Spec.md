@@ -1,0 +1,59 @@
+# On-Demand Workouts Spec
+
+## Purpose
+
+On-demand workouts are a small, local catalog of ready-to-start sessions for users who want a
+workout without configuring the generator or first saving a template. They are a convenience
+surface on top of the existing workout logger, not a second logging model.
+
+## Invariants
+
+- The catalog is bundled with the app and works offline. It never fetches a workout or exercise
+  plan from a service.
+- Each entry has a stable slug, a display name, a short description, an approximate duration, and
+  ordered exercise prescriptions (`sets`, `reps`, and rest seconds).
+- Entries reference exercises by their bundled display name and resolve to the normalized exercise
+  id at runtime. If a future content build removes an exercise, that entry is hidden rather than
+  creating a broken workout slot.
+- Starting an entry creates a normal `Workout` plus `WorkoutExercise` prescription rows and zero
+  `ExerciseSet` rows. The logged set remains the source of truth.
+- Catalog workouts use the existing `template` workout source because they are fixed plans, but
+  do not create a persisted `WorkoutTemplate` row. The user can use the existing “Save as
+  template” action after starting one.
+- Starting an on-demand workout does not mutate `PlanConfig`, recovery state, active programs, or
+  the catalog. It is a “today only” choice.
+- The start action is disabled while another workout is in progress or another workout-start
+  mutation is running.
+
+## Initial catalog
+
+The first catalog is intentionally small and equipment-light:
+
+- Bodyweight Foundation
+- Minimal Upper Body
+- Lower Body + Core
+- Dumbbell Foundation
+
+The entries are authored data, not claims that the app is prescribing a medical or individualized
+training plan. Generator recommendations and progression still remain the transparent personalized
+path.
+
+## UI
+
+Workout Home shows an “On-demand workouts” section above saved workouts. Each card exposes the
+duration, description, exercise list, and a single start action. After starting, the user enters
+the existing active-workout flow and can save the session as a reusable template.
+
+## Tests
+
+- Every shipped entry resolves all of its exercise references and has valid positive prescriptions.
+- Unknown slugs fail clearly; unavailable content does not produce partial sessions.
+- The pure record builder creates a template-sourced workout with ordered prescription rows and no
+  sets.
+- The UI calls the start callback with the stable slug and guards duplicate starts.
+
+## Non-goals
+
+The first slice does not add a new database table, backup version, program type, network catalog,
+interval timer, or social/template marketplace. Those can be additive later if the local catalog
+needs richer authored programs.

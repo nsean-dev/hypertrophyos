@@ -24,6 +24,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Recovery-Model-Spec.md`, `Workout-Generator-Spec.md`, `Strength-Scoring-Spec.md` — the engines.
 - `Progression-Rules-Spec.md` - transparent progression, deload, and equipment-rounding rules.
 - `Programs-Spec.md` - local-first structured program model built from ordered workout templates.
+- `On-Demand-Workouts-Spec.md` - bundled, offline-ready starter sessions built on the existing logger.
 - `exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
