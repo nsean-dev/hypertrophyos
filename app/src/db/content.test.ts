@@ -64,6 +64,32 @@ describe('content / exercise matching', () => {
     expect(getExercise('Side_Bridge')?.mechanic).toBeNull()
   })
 
+  it('adds only reviewed secondary-muscle enrichments', () => {
+    expect(getExercise('Decline_Dumbbell_Flyes')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('High_Cable_Curls')?.muscles).toContainEqual({
+      muscleGroupId: 8,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
+      muscleGroupId: 11,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Side_Jackknife')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Cable_Russian_Twists')?.muscles).toEqual([
+      { muscleGroupId: 14, role: 'primary', weight: 1 },
+    ])
+  })
+
   it('matches exact dataset names', () => {
     expect(findExerciseByName('Barbell Bench Press - Medium Grip')?.id).toBe(
       'Barbell_Bench_Press_-_Medium_Grip',

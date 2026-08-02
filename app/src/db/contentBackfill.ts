@@ -21,6 +21,18 @@ export const MECHANIC_BACKFILL: Record<string, 'compound' | 'isolation'> = {
   Reverse_Hyperextension: 'compound',
 }
 
+/** Reviewed secondary labels for source rows whose movement pattern is clear. */
+export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
+  // A fly still uses the anterior shoulder as a secondary mover/stabilizer.
+  Decline_Dumbbell_Flyes: ['shoulders'],
+  // The forearm flexors assist the elbow-flexion demand of a high cable curl.
+  High_Cable_Curls: ['forearms'],
+  // Hip abduction is driven by the gluteal complex as well as the abductors.
+  Monster_Walk: ['glutes'],
+  // The shoulder supports the body while the side jackknife moves the trunk.
+  Side_Jackknife: ['shoulders'],
+}
+
 /** Original HypertrophyOS instructions for the five source rows without any. */
 export const INSTRUCTION_BACKFILL: Record<string, string[]> = {
   Iron_Cross: [

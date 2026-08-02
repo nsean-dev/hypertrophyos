@@ -2,7 +2,12 @@
 // in-memory view also receives local custom rows after app startup hydration.
 import rawExercises from '../data/exercises.json'
 import { canonicalMuscleId } from '../lib/muscleMap'
-import { FORCE_BACKFILL, INSTRUCTION_BACKFILL, MECHANIC_BACKFILL } from './contentBackfill'
+import {
+  FORCE_BACKFILL,
+  INSTRUCTION_BACKFILL,
+  MECHANIC_BACKFILL,
+  SECONDARY_MUSCLE_BACKFILL,
+} from './contentBackfill'
 import { EQUIPMENT_BACKFILL } from './equipmentBackfill'
 import { EXERCISE_ALIASES } from './exerciseAliases'
 import type { Exercise, ExerciseMuscle } from '../types'
@@ -36,6 +41,7 @@ function buildMuscles(raw: RawExercise): ExerciseMuscle[] {
   }
   for (const m of raw.primaryMuscles ?? []) add(m, 'primary', 1.0)
   for (const m of raw.secondaryMuscles ?? []) add(m, 'secondary', 0.5)
+  for (const m of SECONDARY_MUSCLE_BACKFILL[raw.id] ?? []) add(m, 'secondary', 0.5)
   return [...byId.values()].sort((a, b) => b.weight - a.weight)
 }
 
