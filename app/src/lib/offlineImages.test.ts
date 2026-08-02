@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cacheImageUrls, RUNTIME_CACHE_NAME } from './offlineImages'
+import {
+  cacheImageUrls,
+  clearCachedExerciseImages,
+  RUNTIME_CACHE_NAME,
+} from './offlineImages'
 
-describe('cacheImageUrls', () => {
+describe('offline image cache', () => {
   afterEach(() => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -55,6 +59,39 @@ describe('cacheImageUrls', () => {
       requested: 1,
       saved: 0,
       failed: 1,
+      unsupported: true,
+    })
+  })
+
+  it('clears only known exercise CDN entries from the runtime cache', async () => {
+    const exerciseImageUrl =
+      'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@abc123/exercises/Bench_Press/0.jpg'
+    const keys = vi.fn(async () => [
+      new Request('https://app.example/'),
+      new Request(exerciseImageUrl),
+      new Request('https://cdn.example/unrelated.jpg'),
+    ])
+    const deleteMock = vi.fn(async (_request: Request) => true)
+    const open = vi.fn(async (name: string) => {
+      expect(name).toBe(RUNTIME_CACHE_NAME)
+      return { keys, delete: deleteMock } as unknown as Cache
+    })
+    vi.stubGlobal('caches', { open })
+
+    await expect(clearCachedExerciseImages()).resolves.toEqual({
+      removed: 1,
+      unsupported: false,
+    })
+    expect(deleteMock).toHaveBeenCalledOnce()
+    const deletedRequest = deleteMock.mock.calls[0]?.[0] as Request | undefined
+    expect(deletedRequest?.url).toBe(exerciseImageUrl)
+  })
+
+  it('reports CacheStorage as unavailable when clearing is not supported', async () => {
+    vi.stubGlobal('caches', undefined)
+
+    await expect(clearCachedExerciseImages()).resolves.toEqual({
+      removed: 0,
       unsupported: true,
     })
   })

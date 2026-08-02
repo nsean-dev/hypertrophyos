@@ -1,8 +1,8 @@
 # Offline Content Specification
 
-**Status:** P4 implementation slice; selected-photo caching and bounded
-Library preparation are implemented, while full bundled exercise imagery
-remains future work.
+**Status:** P4 implementation slice; selected-photo caching, bounded Library
+preparation, and explicit exercise-photo cache cleanup are implemented, while
+full bundled exercise imagery remains future work.
 
 ## Purpose
 
@@ -40,6 +40,17 @@ backup, or sync schema changes are required.
 - The 50-exercise cap is a storage/network boundary for a library visit, not a
   claim that the complete exercise catalog is packaged for offline use.
 
+## Cache-management contract
+
+- Settings exposes `Clear saved exercise photos` as a user-triggered action for
+  the derived runtime cache.
+- Clearing requires confirmation and deletes only cached requests on the known
+  free-exercise-db jsDelivr exercise-image path. The app shell and unrelated
+  runtime entries remain available.
+- The action reports how many exercise-photo entries were removed or explains
+  when CacheStorage is unavailable. It does not touch Dexie data, JSON/CSV
+  backups, logged sets, or other local source records.
+
 ## Service-worker behavior
 
 The service worker keeps the existing cache-first behavior for exercise CDN
@@ -53,7 +64,8 @@ remain outside the runtime cache policy.
 
 ## Product boundary
 
-This slice improves preparation for a selected workout or library visit; it
-does not claim that the complete 875-exercise photo library is bundled. Full
-offline image packaging, licensing review for authored entries, and broader
-real-device eviction testing remain separate launch work.
+This slice improves preparation for a selected workout or library visit and
+lets users reclaim that derived cache; it does not claim that the complete
+875-exercise photo library is bundled. Full offline image packaging, licensing
+review for authored entries, and broader real-device eviction testing remain
+separate launch work.

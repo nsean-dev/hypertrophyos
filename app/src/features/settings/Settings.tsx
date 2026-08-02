@@ -12,6 +12,7 @@ import { useSettings } from '../../ui/hooks'
 import { EXERCISES } from '../../db/content'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
+import { clearCachedExerciseImages } from '../../lib/offlineImages'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
 import { surface } from '../../ui/errors'
 import type { Units } from '../../types'
@@ -27,8 +28,10 @@ export default function Settings() {
   const backupFileRef = useRef<HTMLInputElement>(null)
   const [importing, setImporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const [clearingOfflinePhotos, setClearingOfflinePhotos] = useState(false)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [offlinePhotoMessage, setOfflinePhotoMessage] = useState<string | null>(null)
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
 
   function fail(context: string, err: unknown) {
@@ -128,6 +131,33 @@ export default function Settings() {
       setMessage(`Removed ${n} imported workouts.`)
     } catch (err) {
       fail('Could not clear imported workouts', err)
+    }
+  }
+
+  async function clearOfflinePhotos() {
+    if (
+      !confirm(
+        'Clear saved exercise photos? This removes only cached photos and does not affect workouts or backups.',
+      )
+    ) {
+      return
+    }
+
+    setClearingOfflinePhotos(true)
+    setOfflinePhotoMessage(null)
+    try {
+      const cleared = await clearCachedExerciseImages()
+      setOfflinePhotoMessage(
+        cleared.unsupported
+          ? 'Offline photo storage is not available in this browser.'
+          : `Cleared ${cleared.removed} saved exercise photo${cleared.removed === 1 ? '' : 's'}.`,
+      )
+    } catch (err) {
+      setOfflinePhotoMessage(
+        `Could not clear saved exercise photos: ${err instanceof Error ? err.message : String(err)}`,
+      )
+    } finally {
+      setClearingOfflinePhotos(false)
     }
   }
 
@@ -268,6 +298,23 @@ export default function Settings() {
           moving devices.
         </p>
         <PwaInstallControl />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted">Offline content</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          Saved exercise photos use browser cache and are separate from workouts and JSON backups.
+          Clear them here to reclaim browser storage; the app shell remains available.
+        </p>
+        <button
+          type="button"
+          onClick={() => void clearOfflinePhotos()}
+          disabled={clearingOfflinePhotos}
+          className="self-start rounded-lg border border-ink/10 px-4 py-2 text-sm text-ink disabled:opacity-50"
+        >
+          {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
+        </button>
+        {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
       </section>
 
       <section className="flex flex-col gap-3">

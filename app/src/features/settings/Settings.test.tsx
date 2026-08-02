@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   exportBackup: vi.fn<() => Promise<string>>(),
   importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
+  clearOfflinePhotos: vi.fn<
+    () => Promise<{ removed: number; unsupported: boolean }>
+  >(),
   settings: {
     id: 'singleton',
     units: 'kg' as const,
@@ -30,6 +33,10 @@ vi.mock('../../db/operations', () => ({
   exportWorkoutsCsv: vi.fn(),
   importWorkoutCsv: mocks.importCsv,
   restoreHypertrophyOSBackup: mocks.restoreBackup,
+}))
+
+vi.mock('../../lib/offlineImages', () => ({
+  clearCachedExerciseImages: mocks.clearOfflinePhotos,
 }))
 
 vi.mock('../../db/content', () => ({
@@ -77,6 +84,7 @@ describe('Settings backup controls', () => {
     })
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
+    mocks.clearOfflinePhotos.mockReset().mockResolvedValue({ removed: 0, unsupported: false })
   })
 
   afterEach(() => {
@@ -161,6 +169,33 @@ describe('Settings backup controls', () => {
 
     expect(prompt).toHaveBeenCalledOnce()
     expect(await screen.findByText('Installed for app-style launch on this device.')).toBeVisible()
+  })
+
+  it('requires confirmation before clearing saved exercise photos', async () => {
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Clear saved exercise photos' }))
+
+    expect(confirmMock).toHaveBeenCalledWith(
+      'Clear saved exercise photos? This removes only cached photos and does not affect workouts or backups.',
+    )
+    expect(mocks.clearOfflinePhotos).not.toHaveBeenCalled()
+  })
+
+  it('clears saved exercise photos and reports the removed count', async () => {
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', confirmMock)
+    mocks.clearOfflinePhotos.mockResolvedValue({ removed: 3, unsupported: false })
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Clear saved exercise photos' }))
+
+    expect(mocks.clearOfflinePhotos).toHaveBeenCalledOnce()
+    expect(await screen.findByText('Cleared 3 saved exercise photos.')).toBeVisible()
   })
 
   it('loads a synthetic sample without fetching private local files', async () => {
