@@ -1,0 +1,299 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { getExercise } from '../../db/content'
+import { findPRSetIds, setEst1RM } from '../../engines/strength'
+import { recommendProgression } from '../../engines/progression'
+import { useExercise1RMSeries, usePlanConfig, useSettings } from '../../ui/hooks'
+import type { Exercise, ExerciseSet, PlanConfig, Settings, WorkoutExercise } from '../../types'
+import ExerciseHistory from './ExerciseHistory'
+
+const mocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+}))
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: vi.fn(),
+}))
+
+vi.mock('react-router', () => ({
+  useNavigate: () => mocks.navigate,
+  useParams: () => ({ exerciseId: 'bench-press' }),
+}))
+
+vi.mock('../../db/db', () => ({ db: {} }))
+
+vi.mock('../../db/content', () => ({
+  getExercise: vi.fn(),
+}))
+
+vi.mock('../../ui/hooks', () => ({
+  useSettings: vi.fn(),
+  useExercise1RMSeries: vi.fn(),
+  usePlanConfig: vi.fn(),
+}))
+
+vi.mock('../../ui/TrendChart', () => ({
+  default: ({ title }: { title: string }) => <div data-testid="trend-chart">{title}</div>,
+}))
+
+vi.mock('../../engines/strength', () => ({
+  STRENGTH_CONFIG: {},
+  findPRSetIds: vi.fn(),
+  setEst1RM: vi.fn(),
+}))
+
+vi.mock('../../engines/generator', () => ({
+  GENERATOR_CONFIG: {
+    repRanges: {
+      build_muscle: [8, 12],
+    },
+  },
+  loadingConstraintsForExercise: vi.fn(() => ({})),
+}))
+
+vi.mock('../../engines/progression', () => ({
+  recommendProgression: vi.fn(),
+}))
+
+const EXERCISE: Exercise = {
+  id: 'bench-press',
+  name: 'Barbell Bench Press',
+  force: 'push',
+  level: 'intermediate',
+  mechanic: 'compound',
+  equipment: 'barbell',
+  category: 'strength',
+  instructions: [],
+  images: [],
+  muscles: [{ muscleGroupId: 1, role: 'primary', weight: 1 }],
+  isCustom: false,
+  source: 'test',
+}
+
+const SETTINGS: Settings = {
+  id: 'singleton',
+  units: 'kg',
+  defaultRestSeconds: 90,
+  bodyweightKg: 80,
+  onboardingCompletedAt: null,
+}
+
+const PLAN: PlanConfig = {
+  id: 'singleton',
+  workoutsPerWeek: 3,
+  scheduleDays: [1, 3, 5],
+  sessionDurationMin: 45,
+  experience: 'intermediate',
+  trainingSplit: 'full_body',
+  goal: 'build_muscle',
+  exerciseVariability: 'balanced',
+  focusExercisesEnabled: true,
+  warmupSetsEnabled: true,
+  circuitsSupersetsEnabled: false,
+  timedIntervalsEnabled: false,
+  cardioEnabled: false,
+  stretchingEnabled: false,
+  activeGymProfileId: null,
+  equipment: [],
+  bodyweightOnly: false,
+  focusMuscleTargets: [],
+  deprioritizedMuscleGroupIds: [],
+  limitationNotes: null,
+  loadingIncrementKg: 2.5,
+  availableWeightsKg: [],
+  dumbbellWeightsKg: [],
+  kettlebellWeightsKg: [],
+  cableWeightsKg: [],
+  machineWeightsKg: [],
+  barWeightKg: 20,
+  availablePlatesKg: [],
+}
+
+const WORKOUT_EXERCISE: WorkoutExercise = {
+  id: 'we-bench',
+  workoutId: 'workout-push',
+  exerciseId: EXERCISE.id,
+  orderIndex: 0,
+  isFocus: false,
+  supersetGroup: null,
+  targetSets: 3,
+  targetReps: 8,
+  targetWeightKg: 100,
+  restSeconds: 90,
+  progressionAction: null,
+  progressionReasons: [],
+}
+
+type HistorySession = {
+  date: number
+  workoutName: string
+  targetSets: number | null
+  targetReps: number | null
+  targetWeightKg: number | null
+  sets: ExerciseSet[]
+}
+
+const RECENT_DATE = Date.UTC(2026, 6, 27, 12)
+
+function exerciseSet(id: string, setIndex: number, overrides: Partial<ExerciseSet> = {}): ExerciseSet {
+  return {
+    id,
+    workoutExerciseId: WORKOUT_EXERCISE.id,
+    setIndex,
+    reps: 8,
+    weightKg: 100,
+    durationS: null,
+    distanceM: null,
+    incline: null,
+    resistance: null,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    rir: null,
+    hitFailure: false,
+    loggedAt: RECENT_DATE,
+    ...overrides,
+  }
+}
+
+function historySession(overrides: Partial<HistorySession> = {}): HistorySession {
+  return {
+    date: RECENT_DATE,
+    workoutName: 'Push Day',
+    targetSets: WORKOUT_EXERCISE.targetSets,
+    targetReps: WORKOUT_EXERCISE.targetReps,
+    targetWeightKg: WORKOUT_EXERCISE.targetWeightKg,
+    sets: [exerciseSet('set-default', 0)],
+    ...overrides,
+  }
+}
+
+function renderExerciseHistory() {
+  return render(<ExerciseHistory />)
+}
+
+describe('ExerciseHistory', () => {
+  beforeEach(() => {
+    mocks.navigate.mockReset()
+    vi.mocked(getExercise).mockReset().mockReturnValue(EXERCISE)
+    vi.mocked(useSettings).mockReset().mockReturnValue(SETTINGS)
+    vi.mocked(usePlanConfig).mockReset().mockReturnValue(PLAN)
+    vi.mocked(useExercise1RMSeries).mockReset().mockReturnValue([])
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
+    vi.mocked(findPRSetIds).mockReset().mockReturnValue(new Set<string>())
+    vi.mocked(setEst1RM).mockReset().mockReturnValue(0)
+    vi.mocked(recommendProgression).mockReset().mockReturnValue({
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      action: 'hold',
+      reasons: ['Keep the current target.'],
+    })
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows the loading state while sessions are unresolved', () => {
+    renderExerciseHistory()
+
+    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: EXERCISE.name })).not.toBeInTheDocument()
+  })
+
+  it('renders the empty history state and navigates back', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderExerciseHistory()
+
+    expect(screen.getByRole('heading', { name: EXERCISE.name })).toBeVisible()
+    expect(screen.getByText('0 logged sessions')).toBeVisible()
+    expect(screen.getByText('No history yet for this exercise.')).toBeVisible()
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(mocks.navigate).toHaveBeenCalledWith(-1)
+  })
+
+  it('renders the latest session count, sets, warm-up distinction, and top weight', () => {
+    const warmup = exerciseSet('set-warmup', 0, { reps: 5, weightKg: 50, isWarmup: true })
+    const topSet = exerciseSet('set-top', 1, { reps: 8, weightKg: 100 })
+    const backoff = exerciseSet('set-backoff', 2, { reps: 10, weightKg: 90 })
+    vi.mocked(useLiveQuery).mockReturnValue([
+      historySession({ sets: [warmup, topSet, backoff] }),
+    ])
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('1 logged sessions')).toBeVisible()
+    const sessionCard = screen.getByRole('listitem')
+    expect(within(sessionCard).getByText('Push Day')).toBeVisible()
+
+    const warmupChip = within(sessionCard).getByText('5 x 50')
+    const topWeightChip = within(sessionCard).getByText('8 x 100')
+    const backoffChip = within(sessionCard).getByText('10 x 90')
+    expect(warmupChip).toHaveClass('bg-amber-500/10', 'text-amber-300/70')
+    expect(topWeightChip).toHaveClass('bg-emerald-500/15', 'text-emerald-300')
+    expect(backoffChip).toHaveClass('bg-slate-800', 'text-slate-300')
+  })
+
+  it('labels a session PR when findPRSetIds identifies one of its sets', () => {
+    const topSet = exerciseSet('set-pr', 0, { reps: 8, weightKg: 100 })
+    const sets = [topSet]
+    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets })])
+    vi.mocked(findPRSetIds).mockReturnValue(new Set([topSet.id]))
+    vi.mocked(setEst1RM).mockReturnValue(120)
+
+    renderExerciseHistory()
+
+    const sessionCard = screen.getByRole('listitem')
+    expect(within(sessionCard).getByTitle('Personal record')).toHaveTextContent('PR')
+    expect(within(sessionCard).getByText('Est. 1RM 120 kg')).toBeVisible()
+    expect(findPRSetIds).toHaveBeenCalledWith(sets, EXERCISE.id, SETTINGS.bodyweightKg)
+  })
+
+  it('renders the next progression target and its reasons for a supported latest session', () => {
+    const sets = [
+      exerciseSet('set-one', 0, { reps: 8, weightKg: 100 }),
+      exerciseSet('set-two', 1, { reps: 8, weightKg: 100 }),
+      exerciseSet('set-three', 2, { reps: 8, weightKg: 100 }),
+    ]
+    const latest = historySession({ sets })
+    const recommendation = {
+      targetSets: 3,
+      targetReps: 9,
+      targetWeightKg: 102.5,
+      action: 'add_reps' as const,
+      reasons: [
+        'All working sets met the current target.',
+        'Add one rep before increasing load.',
+      ],
+    }
+    vi.mocked(useLiveQuery).mockReturnValue([latest])
+    vi.mocked(recommendProgression).mockReturnValue(recommendation)
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('Next target')).toBeVisible()
+    expect(screen.getByText('3 x 9 @ 102.5 kg')).toBeVisible()
+    expect(screen.getByText(recommendation.reasons.join(' '))).toBeVisible()
+    expect(recommendProgression).toHaveBeenCalledWith({
+      prescription: {
+        sets: 3,
+        reps: 8,
+        weightKg: 100,
+        repRange: [8, 12],
+      },
+      performance: sets,
+      loading: {},
+    })
+  })
+})
