@@ -202,7 +202,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Rest timer | Auto rest timer and per-exercise rest durations | Built / Partial | Timer exists. Per-exercise recommended rest and notification polish can improve. |
 | Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
-| Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator pairs non-competing exercises contiguously, and active workout renders an alternating execution block; manual grouping and variable-length circuits remain. |
+| Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator pairs non-competing exercises contiguously, active workout renders alternating blocks, and the standard view can now manually group/ungroup strength slots; variable-length circuits remain. |
 | Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion and variable circuit scheduling remain. |
 | Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator adds one eligible cardio slot when enabled, while richer cardio programming remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Standard strength and activity cards now accept optional notes, Copy Last carries them forward, existing rows edit them, and completed detail/history render them; guided strength note entry remains a separate surface. |
@@ -291,7 +291,7 @@ Build the missing active-session features:
 - Exercise rating / recommend more / recommend less.
 - Safe session-only exercise replacement with similar-muscle alternatives.
 - Activity-aware cardio and timed/stretching logging over the existing local `ExerciseSet` fields.
-- First-class generated superset execution blocks (manual grouping and variable circuits remain future work).
+- First-class generated superset execution blocks plus standard-view manual grouping/ungrouping (variable circuits remain future work).
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
 - Strength timed-interval conversion and manual/variable circuit behavior.

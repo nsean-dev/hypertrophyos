@@ -21,12 +21,20 @@ instead of presenting two unrelated cards with an `S1` badge.
   of the same group separated by another exercise, the active-workout view brings the valid group
   members together while preserving the first-seen section order. A group with only one member is
   treated as a normal exercise.
+- Standard active-workout mode exposes an optional local editor for manual groups. The user can
+  select two or more currently ungrouped strength slots; the operation validates that every slot
+  belongs to the current workout, assigns a fresh group id, and moves the selected slots together
+  at the first selected position while compacting `orderIndex`.
+- Existing groups can be ungrouped from the same editor. Grouping and ungrouping change only
+  `WorkoutExercise` metadata/order; they never create, rewrite, or delete `ExerciseSet` rows.
+- Manual grouping does not rewrite target reps, target weight, or rest prescriptions. Cardio and
+  timed/stretching slots are not offered as manual superset selections.
 - Existing `WorkoutExercise` fields remain the source of truth. No database, backup, or analytics
   schema change is needed; the current per-exercise `restSeconds` values continue to drive the
   rest timer.
 
 ## Non-goals
 
-- Manual group creation, unbundling, or drag-and-drop reordering.
+- Drag-and-drop reordering beyond the selected-group compaction described above.
 - Variable-length circuits or common-load normalization.
 - Changing the logged-set source of truth or rest-timer persistence.

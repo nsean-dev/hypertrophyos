@@ -5,9 +5,11 @@ import { db } from '../../db/db'
 import {
   completeWorkout,
   deleteWorkout,
+  groupWorkoutExercises,
   renameWorkout,
   saveWorkoutAsTemplate,
   pauseWorkout,
+  ungroupWorkoutExercises,
 } from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
@@ -34,6 +36,10 @@ export default function ActiveWorkout() {
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
   const [guidedMode, setGuidedMode] = useState(false)
   const [guidedIndex, setGuidedIndex] = useState(0)
+  const [supersetEditorOpen, setSupersetEditorOpen] = useState(false)
+  const [selectedForSuperset, setSelectedForSuperset] = useState<string[]>([])
+  const [supersetBusy, setSupersetBusy] = useState(false)
+  const [supersetMessage, setSupersetMessage] = useState<string | null>(null)
 
   const workout = useLiveQuery(() => (workoutId ? db.workouts.get(workoutId) : undefined), [workoutId])
   const exercises = useLiveQuery(
@@ -51,6 +57,13 @@ export default function ActiveWorkout() {
   const executionExerciseList = useMemo(
     () => workoutSections.flatMap((section) => section.exercises),
     [workoutSections],
+  )
+  const supersetGroups = useMemo(
+    () =>
+      [...new Set(exerciseList.flatMap((exercise) =>
+        exercise.supersetGroup == null ? [] : [exercise.supersetGroup],
+      ))].sort((a, b) => a - b),
+    [exerciseList],
   )
 
   useEffect(() => {
@@ -119,6 +132,44 @@ export default function ActiveWorkout() {
     }
   }
 
+  function toggleSupersetSelection(exerciseId: string) {
+    setSelectedForSuperset((current) =>
+      current.includes(exerciseId)
+        ? current.filter((id) => id !== exerciseId)
+        : [...current, exerciseId],
+    )
+    setSupersetMessage(null)
+  }
+
+  async function groupSelectedExercises() {
+    if (supersetBusy || selectedForSuperset.length < 2) return
+    setSupersetBusy(true)
+    setSupersetMessage(null)
+    try {
+      const group = await groupWorkoutExercises(workout!.id, selectedForSuperset)
+      setSelectedForSuperset([])
+      setSupersetMessage(`Superset S${group} created.`)
+    } catch (err) {
+      reportError(err, 'Could not group exercises')
+    } finally {
+      setSupersetBusy(false)
+    }
+  }
+
+  async function ungroup(group: number) {
+    if (supersetBusy) return
+    setSupersetBusy(true)
+    setSupersetMessage(null)
+    try {
+      await ungroupWorkoutExercises(workout!.id, group)
+      setSupersetMessage(`Superset S${group} ungrouped.`)
+    } catch (err) {
+      reportError(err, 'Could not ungroup exercises')
+    } finally {
+      setSupersetBusy(false)
+    }
+  }
+
   function renderExerciseCard(we: WorkoutExercise) {
     const exercise = getExercise(we.exerciseId)
     if (exercise && activityModeForExercise(exercise) != null) {
@@ -150,7 +201,11 @@ export default function ActiveWorkout() {
             )}
           </div>
           <button
-            onClick={() => setGuidedMode((value) => !value)}
+            onClick={() => {
+              setGuidedMode((value) => !value)
+              setSupersetEditorOpen(false)
+              setSelectedForSuperset([])
+            }}
             className={`relative h-6 w-11 rounded-full transition ${guidedMode ? 'bg-accent' : 'bg-raised'}`}
           >
             <span
@@ -159,6 +214,91 @@ export default function ActiveWorkout() {
               }`}
             />
           </button>
+        </div>
+      )}
+
+      {!guidedMode && executionExerciseList.length > 0 && (
+        <div className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2">
+          <button
+            type="button"
+            onClick={() => {
+              setSupersetEditorOpen((open) => !open)
+              setSelectedForSuperset([])
+              setSupersetMessage(null)
+            }}
+            aria-expanded={supersetEditorOpen}
+            aria-label={supersetEditorOpen ? 'Close superset editor' : 'Edit supersets'}
+            className="flex w-full items-center justify-between gap-3 text-left"
+          >
+            <span>
+              <span className="block text-sm font-semibold text-ink">Superset editor</span>
+              <span className="block text-xs text-muted-deep">Group strength exercises for alternating sets.</span>
+            </span>
+            <span className="text-xs font-medium text-muted">{supersetEditorOpen ? 'Close' : 'Edit'}</span>
+          </button>
+
+          {supersetEditorOpen && (
+            <section aria-label="Edit supersets" className="mt-3 border-t border-ink/[0.07] pt-3">
+              <p className="text-xs leading-5 text-muted-deep">
+                Select two or more ungrouped strength exercises. Cardio and timed activities stay separate.
+              </p>
+              <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+                {exerciseList.map((we) => {
+                  const exercise = getExercise(we.exerciseId)
+                  const name = exercise?.name ?? we.exerciseId
+                  const selected = selectedForSuperset.includes(we.id)
+                  const group = we.supersetGroup
+                  const canSelect = group == null && exercise != null && activityModeForExercise(exercise) == null
+                  return (
+                    <button
+                      key={we.id}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={
+                        group != null
+                          ? `${name} is in Superset S${group}`
+                          : canSelect
+                            ? `Select ${name} for superset`
+                            : `${name} cannot be grouped`
+                      }
+                      disabled={!canSelect || supersetBusy}
+                      onClick={() => toggleSupersetSelection(we.id)}
+                      className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-45 ${
+                        selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
+                      }`}
+                    >
+                      <span className="min-w-0 truncate">{name}</span>
+                      <span className="shrink-0 text-[10px] uppercase tracking-wide">
+                        {group != null ? `S${group}` : selected ? 'Selected' : 'Select'}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => void groupSelectedExercises()}
+                  disabled={supersetBusy || selectedForSuperset.length < 2}
+                  className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
+                >
+                  {supersetBusy ? 'Saving...' : 'Group selected exercises'}
+                </button>
+                {supersetGroups.map((group) => (
+                  <button
+                    key={group}
+                    type="button"
+                    onClick={() => void ungroup(group)}
+                    disabled={supersetBusy}
+                    className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted disabled:opacity-40"
+                  >
+                    Ungroup S{group}
+                  </button>
+                ))}
+              </div>
+              {supersetMessage && <p role="status" className="mt-2 text-xs text-muted-deep">{supersetMessage}</p>}
+            </section>
+          )}
         </div>
       )}
 

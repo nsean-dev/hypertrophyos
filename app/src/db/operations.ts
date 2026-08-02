@@ -37,6 +37,10 @@ import {
   resolveOnDemandWorkout,
   type ResolvedOnDemandWorkout,
 } from '../lib/onDemandWorkouts'
+import {
+  buildGroupedWorkoutExercises,
+  buildUngroupedWorkoutExercises,
+} from '../lib/workoutSections'
 import type {
   Workout,
   WorkoutExercise,
@@ -1859,6 +1863,44 @@ export async function removeWorkoutExercise(workoutExerciseId: string): Promise<
   await db.transaction('rw', db.workoutExercises, db.exerciseSets, async () => {
     await db.exerciseSets.where({ workoutExerciseId }).delete()
     await db.workoutExercises.delete(workoutExerciseId)
+  })
+}
+
+/** Group two or more slots from the same workout without touching their logged sets. */
+export async function groupWorkoutExercises(
+  workoutId: string,
+  workoutExerciseIds: readonly string[],
+): Promise<number> {
+  const selectedIds = new Set(workoutExerciseIds)
+  if (selectedIds.size < 2) throw new Error('A superset needs at least two exercises.')
+
+  return db.transaction('rw', db.workoutExercises, async () => {
+    const rows = await db.workoutExercises.where({ workoutId }).sortBy('orderIndex')
+    const rowIds = new Set(rows.map((row) => row.id))
+    if ([...selectedIds].some((id) => !rowIds.has(id))) {
+      throw new Error('Every selected exercise must belong to the workout.')
+    }
+    const nextGroup = rows.reduce(
+      (max, row) => Math.max(max, row.supersetGroup ?? 0),
+      0,
+    ) + 1
+    const next = buildGroupedWorkoutExercises(rows, selectedIds, nextGroup)
+    await db.workoutExercises.bulkPut(next)
+    return nextGroup
+  })
+}
+
+/** Remove one superset label from a workout while preserving every set record. */
+export async function ungroupWorkoutExercises(
+  workoutId: string,
+  supersetGroup: number,
+): Promise<void> {
+  await db.transaction('rw', db.workoutExercises, async () => {
+    const rows = await db.workoutExercises.where({ workoutId }).sortBy('orderIndex')
+    if (!rows.some((row) => row.supersetGroup === supersetGroup)) {
+      throw new Error('Superset group was not found in the workout.')
+    }
+    await db.workoutExercises.bulkPut(buildUngroupedWorkoutExercises(rows, supersetGroup))
   })
 }
 

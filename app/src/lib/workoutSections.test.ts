@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { buildWorkoutSections } from './workoutSections'
+import {
+  buildGroupedWorkoutExercises,
+  buildUngroupedWorkoutExercises,
+  buildWorkoutSections,
+} from './workoutSections'
 import type { WorkoutExercise } from '../types'
 
 function exercise(id: string, orderIndex: number, supersetGroup: number | null): WorkoutExercise {
@@ -57,5 +61,49 @@ describe('buildWorkoutSections', () => {
       'group-b',
       'last',
     ])
+  })
+
+  it('groups selected slots at the first selected position and compacts order indices', () => {
+    const rows = [
+      exercise('first', 0, null),
+      exercise('second', 1, null),
+      exercise('third', 2, null),
+      exercise('fourth', 3, null),
+    ]
+
+    const grouped = buildGroupedWorkoutExercises(rows, new Set(['second', 'fourth']), 7)
+
+    expect(grouped.map((item) => item.exerciseId)).toEqual(['first', 'second', 'fourth', 'third'])
+    expect(grouped.map((item) => item.orderIndex)).toEqual([0, 1, 2, 3])
+    expect(grouped.slice(1, 3).map((item) => item.supersetGroup)).toEqual([7, 7])
+  })
+
+  it('rejects a one-slot or cross-workout grouping request', () => {
+    const rows = [exercise('first', 0, null), exercise('second', 1, null)]
+
+    expect(() => buildGroupedWorkoutExercises(rows, new Set(['first']), 1)).toThrow(
+      'A superset needs at least two exercises.',
+    )
+    expect(() => buildGroupedWorkoutExercises(rows, new Set(['first', 'missing']), 1)).toThrow(
+      'Every selected exercise must belong to the workout.',
+    )
+    expect(() => buildGroupedWorkoutExercises(
+      [exercise('grouped', 0, 3), exercise('available', 1, null)],
+      new Set(['grouped', 'available']),
+      4,
+    )).toThrow('Selected exercises must be ungrouped.')
+  })
+
+  it('ungroups one group while preserving other groups and order', () => {
+    const rows = [
+      exercise('first', 4, 2),
+      exercise('second', 8, 2),
+      exercise('third', 12, 3),
+    ]
+
+    const ungrouped = buildUngroupedWorkoutExercises(rows, 2)
+
+    expect(ungrouped.map((item) => item.orderIndex)).toEqual([0, 1, 2])
+    expect(ungrouped.map((item) => item.supersetGroup)).toEqual([null, null, 3])
   })
 })

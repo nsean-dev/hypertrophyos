@@ -11,6 +11,7 @@ import ActiveWorkout from './ActiveWorkout'
 const mocks = vi.hoisted(() => ({
   completeWorkout: vi.fn(),
   deleteWorkout: vi.fn(),
+  groupWorkoutExercises: vi.fn(),
   getExercise: vi.fn(),
   navigate: vi.fn(),
   pauseWorkout: vi.fn(),
@@ -18,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   saveWorkoutAsTemplate: vi.fn(),
   surface: vi.fn(),
+  ungroupWorkoutExercises: vi.fn(),
 }))
 
 const workout: Workout = {
@@ -82,9 +84,11 @@ vi.mock('../../db/content', () => ({
 vi.mock('../../db/operations', () => ({
   completeWorkout: (...args: unknown[]) => mocks.completeWorkout(...args),
   deleteWorkout: (...args: unknown[]) => mocks.deleteWorkout(...args),
+  groupWorkoutExercises: (...args: unknown[]) => mocks.groupWorkoutExercises(...args),
   pauseWorkout: (...args: unknown[]) => mocks.pauseWorkout(...args),
   renameWorkout: (...args: unknown[]) => mocks.renameWorkout(...args),
   saveWorkoutAsTemplate: (...args: unknown[]) => mocks.saveWorkoutAsTemplate(...args),
+  ungroupWorkoutExercises: (...args: unknown[]) => mocks.ungroupWorkoutExercises(...args),
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -191,6 +195,7 @@ describe('ActiveWorkout finish flow', () => {
     setRows = []
     mocks.completeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.deleteWorkout.mockReset().mockResolvedValue(undefined)
+    mocks.groupWorkoutExercises.mockReset().mockResolvedValue(3)
     mocks.getExercise.mockReset().mockReturnValue(undefined)
     mocks.navigate.mockReset()
     mocks.pauseWorkout.mockReset().mockResolvedValue(undefined)
@@ -198,6 +203,7 @@ describe('ActiveWorkout finish flow', () => {
     mocks.reportError.mockReset()
     mocks.saveWorkoutAsTemplate.mockReset().mockResolvedValue(undefined)
     mocks.surface.mockReset()
+    mocks.ungroupWorkoutExercises.mockReset().mockResolvedValue(undefined)
     vi.mocked(useLiveQuery)
       .mockReset()
       .mockImplementation((query) => liveQueryResult(query as () => unknown) as never)
@@ -292,6 +298,42 @@ describe('ActiveWorkout finish flow', () => {
       'Exercise: row-b',
     ])
     expect(screen.getByText('Exercise: standalone')).toBeVisible()
+  })
+
+  it('groups selected strength slots and can ungroup an existing group', async () => {
+    workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
+    mocks.getExercise.mockImplementation((id: string) => ({
+      id,
+      name: id === 'bench-press' ? 'Bench Press' : 'Overhead Press',
+      category: 'strength',
+    }))
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Edit supersets' }))
+    await user.click(screen.getByRole('button', { name: 'Select Bench Press for superset' }))
+    await user.click(screen.getByRole('button', { name: 'Select Overhead Press for superset' }))
+    await user.click(screen.getByRole('button', { name: 'Group selected exercises' }))
+
+    await waitFor(() => {
+      expect(mocks.groupWorkoutExercises).toHaveBeenCalledWith(workout.id, [
+        workoutExercise.id,
+        secondWorkoutExercise.id,
+      ])
+    })
+    expect(screen.getByRole('status')).toHaveTextContent('Superset S3 created.')
+
+    workoutExerciseRows = [
+      { ...workoutExercise, supersetGroup: 3 },
+      { ...secondWorkoutExercise, supersetGroup: 3 },
+    ]
+    await user.click(screen.getByRole('button', { name: 'Close superset editor' }))
+    await user.click(screen.getByRole('button', { name: 'Edit supersets' }))
+    await user.click(screen.getByRole('button', { name: 'Ungroup S3' }))
+
+    await waitFor(() => {
+      expect(mocks.ungroupWorkoutExercises).toHaveBeenCalledWith(workout.id, 3)
+    })
   })
 
   it('keeps guided navigation on the superset execution order', async () => {
