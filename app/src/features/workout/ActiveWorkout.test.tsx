@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -44,6 +44,13 @@ const workoutExercise: WorkoutExercise = {
   restSeconds: 90,
   progressionAction: null,
   progressionReasons: [],
+}
+
+const secondWorkoutExercise: WorkoutExercise = {
+  ...workoutExercise,
+  id: 'workout-exercise-2',
+  exerciseId: 'overhead-press',
+  orderIndex: 1,
 }
 
 let workoutRow: Workout | undefined = workout
@@ -95,7 +102,29 @@ vi.mock('./ExerciseLogCard', () => ({
 }))
 
 vi.mock('./GuidedExerciseLogCard', () => ({
-  default: ({ we }: { we: WorkoutExercise }) => <div>Guided exercise: {we.exerciseId}</div>,
+  default: ({
+    we,
+    onPrevious,
+    onNext,
+    isFirst,
+    isLast,
+  }: {
+    we: WorkoutExercise
+    onPrevious: () => void
+    onNext: () => void
+    isFirst: boolean
+    isLast: boolean
+  }) => (
+    <div>
+      <div>Guided exercise: {we.exerciseId}</div>
+      <button onClick={onPrevious} disabled={isFirst}>
+        ← Previous Exercise
+      </button>
+      <button onClick={onNext} disabled={isLast}>
+        Next Exercise →
+      </button>
+    </div>
+  ),
 }))
 
 vi.mock('./RestTimer', () => ({
@@ -112,6 +141,12 @@ function liveQueryResult(query: () => unknown) {
 
 function renderWorkout() {
   return render(<ActiveWorkout />)
+}
+
+function guidedToggle() {
+  const toggleRegion = screen.getByText('Guided mode').parentElement?.parentElement
+  if (!toggleRegion) throw new Error('Guided mode controls were not rendered')
+  return within(toggleRegion).getByRole('button')
 }
 
 describe('ActiveWorkout finish flow', () => {
@@ -178,5 +213,55 @@ describe('ActiveWorkout finish flow', () => {
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Finish Workout' })).toBeEnabled()
+  })
+
+  it('switches between the standard all-exercise view and guided mode', async () => {
+    workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
+    const user = userEvent.setup()
+
+    renderWorkout()
+
+    expect(screen.getByText('Exercise: bench-press')).toBeVisible()
+    expect(screen.getByText('Exercise: overhead-press')).toBeVisible()
+    expect(screen.queryByText('Guided exercise: bench-press')).not.toBeInTheDocument()
+
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
+    expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
+    expect(screen.queryByText('Exercise: bench-press')).not.toBeInTheDocument()
+    expect(screen.queryByText('Exercise: overhead-press')).not.toBeInTheDocument()
+
+    await user.click(guidedToggle())
+
+    expect(screen.queryByText('Exercise 1 of 2')).not.toBeInTheDocument()
+    expect(screen.getByText('Exercise: bench-press')).toBeVisible()
+    expect(screen.getByText('Exercise: overhead-press')).toBeVisible()
+  })
+
+  it('steps through guided exercises and disables navigation at each end', async () => {
+    workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(guidedToggle())
+
+    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: 'Next Exercise →' }))
+
+    expect(screen.getByText('Exercise 2 of 2')).toBeVisible()
+    expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+    expect(screen.queryByText('Guided exercise: bench-press')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeDisabled()
+
+    await user.click(screen.getByRole('button', { name: '← Previous Exercise' }))
+
+    expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
+    expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
+    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeEnabled()
   })
 })
