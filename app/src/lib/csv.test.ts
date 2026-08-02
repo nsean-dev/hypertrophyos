@@ -114,3 +114,68 @@ garbage-date,Bench, 5,60,0,0,0,0,false,, 1`
     expect(parseExportDate('2026-06-23 23:00:45 +0000')).not.toBeNull()
   })
 })
+
+describe('CSV round-trip is lossless for guarded free text', () => {
+  // Export prefixes an apostrophe to neutralize spreadsheet formula injection. Import must
+  // reverse that, or the export -> import cycle silently rewrites the user's own notes:
+  // "-5kg from last week" came back as "'-5kg from last week", permanently.
+  function roundTrip(note: string, exercise = 'Bench Press') {
+    return parseWorkoutCsv(
+      toWorkoutCsv([
+        {
+          date: '2026-07-27 10:00:00 +0000',
+          loggedAt: Date.parse('2026-07-27T10:00:00Z'),
+          exercise,
+          reps: 8,
+          weightKg: 80,
+          durationS: 0,
+          distanceM: 0,
+          incline: 0,
+          resistance: 0,
+          isWarmup: false,
+          note,
+          multiplier: 1,
+        },
+      ]),
+    )[0]
+  }
+
+  it.each([
+    ['-5kg from last week'],
+    ['- felt strong'],
+    ['+10 reps vs last time'],
+    ['=PR attempt'],
+    ['@ the new gym'],
+    ['% bodyweight only'],
+  ])('round-trips a note beginning with a formula trigger: %s', (note) => {
+    expect(roundTrip(note).note).toBe(note)
+  })
+
+  it('still guards the formula on the wire, so the CSV file stays safe in Excel', () => {
+    const csv = toWorkoutCsv([
+      {
+        date: '2026-07-27 10:00:00 +0000',
+        loggedAt: Date.parse('2026-07-27T10:00:00Z'),
+        exercise: 'Bench Press',
+        reps: 8, weightKg: 80, durationS: 0, distanceM: 0, incline: 0, resistance: 0,
+        isWarmup: false, note: '=1+1', multiplier: 1,
+      },
+    ])
+    expect(csv).toContain("'=1+1")
+    expect(csv).not.toMatch(/,=1\+1,/)
+  })
+
+  it('does not eat an apostrophe the user actually wrote', () => {
+    expect(roundTrip("'til failure").note).toBe("'til failure")
+  })
+
+  it('does not eat a user apostrophe on a field that also needed quoting', () => {
+    // The un-guard must test DANGER, not csvField's output: "a,b" is quoted for the comma but
+    // was never guarded, so this apostrophe belongs to the user.
+    expect(roundTrip("'a,b").note).toBe("'a,b")
+  })
+
+  it('round-trips a guarded exercise name too', () => {
+    expect(roundTrip('ok', '-Barbell Row').exercise).toBe('-Barbell Row')
+  })
+})

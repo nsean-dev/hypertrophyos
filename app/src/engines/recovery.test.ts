@@ -102,3 +102,41 @@ describe('computeRecovery', () => {
     expect(states.every((s) => s.recoveredPct === 100)).toBe(true)
   })
 })
+
+describe('capacity comes from real training sessions, not incidental exposure', () => {
+  // Regression: capacity was the mean of EVERY day-bucket that touched the muscle, however
+  // trivially. Capacity is the DENOMINATOR of fatigue_ratio, so a token accessory set shrank it
+  // far more than it added fatigue — and logging a LITTLE extra work made a muscle read as
+  // dramatically MORE fatigued. Because the generator skips any muscle under its recovery
+  // threshold, that removed muscles from generated sessions outright.
+  const DAY = 86_400_000
+  const opts = { now: NOW, bodyweightKg: 80, experience: 'intermediate' as const }
+  const map = new Map([['we1', CHEST.id]])
+
+  // Two genuine chest sessions on separate days.
+  const hard = [
+    set({ id: 'h1', loggedAt: NOW - 24 * HOUR }),
+    set({ id: 'h2', loggedAt: NOW - 24 * HOUR }),
+    set({ id: 'h3', loggedAt: NOW - 24 * HOUR }),
+    set({ id: 'p1', loggedAt: NOW - 7 * DAY }),
+    set({ id: 'p2', loggedAt: NOW - 7 * DAY }),
+    set({ id: 'p3', loggedAt: NOW - 7 * DAY }),
+  ]
+  const chestOf = (sets: ExerciseSet[]) =>
+    computeRecovery(sets, map, opts).find((s) => s.muscleGroupId === 1)!
+
+  it('a token session does not make the muscle read more fatigued', () => {
+    const before = chestOf(hard)
+    // One trivial set on its own day — a fraction of a real session's load.
+    const after = chestOf([...hard, set({ id: 'tiny', reps: 4, weightKg: 10, loggedAt: NOW - 3 * DAY })])
+
+    expect(after.recoveredPct).toBeLessThanOrEqual(before.recoveredPct)
+    // Adding work may only cost the small fatigue it genuinely deposits.
+    expect(before.recoveredPct - after.recoveredPct).toBeLessThanOrEqual(5)
+  })
+
+  it('still reads a genuinely hard recent session as fatigued', () => {
+    // The floor must not mask real fatigue by inflating capacity.
+    expect(chestOf(hard).recoveredPct).toBeLessThan(70)
+  })
+})

@@ -17,6 +17,13 @@ export interface RecoveryConfig {
   lookbackDays: number
   /** Window used to personalize each muscle's capacity from training history. */
   capacityWindowDays: number
+  /**
+   * Minimum share of a muscle's best trailing session load for a session to count as evidence of
+   * that muscle's working capacity. Below it the muscle was only incidental to that session, not
+   * trained by it. Without this floor, logging a LITTLE extra work makes a muscle read as MORE
+   * fatigued, because capacity is the denominator of fatigue_ratio.
+   */
+  capacitySessionFloorFraction: number
   /** Capacity multiplier k: a single hard session should fatigue a muscle most of
    *  the way, but not necessarily max it. */
   capacityK: number
@@ -35,6 +42,7 @@ export const RECOVERY_CONFIG: RecoveryConfig = {
   lookbackDays: 10,
   capacityWindowDays: 42,
   capacityK: 1.5,
+  capacitySessionFloorFraction: 0.3,
   defaultBodyweightFraction: 0.65,
   // half-lives (hours), Recovery-Model-Spec.md §5
   halfLifeHours: {
@@ -113,10 +121,24 @@ function capacityFor(
   cfg: RecoveryConfig,
 ): number {
   // Personalized: k x trailing average per-session load, once there's enough history.
+  //
+  // Only sessions that actually TRAINED this muscle may define its capacity. A session where the
+  // muscle was incidental (chest catching a 0.5 secondary from one light overhead press) is not
+  // evidence of chest's working capacity. Capacity is the DENOMINATOR of fatigue_ratio, so
+  // averaging such sessions in shrinks it far more than they add fatigue to the numerator — and
+  // recovered_pct then FALLS when the user does more work. Measured before this floor existed:
+  // one 160-load-unit accessory set moved chest from 52% to 29% recovered by dragging capacity
+  // 2880 -> 2000, and because the generator skips any muscle under its 35% threshold, that turned
+  // a push day into a triceps-only session. See Recovery-Model-Spec.md §4.
   if (sessionLoads && sessionLoads.size >= 2) {
-    let sum = 0
-    for (const v of sessionLoads.values()) sum += v
-    return cfg.capacityK * (sum / sessionLoads.size)
+    const loads = [...sessionLoads.values()]
+    const peak = Math.max(...loads)
+    const floor = peak * cfg.capacitySessionFloorFraction
+    const qualifying = loads.filter((load) => load >= floor)
+    if (qualifying.length >= 2) {
+      const sum = qualifying.reduce((acc, load) => acc + load, 0)
+      return cfg.capacityK * (sum / qualifying.length)
+    }
   }
   // Fallback: experience-scaled default until history accrues.
   const base = cfg.baseCapacity[muscleId] ?? 1500

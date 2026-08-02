@@ -125,7 +125,7 @@ export function parseWorkoutCsvWithStats(text: string): ParseStats {
     rows.push({
       date,
       loggedAt,
-      exercise: f[1].trim(),
+      exercise: unguardCsvField(f[1]).trim(),
       reps: nonNeg(f[2]),
       weightKg: nonNeg(f[3]),
       durationS: nonNeg(f[4]),
@@ -133,7 +133,7 @@ export function parseWorkoutCsvWithStats(text: string): ParseStats {
       incline: num(f[6]), // incline can be negative (decline)
       resistance: nonNeg(f[7]),
       isWarmup: f[8].trim().toLowerCase() === 'true',
-      note: f[9].trim() === '' ? null : f[9].trim(),
+      note: unguardCsvField(f[9]).trim() === '' ? null : unguardCsvField(f[9]).trim(),
       multiplier: mult != null && mult > 0 ? mult : 1,
     })
   }
@@ -153,7 +153,7 @@ export function parseWorkoutCsv(text: string): ParsedSetRow[] {
  * an apostrophe so the cell stays literal text. charCodeAt avoids embedding control
  * chars in a regex literal.
  */
-function csvField(v: string): string {
+function needsInjectionGuard(v: string): boolean {
   const TRIGGERS = '=+-@|%'
   let i = 0
   while (i < v.length) {
@@ -163,9 +163,36 @@ function csvField(v: string): string {
   }
   const firstCode = v.length > 0 ? v.charCodeAt(0) : -1
   const startsWithControl = firstCode >= 0 && firstCode < 0x20
-  const danger = (i < v.length && TRIGGERS.includes(v[i])) || startsWithControl
-  const guarded = danger ? `'${v}` : v
+  return (i < v.length && TRIGGERS.includes(v[i])) || startsWithControl
+}
+
+function csvField(v: string): string {
+  const guarded = needsInjectionGuard(v) ? `'${v}` : v
   return /[",\n\r]/.test(guarded) ? `"${guarded.replace(/"/g, '""')}"` : guarded
+}
+
+/**
+ * Inverse of csvField's injection guard, applied to free-text fields on import.
+ *
+ * Without this the export->import round trip is lossy: a note of "-5kg from last week" exports as
+ * "'-5kg from last week" (correctly guarded so spreadsheets keep it literal) and re-imports with
+ * the apostrophe permanently baked in. Notes beginning with - + = @ | % are ordinary user text
+ * ("- felt strong", "+10 reps", "@ the new gym"), and CSV export/import is the documented
+ * data-ownership round trip, so this quietly corrupted the flow that exists to be trustworthy.
+ *
+ * Strip the apostrophe ONLY when what follows would itself have been guarded, so a note the user
+ * really wrote as "'til failure" survives. This deliberately tests DANGER rather than csvField's
+ * output, because csvField also adds quoting for commas/newlines — so "'a,b" (real apostrophe,
+ * quoted for its comma) must survive untouched too.
+ *
+ * The encoding is not injective: a literal "'=1+1" and a guarded "=1+1" both serialize to
+ * "'=1+1", so no inverse can be perfect. This resolves that unavoidable ambiguity in favour of
+ * the realistic case rather than the pathological one.
+ */
+export function unguardCsvField(v: string): string {
+  if (!v.startsWith("'")) return v
+  const rest = v.slice(1)
+  return needsInjectionGuard(rest) ? rest : v
 }
 
 /** Serialize parsed rows back to the export CSV (round-trip compatible). */

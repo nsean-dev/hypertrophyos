@@ -1,4 +1,5 @@
 import { useStrength, useStrengthSeries } from '../hooks'
+import { muscleName } from '../../lib/muscleMap'
 import Sparkline from '../Sparkline'
 
 export function StrengthTrendWidget() {
@@ -90,7 +91,7 @@ export function StrengthTrendWidget() {
             {topMuscles.map(muscle => (
               <div key={muscle.muscleGroupId} className="rounded-lg bg-ink/5 p-2">
                 <div className="text-xs text-muted-deep truncate">
-                  Muscle {muscle.muscleGroupId}
+                  {muscleName(muscle.muscleGroupId)}
                 </div>
                 <div className="mt-1 text-sm font-medium text-ink">
                   {Math.round(muscle.score)}
