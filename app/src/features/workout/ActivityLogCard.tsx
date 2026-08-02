@@ -13,6 +13,7 @@ import {
 import { parseNonNegative } from '../../lib/num'
 import { reportError, surface } from '../../ui/errors'
 import type { ExerciseSet, WorkoutExercise } from '../../types'
+import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 
 interface ActivityLogCardProps {
   we: WorkoutExercise
@@ -313,6 +314,7 @@ export default function ActivityLogCard({
           </button>
         </div>
       </div>
+      <ExerciseFeedbackControl exerciseId={exercise.id} compact />
 
       {onPrevious && onNext && (
         <div className="grid grid-cols-2 gap-3 px-3 pb-3">

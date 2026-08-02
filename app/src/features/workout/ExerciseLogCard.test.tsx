@@ -11,6 +11,8 @@ import ExerciseLogCard from './ExerciseLogCard'
 
 const mocks = vi.hoisted(() => ({
   getExercise: vi.fn(),
+  getExerciseFeedback: vi.fn(),
+  saveExerciseFeedback: vi.fn(),
   logSet: vi.fn(),
   updateSet: vi.fn(),
   deleteSet: vi.fn(),
@@ -35,6 +37,8 @@ vi.mock('../../db/content', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
+  getExerciseFeedback: mocks.getExerciseFeedback,
+  saveExerciseFeedback: mocks.saveExerciseFeedback,
   logSet: mocks.logSet,
   updateSet: mocks.updateSet,
   deleteSet: mocks.deleteSet,
@@ -163,6 +167,8 @@ function renderCard() {
 describe('ExerciseLogCard generated warm-ups', () => {
   beforeEach(() => {
     mocks.getExercise.mockReset().mockReturnValue(exercise)
+    mocks.getExerciseFeedback.mockReset()
+    mocks.saveExerciseFeedback.mockReset().mockResolvedValue(null)
     mocks.logSet.mockReset().mockResolvedValue('set-generated')
     mocks.updateSet.mockReset().mockResolvedValue(undefined)
     mocks.deleteSet.mockReset().mockResolvedValue(undefined)
@@ -186,6 +192,14 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByText('Warm-ups')).toBeVisible()
     expect(screen.getByRole('button', { name: '5 @ 40 kg' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '3 @ 60 kg' })).toBeEnabled()
+  })
+
+  it('shows the compact feedback control during active strength logging', () => {
+    renderCard()
+
+    expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '5 of 5' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Recommend more' })).toBeVisible()
   })
 
   it('offers ranked replacement choices before a set is logged', async () => {

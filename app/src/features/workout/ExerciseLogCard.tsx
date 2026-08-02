@@ -17,6 +17,7 @@ import { effectiveLoad } from '../../lib/volume'
 import { reportError, surface } from '../../ui/errors'
 import { usePlanConfig } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
+import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { Units, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
@@ -373,6 +374,7 @@ export default function ExerciseLogCard({
           />
         </label>
       </div>
+      <ExerciseFeedbackControl exerciseId={exercise.id} compact />
     </div>
   )
 }

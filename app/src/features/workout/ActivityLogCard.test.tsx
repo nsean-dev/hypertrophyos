@@ -12,6 +12,8 @@ import ActivityLogCard from './ActivityLogCard'
 
 const mocks = vi.hoisted(() => ({
   getExercise: vi.fn(),
+  getExerciseFeedback: vi.fn(),
+  saveExerciseFeedback: vi.fn(),
   logSet: vi.fn(),
   updateSet: vi.fn(),
   deleteSet: vi.fn(),
@@ -33,6 +35,8 @@ vi.mock('../../db/content', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
+  getExerciseFeedback: mocks.getExerciseFeedback,
+  saveExerciseFeedback: mocks.saveExerciseFeedback,
   logSet: mocks.logSet,
   updateSet: mocks.updateSet,
   deleteSet: mocks.deleteSet,
@@ -111,6 +115,8 @@ describe('ActivityLogCard', () => {
   beforeEach(() => {
     setRows = []
     mocks.getExercise.mockReset().mockReturnValue(cardio)
+    mocks.getExerciseFeedback.mockReset()
+    mocks.saveExerciseFeedback.mockReset().mockResolvedValue(null)
     mocks.logSet.mockReset().mockResolvedValue('set-1')
     mocks.updateSet.mockReset().mockResolvedValue(undefined)
     mocks.deleteSet.mockReset().mockResolvedValue(undefined)
@@ -153,6 +159,13 @@ describe('ActivityLogCard', () => {
       })
       expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
     })
+  })
+
+  it('shows the compact feedback control during active activity logging', () => {
+    renderCard()
+
+    expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Exclude' })).toBeVisible()
   })
 
   it('logs a timed stretching activity and rejects an empty duration', async () => {

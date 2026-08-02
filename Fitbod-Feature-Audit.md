@@ -217,7 +217,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Guided workout mode | Step-by-step exercise/set flow | Missing / Partial | Active workout exists; guided mode should reduce choices and support watch/mobile use. |
 | Workout sharing | Share completed/planned workout summaries | Built / Partial | Completed reports support Web Share text and clipboard fallback; image/card export remains future work. |
 | Workout report | Post-workout summary with records, volume, muscles, calories | Built / Partial | Completed workout detail now renders derived duration, volume, calories, PRs, target progress, recovery impact, and next-session hints. |
-| Exercise rating | In-workout feedback for recommendation quality | Built / Partial | Library detail and completed-workout cards persist 1–5 ratings plus more/less/exclude preferences; active-session prompt and richer explainability remain. |
+| Exercise rating | In-workout feedback for recommendation quality | Built / Partial | Library detail, completed-workout cards, and standard/activity active cards persist 1–5 ratings plus more/less/exclude preferences; guided-strength prompt and richer explainability remain. |
 | Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
 | Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |
 | Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Partial | Active logging exists; flow polish needed. |
