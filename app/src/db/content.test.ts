@@ -70,6 +70,31 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Butterfly')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Dumbbell_Flyes')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Flat_Bench_Cable_Flyes')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('One-Arm_Flat_Bench_Dumbbell_Flye')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Single-Arm_Cable_Crossover')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
     expect(getExercise('High_Cable_Curls')?.muscles).toContainEqual({
       muscleGroupId: 8,
       role: 'secondary',
