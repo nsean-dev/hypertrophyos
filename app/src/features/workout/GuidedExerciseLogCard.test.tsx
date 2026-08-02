@@ -1,0 +1,337 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ComponentProps, ReactNode } from 'react'
+import type { Exercise, ExerciseSet, PlanConfig, WorkoutExercise } from '../../types'
+import GuidedExerciseLogCard from './GuidedExerciseLogCard'
+
+const mocks = vi.hoisted(() => ({
+  getExercise: vi.fn(),
+  logSet: vi.fn(),
+  reportError: vi.fn(),
+  usePlanConfig: vi.fn(),
+}))
+
+vi.mock('react-router', () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}))
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: vi.fn(),
+}))
+
+vi.mock('../../db/db', () => ({
+  db: {
+    exerciseSets: {},
+  },
+}))
+
+vi.mock('../../db/content', () => ({
+  getExercise: mocks.getExercise,
+}))
+
+vi.mock('../../db/operations', () => ({
+  logSet: mocks.logSet,
+}))
+
+vi.mock('../../ui/errors', () => ({
+  reportError: mocks.reportError,
+}))
+
+vi.mock('../../ui/hooks', () => ({
+  usePlanConfig: mocks.usePlanConfig,
+}))
+
+const exercise: Exercise = {
+  id: 'incline-dumbbell-press',
+  name: 'Incline Dumbbell Press',
+  force: 'push',
+  level: 'intermediate',
+  mechanic: 'compound',
+  equipment: 'dumbbell',
+  category: 'strength',
+  instructions: [],
+  images: [],
+  muscles: [],
+  isCustom: false,
+  source: 'test',
+}
+
+const plan: PlanConfig = {
+  id: 'singleton',
+  workoutsPerWeek: 3,
+  scheduleDays: [1, 3, 5],
+  sessionDurationMin: 45,
+  experience: 'intermediate',
+  trainingSplit: 'full_body',
+  goal: 'build_muscle',
+  exerciseVariability: 'balanced',
+  focusExercisesEnabled: true,
+  warmupSetsEnabled: true,
+  circuitsSupersetsEnabled: false,
+  timedIntervalsEnabled: false,
+  cardioEnabled: false,
+  stretchingEnabled: false,
+  activeGymProfileId: null,
+  equipment: [],
+  bodyweightOnly: false,
+  focusMuscleTargets: [],
+  deprioritizedMuscleGroupIds: [],
+  limitationNotes: null,
+  loadingIncrementKg: 2.5,
+  availableWeightsKg: [],
+  dumbbellWeightsKg: [],
+  kettlebellWeightsKg: [],
+  cableWeightsKg: [],
+  machineWeightsKg: [],
+  barWeightKg: 20,
+  availablePlatesKg: [],
+}
+
+const workoutExercise: WorkoutExercise = {
+  id: 'we-1',
+  workoutId: 'workout-1',
+  exerciseId: exercise.id,
+  orderIndex: 0,
+  isFocus: true,
+  supersetGroup: 2,
+  targetSets: 3,
+  targetReps: 8,
+  targetWeightKg: 80,
+  restSeconds: 90,
+  progressionAction: 'increase_weight',
+  progressionReasons: ['Complete all prescribed reps.', 'Add 2.5 kg next session.'],
+}
+
+function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
+  return {
+    id: 'set-1',
+    workoutExerciseId: workoutExercise.id,
+    setIndex: 0,
+    reps: 8,
+    weightKg: 80,
+    durationS: null,
+    distanceM: null,
+    incline: null,
+    resistance: null,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    rir: null,
+    hitFailure: false,
+    loggedAt: 1,
+    ...overrides,
+  }
+}
+
+type CardProps = ComponentProps<typeof GuidedExerciseLogCard>
+
+let setRows: ExerciseSet[] = []
+
+const defaultCardProps: CardProps = {
+  we: workoutExercise,
+  units: 'kg',
+  onSetLogged: vi.fn(),
+  onPrevious: vi.fn(),
+  onNext: vi.fn(),
+  isFirst: false,
+  isLast: false,
+}
+
+function renderCard(overrides: Partial<CardProps> = {}) {
+  return render(<GuidedExerciseLogCard {...defaultCardProps} {...overrides} />)
+}
+
+describe('GuidedExerciseLogCard', () => {
+  beforeEach(() => {
+    setRows = []
+    mocks.getExercise.mockReset().mockReturnValue(exercise)
+    mocks.logSet.mockReset().mockResolvedValue('set-logged')
+    mocks.reportError.mockReset()
+    mocks.usePlanConfig.mockReset().mockReturnValue(plan)
+    vi.mocked(useLiveQuery).mockReset().mockImplementation(() => setRows)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('renders the exercise title, progression recommendation, and previous sets', () => {
+    setRows = [
+      makeSet({
+        id: 'previous-working-set',
+        reps: 7,
+        weightKg: 77.5,
+        rir: 2,
+      }),
+    ]
+
+    renderCard()
+
+    expect(screen.getByRole('link', { name: exercise.name })).toHaveAttribute(
+      'href',
+      `/library/${exercise.id}`,
+    )
+    expect(screen.getByText('Increase load')).toBeVisible()
+    expect(screen.getByText('Complete all prescribed reps. Add 2.5 kg next session.')).toBeVisible()
+
+    const previousSets = screen.getByRole('heading', { name: 'Previous Sets' }).parentElement
+    expect(previousSets).not.toBeNull()
+    expect(previousSets).toHaveTextContent('7')
+    expect(previousSets).toHaveTextContent('77.5 kg')
+    expect(previousSets).toHaveTextContent('2')
+  })
+
+  it('quick logs the clicked reps and optional target weight, not stale input state', async () => {
+    vi.useFakeTimers()
+    renderCard()
+
+    fireEvent.change(screen.getByPlaceholderText('8'), { target: { value: '3' } })
+    fireEvent.change(screen.getByPlaceholderText('80'), { target: { value: '25' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
+
+    expect(mocks.logSet).not.toHaveBeenCalled()
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(mocks.logSet).toHaveBeenNthCalledWith(1, workoutExercise.id, {
+      reps: 8,
+      weightKg: 80,
+      isWarmup: false,
+      multiplier: 1,
+      rir: null,
+      hitFailure: false,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '8 reps (no weight)' }))
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(mocks.logSet).toHaveBeenNthCalledWith(2, workoutExercise.id, {
+      reps: 8,
+      weightKg: null,
+      isWarmup: false,
+      multiplier: 1,
+      rir: null,
+      hitFailure: false,
+    })
+  })
+
+  it('parses a working set, converts display weight to kg, and forwards effort fields', async () => {
+    const onSetLogged = vi.fn()
+    setRows = [
+      makeSet({
+        id: 'previous-set',
+        weightKg: 100,
+        rir: 2,
+        hitFailure: true,
+      }),
+    ]
+    const user = userEvent.setup()
+    renderCard({ units: 'lb', onSetLogged })
+
+    const [repsInput, weightInput] = screen.getAllByRole('textbox')
+    await user.click(screen.getByRole('button', { name: 'Copy Last' }))
+    expect(repsInput).toHaveValue('8')
+    expect(weightInput).toHaveValue('220.5')
+
+    await user.clear(repsInput)
+    await user.type(repsInput, '10')
+    await user.clear(weightInput)
+    await user.type(weightInput, '220.5')
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledOnce())
+    const loggedData = mocks.logSet.mock.calls[0]?.[1]
+    expect(loggedData).toMatchObject({
+      reps: 10,
+      isWarmup: false,
+      multiplier: 1,
+      rir: 2,
+      hitFailure: true,
+    })
+    expect(loggedData.weightKg).toBeCloseTo(220.5 * 0.45359237, 8)
+    expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
+  })
+
+  it('turns negative manual reps and weight into null values', async () => {
+    const user = userEvent.setup()
+    renderCard()
+
+    const [repsInput, weightInput] = screen.getAllByRole('textbox')
+    await user.type(repsInput, '-2')
+    await user.type(weightInput, '-5')
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        isWarmup: false,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    })
+  })
+
+  it('logs quick warm-up suggestions as warm-ups without starting rest', async () => {
+    const onSetLogged = vi.fn()
+    const user = userEvent.setup()
+    renderCard({ onSetLogged })
+
+    await user.click(screen.getByRole('button', { name: '5 @ 40 kg' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: 5,
+        weightKg: 40,
+        isWarmup: true,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    })
+    expect(onSetLogged).not.toHaveBeenCalled()
+  })
+
+  it('calls navigation callbacks and disables the current first or last action', async () => {
+    const onPrevious = vi.fn()
+    const onNext = vi.fn()
+    const view = renderCard({ onPrevious, onNext, isFirst: true, isLast: false })
+
+    const previousButton = screen.getByRole('button', { name: '← Previous Exercise' })
+    const nextButton = screen.getByRole('button', { name: 'Next Exercise →' })
+    expect(previousButton).toBeDisabled()
+    expect(nextButton).toBeEnabled()
+
+    const user = userEvent.setup()
+    await user.click(nextButton)
+    expect(onNext).toHaveBeenCalledOnce()
+    expect(onPrevious).not.toHaveBeenCalled()
+
+    view.rerender(
+      <GuidedExerciseLogCard
+        {...defaultCardProps}
+        onPrevious={onPrevious}
+        onNext={onNext}
+        isFirst={false}
+        isLast={true}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '← Previous Exercise' }))
+    expect(onPrevious).toHaveBeenCalledOnce()
+  })
+})

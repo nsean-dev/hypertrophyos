@@ -77,9 +77,9 @@ export default function GuidedExerciseLogCard({
     we.targetWeightKg > 0
   const warmupTargetWeightKg = showWarmupSuggestions ? we.targetWeightKg : null
 
-  async function add() {
-    const r = parseNonNegative(reps)
-    const wDisplay = parseNonNegative(weight)
+  async function add(repsInput: string | number = reps, weightInput: string | number = weight) {
+    const r = parseNonNegative(String(repsInput))
+    const wDisplay = parseNonNegative(String(weightInput))
     const m = parseNonNegative(multiplier)
     const rpeReserve = parseNonNegative(rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
@@ -138,7 +138,9 @@ export default function GuidedExerciseLogCard({
     setReps(String(repsValue))
     // Auto-submit after a short delay
     setTimeout(() => {
-      add()
+      // Use the values selected by the quick-log action instead of the state
+      // snapshot from before React applies the input updates.
+      void add(String(repsValue), weightValue === undefined ? '' : String(weightValue))
     }, 100)
   }
 
@@ -334,7 +336,7 @@ export default function GuidedExerciseLogCard({
             </div>
           </div>
           <button
-            onClick={add}
+            onClick={() => add()}
             className="rounded-lg bg-accent px-6 py-3 text-sm font-bold text-accent-ink"
           >
             Log Set
