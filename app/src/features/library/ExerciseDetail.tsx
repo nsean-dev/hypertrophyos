@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { getExercise } from '../../db/content'
+import { getExercise, imageUrl } from '../../db/content'
 import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
+import { cacheImageUrls } from '../../lib/offlineImages'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
 import { reportError } from '../../ui/errors'
@@ -15,11 +16,20 @@ export default function ExerciseDetail() {
   const pickWorkoutId = params.get('pick')
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [offlineImageStatus, setOfflineImageStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'partial' | 'unsupported' | 'error'
+  >('idle')
   const exercise = exerciseId ? getExercise(exerciseId) : undefined
+
+  useEffect(() => {
+    setOfflineImageStatus('idle')
+  }, [exercise?.id])
 
   if (!exercise) {
     return <div className="p-6 text-center text-sm text-muted-deep">Exercise not found.</div>
   }
+
+  const currentExercise = exercise
 
   async function add() {
     if (!pickWorkoutId || !exercise) return
@@ -38,6 +48,27 @@ export default function ExerciseDetail() {
       reportError(err, 'Could not delete custom exercise')
     } finally {
       setDeleting(false)
+    }
+  }
+
+  async function saveImagesOffline() {
+    if (currentExercise.images.length === 0 || offlineImageStatus === 'saving') return
+
+    setOfflineImageStatus('saving')
+    try {
+      const result = await cacheImageUrls(currentExercise.images.map(imageUrl))
+      if (result.unsupported) {
+        setOfflineImageStatus('unsupported')
+      } else if (result.requested > 0 && result.saved === result.requested) {
+        setOfflineImageStatus('saved')
+      } else if (result.saved > 0) {
+        setOfflineImageStatus('partial')
+      } else {
+        setOfflineImageStatus('error')
+      }
+    } catch (err) {
+      reportError(err, 'Could not save exercise photos offline')
+      setOfflineImageStatus('error')
     }
   }
 
@@ -101,6 +132,38 @@ export default function ExerciseDetail() {
         <ExerciseImage path={exercise.images[0]} alt={`${exercise.name} start`} className="aspect-square w-full rounded-xl" />
         <ExerciseImage path={exercise.images[1]} alt={`${exercise.name} end`} className="aspect-square w-full rounded-xl" />
       </div>
+
+      {exercise.images.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-lg border border-ink/10 bg-surface-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-ink">Static exercise photos</p>
+            <p className="text-xs text-muted">
+              Save these photos on this device for offline use.
+            </p>
+            {offlineImageStatus === 'partial' && (
+              <p className="mt-1 text-xs text-amber-500">Some photos were saved; retry when online.</p>
+            )}
+            {offlineImageStatus === 'unsupported' && (
+              <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
+            )}
+            {offlineImageStatus === 'error' && (
+              <p className="mt-1 text-xs text-rose-400">Could not save the photos. Check your connection and retry.</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => void saveImagesOffline()}
+            disabled={offlineImageStatus === 'saving'}
+            className="rounded-md border border-ink/10 px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
+          >
+            {offlineImageStatus === 'saving'
+              ? 'Saving...'
+              : offlineImageStatus === 'saved'
+                ? 'Saved offline'
+                : 'Save photos offline'}
+          </button>
+        </div>
+      )}
 
       {exercise.instructions.length > 0 && (
         <div>

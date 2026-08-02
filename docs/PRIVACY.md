@@ -13,8 +13,9 @@ HypertrophyOS is currently a local-first browser application.
 - Clearing browser data, changing the site origin, or losing the device can
   remove local data. Export a full JSON backup before doing so.
 - Exercise photos are currently requested from the free-exercise-db CDN when
-  viewed and may be cached by the browser/service worker. Full bundled offline
-  photos are not yet part of the product.
+  viewed or when you explicitly save them for offline use, and may be cached by
+  the browser/service worker. This derived cache is not included in backups;
+  full bundled offline photos are not yet part of the product.
 - There is no built-in analytics, advertising, social feed, or workout-data
   upload in the local-first app.
 

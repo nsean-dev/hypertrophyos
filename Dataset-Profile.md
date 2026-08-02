@@ -144,7 +144,8 @@ compound lower-body work.
    exercise-name coverage after aliases plus the two project-authored entries.
 3. Outstanding cleanup:
    - Enrich secondary muscles on 272 rows.
-   - Bundle or cache upstream exercise photos for full offline use.
+   - Bundle upstream exercise photos for full offline use; Exercise Detail now
+     provides selected-photo caching as an interim P4 path.
    - Add exact photos for project-authored text-only entries when licensed
      assets are available.
    - Review the remaining instruction/mechanic/force metadata gaps where a
@@ -157,4 +158,5 @@ compound lower-body work.
 - `exercises.json` - root design-side copy of the 875-exercise dataset.
 - `app/src/data/exercises.json` - app runtime copy of the same dataset.
 - Images are still referenced by upstream path and loaded lazily from the pinned
-  CDN ref; full offline image bundling remains pending.
+  CDN ref. Exercise Detail can cache selected resolved photos for offline use;
+  full offline image bundling remains pending.

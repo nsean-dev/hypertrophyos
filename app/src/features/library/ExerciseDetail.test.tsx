@@ -21,6 +21,10 @@ const mocks = vi.hoisted(() => ({
   getExercise: vi.fn(),
 }))
 
+const offlineImageMocks = vi.hoisted(() => ({
+  cacheImageUrls: vi.fn(),
+}))
+
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }))
@@ -40,6 +44,10 @@ vi.mock('../../db/operations', () => ({
   addExerciseToWorkout: (...args: unknown[]) => mocks.addExerciseToWorkout(...args),
   getExerciseFeedback: (...args: unknown[]) => mocks.getExerciseFeedback(...args),
   saveExerciseFeedback: (...args: unknown[]) => mocks.saveExerciseFeedback(...args),
+}))
+
+vi.mock('../../lib/offlineImages', () => ({
+  cacheImageUrls: (...args: unknown[]) => offlineImageMocks.cacheImageUrls(...args),
 }))
 
 const exercise: Exercise = {
@@ -77,6 +85,12 @@ describe('ExerciseDetail', () => {
     mocks.getExerciseFeedback.mockReset()
     mocks.saveExerciseFeedback.mockReset().mockResolvedValue(null)
     mocks.getExercise.mockReset().mockImplementation((id: string) => (id === exercise.id ? exercise : undefined))
+    offlineImageMocks.cacheImageUrls.mockReset().mockResolvedValue({
+      requested: 2,
+      saved: 2,
+      failed: 0,
+      unsupported: false,
+    })
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
   })
 
@@ -100,6 +114,44 @@ describe('ExerciseDetail', () => {
 
     const instructions = screen.getByRole('list')
     expect(within(instructions).getAllByRole('listitem').map((item) => item.textContent)).toEqual(exercise.instructions)
+  })
+
+  it('saves the exercise photos offline and confirms success', async () => {
+    const user = userEvent.setup()
+    renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledWith([
+      '/test-images/incline-dumbbell-press/start.jpg',
+      '/test-images/incline-dumbbell-press/end.jpg',
+    ])
+    expect(screen.getByRole('button', { name: 'Saved offline' })).toBeVisible()
+  })
+
+  it('reports a partial offline-photo save', async () => {
+    offlineImageMocks.cacheImageUrls.mockResolvedValue({
+      requested: 2,
+      saved: 1,
+      failed: 1,
+      unsupported: false,
+    })
+    const user = userEvent.setup()
+    renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+
+    expect(screen.getByText('Some photos were saved; retry when online.')).toBeVisible()
+  })
+
+  it('does not offer offline photo caching for a text-only exercise', () => {
+    const textOnlyExercise = { ...exercise, id: 'custom-text-only', images: [], isCustom: true }
+    routerMocks.params = { exerciseId: textOnlyExercise.id }
+    mocks.getExercise.mockImplementation((id: string) => (id === textOnlyExercise.id ? textOnlyExercise : undefined))
+
+    renderDetail()
+
+    expect(screen.queryByRole('button', { name: 'Save photos offline' })).not.toBeInTheDocument()
   })
 
   it('navigates to exercise history', async () => {

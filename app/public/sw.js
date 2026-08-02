@@ -1,5 +1,6 @@
 const SHELL_CACHE = 'hypertrophyos-shell-v1'
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
+const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
 const OFFLINE_NAVIGATION_BODY =
   'HypertrophyOS is offline and the app shell is not cached. Reconnect and reload.'
 
@@ -87,7 +88,11 @@ self.addEventListener('fetch', (event) => {
     return
   }
 
-  if (url.hostname === 'cdn.jsdelivr.net' && request.destination === 'image') {
+  if (
+    url.hostname === 'cdn.jsdelivr.net' &&
+    url.pathname.startsWith(EXERCISE_CDN_PATH_PREFIX) &&
+    url.pathname.includes('/exercises/')
+  ) {
     event.respondWith(cacheFirst(request))
   }
 })

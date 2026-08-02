@@ -58,6 +58,12 @@ assert(
   'service worker navigation fallback must always return a response',
 )
 assert(serviceWorker.includes('if (!response.ok) return response'), 'service worker must not cache failed responses')
+assert(
+  serviceWorker.includes('EXERCISE_CDN_PATH_PREFIX') &&
+    serviceWorker.includes('/gh/yuhonas/free-exercise-db@') &&
+    serviceWorker.includes('cacheFirst'),
+  'service worker must cache explicit exercise-photo prefetches',
+)
 
 const redirects = readFileSync(requireFile('_redirects'), 'utf8').trim()
 assert(redirects === '/* /index.html 200', '_redirects must preserve SPA fallback')

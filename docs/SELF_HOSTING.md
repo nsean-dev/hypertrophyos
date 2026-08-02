@@ -97,8 +97,9 @@ release. The automated build check cannot replace this device-level validation.
 
 ## Current Offline Limitations
 
-- Exercise photos still load from the free-exercise-db CDN and are cached after
-  first view. Full bundled offline photos remain a content task.
+- Exercise photos still load from the free-exercise-db CDN. Exercise Detail can
+  explicitly warm the selected photos for offline use, but the browser may evict
+  that derived cache and full bundled offline photos remain a content task.
 - There is no cloud sync yet. Export a full JSON backup before clearing browser
   data, moving devices, or changing self-hosted domains. CSV export remains useful
   for set-level analysis, but the JSON backup preserves more app state.
