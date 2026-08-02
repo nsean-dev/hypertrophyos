@@ -245,6 +245,22 @@ describe('ExerciseHistory', () => {
     expect(backoffChip).toHaveClass('bg-slate-800', 'text-slate-300')
   })
 
+  it('renders a timed activity chip instead of a rep/load chip', () => {
+    const activitySet = exerciseSet('set-timed', 0, {
+      reps: null,
+      weightKg: null,
+      durationS: 90,
+      distanceM: 800,
+      incline: 1.5,
+      resistance: 4,
+    })
+    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets: [activitySet] })])
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('1:30 timed · 800 m · 1.5% · resistance 4')).toBeVisible()
+  })
+
   it('labels a session PR when findPRSetIds identifies one of its sets', () => {
     const topSet = exerciseSet('set-pr', 0, { reps: 8, weightKg: 100 })
     const sets = [topSet]

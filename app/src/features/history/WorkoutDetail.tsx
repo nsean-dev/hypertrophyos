@@ -8,6 +8,7 @@ import { reportError } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
+import { formatActivityDuration } from '../../lib/activity'
 import {
   buildEnhancedWorkoutReport,
   enhancedReportToText,
@@ -207,10 +208,16 @@ export default function WorkoutDetail() {
                     {s.isWarmup ? 'W' : i + 1}
                   </span>
                   <span className="text-muted">
-                    {s.reps ?? '-'} reps
-                    {s.weightKg != null && s.weightKg > 0
-                      ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
-                      : ''}
+                    {s.durationS != null
+                      ? `${formatActivityDuration(s.durationS)} timed`
+                      : `${s.reps ?? '-'} reps${
+                          s.weightKg != null && s.weightKg > 0
+                            ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
+                            : ''
+                        }`}
+                    {s.distanceM != null ? ` · ${s.distanceM} m` : ''}
+                    {s.incline != null ? ` · ${s.incline}%` : ''}
+                    {s.resistance != null ? ` · resistance ${s.resistance}` : ''}
                     {s.multiplier !== 1 ? ` (x${s.multiplier})` : ''}
                   </span>
                   {!s.isWarmup && effectiveLoad(s) > 0 && (

@@ -1,0 +1,385 @@
+import { useEffect, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
+import { db } from '../../db/db'
+import { getExercise } from '../../db/content'
+import { deleteSet, logSet, removeWorkoutExercise, updateSet } from '../../db/operations'
+import {
+  activityDurationFromInput,
+  activityModeForExercise,
+  formatActivityDuration,
+  type ActivityMode,
+} from '../../lib/activity'
+import { parseNonNegative } from '../../lib/num'
+import { reportError, surface } from '../../ui/errors'
+import type { ExerciseSet, WorkoutExercise } from '../../types'
+
+interface ActivityLogCardProps {
+  we: WorkoutExercise
+  onSetLogged: (restSeconds?: number | null) => void
+  onPrevious?: () => void
+  onNext?: () => void
+  isFirst?: boolean
+  isLast?: boolean
+}
+
+export default function ActivityLogCard({
+  we,
+  onSetLogged,
+  onPrevious,
+  onNext,
+  isFirst = false,
+  isLast = false,
+}: ActivityLogCardProps) {
+  const exercise = getExercise(we.exerciseId)
+  const mode = exercise ? activityModeForExercise(exercise) : null
+  const sets = useLiveQuery(
+    () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
+    [we.id],
+  )
+  const [duration, setDuration] = useState('')
+  const [distance, setDistance] = useState('')
+  const [incline, setIncline] = useState('')
+  const [resistance, setResistance] = useState('')
+  const [warmup, setWarmup] = useState(false)
+  const [timerRunning, setTimerRunning] = useState(false)
+  const [timerRemaining, setTimerRemaining] = useState(0)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!timerRunning) return
+    if (timerRemaining <= 0) {
+      setTimerRunning(false)
+      return
+    }
+    const timeout = window.setTimeout(() => {
+      setTimerRemaining((remaining) => Math.max(0, remaining - 1))
+    }, 1000)
+    return () => window.clearTimeout(timeout)
+  }, [timerRemaining, timerRunning])
+
+  if (!exercise || mode == null) return null
+  const rows = sets ?? []
+  const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
+  const isCardio = mode === 'cardio'
+  const activityLabel = isCardio ? 'Cardio' : 'Timed'
+
+  function clearError() {
+    if (error) setError(null)
+  }
+
+  function startOrPauseTimer() {
+    const entered = activityDurationFromInput(parseNonNegative(duration))
+    if (entered == null && timerRemaining <= 0) {
+      setError('Enter a positive duration in seconds before starting the timer.')
+      return
+    }
+    clearError()
+    if (timerRunning) {
+      setTimerRunning(false)
+      return
+    }
+    if (timerRemaining <= 0 && entered != null) setTimerRemaining(entered)
+    setTimerRunning(true)
+  }
+
+  function resetTimer() {
+    setTimerRunning(false)
+    setTimerRemaining(0)
+  }
+
+  async function add() {
+    const durationS = activityDurationFromInput(parseNonNegative(duration))
+    if (durationS == null) {
+      setError('Enter a positive duration before logging this activity.')
+      return
+    }
+    setError(null)
+    try {
+      await logSet(we.id, {
+        reps: null,
+        weightKg: null,
+        durationS,
+        distanceM: isCardio ? parseNonNegative(distance) : null,
+        incline: isCardio ? parseNonNegative(incline) : null,
+        resistance: isCardio ? parseNonNegative(resistance) : null,
+        isWarmup: warmup,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    } catch (err) {
+      reportError(err, 'Could not log activity')
+      return
+    }
+    setDuration('')
+    setDistance('')
+    setIncline('')
+    setResistance('')
+    setWarmup(false)
+    resetTimer()
+    if (!warmup) onSetLogged(we.restSeconds)
+  }
+
+  function prefillFromLast() {
+    if (!lastWorking) return
+    setDuration(lastWorking.durationS != null ? String(lastWorking.durationS) : '')
+    setDistance(lastWorking.distanceM != null ? String(lastWorking.distanceM) : '')
+    setIncline(lastWorking.incline != null ? String(lastWorking.incline) : '')
+    setResistance(lastWorking.resistance != null ? String(lastWorking.resistance) : '')
+    resetTimer()
+    clearError()
+  }
+
+  return (
+    <div className={we.isFocus ? 'rounded-card border border-accent/40 bg-focus' : 'ol-card'}>
+      <div className="flex items-start justify-between gap-2 border-b border-ink/[0.07] px-3 py-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5">
+            {we.isFocus && (
+              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                Focus
+              </span>
+            )}
+            {we.supersetGroup != null && (
+              <span
+                title="Superset group"
+                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted"
+              >
+                S{we.supersetGroup}
+              </span>
+            )}
+            <Link to={`/library/${exercise.id}`} className="truncate text-sm font-semibold text-ink">
+              {exercise.name}
+            </Link>
+          </div>
+          <p className="text-xs capitalize text-muted-deep">
+            {activityLabel} activity · {exercise.equipment ?? 'bodyweight'}
+            {we.targetSets != null && <span className="text-accent/80"> · {we.targetSets} rounds</span>}
+          </p>
+        </div>
+        <button
+          onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}
+          className="shrink-0 text-xs text-muted-deep hover:text-rose-400"
+        >
+          Remove
+        </button>
+      </div>
+
+      {rows.length > 0 && (
+        <div className="px-3 py-2">
+          <div
+            className={`grid items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep ${
+              isCardio
+                ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
+                : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
+            }`}
+          >
+            <span>Set</span>
+            <span>Duration (s)</span>
+            {isCardio && <><span>Distance (m)</span><span>Incline</span><span>Resistance</span></>}
+            <span></span>
+          </div>
+          {rows.map((set, index) => (
+            <ActivitySetRow key={set.id} mode={mode} index={index} set={set} />
+          ))}
+        </div>
+      )}
+
+      <div className="border-t border-ink/[0.07] px-3 py-2.5">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="text-xs text-muted-deep">
+            Duration (seconds)
+            <input
+              aria-label="Duration (seconds)"
+              value={duration}
+              onChange={(event) => {
+                setDuration(event.target.value)
+                clearError()
+              }}
+              inputMode="numeric"
+              placeholder="e.g. 60"
+              className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          {isCardio && (
+            <label className="text-xs text-muted-deep">
+              Distance (meters)
+              <input
+                aria-label="Distance (meters)"
+                value={distance}
+                onChange={(event) => setDistance(event.target.value)}
+                inputMode="decimal"
+                placeholder="optional"
+                className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+              />
+            </label>
+          )}
+          {isCardio && (
+            <label className="text-xs text-muted-deep">
+              Incline (%)
+              <input
+                aria-label="Incline (%)"
+                value={incline}
+                onChange={(event) => setIncline(event.target.value)}
+                inputMode="decimal"
+                placeholder="optional"
+                className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+              />
+            </label>
+          )}
+          {isCardio && (
+            <label className="text-xs text-muted-deep">
+              Resistance
+              <input
+                aria-label="Resistance"
+                value={resistance}
+                onChange={(event) => setResistance(event.target.value)}
+                inputMode="decimal"
+                placeholder="optional"
+                className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+              />
+            </label>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="rounded-lg bg-base-deep px-3 py-2 font-mono text-lg text-ink">
+            {formatActivityDuration(timerRemaining)}
+          </span>
+          <button
+            onClick={startOrPauseTimer}
+            className="rounded-lg border border-ink/10 px-3 py-2 text-xs font-medium text-muted hover:text-ink"
+          >
+            {timerRunning ? 'Pause timer' : timerRemaining > 0 ? 'Resume timer' : 'Start timer'}
+          </button>
+          <button
+            onClick={resetTimer}
+            disabled={timerRemaining === 0 && !timerRunning}
+            className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted disabled:opacity-30"
+          >
+            Reset timer
+          </button>
+          <span className="text-[11px] text-muted-deep">Timer is optional; logging uses the entered duration.</span>
+        </div>
+
+        {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
+
+        <div className="mt-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={prefillFromLast}
+              disabled={!lastWorking}
+              className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted-deep disabled:opacity-30"
+            >
+              Copy Last
+            </button>
+            <label className="flex items-center gap-1.5 text-xs text-muted-deep">
+              <input
+                type="checkbox"
+                checked={warmup}
+                onChange={(event) => setWarmup(event.target.checked)}
+                className="h-4 w-4 accent-brand"
+              />
+              Warm-up
+            </label>
+          </div>
+          <button
+            onClick={add}
+            className="rounded-lg bg-accent px-5 py-2.5 text-sm font-bold text-accent-ink"
+          >
+            Log {activityLabel}
+          </button>
+        </div>
+      </div>
+
+      {onPrevious && onNext && (
+        <div className="grid grid-cols-2 gap-3 px-3 pb-3">
+          <button
+            onClick={onPrevious}
+            disabled={isFirst}
+            className={`rounded-card px-4 py-3 text-sm font-medium ${isFirst ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+          >
+            ← Previous Exercise
+          </button>
+          <button
+            onClick={onNext}
+            disabled={isLast}
+            className={`rounded-card px-4 py-3 text-sm font-medium ${isLast ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+          >
+            Next Exercise →
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ActivitySetRow({
+  mode,
+  index,
+  set,
+}: {
+  mode: ActivityMode
+  index: number
+  set: ExerciseSet
+}) {
+  const isCardio = mode === 'cardio'
+  return (
+    <div
+      className={`grid items-center gap-2 py-1 ${
+        isCardio
+          ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
+          : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
+      }`}
+    >
+      <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
+        {set.isWarmup ? 'W' : index + 1}
+      </span>
+      <input
+        defaultValue={set.durationS ?? ''}
+        onBlur={(event) =>
+          surface(
+            updateSet(set.id, { durationS: activityDurationFromInput(parseNonNegative(event.target.value)) }),
+            'Could not save activity',
+          )
+        }
+        inputMode="numeric"
+        aria-label={`Duration for set ${index + 1}`}
+        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      {isCardio && (
+        <>
+          <input
+            defaultValue={set.distanceM ?? ''}
+            onBlur={(event) => surface(updateSet(set.id, { distanceM: parseNonNegative(event.target.value) }), 'Could not save activity')}
+            inputMode="decimal"
+            aria-label={`Distance for set ${index + 1}`}
+            className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+          />
+          <input
+            defaultValue={set.incline ?? ''}
+            onBlur={(event) => surface(updateSet(set.id, { incline: parseNonNegative(event.target.value) }), 'Could not save activity')}
+            inputMode="decimal"
+            aria-label={`Incline for set ${index + 1}`}
+            className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+          />
+          <input
+            defaultValue={set.resistance ?? ''}
+            onBlur={(event) => surface(updateSet(set.id, { resistance: parseNonNegative(event.target.value) }), 'Could not save activity')}
+            inputMode="decimal"
+            aria-label={`Resistance for set ${index + 1}`}
+            className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+          />
+        </>
+      )}
+      <button
+        onClick={() => surface(deleteSet(set.id), 'Could not delete activity')}
+        className="text-xs text-muted-deep hover:text-rose-400"
+        aria-label={`Delete set ${index + 1}`}
+      >
+        x
+      </button>
+    </div>
+  )
+}

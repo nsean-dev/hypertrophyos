@@ -1,0 +1,223 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { MemoryRouter } from 'react-router'
+import type { ComponentProps } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Exercise, ExerciseSet, WorkoutExercise } from '../../types'
+import ActivityLogCard from './ActivityLogCard'
+
+const mocks = vi.hoisted(() => ({
+  getExercise: vi.fn(),
+  logSet: vi.fn(),
+  updateSet: vi.fn(),
+  deleteSet: vi.fn(),
+  removeWorkoutExercise: vi.fn(),
+  reportError: vi.fn(),
+  surface: vi.fn(),
+}))
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: vi.fn(),
+}))
+
+vi.mock('../../db/db', () => ({
+  db: {},
+}))
+
+vi.mock('../../db/content', () => ({
+  getExercise: mocks.getExercise,
+}))
+
+vi.mock('../../db/operations', () => ({
+  logSet: mocks.logSet,
+  updateSet: mocks.updateSet,
+  deleteSet: mocks.deleteSet,
+  removeWorkoutExercise: mocks.removeWorkoutExercise,
+}))
+
+vi.mock('../../ui/errors', () => ({
+  reportError: mocks.reportError,
+  surface: mocks.surface,
+}))
+
+const cardio: Exercise = {
+  id: 'treadmill',
+  name: 'Treadmill',
+  force: null,
+  level: 'beginner',
+  mechanic: null,
+  equipment: 'machine',
+  category: 'cardio',
+  instructions: [],
+  images: [],
+  muscles: [],
+  isCustom: false,
+  source: 'test',
+}
+
+const stretching: Exercise = { ...cardio, id: 'hamstring-stretch', name: 'Hamstring Stretch', category: 'stretching' }
+
+const workoutExercise: WorkoutExercise = {
+  id: 'we-cardio',
+  workoutId: 'workout-1',
+  exerciseId: cardio.id,
+  orderIndex: 0,
+  isFocus: false,
+  supersetGroup: null,
+  targetSets: 3,
+  targetReps: null,
+  targetWeightKg: null,
+  restSeconds: 60,
+  progressionAction: null,
+  progressionReasons: [],
+}
+
+function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
+  return {
+    id: 'set-1',
+    workoutExerciseId: workoutExercise.id,
+    setIndex: 0,
+    reps: null,
+    weightKg: null,
+    durationS: 120,
+    distanceM: 1000,
+    incline: 2,
+    resistance: 4,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    rir: null,
+    hitFailure: false,
+    loggedAt: 1,
+    ...overrides,
+  }
+}
+
+let setRows: ExerciseSet[] = []
+
+function renderCard(overrides: Partial<ComponentProps<typeof ActivityLogCard>> = {}) {
+  return render(
+    <MemoryRouter>
+      <ActivityLogCard we={workoutExercise} onSetLogged={vi.fn()} {...overrides} />
+    </MemoryRouter>,
+  )
+}
+
+describe('ActivityLogCard', () => {
+  beforeEach(() => {
+    setRows = []
+    mocks.getExercise.mockReset().mockReturnValue(cardio)
+    mocks.logSet.mockReset().mockResolvedValue('set-1')
+    mocks.updateSet.mockReset().mockResolvedValue(undefined)
+    mocks.deleteSet.mockReset().mockResolvedValue(undefined)
+    mocks.removeWorkoutExercise.mockReset().mockResolvedValue(undefined)
+    mocks.reportError.mockReset()
+    mocks.surface.mockReset()
+    vi.mocked(useLiveQuery).mockReset().mockImplementation(() => setRows)
+  })
+
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
+
+  it('logs cardio duration and optional machine metrics through the existing set operation', async () => {
+    const onSetLogged = vi.fn()
+    const user = userEvent.setup()
+    renderCard({ onSetLogged })
+
+    await user.type(screen.getByLabelText('Duration (seconds)'), '600')
+    await user.type(screen.getByLabelText('Distance (meters)'), '5000')
+    await user.type(screen.getByLabelText('Incline (%)'), '3')
+    await user.type(screen.getByLabelText('Resistance'), '6')
+    await user.click(screen.getByRole('button', { name: 'Log Cardio' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        durationS: 600,
+        distanceM: 5000,
+        incline: 3,
+        resistance: 6,
+        isWarmup: false,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+      expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
+    })
+  })
+
+  it('logs a timed stretching activity and rejects an empty duration', async () => {
+    mocks.getExercise.mockReturnValue(stretching)
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    expect(screen.getByText('Enter a positive duration before logging this activity.')).toBeVisible()
+    expect(mocks.logSet).not.toHaveBeenCalled()
+
+    await user.type(screen.getByLabelText('Duration (seconds)'), '45')
+    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        durationS: 45,
+        distanceM: null,
+        incline: null,
+        resistance: null,
+        isWarmup: false,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    })
+  })
+
+  it('counts down, pauses, and resets the optional timer', () => {
+    vi.useFakeTimers()
+    renderCard()
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '10' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
+    expect(screen.getByText('0:10')).toBeVisible()
+
+    act(() => vi.advanceTimersByTime(1000))
+    expect(screen.getByText('0:09')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Pause timer' }))
+    expect(screen.getByRole('button', { name: 'Resume timer' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Reset timer' }))
+    expect(screen.getByText('0:00')).toBeVisible()
+  })
+
+  it('copies and edits the last activity row', async () => {
+    setRows = [makeSet()]
+    renderCard()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Copy Last' }))
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('120')
+    expect(screen.getByLabelText('Distance (meters)')).toHaveValue('1000')
+
+    fireEvent.blur(screen.getByLabelText('Duration for set 1'), { target: { value: '180' } })
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('set-1', { durationS: 180 })
+    })
+  })
+
+  it('keeps guided previous/next navigation available', async () => {
+    const onPrevious = vi.fn()
+    const onNext = vi.fn()
+    const user = userEvent.setup()
+    renderCard({ onPrevious, onNext, isFirst: false, isLast: true })
+
+    await user.click(screen.getByRole('button', { name: '← Previous Exercise' }))
+    expect(onPrevious).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeDisabled()
+  })
+})

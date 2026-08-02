@@ -13,8 +13,11 @@ import { reportError, surface } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
+import { getExercise } from '../../db/content'
+import { activityModeForExercise } from '../../lib/activity'
 import ExerciseLogCard from './ExerciseLogCard'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
+import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
 
 export default function ActiveWorkout() {
@@ -53,6 +56,9 @@ export default function ActiveWorkout() {
   const volume = totalVolumeKg(allSets ?? [])
   const exerciseList = exercises ?? []
   const currentExercise = guidedMode ? exerciseList[guidedIndex] : undefined
+  const currentActivityMode = currentExercise
+    ? activityModeForExercise(getExercise(currentExercise.exerciseId) ?? { category: '' })
+    : null
   const loggedByExercise = new Map<string, number>()
   for (const set of allSets ?? []) {
     loggedByExercise.set(set.workoutExerciseId, (loggedByExercise.get(set.workoutExerciseId) ?? 0) + 1)
@@ -107,6 +113,14 @@ export default function ActiveWorkout() {
     }
   }
 
+  function renderExerciseCard(we: (typeof exerciseList)[number]) {
+    const exercise = getExercise(we.exerciseId)
+    if (exercise && activityModeForExercise(exercise) != null) {
+      return <ActivityLogCard key={we.id} we={we} onSetLogged={onSetLogged} />
+    }
+    return <ExerciseLogCard key={we.id} we={we} units={settings.units} onSetLogged={onSetLogged} />
+  }
+
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       <input
@@ -144,25 +158,30 @@ export default function ActiveWorkout() {
 
       <div className="flex flex-col gap-3">
         {guidedMode && currentExercise ? (
-          <GuidedExerciseLogCard
-            key={currentExercise.id}
-            we={currentExercise}
-            units={settings.units}
-            onSetLogged={onSetLogged}
-            onPrevious={() => setGuidedIndex((index) => Math.max(0, index - 1))}
-            onNext={() => setGuidedIndex((index) => Math.min(exerciseList.length - 1, index + 1))}
-            isFirst={guidedIndex === 0}
-            isLast={guidedIndex >= exerciseList.length - 1}
-          />
-        ) : (
-          exerciseList.map((we) => (
-            <ExerciseLogCard
-              key={we.id}
-              we={we}
+          currentActivityMode ? (
+            <ActivityLogCard
+              key={currentExercise.id}
+              we={currentExercise}
+              onSetLogged={onSetLogged}
+              onPrevious={() => setGuidedIndex((index) => Math.max(0, index - 1))}
+              onNext={() => setGuidedIndex((index) => Math.min(exerciseList.length - 1, index + 1))}
+              isFirst={guidedIndex === 0}
+              isLast={guidedIndex >= exerciseList.length - 1}
+            />
+          ) : (
+            <GuidedExerciseLogCard
+              key={currentExercise.id}
+              we={currentExercise}
               units={settings.units}
               onSetLogged={onSetLogged}
+              onPrevious={() => setGuidedIndex((index) => Math.max(0, index - 1))}
+              onNext={() => setGuidedIndex((index) => Math.min(exerciseList.length - 1, index + 1))}
+              isFirst={guidedIndex === 0}
+              isLast={guidedIndex >= exerciseList.length - 1}
             />
-          ))
+          )
+        ) : (
+          exerciseList.map(renderExerciseCard)
         )}
       </div>
 

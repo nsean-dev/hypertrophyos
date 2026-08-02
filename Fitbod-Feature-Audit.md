@@ -203,8 +203,8 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
 | Supersets/circuits | Group exercises and run them back-to-back | Partial | Data/plan concepts exist; execution flow should become first-class. |
-| Timed intervals | Timed exercise mode | Missing | Needed for circuits, conditioning, stretching, and some bodyweight sessions. |
-| Cardio logging | Duration, distance, incline, resistance | Partial | CSV/data model supports these fields; UI coverage should be audited. |
+| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion and circuit scheduling remain. |
+| Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator cardio selection remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Set rows exist; note entry should be easy in active workout and past logging. |
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
 | Excluded exercises | Block exercises from recommendations | Built / Partial | Exercise detail can persist exclusions; the generator honors them when an eligible alternative exists. |
@@ -290,6 +290,7 @@ Build the missing active-session features:
 - On-demand workout templates.
 - Exercise rating / recommend more / recommend less.
 - Safe session-only exercise replacement with similar-muscle alternatives.
+- Activity-aware cardio and timed/stretching logging over the existing local `ExerciseSet` fields.
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
 - Timed interval blocks and first-class supersets/circuits.

@@ -11,6 +11,7 @@ import ActiveWorkout from './ActiveWorkout'
 const mocks = vi.hoisted(() => ({
   completeWorkout: vi.fn(),
   deleteWorkout: vi.fn(),
+  getExercise: vi.fn(),
   navigate: vi.fn(),
   pauseWorkout: vi.fn(),
   renameWorkout: vi.fn(),
@@ -74,6 +75,10 @@ vi.mock('../../db/db', () => ({
   },
 }))
 
+vi.mock('../../db/content', () => ({
+  getExercise: mocks.getExercise,
+}))
+
 vi.mock('../../db/operations', () => ({
   completeWorkout: (...args: unknown[]) => mocks.completeWorkout(...args),
   deleteWorkout: (...args: unknown[]) => mocks.deleteWorkout(...args),
@@ -127,6 +132,36 @@ vi.mock('./GuidedExerciseLogCard', () => ({
   ),
 }))
 
+vi.mock('./ActivityLogCard', () => ({
+  default: ({
+    we,
+    onPrevious,
+    onNext,
+    isFirst,
+    isLast,
+  }: {
+    we: WorkoutExercise
+    onPrevious?: () => void
+    onNext?: () => void
+    isFirst?: boolean
+    isLast?: boolean
+  }) => (
+    <div>
+      <div>Activity exercise: {we.exerciseId}</div>
+      {onPrevious && onNext && (
+        <>
+          <button onClick={onPrevious} disabled={isFirst}>
+            ← Previous Exercise
+          </button>
+          <button onClick={onNext} disabled={isLast}>
+            Next Exercise →
+          </button>
+        </>
+      )}
+    </div>
+  ),
+}))
+
 vi.mock('./RestTimer', () => ({
   default: () => null,
 }))
@@ -156,6 +191,7 @@ describe('ActiveWorkout finish flow', () => {
     setRows = []
     mocks.completeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.deleteWorkout.mockReset().mockResolvedValue(undefined)
+    mocks.getExercise.mockReset().mockReturnValue(undefined)
     mocks.navigate.mockReset()
     mocks.pauseWorkout.mockReset().mockResolvedValue(undefined)
     mocks.renameWorkout.mockReset().mockResolvedValue(undefined)
@@ -263,5 +299,21 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
     expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeEnabled()
+  })
+
+  it('routes cardio slots through the activity card in standard and guided views', async () => {
+    workoutExerciseRows = [{ ...workoutExercise, exerciseId: 'treadmill' }]
+    mocks.getExercise.mockReturnValue({ category: 'cardio' })
+    const user = userEvent.setup()
+
+    renderWorkout()
+
+    expect(screen.getByText('Activity exercise: treadmill')).toBeVisible()
+    expect(screen.queryByText('Exercise: treadmill')).not.toBeInTheDocument()
+
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Activity exercise: treadmill')).toBeVisible()
+    expect(screen.queryByText('Guided exercise: treadmill')).not.toBeInTheDocument()
   })
 })

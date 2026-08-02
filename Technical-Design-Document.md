@@ -28,6 +28,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Workout-Reports-Spec.md` - derived post-workout report sections and browser-native text sharing.
 - `Exercise-Feedback-Spec.md` - local exercise ratings and generator recommendation preferences.
 - `Exercise-Replacement-Spec.md` - safe session-only exercise substitution and ranking.
+- `Activity-Logging-Spec.md` - cardio and timed/stretching set entry over existing source fields.
 - `exercises.json` — the 875-exercise dataset, ready to import.
 
 ---

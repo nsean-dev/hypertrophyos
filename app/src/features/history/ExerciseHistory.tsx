@@ -5,6 +5,7 @@ import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
+import { formatActivityDuration } from '../../lib/activity'
 import { setEst1RM, findPRSetIds, STRENGTH_CONFIG } from '../../engines/strength'
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
@@ -140,10 +141,16 @@ export default function ExerciseHistory() {
                             : 'bg-slate-800 text-slate-300'
                       }`}
                     >
-                      {x.reps ?? '-'}
-                      {x.weightKg != null && x.weightKg > 0
-                        ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
-                        : ''}
+                      {x.durationS != null
+                        ? `${formatActivityDuration(x.durationS)} timed`
+                        : `${x.reps ?? '-'}${
+                            x.weightKg != null && x.weightKg > 0
+                              ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
+                              : ''
+                          }`}
+                      {x.distanceM != null ? ` · ${x.distanceM} m` : ''}
+                      {x.incline != null ? ` · ${x.incline}%` : ''}
+                      {x.resistance != null ? ` · resistance ${x.resistance}` : ''}
                     </span>
                   ))}
                 </div>

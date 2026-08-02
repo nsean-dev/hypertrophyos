@@ -126,6 +126,25 @@ const ROW_WE: WorkoutExercise = {
   targetWeightKg: 50,
 }
 
+const TREADMILL: Exercise = {
+  ...BENCH,
+  id: 'treadmill',
+  name: 'Treadmill',
+  force: null,
+  mechanic: null,
+  equipment: 'machine',
+  category: 'cardio',
+}
+
+const TREADMILL_WE: WorkoutExercise = {
+  ...BENCH_WE,
+  id: 'we-treadmill',
+  exerciseId: TREADMILL.id,
+  targetSets: 1,
+  targetReps: null,
+  targetWeightKg: null,
+}
+
 function exerciseSet(
   id: string,
   workoutExerciseId: string,
@@ -174,6 +193,26 @@ const COMPLETED_DATA = {
       we: ROW_WE,
       exercise: ROW,
       sets: [exerciseSet('set-row-working', ROW_WE.id, 0, { reps: 10, weightKg: 50 })],
+    },
+  ],
+}
+
+const ACTIVITY_DATA = {
+  workout: WORKOUT,
+  blocks: [
+    {
+      we: TREADMILL_WE,
+      exercise: TREADMILL,
+      sets: [
+        exerciseSet('set-treadmill', TREADMILL_WE.id, 0, {
+          reps: null,
+          weightKg: null,
+          durationS: 120,
+          distanceM: 1000,
+          incline: 2,
+          resistance: 4,
+        }),
+      ],
     },
   ],
 }
@@ -284,6 +323,16 @@ describe('WorkoutDetail', () => {
     expect(within(benchCard!).getByText('480 kg')).toBeVisible()
     expect(within(rowCard!).getByText('10 reps x 50 kg')).toBeVisible()
     expect(within(rowCard!).getByText('500 kg')).toBeVisible()
+  })
+
+  it('renders duration and cardio metrics for activity sets', () => {
+    vi.mocked(useLiveQuery).mockReturnValue(ACTIVITY_DATA)
+
+    renderDetail()
+
+    const activityCard = screen.getByRole('link', { name: TREADMILL.name }).parentElement
+    expect(activityCard).not.toBeNull()
+    expect(within(activityCard!).getByText('2:00 timed · 1000 m · 2% · resistance 4')).toBeVisible()
   })
 
   it('builds and copies the formatted enhanced report', async () => {
