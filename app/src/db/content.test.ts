@@ -169,6 +169,22 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const frontRaiseVariants = [
+      'Front_Cable_Raise',
+      'Front_Dumbbell_Raise',
+      'Front_Incline_Dumbbell_Raise',
+      'Front_Plate_Raise',
+      'Front_Two-Dumbbell_Raise',
+      'Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head',
+      'Standing_Front_Barbell_Raise_Over_Head',
+    ]
+    for (const id of frontRaiseVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 6,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const barTricepsExtensionVariants = [
       'Cable_Incline_Triceps_Extension',
       'Cable_Lying_Triceps_Extension',
