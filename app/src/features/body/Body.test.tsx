@@ -1,0 +1,125 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
+import type { MuscleRecoveryState } from '../../types'
+import Body from './Body'
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: vi.fn(),
+}))
+
+vi.mock('../../db/db', () => ({
+  db: {},
+}))
+
+vi.mock('../../db/operations', () => ({
+  createBodyMetric: vi.fn(),
+  createProgressPhoto: vi.fn(),
+  deleteBodyMetric: vi.fn(),
+  deleteProgressPhoto: vi.fn(),
+  listProgressPhotos: vi.fn(),
+}))
+
+vi.mock('../../ui/errors', () => ({
+  reportError: vi.fn(),
+  surface: vi.fn(),
+}))
+
+vi.mock('../../ui/hooks', () => ({
+  useRecovery: vi.fn(),
+  useStrength: vi.fn(),
+  useStrengthSeries: vi.fn(),
+}))
+
+function recoveryState(muscleGroupId: number, recoveredPct: number): MuscleRecoveryState {
+  return {
+    muscleGroupId,
+    fatigue: 1 - recoveredPct / 100,
+    recoveredPct,
+    lastTrainedAt: null,
+  }
+}
+
+function renderBody() {
+  return render(
+    <MemoryRouter initialEntries={['/body']}>
+      <Routes>
+        <Route path="/body" element={<Body />} />
+        <Route path="/body/muscle/:muscleId" element={<h1>Muscle detail route</h1>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('Body recovery and muscle navigation', () => {
+  beforeEach(() => {
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue([])
+    vi.mocked(useRecovery).mockReset().mockReturnValue([])
+    vi.mocked(useStrength).mockReset().mockReturnValue(undefined)
+    vi.mocked(useStrengthSeries).mockReset().mockReturnValue(undefined)
+  })
+
+  it('shows a loading state while recovery data is unresolved', () => {
+    vi.mocked(useRecovery).mockReturnValue(undefined)
+    vi.mocked(useLiveQuery).mockReturnValue(undefined)
+
+    renderBody()
+
+    expect(screen.getByText('Loading recovery...')).toBeVisible()
+    expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
+  })
+
+  it('renders recovery values by region and lets the user return to the body map after changing views', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useRecovery).mockReturnValue([
+      recoveryState(1, 35),
+      recoveryState(2, 92),
+      recoveryState(9, 68),
+    ])
+
+    renderBody()
+
+    expect(screen.getByRole('img', { name: 'Front muscle recovery' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Back muscle recovery' })).toBeVisible()
+    expect(screen.getByText('Push')).toBeVisible()
+    expect(screen.getByText('Pull')).toBeVisible()
+    expect(screen.getByText('Legs')).toBeVisible()
+    expect(screen.getByText('Core')).toBeVisible()
+    expect(screen.getByText('35%')).toBeVisible()
+    expect(screen.getByText('92%')).toBeVisible()
+    expect(screen.getByText('68%')).toBeVisible()
+    expect(screen.getByText('fresh muscle groups').previousElementSibling).toHaveTextContent('1/14')
+
+    await user.click(screen.getByRole('button', { name: 'strength' }))
+    expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'recovery' }))
+    expect(screen.getByRole('img', { name: 'Front muscle recovery' })).toBeVisible()
+  })
+
+  it('drills from a per-muscle strength row into that muscle detail route', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useStrength).mockReturnValue({
+      overall: 71,
+      perMuscle: [{ muscleGroupId: 1, score: 71 }],
+      perExercise: new Map(),
+    })
+    vi.mocked(useStrengthSeries).mockReturnValue([])
+
+    renderBody()
+    await user.click(screen.getByRole('button', { name: 'strength' }))
+
+    const chestLink = screen.getByRole('link', { name: /Chest.*71/ })
+    expect(chestLink).toHaveAttribute('href', '/body/muscle/1')
+
+    await user.click(chestLink)
+
+    expect(screen.getByRole('heading', { name: 'Muscle detail route' })).toBeVisible()
+  })
+})
