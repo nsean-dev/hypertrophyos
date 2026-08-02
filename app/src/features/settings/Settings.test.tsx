@@ -138,7 +138,29 @@ describe('Settings backup controls', () => {
       screen.getByText(
         /HypertrophyOS is a local-first web app\. Add it to your home screen from your browser menu for app-style launch, and keep full JSON backups before clearing browser data or moving devices\./,
       ),
+      ).toBeVisible()
+    expect(
+      screen.getByText(
+        /On iPhone or iPad, use Share then Add to Home Screen\. On Android, use your browser menu's Install or Add to Home Screen action when available\./,
+      ),
     ).toBeVisible()
+  })
+
+  it('offers the browser install prompt and confirms an accepted install', async () => {
+    const prompt = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    const installEvent = Object.assign(new Event('beforeinstallprompt'), {
+      prompt,
+      userChoice: Promise.resolve({ outcome: 'accepted' as const, platform: 'web' }),
+    })
+    const user = userEvent.setup()
+
+    render(<Settings />)
+    window.dispatchEvent(installEvent)
+
+    await user.click(await screen.findByRole('button', { name: 'Install app' }))
+
+    expect(prompt).toHaveBeenCalledOnce()
+    expect(await screen.findByText('Installed for app-style launch on this device.')).toBeVisible()
   })
 
   it('loads a synthetic sample without fetching private local files', async () => {

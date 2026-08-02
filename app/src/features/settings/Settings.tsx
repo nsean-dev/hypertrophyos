@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { updateSettings } from '../../db/db'
 import {
   importWorkoutCsv,
@@ -15,6 +15,11 @@ import { displayToKg, kgToDisplay } from '../../lib/units'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
 import { surface } from '../../ui/errors'
 import type { Units } from '../../types'
+
+type PwaInstallEvent = Event & {
+  prompt: () => Promise<void>
+  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform?: string }>
+}
 
 export default function Settings() {
   const settings = useSettings()
@@ -262,6 +267,7 @@ export default function Settings() {
           menu for app-style launch, and keep full JSON backups before clearing browser data or
           moving devices.
         </p>
+        <PwaInstallControl />
       </section>
 
       <section className="flex flex-col gap-3">
@@ -296,6 +302,76 @@ export default function Settings() {
 
       <p className="text-center text-[11px] text-muted-deep">
         {EXERCISES.length} exercises - bundled free-exercise-db (Unlicense) plus local custom content - HypertrophyOS
+      </p>
+    </div>
+  )
+}
+
+function PwaInstallControl() {
+  const [installEvent, setInstallEvent] = useState<PwaInstallEvent | null>(null)
+  const [installed, setInstalled] = useState(false)
+  const [installing, setInstalling] = useState(false)
+
+  useEffect(() => {
+    const standalone =
+      window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    if (standalone) setInstalled(true)
+
+    function onBeforeInstallPrompt(event: Event) {
+      const candidate = event as Partial<PwaInstallEvent>
+      if (typeof candidate.prompt !== 'function' || candidate.userChoice == null) return
+      event.preventDefault()
+      setInstallEvent(candidate as PwaInstallEvent)
+    }
+
+    function onAppInstalled() {
+      setInstalled(true)
+      setInstallEvent(null)
+    }
+
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+    window.addEventListener('appinstalled', onAppInstalled)
+    return () => {
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
+      window.removeEventListener('appinstalled', onAppInstalled)
+    }
+  }, [])
+
+  async function install() {
+    if (!installEvent || installing) return
+    setInstalling(true)
+    try {
+      await installEvent.prompt()
+      const choice = await installEvent.userChoice
+      if (choice.outcome === 'accepted') setInstalled(true)
+    } catch {
+      // The browser owns the install dialog; dismissals or unavailable prompts are not app errors.
+    } finally {
+      setInstallEvent(null)
+      setInstalling(false)
+    }
+  }
+
+  if (installed) {
+    return <p className="text-xs text-success">Installed for app-style launch on this device.</p>
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {installEvent && (
+        <button
+          type="button"
+          onClick={() => void install()}
+          disabled={installing}
+          className="self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
+        >
+          {installing ? 'Installing...' : 'Install app'}
+        </button>
+      )}
+      <p className="text-xs leading-5 text-muted-deep">
+        On iPhone or iPad, use Share then Add to Home Screen. On Android, use your browser menu's
+        Install or Add to Home Screen action when available.
       </p>
     </div>
   )
