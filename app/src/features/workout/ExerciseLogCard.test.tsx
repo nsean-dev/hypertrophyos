@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -220,5 +220,131 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const copyButton = screen.getByRole('button', { name: 'Copy' })
     expect(copyButton).toBeDisabled()
     expect(screen.getAllByTitle('0 kg-reps')).toHaveLength(2)
+  })
+
+  it('logs a working set with multiplier, RIR, and no-more-reps feedback', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+
+    const repsInput = screen.getByPlaceholderText('8')
+    const weightInput = screen.getByPlaceholderText('80')
+    const multiplierInput = screen.getByTitle('multiplier')
+    const rirInput = screen.getByTitle('reps in reserve')
+    const failureInput = screen.getByTitle('failure / no more reps')
+
+    expect(repsInput).toBeEnabled()
+    expect(weightInput).toBeEnabled()
+    expect(multiplierInput).toBeEnabled()
+    expect(rirInput).toBeEnabled()
+    expect(failureInput).not.toBeChecked()
+
+    await user.type(repsInput, '10')
+    await user.type(weightInput, '85')
+    await user.type(multiplierInput, '2')
+    await user.type(rirInput, '1')
+    await user.click(failureInput)
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: 10,
+        weightKg: 85,
+        isWarmup: false,
+        multiplier: 2,
+        rir: 1,
+        hitFailure: true,
+      })
+      expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
+    })
+    expect(rirInput).toHaveValue('')
+    expect(failureInput).not.toBeChecked()
+  })
+
+  it('uses the default feedback values when a working set is logged without them', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+
+    await user.type(screen.getByPlaceholderText('8'), '6')
+    await user.type(screen.getByPlaceholderText('80'), '70')
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: 6,
+        weightKg: 70,
+        isWarmup: false,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+      expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
+    })
+  })
+
+  it('copies the last working set feedback into the next entry controls', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'last-working', multiplier: 2, rir: 3, hitFailure: true }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+
+    const copyButton = screen.getByRole('button', { name: 'Copy' })
+    expect(copyButton).toBeEnabled()
+    await user.click(copyButton)
+
+    const entryControls = copyButton.parentElement
+    if (!entryControls) throw new Error('Entry controls were not rendered')
+    expect(within(entryControls).getByTitle('multiplier')).toHaveValue('2')
+    expect(within(entryControls).getByTitle('reps in reserve')).toHaveValue('3')
+    expect(within(entryControls).getByTitle('failure / no more reps')).toBeChecked()
+
+    await user.click(within(entryControls).getByRole('button', { name: '+' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: 8,
+        weightKg: 80,
+        isWarmup: false,
+        multiplier: 2,
+        rir: 3,
+        hitFailure: true,
+      })
+    })
+  })
+
+  it('saves edited RIR and no-more-reps feedback on an existing set', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'saved-set', rir: 2, hitFailure: false }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+
+    expect(screen.getByText('RIR', { exact: true })).toBeVisible()
+    expect(screen.getByText('F', { exact: true })).toBeVisible()
+
+    const savedRirInput = screen.getAllByTitle('reps in reserve')[0]
+    expect(savedRirInput).toHaveValue('2')
+    await user.clear(savedRirInput)
+    await user.type(savedRirInput, '0')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { rir: 0 })
+    })
+
+    const savedFailureInput = screen.getAllByTitle('failure / no more reps')[0]
+    expect(savedFailureInput).not.toBeChecked()
+    await user.click(savedFailureInput)
+
+    await waitFor(() => {
+      expect(savedFailureInput).toBeChecked()
+      expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { hitFailure: true })
+    })
   })
 })
