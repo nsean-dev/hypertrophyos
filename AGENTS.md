@@ -46,6 +46,7 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 | `Recovery-Model-Spec.md` / `Workout-Generator-Spec.md` / `Strength-Scoring-Spec.md` | The three engines. |
 | `Exercise-Replacement-Spec.md` | Safe session-level exercise substitution and ranking. |
 | `Activity-Logging-Spec.md` | Cardio and timed/stretching set entry over existing source fields. |
+| `Superset-Execution-Spec.md` | Contiguous superset ordering and active-session execution blocks. |
 | `exercises.json` (root) / `app/src/data/exercises.json` | The 875-exercise dataset. |
 | `app/README.md` | The build's own architecture notes. |
 

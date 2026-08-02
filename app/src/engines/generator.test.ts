@@ -373,5 +373,12 @@ describe('generator', () => {
     expect(new Set(grouped.map((e) => e.supersetGroup)).size).toBeGreaterThanOrEqual(1)
     expect(grouped.every((e) => e.restSeconds < GENERATOR_CONFIG.restSecondsByExperience.intermediate)).toBe(true)
     expect(gen.exercises.find((e) => e.isFocus)?.supersetGroup).toBeNull()
+
+    for (const group of new Set(grouped.map((e) => e.supersetGroup))) {
+      const indexes = gen.exercises.flatMap((exercise, index) =>
+        exercise.supersetGroup === group ? [index] : [],
+      )
+      expect(indexes[indexes.length - 1] - indexes[0] + 1).toBe(indexes.length)
+    }
   })
 })

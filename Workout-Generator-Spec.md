@@ -129,7 +129,7 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 
 - **Warm-up sets** (if enabled): add 1–2 ramp-up sets before the first heavy compound for a muscle (e.g. ~50% then ~75% of working weight), flagged `is_warmup = true` so they're excluded from analytics/recovery.
 - **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
-- **Supersets / circuits** (if enabled): pair non-competing muscles (e.g. a push + a pull, or upper + lower) into a `superset_group`; shorten inter-set rest accordingly and recompute time budget.
+- **Supersets / circuits** (if enabled): pair non-competing muscles (e.g. a push + a pull, or upper + lower) into a `superset_group`; keep each pair contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Active execution behavior is defined in `Superset-Execution-Spec.md`.
 - **Timed intervals** (if enabled): convert prescribed sets to duration-based targets for eligible exercises.
 
 ---

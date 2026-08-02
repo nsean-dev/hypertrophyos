@@ -479,7 +479,21 @@ function applySupersets(
     group += 1
   }
 
-  return next
+  // A group is an execution unit, so keep its members adjacent even when the
+  // best non-competing partner was farther down the compound/accessory order.
+  const ordered: GeneratedExercise[] = []
+  const emittedGroups = new Set<number>()
+  for (const exercise of next) {
+    const groupId = exercise.supersetGroup
+    if (groupId == null) {
+      ordered.push(exercise)
+      continue
+    }
+    if (emittedGroups.has(groupId)) continue
+    emittedGroups.add(groupId)
+    ordered.push(...next.filter((candidate) => candidate.supersetGroup === groupId))
+  }
+  return ordered
 }
 
 /** Run the full pipeline and return an ordered, prescribed workout. */

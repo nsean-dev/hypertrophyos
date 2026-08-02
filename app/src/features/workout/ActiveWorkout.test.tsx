@@ -275,6 +275,44 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Exercise: overhead-press')).toBeVisible()
   })
 
+  it('renders separated superset members as one alternating execution block', () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, exerciseId: 'press-a', supersetGroup: 1, orderIndex: 0 },
+      { ...secondWorkoutExercise, exerciseId: 'standalone', supersetGroup: null, orderIndex: 1 },
+      { ...workoutExercise, id: 'workout-exercise-3', exerciseId: 'row-b', supersetGroup: 1, orderIndex: 2 },
+    ]
+
+    renderWorkout()
+
+    const block = screen.getByRole('region', { name: 'Superset S1' })
+    expect(within(block).getByText('Superset S1')).toBeVisible()
+    expect(within(block).getByText('Alternate one set of each')).toBeVisible()
+    expect(within(block).getAllByText(/Exercise:/).map((item) => item.textContent)).toEqual([
+      'Exercise: press-a',
+      'Exercise: row-b',
+    ])
+    expect(screen.getByText('Exercise: standalone')).toBeVisible()
+  })
+
+  it('keeps guided navigation on the superset execution order', async () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, exerciseId: 'press-a', supersetGroup: 1, orderIndex: 0 },
+      { ...secondWorkoutExercise, exerciseId: 'standalone', supersetGroup: null, orderIndex: 1 },
+      { ...workoutExercise, id: 'workout-exercise-3', exerciseId: 'row-b', supersetGroup: 1, orderIndex: 2 },
+    ]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(guidedToggle())
+    expect(screen.getByText('Guided exercise: press-a')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Next Exercise →' }))
+
+    expect(screen.getByText('Exercise 2 of 3')).toBeVisible()
+    expect(screen.getByText('Guided exercise: row-b')).toBeVisible()
+    expect(screen.queryByText('Guided exercise: standalone')).not.toBeInTheDocument()
+  })
+
   it('steps through guided exercises and disables navigation at each end', async () => {
     workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
     const user = userEvent.setup()

@@ -202,8 +202,8 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Rest timer | Auto rest timer and per-exercise rest durations | Built / Partial | Timer exists. Per-exercise recommended rest and notification polish can improve. |
 | Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
-| Supersets/circuits | Group exercises and run them back-to-back | Partial | Data/plan concepts exist; execution flow should become first-class. |
-| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion and circuit scheduling remain. |
+| Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator pairs non-competing exercises contiguously, and active workout renders an alternating execution block; manual grouping and variable-length circuits remain. |
+| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion and variable circuit scheduling remain. |
 | Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator cardio selection remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Set rows exist; note entry should be easy in active workout and past logging. |
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
@@ -291,9 +291,10 @@ Build the missing active-session features:
 - Exercise rating / recommend more / recommend less.
 - Safe session-only exercise replacement with similar-muscle alternatives.
 - Activity-aware cardio and timed/stretching logging over the existing local `ExerciseSet` fields.
+- First-class generated superset execution blocks (manual grouping and variable circuits remain future work).
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
-- Timed interval blocks and first-class supersets/circuits.
+- Strength timed-interval conversion and manual/variable circuit behavior.
 
 ### P4D - Body, reports, and progress
 
