@@ -12,6 +12,7 @@ import { useSettings } from '../../ui/hooks'
 import { EXERCISES } from '../../db/content'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
+import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
 import { surface } from '../../ui/errors'
 import type { Units } from '../../types'
 
@@ -85,12 +86,7 @@ export default function Settings() {
 
   async function loadSample() {
     try {
-      const res = await fetch('/hypertrophyos-workouts.csv')
-      if (!res.ok) {
-        setMessage('Sample file not found.')
-        return
-      }
-      await runImport(await res.text())
+      await runImport(buildSampleWorkoutCsv())
     } catch (err) {
       fail('Could not load sample', err)
     }

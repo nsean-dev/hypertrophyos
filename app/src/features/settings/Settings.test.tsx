@@ -4,11 +4,12 @@ import '@testing-library/jest-dom/vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { BackupRestoreResult } from '../../db/operations'
+import type { BackupRestoreResult, ImportResult } from '../../db/operations'
 import Settings from './Settings'
 
 const mocks = vi.hoisted(() => ({
   exportBackup: vi.fn<() => Promise<string>>(),
+  importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
   settings: {
     id: 'singleton',
@@ -27,7 +28,7 @@ vi.mock('../../db/operations', () => ({
   clearImportedWorkouts: vi.fn(),
   exportHypertrophyOSBackup: mocks.exportBackup,
   exportWorkoutsCsv: vi.fn(),
-  importWorkoutCsv: vi.fn(),
+  importWorkoutCsv: mocks.importCsv,
   restoreHypertrophyOSBackup: mocks.restoreBackup,
 }))
 
@@ -66,6 +67,12 @@ function getBackupInput(container: HTMLElement): HTMLInputElement {
 describe('Settings backup controls', () => {
   beforeEach(() => {
     mocks.exportBackup.mockReset()
+    mocks.importCsv.mockReset().mockResolvedValue({
+      workoutsCreated: 1,
+      setsImported: 3,
+      unmatchedExercises: [],
+      rowsSkipped: 0,
+    })
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
   })
@@ -130,6 +137,19 @@ describe('Settings backup controls', () => {
         /HypertrophyOS is a local-first web app\. Add it to your home screen from your browser menu for app-style launch, and keep full JSON backups before clearing browser data or moving devices\./,
       ),
     ).toBeVisible()
+  })
+
+  it('loads a synthetic sample without fetching private local files', async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Load sample export' }))
+
+    await waitFor(() => expect(mocks.importCsv).toHaveBeenCalledOnce())
+    const csv = mocks.importCsv.mock.calls[0]?.[0] ?? ''
+    expect(csv).toContain('Barbell Bench Press - Medium Grip')
+    expect(csv).toContain('Barbell Squat')
+    expect(csv).not.toContain('WorkoutExport')
   })
 
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {

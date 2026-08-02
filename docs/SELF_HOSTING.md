@@ -17,6 +17,10 @@ npm --prefix app run build
 
 The static site is written to `app/dist/`.
 
+Production builds copy an allowlisted set of app assets from `app/public/`.
+Local-only workout exports and design artifacts can remain on disk for development
+but are intentionally excluded from `dist/`.
+
 ## Local Preview
 
 ```bash
