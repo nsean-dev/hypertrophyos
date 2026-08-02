@@ -44,6 +44,7 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 | `Dataset-Profile.md` | Exercise data + 14-group muscle taxonomy. |
 | `Exercise-Dataset-Assessment.md` | Dataset source + licensing. |
 | `Recovery-Model-Spec.md` / `Workout-Generator-Spec.md` / `Strength-Scoring-Spec.md` | The three engines. |
+| `Exercise-Replacement-Spec.md` | Safe session-level exercise substitution and ranking. |
 | `exercises.json` (root) / `app/src/data/exercises.json` | The 875-exercise dataset. |
 | `app/README.md` | The build's own architecture notes. |
 

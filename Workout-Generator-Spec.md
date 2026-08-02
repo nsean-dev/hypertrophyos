@@ -142,7 +142,7 @@ Build the `Workout`:
 - `source = generated`.
 - Re-estimate total time; if over `duration`, trim from the lowest-emphasis accessory sets until within budget.
 
-The **Swap / Replace** actions reuse Stages 4–5: "Replace exercise" re-runs selection for that one muscle excluding the current pick; "Pick Muscles" / "Create from scratch" bypass Stage 1 and let the user define the muscle set directly.
+The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace exercise" action follows `Exercise-Replacement-Spec.md`: it filters and ranks a comparable exercise for the current slot, excludes the current pick, and is only writable before that slot has any logged sets. It preserves slot ordering and non-exercise-specific targets while clearing the old exercise's load/progression explanation. "Pick Muscles" / "Create from scratch" bypass Stage 1 and let the user define the muscle set directly.
 
 ---
 

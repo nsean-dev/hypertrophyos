@@ -1,0 +1,37 @@
+# Exercise Replacement Spec
+
+## Purpose
+
+Exercise replacement is a session-level action for choosing a comparable movement when the planned exercise is unavailable, uncomfortable, or a poor fit for the current equipment. It is a local-first convenience over the existing workout plan; it does not create a second exercise history or relabel completed work.
+
+## Contract
+
+`listReplacementCandidates(current, input)` is a pure ranking function. It returns deterministic candidates from the bundled exercise library and never writes user data. Candidates must:
+
+- exclude the current exercise;
+- stay in the same strength category family (`strength`, `powerlifting`, `olympic weightlifting`, or `strongman`), or the exact non-strength category;
+- respect the active experience level, equipment allow-list, and bodyweight-only setting;
+- share at least one canonical muscle group with the current exercise, preferring primary-to-primary overlap;
+- use the current `ExerciseFeedback` records when available, including `exclude` as a ranking penalty rather than an absolute dead end when every alternative is excluded.
+
+Ranking is transparent and stable. The configured weights prefer primary-muscle overlap, then supporting-muscle overlap, matching mechanics and equipment, the plan's consistent/balanced/varied preference, and durable feedback. Ties resolve by exercise id. Each result carries short reasons suitable for the replacement picker.
+
+## Mutation guard
+
+`replaceWorkoutExercise(workoutExerciseId, replacementExerciseId)` runs in a read/write Dexie transaction. It verifies that the slot exists, the replacement is a known library exercise and differs from the current exercise, and that the slot has no `ExerciseSet` rows. If any set exists, the operation rejects without changing the slot. This prevents a completed history from being silently attributed to another movement.
+
+On success, the same slot id and `orderIndex`, focus flag, superset group, target sets/reps, and rest duration are preserved. `targetWeightKg`, `progressionAction`, and `progressionReasons` are cleared because those values describe the exercise being replaced and must not be transferred as if they were a load history for the new movement.
+
+## UI scope
+
+The standard active-workout card exposes `Replace` while the slot is unlogged. The picker shows ranked alternatives and reasons, reports an empty candidate pool honestly, and routes mutation failures through the existing error surface. Once a set is logged, the control is disabled with an explanation. Guided mode keeps its existing quick-log surface and can use the standard card when a user needs replacement controls.
+
+## Non-goals
+
+This slice does not add custom exercises, replace exercises inside saved templates or structured program source records, infer a movement-pattern taxonomy beyond the existing dataset fields, or migrate/relabel logged history. Those can be separate contracts if the product later needs them.
+
+## Verification
+
+- Pure ranking tests cover muscle/category/equipment/experience/bodyweight filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
+- Operation tests cover preservation/clearing behavior, unknown and same-exercise rejection, and the logged-set guard.
+- Card tests cover candidate display, successful replacement, and the disabled state after a set is logged.

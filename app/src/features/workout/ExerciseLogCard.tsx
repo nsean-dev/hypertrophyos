@@ -1,9 +1,16 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { logSet, updateSet, deleteSet, removeWorkoutExercise } from '../../db/operations'
+import {
+  logSet,
+  updateSet,
+  deleteSet,
+  removeWorkoutExercise,
+  replaceWorkoutExercise,
+} from '../../db/operations'
+import { listReplacementCandidates } from '../../engines/replacement'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { effectiveLoad } from '../../lib/volume'
@@ -35,12 +42,21 @@ export default function ExerciseLogCard({
     () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
     [we.id],
   )
+  const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
   const [reps, setReps] = useState('')
   const [weight, setWeight] = useState('')
   const [multiplier, setMultiplier] = useState('')
   const [rir, setRir] = useState('')
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
+  const [replaceOpen, setReplaceOpen] = useState(false)
+  const [replaceBusy, setReplaceBusy] = useState(false)
+
+  const replacementCandidates = useMemo(() => {
+    if (!exercise) return []
+    const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
+    return listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
+  }, [exercise, feedbackRows, plan])
 
   if (!exercise) return null
   const rows = sets ?? []
@@ -107,6 +123,18 @@ export default function ExerciseLogCard({
       })
     } catch (err) {
       reportError(err, 'Could not log warm-up')
+    }
+  }
+
+  async function replaceWith(candidateId: string) {
+    setReplaceBusy(true)
+    try {
+      await replaceWorkoutExercise(we.id, candidateId)
+      setReplaceOpen(false)
+    } catch (err) {
+      reportError(err, 'Could not replace exercise')
+    } finally {
+      setReplaceBusy(false)
     }
   }
 
@@ -189,13 +217,67 @@ export default function ExerciseLogCard({
             </div>
           )}
         </div>
-        <button
-          onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}
-          className="shrink-0 text-xs text-muted-deep hover:text-rose-400"
-        >
-          Remove
-        </button>
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            onClick={() => setReplaceOpen((open) => !open)}
+            disabled={rows.length > 0}
+            title={rows.length > 0 ? 'Replacement is disabled after a set is logged' : 'Choose a similar exercise'}
+            className="text-xs text-muted-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Replace
+          </button>
+          <button
+            onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}
+            className="text-xs text-muted-deep hover:text-rose-400"
+          >
+            Remove
+          </button>
+        </div>
       </div>
+
+      {rows.length > 0 && (
+        <p className="border-b border-ink/[0.07] px-3 py-1.5 text-[11px] text-muted-deep">
+          Replacement is available before the first set is logged.
+        </p>
+      )}
+
+      {replaceOpen && rows.length === 0 && (
+        <div className="border-b border-ink/[0.07] bg-base-deep/50 px-3 py-2.5" aria-label="Replace exercise">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
+            <button
+              onClick={() => setReplaceOpen(false)}
+              className="text-xs text-muted-deep hover:text-ink"
+              aria-label="Close replacement picker"
+            >
+              Close
+            </button>
+          </div>
+          {replacementCandidates.length === 0 ? (
+            <p className="mt-2 text-xs text-muted-deep">
+              No eligible alternatives match this exercise and your current plan.
+            </p>
+          ) : (
+            <div className="mt-2 grid gap-1.5">
+              {replacementCandidates.map((candidate) => (
+                <button
+                  key={candidate.exercise.id}
+                  onClick={() => void replaceWith(candidate.exercise.id)}
+                  disabled={replaceBusy}
+                  className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                >
+                  <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
+                  {candidate.reasons.length > 0 && (
+                    <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                      {candidate.reasons.slice(0, 2).join(' · ')}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {rows.length > 0 && (
         <div className="px-3 py-2">

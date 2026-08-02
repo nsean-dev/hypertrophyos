@@ -1814,6 +1814,46 @@ export async function addExerciseToWorkout(
   return id
 }
 
+/** Build a replacement slot without transferring exercise-specific load advice. */
+export function buildReplacedWorkoutExercise(
+  workoutExercise: WorkoutExercise,
+  replacementExerciseId: string,
+): WorkoutExercise {
+  const cleanExerciseId = replacementExerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Replacement exercise is required.')
+  if (cleanExerciseId === workoutExercise.exerciseId) {
+    throw new Error('Replacement exercise must differ from the current exercise.')
+  }
+  return {
+    ...workoutExercise,
+    exerciseId: cleanExerciseId,
+    targetWeightKg: null,
+    progressionAction: null,
+    progressionReasons: [],
+  }
+}
+
+/** Replace an unlogged slot while preserving the workout's planned position. */
+export async function replaceWorkoutExercise(
+  workoutExerciseId: string,
+  replacementExerciseId: string,
+): Promise<void> {
+  const replacement = getExerciseContent(replacementExerciseId.trim())
+  if (!replacement) throw new Error('Replacement exercise was not found.')
+
+  await db.transaction('rw', db.workoutExercises, db.exerciseSets, async () => {
+    const workoutExercise = await db.workoutExercises.get(workoutExerciseId)
+    if (!workoutExercise) throw new Error('Workout exercise was not found.')
+    const loggedSets = await db.exerciseSets.where({ workoutExerciseId }).count()
+    if (loggedSets > 0) {
+      throw new Error('Cannot replace an exercise after a set has been logged.')
+    }
+    await db.workoutExercises.put(
+      buildReplacedWorkoutExercise(workoutExercise, replacement.id),
+    )
+  })
+}
+
 export async function removeWorkoutExercise(workoutExerciseId: string): Promise<void> {
   await db.transaction('rw', db.workoutExercises, db.exerciseSets, async () => {
     await db.exerciseSets.where({ workoutExerciseId }).delete()

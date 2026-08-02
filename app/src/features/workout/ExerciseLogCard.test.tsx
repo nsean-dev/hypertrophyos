@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   updateSet: vi.fn(),
   deleteSet: vi.fn(),
   removeWorkoutExercise: vi.fn(),
+  replaceWorkoutExercise: vi.fn(),
+  listReplacementCandidates: vi.fn(),
   usePlanConfig: vi.fn(),
   reportError: vi.fn(),
   surface: vi.fn(),
@@ -37,6 +39,11 @@ vi.mock('../../db/operations', () => ({
   updateSet: mocks.updateSet,
   deleteSet: mocks.deleteSet,
   removeWorkoutExercise: mocks.removeWorkoutExercise,
+  replaceWorkoutExercise: mocks.replaceWorkoutExercise,
+}))
+
+vi.mock('../../engines/replacement', () => ({
+  listReplacementCandidates: mocks.listReplacementCandidates,
 }))
 
 vi.mock('../../ui/hooks', () => ({
@@ -61,6 +68,19 @@ const exercise: Exercise = {
   muscles: [],
   isCustom: false,
   source: 'test',
+}
+
+const replacementExercise: Exercise = {
+  ...exercise,
+  id: 'dumbbell-press',
+  name: 'Dumbbell Press',
+  equipment: 'dumbbell',
+}
+
+const replacementCandidate = {
+  exercise: replacementExercise,
+  score: 100,
+  reasons: ['Shares primary Chest', 'Same compound movement'],
 }
 
 const plan: PlanConfig = {
@@ -147,6 +167,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     mocks.updateSet.mockReset().mockResolvedValue(undefined)
     mocks.deleteSet.mockReset().mockResolvedValue(undefined)
     mocks.removeWorkoutExercise.mockReset().mockResolvedValue(undefined)
+    mocks.replaceWorkoutExercise.mockReset().mockResolvedValue(undefined)
+    mocks.listReplacementCandidates.mockReset().mockReturnValue([replacementCandidate])
     mocks.usePlanConfig.mockReset().mockReturnValue(plan)
     mocks.reportError.mockReset()
     mocks.surface.mockReset()
@@ -164,6 +186,31 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByText('Warm-ups')).toBeVisible()
     expect(screen.getByRole('button', { name: '5 @ 40 kg' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '3 @ 60 kg' })).toBeEnabled()
+  })
+
+  it('offers ranked replacement choices before a set is logged', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+
+    expect(screen.getByText('Choose a similar exercise')).toBeVisible()
+    expect(screen.getByText('Shares primary Chest · Same compound movement')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
+
+    await waitFor(() => {
+      expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
+    })
+  })
+
+  it('disables replacement after a set has been logged', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet()])
+
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Replace' })).toBeDisabled()
+    expect(screen.getByText('Replacement is available before the first set is logged.')).toBeVisible()
   })
 
   it('logs a generated warm-up as non-working without notifying the working-set callback', async () => {

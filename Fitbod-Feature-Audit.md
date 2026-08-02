@@ -206,7 +206,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Timed intervals | Timed exercise mode | Missing | Needed for circuits, conditioning, stretching, and some bodyweight sessions. |
 | Cardio logging | Duration, distance, incline, resistance | Partial | CSV/data model supports these fields; UI coverage should be audited. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Set rows exist; note entry should be easy in active workout and past logging. |
-| Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Present as generator concept; durable feedback now supplies more/less/exclude preference data for future replacement ranking. |
+| Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
 | Excluded exercises | Block exercises from recommendations | Built / Partial | Exercise detail can persist exclusions; the generator honors them when an eligible alternative exists. |
 | Preferred exercises | Prefer/favorite exercises in generation | Built / Partial | Exercise detail and completed-workout cards persist explicit rating and recommend more/less feedback; broader replacement UX remains. |
 | Custom exercises | User-created exercises | Built / Partial | Verify full metadata, equipment, muscles, and history integration. |
@@ -289,6 +289,7 @@ Build the missing active-session features:
 - Saved workouts with adaptation options.
 - On-demand workout templates.
 - Exercise rating / recommend more / recommend less.
+- Safe session-only exercise replacement with similar-muscle alternatives.
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
 - Timed interval blocks and first-class supersets/circuits.
