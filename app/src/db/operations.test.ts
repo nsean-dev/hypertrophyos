@@ -14,6 +14,7 @@ import {
   buildProgramDayRecordsFromTemplate,
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
+  adaptTemplateExercisesWithProgression,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
   moveProgramDayInList,
@@ -29,7 +30,9 @@ import {
   removeTemplateExerciseFromList,
 } from './operations'
 import { EXERCISES } from './content'
+import { DEFAULT_PLAN } from './db'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
+import type { ProgressionSetPerformance } from '../engines/progression'
 import type { WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
 
 /** Deterministic id factory for asserting fresh-id behavior in pure builders. */
@@ -519,6 +522,70 @@ describe('buildWorkoutRecordsFromTemplate', () => {
       programCycleIndex: 2,
     })
     expect(result.workoutExercises).toHaveLength(1)
+  })
+})
+
+describe('adaptTemplateExercisesWithProgression', () => {
+  it('uses the latest working performance to advance reps or weight without mutating the template shape', () => {
+    const source = te({ targetSets: 3, targetReps: 12, targetWeightKg: 100 })
+    const performance: ProgressionSetPerformance[] = [
+      { reps: 12, weightKg: 100, isWarmup: true },
+      { reps: 12, weightKg: 100, rir: 1, hitFailure: false },
+      { reps: 12, weightKg: 100, rir: 1, hitFailure: false },
+      { reps: 12, weightKg: 100, rir: 1, hitFailure: false },
+    ]
+
+    const adapted = adaptTemplateExercisesWithProgression(
+      [source],
+      {
+        ...DEFAULT_PLAN,
+        availableWeightsKg: [100, 105],
+      },
+      new Map([[source.exerciseId, performance]]),
+    )
+
+    expect(adapted[0]).toMatchObject({
+      id: source.id,
+      templateId: source.templateId,
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 105,
+    })
+    expect(source.targetReps).toBe(12)
+    expect(source.targetWeightKg).toBe(100)
+  })
+
+  it('uses the latest logged weight when the template has no weight target', () => {
+    const source = te({ targetReps: 12, targetWeightKg: null })
+    const performance: ProgressionSetPerformance[] = [
+      { reps: 12, weightKg: 60 },
+      { reps: 12, weightKg: 60 },
+      { reps: 12, weightKg: 60 },
+    ]
+
+    const adapted = adaptTemplateExercisesWithProgression(
+      [source],
+      { ...DEFAULT_PLAN, availableWeightsKg: [60, 62.5] },
+      new Map([[source.exerciseId, performance]]),
+    )
+
+    expect(adapted[0].targetWeightKg).toBe(62.5)
+    expect(adapted[0].targetReps).toBe(8)
+  })
+
+  it('leaves slots without usable history unchanged', () => {
+    const source = te({ targetReps: 10, targetWeightKg: 60 })
+    const performance: ProgressionSetPerformance[] = [
+      { reps: null, weightKg: 60, isWarmup: true },
+    ]
+
+    const adapted = adaptTemplateExercisesWithProgression(
+      [source],
+      DEFAULT_PLAN,
+      new Map([[source.exerciseId, performance]]),
+    )
+
+    expect(adapted).toEqual([source])
   })
 })
 

@@ -24,10 +24,15 @@ import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../e
 import {
   GENERATOR_CONFIG,
   generateWorkout,
+  loadingConstraintsForExercise,
   type GeneratedWorkout,
   type GeneratorProgressionHistory,
   type SplitDay,
 } from '../engines/generator'
+import {
+  recommendProgression,
+  type ProgressionSetPerformance,
+} from '../engines/progression'
 import type {
   Workout,
   WorkoutExercise,
@@ -812,6 +817,121 @@ async function getLatestLoggedWeight(exerciseId: string): Promise<number | null>
   return latestWeight
 }
 
+/**
+ * Find the most recent logged exercise session for each requested exercise. A session is kept only
+ * when it contains at least one usable working set, but warm-ups and effort fields are preserved so
+ * the pure progression engine can apply its normal filtering and RIR/failure rules.
+ */
+async function getLatestProgressionPerformanceByExercise(
+  exerciseIds: ReadonlySet<string>,
+): Promise<Map<string, ProgressionSetPerformance[]>> {
+  if (exerciseIds.size === 0) return new Map()
+
+  const [workoutExercises, sets] = await Promise.all([
+    db.workoutExercises.toArray(),
+    db.exerciseSets.toArray(),
+  ])
+  const exerciseByWorkoutExercise = new Map(
+    workoutExercises
+      .filter((workoutExercise) => exerciseIds.has(workoutExercise.exerciseId))
+      .map((workoutExercise) => [workoutExercise.id, workoutExercise.exerciseId]),
+  )
+  const setsByWorkoutExercise = new Map<string, ExerciseSet[]>()
+  for (const set of sets) {
+    if (!exerciseByWorkoutExercise.has(set.workoutExerciseId)) continue
+    const existing = setsByWorkoutExercise.get(set.workoutExerciseId)
+    if (existing) existing.push(set)
+    else setsByWorkoutExercise.set(set.workoutExerciseId, [set])
+  }
+
+  const latestByExercise = new Map<
+    string,
+    { workoutExerciseId: string; latestAt: number; sets: ExerciseSet[] }
+  >()
+  for (const [workoutExerciseId, sessionSets] of setsByWorkoutExercise) {
+    const exerciseId = exerciseByWorkoutExercise.get(workoutExerciseId)
+    if (!exerciseId) continue
+    const hasWorkingSet = sessionSets.some(
+      (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
+    )
+    if (!hasWorkingSet) continue
+    const latestAt = sessionSets.reduce((latest, set) => Math.max(latest, set.loggedAt), 0)
+    const current = latestByExercise.get(exerciseId)
+    if (
+      current &&
+      (latestAt < current.latestAt ||
+        (latestAt === current.latestAt && workoutExerciseId.localeCompare(current.workoutExerciseId) <= 0))
+    ) {
+      continue
+    }
+    latestByExercise.set(exerciseId, { workoutExerciseId, latestAt, sets: sessionSets })
+  }
+
+  return new Map(
+    [...latestByExercise.entries()].map(([exerciseId, session]) => [
+      exerciseId,
+      [...session.sets]
+        .sort((a, b) => a.setIndex - b.setIndex || a.loggedAt - b.loggedAt)
+        .map((set) => ({
+          reps: set.reps,
+          weightKg: set.weightKg,
+          isWarmup: set.isWarmup,
+          rir: set.rir,
+          hitFailure: set.hitFailure,
+        })),
+    ]),
+  )
+}
+
+function highestLoggedWeight(performance: ProgressionSetPerformance[]): number | null {
+  const highest = performance.reduce(
+    (max, set) =>
+      typeof set.weightKg === 'number' && Number.isFinite(set.weightKg) && set.weightKg > max
+        ? set.weightKg
+        : max,
+    0,
+  )
+  return highest > 0 ? highest : null
+}
+
+/** Adapt a fresh template workout to the latest progression recommendation without mutating the template. */
+export function adaptTemplateExercisesWithProgression(
+  templateExercises: TemplateExercise[],
+  plan: PlanConfig,
+  performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
+): TemplateExercise[] {
+  const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
+  const mode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
+  return templateExercises.map((templateExercise) => {
+    const performance = performanceByExercise.get(templateExercise.exerciseId)
+    if (!performance) return templateExercise
+    const workingSetCount = performance.filter(
+      (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
+    ).length
+    if (workingSetCount === 0) return templateExercise
+
+    const exercise = getExerciseContent(templateExercise.exerciseId)
+    const recommendation = recommendProgression({
+      prescription: {
+        sets: templateExercise.targetSets ?? workingSetCount,
+        reps: templateExercise.targetReps ?? repRange[0],
+        weightKg: templateExercise.targetWeightKg ?? highestLoggedWeight(performance),
+        repRange,
+      },
+      performance,
+      mode,
+      loading: exercise
+        ? loadingConstraintsForExercise(plan, exercise)
+        : { incrementKg: plan.loadingIncrementKg },
+    })
+    return {
+      ...templateExercise,
+      targetReps: recommendation.targetReps,
+      targetWeightKg: recommendation.targetWeightKg,
+    }
+  })
+}
+
 export interface TemplateStartOptions {
   /** Whether to regenerate the workout with current recovery/equipment */
   regenerate?: boolean
@@ -844,16 +964,20 @@ export async function createWorkoutFromTemplateWithOptions(
       adaptedExercises = []
       for (const te of tes) {
         let targetWeightKg = te.targetWeightKg
-        if (te.targetWeightKg != null) {
-          const latestWeight = await getLatestLoggedWeight(te.exerciseId)
-          if (latestWeight !== null) {
-            targetWeightKg = latestWeight
-          }
+        const latestWeight = await getLatestLoggedWeight(te.exerciseId)
+        if (latestWeight !== null) {
+          targetWeightKg = latestWeight
         }
         adaptedExercises.push({ ...te, targetWeightKg })
       }
     }
-    // 'current_recommendation' not yet implemented
+    if (options.weightAdaptation === 'current_recommendation') {
+      const plan = await getPlanConfig()
+      const performanceByExercise = await getLatestProgressionPerformanceByExercise(
+        new Set(tes.map((te) => te.exerciseId)),
+      )
+      adaptedExercises = adaptTemplateExercisesWithProgression(tes, plan, performanceByExercise)
+    }
   }
   
   const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, adaptedExercises)

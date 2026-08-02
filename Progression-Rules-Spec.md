@@ -83,6 +83,12 @@ but it uses the progression recommendation for target reps/weight when detailed
 history exists. If history is too sparse for this engine, the generator falls
 back to its conservative last-weight step.
 
+Saved workout templates can use the same engine at start time through an explicit
+`current_recommendation` adaptation mode. The operation selects the latest logged session for each
+template exercise, keeps the saved template unchanged, and copies the recommendation into the new
+workout's exercise slots. Exercises without usable recent working-set history keep their saved
+prescriptions.
+
 ## Tests
 
 Cover at least:
