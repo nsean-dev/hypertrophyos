@@ -1,5 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router'
 import { EXERCISES, EQUIPMENT } from '../../db/content'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import ExerciseImage from '../../ui/ExerciseImage'

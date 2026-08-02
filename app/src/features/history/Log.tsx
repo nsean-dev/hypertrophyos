@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router-dom'
+import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import { useSettings, useAchievements } from '../../ui/hooks'

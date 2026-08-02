@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink } from 'react-router'
 import { useWeeklyTargetHistory, useWeeklyTargets } from '../../ui/hooks'
 import {
   summarizeTargets,

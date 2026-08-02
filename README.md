@@ -20,6 +20,8 @@ social layer, or exercise-video service.
 
 ## Run locally
 
+The current build toolchain requires Node.js 22.22 or newer.
+
 ```bash
 npm --prefix app install
 npm --prefix app run dev

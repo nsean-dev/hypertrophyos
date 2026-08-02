@@ -57,7 +57,7 @@ let workoutRow: Workout | undefined = workout
 let workoutExerciseRows: WorkoutExercise[] = [workoutExercise]
 let setRows: ExerciseSet[] = []
 
-vi.mock('react-router-dom', () => ({
+vi.mock('react-router', () => ({
   useNavigate: () => mocks.navigate,
   useParams: () => ({ workoutId: workout.id }),
 }))

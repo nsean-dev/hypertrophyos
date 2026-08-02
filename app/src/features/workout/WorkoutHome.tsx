@@ -1,6 +1,6 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useNavigate, NavLink } from 'react-router-dom'
+import { useNavigate, NavLink } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import {

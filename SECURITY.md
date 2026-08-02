@@ -14,10 +14,11 @@ in a public issue.
 ## Dependency audit notes
 
 Run `npm --prefix app audit --audit-level=high` before publishing a release.
-The PostCSS advisory affects versions through 8.5.17; use 8.5.18 or newer.
-The current client-only router does not use the unstable RSC APIs described in
-the React Router advisory, but the dependency should still be updated when the
-patched npm release is available. Keep these checks in the release record:
+The release dependency set currently pins PostCSS `8.5.25` and React Router
+`8.3.0`; the final clean-install audit reports zero high-severity findings. The
+client-only app does not use the unstable RSC APIs described in the React Router
+advisory, but keeping the patched dependency is still part of release hygiene.
+Keep these checks in the release record:
 
 - [PostCSS source-map path traversal advisory](https://github.com/advisories/GHSA-r28c-9q8g-f849)
 - [React Router RSC CSRF advisory](https://github.com/advisories/GHSA-qwww-vcr4-c8h2)

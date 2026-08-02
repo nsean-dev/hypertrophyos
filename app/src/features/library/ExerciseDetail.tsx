@@ -1,4 +1,4 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { getExercise } from '../../db/content'
 import { addExerciseToWorkout } from '../../db/operations'
 import ExerciseImage from '../../ui/ExerciseImage'

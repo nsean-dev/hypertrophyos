@@ -31,6 +31,8 @@ parity backlog, and engine contracts.
 
 ## Run
 
+Use Node.js 22.22 or newer for the current build toolchain.
+
 ```bash
 npm install
 npm run dev

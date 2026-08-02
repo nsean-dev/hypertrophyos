@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router'
 import { useMuscleScoreSeries, useStrength } from '../../ui/hooks'
 import { muscleGroupById, REGION_LABELS } from '../../lib/muscleMap'
 import TrendChart from '../../ui/TrendChart'

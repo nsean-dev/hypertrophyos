@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import { saveWorkoutAsTemplate } from '../../db/operations'
