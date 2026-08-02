@@ -6,9 +6,10 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
+import { useMuscleScoreSeries, useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
 import type { MuscleRecoveryState } from '../../types'
 import Body from './Body'
+import MuscleStrengthDetail from './MuscleStrengthDetail'
 
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
@@ -32,6 +33,7 @@ vi.mock('../../ui/errors', () => ({
 }))
 
 vi.mock('../../ui/hooks', () => ({
+  useMuscleScoreSeries: vi.fn(),
   useRecovery: vi.fn(),
   useStrength: vi.fn(),
   useStrengthSeries: vi.fn(),
@@ -46,12 +48,15 @@ function recoveryState(muscleGroupId: number, recoveredPct: number): MuscleRecov
   }
 }
 
-function renderBody() {
+function renderBody({ withMuscleDetail = false }: { withMuscleDetail?: boolean } = {}) {
   return render(
     <MemoryRouter initialEntries={['/body']}>
       <Routes>
         <Route path="/body" element={<Body />} />
-        <Route path="/body/muscle/:muscleId" element={<h1>Muscle detail route</h1>} />
+        <Route
+          path="/body/muscle/:muscleId"
+          element={withMuscleDetail ? <MuscleStrengthDetail /> : <h1>Muscle detail route</h1>}
+        />
       </Routes>
     </MemoryRouter>,
   )
@@ -63,6 +68,7 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useRecovery).mockReset().mockReturnValue([])
     vi.mocked(useStrength).mockReset().mockReturnValue(undefined)
     vi.mocked(useStrengthSeries).mockReset().mockReturnValue(undefined)
+    vi.mocked(useMuscleScoreSeries).mockReset().mockReturnValue(undefined)
   })
 
   it('shows a loading state while recovery data is unresolved', () => {
@@ -121,5 +127,53 @@ describe('Body recovery and muscle navigation', () => {
     await user.click(chestLink)
 
     expect(screen.getByRole('heading', { name: 'Muscle detail route' })).toBeVisible()
+  })
+
+  it('shows the selected muscle score, trend empty state, and est-1RM explanation in muscle detail', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useStrength).mockReturnValue({
+      overall: 71,
+      perMuscle: [{ muscleGroupId: 1, score: 71 }],
+      perExercise: new Map(),
+    })
+    vi.mocked(useStrengthSeries).mockReturnValue([])
+    vi.mocked(useMuscleScoreSeries).mockReturnValue([])
+
+    renderBody({ withMuscleDetail: true })
+    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('link', { name: /Chest.*71/ }))
+
+    expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
+    expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('71')
+    expect(screen.getByText('Strength score over time')).toBeVisible()
+    expect(screen.getByText('Not enough history in this range yet.')).toBeVisible()
+    expect(
+      screen.getByText('Based on the est-1RM of your best Chest lift, normalized to bodyweight.'),
+    ).toBeVisible()
+  })
+
+  it('explains that weighted sets are needed when no muscle groups have a score', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useStrength).mockReturnValue({
+      overall: 0,
+      perMuscle: [],
+      perExercise: new Map(),
+    })
+    vi.mocked(useStrengthSeries).mockReturnValue([])
+    vi.mocked(useMuscleScoreSeries).mockReturnValue([])
+
+    renderBody({ withMuscleDetail: true })
+    await user.click(screen.getByRole('button', { name: 'strength' }))
+
+    expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('-')
+    expect(screen.getByText('Log some weighted sets to build your score.')).toBeVisible()
+    expect(screen.getByText('0/14 muscle groups scored - tap a muscle for its trend.')).toBeVisible()
+
+    const chestLink = screen.getByRole('link', { name: /^Chest -$/ })
+    expect(chestLink).toBeEnabled()
+    await user.click(chestLink)
+
+    expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
+    expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('-')
   })
 })
