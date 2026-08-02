@@ -169,6 +169,21 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const barTricepsExtensionVariants = [
+      'Cable_Incline_Triceps_Extension',
+      'Cable_Lying_Triceps_Extension',
+      'Decline_EZ_Bar_Triceps_Extension',
+      'Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head',
+      'Lying_Close-Grip_Barbell_Triceps_Press_To_Chin',
+      'Lying_Triceps_Press',
+    ]
+    for (const id of barTricepsExtensionVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',

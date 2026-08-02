@@ -72,6 +72,13 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Power_Partials: ['traps'],
   Seated_Side_Lateral_Raise: ['traps'],
   Side_Lateral_Raise: ['traps'],
+  // Bar/straight-bar extensions follow the source convention that gripping the implement recruits forearms.
+  Cable_Incline_Triceps_Extension: ['forearms'],
+  Cable_Lying_Triceps_Extension: ['forearms'],
+  Decline_EZ_Bar_Triceps_Extension: ['forearms'],
+  'Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head': ['forearms'],
+  'Lying_Close-Grip_Barbell_Triceps_Press_To_Chin': ['forearms'],
+  Lying_Triceps_Press: ['forearms'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.
