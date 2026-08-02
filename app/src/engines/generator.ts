@@ -22,6 +22,7 @@ import type {
   PlanConfig,
   TrainingSplit,
   Variability,
+  ExerciseFeedback,
 } from '../types'
 
 export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
@@ -96,6 +97,10 @@ export interface GeneratorConfig {
   minSupersetRestSeconds: number
   focusPointMultiplier: number
   deprioritizedMultiplier: number
+  feedbackMoreBonus: number
+  feedbackLessPenalty: number
+  feedbackExcludePenalty: number
+  feedbackRatingWeight: number
 }
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
@@ -114,6 +119,10 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   minSupersetRestSeconds: 30,
   focusPointMultiplier: 0.25,
   deprioritizedMultiplier: 0.5,
+  feedbackMoreBonus: 45,
+  feedbackLessPenalty: 30,
+  feedbackExcludePenalty: 100,
+  feedbackRatingWeight: 8,
 }
 
 export interface GeneratedExercise {
@@ -157,6 +166,8 @@ export interface GeneratorInput {
   day?: SplitDay
   /** Per-muscle weekly-target deficit multiplier (behind -> boost). Defaults to 1.0. */
   targetDeficit?: Map<number, number>
+  /** Current user feedback keyed by exercise id; omitted for neutral legacy behavior. */
+  exerciseFeedbackById?: ReadonlyMap<string, ExerciseFeedback>
   config?: GeneratorConfig
 }
 
@@ -285,7 +296,26 @@ export function allocateSets(
   return { sets, notes }
 }
 
-function rankExercise(ex: Exercise, recent: Set<string>, variability: Variability): number {
+export function scoreExerciseFeedback(
+  feedback: ExerciseFeedback | undefined,
+  cfg: GeneratorConfig,
+): number {
+  if (!feedback) return 0
+  let score = 0
+  if (feedback.recommendation === 'more') score += cfg.feedbackMoreBonus
+  else if (feedback.recommendation === 'less') score -= cfg.feedbackLessPenalty
+  else if (feedback.recommendation === 'exclude') score -= cfg.feedbackExcludePenalty
+  if (feedback.rating != null) score += (feedback.rating - 3) * cfg.feedbackRatingWeight
+  return score
+}
+
+function rankExercise(
+  ex: Exercise,
+  recent: Set<string>,
+  variability: Variability,
+  feedbackById: ReadonlyMap<string, ExerciseFeedback> | undefined,
+  cfg: GeneratorConfig,
+): number {
   let score = ex.mechanic === 'compound' ? 60 : 0
   score += EQUIPMENT_TIER[ex.equipment ?? ''] ?? 12 // standard equipment beats odd/other
   score += Math.min(ex.muscles.length, 4) * 5 // prefer broader, more complete movements
@@ -293,6 +323,7 @@ function rankExercise(ex: Exercise, recent: Set<string>, variability: Variabilit
   if (variability === 'consistent') score += usedRecently ? 25 : 0
   else if (variability === 'varied') score += usedRecently ? 0 : 25
   else score += 12 // balanced
+  score += scoreExerciseFeedback(feedbackById?.get(ex.id), cfg)
   return score
 }
 
@@ -313,13 +344,28 @@ function selectExercises(
   for (const muscleId of order) {
     let toFill = need.get(muscleId) ?? 0
     while (toFill >= cfg.minSetsPerMuscle) {
-      const pool = EXERCISES.filter(
+      const eligiblePool = EXERCISES.filter(
         (e) => !used.has(e.id) && isPrimaryFor(e, muscleId) && isEligible(e, input.plan),
       )
+      const preferredPool = eligiblePool.filter(
+        (e) => input.exerciseFeedbackById?.get(e.id)?.recommendation !== 'exclude',
+      )
+      const pool = preferredPool.length > 0 ? preferredPool : eligiblePool
       if (pool.length === 0) break
       pool.sort((a, b) => {
-        const d = rankExercise(b, input.recentExerciseIds, input.plan.exerciseVariability) -
-          rankExercise(a, input.recentExerciseIds, input.plan.exerciseVariability)
+        const d = rankExercise(
+          b,
+          input.recentExerciseIds,
+          input.plan.exerciseVariability,
+          input.exerciseFeedbackById,
+          cfg,
+        ) - rankExercise(
+          a,
+          input.recentExerciseIds,
+          input.plan.exerciseVariability,
+          input.exerciseFeedbackById,
+          cfg,
+        )
         return d !== 0 ? d : a.id.localeCompare(b.id)
       })
       const ex = pool[0]

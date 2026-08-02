@@ -1,7 +1,14 @@
 import { describe, it, expect } from 'vitest'
-import { generateWorkout, setBudget, pickDay, GENERATOR_CONFIG, type GeneratorInput } from './generator'
+import {
+  generateWorkout,
+  setBudget,
+  pickDay,
+  scoreExerciseFeedback,
+  GENERATOR_CONFIG,
+  type GeneratorInput,
+} from './generator'
 import { getExercise } from '../db/content'
-import type { MuscleRecoveryState, PlanConfig } from '../types'
+import type { ExerciseFeedback, MuscleRecoveryState, PlanConfig } from '../types'
 
 const PLAN: PlanConfig = {
   id: 'singleton',
@@ -115,6 +122,40 @@ describe('generator', () => {
     )
 
     expect(primarySetTotal(gen, 2)).toBeGreaterThan(primarySetTotal(gen, 1))
+  })
+
+  it('honors excluded exercise feedback when an eligible alternative exists', () => {
+    const baseline = generateWorkout(input({ day: 'push' }))
+    const excludedId = baseline.exercises[0].exerciseId
+    const feedback: ExerciseFeedback = {
+      id: `feedback:${excludedId}`,
+      exerciseId: excludedId,
+      rating: null,
+      recommendation: 'exclude',
+      createdAt: 1,
+      updatedAt: 1,
+    }
+
+    const next = generateWorkout(
+      input({ day: 'push', exerciseFeedbackById: new Map([[excludedId, feedback]]) }),
+    )
+
+    expect(next.exercises.some((exercise) => exercise.exerciseId === excludedId)).toBe(false)
+  })
+
+  it('gives recommend-more feedback a configurable positive selection score', () => {
+    const feedback: ExerciseFeedback = {
+      id: 'feedback:bench-press',
+      exerciseId: 'bench-press',
+      rating: 5,
+      recommendation: 'more',
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const neutral = scoreExerciseFeedback(undefined, GENERATOR_CONFIG)
+    const more = scoreExerciseFeedback(feedback, GENERATOR_CONFIG)
+    expect(more).toBeGreaterThan(neutral)
+    expect(more).toBe(GENERATOR_CONFIG.feedbackMoreBonus + GENERATOR_CONFIG.feedbackRatingWeight * 2)
   })
 
   it('applies progressive overload from the last working weight', () => {

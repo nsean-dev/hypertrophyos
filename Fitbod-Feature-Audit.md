@@ -206,9 +206,9 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Timed intervals | Timed exercise mode | Missing | Needed for circuits, conditioning, stretching, and some bodyweight sessions. |
 | Cardio logging | Duration, distance, incline, resistance | Partial | CSV/data model supports these fields; UI coverage should be audited. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Set rows exist; note entry should be easy in active workout and past logging. |
-| Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Present as generator concept; UX should support "more/less often" and preference feedback. |
-| Excluded exercises | Block exercises from recommendations | Built / Partial | Manage-exercises settings exist; make exclusions visible in onboarding and exercise detail. |
-| Preferred exercises | Prefer/favorite exercises in generation | Partial | Add explicit preference and "recommend more/less" feedback. |
+| Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Present as generator concept; durable feedback now supplies more/less/exclude preference data for future replacement ranking. |
+| Excluded exercises | Block exercises from recommendations | Built / Partial | Exercise detail can persist exclusions; the generator honors them when an eligible alternative exists. |
+| Preferred exercises | Prefer/favorite exercises in generation | Built / Partial | Exercise detail and completed-workout cards persist explicit rating and recommend more/less feedback; broader replacement UX remains. |
 | Custom exercises | User-created exercises | Built / Partial | Verify full metadata, equipment, muscles, and history integration. |
 | Saved workouts | Save sessions and reuse later | Missing / Partial | Need save, load, edit, and generate variants from saved templates. |
 | Saved workout adaptation | Original weights, current recommendations, or latest logged weights | Missing | Add when saved workouts are built. |
@@ -217,7 +217,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Guided workout mode | Step-by-step exercise/set flow | Missing / Partial | Active workout exists; guided mode should reduce choices and support watch/mobile use. |
 | Workout sharing | Share completed/planned workout summaries | Built / Partial | Completed reports support Web Share text and clipboard fallback; image/card export remains future work. |
 | Workout report | Post-workout summary with records, volume, muscles, calories | Built / Partial | Completed workout detail now renders derived duration, volume, calories, PRs, target progress, recovery impact, and next-session hints. |
-| Exercise rating | In-workout feedback for recommendation quality | Missing | Add structured feedback to inform generator and exclusions/preferences. |
+| Exercise rating | In-workout feedback for recommendation quality | Built / Partial | Library detail and completed-workout cards persist 1–5 ratings plus more/less/exclude preferences; active-session prompt and richer explainability remain. |
 | Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
 | Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |
 | Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Partial | Active logging exists; flow polish needed. |

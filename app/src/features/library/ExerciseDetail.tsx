@@ -3,6 +3,7 @@ import { getExercise } from '../../db/content'
 import { addExerciseToWorkout } from '../../db/operations'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
+import ExerciseFeedbackControl from './ExerciseFeedbackControl'
 
 export default function ExerciseDetail() {
   const { exerciseId } = useParams()
@@ -36,6 +37,8 @@ export default function ExerciseDetail() {
       </div>
 
       <MuscleTags muscles={exercise.muscles} />
+
+      <ExerciseFeedbackControl exerciseId={exercise.id} />
 
       <div className="grid grid-cols-2 gap-2">
         <ExerciseImage path={exercise.images[0]} alt={`${exercise.name} start`} className="aspect-square w-full rounded-xl" />

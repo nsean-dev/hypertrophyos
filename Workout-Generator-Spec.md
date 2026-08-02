@@ -4,7 +4,7 @@
 
 **Inputs → Output**
 ```
-PlanConfig + GymProfile equipment + MuscleRecoveryState + Exercise DB + recent history
+PlanConfig + GymProfile equipment + MuscleRecoveryState + Exercise DB + recent history + ExerciseFeedback
             │
             ▼
    ordered Workout (focus exercise, supersets, warm-ups, set/rep/weight targets)
@@ -18,7 +18,7 @@ PlanConfig + GymProfile equipment + MuscleRecoveryState + Exercise DB + recent h
 1. Decide today's muscle emphasis      (split + recovery)
 2. Compute a target-set budget          (duration → total working sets)
 3. Allocate sets across muscles         (emphasis × recovery × weekly targets)
-4. Select exercises per muscle          (equipment, variability, level, dedup)
+4. Select exercises per muscle          (equipment, variability, level, feedback, dedup)
 5. Prescribe sets/reps/weight           (goal + history + progressive overload)
 6. Add warm-ups, order, group supersets (format toggles)
 7. Assemble & return                     (focus exercise, rest times)
@@ -88,6 +88,13 @@ For each muscle needing sets, pick exercises from the DB.
 - **Variability:** `exercise_variability` controls how much we rotate.
   - *Consistent* → favor exercises the user has done recently (progression continuity).
   - *Varied* → penalize recently-used exercises (novelty), pulling from the deduped pool.
+- **Exercise feedback:** use the current `ExerciseFeedback` source record when present.
+  - *Recommend more* adds the configured selection bonus.
+  - *Recommend less* adds the configured selection penalty but remains eligible as a fallback.
+  - *Exclude* is removed when another eligible candidate exists for the muscle; if every candidate
+    is excluded, the best excluded candidate is retained so the generated session does not become
+    incomplete.
+  - A 3-star rating is neutral; ratings above or below 3 adjust the score through one config value.
 - **Focus exercises:** if enabled, the top compound for the day's main muscle is flagged `is_focus` and gets priority in ordering and progression.
 
 **Dedup & coverage:** track muscles already satisfied by chosen compounds; stop adding exercises for a muscle once its `sets(m)` is met (counting secondary credit). Avoid two near-identical movements (e.g. two flat barbell presses) unless variability is high and budget allows.
@@ -157,6 +164,7 @@ The **Swap / Replace** actions reuse Stages 4–5: "Replace exercise" re-runs se
 - recovery thresholds (drop muscle below X% recovered)
 - progression step sizes and rep ranges per goal
 - variability penalty/bonus weights
+- recommend-more / recommend-less / exclude / rating selection weights
 - warm-up ramp percentages
 
 ---

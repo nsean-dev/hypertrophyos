@@ -206,6 +206,18 @@ export interface GymEquipment {
   equipment: string
 }
 
+export type ExerciseFeedbackRecommendation = 'more' | 'less' | 'exclude'
+
+/** Current user-owned rating and recommendation preference for one exercise. */
+export interface ExerciseFeedback {
+  id: string
+  exerciseId: string
+  rating: number | null
+  recommendation: ExerciseFeedbackRecommendation | null
+  createdAt: number
+  updatedAt: number
+}
+
 export type Experience = 'beginner' | 'intermediate' | 'advanced'
 
 /**

@@ -61,14 +61,16 @@ import type {
   ProgramStatus,
   ProgramSource,
   ProgramDeloadMode,
+  ExerciseFeedback,
+  ExerciseFeedbackRecommendation,
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 4
+const BACKUP_VERSION = 5
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
-// photos; all earlier files predate structured programs. Missing arrays normalize to [].
-const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4] as const
+// photos; v1-v4 files predate exercise feedback. Missing arrays normalize to [].
+const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'
@@ -91,6 +93,7 @@ export interface HypertrophyOSBackup {
     programs: Program[]
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
+    exerciseFeedback: ExerciseFeedback[]
   }
 }
 
@@ -105,6 +108,7 @@ export interface BackupRestoreResult {
   programsRestored: number
   templatesRestored: number
   templateExercisesRestored: number
+  exerciseFeedbackRestored: number
 }
 
 export interface HypertrophyOSWorkoutTemplateExport {
@@ -134,6 +138,11 @@ const TEMPLATE_SOURCE_VALUES: TemplateSource[] = ['manual', 'from_workout', 'gen
 const PROGRAM_STATUS_VALUES: ProgramStatus[] = ['active', 'library', 'completed', 'archived']
 const PROGRAM_SOURCE_VALUES: ProgramSource[] = ['manual', 'generated', 'imported']
 const PROGRAM_DELOAD_VALUES: ProgramDeloadMode[] = ['none', 'first_cycle', 'last_cycle']
+const EXERCISE_FEEDBACK_RECOMMENDATION_VALUES: ExerciseFeedbackRecommendation[] = [
+  'more',
+  'less',
+  'exclude',
+]
 
 /** Normalize the numeric fields of a set patch so NaN/Infinity/negatives never persist. */
 function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
@@ -257,7 +266,12 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
  * auto-picked. Returns the new workout id.
  */
 export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> {
-  const [plan, settings] = await Promise.all([getPlanConfig(), getSettings()])
+  const [plan, settings, feedbackRows] = await Promise.all([
+    getPlanConfig(),
+    getSettings(),
+    db.exerciseFeedback.toArray(),
+  ])
+  const exerciseFeedbackById = new Map(feedbackRows.map((feedback) => [feedback.exerciseId, feedback]))
   const now = Date.now()
   const cut = now - RECOVERY_CONFIG.capacityWindowDays * 86_400_000
   const sets = await db.exerciseSets.where('loggedAt').above(cut).toArray()
@@ -333,10 +347,114 @@ export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> 
     lastWeightByExercise,
     progressionByExercise,
     recentExerciseIds,
+    exerciseFeedbackById,
     targetDeficit,
     day,
   })
   return createGeneratedWorkout(gen)
+}
+
+// ---- Exercise feedback ----------------------------------------------------
+
+export type ExerciseFeedbackInput = Partial<
+  Pick<ExerciseFeedback, 'rating' | 'recommendation'>
+>
+
+function exerciseFeedbackId(exerciseId: string): string {
+  return `feedback:${exerciseId}`
+}
+
+function sanitizeExerciseFeedbackRating(value: unknown): number | null {
+  if (value == null) return null
+  const n = typeof value === 'number' ? sanitizeNonNegative(value) : null
+  return n == null || n < 1 ? null : clamp(Math.round(n), 1, 5)
+}
+
+function sanitizeExerciseFeedbackRecommendation(
+  value: unknown,
+): ExerciseFeedbackRecommendation | null {
+  return typeof value === 'string' &&
+    EXERCISE_FEEDBACK_RECOMMENDATION_VALUES.includes(value as ExerciseFeedbackRecommendation)
+    ? (value as ExerciseFeedbackRecommendation)
+    : null
+}
+
+export function normalizeExerciseFeedbackPatch(
+  patch: ExerciseFeedbackInput,
+): ExerciseFeedbackInput {
+  return {
+    rating: sanitizeExerciseFeedbackRating(patch.rating),
+    recommendation: sanitizeExerciseFeedbackRecommendation(patch.recommendation),
+  }
+}
+
+interface ExerciseFeedbackBuildOptions {
+  id?: string
+  createdAt?: number
+  now?: number
+}
+
+export function buildExerciseFeedbackRecord(
+  exerciseId: string,
+  data: ExerciseFeedbackInput,
+  options: ExerciseFeedbackBuildOptions = {},
+): ExerciseFeedback {
+  const cleanExerciseId = exerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Exercise id is required.')
+  const now = validLoggedAt(options.now ?? Date.now())
+  return {
+    id: options.id ?? exerciseFeedbackId(cleanExerciseId),
+    exerciseId: cleanExerciseId,
+    rating: sanitizeExerciseFeedbackRating(data.rating),
+    recommendation: sanitizeExerciseFeedbackRecommendation(data.recommendation),
+    createdAt: validLoggedAt(options.createdAt ?? now),
+    updatedAt: now,
+  }
+}
+
+export async function getExerciseFeedback(
+  exerciseId: string,
+): Promise<ExerciseFeedback | undefined> {
+  const cleanExerciseId = exerciseId.trim()
+  if (!cleanExerciseId) return undefined
+  return db.exerciseFeedback.get(exerciseFeedbackId(cleanExerciseId))
+}
+
+export async function listExerciseFeedback(): Promise<ExerciseFeedback[]> {
+  return db.exerciseFeedback.orderBy('updatedAt').reverse().toArray()
+}
+
+export async function saveExerciseFeedback(
+  exerciseId: string,
+  patch: ExerciseFeedbackInput,
+): Promise<ExerciseFeedback | null> {
+  const cleanExerciseId = exerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Exercise id is required.')
+  const id = exerciseFeedbackId(cleanExerciseId)
+  const current = await db.exerciseFeedback.get(id)
+  const record = buildExerciseFeedbackRecord(
+    cleanExerciseId,
+    {
+      rating: Object.prototype.hasOwnProperty.call(patch, 'rating')
+        ? patch.rating
+        : current?.rating,
+      recommendation: Object.prototype.hasOwnProperty.call(patch, 'recommendation')
+        ? patch.recommendation
+        : current?.recommendation,
+    },
+    { id, createdAt: current?.createdAt },
+  )
+  if (record.rating == null && record.recommendation == null) {
+    await db.exerciseFeedback.delete(id)
+    return null
+  }
+  await db.exerciseFeedback.put(record)
+  return record
+}
+
+export async function clearExerciseFeedback(exerciseId: string): Promise<void> {
+  const cleanExerciseId = exerciseId.trim()
+  if (cleanExerciseId) await db.exerciseFeedback.delete(exerciseFeedbackId(cleanExerciseId))
 }
 
 // ---- Workout templates (saved workouts, Phase 4) ---------------------------
@@ -2568,6 +2686,25 @@ function normalizeBackupGymEquipment(value: unknown, label: string): GymEquipmen
   }
 }
 
+function normalizeBackupExerciseFeedback(value: unknown, label: string): ExerciseFeedback {
+  const obj = asRecord(value, label)
+  const rating = nullableFiniteField(obj, 'rating', label)
+  const recommendation =
+    obj.recommendation == null
+      ? null
+      : oneOf(obj.recommendation, EXERCISE_FEEDBACK_RECOMMENDATION_VALUES, `${label}.recommendation`)
+  const exerciseId = stringField(obj, 'exerciseId', label).trim()
+  if (!exerciseId) throw new Error(`${label}.exerciseId must be a non-empty string.`)
+  return {
+    id: exerciseFeedbackId(exerciseId),
+    exerciseId,
+    rating: sanitizeExerciseFeedbackRating(rating),
+    recommendation,
+    createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
+    updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
+  }
+}
+
 function normalizeBackupProgram(value: unknown, label: string): Program {
   const obj = asRecord(value, label)
   const cycleCount = clamp(Math.round(finiteNumberField(obj, 'cycleCount', label)), 1, 52)
@@ -2737,6 +2874,7 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const gymProfileIds = new Set(data.gymProfiles.map((profile) => profile.id))
   const programIds = new Set(data.programs.map((program) => program.id))
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
+  const feedbackExerciseIds = new Set<string>()
   const activePrograms = data.programs.filter((program) => program.status === 'active')
   if (activePrograms.length > 1) throw new Error('Backup has more than one active program.')
   if (data.planConfig.activeGymProfileId != null && !gymProfileIds.has(data.planConfig.activeGymProfileId)) {
@@ -2764,6 +2902,12 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
     if (!workoutExerciseIds.has(set.workoutExerciseId)) {
       throw new Error(`Backup set ${set.id} points to a missing workout exercise.`)
     }
+  }
+  for (const feedback of data.exerciseFeedback) {
+    if (feedbackExerciseIds.has(feedback.exerciseId)) {
+      throw new Error(`Backup has duplicate exercise feedback for ${feedback.exerciseId}.`)
+    }
+    feedbackExerciseIds.add(feedback.exerciseId)
   }
   for (const row of data.gymEquipment) {
     if (!gymProfileIds.has(row.gymProfileId)) {
@@ -2825,6 +2969,9 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       templateExercises: Array.isArray(data.templateExercises)
         ? tableArray(data, 'templateExercises', normalizeBackupTemplateExercise)
         : [],
+      exerciseFeedback: Array.isArray(data.exerciseFeedback)
+        ? tableArray(data, 'exerciseFeedback', normalizeBackupExerciseFeedback)
+        : [],
     },
   }
   ensureBackupLinks(normalized.data)
@@ -2854,6 +3001,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     programs,
     workoutTemplates,
     templateExercises,
+    exerciseFeedback,
   ] = await Promise.all([
     getSettings(),
     getPlanConfig(),
@@ -2867,6 +3015,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.programs.toArray(),
     db.workoutTemplates.toArray(),
     db.templateExercises.toArray(),
+    db.exerciseFeedback.toArray(),
   ])
 
   const backup: HypertrophyOSBackup = {
@@ -2913,6 +3062,9 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.orderIndex - b.orderIndex ||
           a.id.localeCompare(b.id),
       ),
+      exerciseFeedback: exerciseFeedback.sort(
+        (a, b) => a.updatedAt - b.updatedAt || a.exerciseId.localeCompare(b.exerciseId),
+      ),
     },
   }
   return `${JSON.stringify(backup, null, 2)}\n`
@@ -2933,6 +3085,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     programs,
     workoutTemplates,
     templateExercises,
+    exerciseFeedback,
   } = backup.data
 
   await db.transaction(
@@ -2950,6 +3103,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.programs,
       db.workoutTemplates,
       db.templateExercises,
+      db.exerciseFeedback,
     ],
     async () => {
       await db.exerciseSets.clear()
@@ -2961,6 +3115,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       await db.gymProfiles.clear()
       await db.programs.clear()
       await db.templateExercises.clear()
+      await db.exerciseFeedback.clear()
       await db.workoutTemplates.clear()
       await db.settings.clear()
       await db.planConfig.clear()
@@ -2976,6 +3131,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (programs.length > 0) await db.programs.bulkPut(programs)
       if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
       if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+      if (exerciseFeedback.length > 0) await db.exerciseFeedback.bulkPut(exerciseFeedback)
     },
   )
   await syncBodyweightSettingFromLatestMetric()
@@ -2991,6 +3147,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     programsRestored: programs.length,
     templatesRestored: workoutTemplates.length,
     templateExercisesRestored: templateExercises.length,
+    exerciseFeedbackRestored: exerciseFeedback.length,
   }
 }
 

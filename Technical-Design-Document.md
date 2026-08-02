@@ -26,6 +26,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Programs-Spec.md` - local-first structured program model built from ordered workout templates.
 - `On-Demand-Workouts-Spec.md` - bundled, offline-ready starter sessions built on the existing logger.
 - `Workout-Reports-Spec.md` - derived post-workout report sections and browser-native text sharing.
+- `Exercise-Feedback-Spec.md` - local exercise ratings and generator recommendation preferences.
 - `exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
@@ -71,7 +72,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 Full detail in `Data-Model.md`. Entities:
 
 - **Content:** `Exercise`, `ExerciseMuscle` (weighted primary 1.0 / secondary 0.5 links to `MuscleGroup`), `ExerciseImage`, `Equipment`, `MuscleGroup` (14 fixed).
-- **Config:** `PlanConfig`, `GymProfile` + `GymEquipment`, `BodyMetric` snapshots.
+- **Config:** `PlanConfig`, `GymProfile` + `GymEquipment`, `BodyMetric` snapshots, `ExerciseFeedback` preferences.
 - **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (atomic; mirrors `WorkoutExport.csv` columns).
 - **Derived (cached, rebuildable):** `MuscleRecoveryState`, `StrengthScore` (time-series), `WeeklyTarget` + `MuscleTargetProgress`.
 
@@ -89,7 +90,7 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 ```
 
 ### Workout generator (`Workout-Generator-Spec.md`)
-7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline.
+7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability/feedback, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline.
 
 ### Strength scoring (`Strength-Scoring-Spec.md`)
 Est-1RM per set (Epley, rep-capped); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Stored as a daily time-series → Body-tab charts, PRs, averages. Also seeds generator weights for new exercises.
@@ -106,7 +107,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 | **P1 — Tracker (MVP)** | Exercise library, browse/search, manual workout build, set logging, rest timer, history, local DB, units | none (CRUD + timer) |
 | **P2 — Smart programming** | Plan config, **recovery model**, **generator**, splits, replace, warm-ups, supersets | Recovery, Generator |
 | **P3 — Analytics & goals** | est-1RM, **strength scores**, recovery body map, weekly set targets, periodization, PRs/streaks, calendar, calories | Strength scoring |
-| **P4 — Local-first parity & PWA** | Self-host installability, onboarding, complete plan controls, structured programs, saved workouts/templates, guided mode, in-workout feedback/RiR, transparent progression rules, timed intervals, on-demand templates, workout reports/sharing, body composition, progress photos, explainability, backup/restore | Existing engines plus UI/data extensions |
+| **P4 — Local-first parity & PWA** | Self-host installability, onboarding, complete plan controls, structured programs, saved workouts/templates, guided mode, exercise feedback/RiR, transparent progression rules, timed intervals, on-demand templates, workout reports/sharing, body composition, progress photos, explainability, backup/restore | Existing engines plus UI/data extensions |
 | **P5 — Native/platform & optional community** | Self-hosted sync, Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, heart rate, exercise percentiles, coach chat, optional Clubs/community | Backend/native integration layers |
 
 **Critical path:** P1 produces the logged data → recovery model (P2) reads it → generator (P2) and analytics (P3) read recovery + scores.

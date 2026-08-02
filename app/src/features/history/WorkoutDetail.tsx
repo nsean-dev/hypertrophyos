@@ -15,6 +15,7 @@ import {
 } from '../../lib/workoutReport'
 import { estimateCalories } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
+import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 
 export default function WorkoutDetail() {
   const { workoutId } = useParams()
@@ -220,6 +221,7 @@ export default function WorkoutDetail() {
                 </div>
               ))}
             </div>
+            <ExerciseFeedbackControl exerciseId={we.exerciseId} compact />
           </div>
         ))}
       </div>

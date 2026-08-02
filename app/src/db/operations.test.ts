@@ -15,6 +15,8 @@ import {
   buildProgramDayRecordsFromTemplate,
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
+  buildExerciseFeedbackRecord,
+  normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
@@ -1274,6 +1276,32 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.bodyMetrics[0].bodyFatPct).toBe(100)
   })
 
+  it('normalizes durable exercise feedback records', () => {
+    expect(normalizeExerciseFeedbackPatch({ rating: 8, recommendation: 'exclude' })).toEqual({
+      rating: 5,
+      recommendation: 'exclude',
+    })
+    expect(normalizeExerciseFeedbackPatch({ rating: -2, recommendation: 'unknown' as never })).toEqual({
+      rating: null,
+      recommendation: null,
+    })
+
+    expect(
+      buildExerciseFeedbackRecord(
+        '  bench-press  ',
+        { rating: 4.4, recommendation: 'more' },
+        { now: 2000 },
+      ),
+    ).toEqual({
+      id: 'feedback:bench-press',
+      exerciseId: 'bench-press',
+      rating: 4,
+      recommendation: 'more',
+      createdAt: 2000,
+      updatedAt: 2000,
+    })
+  })
+
   it('fills effort fields when restoring older backups', () => {
     const fixture = backupFixture()
     delete (fixture.data.exerciseSets[0] as Record<string, unknown>).rir
@@ -1457,9 +1485,27 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v5FeedbackFixture() {
+    const f = v4ProgramFixture() as ReturnType<typeof v4ProgramFixture> & {
+      data: Record<string, unknown>
+    }
+    f.version = 5
+    f.data.exerciseFeedback = [
+      {
+        id: `feedback:${EXERCISES[0].id}`,
+        exerciseId: EXERCISES[0].id,
+        rating: 4,
+        recommendation: 'more',
+        createdAt: 5000,
+        updatedAt: 6000,
+      },
+    ]
+    return f
+  }
+
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
-    expect(backup.version).toBe(4)
+    expect(backup.version).toBe(5)
     expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
     expect(backup.data.gymProfiles).toHaveLength(1)
     expect(backup.data.gymProfiles[0]).toMatchObject({
@@ -1479,7 +1525,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v4 progress photos', () => {
     const backup = normalizeHypertrophyOSBackup(v4Fixture())
-    expect(backup.version).toBe(4)
+    expect(backup.version).toBe(5)
     expect(backup.data.progressPhotos).toEqual([
       {
         id: 'pp_1',
@@ -1521,6 +1567,29 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workouts[0].programTemplateId).toBe('wt_1')
   })
 
+  it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
+    const backup = normalizeHypertrophyOSBackup(v5FeedbackFixture())
+    expect(backup.version).toBe(5)
+    expect(backup.data.exerciseFeedback).toEqual([
+      {
+        id: `feedback:${EXERCISES[0].id}`,
+        exerciseId: EXERCISES[0].id,
+        rating: 4,
+        recommendation: 'more',
+        createdAt: 5000,
+        updatedAt: 6000,
+      },
+    ])
+
+    const duplicate = v5FeedbackFixture()
+    const duplicateFeedback = duplicate.data.exerciseFeedback as Record<string, unknown>[]
+    duplicateFeedback.push({
+      ...duplicateFeedback[0],
+      id: 'feedback:duplicate',
+    })
+    expect(() => normalizeHypertrophyOSBackup(duplicate)).toThrow(/duplicate exercise feedback/i)
+  })
+
   it('round-trips v2 templates and sanitizes prescription fields like a workout exercise', () => {
     const backup = normalizeHypertrophyOSBackup(v2Fixture())
     expect(backup.data.workoutTemplates).toHaveLength(1)
@@ -1538,11 +1607,12 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.programs).toEqual([])
     expect(backup.data.workoutTemplates).toEqual([])
     expect(backup.data.templateExercises).toEqual([])
+    expect(backup.data.exerciseFeedback).toEqual([])
   })
 
   it('rejects an unsupported backup version', () => {
     const f = v4Fixture()
-    f.version = 5
+    f.version = 6
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
   })
 

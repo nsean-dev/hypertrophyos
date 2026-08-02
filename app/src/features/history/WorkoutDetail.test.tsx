@@ -19,6 +19,8 @@ const routerMocks = vi.hoisted(() => ({
 const mocks = vi.hoisted(() => ({
   buildEnhancedWorkoutReport: vi.fn(),
   enhancedReportToText: vi.fn(),
+  getExerciseFeedback: vi.fn(),
+  saveExerciseFeedback: vi.fn(),
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -39,6 +41,8 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../db/operations', () => ({
   saveWorkoutAsTemplate: vi.fn(),
+  getExerciseFeedback: mocks.getExerciseFeedback,
+  saveExerciseFeedback: mocks.saveExerciseFeedback,
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -238,6 +242,8 @@ describe('WorkoutDetail', () => {
     vi.mocked(saveWorkoutAsTemplate).mockReset()
     mocks.buildEnhancedWorkoutReport.mockReset()
     mocks.enhancedReportToText.mockReset()
+    mocks.getExerciseFeedback.mockReset()
+    mocks.saveExerciseFeedback.mockReset()
   })
 
   afterEach(() => {

@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useLiveQuery } from 'dexie-react-hooks'
 import type { Exercise } from '../../types'
 import ExerciseDetail from './ExerciseDetail'
 
@@ -15,7 +16,13 @@ const routerMocks = vi.hoisted(() => ({
 
 const mocks = vi.hoisted(() => ({
   addExerciseToWorkout: vi.fn(),
+  getExerciseFeedback: vi.fn(),
+  saveExerciseFeedback: vi.fn(),
   getExercise: vi.fn(),
+}))
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: vi.fn(),
 }))
 
 vi.mock('react-router', () => ({
@@ -31,6 +38,8 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../db/operations', () => ({
   addExerciseToWorkout: (...args: unknown[]) => mocks.addExerciseToWorkout(...args),
+  getExerciseFeedback: (...args: unknown[]) => mocks.getExerciseFeedback(...args),
+  saveExerciseFeedback: (...args: unknown[]) => mocks.saveExerciseFeedback(...args),
 }))
 
 const exercise: Exercise = {
@@ -65,7 +74,10 @@ describe('ExerciseDetail', () => {
     routerMocks.params = { exerciseId: exercise.id }
     routerMocks.searchParams = new URLSearchParams()
     mocks.addExerciseToWorkout.mockReset().mockResolvedValue(undefined)
+    mocks.getExerciseFeedback.mockReset()
+    mocks.saveExerciseFeedback.mockReset().mockResolvedValue(null)
     mocks.getExercise.mockReset().mockImplementation((id: string) => (id === exercise.id ? exercise : undefined))
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
   })
 
   it('shows a not-found message for an unknown exercise', () => {
