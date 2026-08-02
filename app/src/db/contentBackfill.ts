@@ -111,6 +111,11 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension': ['forearms'],
   'Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension': ['forearms'],
   Standing_Dumbbell_Triceps_Extension: ['forearms'],
+  // Direct cable pushdowns retain a consistent forearm-stabilization demand on the handle.
+  Reverse_Grip_Triceps_Pushdown: ['forearms'],
+  Triceps_Pushdown: ['forearms'],
+  'Triceps_Pushdown_-_Rope_Attachment': ['forearms'],
+  'Triceps_Pushdown_-_V-Bar_Attachment': ['forearms'],
   // Loaded side bends and torso twists follow the source convention that the lower back assists trunk control.
   Cable_Russian_Twists: ['lower back'],
   Dumbbell_Side_Bend: ['lower back'],

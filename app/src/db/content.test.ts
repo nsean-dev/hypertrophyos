@@ -248,6 +248,19 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const cablePushdownVariants = [
+      'Reverse_Grip_Triceps_Pushdown',
+      'Triceps_Pushdown',
+      'Triceps_Pushdown_-_Rope_Attachment',
+      'Triceps_Pushdown_-_V-Bar_Attachment',
+    ]
+    for (const id of cablePushdownVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const loadedTrunkRotationVariants = [
       'Cable_Russian_Twists',
       'Dumbbell_Side_Bend',
