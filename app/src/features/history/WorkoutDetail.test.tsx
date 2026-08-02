@@ -174,6 +174,57 @@ const COMPLETED_DATA = {
   ],
 }
 
+const ENHANCED_REPORT = {
+  workoutId: WORKOUT.id,
+  workoutName: WORKOUT.name,
+  completedAt: WORKOUT.completedAt,
+  durationMin: 45,
+  volumeKg: 980,
+  calories: 315,
+  units: 'kg' as const,
+  prs: [
+    {
+      exerciseId: BENCH.id,
+      exerciseName: BENCH.name,
+      prType: 'est1RM' as const,
+      value: 76,
+      setDetails: { reps: 8, weightKg: 60, multiplier: 1 },
+    },
+  ],
+  muscleTargetProgress: {
+    weekStart: STARTED_AT,
+    weekEnd: STARTED_AT + 7 * 24 * 60 * 60_000,
+    muscles: [
+      {
+        muscleGroupId: 1,
+        muscleName: 'Chest',
+        target: 10,
+        completed: 8,
+        progressPct: 80,
+        status: 'behind' as const,
+      },
+    ],
+    overallPct: 80,
+    goalsHit: 0,
+    totalMuscles: 1,
+  },
+  recoveryImpact: {
+    muscles: [],
+    overallRecovery: 72,
+    mostFatiguedMuscles: ['Chest'],
+    mostFreshMuscles: ['Calves'],
+  },
+  nextSessionHints: [
+    {
+      type: 'recovery_advisory' as const,
+      priority: 'medium' as const,
+      message: 'Chest is recovering',
+      suggestion: 'Allow extra recovery time before pressing again',
+    },
+  ],
+  exercises: [],
+}
+
 function renderDetail() {
   return render(<WorkoutDetail />)
 }
@@ -192,6 +243,7 @@ describe('WorkoutDetail', () => {
   afterEach(() => {
     cleanup()
     Reflect.deleteProperty(window.navigator, 'clipboard')
+    Reflect.deleteProperty(window.navigator, 'share')
     vi.unstubAllGlobals()
   })
 
@@ -230,7 +282,7 @@ describe('WorkoutDetail', () => {
 
   it('builds and copies the formatted enhanced report', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
-    const report = { workoutId: WORKOUT.id }
+    const report = ENHANCED_REPORT
     const writeText = vi.fn().mockResolvedValue(undefined)
     mocks.buildEnhancedWorkoutReport.mockResolvedValue(report)
     mocks.enhancedReportToText.mockReturnValue('formatted workout report')
@@ -249,6 +301,78 @@ describe('WorkoutDetail', () => {
     expect(mocks.enhancedReportToText).toHaveBeenCalledWith(report)
     expect(writeText).toHaveBeenCalledWith('formatted workout report')
     expect(screen.getByText('Copied')).toBeVisible()
+  })
+
+  it('renders the derived post-workout report sections', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    mocks.buildEnhancedWorkoutReport.mockResolvedValue(ENHANCED_REPORT)
+
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { name: 'Post-workout report' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Personal records' })).toBeVisible()
+    expect(screen.getByText('1 new')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Weekly muscle targets' })).toBeVisible()
+    expect(screen.getAllByText('Chest').length).toBeGreaterThan(0)
+    expect(screen.getByRole('heading', { name: 'Recovery impact' })).toBeVisible()
+    expect(screen.getByText('Needs recovery:')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Next session' })).toBeVisible()
+    expect(screen.getByText('Chest is recovering')).toBeVisible()
+  })
+
+  it('uses the browser share API when available', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const share = vi.fn().mockResolvedValue(undefined)
+    mocks.buildEnhancedWorkoutReport.mockResolvedValue(ENHANCED_REPORT)
+    mocks.enhancedReportToText.mockReturnValue('share text')
+    Object.defineProperty(window.navigator, 'share', {
+      configurable: true,
+      value: share,
+    })
+
+    const user = userEvent.setup()
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Share Report' }))
+
+    expect(share).toHaveBeenCalledWith({ title: `${WORKOUT.name} report`, text: 'share text' })
+    expect(screen.getByText('Shared')).toBeVisible()
+  })
+
+  it('falls back to the clipboard when browser sharing is unavailable', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    mocks.buildEnhancedWorkoutReport.mockResolvedValue(ENHANCED_REPORT)
+    mocks.enhancedReportToText.mockReturnValue('fallback text')
+    const user = userEvent.setup()
+    Object.defineProperty(window.navigator, 'share', {
+      configurable: true,
+      value: undefined,
+    })
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    vi.stubGlobal('navigator', window.navigator)
+
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Share Report' }))
+
+    expect(mocks.enhancedReportToText).toHaveBeenCalled()
+    expect(screen.queryByText('Share failed')).not.toBeInTheDocument()
+    expect(screen.getByText('Copied')).toBeVisible()
+    expect(writeText).toHaveBeenCalledWith('fallback text')
+  })
+
+  it('keeps the basic workout detail usable when report generation fails', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    mocks.buildEnhancedWorkoutReport.mockRejectedValue(new Error('report failed'))
+
+    renderDetail()
+
+    expect(await screen.findByText('Report unavailable; the workout details are still available below.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: WORKOUT.name })).toBeVisible()
+    expect(screen.getByText('2 exercises')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Post-workout report' })).not.toBeInTheDocument()
   })
 
   it('shows the save busy state and then confirms the saved template', async () => {

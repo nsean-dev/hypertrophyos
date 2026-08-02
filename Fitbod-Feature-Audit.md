@@ -212,11 +212,11 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Custom exercises | User-created exercises | Built / Partial | Verify full metadata, equipment, muscles, and history integration. |
 | Saved workouts | Save sessions and reuse later | Missing / Partial | Need save, load, edit, and generate variants from saved templates. |
 | Saved workout adaptation | Original weights, current recommendations, or latest logged weights | Missing | Add when saved workouts are built. |
-| On-demand workouts | Browse prebuilt/guided sessions | Missing | For open source, ship local templates and let self-hosters add their own. |
+| On-demand workouts | Browse prebuilt/guided sessions | Built / Partial | Workout Home ships a small offline local catalog; multi-week authored plans and broader self-host extension remain future work. |
 | Exercise plans/programs | Multi-week plans such as "Beginner Strength" | Missing | Distinct from single-session generator; add as optional plan templates. |
 | Guided workout mode | Step-by-step exercise/set flow | Missing / Partial | Active workout exists; guided mode should reduce choices and support watch/mobile use. |
-| Workout sharing | Share completed/planned workout summaries | Missing | Implement as image/card export and text export; keep private/local by default. |
-| Workout report | Post-workout summary with records, volume, muscles, calories | Partial | Detail page has stats; add a dedicated report after finish. |
+| Workout sharing | Share completed/planned workout summaries | Built / Partial | Completed reports support Web Share text and clipboard fallback; image/card export remains future work. |
+| Workout report | Post-workout summary with records, volume, muscles, calories | Built / Partial | Completed workout detail now renders derived duration, volume, calories, PRs, target progress, recovery impact, and next-session hints. |
 | Exercise rating | In-workout feedback for recommendation quality | Missing | Add structured feedback to inform generator and exclusions/preferences. |
 | Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
 | Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
@@ -8,16 +8,25 @@ import { reportError } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
-import { buildEnhancedWorkoutReport, enhancedReportToText } from '../../lib/workoutReport'
+import {
+  buildEnhancedWorkoutReport,
+  enhancedReportToText,
+  type EnhancedWorkoutReport,
+} from '../../lib/workoutReport'
 import { estimateCalories } from '../../engines/calories'
+import WorkoutReportSections from './WorkoutReportSections'
 
 export default function WorkoutDetail() {
   const { workoutId } = useParams()
   const navigate = useNavigate()
   const settings = useSettings()
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
+  const [shareStatus, setShareStatus] = useState<string | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
+  const [enhancedReport, setEnhancedReport] = useState<EnhancedWorkoutReport | null>(null)
+  const [reportLoading, setReportLoading] = useState(false)
+  const [reportStatus, setReportStatus] = useState<string | null>(null)
 
   const data = useLiveQuery(async () => {
     if (!workoutId) return null
@@ -32,6 +41,39 @@ export default function WorkoutDetail() {
     return { workout, blocks }
   }, [workoutId])
 
+  const reportWorkoutId = data?.workout?.id
+  const reportCompletedAt = data?.workout?.completedAt
+
+  useEffect(() => {
+    if (!reportWorkoutId || reportCompletedAt == null) {
+      setEnhancedReport(null)
+      setReportLoading(false)
+      setReportStatus(null)
+      return
+    }
+
+    let cancelled = false
+    setReportLoading(true)
+    setReportStatus(null)
+    Promise.resolve(buildEnhancedWorkoutReport(reportWorkoutId))
+      .then((report) => {
+        if (!cancelled) setEnhancedReport(report ?? null)
+      })
+      .catch((err) => {
+        if (cancelled) return
+        reportError(err, 'Could not build workout report')
+        setEnhancedReport(null)
+        setReportStatus('Report unavailable; the workout details are still available below.')
+      })
+      .finally(() => {
+        if (!cancelled) setReportLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [reportWorkoutId, reportCompletedAt])
+
   if (data === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
   if (data === null) return <div className="p-6 text-center text-sm text-muted-deep">Workout not found.</div>
 
@@ -44,19 +86,48 @@ export default function WorkoutDetail() {
       : undefined
   const calories = estimateCalories(allSets, settings.bodyweightKg, durationMin)
 
+  async function reportText(): Promise<string> {
+    const report = enhancedReport ?? (await buildEnhancedWorkoutReport(workout.id))
+    if (!report) throw new Error('Workout report is unavailable.')
+    return enhancedReportToText(report)
+  }
+
   async function copyReport() {
     if (!navigator.clipboard) {
       setCopyStatus('Clipboard unavailable')
       return
     }
     try {
-      const report = await buildEnhancedWorkoutReport(workout.id)
-      const textReport = enhancedReportToText(report)
-      await navigator.clipboard.writeText(textReport)
+      await navigator.clipboard.writeText(await reportText())
       setCopyStatus('Copied')
     } catch (err) {
       reportError(err, 'Could not generate enhanced report')
       setCopyStatus('Copy failed')
+    }
+  }
+
+  async function shareReport() {
+    try {
+      const textReport = await reportText()
+      const shareNavigator = navigator as Navigator & {
+        share?: (data: { title: string; text: string }) => Promise<void>
+      }
+      if (typeof shareNavigator.share === 'function') {
+        await shareNavigator.share({ title: `${workout.name} report`, text: textReport })
+        setShareStatus('Shared')
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(textReport)
+        setShareStatus('Copied')
+      } else {
+        setShareStatus('Share unavailable')
+      }
+    } catch (err) {
+      if (typeof err === 'object' && err !== null && 'name' in err && err.name === 'AbortError') {
+        setShareStatus('Share canceled')
+        return
+      }
+      reportError(err, 'Could not share workout report')
+      setShareStatus('Share failed')
     }
   }
 
@@ -97,6 +168,12 @@ export default function WorkoutDetail() {
             Copy Report
           </button>
           <button
+            onClick={shareReport}
+            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
+          >
+            Share Report
+          </button>
+          <button
             onClick={saveTemplate}
             disabled={savingTemplate || blocks.length === 0}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
@@ -104,9 +181,14 @@ export default function WorkoutDetail() {
             {savingTemplate ? 'Saving...' : 'Save as Template'}
           </button>
           {copyStatus && <span className="text-xs text-muted-deep">{copyStatus}</span>}
+          {shareStatus && <span className="text-xs text-muted-deep">{shareStatus}</span>}
           {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
         </div>
       </div>
+
+      {reportLoading && <p className="text-sm text-muted-deep">Building report...</p>}
+      {reportStatus && <p className="text-sm text-muted-deep">{reportStatus}</p>}
+      {enhancedReport && <WorkoutReportSections report={enhancedReport} />}
 
       <div className="flex flex-col gap-3">
         {blocks.map(({ we, exercise, sets }) => (
