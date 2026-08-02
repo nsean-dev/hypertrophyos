@@ -1,4 +1,5 @@
 export const RUNTIME_CACHE_NAME = 'hypertrophyos-runtime-v1'
+export const LIBRARY_OFFLINE_EXERCISE_LIMIT = 50
 
 export interface OfflineImageCacheResult {
   requested: number

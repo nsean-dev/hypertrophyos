@@ -1,7 +1,8 @@
 # Offline Content Specification
 
-**Status:** P4 implementation slice; selected-photo caching is implemented and
-full bundled exercise imagery remains future work.
+**Status:** P4 implementation slice; selected-photo caching and bounded
+Library preparation are implemented, while full bundled exercise imagery
+remains future work.
 
 ## Purpose
 
@@ -25,6 +26,19 @@ backup, or sync schema changes are required.
 - The cache is evictable browser state. It is not included in JSON/CSV backup,
   is not a progress or usage record, and is not treated as durable content
   storage.
+
+## Bounded Library-preparation contract
+
+- Library exposes `Save filtered photos offline` for the first 50 matching
+  normalized exercises in the current deterministic result order.
+- The batch includes only bundled exercises with normalized static image paths;
+  custom and text-only exercises are skipped. Resolved image URLs are
+  deduplicated before the existing runtime cache helper is called.
+- Preparation is explicitly user-triggered, idempotent, and reports complete,
+  partial, unavailable, or failed results using the same CacheStorage contract
+  as Exercise Detail. It does not prefetch on scroll or run in the background.
+- The 50-exercise cap is a storage/network boundary for a library visit, not a
+  claim that the complete exercise catalog is packaged for offline use.
 
 ## Service-worker behavior
 

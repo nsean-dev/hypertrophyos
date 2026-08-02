@@ -1,11 +1,13 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router'
-import { EXERCISES, EQUIPMENT } from '../../db/content'
+import { EXERCISES, EQUIPMENT, imageUrl } from '../../db/content'
 import { listCustomExercises } from '../../db/operations'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
+import { cacheImageUrls, LIBRARY_OFFLINE_EXERCISE_LIMIT } from '../../lib/offlineImages'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
+import { reportError } from '../../ui/errors'
 import type { Exercise, Region } from '../../types'
 import CustomExerciseForm from './CustomExerciseForm'
 
@@ -35,6 +37,9 @@ export default function Library({
   const [category, setCategory] = useState<string | null>(null)
   const [region, setRegion] = useState<Region | null>(null)
   const [creatingCustom, setCreatingCustom] = useState(false)
+  const [offlineImageStatus, setOfflineImageStatus] = useState<
+    'idle' | 'saving' | 'saved' | 'partial' | 'unsupported' | 'error'
+  >('idle')
   const customExercises = useLiveQuery(() => listCustomExercises(), [])
   const libraryExercises = useMemo(() => {
     // The live query is the reactive invalidation signal; content.ts keeps the same
@@ -71,10 +76,46 @@ export default function Library({
     return { results: matched.slice(0, CAP), matchCount: matched.length }
   }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, libraryExercises])
 
+  const offlineExercises = useMemo(
+    () => results
+      .slice(0, LIBRARY_OFFLINE_EXERCISE_LIMIT)
+      .filter((exercise) => !exercise.isCustom && exercise.images.length > 0),
+    [results],
+  )
+  const offlineImageUrls = useMemo(
+    () => [...new Set(offlineExercises.flatMap((exercise) => exercise.images.map(imageUrl)))],
+    [offlineExercises],
+  )
+
+  useEffect(() => {
+    setOfflineImageStatus('idle')
+  }, [results])
+
   function handleClick(e: Exercise) {
     if (onPick) onPick(e)
     else if (picking && pickWorkoutId) navigate(`/library/${e.id}?pick=${pickWorkoutId}`)
     else navigate(`/library/${e.id}`)
+  }
+
+  async function saveFilteredImagesOffline() {
+    if (offlineImageUrls.length === 0 || offlineImageStatus === 'saving') return
+
+    setOfflineImageStatus('saving')
+    try {
+      const result = await cacheImageUrls(offlineImageUrls)
+      if (result.unsupported) {
+        setOfflineImageStatus('unsupported')
+      } else if (result.requested > 0 && result.saved === result.requested) {
+        setOfflineImageStatus('saved')
+      } else if (result.saved > 0) {
+        setOfflineImageStatus('partial')
+      } else {
+        setOfflineImageStatus('error')
+      }
+    } catch (err) {
+      reportError(err, 'Could not save filtered exercise photos offline')
+      setOfflineImageStatus('error')
+    }
   }
 
   // Get unique categories, forces, mechanics, and levels from exercises
@@ -138,6 +179,39 @@ export default function Library({
           onSaved={(id) => navigate(`/library/${id}${pickWorkoutId ? `?pick=${pickWorkoutId}` : ''}`)}
           onCancel={() => setCreatingCustom(false)}
         />
+      )}
+
+      {!picking && offlineExercises.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border border-ink/10 bg-surface-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-ink">Offline photo preparation</p>
+            <p className="text-xs text-muted">
+              Prepare photos for the first {LIBRARY_OFFLINE_EXERCISE_LIMIT} matching exercises.{' '}
+              {offlineExercises.length} currently have photos ({offlineImageUrls.length} total).
+            </p>
+            {offlineImageStatus === 'partial' && (
+              <p className="mt-1 text-xs text-amber-500">Some filtered photos were saved; retry when online.</p>
+            )}
+            {offlineImageStatus === 'unsupported' && (
+              <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
+            )}
+            {offlineImageStatus === 'error' && (
+              <p className="mt-1 text-xs text-rose-400">Could not save the filtered photos. Check your connection and retry.</p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => void saveFilteredImagesOffline()}
+            disabled={offlineImageStatus === 'saving'}
+            className="rounded-md border border-ink/10 px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
+          >
+            {offlineImageStatus === 'saving'
+              ? 'Saving filtered photos...'
+              : offlineImageStatus === 'saved'
+                ? 'Saved filtered photos offline'
+                : 'Save filtered photos offline'}
+          </button>
+        </div>
       )}
 
       {/* Search Bar */}

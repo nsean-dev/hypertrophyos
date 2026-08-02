@@ -4,7 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Library from './Library'
 
 const testData = vi.hoisted(() => {
@@ -49,6 +49,10 @@ const testData = vi.hoisted(() => {
   }
 })
 
+const offlineImageMocks = vi.hoisted(() => ({
+  cacheImageUrls: vi.fn(),
+}))
+
 vi.mock('../../db/content', () => ({
   EQUIPMENT: testData.equipment,
   EXERCISES: testData.exercises,
@@ -59,6 +63,11 @@ vi.mock('../../db/operations', () => ({
   listCustomExercises: vi.fn().mockResolvedValue([]),
   createCustomExercise: vi.fn(),
   updateCustomExercise: vi.fn(),
+}))
+
+vi.mock('../../lib/offlineImages', () => ({
+  cacheImageUrls: (...args: unknown[]) => offlineImageMocks.cacheImageUrls(...args),
+  LIBRARY_OFFLINE_EXERCISE_LIMIT: 50,
 }))
 
 function renderLibrary() {
@@ -77,6 +86,15 @@ function getExerciseCard(name: string) {
 }
 
 describe('Library exercise entries', () => {
+  beforeEach(() => {
+    offlineImageMocks.cacheImageUrls.mockReset().mockResolvedValue({
+      requested: 1,
+      saved: 1,
+      failed: 0,
+      unsupported: false,
+    })
+  })
+
   it('shows an exercise equipment label and canonical muscle labels', () => {
     renderLibrary()
 
@@ -100,5 +118,33 @@ describe('Library exercise entries', () => {
     await user.click(getExerciseCard('Incline Dumbbell Press'))
 
     expect(screen.getByRole('heading', { name: 'Exercise detail' })).toBeVisible()
+  })
+
+  it('saves photos for the bounded first set of matching exercises', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    expect(screen.getByText(/first 50 matching exercises/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
+
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledWith([
+      '/test-images/incline-dumbbell-press/start.jpg',
+    ])
+    expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
+  })
+
+  it('reports a failed save for filtered photos', async () => {
+    offlineImageMocks.cacheImageUrls.mockResolvedValue({
+      requested: 1,
+      saved: 0,
+      failed: 1,
+      unsupported: false,
+    })
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
+
+    expect(screen.getByText('Could not save the filtered photos. Check your connection and retry.')).toBeVisible()
   })
 })

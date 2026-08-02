@@ -43,7 +43,7 @@ Build tasks before public PWA launch:
 - JSON backup/restore is implemented alongside CSV; keep hardening it with real-device testing because CSV is useful but lossy for full app state.
 - Add a small "data lives on this device" explanation until sync exists.
 - Test iOS Safari install, Android Chrome install, offline launch, workout logging, and reload persistence.
-- Exercise Detail now lets users explicitly save the selected exercise photos for offline use; full bundled imagery and real-device cache/eviction validation remain launch follow-up work.
+- Exercise Detail now lets users explicitly save selected exercise photos, and Library can prepare the first 50 filtered exercises' photos for offline use; full bundled imagery and real-device cache/eviction validation remain launch follow-up work.
 
 Exit criteria:
 
