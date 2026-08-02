@@ -184,6 +184,21 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const loadedTrunkRotationVariants = [
+      'Cable_Russian_Twists',
+      'Dumbbell_Side_Bend',
+      'One-Arm_High-Pulley_Cable_Side_Bends',
+      'Plate_Twist',
+      'Seated_Barbell_Twist',
+      'Weighted_Ball_Side_Bend',
+    ]
+    for (const id of loadedTrunkRotationVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 5,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
@@ -226,6 +241,7 @@ describe('content / exercise matching', () => {
     })
     expect(getExercise('Cable_Russian_Twists')?.muscles).toEqual([
       { muscleGroupId: 14, role: 'primary', weight: 1 },
+      { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
   })
 

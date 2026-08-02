@@ -79,6 +79,13 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'Lying_Close-Grip_Barbell_Triceps_Extension_Behind_The_Head': ['forearms'],
   'Lying_Close-Grip_Barbell_Triceps_Press_To_Chin': ['forearms'],
   Lying_Triceps_Press: ['forearms'],
+  // Loaded side bends and torso twists follow the source convention that the lower back assists trunk control.
+  Cable_Russian_Twists: ['lower back'],
+  Dumbbell_Side_Bend: ['lower back'],
+  'One-Arm_High-Pulley_Cable_Side_Bends': ['lower back'],
+  Plate_Twist: ['lower back'],
+  Seated_Barbell_Twist: ['lower back'],
+  Weighted_Ball_Side_Bend: ['lower back'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.
