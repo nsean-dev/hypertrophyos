@@ -3,6 +3,7 @@ import {
   generateWorkout,
   setBudget,
   pickDay,
+  allocateSets,
   scoreExerciseFeedback,
   GENERATOR_CONFIG,
   type GeneratorInput,
@@ -69,8 +70,22 @@ function primarySetTotal(gen: ReturnType<typeof generateWorkout>, muscleGroupId:
 }
 
 function strengthTargetSetTotal(gen: ReturnType<typeof generateWorkout>): number {
+  const strengthCategories = new Set(['strength', 'powerlifting', 'olympic weightlifting', 'strongman'])
   return gen.exercises.reduce((sum, item) => {
-    return sum + (getExercise(item.exerciseId)?.category === 'strength' ? item.targetSets : 0)
+    return sum + (strengthCategories.has(getExercise(item.exerciseId)?.category ?? '') ? item.targetSets : 0)
+  }, 0)
+}
+
+function compoundSecondarySetTotal(
+  gen: ReturnType<typeof generateWorkout>,
+  muscleGroupId: number,
+): number {
+  return gen.exercises.reduce((sum, item) => {
+    const exercise = getExercise(item.exerciseId)
+    const isCompoundSecondary = exercise?.mechanic === 'compound' && exercise.muscles.some(
+      (muscle) => muscle.muscleGroupId === muscleGroupId && muscle.role === 'secondary',
+    )
+    return sum + (isCompoundSecondary ? item.targetSets * 0.5 : 0)
   }, 0)
 }
 
@@ -94,6 +109,35 @@ describe('generator', () => {
     expect(getExercise(gen.exercises[0].exerciseId)?.mechanic).toBe('compound')
     expect(gen.generationReasons.some((reason) => /Built for Push Day/.test(reason))).toBe(true)
     expect(gen.exercises.every((exercise) => exercise.selectionReasons.length > 0)).toBe(true)
+  })
+
+  it('fills the actual push-day set budget and gives triceps direct work', () => {
+    const plan = {
+      ...PLAN,
+      equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+    }
+    const gen = generateWorkout(input({ day: 'push', plan }))
+    const actualStrengthSets = strengthTargetSetTotal(gen)
+    const budget = setBudget(plan, GENERATOR_CONFIG)
+
+    expect(actualStrengthSets).toBeGreaterThanOrEqual(12)
+    expect(actualStrengthSets).toBeLessThanOrEqual(budget)
+    expect(primarySetTotal(gen, 3)).toBeGreaterThan(0)
+  })
+
+  it('uses compound credit to reduce, but not eliminate, direct secondary work', () => {
+    const plan = {
+      ...PLAN,
+      equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+    }
+    const budget = setBudget(plan, GENERATOR_CONFIG)
+    const allocation = allocateSets([1, 2, 3], freshRecovery(), budget, GENERATOR_CONFIG)
+    const gen = generateWorkout(input({ day: 'push', plan }))
+    const directTricepsSets = primarySetTotal(gen, 3)
+
+    expect(compoundSecondarySetTotal(gen, 3)).toBeGreaterThan(0)
+    expect(directTricepsSets).toBeGreaterThan(0)
+    expect(directTricepsSets).toBeLessThan(allocation.sets.get(3)!)
   })
 
   it('builds a named custom session from the selected canonical muscles', () => {

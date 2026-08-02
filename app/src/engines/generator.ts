@@ -414,72 +414,166 @@ function selectionReasonsFor(
 }
 
 /** Stage 4 — pick exercises per muscle, crediting compound lifts to secondaries.
- *  Muscles are processed in `orderedMuscleIds` order (primary movers first) so the
- *  big compounds anchor the session before their accessory volume is credited away. */
+ *
+ * `stimulusNeed` is measured in credited muscle-sets, while `actualSets` is measured
+ * in working sets that consume the Stage 2 time budget. They must not share a
+ * counter: a compound can reduce a secondary muscle's need without making the
+ * corresponding time disappear. The first pass gives every scheduled muscle a
+ * direct anchor before secondary credit is allowed to affect later selection;
+ * residual stimulus is then filled, and any remaining time is backfilled one set
+ * at a time with secondary credit acting as a priority penalty.
+ */
 function selectExercises(
   sets: Map<number, number>,
   orderedMuscleIds: number[],
   input: GeneratorInput,
   cfg: GeneratorConfig,
+  actualSetBudget: number,
 ): { ex: Exercise; primaryMuscle: number; sets: number; selectionReasons: string[] }[] {
-  const need = new Map(sets)
+  const stimulusNeed = new Map(sets)
   const order = orderedMuscleIds.filter((id) => sets.has(id))
+  const workingSetBudget = Math.max(0, Math.floor(actualSetBudget))
   const used = new Set<string>()
   const focusOrder = input.plan.focusExercisesEnabled
     ? new Map((input.plan.focusExerciseIds ?? []).map((id, index) => [id, index]))
     : undefined
   const chosen: { ex: Exercise; primaryMuscle: number; sets: number; selectionReasons: string[] }[] = []
+  const primarySetsByMuscle = new Map<number, number>()
+  const secondaryCreditByMuscle = new Map<number, number>()
+  let actualSets = 0
 
-  for (const muscleId of order) {
-    let toFill = need.get(muscleId) ?? 0
-    while (toFill >= cfg.minSetsPerMuscle) {
-      const eligiblePool = EXERCISES.filter(
-        (e) => !used.has(e.id) && isPrimaryFor(e, muscleId) && isEligible(e, input.plan),
+  const rankedPoolFor = (muscleId: number): Exercise[] => {
+    const eligiblePool = EXERCISES.filter(
+      (e) => !used.has(e.id) && isPrimaryFor(e, muscleId) && isEligible(e, input.plan),
+    )
+    const preferredPool = eligiblePool.filter(
+      (e) => input.exerciseFeedbackById?.get(e.id)?.recommendation !== 'exclude',
+    )
+    const pool = preferredPool.length > 0 ? preferredPool : eligiblePool
+    pool.sort((a, b) => {
+      const d = rankExercise(
+        b,
+        input.recentExerciseIds,
+        input.plan.exerciseVariability,
+        input.exerciseFeedbackById,
+        cfg,
+        focusOrder,
+      ) - rankExercise(
+        a,
+        input.recentExerciseIds,
+        input.plan.exerciseVariability,
+        input.exerciseFeedbackById,
+        cfg,
+        focusOrder,
       )
-      const preferredPool = eligiblePool.filter(
-        (e) => input.exerciseFeedbackById?.get(e.id)?.recommendation !== 'exclude',
-      )
-      const pool = preferredPool.length > 0 ? preferredPool : eligiblePool
-      if (pool.length === 0) break
-      pool.sort((a, b) => {
-        const d = rankExercise(
-          b,
-          input.recentExerciseIds,
-          input.plan.exerciseVariability,
-          input.exerciseFeedbackById,
-          cfg,
-          focusOrder,
-        ) - rankExercise(
-          a,
-          input.recentExerciseIds,
-          input.plan.exerciseVariability,
-          input.exerciseFeedbackById,
-          cfg,
-          focusOrder,
+      return d !== 0 ? d : a.id.localeCompare(b.id)
+    })
+    return pool
+  }
+
+  const choose = (muscleId: number, requestedSets: number): boolean => {
+    if (actualSets >= workingSetBudget || requestedSets <= 0) return false
+    const pool = rankedPoolFor(muscleId)
+    if (pool.length === 0) return false
+
+    const primaryCapacity = cfg.maxSetsPerMuscle - (primarySetsByMuscle.get(muscleId) ?? 0)
+    const exSets = Math.min(
+      Math.max(1, Math.ceil(requestedSets)),
+      cfg.maxSetsPerExercise,
+      primaryCapacity,
+      workingSetBudget - actualSets,
+    )
+    if (exSets < 1) return false
+
+    const ex = pool[0]
+    used.add(ex.id)
+    chosen.push({
+      ex,
+      primaryMuscle: muscleId,
+      sets: exSets,
+      selectionReasons: selectionReasonsFor(ex, input, muscleId, focusOrder),
+    })
+    actualSets += exSets
+    primarySetsByMuscle.set(muscleId, (primarySetsByMuscle.get(muscleId) ?? 0) + exSets)
+    stimulusNeed.set(muscleId, Math.max(0, (stimulusNeed.get(muscleId) ?? 0) - exSets))
+
+    // Credit is stimulus accounting only. It changes later priority, not the
+    // number of actual working sets still available to fit the session.
+    if (ex.mechanic === 'compound') {
+      for (const m of ex.muscles) {
+        if (m.role !== 'secondary' || !stimulusNeed.has(m.muscleGroupId)) continue
+        const credit = exSets * 0.5
+        secondaryCreditByMuscle.set(
+          m.muscleGroupId,
+          (secondaryCreditByMuscle.get(m.muscleGroupId) ?? 0) + credit,
         )
-        return d !== 0 ? d : a.id.localeCompare(b.id)
-      })
-      const ex = pool[0]
-      used.add(ex.id)
-      const exSets = Math.min(toFill, cfg.maxSetsPerExercise)
-      chosen.push({
-        ex,
-        primaryMuscle: muscleId,
-        sets: exSets,
-        selectionReasons: selectionReasonsFor(ex, input, muscleId, focusOrder),
-      })
-      toFill -= exSets
-      need.set(muscleId, toFill)
-
-      // Compound credit: a compound also works its secondaries, so reduce their need.
-      if (ex.mechanic === 'compound') {
-        for (const m of ex.muscles) {
-          if (m.role === 'secondary' && need.has(m.muscleGroupId)) {
-            need.set(m.muscleGroupId, Math.max(0, (need.get(m.muscleGroupId) ?? 0) - exSets * 0.5))
-          }
-        }
+        stimulusNeed.set(
+          m.muscleGroupId,
+          Math.max(0, (stimulusNeed.get(m.muscleGroupId) ?? 0) - credit),
+        )
       }
     }
+    return true
+  }
+
+  // Direct coverage pass. Reserve one set for every later scheduled muscle so
+  // a large first compound cannot consume the entire actual-set budget.
+  for (let index = 0; index < order.length; index += 1) {
+    const muscleId = order[index]
+    const laterMuscles = order.length - index - 1
+    const capacityAfterReservation = workingSetBudget - actualSets - laterMuscles
+    if (capacityAfterReservation < 1) break
+    const requestedSets = Math.min(
+      Math.max(1, Math.ceil(stimulusNeed.get(muscleId) ?? 1)),
+      cfg.maxSetsPerExercise,
+      capacityAfterReservation,
+    )
+    choose(muscleId, requestedSets)
+  }
+
+  // Fill any remaining credited stimulus, including leftovers below the old
+  // minimum. A blocked muscle cannot make this loop spin forever when its pool
+  // is exhausted by deduplication or plan constraints.
+  const blockedStimulusMuscles = new Set<number>()
+  while (actualSets < workingSetBudget) {
+    const nextMuscle = order
+      .filter((id) =>
+        !blockedStimulusMuscles.has(id) &&
+        (stimulusNeed.get(id) ?? 0) > 0 &&
+        (primarySetsByMuscle.get(id) ?? 0) < cfg.maxSetsPerMuscle,
+      )
+      .sort((a, b) => {
+        const needDifference = (stimulusNeed.get(b) ?? 0) - (stimulusNeed.get(a) ?? 0)
+        return needDifference !== 0 ? needDifference : order.indexOf(a) - order.indexOf(b)
+      })[0]
+    if (nextMuscle == null) break
+    const selected = choose(nextMuscle, stimulusNeed.get(nextMuscle) ?? 1)
+    if (!selected) blockedStimulusMuscles.add(nextMuscle)
+  }
+
+  // Stimulus may be fully covered before the time budget is. Use the remaining
+  // working-set units rather than returning a half-length session. Backfill is
+  // deliberately one set per new exercise, in credit-prioritized rounds, so a
+  // compound lowers secondary priority without eliminating direct coverage.
+  while (actualSets < workingSetBudget) {
+    const backfillOrder = order
+      .map((id, index) => ({ id, index }))
+      .filter(({ id }) => (primarySetsByMuscle.get(id) ?? 0) < cfg.maxSetsPerMuscle)
+      .sort((a, b) => {
+        const creditDifference =
+          (secondaryCreditByMuscle.get(a.id) ?? 0) - (secondaryCreditByMuscle.get(b.id) ?? 0)
+        if (creditDifference !== 0) return creditDifference
+        const setDifference =
+          (primarySetsByMuscle.get(a.id) ?? 0) - (primarySetsByMuscle.get(b.id) ?? 0)
+        return setDifference !== 0 ? setDifference : a.index - b.index
+      })
+
+    let madeProgress = false
+    for (const { id } of backfillOrder) {
+      if (actualSets >= workingSetBudget) break
+      if (choose(id, 1)) madeProgress = true
+    }
+    if (!madeProgress) break
   }
   return chosen
 }
@@ -670,7 +764,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   const emphasisMultipliers = planTargetMultipliers(input.plan, cfg, input.targetDeficit)
   const { sets, notes } = allocateSets(candidates, input.recovery, budget, cfg, emphasisMultipliers)
   notes.unshift(...activitySelection.notes)
-  const chosen = selectExercises(sets, candidates, input, cfg)
+  const chosen = selectExercises(sets, candidates, input, cfg, budget)
 
   const rest = cfg.restSecondsByExperience[input.plan.experience]
   // The day's primary muscle = the first candidate that survived the recovery guard.
