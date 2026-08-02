@@ -151,6 +151,7 @@ export default function ExerciseHistory() {
                       {x.distanceM != null ? ` · ${x.distanceM} m` : ''}
                       {x.incline != null ? ` · ${x.incline}%` : ''}
                       {x.resistance != null ? ` · resistance ${x.resistance}` : ''}
+                      {x.note ? ` · ${x.note}` : ''}
                     </span>
                   ))}
                 </div>

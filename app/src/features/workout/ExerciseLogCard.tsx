@@ -45,6 +45,7 @@ export default function ExerciseLogCard({
   const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
   const [reps, setReps] = useState('')
   const [weight, setWeight] = useState('')
+  const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
   const [rir, setRir] = useState('')
   const [hitFailure, setHitFailure] = useState(false)
@@ -89,6 +90,7 @@ export default function ExerciseLogCard({
     const m = parseNonNegative(multiplier)
     const rpeReserve = parseNonNegative(rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
+    const cleanNote = note.trim()
     try {
       await logSet(we.id, {
         reps: r,
@@ -97,6 +99,7 @@ export default function ExerciseLogCard({
         multiplier: m ?? 1,
         rir: rpeReserve,
         hitFailure,
+        note: cleanNote || null,
       })
     } catch (err) {
       reportError(err, 'Could not log set')
@@ -104,6 +107,7 @@ export default function ExerciseLogCard({
     }
     setReps('')
     setWeight('')
+    setNote('')
     setMultiplier('')
     setRir('')
     setHitFailure(false)
@@ -144,6 +148,7 @@ export default function ExerciseLogCard({
     setWeight(
       lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
     )
+    setNote(lastWorking.note ?? '')
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
@@ -290,6 +295,7 @@ export default function ExerciseLogCard({
             <span title="failure">F</span>
             <span title="warm-up">W</span>
             <span></span>
+            <span className="col-span-full">Note</span>
           </div>
           {rows.map((s, i) => (
             <SetRow key={s.id} index={i} set={s} units={units} />
@@ -356,6 +362,16 @@ export default function ExerciseLogCard({
         >
           +
         </button>
+        <label className="col-span-full text-xs text-muted-deep">
+          Note (optional)
+          <input
+            aria-label="Set note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Technique cue or set context"
+            className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+          />
+        </label>
       </div>
     </div>
   )
@@ -420,6 +436,13 @@ function SetRow({
       <button onClick={() => surface(deleteSet(set.id), 'Could not delete set')} className="text-xs text-muted-deep hover:text-rose-400">
         x
       </button>
+      <input
+        defaultValue={set.note ?? ''}
+        onBlur={(e) => surface(updateSet(set.id, { note: e.target.value.trim() || null }), 'Could not save set')}
+        aria-label={`Note for set ${index + 1}`}
+        placeholder="optional note"
+        className="col-span-full w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
+      />
     </div>
   )
 }

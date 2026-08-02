@@ -220,6 +220,7 @@ export default function WorkoutDetail() {
                     {s.resistance != null ? ` · resistance ${s.resistance}` : ''}
                     {s.multiplier !== 1 ? ` (x${s.multiplier})` : ''}
                   </span>
+                  {s.note && <span className="min-w-0 break-words text-xs italic text-muted-deep">Note: {s.note}</span>}
                   {!s.isWarmup && effectiveLoad(s) > 0 && (
                     <span className="ml-auto text-xs text-muted-deep">
                       {formatWeight(effectiveLoad(s), settings.units, 0)}

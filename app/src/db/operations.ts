@@ -156,6 +156,7 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   if ('multiplier' in out) out.multiplier = sanitizeMultiplier(out.multiplier)
   if ('rir' in out) out.rir = sanitizeRange(out.rir, 10)
   if ('hitFailure' in out) out.hitFailure = out.hitFailure === true
+  if ('note' in out) out.note = sanitizeNote(out.note)
   return out
 }
 
@@ -2638,7 +2639,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     incline: clean.incline ?? null,
     resistance: clean.resistance ?? null,
     isWarmup: boolField(obj, 'isWarmup', label),
-    note: nullableStringField(obj, 'note', label),
+    note: sanitizeNote(nullableStringField(obj, 'note', label)),
     multiplier: clean.multiplier ?? 1,
     rir: clean.rir ?? null,
     hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
@@ -3300,7 +3301,7 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
     incline: sanitizeFinite(r.incline),
     resistance: sanitizeNonNegative(r.resistance),
     isWarmup: r.isWarmup,
-    note: r.note,
+    note: sanitizeNote(r.note),
     multiplier: sanitizeMultiplier(r.multiplier),
     rir: null,
     hitFailure: false,

@@ -261,6 +261,15 @@ describe('ExerciseHistory', () => {
     expect(screen.getByText('1:30 timed · 800 m · 1.5% · resistance 4')).toBeVisible()
   })
 
+  it('renders a non-empty set note inside its history chip', () => {
+    const notedSet = exerciseSet('set-noted', 0, { note: 'paused at the top' })
+    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets: [notedSet] })])
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('8 x 100 · paused at the top')).toBeVisible()
+  })
+
   it('labels a session PR when findPRSetIds identifies one of its sets', () => {
     const topSet = exerciseSet('set-pr', 0, { reps: 8, weightKg: 100 })
     const sets = [topSet]

@@ -41,6 +41,7 @@ export default function ActivityLogCard({
   const [distance, setDistance] = useState('')
   const [incline, setIncline] = useState('')
   const [resistance, setResistance] = useState('')
+  const [note, setNote] = useState('')
   const [warmup, setWarmup] = useState(false)
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerRemaining, setTimerRemaining] = useState(0)
@@ -95,6 +96,7 @@ export default function ActivityLogCard({
       return
     }
     setError(null)
+    const cleanNote = note.trim()
     try {
       await logSet(we.id, {
         reps: null,
@@ -107,6 +109,7 @@ export default function ActivityLogCard({
         multiplier: 1,
         rir: null,
         hitFailure: false,
+        note: cleanNote || null,
       })
     } catch (err) {
       reportError(err, 'Could not log activity')
@@ -116,6 +119,7 @@ export default function ActivityLogCard({
     setDistance('')
     setIncline('')
     setResistance('')
+    setNote('')
     setWarmup(false)
     resetTimer()
     if (!warmup) onSetLogged(we.restSeconds)
@@ -127,6 +131,7 @@ export default function ActivityLogCard({
     setDistance(lastWorking.distanceM != null ? String(lastWorking.distanceM) : '')
     setIncline(lastWorking.incline != null ? String(lastWorking.incline) : '')
     setResistance(lastWorking.resistance != null ? String(lastWorking.resistance) : '')
+    setNote(lastWorking.note ?? '')
     resetTimer()
     clearError()
   }
@@ -184,6 +189,7 @@ export default function ActivityLogCard({
             <span>Duration (s)</span>
             {isCardio && <><span>Distance (m)</span><span>Incline</span><span>Resistance</span></>}
             <span></span>
+            <span className="col-span-full">Note</span>
           </div>
           {rows.map((set, index) => (
             <ActivitySetRow key={set.id} mode={mode} index={index} set={set} />
@@ -204,9 +210,9 @@ export default function ActivityLogCard({
               }}
               inputMode="numeric"
               placeholder="e.g. 60"
-              className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-            />
-          </label>
+                className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+              />
+            </label>
           {isCardio && (
             <label className="text-xs text-muted-deep">
               Distance (meters)
@@ -246,6 +252,16 @@ export default function ActivityLogCard({
               />
             </label>
           )}
+          <label className="text-xs text-muted-deep sm:col-span-2">
+            Note (optional)
+            <input
+              aria-label="Set note"
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="Technique cue or activity context"
+              className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -385,6 +401,13 @@ function ActivitySetRow({
       >
         x
       </button>
+      <input
+        defaultValue={set.note ?? ''}
+        onBlur={(event) => surface(updateSet(set.id, { note: event.target.value.trim() || null }), 'Could not save activity')}
+        aria-label={`Note for set ${index + 1}`}
+        placeholder="optional note"
+        className="col-span-full w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
+      />
     </div>
   )
 }

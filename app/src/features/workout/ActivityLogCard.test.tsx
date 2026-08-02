@@ -134,6 +134,7 @@ describe('ActivityLogCard', () => {
     await user.type(screen.getByLabelText('Distance (meters)'), '5000')
     await user.type(screen.getByLabelText('Incline (%)'), '3')
     await user.type(screen.getByLabelText('Resistance'), '6')
+    await user.type(screen.getByLabelText('Set note'), '  easy pace  ')
     await user.click(screen.getByRole('button', { name: 'Log Cardio' }))
 
     await waitFor(() => {
@@ -148,6 +149,7 @@ describe('ActivityLogCard', () => {
         multiplier: 1,
         rir: null,
         hitFailure: false,
+        note: 'easy pace',
       })
       expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
     })
@@ -177,6 +179,7 @@ describe('ActivityLogCard', () => {
         multiplier: 1,
         rir: null,
         hitFailure: false,
+        note: null,
       })
     })
   })
@@ -197,16 +200,23 @@ describe('ActivityLogCard', () => {
   })
 
   it('copies and edits the last activity row', async () => {
-    setRows = [makeSet()]
+    setRows = [makeSet({ note: 'same pace' })]
     renderCard()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Copy Last' }))
     expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('120')
     expect(screen.getByLabelText('Distance (meters)')).toHaveValue('1000')
+    expect(screen.getByLabelText('Set note')).toHaveValue('same pace')
 
     fireEvent.blur(screen.getByLabelText('Duration for set 1'), { target: { value: '180' } })
     await waitFor(() => {
       expect(mocks.updateSet).toHaveBeenCalledWith('set-1', { durationS: 180 })
+    })
+
+    fireEvent.change(screen.getByLabelText('Note for set 1'), { target: { value: '  kept cadence  ' } })
+    fireEvent.blur(screen.getByLabelText('Note for set 1'))
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('set-1', { note: 'kept cadence' })
     })
   })
 

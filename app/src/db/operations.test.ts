@@ -153,7 +153,7 @@ describe('buildImportRecords', () => {
       session([
         {
           name: KNOWN,
-          rows: [row({ reps: -5, weightKg: NaN as unknown as number, multiplier: 0 })],
+          rows: [row({ reps: -5, weightKg: NaN as unknown as number, multiplier: 0, note: '  set cue  ' })],
         },
       ]),
     ])
@@ -161,6 +161,7 @@ describe('buildImportRecords', () => {
     expect(s.reps).toBeNull() // negative -> null
     expect(s.weightKg).toBeNull() // NaN -> null
     expect(s.multiplier).toBe(1) // 0 -> 1
+    expect(s.note).toBe('set cue') // whitespace-only edges are removed at import
     expect(s.rir).toBeNull()
     expect(s.hitFailure).toBe(false)
   })

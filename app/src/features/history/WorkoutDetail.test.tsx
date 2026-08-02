@@ -186,6 +186,7 @@ const COMPLETED_DATA = {
         exerciseSet('set-bench-working', BENCH_WE.id, 1, {
           reps: 8,
           weightKg: 60,
+          note: 'kept the bar path steady',
         }),
       ],
     },
@@ -320,6 +321,7 @@ describe('WorkoutDetail', () => {
     expect(rowCard).not.toBeNull()
     expect(within(benchCard!).getByText('5 reps x 40 kg')).toBeVisible()
     expect(within(benchCard!).getByText('8 reps x 60 kg')).toBeVisible()
+    expect(within(benchCard!).getByText('Note: kept the bar path steady')).toBeVisible()
     expect(within(benchCard!).getByText('480 kg')).toBeVisible()
     expect(within(rowCard!).getByText('10 reps x 50 kg')).toBeVisible()
     expect(within(rowCard!).getByText('500 kg')).toBeVisible()

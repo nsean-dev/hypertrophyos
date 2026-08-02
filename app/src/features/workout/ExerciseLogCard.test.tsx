@@ -291,6 +291,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.type(weightInput, '85')
     await user.type(multiplierInput, '2')
     await user.type(rirInput, '1')
+    await user.type(screen.getByLabelText('Set note'), '  brace  ')
     await user.click(failureInput)
     await user.click(screen.getByRole('button', { name: '+' }))
 
@@ -302,6 +303,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
         multiplier: 2,
         rir: 1,
         hitFailure: true,
+        note: 'brace',
       })
       expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
     })
@@ -327,6 +329,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
         multiplier: 1,
         rir: null,
         hitFailure: false,
+        note: null,
       })
       expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
     })
@@ -334,7 +337,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
   it('copies the last working set feedback into the next entry controls', async () => {
     vi.mocked(useLiveQuery).mockReturnValue([
-      makeSet({ id: 'last-working', multiplier: 2, rir: 3, hitFailure: true }),
+      makeSet({ id: 'last-working', multiplier: 2, rir: 3, hitFailure: true, note: 'steady bar path' }),
     ])
     const user = userEvent.setup()
 
@@ -349,6 +352,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(within(entryControls).getByTitle('multiplier')).toHaveValue('2')
     expect(within(entryControls).getByTitle('reps in reserve')).toHaveValue('3')
     expect(within(entryControls).getByTitle('failure / no more reps')).toBeChecked()
+    expect(within(entryControls).getByLabelText('Set note')).toHaveValue('steady bar path')
 
     await user.click(within(entryControls).getByRole('button', { name: '+' }))
 
@@ -360,6 +364,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
         multiplier: 2,
         rir: 3,
         hitFailure: true,
+        note: 'steady bar path',
       })
     })
   })
@@ -392,6 +397,15 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await waitFor(() => {
       expect(savedFailureInput).toBeChecked()
       expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { hitFailure: true })
+    })
+
+    const savedNoteInput = screen.getByLabelText('Note for set 1')
+    await user.clear(savedNoteInput)
+    await user.type(savedNoteInput, '  shoulder felt stable  ')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { note: 'shoulder felt stable' })
     })
   })
 })
