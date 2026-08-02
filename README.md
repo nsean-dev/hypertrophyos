@@ -49,5 +49,5 @@ for the current data-handling disclosure.
 
 The bundled exercise library is based on free-exercise-db data, attributed in
 [`Exercise-Dataset-Assessment.md`](Exercise-Dataset-Assessment.md) and the app
-README. Review the repository's dataset and third-party notices before
-redistributing a deployment.
+README. Review [`LICENSE`](LICENSE), [`LICENSES.md`](LICENSES.md), and
+[`ATTRIBUTION.md`](ATTRIBUTION.md) before redistributing a deployment.

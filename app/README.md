@@ -77,3 +77,7 @@ and achievements are derived and rebuildable.
   tracking for the CC-BY-SA 4.0 data.
 
 Not legal advice - review licensing before publishing.
+
+The application source code is MIT-licensed; see [`../LICENSE`](../LICENSE),
+[`../LICENSES.md`](../LICENSES.md), and [`../ATTRIBUTION.md`](../ATTRIBUTION.md)
+for third-party data and font notices.

@@ -75,6 +75,23 @@ Copy the contents of `app/dist/` to `/srv/hypertrophyos`.
 The app shell and same-origin assets are cached for offline use. User workouts,
 settings, plan configuration, and imported history are stored locally in IndexedDB.
 
+## Real-device launch QA
+
+Before calling a deployment public-ready, test the hosted HTTPS URL on at least
+one iOS Safari device and one Android Chrome device when available:
+
+1. Install the site to the Home Screen and launch it in standalone mode.
+2. Complete onboarding, start a generated or manual workout, log a set, finish
+   it, close the app, and reopen it.
+3. Turn on airplane mode, reload, open the saved workout/history, and confirm
+   that logging still works.
+4. Export a full JSON backup, clear a test profile, and restore the backup.
+5. Deploy a later build and confirm the service worker serves the new app without
+   losing local data.
+
+Record device/browser versions and any host-specific behavior alongside the
+release. The automated build check cannot replace this device-level validation.
+
 ## Current Offline Limitations
 
 - Exercise photos still load from the free-exercise-db CDN and are cached after
