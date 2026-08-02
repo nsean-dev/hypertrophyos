@@ -47,6 +47,8 @@ export interface Workout {
   programId: string | null
   programTemplateId: string | null
   programCycleIndex: number | null
+  /** Deterministic context captured by the live generator; legacy rows may omit it. */
+  generationReasons?: string[]
 }
 
 export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
@@ -65,6 +67,8 @@ export interface WorkoutExercise {
   restSeconds: number | null
   progressionAction: ProgressionAction | null
   progressionReasons: string[]
+  /** Deterministic exercise-selection context; legacy rows may omit it. */
+  selectionReasons?: string[]
 }
 
 /** The atomic logged record mirrored by the portable workout CSV. */

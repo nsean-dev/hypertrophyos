@@ -65,6 +65,7 @@ export default function ActivityLogCard({
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
   const isCardio = mode === 'cardio'
   const activityLabel = isCardio ? 'Cardio' : 'Timed'
+  const selectionReasons = we.selectionReasons ?? []
 
   function clearError() {
     if (error) setError(null)
@@ -168,6 +169,16 @@ export default function ActivityLogCard({
               </span>
             )}
           </p>
+          {selectionReasons.length > 0 && (
+            <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
+              <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
+                Why this exercise?
+              </summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-muted-deep">
+                {selectionReasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </details>
+          )}
         </div>
         <button
           onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}

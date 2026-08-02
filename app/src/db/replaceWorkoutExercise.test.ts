@@ -64,6 +64,7 @@ const slot: WorkoutExercise = {
   restSeconds: 120,
   progressionAction: 'increase_weight',
   progressionReasons: ['Add load next time.'],
+  selectionReasons: ['Primary mover for Chest.'],
 }
 
 describe('replaceWorkoutExercise', () => {
@@ -90,6 +91,7 @@ describe('replaceWorkoutExercise', () => {
       targetWeightKg: null,
       progressionAction: null,
       progressionReasons: [],
+      selectionReasons: [],
     })
   })
 
@@ -125,6 +127,7 @@ describe('replaceWorkoutExercise', () => {
       targetWeightKg: null,
       progressionAction: null,
       progressionReasons: [],
+      selectionReasons: [],
     })
     expect(slot.exerciseId).toBe(currentExercise.id)
   })

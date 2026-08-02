@@ -140,6 +140,7 @@ export interface GeneratedExercise {
   targetWeightKg: number | null
   restSeconds: number
   supersetGroup: number | null
+  selectionReasons: string[]
   progressionAction?: ProgressionAction
   progressionReasons?: string[]
 }
@@ -150,6 +151,8 @@ export interface GeneratedWorkout {
   exercises: GeneratedExercise[]
   /** Human-readable notes about guards that fired (e.g. a fatigued muscle dropped). */
   notes: string[]
+  /** Deterministic user-facing context captured for the generated session. */
+  generationReasons: string[]
 }
 
 export interface GeneratorProgressionHistory {
@@ -360,6 +363,56 @@ function rankExercise(
   return score
 }
 
+function selectionReasonsFor(
+  ex: Exercise,
+  input: GeneratorInput,
+  primaryMuscleId?: number,
+  focusOrder?: ReadonlyMap<string, number>,
+  activityLabel?: string,
+): string[] {
+  const reasons: string[] = []
+  if (activityLabel) {
+    reasons.push(`Added because ${activityLabel} is enabled in your plan.`)
+  } else if (primaryMuscleId != null) {
+    reasons.push(`Primary mover for ${muscleName(primaryMuscleId)}.`)
+  } else {
+    const primaryNames = ex.muscles
+      .filter((muscle) => muscle.role === 'primary')
+      .map((muscle) => muscleName(muscle.muscleGroupId))
+    if (primaryNames.length > 0) reasons.push(`Primary movement for ${primaryNames.join(' and ')}.`)
+  }
+
+  if (ex.mechanic === 'compound') {
+    reasons.push('Compound movement supports time-efficient coverage.')
+  } else if (ex.mechanic === 'isolation') {
+    reasons.push('Isolation movement fills targeted muscle volume.')
+  }
+
+  const secondaryNames = ex.muscles
+    .filter((muscle) => muscle.role === 'secondary')
+    .map((muscle) => muscleName(muscle.muscleGroupId))
+  if (secondaryNames.length > 0 && !activityLabel) {
+    reasons.push(`Also credits ${secondaryNames.slice(0, 3).join(', ')} as secondary work.`)
+  }
+
+  if (focusOrder?.has(ex.id)) reasons.push('Selected as a focus lift in your plan.')
+
+  const usedRecently = input.recentExerciseIds.has(ex.id)
+  if (input.plan.exerciseVariability === 'consistent' && usedRecently) {
+    reasons.push('Kept a recently used lift for continuity.')
+  } else if (input.plan.exerciseVariability === 'varied' && !usedRecently) {
+    reasons.push('Chosen for variety because it was not used recently.')
+  }
+
+  const feedback = input.exerciseFeedbackById?.get(ex.id)
+  if (feedback?.recommendation === 'more') reasons.push('Your recommend-more preference supported this choice.')
+  if (feedback?.rating != null && feedback.rating > 3) {
+    reasons.push(`Your ${feedback.rating}/5 exercise rating supported this choice.`)
+  }
+
+  return reasons.slice(0, 4)
+}
+
 /** Stage 4 — pick exercises per muscle, crediting compound lifts to secondaries.
  *  Muscles are processed in `orderedMuscleIds` order (primary movers first) so the
  *  big compounds anchor the session before their accessory volume is credited away. */
@@ -368,14 +421,14 @@ function selectExercises(
   orderedMuscleIds: number[],
   input: GeneratorInput,
   cfg: GeneratorConfig,
-): { ex: Exercise; primaryMuscle: number; sets: number }[] {
+): { ex: Exercise; primaryMuscle: number; sets: number; selectionReasons: string[] }[] {
   const need = new Map(sets)
   const order = orderedMuscleIds.filter((id) => sets.has(id))
   const used = new Set<string>()
   const focusOrder = input.plan.focusExercisesEnabled
     ? new Map((input.plan.focusExerciseIds ?? []).map((id, index) => [id, index]))
     : undefined
-  const chosen: { ex: Exercise; primaryMuscle: number; sets: number }[] = []
+  const chosen: { ex: Exercise; primaryMuscle: number; sets: number; selectionReasons: string[] }[] = []
 
   for (const muscleId of order) {
     let toFill = need.get(muscleId) ?? 0
@@ -409,7 +462,12 @@ function selectExercises(
       const ex = pool[0]
       used.add(ex.id)
       const exSets = Math.min(toFill, cfg.maxSetsPerExercise)
-      chosen.push({ ex, primaryMuscle: muscleId, sets: exSets })
+      chosen.push({
+        ex,
+        primaryMuscle: muscleId,
+        sets: exSets,
+        selectionReasons: selectionReasonsFor(ex, input, muscleId, focusOrder),
+      })
       toFill -= exSets
       need.set(muscleId, toFill)
 
@@ -427,8 +485,9 @@ function selectExercises(
 }
 
 interface ActivitySelection {
-  exercises: Exercise[]
+  exercises: { exercise: Exercise; selectionReasons: string[] }[]
   notes: string[]
+  reasons: string[]
 }
 
 /** Select at most one deterministic activity slot for each enabled plan toggle. */
@@ -438,8 +497,9 @@ function selectActivityExercises(input: GeneratorInput, cfg: GeneratorConfig): A
     { category: 'stretching', label: 'Stretching', enabled: input.plan.stretchingEnabled },
   ]
   const used = new Set<string>()
-  const exercises: Exercise[] = []
+  const exercises: ActivitySelection['exercises'] = []
   const notes: string[] = []
+  const reasons: string[] = []
 
   for (const request of requested) {
     if (!request.enabled) continue
@@ -473,11 +533,15 @@ function selectActivityExercises(input: GeneratorInput, cfg: GeneratorConfig): A
       return d !== 0 ? d : a.id.localeCompare(b.id)
     })
     const selected = pool[0]
-    exercises.push(selected)
+    exercises.push({
+      exercise: selected,
+      selectionReasons: selectionReasonsFor(selected, input, undefined, undefined, request.label),
+    })
+    reasons.push(`${request.label} was added because it is enabled in your plan.`)
     used.add(selected.id)
   }
 
-  return { exercises, notes }
+  return { exercises, notes, reasons }
 }
 
 function round(weight: number, increment: number): number {
@@ -622,6 +686,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetWeightKg: weightKg,
       restSeconds: rest,
       supersetGroup: null,
+      selectionReasons: c.selectionReasons,
       ...(progressionAction ? { progressionAction, progressionReasons } : {}),
     }
   })
@@ -639,6 +704,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   })
 
   // Focus exercise: the top compound for the day's primary muscle.
+  let focusReason: string | null = null
   if (input.plan.focusExercisesEnabled && primaryMuscle != null) {
     const selectedFocusIds = new Set(input.plan.focusExerciseIds ?? [])
     const focus =
@@ -648,6 +714,10 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       )
     if (focus) {
       focus.isFocus = true
+      focusReason = selectedFocusIds.has(focus.exerciseId)
+        ? `Focus lift ${getExercise(focus.exerciseId)?.name ?? focus.exerciseId} was prioritized from your plan.`
+        : `Focus lift ${getExercise(focus.exerciseId)?.name ?? focus.exerciseId} was chosen as the top eligible compound for ${muscleName(primaryMuscle)}.`
+      focus.selectionReasons = [...focus.selectionReasons, focusReason]
       built = [focus, ...built.filter((e) => e !== focus)]
     }
   }
@@ -656,13 +726,14 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   // enters actual duration/metrics through ActivityLogCard at session time.
   built.push(
     ...activitySelection.exercises.map((exercise) => ({
-      exerciseId: exercise.id,
+      exerciseId: exercise.exercise.id,
       isFocus: false,
       targetSets: 1,
       targetReps: null,
       targetWeightKg: null,
       restSeconds: rest,
       supersetGroup: null,
+      selectionReasons: exercise.selectionReasons,
     })),
   )
 
@@ -670,10 +741,36 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     built = applySupersets(built, rest, cfg)
   }
 
+  const generationReasons: string[] = []
+  if (selectedMuscleGroupIds.length > 0) {
+    generationReasons.push(`Targets your selected muscles: ${customWorkoutName(selectedMuscleGroupIds).replace(/ Workout$/, '')}.`)
+  } else {
+    generationReasons.push(`Built for ${DAY_NAME[day]} using the split and current recovery.`)
+  }
+  const allocatedMuscles = candidates.filter((id) => sets.has(id))
+  if (allocatedMuscles.length > 0) {
+    const recoverySummary = allocatedMuscles
+      .map((id) => `${muscleName(id)} ${Math.round(recoveredPctOf(input.recovery, id))}% recovered`)
+      .join(', ')
+    generationReasons.push(`Recovery kept these muscles eligible: ${recoverySummary}.`)
+  } else {
+    generationReasons.push('No strength muscle met the current recovery and session-budget guards.')
+  }
+  const targetBoosted = allocatedMuscles.filter((id) =>
+    (input.targetDeficit?.get(id) ?? 1) > 1.01 || input.plan.focusMuscleTargets.some((target) => target.muscleGroupId === id),
+  )
+  if (targetBoosted.length > 0) {
+    generationReasons.push(`Extra emphasis was given to ${targetBoosted.map((id) => muscleName(id)).join(', ')} from your weekly targets.`)
+  }
+  if (focusReason) generationReasons.push(focusReason)
+  generationReasons.push(...activitySelection.reasons)
+  generationReasons.push(...notes)
+
   return {
     name: selectedMuscleGroupIds.length > 0 ? customWorkoutName(selectedMuscleGroupIds) : DAY_NAME[day],
     day,
     exercises: built,
-    notes,
+    notes: [...new Set(notes)],
+    generationReasons: [...new Set(generationReasons)],
   }
 }

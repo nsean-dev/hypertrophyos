@@ -84,12 +84,12 @@ import type {
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 6
+const BACKUP_VERSION = 7
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
-// photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises. Missing
-// arrays normalize to [].
-const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6] as const
+// photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises; v1-v6
+// files predate generator explanations. Missing arrays normalize to [].
+const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'
@@ -210,6 +210,7 @@ export async function createWorkout(name: string): Promise<string> {
     programId: null,
     programTemplateId: null,
     programCycleIndex: null,
+    generationReasons: [],
   }
   await db.workouts.put(workout)
   return id
@@ -305,6 +306,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     programId: null,
     programTemplateId: null,
     programCycleIndex: null,
+    generationReasons: gen.generationReasons,
   }
   const wes: WorkoutExercise[] = gen.exercises.map((e, i) => ({
     id: newId('we'),
@@ -319,6 +321,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     restSeconds: e.restSeconds,
     progressionAction: e.progressionAction ?? null,
     progressionReasons: e.progressionReasons ?? [],
+    selectionReasons: e.selectionReasons ?? [],
   }))
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
     await db.workouts.put(workout)
@@ -630,6 +633,7 @@ export function buildWorkoutRecordsFromTemplate(
     programId,
     programTemplateId,
     programCycleIndex,
+    generationReasons: [],
   }
   const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
   const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => ({
@@ -645,6 +649,7 @@ export function buildWorkoutRecordsFromTemplate(
     restSeconds: te.restSeconds,
     progressionAction: null,
     progressionReasons: [],
+    selectionReasons: [],
   }))
   return { workout, workoutExercises }
 }
@@ -1887,6 +1892,7 @@ export async function addExerciseToWorkout(
     restSeconds: settings.defaultRestSeconds,
     progressionAction: null,
     progressionReasons: [],
+    selectionReasons: [],
   }
   await db.workoutExercises.put(we)
   return id
@@ -1908,6 +1914,7 @@ export function buildReplacedWorkoutExercise(
     targetWeightKg: null,
     progressionAction: null,
     progressionReasons: [],
+    selectionReasons: [],
   }
 }
 
@@ -2715,6 +2722,7 @@ function normalizeBackupWorkout(value: unknown, label: string): Workout {
     programId: nullableStringField(obj, 'programId', label),
     programTemplateId: nullableStringField(obj, 'programTemplateId', label),
     programCycleIndex: nullableWholeNumber(obj, 'programCycleIndex', label),
+    generationReasons: optionalStringArrayField(obj, 'generationReasons', label),
   }
 }
 
@@ -2745,6 +2753,7 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
         ? null
         : oneOf(obj.progressionAction, PROGRESSION_ACTION_VALUES, `${label}.progressionAction`),
     progressionReasons: optionalStringArrayField(obj, 'progressionReasons', label),
+    selectionReasons: optionalStringArrayField(obj, 'selectionReasons', label),
   }
 }
 
@@ -3285,12 +3294,18 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     data: {
       settings,
       planConfig,
-      workouts: workouts.sort(
+      workouts: workouts.map((workout) => ({
+        ...workout,
+        generationReasons: workout.generationReasons ?? [],
+      })).sort(
         (a, b) =>
           (a.startedAt ?? a.completedAt ?? 0) - (b.startedAt ?? b.completedAt ?? 0) ||
           a.id.localeCompare(b.id),
       ),
-      workoutExercises: workoutExercises.sort(
+      workoutExercises: workoutExercises.map((workoutExercise) => ({
+        ...workoutExercise,
+        selectionReasons: workoutExercise.selectionReasons ?? [],
+      })).sort(
         (a, b) =>
           a.workoutId.localeCompare(b.workoutId) ||
           a.orderIndex - b.orderIndex ||
@@ -3468,6 +3483,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         restSeconds: null,
         progressionAction: null,
         progressionReasons: [],
+        selectionReasons: [],
       })
       let setIndex = 0
       for (const r of ex.rows) sessionSets.push(rowToSet(weId, setIndex++, r))
@@ -3484,6 +3500,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
       programId: null,
       programTemplateId: null,
       programCycleIndex: null,
+      generationReasons: [],
     })
     // Append without spread: a huge single session could exceed the arg-count limit.
     for (const we of sessionWes) workoutExercises.push(we)

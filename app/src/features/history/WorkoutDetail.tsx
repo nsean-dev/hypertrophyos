@@ -80,6 +80,7 @@ export default function WorkoutDetail() {
   if (data === null) return <div className="p-6 text-center text-sm text-muted-deep">Workout not found.</div>
 
   const { workout, blocks } = data
+  const generationReasons = workout.generationReasons ?? []
   const allSets = blocks.flatMap((b) => b.sets)
   const volume = totalVolumeKg(allSets)
   const durationMin =
@@ -162,6 +163,14 @@ export default function WorkoutDetail() {
           <span>{formatWeight(volume, settings.units, 0)} volume</span>
           {calories > 0 && <span>{calories} kcal</span>}
         </div>
+        {generationReasons.length > 0 && (
+          <details className="mt-3 rounded-card border border-accent/20 bg-accent/[0.04] px-3 py-2">
+            <summary className="cursor-pointer text-sm font-semibold text-ink">Why this workout?</summary>
+            <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-deep">
+              {generationReasons.map((reason) => <li key={reason}>{reason}</li>)}
+            </ul>
+          </details>
+        )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button
             onClick={copyReport}
@@ -201,6 +210,16 @@ export default function WorkoutDetail() {
             >
               {exercise?.name ?? we.exerciseId}
             </Link>
+            {(we.selectionReasons ?? []).length > 0 && (
+              <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
+                <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
+                  Why this exercise?
+                </summary>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-muted-deep">
+                  {(we.selectionReasons ?? []).map((reason) => <li key={reason}>{reason}</li>)}
+                </ul>
+              </details>
+            )}
             <div className="mt-2 flex flex-col gap-1">
               {sets.map((s, i) => (
                 <div key={s.id} className="flex items-center gap-3 text-sm">

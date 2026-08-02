@@ -65,6 +65,7 @@ export default function ExerciseLogCard({
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
   const hasWarmups = rows.some((s) => s.isWarmup)
   const progressionReasons = we.progressionReasons ?? []
+  const selectionReasons = we.selectionReasons ?? []
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
@@ -196,6 +197,16 @@ export default function ExerciseLogCard({
                 {progressionReasons.join(' ')}
               </p>
             </div>
+          )}
+          {selectionReasons.length > 0 && (
+            <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
+              <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
+                Why this exercise?
+              </summary>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-muted-deep">
+                {selectionReasons.map((reason) => <li key={reason}>{reason}</li>)}
+              </ul>
+            </details>
           )}
           {isBarbell && plateWeight != null && plateWeight > 0 && (
             <PlateBreakdown

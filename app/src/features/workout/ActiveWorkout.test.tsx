@@ -32,6 +32,7 @@ const workout: Workout = {
   programId: null,
   programTemplateId: null,
   programCycleIndex: null,
+  generationReasons: ['Built for Upper Day using the split and current recovery.'],
 }
 
 const workoutExercise: WorkoutExercise = {
@@ -220,6 +221,15 @@ describe('ActiveWorkout finish flow', () => {
 
     expect(screen.getByText('Loading...')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument()
+  })
+
+  it('shows the generator context for the active session', async () => {
+    const user = userEvent.setup()
+    renderWorkout()
+
+    await user.click(screen.getByText('Why this workout?', { exact: true }))
+
+    expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
   })
 
   it('finishes an incomplete workout with the workout id and opens its log', async () => {

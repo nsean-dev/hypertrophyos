@@ -1270,8 +1270,10 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workouts[0].programId).toBeNull()
     expect(backup.data.workouts[0].programTemplateId).toBeNull()
     expect(backup.data.workouts[0].programCycleIndex).toBeNull()
+    expect(backup.data.workouts[0].generationReasons).toEqual([])
     expect(backup.data.workoutExercises[0].progressionAction).toBe('add_reps')
     expect(backup.data.workoutExercises[0].progressionReasons).toEqual(['All sets met the target.'])
+    expect(backup.data.workoutExercises[0].selectionReasons).toEqual([])
     expect(backup.data.exerciseSets[0].reps).toBeNull()
     expect(backup.data.exerciseSets[0].multiplier).toBe(1)
     expect(backup.data.exerciseSets[0].rir).toBe(10)
@@ -1533,9 +1535,21 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v7ExplainabilityFixture() {
+    const f = v6CustomFixture()
+    f.version = 7
+    ;(f.data.workouts as Record<string, unknown>[])[0].generationReasons = [
+      'Built for Push Day using the split and current recovery.',
+    ]
+    ;(f.data.workoutExercises as Record<string, unknown>[])[0].selectionReasons = [
+      'Primary mover for Chest.',
+    ]
+    return f
+  }
+
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
-    expect(backup.version).toBe(6)
+    expect(backup.version).toBe(7)
     expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
     expect(backup.data.gymProfiles).toHaveLength(1)
     expect(backup.data.gymProfiles[0]).toMatchObject({
@@ -1555,7 +1569,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v4 progress photos', () => {
     const backup = normalizeHypertrophyOSBackup(v4Fixture())
-    expect(backup.version).toBe(6)
+    expect(backup.version).toBe(7)
     expect(backup.data.progressPhotos).toEqual([
       {
         id: 'pp_1',
@@ -1599,7 +1613,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
     const backup = normalizeHypertrophyOSBackup(v5FeedbackFixture())
-    expect(backup.version).toBe(6)
+    expect(backup.version).toBe(7)
     expect(backup.data.exerciseFeedback).toEqual([
       {
         id: `feedback:${EXERCISES[0].id}`,
@@ -1622,7 +1636,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v6 custom exercises with canonical metadata', () => {
     const backup = normalizeHypertrophyOSBackup(v6CustomFixture())
-    expect(backup.version).toBe(6)
+    expect(backup.version).toBe(7)
     expect(backup.data.customExercises).toEqual([
       {
         id: 'custom_landmine_press',
@@ -1642,6 +1656,18 @@ describe('HypertrophyOS JSON backup', () => {
         source: 'user',
       },
     ])
+  })
+
+  it('defaults explainability arrays for older backups and preserves v7 reasons', () => {
+    const older = normalizeHypertrophyOSBackup(v6CustomFixture())
+    expect(older.data.workouts[0].generationReasons).toEqual([])
+    expect(older.data.workoutExercises[0].selectionReasons).toEqual([])
+
+    const current = normalizeHypertrophyOSBackup(v7ExplainabilityFixture())
+    expect(current.data.workouts[0].generationReasons).toEqual([
+      'Built for Push Day using the split and current recovery.',
+    ])
+    expect(current.data.workoutExercises[0].selectionReasons).toEqual(['Primary mover for Chest.'])
   })
 
   it('rejects fractional custom muscle ids and missing custom exercise links', () => {
@@ -1679,7 +1705,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('rejects an unsupported backup version', () => {
     const f = v4Fixture()
-    f.version = 7
+    f.version = 8
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
   })
 

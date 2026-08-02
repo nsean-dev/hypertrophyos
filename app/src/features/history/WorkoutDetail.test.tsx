@@ -78,6 +78,7 @@ const WORKOUT: Workout = {
   programId: null,
   programTemplateId: null,
   programCycleIndex: null,
+  generationReasons: ['Built for Upper Day using the split and current recovery.'],
 }
 
 const BENCH: Exercise = {
@@ -116,6 +117,7 @@ const BENCH_WE: WorkoutExercise = {
   restSeconds: 90,
   progressionAction: null,
   progressionReasons: [],
+  selectionReasons: ['Primary mover for Chest.'],
 }
 
 const ROW_WE: WorkoutExercise = {
@@ -300,8 +302,9 @@ describe('WorkoutDetail', () => {
     expect(screen.queryByRole('heading', { name: WORKOUT.name })).not.toBeInTheDocument()
   })
 
-  it('renders a completed workout summary with exercises, set rows, volume, and calories', () => {
+  it('renders a completed workout summary with exercises, reasons, set rows, volume, and calories', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const user = userEvent.setup()
 
     renderDetail()
 
@@ -309,6 +312,8 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('2 exercises')).toBeVisible()
     expect(screen.getByText('980 kg volume')).toBeVisible()
     expect(screen.getByText('315 kcal')).toBeVisible()
+    await user.click(screen.getByText('Why this workout?', { exact: true }))
+    expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
     expect(screen.getByRole('link', { name: BENCH.name })).toHaveAttribute(
       'href',
       `/exercise/${BENCH.id}/history`,
@@ -325,6 +330,8 @@ describe('WorkoutDetail', () => {
     expect(within(benchCard!).getByText('480 kg')).toBeVisible()
     expect(within(rowCard!).getByText('10 reps x 50 kg')).toBeVisible()
     expect(within(rowCard!).getByText('500 kg')).toBeVisible()
+    await user.click(within(benchCard!).getByText('Why this exercise?', { exact: true }))
+    expect(within(benchCard!).getByText('Primary mover for Chest.')).toBeVisible()
   })
 
   it('renders duration and cardio metrics for activity sets', () => {

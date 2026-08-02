@@ -78,6 +78,7 @@ export default function ActiveWorkout() {
   if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
 
   const volume = totalVolumeKg(allSets ?? [])
+  const generationReasons = workout.generationReasons ?? []
   const currentExercise = guidedMode ? executionExerciseList[guidedIndex] : undefined
   const currentActivityMode = currentExercise
     ? activityModeForExercise(getExercise(currentExercise.exerciseId) ?? { category: '' })
@@ -189,6 +190,15 @@ export default function ActiveWorkout() {
         <span>{executionExerciseList.length} exercises</span>
         <span>{formatWeight(volume, settings.units, 0)} volume</span>
       </div>
+
+      {generationReasons.length > 0 && (
+        <details className="rounded-card border border-accent/20 bg-accent/[0.04] px-3 py-2">
+          <summary className="cursor-pointer text-sm font-semibold text-ink">Why this workout?</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-deep">
+            {generationReasons.map((reason) => <li key={reason}>{reason}</li>)}
+          </ul>
+        </details>
+      )}
 
       {executionExerciseList.length > 0 && (
         <div className="flex items-center justify-between rounded-card border border-ink/[0.07] bg-surface px-3 py-2">

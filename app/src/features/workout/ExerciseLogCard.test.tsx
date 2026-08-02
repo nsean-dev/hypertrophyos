@@ -131,6 +131,7 @@ const workoutExercise: WorkoutExercise = {
   restSeconds: 90,
   progressionAction: null,
   progressionReasons: [],
+  selectionReasons: ['Primary mover for Chest.'],
 }
 
 function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
@@ -200,6 +201,15 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
     expect(screen.getByRole('button', { name: '5 of 5' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Recommend more' })).toBeVisible()
+  })
+
+  it('shows why the generator selected the exercise', async () => {
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByText('Why this exercise?', { exact: true }))
+
+    expect(screen.getByText('Primary mover for Chest.')).toBeVisible()
   })
 
   it('offers ranked replacement choices before a set is logged', async () => {

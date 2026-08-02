@@ -231,6 +231,7 @@ A single session (planned or completed).
 | program_id | FK? | program provenance for program-derived workouts |
 | program_template_id | FK? | template day used to create the workout |
 | program_cycle_index | int? | cycle when the program workout was started |
+| generation_reasons | text[] | deterministic user-facing reasons captured by the live generator; empty for non-generated plans |
 | gym_profile_id | FK? | where it was done |
 | est_calories | int? | derived/cached |
 | total_volume_kg | float? | derived/cached (Σ reps×weight×multiplier of working sets) |
@@ -250,6 +251,7 @@ An exercise slot within a workout, in order.
 | rest_seconds | int? | for the rest timer |
 | progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable for manual/template slots |
 | progression_reasons | text[] | explain why generated reps/weight changed |
+| selection_reasons | text[] | explain why the generator selected this exercise; empty for manual/template/program slots |
 
 ### ExerciseSet (atomic record — mirrors WorkoutExport.csv)
 | Field | Type | CSV column | Notes |
@@ -386,7 +388,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
-- **Full JSON backup (format v5):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements are derived again from the restored log. **Restore accepts every shipped version** (v1 files predate templates, gym profiles, progress photos, programs, and feedback; v2 files predate gym profiles, progress photos, programs, and feedback; v3 files predate progress photos, programs, and feedback; v4 files predate feedback); export always writes the current version.
+- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v6 files default missing newer arrays to empty); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

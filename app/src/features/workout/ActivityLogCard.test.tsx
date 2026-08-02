@@ -78,6 +78,7 @@ const workoutExercise: WorkoutExercise = {
   restSeconds: 60,
   progressionAction: null,
   progressionReasons: [],
+  selectionReasons: ['Cardio activity enabled in your plan.'],
 }
 
 function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
@@ -166,6 +167,15 @@ describe('ActivityLogCard', () => {
 
     expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Exclude' })).toBeVisible()
+  })
+
+  it('shows why the generator selected the activity', async () => {
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByText('Why this exercise?', { exact: true }))
+
+    expect(screen.getByText('Cardio activity enabled in your plan.')).toBeVisible()
   })
 
   it('logs a timed stretching activity and rejects an empty duration', async () => {

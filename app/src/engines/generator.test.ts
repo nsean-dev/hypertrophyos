@@ -92,6 +92,8 @@ describe('generator', () => {
     expect(gen.exercises.filter((e) => e.isFocus)).toHaveLength(1)
     expect(gen.exercises[0].isFocus).toBe(true)
     expect(getExercise(gen.exercises[0].exerciseId)?.mechanic).toBe('compound')
+    expect(gen.generationReasons.some((reason) => /Built for Push Day/.test(reason))).toBe(true)
+    expect(gen.exercises.every((exercise) => exercise.selectionReasons.length > 0)).toBe(true)
   })
 
   it('builds a named custom session from the selected canonical muscles', () => {
@@ -99,6 +101,7 @@ describe('generator', () => {
 
     expect(gen.day).toBe('full')
     expect(gen.name).toBe('Quadriceps + Hamstrings Workout')
+    expect(gen.generationReasons.some((reason) => /selected muscles: Quadriceps \+ Hamstrings/.test(reason))).toBe(true)
     expect(primarySetTotal(gen, 9)).toBeGreaterThan(0)
     expect(primarySetTotal(gen, 10)).toBeGreaterThan(0)
     expect(gen.exercises.some((item) =>
@@ -128,6 +131,7 @@ describe('generator', () => {
 
     expect(gen.exercises[0]).toMatchObject({ exerciseId: selectedId, isFocus: true })
     expect(gen.exercises.filter((exercise) => exercise.isFocus)).toHaveLength(1)
+    expect(gen.exercises[0].selectionReasons.join(' ')).toMatch(/prioritized from your plan/i)
   })
 
   it('falls back to the normal focus compound when a selected lift is unavailable', () => {
@@ -440,7 +444,9 @@ describe('generator', () => {
       expect(activity.targetWeightKg).toBeNull()
       expect(activity.isFocus).toBe(false)
       expect(activity.supersetGroup).toBeNull()
+      expect(activity.selectionReasons.length).toBeGreaterThan(0)
     }
+    expect(gen.generationReasons.some((reason) => /Cardio was added/.test(reason))).toBe(true)
     expect(gen.exercises.findIndex((item) => getExercise(item.exerciseId)?.category === 'cardio')).toBeGreaterThan(
       gen.exercises.findIndex((item) => getExercise(item.exerciseId)?.category === 'strength'),
     )
