@@ -95,7 +95,11 @@ For each muscle needing sets, pick exercises from the DB.
     is excluded, the best excluded candidate is retained so the generated session does not become
     incomplete.
   - A 3-star rating is neutral; ratings above or below 3 adjust the score through one config value.
-- **Focus exercises:** if enabled, the top compound for the day's main muscle is flagged `is_focus` and gets priority in ordering and progression.
+- **Focus exercises:** if enabled, selected `PlanConfig.focus_exercise_ids` receive the configured
+  focus-ranking bonus when they are otherwise eligible. The first selected lift actually chosen is
+  flagged `is_focus` and ordered first. If no selected lift survives the existing muscle, recovery,
+  equipment, level, feedback, and deduplication filters, fall back to the top eligible compound for
+  the day's main muscle.
 
 **Dedup & coverage:** track muscles already satisfied by chosen compounds; stop adding exercises for a muscle once its `sets(m)` is met (counting secondary credit). Avoid two near-identical movements (e.g. two flat barbell presses) unless variability is high and budget allows.
 

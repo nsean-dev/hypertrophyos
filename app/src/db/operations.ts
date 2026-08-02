@@ -8,6 +8,7 @@ import {
   updatePlanConfig,
   DEFAULT_SETTINGS,
   DEFAULT_PLAN,
+  MAX_FOCUS_EXERCISES,
 } from './db'
 import { findExerciseByName, getExercise as getExerciseContent } from './content'
 import {
@@ -2406,6 +2407,18 @@ function uniqueWholeNumbers(
   return out.length > 0 ? out : fallback
 }
 
+function uniqueStringIds(values: string[] | null, limit: number, fallback: string[] = []): string[] {
+  if (!values) return fallback
+  const seen = new Set<string>()
+  for (const value of values) {
+    const id = value.trim()
+    if (!id) continue
+    seen.add(id)
+    if (seen.size >= limit) break
+  }
+  return [...seen]
+}
+
 function normalizePlanFocusTargets(values: unknown[] | null): PlanMuscleFocus[] {
   if (!values) return DEFAULT_PLAN.focusMuscleTargets
   const out: PlanMuscleFocus[] = []
@@ -2515,6 +2528,11 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
       'backup.data.planConfig.exerciseVariability',
     ),
     focusExercisesEnabled: boolField(obj, 'focusExercisesEnabled', 'backup.data.planConfig'),
+    focusExerciseIds: uniqueStringIds(
+      optionalStringArrayField(obj, 'focusExerciseIds', 'backup.data.planConfig'),
+      MAX_FOCUS_EXERCISES,
+      DEFAULT_PLAN.focusExerciseIds ?? [],
+    ),
     warmupSetsEnabled: boolField(obj, 'warmupSetsEnabled', 'backup.data.planConfig'),
     circuitsSupersetsEnabled: boolField(
       obj,

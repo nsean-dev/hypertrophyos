@@ -19,6 +19,7 @@ vi.mock('dexie-react-hooks', () => ({
 }))
 
 vi.mock('../../db/db', () => ({
+  MAX_FOCUS_EXERCISES: 3,
   updatePlanConfig: (...args: unknown[]) => mocks.updatePlanConfig(...args),
 }))
 
@@ -52,6 +53,13 @@ vi.mock('../../db/operations', () => ({
 
 vi.mock('../../db/content', () => ({
   EQUIPMENT: [],
+  EXERCISES: [
+    { id: 'bench', name: 'Barbell Bench Press', category: 'strength' },
+    { id: 'squat', name: 'Barbell Squat', category: 'powerlifting' },
+    { id: 'deadlift', name: 'Barbell Deadlift', category: 'strength' },
+    { id: 'overhead', name: 'Barbell Overhead Press', category: 'strength' },
+    { id: 'treadmill', name: 'Treadmill', category: 'cardio' },
+  ],
 }))
 
 vi.mock('../../lib/programs', () => ({
@@ -200,6 +208,29 @@ describe('PlanScreen plan input edges', () => {
       activeGymProfileId: null,
       loadingIncrementKg: 5,
     })
+  })
+
+  it('searches and persists selected focus lifts, including deselection', async () => {
+    const user = userEvent.setup()
+    const view = render(<PlanScreen />)
+
+    await user.type(screen.getByRole('searchbox', { name: 'Search focus exercises' }), 'squat')
+    await user.click(screen.getByRole('button', { name: 'Select Barbell Squat as focus exercise' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ focusExerciseIds: ['squat'] })
+
+    mocks.plan = makePlan({ focusExerciseIds: ['squat'] })
+    view.rerender(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Remove Barbell Squat as focus exercise' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenLastCalledWith({ focusExerciseIds: [] })
+  })
+
+  it('disables a fourth focus lift after three are selected', () => {
+    mocks.plan = makePlan({ focusExerciseIds: ['bench', 'squat', 'deadlift'] })
+    render(<PlanScreen />)
+
+    expect(screen.getByRole('button', { name: 'Select Barbell Overhead Press as focus exercise' })).toBeDisabled()
   })
 
   it('normalizes fallback loads only when the field is blurred', async () => {

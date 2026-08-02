@@ -109,6 +109,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | active_gym_profile_id | FK? | selected `GymProfile`; generator still reads the copied plan fields below |
 | goal | enum | build_muscle / strength / endurance / general |
 | focus_muscle_targets | array | canonical muscle id + point count; total points capped at 5 |
+| focus_exercise_ids | string[] | ordered unique bundled strength exercise ids; max 3; empty preserves generator fallback |
 | deprioritized_muscle_group_ids | int[] | canonical muscle ids; capped at 5 and mutually exclusive with focus |
 | limitation_notes | text? | local injuries/limitations planning note |
 | loading_increment_kg | float | generic kg step used by generator/progression; copied from the active `GymProfile` or edited directly |

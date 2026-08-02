@@ -226,7 +226,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Fitness discipline | Plan-level training discipline selector | Missing / Partial | Treat as a goal/programming dimension, not marketing copy. |
 | Experience | Beginner/intermediate/advanced | Built | Used by generator/recovery after support pass. |
 | Splits | PPL and other split choices | Built / Partial | Expand split catalog and expose tradeoffs. |
-| Focus exercises | Prioritize selected cornerstone lifts | Partial | Toggle exists in docs; make selection and progression tracking explicit. |
+| Focus exercises | Prioritize selected cornerstone lifts | Built / Partial | My Plan now stores up to three searchable strength-lift ids and the generator prioritizes an eligible selected lift; richer per-program focus scopes remain future work. |
 | Focus areas | Prioritize body areas/muscles | Missing / Partial | Could merge with target-muscle and weekly target flows. |
 | Target muscles / pick muscles | Generate a workout around chosen muscles | Partial | Need a polished "pick muscles" entry point. |
 | Exercise diversity | More consistent vs more varied recommendations | Built / Partial | Generator has variability concept; UX should make it concrete. |

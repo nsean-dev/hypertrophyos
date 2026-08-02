@@ -99,6 +99,8 @@ export interface GeneratorConfig {
   /** Strength-set budget units reserved for each selected activity slot. */
   activityBudgetUnits: number
   focusPointMultiplier: number
+  /** Selection bonus for a user-selected cornerstone lift when focus is enabled. */
+  focusExerciseBonus: number
   deprioritizedMultiplier: number
   feedbackMoreBonus: number
   feedbackLessPenalty: number
@@ -122,6 +124,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   minSupersetRestSeconds: 30,
   activityBudgetUnits: 1,
   focusPointMultiplier: 0.25,
+  focusExerciseBonus: 100,
   deprioritizedMultiplier: 0.5,
   feedbackMoreBonus: 45,
   feedbackLessPenalty: 30,
@@ -326,6 +329,7 @@ function rankExercise(
   variability: Variability,
   feedbackById: ReadonlyMap<string, ExerciseFeedback> | undefined,
   cfg: GeneratorConfig,
+  focusOrder?: ReadonlyMap<string, number>,
 ): number {
   let score = ex.mechanic === 'compound' ? 60 : 0
   score += EQUIPMENT_TIER[ex.equipment ?? ''] ?? 12 // standard equipment beats odd/other
@@ -334,6 +338,8 @@ function rankExercise(
   if (variability === 'consistent') score += usedRecently ? 25 : 0
   else if (variability === 'varied') score += usedRecently ? 0 : 25
   else score += 12 // balanced
+  const focusIndex = focusOrder?.get(ex.id)
+  if (focusIndex != null) score += cfg.focusExerciseBonus - focusIndex
   score += scoreExerciseFeedback(feedbackById?.get(ex.id), cfg)
   return score
 }
@@ -350,6 +356,9 @@ function selectExercises(
   const need = new Map(sets)
   const order = orderedMuscleIds.filter((id) => sets.has(id))
   const used = new Set<string>()
+  const focusOrder = input.plan.focusExercisesEnabled
+    ? new Map((input.plan.focusExerciseIds ?? []).map((id, index) => [id, index]))
+    : undefined
   const chosen: { ex: Exercise; primaryMuscle: number; sets: number }[] = []
 
   for (const muscleId of order) {
@@ -370,12 +379,14 @@ function selectExercises(
           input.plan.exerciseVariability,
           input.exerciseFeedbackById,
           cfg,
+          focusOrder,
         ) - rankExercise(
           a,
           input.recentExerciseIds,
           input.plan.exerciseVariability,
           input.exerciseFeedbackById,
           cfg,
+          focusOrder,
         )
         return d !== 0 ? d : a.id.localeCompare(b.id)
       })
@@ -610,9 +621,12 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
 
   // Focus exercise: the top compound for the day's primary muscle.
   if (input.plan.focusExercisesEnabled && primaryMuscle != null) {
-    const focus = built.find(
-      (e) => isCompound(e.exerciseId) && isPrimaryFor(getExercise(e.exerciseId)!, primaryMuscle),
-    )
+    const selectedFocusIds = new Set(input.plan.focusExerciseIds ?? [])
+    const focus =
+      built.find((e) => selectedFocusIds.has(e.exerciseId)) ??
+      built.find(
+        (e) => isCompound(e.exerciseId) && isPrimaryFor(getExercise(e.exerciseId)!, primaryMuscle),
+      )
     if (focus) {
       focus.isFocus = true
       built = [focus, ...built.filter((e) => e !== focus)]

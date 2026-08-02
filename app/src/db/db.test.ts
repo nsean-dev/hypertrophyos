@@ -130,4 +130,15 @@ describe('early database schema upgrades', () => {
     expect(put).toHaveBeenCalledTimes(1)
     expect(put).toHaveBeenCalledWith(DEFAULT_PLAN)
   })
+
+  it('clamps focus exercise ids to unique non-empty values and three selections', async () => {
+    await db.planConfig.put({
+      ...DEFAULT_PLAN,
+      focusExerciseIds: [' first ', 'first', '', 'second', 'third', 'fourth'],
+    })
+
+    await expect(getPlanConfig()).resolves.toMatchObject({
+      focusExerciseIds: ['first', 'second', 'third'],
+    })
+  })
 })

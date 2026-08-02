@@ -176,7 +176,7 @@ Notable points:
 These are real Fitbod capabilities not captured in the reference screenshots. Including them here keeps the rebuild's feature target complete.
 
 The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Important updates from Fitbod's current help center:
-- **My Plan is broader than earlier notes:** fitness discipline, focus areas, injuries/limitations, pregnancy mode, cardio, stretching, timed intervals, equipment-weight inventories, schedule days, focus exercises, and exercise diversity all need explicit roadmap coverage.
+- **My Plan is broader than earlier notes:** fitness discipline, focus areas, injuries/limitations, pregnancy mode, cardio, stretching, timed intervals, equipment-weight inventories, schedule days, explicit focus exercises, and exercise diversity all need explicit roadmap coverage.
 - **Workout execution has more feedback loops:** in-workout exercise rating, reps-in-reserve / no-more-reps effort tracking, saved-workout adaptation options, guided workout mode, on-demand workouts, workout sharing, pause/stop/report flows, and richer notes.
 - **Analytics is broader:** body composition, progress photos, workout reports, exercise percentiles, live heart-rate views, and "why this was recommended" explanations should be tracked as parity targets.
 - **Platform parity includes more surfaces:** Apple Health/Watch, iOS widgets, Live Activities, Android Health Connect, Wear OS, Strava, Fitbit, and Bluetooth heart-rate device support.
@@ -187,6 +187,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 - **Supersets & circuits** — group exercises to perform back-to-back. Generated pairs are kept contiguous and rendered as alternating active-workout blocks; standard active mode also supports manual strength-slot grouping/ungrouping, while variable circuits remain future work.
 - **Plate calculator** — shows which plates to load for a barbell target weight.
 - **Warm-up generation** — auto-added warm-up sets for heavy lifts.
+- **Focus exercises** — choose up to three cornerstone strength lifts in My Plan; eligible selected lifts are prioritized and one is marked as the generated workout focus.
 - **Mobility / stretching modules** — dynamic stretching, static stretching, primers, and soft-tissue/warm-up routines toggled per session.
 - **Exercise replacement / substitution** — swap an exercise for one hitting similar muscles when equipment/time is limited (the "Replace" action).
 - **Quick-add / manual logging** — log past or off-plan workouts manually.

@@ -1152,6 +1152,7 @@ describe('HypertrophyOS JSON backup', () => {
           goal: 'build_muscle',
           exerciseVariability: 'balanced',
           focusExercisesEnabled: true,
+          focusExerciseIds: ['  focus-a  ', 'focus-a', '', 'focus-b', 'focus-c', 'focus-d'],
           warmupSetsEnabled: true,
           circuitsSupersetsEnabled: false,
           timedIntervalsEnabled: true,
@@ -1255,6 +1256,7 @@ describe('HypertrophyOS JSON backup', () => {
       { muscleGroupId: 1, points: 2 },
       { muscleGroupId: 2, points: 3 },
     ])
+    expect(backup.data.planConfig.focusExerciseIds).toEqual(['focus-a', 'focus-b', 'focus-c'])
     expect(backup.data.planConfig.deprioritizedMuscleGroupIds).toEqual([3, 4, 5, 6])
     expect(backup.data.planConfig.limitationNotes).toBe('cranky knee')
     expect(backup.data.planConfig.loadingIncrementKg).toBe(0.25)
@@ -1332,6 +1334,7 @@ describe('HypertrophyOS JSON backup', () => {
     delete (fixture.data.planConfig as Record<string, unknown>).stretchingEnabled
     delete (fixture.data.planConfig as Record<string, unknown>).scheduleDays
     delete (fixture.data.planConfig as Record<string, unknown>).focusMuscleTargets
+    delete (fixture.data.planConfig as Record<string, unknown>).focusExerciseIds
     delete (fixture.data.planConfig as Record<string, unknown>).deprioritizedMuscleGroupIds
     delete (fixture.data.planConfig as Record<string, unknown>).limitationNotes
     delete (fixture.data.planConfig as Record<string, unknown>).loadingIncrementKg
@@ -1350,6 +1353,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.stretchingEnabled).toBe(false)
     expect(backup.data.planConfig.scheduleDays).toEqual([1, 3, 5, 6])
     expect(backup.data.planConfig.focusMuscleTargets).toEqual([])
+    expect(backup.data.planConfig.focusExerciseIds).toEqual([])
     expect(backup.data.planConfig.deprioritizedMuscleGroupIds).toEqual([])
     expect(backup.data.planConfig.limitationNotes).toBeNull()
     expect(backup.data.planConfig.loadingIncrementKg).toBe(2.5)

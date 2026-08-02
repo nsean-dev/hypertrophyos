@@ -252,6 +252,8 @@ export interface PlanConfig {
   goal: Goal
   exerciseVariability: Variability
   focusExercisesEnabled: boolean
+  /** Ordered bundled strength-lift ids; normalized to at most three values. */
+  focusExerciseIds?: string[]
   warmupSetsEnabled: boolean
   circuitsSupersetsEnabled: boolean
   timedIntervalsEnabled: boolean

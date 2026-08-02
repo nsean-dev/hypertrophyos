@@ -125,6 +125,7 @@ export const DEFAULT_PLAN: PlanConfig = {
   goal: 'build_muscle',
   exerciseVariability: 'balanced',
   focusExercisesEnabled: true,
+  focusExerciseIds: [],
   warmupSetsEnabled: true,
   circuitsSupersetsEnabled: false,
   timedIntervalsEnabled: false,
@@ -145,6 +146,8 @@ export const DEFAULT_PLAN: PlanConfig = {
   barWeightKg: PLATE_CONFIG.barKg,
   availablePlatesKg: PLATE_CONFIG.platesKg,
 }
+
+export const MAX_FOCUS_EXERCISES = 3
 
 let legacyMigration: Promise<void> | null = null
 
@@ -347,6 +350,19 @@ function clampNote(value: unknown): string | null {
   return typeof value === 'string' ? value.trim() || null : null
 }
 
+function clampFocusExerciseIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (typeof item !== 'string') continue
+    const id = item.trim()
+    if (!id) continue
+    seen.add(id)
+    if (seen.size >= MAX_FOCUS_EXERCISES) break
+  }
+  return [...seen]
+}
+
 function roundKg(value: number): number {
   return Math.round(value * 1000) / 1000
 }
@@ -395,6 +411,7 @@ function clampPlan(p: PlanConfig): PlanConfig {
     scheduleDays: uniqueWholeNumbers(p.scheduleDays, 0, 6, 7, DEFAULT_PLAN.scheduleDays),
     sessionDurationMin: clamp(Math.round(p.sessionDurationMin), 10, 180),
     focusExercisesEnabled: planBool(p.focusExercisesEnabled, DEFAULT_PLAN.focusExercisesEnabled),
+    focusExerciseIds: clampFocusExerciseIds(p.focusExerciseIds),
     warmupSetsEnabled: planBool(p.warmupSetsEnabled, DEFAULT_PLAN.warmupSetsEnabled),
     circuitsSupersetsEnabled: planBool(
       p.circuitsSupersetsEnabled,

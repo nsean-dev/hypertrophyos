@@ -94,6 +94,25 @@ describe('generator', () => {
     expect(getExercise(gen.exercises[0].exerciseId)?.mechanic).toBe('compound')
   })
 
+  it('prioritizes an eligible selected focus lift and marks it first', () => {
+    const selectedId = 'Barbell_Bench_Press_-_Medium_Grip'
+    const gen = generateWorkout(
+      input({ day: 'push', plan: { ...PLAN, focusExerciseIds: [selectedId] } }),
+    )
+
+    expect(gen.exercises[0]).toMatchObject({ exerciseId: selectedId, isFocus: true })
+    expect(gen.exercises.filter((exercise) => exercise.isFocus)).toHaveLength(1)
+  })
+
+  it('falls back to the normal focus compound when a selected lift is unavailable', () => {
+    const gen = generateWorkout(
+      input({ day: 'push', plan: { ...PLAN, focusExerciseIds: ['missing-focus-lift'] } }),
+    )
+
+    expect(gen.exercises.filter((exercise) => exercise.isFocus)).toHaveLength(1)
+    expect(gen.exercises[0].exerciseId).not.toBe('missing-focus-lift')
+  })
+
   it('keeps prescriptions within sane bounds', () => {
     const gen = generateWorkout(input({ day: 'legs' }))
     for (const e of gen.exercises) {

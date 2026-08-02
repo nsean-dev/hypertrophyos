@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
-import { updatePlanConfig } from '../../db/db'
+import { MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
 import {
   addProgramDayFromTemplate,
   applyGymProfile,
@@ -25,7 +25,7 @@ import {
   savePlanAsGymProfile,
   setActiveProgram,
 } from '../../db/operations'
-import { EQUIPMENT } from '../../db/content'
+import { EQUIPMENT, EXERCISES } from '../../db/content'
 import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
@@ -43,6 +43,16 @@ const DAY_OPTIONS = [
   { value: 6, label: 'Sat' },
   { value: 0, label: 'Sun' },
 ]
+const STRENGTH_FOCUS_CATEGORIES = new Set([
+  'strength',
+  'powerlifting',
+  'olympic weightlifting',
+  'strongman',
+])
+const FOCUS_EXERCISE_OPTIONS = EXERCISES
+  .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
+  .sort((a, b) => a.name.localeCompare(b.name))
+const MAX_VISIBLE_FOCUS_EXERCISES = 40
 
 function parseWeightList(text: string): number[] {
   const values = text
@@ -144,15 +154,39 @@ export default function PlanScreen() {
   const [expandedProgram, setExpandedProgram] = useState<string | null>(null)
   const [importingProgram, setImportingProgram] = useState(false)
   const [programMessage, setProgramMessage] = useState<string | null>(null)
+  const [focusExerciseQuery, setFocusExerciseQuery] = useState('')
   const focusPointsUsed = plan.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
   const focusPointsFor = (muscleGroupId: number) =>
     plan.focusMuscleTargets.find((item) => item.muscleGroupId === muscleGroupId)?.points ?? 0
   const programList = programs ?? []
+  const focusExerciseIds = plan.focusExerciseIds ?? []
+  const selectedFocusIds = new Set(focusExerciseIds)
+  const focusQuery = focusExerciseQuery.trim().toLowerCase()
+  const visibleFocusExercises = FOCUS_EXERCISE_OPTIONS
+    .filter((exercise) =>
+      selectedFocusIds.has(exercise.id) ||
+      focusQuery === '' ||
+      exercise.name.toLowerCase().includes(focusQuery),
+    )
+    .sort((a, b) => {
+      const selectedDifference = Number(selectedFocusIds.has(b.id)) - Number(selectedFocusIds.has(a.id))
+      return selectedDifference !== 0 ? selectedDifference : a.name.localeCompare(b.name)
+    })
+    .slice(0, MAX_VISIBLE_FOCUS_EXERCISES)
 
   function toggleScheduleDay(day: number) {
     const selected = plan.scheduleDays.includes(day)
     const next = selected ? plan.scheduleDays.filter((item) => item !== day) : [...plan.scheduleDays, day]
     save({ scheduleDays: next.length > 0 ? next : plan.scheduleDays })
+  }
+
+  function toggleFocusExercise(exerciseId: string) {
+    if (selectedFocusIds.has(exerciseId)) {
+      save({ focusExerciseIds: focusExerciseIds.filter((id) => id !== exerciseId) })
+      return
+    }
+    if (focusExerciseIds.length >= MAX_FOCUS_EXERCISES) return
+    save({ focusExerciseIds: [...focusExerciseIds, exerciseId] })
   }
 
   function setFocusPoints(muscleGroupId: number, points: number) {
@@ -568,6 +602,49 @@ export default function PlanScreen() {
           }
         />
       </div>
+
+      <Field
+        label="Focus lifts"
+        hint={`${focusExerciseIds.length}/${MAX_FOCUS_EXERCISES} selected${plan.focusExercisesEnabled ? ' - prioritized when eligible' : ' - turn on Focus exercises to use them'}`}
+      >
+        <input
+          type="search"
+          aria-label="Search focus exercises"
+          value={focusExerciseQuery}
+          onChange={(e) => setFocusExerciseQuery(e.target.value)}
+          placeholder="Search strength exercises"
+          className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+        />
+        <div aria-label="Focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          {visibleFocusExercises.map((exercise) => {
+            const selected = selectedFocusIds.has(exercise.id)
+            return (
+              <button
+                key={exercise.id}
+                type="button"
+                aria-pressed={selected}
+                aria-label={`${selected ? 'Remove' : 'Select'} ${exercise.name} as focus exercise`}
+                disabled={!selected && focusExerciseIds.length >= MAX_FOCUS_EXERCISES}
+                onClick={() => toggleFocusExercise(exercise.id)}
+                className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
+                  selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
+                }`}
+              >
+                <span className="min-w-0 truncate">{exercise.name}</span>
+                <span className="shrink-0 text-[10px] uppercase tracking-wide">
+                  {selected ? 'Selected' : 'Select'}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+        {visibleFocusExercises.length === 0 && (
+          <p className="mt-2 text-xs text-muted-deep">No strength exercises match that search.</p>
+        )}
+        {FOCUS_EXERCISE_OPTIONS.length > visibleFocusExercises.length && focusQuery === '' && (
+          <p className="mt-2 text-xs text-muted-deep">Search to find another lift.</p>
+        )}
+      </Field>
 
       <Field
         label="Gym profiles"

@@ -31,6 +31,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Activity-Logging-Spec.md` - cardio and timed/stretching set entry over existing source fields.
 - `Superset-Execution-Spec.md` - contiguous superset ordering and active-session execution blocks.
 - `Set-Notes-Spec.md` - local per-set notes through active logging and history surfaces.
+- `Focus-Exercise-Spec.md` - explicit cornerstone-lift selection and generator priority behavior.
 - `exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
