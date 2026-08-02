@@ -80,6 +80,16 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'Front_Two-Dumbbell_Raise': ['traps'],
   'Standing_Dumbbell_Straight-Arm_Front_Delt_Raise_Above_Head': ['traps'],
   'Standing_Front_Barbell_Raise_Over_Head': ['traps'],
+  // Rear-delt fly variants recruit the middle back through scapular retraction and control.
+  'Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench': ['middle back'],
+  Cable_Rear_Delt_Fly: ['middle back'],
+  Dumbbell_Lying_Rear_Lateral_Raise: ['middle back'],
+  Lying_Rear_Delt_Raise: ['middle back'],
+  Reverse_Flyes: ['middle back'],
+  Reverse_Flyes_With_External_Rotation: ['middle back'],
+  Reverse_Machine_Flyes: ['middle back'],
+  'Seated_Bent-Over_Rear_Delt_Raise': ['middle back'],
+  Sled_Reverse_Flye: ['middle back'],
   // Bar/straight-bar extensions follow the source convention that gripping the implement recruits forearms.
   Cable_Incline_Triceps_Extension: ['forearms'],
   Cable_Lying_Triceps_Extension: ['forearms'],

@@ -185,6 +185,24 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const rearDeltFlyVariants = [
+      'Bent_Over_Dumbbell_Rear_Delt_Raise_With_Head_On_Bench',
+      'Cable_Rear_Delt_Fly',
+      'Dumbbell_Lying_Rear_Lateral_Raise',
+      'Lying_Rear_Delt_Raise',
+      'Reverse_Flyes',
+      'Reverse_Flyes_With_External_Rotation',
+      'Reverse_Machine_Flyes',
+      'Seated_Bent-Over_Rear_Delt_Raise',
+      'Sled_Reverse_Flye',
+    ]
+    for (const id of rearDeltFlyVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 4,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const barTricepsExtensionVariants = [
       'Cable_Incline_Triceps_Extension',
       'Cable_Lying_Triceps_Extension',
