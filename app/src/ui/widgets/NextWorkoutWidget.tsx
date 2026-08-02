@@ -4,10 +4,12 @@ import { listProgramDaySummaries } from '../../db/operations'
 import { PlayIcon } from '../icons'
 
 interface NextWorkoutWidgetProps {
-  onStartWorkout?: (workoutId: string) => void
+  /** The active program id, so the parent can advance the program pointer atomically. */
+  onStartWorkout?: (programId: string) => void
+  disabled?: boolean
 }
 
-export function NextWorkoutWidget({ onStartWorkout }: NextWorkoutWidgetProps) {
+export function NextWorkoutWidget({ onStartWorkout, disabled = false }: NextWorkoutWidgetProps) {
   const activeProgram = useLiveQuery(async () => {
     const programs = await db.programs.where('status').equals('active').toArray()
     return programs[0] || null
@@ -67,9 +69,13 @@ export function NextWorkoutWidget({ onStartWorkout }: NextWorkoutWidgetProps) {
           </div>
         </div>
         <button
-          onClick={() => onStartWorkout?.(nextWorkoutDay.template.id)}
-          className="h-12 w-12 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20 hover:shadow-accent/30 transition-shadow"
-          aria-label="Start next workout"
+          onClick={() => {
+            if (!disabled) onStartWorkout?.(activeProgram.id)
+          }}
+          disabled={disabled || !onStartWorkout}
+          className="h-12 w-12 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
+          aria-label={disabled ? 'Resume current workout first' : 'Start next workout'}
+          title={disabled ? 'Resume the current workout before starting the next program day.' : undefined}
         >
           <PlayIcon className="h-6 w-6 text-accent-ink" />
         </button>

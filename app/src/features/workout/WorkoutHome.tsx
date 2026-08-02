@@ -199,10 +199,10 @@ export default function WorkoutHome() {
       {/* Dashboard Widgets */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <NextWorkoutWidget 
-          onStartWorkout={(_templateId) => {
-            // Handle starting workout from template
-            // This would need to be implemented
+          onStartWorkout={(programId) => {
+            void startNextProgramWorkout(programId)
           }}
+          disabled={activeWorkout != null || startingProgram != null}
         />
         <RecoveryStatusWidget />
         <WeeklyTargetWidget />

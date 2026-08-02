@@ -1,0 +1,87 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NextWorkoutWidget } from './NextWorkoutWidget'
+
+const mocks = vi.hoisted(() => ({
+  liveValues: [] as unknown[],
+  useLiveQuery: vi.fn(),
+  listProgramDaySummaries: vi.fn(),
+}))
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: mocks.useLiveQuery,
+}))
+
+vi.mock('../../db/db', () => ({
+  db: {
+    programs: {
+      where: vi.fn(),
+    },
+  },
+}))
+
+vi.mock('../../db/operations', () => ({
+  listProgramDaySummaries: mocks.listProgramDaySummaries,
+}))
+
+describe('NextWorkoutWidget', () => {
+  beforeEach(() => {
+    mocks.liveValues = []
+    mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValues.shift())
+    mocks.listProgramDaySummaries.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('shows the empty state when no program is active', () => {
+    mocks.liveValues = [null, []]
+
+    render(<NextWorkoutWidget />)
+
+    expect(screen.getByText('No active program')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Start next workout' })).toBeNull()
+  })
+
+  it('passes the active program id so starting the card advances the program flow', () => {
+    const onStartWorkout = vi.fn()
+    mocks.liveValues = [
+      {
+        id: 'program-1',
+        name: 'Strength Base',
+        currentTemplateIndex: 0,
+      },
+      [{ template: { id: 'template-1', name: 'Day A' } }],
+    ]
+
+    render(<NextWorkoutWidget onStartWorkout={onStartWorkout} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Start next workout' }))
+
+    expect(onStartWorkout).toHaveBeenCalledOnce()
+    expect(onStartWorkout).toHaveBeenCalledWith('program-1')
+  })
+
+  it('disables the card while another workout is active', () => {
+    const onStartWorkout = vi.fn()
+    mocks.liveValues = [
+      {
+        id: 'program-1',
+        name: 'Strength Base',
+        currentTemplateIndex: 0,
+      },
+      [{ template: { id: 'template-1', name: 'Day A' } }],
+    ]
+
+    render(<NextWorkoutWidget onStartWorkout={onStartWorkout} disabled />)
+
+    const button = screen.getByRole('button', { name: 'Resume current workout first' })
+    expect(button).toBeDisabled()
+    fireEvent.click(button)
+    expect(onStartWorkout).not.toHaveBeenCalled()
+  })
+})
