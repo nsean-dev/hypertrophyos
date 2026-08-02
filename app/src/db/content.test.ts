@@ -281,6 +281,19 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    const shrugVariants = [
+      'Barbell_Shrug',
+      'Cable_Shrugs',
+      'Calf-Machine_Shoulder_Shrug',
+      'Dumbbell_Shrug',
+    ]
+    for (const id of shrugVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 4,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Middle_Back_Shrug')?.muscles).toContainEqual({
       muscleGroupId: 6,
       role: 'secondary',

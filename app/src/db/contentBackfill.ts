@@ -127,6 +127,11 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Side_Jackknife: ['shoulders'],
   // A shrug named for the middle back still elevates the scapula through the traps.
   Middle_Back_Shrug: ['traps'],
+  // Direct trap shrugs also load the upper back through scapular elevation and control.
+  Barbell_Shrug: ['middle back'],
+  Cable_Shrugs: ['middle back'],
+  'Calf-Machine_Shoulder_Shrug': ['middle back'],
+  Dumbbell_Shrug: ['middle back'],
   // The gastrocnemius assists the knee-flexion pattern in hamstring curls.
   Lying_Leg_Curls: ['calves'],
   Prone_Manual_Hamstring: ['calves'],
