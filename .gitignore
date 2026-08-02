@@ -28,6 +28,10 @@ WorkoutExport.csv
 .claude/
 CLAUDE.md
 
+# Local Hermes automation artifacts are not part of the public project.
+.hermes/
+.hermes_backup/
+
 # Reference screenshots and image dumps stay out of the public repo.
 IMG_*.png
 codex-clipboard-*.png
