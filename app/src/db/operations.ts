@@ -10,7 +10,13 @@ import {
   DEFAULT_PLAN,
   MAX_FOCUS_EXERCISES,
 } from './db'
-import { findExerciseByName, getExercise as getExerciseContent } from './content'
+import {
+  findExerciseByName,
+  getExercise as getExerciseContent,
+  hydrateCustomExercises,
+  removeCustomExercise as removeCustomExerciseContent,
+  upsertCustomExercise,
+} from './content'
 import {
   parseWorkoutCsvWithStats,
   groupRowsIntoSessions,
@@ -20,6 +26,12 @@ import {
   type GroupedSession,
 } from '../lib/csv'
 import { clamp, sanitizeFinite, sanitizeNonNegative, sanitizeMultiplier } from '../lib/num'
+import {
+  buildCustomExerciseRecord,
+  CUSTOM_EXERCISE_CATEGORY,
+  CUSTOM_EXERCISE_ID_PREFIX,
+  type CustomExerciseInput,
+} from '../lib/customExercise'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../engines/targets'
 import {
@@ -68,14 +80,16 @@ import type {
   ProgramDeloadMode,
   ExerciseFeedback,
   ExerciseFeedbackRecommendation,
+  Exercise,
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 5
+const BACKUP_VERSION = 6
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
-// photos; v1-v4 files predate exercise feedback. Missing arrays normalize to [].
-const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5] as const
+// photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises. Missing
+// arrays normalize to [].
+const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'
@@ -99,6 +113,7 @@ export interface HypertrophyOSBackup {
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
     exerciseFeedback: ExerciseFeedback[]
+    customExercises: Exercise[]
   }
 }
 
@@ -114,6 +129,7 @@ export interface BackupRestoreResult {
   templatesRestored: number
   templateExercisesRestored: number
   exerciseFeedbackRestored: number
+  customExercisesRestored: number
 }
 
 export interface HypertrophyOSWorkoutTemplateExport {
@@ -227,6 +243,51 @@ export async function deleteWorkout(workoutId: string): Promise<void> {
     await db.workoutExercises.where({ workoutId }).delete()
     await db.workouts.delete(workoutId)
   })
+}
+
+// ---- Custom exercise library ---------------------------------------------
+
+export async function listCustomExercises(): Promise<Exercise[]> {
+  return db.customExercises.orderBy('name').toArray()
+}
+
+export async function createCustomExercise(input: CustomExerciseInput): Promise<string> {
+  const id = newId('custom')
+  const exercise = buildCustomExerciseRecord(input, id)
+  const nameCollision = findExerciseByName(exercise.name)
+  if (nameCollision) throw new Error('An exercise with this name already exists.')
+  await db.customExercises.put(exercise)
+  upsertCustomExercise(exercise)
+  return id
+}
+
+export async function updateCustomExercise(id: string, input: CustomExerciseInput): Promise<void> {
+  const existing = await db.customExercises.get(id)
+  if (!existing) throw new Error('Custom exercise not found.')
+  const exercise = buildCustomExerciseRecord(input, id)
+  const nameCollision = findExerciseByName(exercise.name)
+  if (nameCollision && nameCollision.id !== id) {
+    throw new Error('An exercise with this name already exists.')
+  }
+  await db.customExercises.put(exercise)
+  upsertCustomExercise(exercise)
+}
+
+export async function deleteCustomExercise(id: string): Promise<void> {
+  const existing = await db.customExercises.get(id)
+  if (!existing) throw new Error('Custom exercise not found.')
+  const [workoutUseCount, templateExercises] = await Promise.all([
+    db.workoutExercises.where('exerciseId').equals(id).count(),
+    db.templateExercises.toArray(),
+  ])
+  if (workoutUseCount > 0 || templateExercises.some((exercise) => exercise.exerciseId === id)) {
+    throw new Error('This custom exercise is used by a workout or saved program and cannot be deleted.')
+  }
+  await db.transaction('rw', db.customExercises, db.exerciseFeedback, async () => {
+    await db.customExercises.delete(id)
+    await db.exerciseFeedback.delete(exerciseFeedbackId(id))
+  })
+  removeCustomExerciseContent(id)
 }
 
 // ---- Generated workouts (Phase 2) ------------------------------------------
@@ -2817,6 +2878,63 @@ function normalizeBackupExerciseFeedback(value: unknown, label: string): Exercis
   }
 }
 
+function normalizeBackupCustomExercise(value: unknown, label: string): Exercise {
+  const obj = asRecord(value, label)
+  if (!boolField(obj, 'isCustom', label) || stringField(obj, 'source', label) !== 'user') {
+    throw new Error(`${label} must be a user custom exercise.`)
+  }
+  if (obj.category !== CUSTOM_EXERCISE_CATEGORY) {
+    throw new Error(`${label}.category must be ${CUSTOM_EXERCISE_CATEGORY}.`)
+  }
+  const rawImages = optionalStringArrayField(obj, 'images', label)
+  if (rawImages.length > 0) throw new Error(`${label}.images must be empty for custom exercises.`)
+  const rawMuscles = obj.muscles
+  if (!Array.isArray(rawMuscles) || rawMuscles.length === 0) {
+    throw new Error(`${label}.muscles must contain a primary muscle.`)
+  }
+  const seen = new Set<number>()
+  let primaryMuscleGroupId: number | null = null
+  const secondaryMuscleGroupIds: number[] = []
+  for (const [index, item] of rawMuscles.entries()) {
+    const muscleLabel = `${label}.muscles[${index}]`
+    const muscle = asRecord(item, muscleLabel)
+    const muscleGroupId = finiteNumberField(muscle, 'muscleGroupId', muscleLabel)
+    if (!Number.isInteger(muscleGroupId) || muscleGroupId < 1 || muscleGroupId > 14 || seen.has(muscleGroupId)) {
+      throw new Error(`${muscleLabel}.muscleGroupId must be a unique canonical id.`)
+    }
+    const role = oneOf(muscle.role, ['primary', 'secondary'] as const, `${muscleLabel}.role`)
+    const expectedWeight = role === 'primary' ? 1 : 0.5
+    const weight = finiteNumberField(muscle, 'weight', muscleLabel)
+    if (Math.abs(weight - expectedWeight) > 0.0001) {
+      throw new Error(`${muscleLabel}.weight does not match its role.`)
+    }
+    seen.add(muscleGroupId)
+    if (role === 'primary') {
+      if (primaryMuscleGroupId != null) throw new Error(`${label} must contain one primary muscle.`)
+      primaryMuscleGroupId = muscleGroupId
+    } else {
+      secondaryMuscleGroupIds.push(muscleGroupId)
+    }
+  }
+  if (primaryMuscleGroupId == null) throw new Error(`${label} must contain one primary muscle.`)
+  return buildCustomExerciseRecord(
+    {
+      name: stringField(obj, 'name', label),
+      force: optionalNullableStringField(obj, 'force', label),
+      level: oneOf(obj.level, ['beginner', 'intermediate', 'expert'] as const, `${label}.level`),
+      mechanic:
+        obj.mechanic == null
+          ? null
+          : oneOf(obj.mechanic, ['compound', 'isolation'] as const, `${label}.mechanic`),
+      equipment: optionalNullableStringField(obj, 'equipment', label),
+      instructions: optionalStringArrayField(obj, 'instructions', label),
+      primaryMuscleGroupId,
+      secondaryMuscleGroupIds,
+    },
+    stringField(obj, 'id', label),
+  )
+}
+
 function normalizeBackupProgram(value: unknown, label: string): Program {
   const obj = asRecord(value, label)
   const cycleCount = clamp(Math.round(finiteNumberField(obj, 'cycleCount', label)), 1, 52)
@@ -2987,6 +3105,7 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const programIds = new Set(data.programs.map((program) => program.id))
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
   const feedbackExerciseIds = new Set<string>()
+  const customExerciseIds = new Set<string>()
   const activePrograms = data.programs.filter((program) => program.status === 'active')
   if (activePrograms.length > 1) throw new Error('Backup has more than one active program.')
   if (data.planConfig.activeGymProfileId != null && !gymProfileIds.has(data.planConfig.activeGymProfileId)) {
@@ -3020,6 +3139,30 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
       throw new Error(`Backup has duplicate exercise feedback for ${feedback.exerciseId}.`)
     }
     feedbackExerciseIds.add(feedback.exerciseId)
+  }
+  for (const exercise of data.customExercises) {
+    if (!exercise.id.startsWith(CUSTOM_EXERCISE_ID_PREFIX)) {
+      throw new Error(`Custom exercise ${exercise.id} does not use the custom_ id prefix.`)
+    }
+    if (customExerciseIds.has(exercise.id)) {
+      throw new Error(`Backup has duplicate custom exercise ${exercise.id}.`)
+    }
+    customExerciseIds.add(exercise.id)
+  }
+  for (const we of data.workoutExercises) {
+    if (we.exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX) && !customExerciseIds.has(we.exerciseId)) {
+      throw new Error(`Backup workout exercise ${we.id} points to a missing custom exercise.`)
+    }
+  }
+  for (const te of data.templateExercises) {
+    if (te.exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX) && !customExerciseIds.has(te.exerciseId)) {
+      throw new Error(`Backup template exercise ${te.id} points to a missing custom exercise.`)
+    }
+  }
+  for (const feedback of data.exerciseFeedback) {
+    if (feedback.exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX) && !customExerciseIds.has(feedback.exerciseId)) {
+      throw new Error(`Backup feedback points to a missing custom exercise ${feedback.exerciseId}.`)
+    }
   }
   for (const row of data.gymEquipment) {
     if (!gymProfileIds.has(row.gymProfileId)) {
@@ -3084,6 +3227,9 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       exerciseFeedback: Array.isArray(data.exerciseFeedback)
         ? tableArray(data, 'exerciseFeedback', normalizeBackupExerciseFeedback)
         : [],
+      customExercises: Array.isArray(data.customExercises)
+        ? tableArray(data, 'customExercises', normalizeBackupCustomExercise)
+        : [],
     },
   }
   ensureBackupLinks(normalized.data)
@@ -3114,6 +3260,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     workoutTemplates,
     templateExercises,
     exerciseFeedback,
+    customExercises,
   ] = await Promise.all([
     getSettings(),
     getPlanConfig(),
@@ -3128,6 +3275,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.workoutTemplates.toArray(),
     db.templateExercises.toArray(),
     db.exerciseFeedback.toArray(),
+    db.customExercises.toArray(),
   ])
 
   const backup: HypertrophyOSBackup = {
@@ -3177,6 +3325,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
       exerciseFeedback: exerciseFeedback.sort(
         (a, b) => a.updatedAt - b.updatedAt || a.exerciseId.localeCompare(b.exerciseId),
       ),
+      customExercises: customExercises.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     },
   }
   return `${JSON.stringify(backup, null, 2)}\n`
@@ -3198,6 +3347,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     workoutTemplates,
     templateExercises,
     exerciseFeedback,
+    customExercises,
   } = backup.data
 
   await db.transaction(
@@ -3216,6 +3366,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.workoutTemplates,
       db.templateExercises,
       db.exerciseFeedback,
+      db.customExercises,
     ],
     async () => {
       await db.exerciseSets.clear()
@@ -3228,6 +3379,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       await db.programs.clear()
       await db.templateExercises.clear()
       await db.exerciseFeedback.clear()
+      await db.customExercises.clear()
       await db.workoutTemplates.clear()
       await db.settings.clear()
       await db.planConfig.clear()
@@ -3244,8 +3396,10 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
       if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
       if (exerciseFeedback.length > 0) await db.exerciseFeedback.bulkPut(exerciseFeedback)
+      if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
     },
   )
+  hydrateCustomExercises(customExercises)
   await syncBodyweightSettingFromLatestMetric()
 
   return {
@@ -3260,6 +3414,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     templatesRestored: workoutTemplates.length,
     templateExercisesRestored: templateExercises.length,
     exerciseFeedbackRestored: exerciseFeedback.length,
+    customExercisesRestored: customExercises.length,
   }
 }
 

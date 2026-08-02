@@ -209,7 +209,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
 | Excluded exercises | Block exercises from recommendations | Built / Partial | Exercise detail can persist exclusions; the generator honors them when an eligible alternative exists. |
 | Preferred exercises | Prefer/favorite exercises in generation | Built / Partial | Exercise detail and completed-workout cards persist explicit rating and recommend more/less feedback; broader replacement UX remains. |
-| Custom exercises | User-created exercises | Built / Partial | Verify full metadata, equipment, muscles, and history integration. |
+| Custom exercises | User-created exercises | Built / Partial | Local custom strength records now support full metadata, canonical muscles, library CRUD, generator/history integration, and backup; custom cardio/media and richer movement fields remain future work. |
 | Saved workouts | Save sessions and reuse later | Missing / Partial | Need save, load, edit, and generate variants from saved templates. |
 | Saved workout adaptation | Original weights, current recommendations, or latest logged weights | Missing | Add when saved workouts are built. |
 | On-demand workouts | Browse prebuilt/guided sessions | Built / Partial | Workout Home ships a small offline local catalog; multi-week authored plans and broader self-host extension remain future work. |

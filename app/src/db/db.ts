@@ -1,5 +1,5 @@
 // IndexedDB persistence (Dexie). The logged set is the source of truth;
-// static exercise content lives in memory (see content.ts).
+// bundled exercise content is in memory and local custom content is persisted here.
 import Dexie, { type Table } from 'dexie'
 import { clamp } from '../lib/num'
 import { PLATE_CONFIG } from '../lib/plates'
@@ -18,6 +18,7 @@ import type {
   TemplateExercise,
   Program,
   ExerciseFeedback,
+  Exercise,
 } from '../types'
 
 export class WorkoutDB extends Dexie {
@@ -34,6 +35,7 @@ export class WorkoutDB extends Dexie {
   workoutTemplates!: Table<WorkoutTemplate, string>
   templateExercises!: Table<TemplateExercise, string>
   exerciseFeedback!: Table<ExerciseFeedback, string>
+  customExercises!: Table<Exercise, string>
 
   constructor(name = 'hypertrophyos') {
     super(name)
@@ -69,6 +71,10 @@ export class WorkoutDB extends Dexie {
     // v8: durable exercise ratings and generator recommendation preferences.
     this.version(8).stores({
       exerciseFeedback: 'id, exerciseId, updatedAt',
+    })
+    // v9: user-owned custom strength exercises, kept separate from bundled content.
+    this.version(9).stores({
+      customExercises: 'id, name, category',
     })
   }
 }
@@ -166,6 +172,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     workoutTemplates,
     templateExercises,
     exerciseFeedback,
+    customExercises,
   ] = await Promise.all([
     target.workouts.count(),
     target.workoutExercises.count(),
@@ -180,6 +187,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     target.workoutTemplates.count(),
     target.templateExercises.count(),
     target.exerciseFeedback.count(),
+    target.customExercises.count(),
   ])
   return (
     workouts +
@@ -194,7 +202,8 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
       programs +
       workoutTemplates +
       templateExercises +
-      exerciseFeedback >
+      exerciseFeedback +
+      customExercises >
     0
   )
 }
@@ -220,6 +229,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       workoutTemplates,
       templateExercises,
       exerciseFeedback,
+      customExercises,
     ] = await Promise.all([
       legacy.workouts.toArray(),
       legacy.workoutExercises.toArray(),
@@ -234,6 +244,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       legacy.workoutTemplates.toArray(),
       legacy.templateExercises.toArray(),
       legacy.exerciseFeedback.toArray(),
+      legacy.customExercises.toArray(),
     ])
 
     await db.transaction(
@@ -252,6 +263,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.workoutTemplates,
         db.templateExercises,
         db.exerciseFeedback,
+        db.customExercises,
       ],
       async () => {
         if (workouts.length > 0) await db.workouts.bulkPut(workouts)
@@ -275,6 +287,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
         if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
         if (exerciseFeedback.length > 0) await db.exerciseFeedback.bulkPut(exerciseFeedback)
+        if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
       },
     )
   } finally {

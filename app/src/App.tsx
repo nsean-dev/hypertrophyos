@@ -2,6 +2,7 @@ import { Suspense, lazy } from 'react'
 import { createBrowserRouter, RouterProvider } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, migrateLegacyDatabase } from './db/db'
+import { hydrateCustomExercises } from './db/content'
 import Layout from './ui/Layout'
 
 const WorkoutHome = lazy(() => import('./features/workout/WorkoutHome'))
@@ -46,6 +47,7 @@ const router = createBrowserRouter([
 function AppContent() {
   const settings = useLiveQuery(async () => {
     await migrateLegacyDatabase()
+    hydrateCustomExercises(await db.customExercises.toArray())
     return (await db.settings.get('singleton')) ?? null
   }, [])
   if (settings === undefined) return <PageFallback />

@@ -55,6 +55,12 @@ vi.mock('../../db/content', () => ({
   imageUrl: (path: string) => `/test-images/${path}`,
 }))
 
+vi.mock('../../db/operations', () => ({
+  listCustomExercises: vi.fn().mockResolvedValue([]),
+  createCustomExercise: vi.fn(),
+  updateCustomExercise: vi.fn(),
+}))
+
 function renderLibrary() {
   return render(
     <MemoryRouter initialEntries={['/library']}>

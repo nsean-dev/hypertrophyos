@@ -63,7 +63,7 @@ export default function Settings() {
       const file = input.files?.[0]
       if (!file) return
       const ok = confirm(
-        'Restore this backup? It will replace local workouts, programs, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.',
+        'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.',
       )
       if (!ok) return
       setRestoring(true)
@@ -73,6 +73,7 @@ export default function Settings() {
       setMessage(
         `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, ` +
           `${restored.programsRestored} programs, ${restored.templatesRestored} templates, ` +
+          `${restored.customExercisesRestored} custom exercises, ` +
           `${restored.exerciseFeedbackRestored} exercise feedback records, ` +
           `${restored.gymProfilesRestored} gym profiles, ` +
           `${restored.bodyMetricsRestored} body snapshots, and ${restored.progressPhotosRestored} photos.`,
@@ -266,7 +267,7 @@ export default function Settings() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Backup</h2>
         <p className="text-xs text-muted-deep">
-          Full backups include local workouts, sets, programs, templates, exercise feedback, plan settings, app preferences, gym profiles, body snapshots, and photos.
+          Full backups include local workouts, sets, custom exercises, programs, templates, exercise feedback, plan settings, app preferences, gym profiles, body snapshots, and photos.
         </p>
 
         <div className="flex flex-wrap gap-2">
@@ -294,7 +295,7 @@ export default function Settings() {
       </section>
 
       <p className="text-center text-[11px] text-muted-deep">
-        {EXERCISES.length} exercises - free-exercise-db (Unlicense) - HypertrophyOS
+        {EXERCISES.length} exercises - bundled free-exercise-db (Unlicense) plus local custom content - HypertrophyOS
       </p>
     </div>
   )

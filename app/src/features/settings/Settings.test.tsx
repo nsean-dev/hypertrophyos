@@ -41,7 +41,7 @@ vi.mock('../../ui/hooks', () => ({
 }))
 
 const RESTORE_CONFIRMATION =
-  'Restore this backup? It will replace local workouts, programs, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.'
+  'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.'
 
 const RESTORED_COUNTS: BackupRestoreResult = {
   workoutsRestored: 3,
@@ -55,6 +55,7 @@ const RESTORED_COUNTS: BackupRestoreResult = {
   templatesRestored: 4,
   templateExercisesRestored: 7,
   exerciseFeedbackRestored: 3,
+  customExercisesRestored: 2,
 }
 
 function getBackupInput(container: HTMLElement): HTMLInputElement {
@@ -197,7 +198,7 @@ describe('Settings backup controls', () => {
 
     expect(
       await screen.findByText(
-        'Restored 12 sets, 3 workouts, 2 programs, 4 templates, 3 exercise feedback records, 1 gym profiles, 5 body snapshots, and 6 photos.',
+        'Restored 12 sets, 3 workouts, 2 programs, 4 templates, 2 custom exercises, 3 exercise feedback records, 1 gym profiles, 5 body snapshots, and 6 photos.',
       ),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()

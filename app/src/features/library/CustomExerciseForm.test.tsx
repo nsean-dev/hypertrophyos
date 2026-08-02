@@ -1,0 +1,77 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Exercise } from '../../types'
+import CustomExerciseForm from './CustomExerciseForm'
+
+const mocks = vi.hoisted(() => ({
+  createCustomExercise: vi.fn(),
+  updateCustomExercise: vi.fn(),
+}))
+
+vi.mock('../../db/operations', () => mocks)
+
+const custom: Exercise = {
+  id: 'custom_press',
+  name: 'Custom Press',
+  force: 'push',
+  level: 'intermediate',
+  mechanic: 'compound',
+  equipment: 'dumbbell',
+  category: 'strength',
+  instructions: ['Brace.'],
+  images: [],
+  muscles: [
+    { muscleGroupId: 1, role: 'primary', weight: 1 },
+    { muscleGroupId: 3, role: 'secondary', weight: 0.5 },
+  ],
+  isCustom: true,
+  source: 'user',
+}
+
+describe('CustomExerciseForm', () => {
+  beforeEach(() => {
+    mocks.createCustomExercise.mockReset().mockResolvedValue('custom_new')
+    mocks.updateCustomExercise.mockReset().mockResolvedValue(undefined)
+  })
+
+  it('creates a custom strength exercise with selected canonical muscles', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Landmine Press')
+    await user.selectOptions(screen.getByLabelText('Primary muscle'), '2')
+    await user.click(screen.getByRole('checkbox', { name: 'Chest' }))
+    await user.type(screen.getByLabelText('Equipment'), 'landmine')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    expect(mocks.createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Landmine Press',
+      primaryMuscleGroupId: 2,
+      secondaryMuscleGroupIds: [1],
+      equipment: 'landmine',
+    }))
+    expect(onSaved).toHaveBeenCalledWith('custom_new')
+  })
+
+  it('updates an existing custom exercise without changing its id', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    render(<CustomExerciseForm initial={custom} onSaved={onSaved} onCancel={vi.fn()} />)
+
+    const name = screen.getByLabelText('Name')
+    await user.clear(name)
+    await user.type(name, 'Renamed Press')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    expect(mocks.updateCustomExercise).toHaveBeenCalledWith('custom_press', expect.objectContaining({
+      name: 'Renamed Press',
+      primaryMuscleGroupId: 1,
+    }))
+    expect(onSaved).toHaveBeenCalledWith('custom_press')
+  })
+})

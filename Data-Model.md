@@ -21,6 +21,7 @@ MuscleGroup (14 fixed rows)
 Exercise ──< ExerciseMuscle >── MuscleGroup
 Exercise ──< ExerciseImage
 Exercise ──< ExerciseFeedback
+CustomExercise (local source records; same content shape as Exercise)
 PlanConfig (singleton per user) ──< PlanEquipment >── Equipment
 GymProfile ──< GymEquipment >── Equipment
 Program ──< WorkoutTemplate ──< TemplateExercise
@@ -46,11 +47,13 @@ The 14 canonical groups. Fixed seed data.
 | display_order | int | |
 
 ### Exercise
-One row per exercise, imported from `exercises.json`.
+One row per bundled exercise, imported from `exercises.json`. User-created exercises use the
+same normalized shape in the local `customExercises` source table and carry `is_custom = true`
+and `source = "user"`.
 
 | Field | Type | Notes |
 |---|---|---|
-| id | text PK | dataset `id` (e.g. `Alternate_Incline_Dumbbell_Curl`) |
+| id | text PK | bundled dataset id or generated `custom_...` id |
 | name | text | |
 | force | enum? | push / pull / static (nullable — 3% missing) |
 | level | enum | beginner / intermediate / expert |
@@ -60,6 +63,15 @@ One row per exercise, imported from `exercises.json`.
 | instructions | text[] | ordered steps |
 | is_custom | bool | true for user-created exercises |
 | source | text | "free-exercise-db" / "hypertrophyos" / "user" / "wger" (license tracking) |
+
+### CustomExercise (local source table)
+
+Custom rows reuse the normalized `Exercise` fields above so all existing workout slots and pure
+engines can resolve them synchronously after app startup hydration. The first custom-exercise
+slice creates strength records with one primary canonical muscle link (weight 1.0), optional
+secondary links (weight 0.5), editable metadata/instructions, and no images. Deletion is blocked
+once a workout slot or saved/program template references the id; editing leaves logged sets
+untouched and derived analytics use the current content mapping.
 
 ### ExerciseMuscle (join)
 Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.

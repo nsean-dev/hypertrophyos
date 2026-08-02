@@ -1,0 +1,228 @@
+import { useState } from 'react'
+import { EQUIPMENT } from '../../db/content'
+import { createCustomExercise, updateCustomExercise } from '../../db/operations'
+import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import type { CustomExerciseInput } from '../../lib/customExercise'
+import { reportError } from '../../ui/errors'
+import type { Exercise } from '../../types'
+
+interface CustomExerciseFormProps {
+  initial?: Exercise
+  onSaved: (id: string) => void
+  onCancel: () => void
+}
+
+function primaryMuscleId(exercise: Exercise | undefined): number {
+  return exercise?.muscles.find((muscle) => muscle.role === 'primary')?.muscleGroupId ?? 1
+}
+
+function secondaryMuscleIds(exercise: Exercise | undefined): Set<number> {
+  return new Set(
+    exercise?.muscles
+      .filter((muscle) => muscle.role === 'secondary')
+      .map((muscle) => muscle.muscleGroupId) ?? [],
+  )
+}
+
+export default function CustomExerciseForm({ initial, onSaved, onCancel }: CustomExerciseFormProps) {
+  const [name, setName] = useState(initial?.name ?? '')
+  const [force, setForce] = useState(initial?.force ?? '')
+  const [level, setLevel] = useState<Exercise['level']>(initial?.level ?? 'beginner')
+  const [mechanic, setMechanic] = useState<NonNullable<Exercise['mechanic']> | ''>(initial?.mechanic ?? '')
+  const [equipment, setEquipment] = useState(initial?.equipment ?? '')
+  const [primaryId, setPrimaryId] = useState(primaryMuscleId(initial))
+  const [secondaryIds, setSecondaryIds] = useState<Set<number>>(() => secondaryMuscleIds(initial))
+  const [instructions, setInstructions] = useState(initial?.instructions.join('\n') ?? '')
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  function toggleSecondary(id: number) {
+    setSecondaryIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function changePrimary(id: number) {
+    setPrimaryId(id)
+    setSecondaryIds((current) => {
+      const next = new Set(current)
+      next.delete(id)
+      return next
+    })
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving) return
+    setSaving(true)
+    setError(null)
+    const input: CustomExerciseInput = {
+      name,
+      force: force || null,
+      level,
+      mechanic: mechanic || null,
+      equipment: equipment || null,
+      instructions: instructions.split(/\r?\n/),
+      primaryMuscleGroupId: primaryId,
+      secondaryMuscleGroupIds: [...secondaryIds],
+    }
+    try {
+      if (initial) {
+        await updateCustomExercise(initial.id, input)
+        onSaved(initial.id)
+      } else {
+        onSaved(await createCustomExercise(input))
+      }
+    } catch (err) {
+      reportError(err, 'Could not save custom exercise')
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="ol-card flex flex-col gap-4 p-4">
+      <div>
+        <h2 className="font-display text-2xl text-ink">
+          {initial ? 'Edit custom exercise' : 'Create custom exercise'}
+        </h2>
+        <p className="mt-1 text-xs text-muted-deep">
+          Custom exercises use the same canonical muscle and progression rules as the bundled library.
+        </p>
+      </div>
+
+      <label className="text-sm text-muted">
+        Name
+        <input
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+          autoFocus
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+        />
+      </label>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="text-sm text-muted">
+          Primary muscle
+          <select
+            aria-label="Primary muscle"
+            value={primaryId}
+            onChange={(event) => changePrimary(Number(event.target.value))}
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            {MUSCLE_GROUPS.map((muscle) => (
+              <option key={muscle.id} value={muscle.id}>{muscle.name}</option>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm text-muted">
+          Equipment
+          <input
+            aria-label="Equipment"
+            list="custom-exercise-equipment"
+            value={equipment}
+            onChange={(event) => setEquipment(event.target.value)}
+            placeholder="e.g. landmine"
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          />
+          <datalist id="custom-exercise-equipment">
+            {EQUIPMENT.map((item) => <option key={item} value={item} />)}
+          </datalist>
+        </label>
+      </div>
+
+      <fieldset>
+        <legend className="text-sm text-muted">Secondary muscles</legend>
+        <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {MUSCLE_GROUPS.filter((muscle) => muscle.id !== primaryId).map((muscle) => (
+            <label key={muscle.id} className="flex items-center gap-2 rounded-lg border border-ink/10 px-2.5 py-2 text-xs text-muted">
+              <input
+                type="checkbox"
+                checked={secondaryIds.has(muscle.id)}
+                onChange={() => toggleSecondary(muscle.id)}
+              />
+              {muscle.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <label className="text-sm text-muted">
+          Level
+          <select
+            aria-label="Level"
+            value={level}
+            onChange={(event) => setLevel(event.target.value as Exercise['level'])}
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            <option value="beginner">Beginner</option>
+            <option value="intermediate">Intermediate</option>
+            <option value="expert">Expert</option>
+          </select>
+        </label>
+        <label className="text-sm text-muted">
+          Mechanic
+          <select
+            aria-label="Mechanic"
+            value={mechanic}
+            onChange={(event) => setMechanic(event.target.value as NonNullable<Exercise['mechanic']> | '')}
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            <option value="">Not specified</option>
+            <option value="compound">Compound</option>
+            <option value="isolation">Isolation</option>
+          </select>
+        </label>
+        <label className="text-sm text-muted">
+          Force
+          <select
+            aria-label="Force"
+            value={force}
+            onChange={(event) => setForce(event.target.value)}
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            <option value="">Not specified</option>
+            <option value="push">Push</option>
+            <option value="pull">Pull</option>
+            <option value="static">Static</option>
+          </select>
+        </label>
+      </div>
+
+      <label className="text-sm text-muted">
+        Instructions (one step per line)
+        <textarea
+          value={instructions}
+          onChange={(event) => setInstructions(event.target.value)}
+          rows={4}
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+        />
+      </label>
+
+      {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={saving}
+          className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-50"
+        >
+          {saving ? 'Saving...' : initial ? 'Save changes' : 'Create exercise'}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="rounded-lg border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-50"
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  )
+}

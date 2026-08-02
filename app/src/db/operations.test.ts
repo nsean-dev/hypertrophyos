@@ -1508,9 +1508,34 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v6CustomFixture() {
+    const f = v5FeedbackFixture()
+    f.version = 6
+    f.data.customExercises = [
+      {
+        id: 'custom_landmine_press',
+        name: '  Landmine Press  ',
+        force: 'push',
+        level: 'intermediate',
+        mechanic: 'compound',
+        equipment: 'landmine',
+        category: 'strength',
+        instructions: ['  Brace your trunk. ', 'Press upward.'],
+        images: [],
+        muscles: [
+          { muscleGroupId: 2, role: 'primary', weight: 1 },
+          { muscleGroupId: 1, role: 'secondary', weight: 0.5 },
+        ],
+        isCustom: true,
+        source: 'user',
+      },
+    ]
+    return f
+  }
+
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
-    expect(backup.version).toBe(5)
+    expect(backup.version).toBe(6)
     expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
     expect(backup.data.gymProfiles).toHaveLength(1)
     expect(backup.data.gymProfiles[0]).toMatchObject({
@@ -1530,7 +1555,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v4 progress photos', () => {
     const backup = normalizeHypertrophyOSBackup(v4Fixture())
-    expect(backup.version).toBe(5)
+    expect(backup.version).toBe(6)
     expect(backup.data.progressPhotos).toEqual([
       {
         id: 'pp_1',
@@ -1574,7 +1599,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
     const backup = normalizeHypertrophyOSBackup(v5FeedbackFixture())
-    expect(backup.version).toBe(5)
+    expect(backup.version).toBe(6)
     expect(backup.data.exerciseFeedback).toEqual([
       {
         id: `feedback:${EXERCISES[0].id}`,
@@ -1595,6 +1620,42 @@ describe('HypertrophyOS JSON backup', () => {
     expect(() => normalizeHypertrophyOSBackup(duplicate)).toThrow(/duplicate exercise feedback/i)
   })
 
+  it('round-trips v6 custom exercises with canonical metadata', () => {
+    const backup = normalizeHypertrophyOSBackup(v6CustomFixture())
+    expect(backup.version).toBe(6)
+    expect(backup.data.customExercises).toEqual([
+      {
+        id: 'custom_landmine_press',
+        name: 'Landmine Press',
+        force: 'push',
+        level: 'intermediate',
+        mechanic: 'compound',
+        equipment: 'landmine',
+        category: 'strength',
+        instructions: ['Brace your trunk.', 'Press upward.'],
+        images: [],
+        muscles: [
+          { muscleGroupId: 2, role: 'primary', weight: 1 },
+          { muscleGroupId: 1, role: 'secondary', weight: 0.5 },
+        ],
+        isCustom: true,
+        source: 'user',
+      },
+    ])
+  })
+
+  it('rejects fractional custom muscle ids and missing custom exercise links', () => {
+    const fractional = v6CustomFixture()
+    ;(fractional.data.customExercises as Record<string, unknown>[])[0].muscles = [
+      { muscleGroupId: 1.5, role: 'primary', weight: 1 },
+    ]
+    expect(() => normalizeHypertrophyOSBackup(fractional)).toThrow(/canonical id/i)
+
+    const missingLink = v6CustomFixture()
+    ;(missingLink.data.workoutExercises as Record<string, unknown>[])[0].exerciseId = 'custom_missing'
+    expect(() => normalizeHypertrophyOSBackup(missingLink)).toThrow(/missing custom exercise/i)
+  })
+
   it('round-trips v2 templates and sanitizes prescription fields like a workout exercise', () => {
     const backup = normalizeHypertrophyOSBackup(v2Fixture())
     expect(backup.data.workoutTemplates).toHaveLength(1)
@@ -1613,11 +1674,12 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutTemplates).toEqual([])
     expect(backup.data.templateExercises).toEqual([])
     expect(backup.data.exerciseFeedback).toEqual([])
+    expect(backup.data.customExercises).toEqual([])
   })
 
   it('rejects an unsupported backup version', () => {
     const f = v4Fixture()
-    f.version = 6
+    f.version = 7
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
   })
 

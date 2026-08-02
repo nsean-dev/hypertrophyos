@@ -1,5 +1,5 @@
-// Read-only exercise content, normalized once from exercises.json at module load.
-// Static library data lives in memory (873 rows); only user data goes to IndexedDB.
+// Bundled exercise content is normalized once from exercises.json at module load. The exported
+// in-memory view also receives local custom rows after app startup hydration.
 import rawExercises from '../data/exercises.json'
 import { canonicalMuscleId } from '../lib/muscleMap'
 import { EQUIPMENT_BACKFILL } from './equipmentBackfill'
@@ -67,10 +67,16 @@ function normalize(raw: RawExercise): Exercise {
   }
 }
 
-export const EXERCISES: Exercise[] = (rawExercises as RawExercise[]).map(normalize)
+const BUNDLED_EXERCISES: Exercise[] = (rawExercises as RawExercise[]).map(normalize)
+const BUNDLED_IDS = new Set(BUNDLED_EXERCISES.map((exercise) => exercise.id))
 
-const BY_ID = new Map(EXERCISES.map((e) => [e.id, e]))
-const BY_NAME = new Map(EXERCISES.map((e) => [e.name.toLowerCase(), e]))
+/** Synchronous content view used by pure engines; custom rows are hydrated at app startup. */
+export const EXERCISES: Exercise[] = [...BUNDLED_EXERCISES]
+
+const BY_ID = new Map<string, Exercise>()
+const BY_NAME = new Map<string, Exercise>()
+const BY_NORM = new Map<string, Exercise>()
+export const EQUIPMENT: string[] = []
 
 /**
  * Normalize a name to a token multiset: lowercase, strip punctuation,
@@ -88,10 +94,46 @@ function normalizeName(name: string): string {
     .join(' ')
 }
 
-const BY_NORM = new Map<string, Exercise>()
-for (const e of EXERCISES) {
-  const k = normalizeName(e.name)
-  if (!BY_NORM.has(k)) BY_NORM.set(k, e)
+function rebuildIndexes(): void {
+  BY_ID.clear()
+  BY_NAME.clear()
+  BY_NORM.clear()
+  for (const e of EXERCISES) {
+    BY_ID.set(e.id, e)
+    BY_NAME.set(e.name.toLowerCase(), e)
+    const k = normalizeName(e.name)
+    if (!BY_NORM.has(k)) BY_NORM.set(k, e)
+  }
+  const equipment = [...new Set(EXERCISES.map((e) => e.equipment).filter(Boolean) as string[])].sort()
+  EQUIPMENT.splice(0, EQUIPMENT.length, ...equipment)
+}
+
+rebuildIndexes()
+
+/** Replace the hydrated local custom rows while preserving the bundled dataset. */
+export function hydrateCustomExercises(customExercises: Exercise[]): void {
+  const safeCustom = customExercises.filter(
+    (exercise) => exercise.isCustom && exercise.source === 'user' && !BUNDLED_IDS.has(exercise.id),
+  )
+  EXERCISES.splice(0, EXERCISES.length, ...BUNDLED_EXERCISES, ...safeCustom)
+  rebuildIndexes()
+}
+
+/** Add or replace one local custom row after a successful write. */
+export function upsertCustomExercise(exercise: Exercise): void {
+  if (!exercise.isCustom || exercise.source !== 'user' || BUNDLED_IDS.has(exercise.id)) return
+  const index = EXERCISES.findIndex((item) => item.id === exercise.id)
+  if (index >= 0) EXERCISES[index] = exercise
+  else EXERCISES.push(exercise)
+  rebuildIndexes()
+}
+
+/** Remove one local custom row after a successful delete. */
+export function removeCustomExercise(id: string): void {
+  const index = EXERCISES.findIndex((exercise) => exercise.isCustom && exercise.id === id)
+  if (index < 0) return
+  EXERCISES.splice(index, 1)
+  rebuildIndexes()
 }
 
 export function getExercise(id: string): Exercise | undefined {
@@ -115,9 +157,6 @@ export function findExerciseByName(name: string): Exercise | undefined {
   }
   return BY_NORM.get(normalizeName(name))
 }
-
-/** Distinct equipment labels present in the dataset, sorted. */
-export const EQUIPMENT: string[] = [...new Set(EXERCISES.map((e) => e.equipment).filter(Boolean) as string[])].sort()
 
 // Pinned to an immutable commit SHA (not @main) so upstream/compromised content
 // can't silently change for users, and image URLs stay reproducible. Bump

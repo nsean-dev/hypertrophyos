@@ -1,5 +1,12 @@
-import { describe, it, expect } from 'vitest'
-import { EXERCISES, findExerciseByName, getExercise } from './content'
+import { afterEach, describe, it, expect } from 'vitest'
+import {
+  EXERCISES,
+  EQUIPMENT,
+  findExerciseByName,
+  getExercise,
+  hydrateCustomExercises,
+} from './content'
+import { buildCustomExerciseRecord } from '../lib/customExercise'
 
 describe('content / exercise matching', () => {
   it('loads the full dataset with normalized muscle links', () => {
@@ -65,5 +72,54 @@ describe('content / exercise matching', () => {
 
   it('returns undefined for genuinely unknown exercises', () => {
     expect(findExerciseByName('Underwater Basket Weaving')).toBeUndefined()
+  })
+})
+
+describe('custom exercise content hydration', () => {
+  const bundledCount = EXERCISES.length
+  const bundledEquipment = [...EQUIPMENT]
+
+  afterEach(() => {
+    hydrateCustomExercises([])
+  })
+
+  it('merges local custom rows into synchronous lookup and equipment indexes', () => {
+    const custom = buildCustomExerciseRecord(
+      {
+        name: 'Landmine Press',
+        force: 'push',
+        level: 'intermediate',
+        mechanic: 'compound',
+        equipment: 'landmine',
+        primaryMuscleGroupId: 2,
+        secondaryMuscleGroupIds: [1, 3],
+      },
+      'custom_landmine_press',
+    )
+
+    hydrateCustomExercises([custom])
+
+    expect(EXERCISES).toHaveLength(bundledCount + 1)
+    expect(getExercise(custom.id)).toEqual(custom)
+    expect(findExerciseByName('Landmine Press')).toEqual(custom)
+    expect(EQUIPMENT).toContain('landmine')
+  })
+
+  it('restores the bundled content view when local rows are cleared', () => {
+    const custom = buildCustomExerciseRecord(
+      {
+        name: 'Temporary Lift',
+        level: 'beginner',
+        mechanic: 'isolation',
+        primaryMuscleGroupId: 1,
+      },
+      'custom_temporary_lift',
+    )
+    hydrateCustomExercises([custom])
+    hydrateCustomExercises([])
+
+    expect(EXERCISES).toHaveLength(bundledCount)
+    expect(getExercise(custom.id)).toBeUndefined()
+    expect(EQUIPMENT).toEqual(bundledEquipment)
   })
 })

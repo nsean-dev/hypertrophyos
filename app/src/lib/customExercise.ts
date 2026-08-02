@@ -1,0 +1,73 @@
+import { muscleGroupById } from './muscleMap'
+import type { Exercise, ExerciseMuscle } from '../types'
+
+export const CUSTOM_EXERCISE_CATEGORY = 'strength'
+export const CUSTOM_EXERCISE_ID_PREFIX = 'custom_'
+export const MAX_CUSTOM_SECONDARY_MUSCLES = 13
+
+export interface CustomExerciseInput {
+  name: string
+  force?: string | null
+  level: Exercise['level']
+  mechanic: Exercise['mechanic']
+  equipment?: string | null
+  instructions?: readonly string[]
+  primaryMuscleGroupId: number
+  secondaryMuscleGroupIds?: readonly number[]
+}
+
+const LEVELS = new Set<Exercise['level']>(['beginner', 'intermediate', 'expert'])
+const MECHANICS = new Set<NonNullable<Exercise['mechanic']>>(['compound', 'isolation'])
+
+function cleanNullableText(value: string | null | undefined): string | null {
+  return typeof value === 'string' ? value.trim() || null : null
+}
+
+function canonicalMuscles(input: CustomExerciseInput): ExerciseMuscle[] {
+  if (!Number.isInteger(input.primaryMuscleGroupId) || !muscleGroupById(input.primaryMuscleGroupId)) {
+    throw new Error('Choose a valid primary muscle group.')
+  }
+  const secondary = new Set<number>()
+  for (const id of input.secondaryMuscleGroupIds ?? []) {
+    if (!Number.isInteger(id) || !muscleGroupById(id) || id === input.primaryMuscleGroupId) continue
+    secondary.add(id)
+    if (secondary.size >= MAX_CUSTOM_SECONDARY_MUSCLES) break
+  }
+  return [
+    { muscleGroupId: input.primaryMuscleGroupId, role: 'primary', weight: 1 },
+    ...[...secondary]
+      .sort((a, b) => a - b)
+      .map((muscleGroupId) => ({ muscleGroupId, role: 'secondary' as const, weight: 0.5 })),
+  ]
+}
+
+/** Build the normalized, generator-compatible content row for a user exercise. */
+export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string): Exercise {
+  const name = input.name.trim()
+  if (!name) throw new Error('Custom exercise name is required.')
+  const cleanId = id.trim()
+  if (!cleanId.startsWith(CUSTOM_EXERCISE_ID_PREFIX)) {
+    throw new Error('Custom exercise ids must use the custom_ prefix.')
+  }
+  if (!LEVELS.has(input.level)) throw new Error('Choose a valid exercise level.')
+  if (input.mechanic != null && !MECHANICS.has(input.mechanic)) {
+    throw new Error('Choose a valid exercise mechanic.')
+  }
+
+  return {
+    id: cleanId,
+    name,
+    force: cleanNullableText(input.force),
+    level: input.level,
+    mechanic: input.mechanic,
+    equipment: cleanNullableText(input.equipment),
+    category: CUSTOM_EXERCISE_CATEGORY,
+    instructions: (input.instructions ?? [])
+      .map((step) => step.trim())
+      .filter((step) => step.length > 0),
+    images: [],
+    muscles: canonicalMuscles(input),
+    isCustom: true,
+    source: 'user',
+  }
+}

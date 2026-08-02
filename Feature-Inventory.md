@@ -30,6 +30,13 @@ A floating **Start Workout** button appears across most tabs.
 - A **Focus Exercise** is highlighted/labeled at the top of the list.
 - Large **Start Workout** call-to-action.
 
+### Exercise library / custom exercises
+- Browse/search/filter the bundled exercise library plus local custom strength exercises.
+- **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
+  one primary plus optional secondary canonical muscle groups.
+- Custom exercise detail supports editing and guarded deletion; custom records remain available
+  to manual selection, generation, history, and analytics.
+
 ### Swap Workout sheet
 - **Within Training Split**: pick from the configured split days (Push / Pull / Leg), with the current selection checked.
 - **New Workout** options:

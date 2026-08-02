@@ -1,15 +1,20 @@
+import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { getExercise } from '../../db/content'
-import { addExerciseToWorkout } from '../../db/operations'
+import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
+import { reportError } from '../../ui/errors'
 import ExerciseFeedbackControl from './ExerciseFeedbackControl'
+import CustomExerciseForm from './CustomExerciseForm'
 
 export default function ExerciseDetail() {
   const { exerciseId } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const pickWorkoutId = params.get('pick')
+  const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const exercise = exerciseId ? getExercise(exerciseId) : undefined
 
   if (!exercise) {
@@ -20,6 +25,35 @@ export default function ExerciseDetail() {
     if (!pickWorkoutId || !exercise) return
     await addExerciseToWorkout(pickWorkoutId, exercise.id)
     navigate(`/workout/${pickWorkoutId}`)
+  }
+
+  async function remove() {
+    if (!exercise?.isCustom || deleting) return
+    if (!window.confirm(`Delete custom exercise "${exercise.name}"?`)) return
+    setDeleting(true)
+    try {
+      await deleteCustomExercise(exercise.id)
+      navigate('/library')
+    } catch (err) {
+      reportError(err, 'Could not delete custom exercise')
+    } finally {
+      setDeleting(false)
+    }
+  }
+
+  if (exercise.isCustom && editing) {
+    return (
+      <div className="flex flex-col gap-4 px-4 py-4">
+        <button onClick={() => setEditing(false)} className="self-start text-sm text-muted">
+          Cancel editing
+        </button>
+        <CustomExerciseForm
+          initial={exercise}
+          onSaved={() => setEditing(false)}
+          onCancel={() => setEditing(false)}
+        />
+      </div>
+    )
   }
 
   return (
@@ -35,6 +69,29 @@ export default function ExerciseDetail() {
           {exercise.mechanic ?? 'n/a'} - {exercise.category}
         </p>
       </div>
+
+      {exercise.isCustom && (
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-accent/20 bg-accent/5 p-3">
+          <p className="text-xs text-muted">Private custom exercise</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="rounded-md border border-ink/10 px-3 py-1.5 text-xs font-semibold text-ink"
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              onClick={() => void remove()}
+              disabled={deleting}
+              className="rounded-md border border-rose-400/30 px-3 py-1.5 text-xs font-semibold text-rose-400 disabled:opacity-50"
+            >
+              {deleting ? 'Deleting...' : 'Delete'}
+            </button>
+          </div>
+        </div>
+      )}
 
       <MuscleTags muscles={exercise.muscles} />
 

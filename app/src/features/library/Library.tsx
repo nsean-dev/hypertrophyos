@@ -1,13 +1,16 @@
 import { useMemo, useState, useEffect } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router'
 import { EXERCISES, EQUIPMENT } from '../../db/content'
+import { listCustomExercises } from '../../db/operations'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
 import type { Exercise, Region } from '../../types'
+import CustomExerciseForm from './CustomExerciseForm'
 
 /**
- * Browse / search the 873-exercise library. When opened with ?pick=<workoutId>
+ * Browse / search the bundled and local exercise library. When opened with ?pick=<workoutId>
  * it acts as an exercise picker that adds the tapped exercise to that workout.
  */
 export default function Library({
@@ -31,6 +34,14 @@ export default function Library({
   const [force, setForce] = useState<Exercise['force']>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [region, setRegion] = useState<Region | null>(null)
+  const [creatingCustom, setCreatingCustom] = useState(false)
+  const customExercises = useLiveQuery(() => listCustomExercises(), [])
+  const libraryExercises = useMemo(() => {
+    // The live query is the reactive invalidation signal; content.ts keeps the same
+    // synchronous array available to pure engines and existing library consumers.
+    void customExercises
+    return [...EXERCISES]
+  }, [customExercises])
 
   // Debounce search query
   useEffect(() => {
@@ -43,7 +54,7 @@ export default function Library({
   const CAP = 400
   const { results, matchCount } = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase()
-    const matched = EXERCISES.filter((e) => {
+    const matched = libraryExercises.filter((e) => {
       if (q && !e.name.toLowerCase().includes(q)) return false
       if (equipment && e.equipment !== equipment) return false
       if (muscleId != null && !e.muscles.some((m) => m.muscleGroupId === muscleId)) return false
@@ -58,7 +69,7 @@ export default function Library({
       return true
     })
     return { results: matched.slice(0, CAP), matchCount: matched.length }
-  }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region])
+  }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, libraryExercises])
 
   function handleClick(e: Exercise) {
     if (onPick) onPick(e)
@@ -68,23 +79,23 @@ export default function Library({
 
   // Get unique categories, forces, mechanics, and levels from exercises
   const uniqueCategories = useMemo(() => 
-    [...new Set(EXERCISES.map(e => e.category).filter(Boolean))].sort(),
-    []
+    [...new Set(libraryExercises.map(e => e.category).filter(Boolean))].sort(),
+    [libraryExercises]
   )
   
   const uniqueForces = useMemo(() => 
-    [...new Set(EXERCISES.map(e => e.force).filter((f): f is NonNullable<Exercise['force']> => f !== null))].sort(),
-    []
+    [...new Set(libraryExercises.map(e => e.force).filter((f): f is NonNullable<Exercise['force']> => f !== null))].sort(),
+    [libraryExercises]
   )
   
   const uniqueMechanics = useMemo(() => 
-    [...new Set(EXERCISES.map(e => e.mechanic).filter((m): m is 'compound' | 'isolation' => m !== null))].sort(),
-    []
+    [...new Set(libraryExercises.map(e => e.mechanic).filter((m): m is 'compound' | 'isolation' => m !== null))].sort(),
+    [libraryExercises]
   )
   
   const uniqueLevels = useMemo(() => 
-    [...new Set(EXERCISES.map(e => e.level))].sort(),
-    []
+    [...new Set(libraryExercises.map(e => e.level))].sort(),
+    [libraryExercises]
   )
 
   // Check if any filters are active
@@ -104,14 +115,30 @@ export default function Library({
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <div className="flex items-baseline justify-between">
-        <h1 className="font-display text-3xl tracking-tight text-ink">
-          {picking ? 'Add Exercise' : 'Exercise Library'}
-        </h1>
-        <span className="text-xs text-muted-deep">
-          {matchCount > CAP ? `first ${CAP} of ${matchCount}` : `${matchCount} shown`}
-        </span>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-display text-3xl tracking-tight text-ink">
+            {picking ? 'Add Exercise' : 'Exercise Library'}
+          </h1>
+          <span className="text-xs text-muted-deep">
+            {matchCount > CAP ? `first ${CAP} of ${matchCount}` : `${matchCount} shown`}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => setCreatingCustom((open) => !open)}
+          className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold uppercase tracking-label text-accent-ink"
+        >
+          {creatingCustom ? 'Close' : '+ Custom'}
+        </button>
       </div>
+
+      {creatingCustom && (
+        <CustomExerciseForm
+          onSaved={(id) => navigate(`/library/${id}${pickWorkoutId ? `?pick=${pickWorkoutId}` : ''}`)}
+          onCancel={() => setCreatingCustom(false)}
+        />
+      )}
 
       {/* Search Bar */}
       <div className="relative">
@@ -329,6 +356,11 @@ export default function Library({
                   </span>
                 </div>
                 <div className="mt-1 flex flex-wrap gap-2">
+                  {e.isCustom && (
+                    <span className="rounded-full bg-accent/10 px-2 py-1 text-xs font-medium text-accent">
+                      Custom
+                    </span>
+                  )}
                   {e.equipment && (
                     <span className="rounded-full bg-ink/5 px-2 py-1 text-xs text-muted-deep">
                       {e.equipment}
