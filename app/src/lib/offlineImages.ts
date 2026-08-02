@@ -2,6 +2,7 @@ export const RUNTIME_CACHE_NAME = 'hypertrophyos-runtime-v1'
 export const LIBRARY_OFFLINE_EXERCISE_LIMIT = 50
 const EXERCISE_CDN_ORIGIN = 'https://cdn.jsdelivr.net'
 const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
+const EXERCISE_BUNDLE_PATH_PREFIX = '/exercise-images/'
 
 export interface OfflineImageCacheResult {
   requested: number
@@ -68,17 +69,19 @@ export async function cacheImageUrls(urls: readonly string[]): Promise<OfflineIm
 function isExerciseImageRequest(request: Request): boolean {
   try {
     const url = new URL(request.url)
+    const appOrigin = typeof globalThis.location === 'object' ? globalThis.location.origin : ''
     return (
-      url.origin === EXERCISE_CDN_ORIGIN &&
-      url.pathname.startsWith(EXERCISE_CDN_PATH_PREFIX) &&
-      url.pathname.includes('/exercises/')
+      (url.origin === appOrigin && url.pathname.startsWith(EXERCISE_BUNDLE_PATH_PREFIX)) ||
+      (url.origin === EXERCISE_CDN_ORIGIN &&
+        url.pathname.startsWith(EXERCISE_CDN_PATH_PREFIX) &&
+        url.pathname.includes('/exercises/'))
     )
   } catch {
     return false
   }
 }
 
-/** Remove only cached exercise CDN images, preserving the app shell and other runtime entries. */
+/** Remove only cached bundled or legacy exercise images, preserving other runtime entries. */
 export async function clearCachedExerciseImages(): Promise<OfflineImageClearResult> {
   if (!('caches' in globalThis)) return { removed: 0, unsupported: true }
 

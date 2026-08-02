@@ -1,11 +1,13 @@
 /// <reference types="vitest/config" />
-import { readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const PUBLIC_DIR = fileURLToPath(new URL('./public/', import.meta.url))
+const EXERCISE_IMAGE_DIR = join(PUBLIC_DIR, 'exercise-images')
+const EXERCISE_IMAGE_SHELL_MARKER = 'const EXERCISE_IMAGE_SHELL = []'
 const PUBLIC_ASSETS = [
   '_headers',
   '_redirects',
@@ -19,10 +21,12 @@ const PUBLIC_ASSETS = [
   'sw.js',
 ] as const
 
-// Strict Content-Security-Policy for the production build. The app is same-origin
-// except for exercise images on jsDelivr. Injected only at build time so Vite's
-// dev server (inline HMR scripts + ws) keeps working. For best results, also set
-// this as a real HTTP header (covers frame-ancestors) when deploying.
+// Strict Content-Security-Policy for the production build. The normal app and
+// bundled exercise images are same-origin. jsDelivr remains allowed only so a
+// previously installed runtime cache/service-worker version can finish its
+// transition cleanly. Injected only at build time so Vite's dev server (inline
+// HMR scripts + ws) keeps working. For best results, also set this as a real
+// HTTP header (covers frame-ancestors) when deploying.
 const CSP = [
   "default-src 'self'",
   "img-src 'self' https://cdn.jsdelivr.net data:",
@@ -51,6 +55,19 @@ function cspPlugin(): Plugin {
   }
 }
 
+function listExerciseImageFiles(directory = EXERCISE_IMAGE_DIR): string[] {
+  if (!existsSync(directory)) return []
+
+  return readdirSync(directory, { withFileTypes: true })
+    .flatMap((entry) => {
+      const absolutePath = join(directory, entry.name)
+      if (entry.isDirectory()) return listExerciseImageFiles(absolutePath)
+      if (!entry.isFile() || !entry.name.endsWith('.jpg')) return []
+      return [relative(PUBLIC_DIR, absolutePath).split(sep).join('/')]
+    })
+    .sort()
+}
+
 // `public/` also contains local-only exports and design artifacts. Copy only
 // the reviewed deploy surface so a production build cannot leak those files.
 function publicAssetsPlugin(): Plugin {
@@ -58,7 +75,30 @@ function publicAssetsPlugin(): Plugin {
     name: 'copy-allowlisted-public-assets',
     apply: 'build',
     generateBundle() {
+      const exerciseImageFiles = listExerciseImageFiles()
+      const exerciseImageShell = exerciseImageFiles.map((fileName) => `/${fileName}`)
+
       for (const fileName of PUBLIC_ASSETS) {
+        let source = readFileSync(join(PUBLIC_DIR, fileName))
+        if (fileName === 'sw.js') {
+          const swSource = source.toString('utf8')
+          const generatedSw = swSource.replace(
+            EXERCISE_IMAGE_SHELL_MARKER,
+            `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(exerciseImageShell)}`,
+          )
+          if (generatedSw === swSource) {
+            throw new Error('service worker exercise-image shell marker is missing')
+          }
+          source = Buffer.from(generatedSw)
+        }
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source,
+        })
+      }
+
+      for (const fileName of exerciseImageFiles) {
         this.emitFile({
           type: 'asset',
           fileName,

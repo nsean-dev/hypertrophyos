@@ -7,9 +7,10 @@ The exercise library is based on
 dataset and exercise images are released under the
 [Unlicense](https://unlicense.org/) / public-domain dedication.
 
-The current web build loads matching exercise photos from jsDelivr when they
-are viewed. They are not bundled in this repository; offline operation of the
-workout log and local data does not depend on viewing those photos.
+The bundled exercise images under `app/public/exercise-images/` come from
+upstream commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49`. The production
+service worker precaches the same-origin copies; the legacy jsDelivr path is
+retained only for transition cleanup of older runtime caches.
 
 ## Typography
 

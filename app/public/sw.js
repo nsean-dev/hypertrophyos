@@ -1,6 +1,9 @@
 const SHELL_CACHE = 'hypertrophyos-shell-v1'
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
 const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
+const EXERCISE_IMAGE_PATH_PREFIX = '/exercise-images/'
+// Production builds replace this marker with all bundled exercise-image paths.
+const EXERCISE_IMAGE_SHELL = []
 const OFFLINE_NAVIGATION_BODY =
   'HypertrophyOS is offline and the app shell is not cached. Reconnect and reload.'
 
@@ -12,6 +15,7 @@ const APP_SHELL = [
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',
+  ...EXERCISE_IMAGE_SHELL,
 ]
 
 self.addEventListener('install', (event) => {
@@ -84,7 +88,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (url.origin === self.location.origin) {
-    event.respondWith(staleWhileRevalidate(request))
+    event.respondWith(
+      url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX)
+        ? cacheFirst(request)
+        : staleWhileRevalidate(request),
+    )
     return
   }
 

@@ -73,8 +73,10 @@ and achievements are derived and rebuildable.
 - Exercise dataset: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
   (yuhonas) - **Unlicense** / public domain. 873 upstream exercises with 2 photos each,
   plus 2 HypertrophyOS-authored text-only entries.
-- Exercise images are currently lazy-loaded from the free-exercise-db jsDelivr CDN.
-  Bundling them for full offline use is a later content task.
+- Exercise images from pinned free-exercise-db commit
+  `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` are bundled under
+  `public/exercise-images/` and precached by the production service worker for
+  full offline catalog use. The app's normal image URLs are same-origin.
 - If wger-derived enrichment is added later, keep attribution and share-alike
   tracking for the CC-BY-SA 4.0 data.
 

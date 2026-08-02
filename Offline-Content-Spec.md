@@ -1,26 +1,26 @@
 # Offline Content Specification
 
-**Status:** P4 implementation slice; selected-photo caching, bounded Library
-preparation, and explicit exercise-photo cache cleanup are implemented, while
-full bundled exercise imagery remains future work.
+**Status:** P4 implementation slice; the complete upstream exercise-photo
+catalog is bundled and production-precached, with selected-photo preparation
+and runtime-cache cleanup retained as optional browser-cache controls.
 
 ## Purpose
 
-The local-first app should let a user deliberately prepare the exercise photos
-they expect to need away from a network. This is a derived browser cache, not a
-new source record: the logged set remains the source of truth and no Dexie,
-backup, or sync schema changes are required.
+The local-first app should keep the exercise catalog usable after installation
+without a network. Bundled exercise imagery is deployable content; optional
+CacheStorage entries are only a browser performance/legacy-CDN cache, not a new
+source record. The logged set remains the source of truth and no Dexie, backup,
+or sync schema changes are required.
 
 ## Selected-photo contract
 
-- Exercise Detail exposes `Save photos offline` only for exercises with one or
-  more normalized static image paths.
-- The control resolves those paths through the existing pinned `imageUrl`
-  helper, removes duplicates, and saves the resulting URLs in the existing
-  runtime `CacheStorage` cache.
+- Exercise Detail may expose `Save photos offline` for exercises with one or
+  more normalized static image paths as an optional runtime warm-up control.
+- The control resolves those paths through the same-origin `imageUrl` helper,
+  removes duplicates, and saves the resulting URLs in the existing runtime
+  `CacheStorage` cache when the browser supports it.
 - Saving is user-triggered, idempotent, and reports complete, partial, or
-  unavailable results. A failed CDN request never becomes a successful cache
-  entry.
+  unavailable results. A failed request never becomes a successful cache entry.
 - Project-authored text-only exercises have no photo control. No arbitrary user
   URL is accepted by this surface.
 - The cache is evictable browser state. It is not included in JSON/CSV backup,
@@ -37,35 +37,47 @@ backup, or sync schema changes are required.
 - Preparation is explicitly user-triggered, idempotent, and reports complete,
   partial, unavailable, or failed results using the same CacheStorage contract
   as Exercise Detail. It does not prefetch on scroll or run in the background.
-- The 50-exercise cap is a storage/network boundary for a library visit, not a
-  claim that the complete exercise catalog is packaged for offline use.
+- The 50-exercise cap remains an optional runtime warm-up boundary for a library
+  visit; it is not required for the bundled catalog to work offline.
 
 ## Cache-management contract
 
 - Settings exposes `Clear saved exercise photos` as a user-triggered action for
-  the derived runtime cache.
+  optional derived runtime-cache copies.
 - Clearing requires confirmation and deletes only cached requests on the known
-  free-exercise-db jsDelivr exercise-image path. The app shell and unrelated
-  runtime entries remain available.
+  bundled exercise-image path or legacy free-exercise-db jsDelivr path. The
+  production shell cache and unrelated runtime entries remain available.
 - The action reports how many exercise-photo entries were removed or explains
   when CacheStorage is unavailable. It does not touch Dexie data, JSON/CSV
   backups, logged sets, or other local source records.
 
+## Full bundled-catalog contract
+
+- Every upstream exercise row with static images (873 rows × 2 positions =
+  1,746 images) is checked into `app/public/exercise-images/` from pinned
+  Unlicense source commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49`. The two HypertrophyOS-authored text-only rows remain
+  image-free and continue to use the local placeholder.
+- `imageUrl` resolves normalized source paths to same-origin
+  `/exercise-images/...` assets. The source JSON copies remain unchanged and no
+  runtime exercise-photo request depends on the CDN.
+- The production Vite build emits the complete asset tree and injects the
+  generated image list into the service worker's shell precache. A successful
+  PWA install therefore has the bundled exercise images available offline.
+- The public-build check verifies the generated precache marker and the full
+  1,746-image count so an incomplete deployment cannot silently ship.
+
 ## Service-worker behavior
 
-The service worker keeps the existing cache-first behavior for exercise CDN
-images and also recognizes explicit page-level prefetch requests for the
-pinned free-exercise-db path. Page `fetch()` requests do not carry an image
-destination, so the path guard is required for an explicit save to work when a
-service worker is active.
-
-Only the known jsDelivr exercise path is eligible. Other cross-origin requests
-remain outside the runtime cache policy.
+The production service worker precaches the generated same-origin exercise-image
+list in the shell cache. Bundled image requests use cache-first lookup so the
+shell cache is authoritative offline; unrelated runtime requests retain their
+existing stale-while-revalidate behavior. Legacy CDN image requests remain
+outside the normal `imageUrl` contract and are not required for offline exercise
+content.
 
 ## Product boundary
 
-This slice improves preparation for a selected workout or library visit and
-lets users reclaim that derived cache; it does not claim that the complete
-875-exercise photo library is bundled. Full offline image packaging, licensing
-review for authored entries, and broader real-device eviction testing remain
-separate launch work.
+This slice makes the complete 875-exercise upstream photo library available
+offline while keeping authored text-only entries honest. Licensing remains
+bounded to the existing Unlicense source attribution; broader real-device
+install, quota, update, and eviction testing remains separate launch work.

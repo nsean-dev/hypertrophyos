@@ -5,6 +5,7 @@ import {
   findExerciseByName,
   getExercise,
   hydrateCustomExercises,
+  imageUrl,
 } from './content'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
 
@@ -14,6 +15,10 @@ describe('content / exercise matching', () => {
     const bench = getExercise('Barbell_Bench_Press_-_Medium_Grip')
     expect(bench?.muscles.find((m) => m.role === 'primary')?.weight).toBe(1)
     expect(bench?.muscles.some((m) => m.role === 'secondary' && m.weight === 0.5)).toBe(true)
+  })
+
+  it('resolves source image paths to same-origin bundled assets', () => {
+    expect(imageUrl('3_4_Sit-Up/0.jpg')).toBe('/exercise-images/3_4_Sit-Up/0.jpg')
   })
 
   it('loads app-authored modern exercise entries with source metadata', () => {

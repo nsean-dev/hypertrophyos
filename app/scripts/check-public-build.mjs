@@ -58,6 +58,27 @@ assert(
   'service worker navigation fallback must always return a response',
 )
 assert(serviceWorker.includes('if (!response.ok) return response'), 'service worker must not cache failed responses')
+const sourceExercises = JSON.parse(readFileSync(join(appRoot, 'src/data/exercises.json'), 'utf8'))
+const expectedExerciseImages = [
+  ...new Set(sourceExercises.flatMap((exercise) => exercise.images ?? [])),
+]
+const generatedExerciseImages = [
+  ...serviceWorker.matchAll(/"\/exercise-images\/([^"]+\.jpg)"/g),
+].map((match) => match[1])
+assert(
+  generatedExerciseImages.length === expectedExerciseImages.length &&
+    new Set(generatedExerciseImages).size === expectedExerciseImages.length,
+  `service worker must precache every exercise image (${expectedExerciseImages.length} expected, ${generatedExerciseImages.length} generated)`,
+)
+assert(
+  serviceWorker.includes('EXERCISE_IMAGE_PATH_PREFIX') &&
+    serviceWorker.includes('url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX)') &&
+    serviceWorker.includes('cacheFirst(request)'),
+  'service worker must serve bundled exercise images from the shell cache first',
+)
+for (const imagePath of expectedExerciseImages) {
+  requireFile(join('exercise-images', imagePath))
+}
 assert(
   serviceWorker.includes('EXERCISE_CDN_PATH_PREFIX') &&
     serviceWorker.includes('/gh/yuhonas/free-exercise-db@') &&

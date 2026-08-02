@@ -9,12 +9,10 @@ HypertrophyOS. The application source code is MIT-licensed; see `LICENSE`.
   [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db).
 - The upstream dataset and its exercise images are released under the
   [Unlicense](https://unlicense.org/) / public-domain dedication.
-- The current build requests exercise images from the matching jsDelivr CDN
-  paths when a detail page is viewed. Exercise photos are not vendored into
-  this repository, so the PWA remains honest about its online-first image
-  limitation.
-- If images are bundled in a future release, record the pinned upstream commit
-  and refresh this notice before publishing.
+- The bundled exercise images under `app/public/exercise-images/` are copied
+  from upstream commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` and are
+  served from the same-origin production build. The legacy jsDelivr path is
+  retained only for transition cleanup of older runtime caches.
 
 ## Font
 

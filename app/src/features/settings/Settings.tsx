@@ -303,8 +303,8 @@ export default function Settings() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Offline content</h2>
         <p className="text-xs leading-5 text-muted-deep">
-          Saved exercise photos use browser cache and are separate from workouts and JSON backups.
-          Clear them here to reclaim browser storage; the app shell remains available.
+          Bundled exercise photos work offline after installation. Optional runtime cache copies
+          are separate from workouts and JSON backups; clear them here to reclaim browser storage.
         </p>
         <button
           type="button"

@@ -169,15 +169,12 @@ export function findExerciseByName(name: string): Exercise | undefined {
   return BY_NORM.get(normalizeName(name))
 }
 
-// Pinned to an immutable commit SHA (not @main) so upstream/compromised content
-// can't silently change for users, and image URLs stay reproducible. Bump
-// deliberately when intentionally adopting newer dataset images.
-const IMAGE_REF = 'b0eed061e1c832b3ed815fbaa4b45b3cdc14df49'
+const BUNDLED_IMAGE_PREFIX = '/exercise-images/'
 
-/** jsDelivr CDN URL for a dataset image path (pinned ref). */
+/** Same-origin URL for a bundled dataset image path. */
 export function imageUrl(path: string): string {
   // Encode each path segment so a stray space / ? / # / .. in a (possibly custom)
   // exercise image path can't break out of the URL; slashes stay as separators.
   const safe = path.split('/').map(encodeURIComponent).join('/')
-  return `https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@${IMAGE_REF}/exercises/${safe}`
+  return `${BUNDLED_IMAGE_PREFIX}${safe}`
 }

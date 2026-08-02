@@ -63,12 +63,17 @@ describe('offline image cache', () => {
     })
   })
 
-  it('clears only known exercise CDN entries from the runtime cache', async () => {
-    const exerciseImageUrl =
+  it('clears only known bundled or legacy exercise entries from the runtime cache', async () => {
+    const bundledExerciseImageUrl = new URL(
+      '/exercise-images/Bench_Press/0.jpg',
+      globalThis.location.origin,
+    ).toString()
+    const legacyExerciseImageUrl =
       'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@abc123/exercises/Bench_Press/0.jpg'
     const keys = vi.fn(async () => [
       new Request('https://app.example/'),
-      new Request(exerciseImageUrl),
+      new Request(bundledExerciseImageUrl),
+      new Request(legacyExerciseImageUrl),
       new Request('https://cdn.example/unrelated.jpg'),
     ])
     const deleteMock = vi.fn(async (_request: Request) => true)
@@ -79,12 +84,12 @@ describe('offline image cache', () => {
     vi.stubGlobal('caches', { open })
 
     await expect(clearCachedExerciseImages()).resolves.toEqual({
-      removed: 1,
+      removed: 2,
       unsupported: false,
     })
-    expect(deleteMock).toHaveBeenCalledOnce()
-    const deletedRequest = deleteMock.mock.calls[0]?.[0] as Request | undefined
-    expect(deletedRequest?.url).toBe(exerciseImageUrl)
+    expect(deleteMock).toHaveBeenCalledTimes(2)
+    const deletedUrls = deleteMock.mock.calls.map((call) => call[0].url)
+    expect(new Set(deletedUrls)).toEqual(new Set([bundledExerciseImageUrl, legacyExerciseImageUrl]))
   })
 
   it('reports CacheStorage as unavailable when clearing is not supported', async () => {
