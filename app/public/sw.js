@@ -1,5 +1,7 @@
 const SHELL_CACHE = 'hypertrophyos-shell-v1'
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
+const OFFLINE_NAVIGATION_BODY =
+  'HypertrophyOS is offline and the app shell is not cached. Reconnect and reload.'
 
 const APP_SHELL = [
   '/',
@@ -36,8 +38,9 @@ async function cacheFirst(request) {
   const cached = await caches.match(request)
   if (cached) return cached
   const response = await fetch(request)
+  if (!response.ok) return response
   const cache = await caches.open(RUNTIME_CACHE)
-  cache.put(request, response.clone())
+  cache.put(request, response.clone()).catch(() => undefined)
   return response
 }
 
@@ -45,10 +48,27 @@ async function staleWhileRevalidate(request) {
   const cache = await caches.open(RUNTIME_CACHE)
   const cached = await cache.match(request)
   const fetched = fetch(request).then((response) => {
-    cache.put(request, response.clone())
+    if (response.ok) cache.put(request, response.clone()).catch(() => undefined)
     return response
   })
-  return cached || fetched
+  if (cached) {
+    fetched.catch(() => undefined)
+    return cached
+  }
+  return fetched
+}
+
+async function navigateWithFallback(request) {
+  try {
+    return await fetch(request)
+  } catch {
+    const cachedShell = await caches.match('/')
+    if (cachedShell) return cachedShell
+    return new Response(OFFLINE_NAVIGATION_BODY, {
+      status: 503,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    })
+  }
 }
 
 self.addEventListener('fetch', (event) => {
@@ -58,7 +78,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url)
 
   if (request.mode === 'navigate') {
-    event.respondWith(fetch(request).catch(() => caches.match('/')))
+    event.respondWith(navigateWithFallback(request))
     return
   }
 

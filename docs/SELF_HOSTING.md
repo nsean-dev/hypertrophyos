@@ -37,6 +37,9 @@ Vite will print the local preview URL.
   included `_redirects` file covers hosts such as Cloudflare Pages and Netlify;
   use the equivalent rule for Caddy, Nginx, GitHub Pages, or another host.
 - Keep `sw.js` uncached or short-cached so offline updates roll out promptly.
+- The service worker returns a clear 503 response if a device goes offline before
+  the app shell has ever been cached; it cannot make a first-ever offline visit
+  work without a prior online load.
 - Apply the same security headers as `app/public/_headers` if your host does not
   read `_headers` automatically.
 

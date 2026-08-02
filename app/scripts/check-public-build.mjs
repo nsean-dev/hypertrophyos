@@ -50,6 +50,15 @@ const index = readFileSync(requireFile('index.html'), 'utf8')
 assert(index.includes('/manifest.webmanifest'), 'index.html must link the manifest')
 assert(index.includes('/apple-touch-icon.png'), 'index.html must link the Apple touch icon')
 
+const serviceWorker = readFileSync(requireFile('sw.js'), 'utf8')
+assert(serviceWorker.includes('OFFLINE_NAVIGATION_BODY'), 'service worker needs an offline navigation response')
+assert(
+  serviceWorker.includes('navigateWithFallback') &&
+    !serviceWorker.includes("fetch(request).catch(() => caches.match('/')"),
+  'service worker navigation fallback must always return a response',
+)
+assert(serviceWorker.includes('if (!response.ok) return response'), 'service worker must not cache failed responses')
+
 const redirects = readFileSync(requireFile('_redirects'), 'utf8').trim()
 assert(redirects === '/* /index.html 200', '_redirects must preserve SPA fallback')
 
