@@ -20,10 +20,10 @@ captures duration (seconds). The active card provides a countdown timer that sta
 resets against the entered duration; logging still writes the value through the normal mutation
 operation so a finished timer cannot silently create a record.
 
-The plan's cardio/stretching/timed toggles remain generator-selection controls. This slice makes
-explicitly selected cardio/stretching exercises loggable; it does not claim that the generator now
-creates those blocks. Timed intervals for strength/bodyweight exercises and circuit scheduling are
-separate follow-ups.
+The plan's cardio/stretching/timed toggles are generator-selection controls. The generator creates
+at most one eligible cardio slot and one eligible stretching slot when those toggles are enabled;
+the logger then captures the user's actual duration and optional cardio metrics. Timed intervals
+for strength/bodyweight exercises and circuit scheduling are separate follow-ups.
 
 ## Source-of-truth contract
 
@@ -44,15 +44,32 @@ quick rep card remains unchanged for strength exercises. The activity card shows
 link, category, current rows, Copy Last, timer controls, warm-up toggle, and a clear empty/error
 state for invalid activity entries.
 
+## Generator activity selection
+
+Activity selection is a pure extension of the generator's exercise-selection stage:
+
+- `cardioEnabled` selects one `category = cardio` exercise when an eligible candidate exists.
+- `stretchingEnabled` selects one `category = stretching` exercise when an eligible candidate exists.
+- Candidates respect experience, bodyweight-only mode, equipment restrictions, recent-use
+  variability, and durable exercise feedback. Excluded candidates are used only when no preferred
+  candidate remains, matching strength selection behavior.
+- Activity slots are appended after strength exercises, are never focus exercises or superset
+  members, and use `targetSets = 1`, `targetReps = null`, and `targetWeightKg = null`. Their
+  `restSeconds` uses the experience default so the existing rest timer remains usable.
+- Each selected activity reserves one unit from the strength set budget. If no eligible candidate
+  exists, the generator records a human-readable note and does not reserve that unit.
+- No target duration is invented: the user enters the actual duration in the activity card.
+
 ## Non-goals
 
-This slice does not add generator cardio/stretching selection, strength timed-interval conversion,
-calorie model changes, heart-rate capture, custom activity types, or video/how-to media.
+This slice does not add strength timed-interval conversion, calorie model changes, heart-rate
+capture, custom activity types, or video/how-to media.
 
 ## Verification
 
 - Pure classifier and duration-format tests cover cardio, stretching, strength, and timer edge cases.
 - Activity-card tests cover cardio fields, timed logging, timer countdown, validation, editing, and
   guided navigation props.
-- Active-workout tests prove cardio/stretching slots route to the activity card without changing
-  the existing strength guided/standard toggle.
+- Generator tests prove toggle-driven activity selection, eligibility, budget reservation, and
+  fallback notes. Active-workout tests prove cardio/stretching slots route to the activity card
+  without changing the existing strength guided/standard toggle.

@@ -155,7 +155,12 @@ export default function ActivityLogCard({
           </div>
           <p className="text-xs capitalize text-muted-deep">
             {activityLabel} activity · {exercise.equipment ?? 'bodyweight'}
-            {we.targetSets != null && <span className="text-accent/80"> · {we.targetSets} rounds</span>}
+            {we.targetSets != null && (
+              <span className="text-accent/80">
+                {' · '}
+                {we.targetSets} {we.targetSets === 1 ? 'round' : 'rounds'}
+              </span>
+            )}
           </p>
         </div>
         <button

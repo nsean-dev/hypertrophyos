@@ -99,6 +99,13 @@ For each muscle needing sets, pick exercises from the DB.
 
 **Dedup & coverage:** track muscles already satisfied by chosen compounds; stop adding exercises for a muscle once its `sets(m)` is met (counting secondary credit). Avoid two near-identical movements (e.g. two flat barbell presses) unless variability is high and budget allows.
 
+**Activity slots:** when `cardio_enabled` or `stretching_enabled` is on, append at most one
+eligible exercise from the corresponding category after the strength selection. Activity candidates
+use the same experience/equipment/bodyweight/variability/feedback constraints, reserve one set-
+budget unit each, and are created with `target_sets = 1`, null rep/load targets, and no focus or
+superset group. The activity logger captures actual duration and metrics; the generator does not
+invent a target duration. See `Activity-Logging-Spec.md`.
+
 ---
 
 ## Stage 5 — Prescribe sets / reps / weight
@@ -130,7 +137,9 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 - **Warm-up sets** (if enabled): add 1–2 ramp-up sets before the first heavy compound for a muscle (e.g. ~50% then ~75% of working weight), flagged `is_warmup = true` so they're excluded from analytics/recovery.
 - **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
 - **Supersets / circuits** (if enabled): pair non-competing muscles (e.g. a push + a pull, or upper + lower) into a `superset_group`; keep each pair contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Active execution behavior is defined in `Superset-Execution-Spec.md`.
-- **Timed intervals** (if enabled): convert prescribed sets to duration-based targets for eligible exercises.
+- **Timed intervals** (if enabled): convert prescribed strength/bodyweight sets to duration-based
+  targets for eligible exercises. Cardio/stretching activity slots use the activity logger's
+  actual-duration entry instead; see `Activity-Logging-Spec.md`.
 
 ---
 

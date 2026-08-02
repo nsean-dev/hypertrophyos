@@ -68,6 +68,12 @@ function primarySetTotal(gen: ReturnType<typeof generateWorkout>, muscleGroupId:
   }, 0)
 }
 
+function strengthTargetSetTotal(gen: ReturnType<typeof generateWorkout>): number {
+  return gen.exercises.reduce((sum, item) => {
+    return sum + (getExercise(item.exerciseId)?.category === 'strength' ? item.targetSets : 0)
+  }, 0)
+}
+
 describe('generator', () => {
   it('setBudget: 45min intermediate -> 16 working sets', () => {
     expect(setBudget(PLAN, GENERATOR_CONFIG)).toBe(16) // floor(45*60*0.8 / (40+90))
@@ -364,15 +370,102 @@ describe('generator', () => {
     }
   })
 
+  it('adds one eligible cardio and stretching slot when their plan toggles are enabled', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'full',
+        plan: {
+          ...PLAN,
+          trainingSplit: 'full_body',
+          cardioEnabled: true,
+          stretchingEnabled: true,
+        },
+      }),
+    )
+    const activities = gen.exercises.filter((item) => {
+      const category = getExercise(item.exerciseId)?.category
+      return category === 'cardio' || category === 'stretching'
+    })
+
+    expect(activities).toHaveLength(2)
+    expect(activities.map((item) => getExercise(item.exerciseId)?.category)).toEqual(['cardio', 'stretching'])
+    for (const activity of activities) {
+      expect(activity.targetSets).toBe(1)
+      expect(activity.targetReps).toBeNull()
+      expect(activity.targetWeightKg).toBeNull()
+      expect(activity.isFocus).toBe(false)
+      expect(activity.supersetGroup).toBeNull()
+    }
+    expect(gen.exercises.findIndex((item) => getExercise(item.exerciseId)?.category === 'cardio')).toBeGreaterThan(
+      gen.exercises.findIndex((item) => getExercise(item.exerciseId)?.category === 'strength'),
+    )
+  })
+
+  it('reserves a strength budget unit for each selected activity slot', () => {
+    const shortPlan = { ...PLAN, sessionDurationMin: 15, trainingSplit: 'push_pull_legs' as const }
+    const strengthOnly = generateWorkout(input({ day: 'push', plan: shortPlan }))
+    const withCardio = generateWorkout(
+      input({ day: 'push', plan: { ...shortPlan, cardioEnabled: true } }),
+    )
+
+    expect(strengthTargetSetTotal(strengthOnly) - strengthTargetSetTotal(withCardio)).toBeGreaterThanOrEqual(
+      GENERATOR_CONFIG.activityBudgetUnits,
+    )
+  })
+
+  it('respects activity equipment constraints and records a clear fallback note', () => {
+    const machineCardio = generateWorkout(
+      input({
+        day: 'full',
+        plan: {
+          ...PLAN,
+          trainingSplit: 'full_body',
+          equipment: ['machine'],
+          cardioEnabled: true,
+        },
+      }),
+    )
+    const selectedCardio = machineCardio.exercises.find(
+      (item) => getExercise(item.exerciseId)?.category === 'cardio',
+    )
+    expect(selectedCardio).toBeDefined()
+    expect(getExercise(selectedCardio!.exerciseId)?.equipment).toBe('machine')
+
+    const restrictedCardio = generateWorkout(
+      input({
+        day: 'full',
+        plan: {
+          ...PLAN,
+          trainingSplit: 'full_body',
+          equipment: ['barbell'],
+          cardioEnabled: true,
+        },
+      }),
+    )
+    expect(restrictedCardio.exercises.some((item) => getExercise(item.exerciseId)?.category === 'cardio')).toBe(false)
+    expect(restrictedCardio.notes.join(' ')).toMatch(/Cardio skipped.*no eligible exercise/i)
+  })
+
   it('assigns non-competing exercises to supersets when enabled', () => {
     const gen = generateWorkout(
-      input({ day: 'full', plan: { ...PLAN, trainingSplit: 'full_body', circuitsSupersetsEnabled: true } }),
+      input({
+        day: 'full',
+        plan: {
+          ...PLAN,
+          trainingSplit: 'full_body',
+          circuitsSupersetsEnabled: true,
+          cardioEnabled: true,
+        },
+      }),
     )
     const grouped = gen.exercises.filter((e) => e.supersetGroup != null)
     expect(grouped.length).toBeGreaterThanOrEqual(2)
     expect(new Set(grouped.map((e) => e.supersetGroup)).size).toBeGreaterThanOrEqual(1)
     expect(grouped.every((e) => e.restSeconds < GENERATOR_CONFIG.restSecondsByExperience.intermediate)).toBe(true)
     expect(gen.exercises.find((e) => e.isFocus)?.supersetGroup).toBeNull()
+    const cardio = gen.exercises.find((item) => getExercise(item.exerciseId)?.category === 'cardio')
+    expect(cardio).toBeDefined()
+    expect(cardio?.supersetGroup).toBeNull()
 
     for (const group of new Set(grouped.map((e) => e.supersetGroup))) {
       const indexes = gen.exercises.flatMap((exercise, index) =>

@@ -204,7 +204,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
 | Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator pairs non-competing exercises contiguously, and active workout renders an alternating execution block; manual grouping and variable-length circuits remain. |
 | Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion and variable circuit scheduling remain. |
-| Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator cardio selection remains. |
+| Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator adds one eligible cardio slot when enabled, while richer cardio programming remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Set rows exist; note entry should be easy in active workout and past logging. |
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
 | Excluded exercises | Block exercises from recommendations | Built / Partial | Exercise detail can persist exclusions; the generator honors them when an eligible alternative exists. |
@@ -233,8 +233,8 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Gym profiles | Named locations and equipment sets | Built / Partial | Ensure profile switching is fast and visible on Workout tab. |
 | Equipment inventory | Available equipment and equipment weights | Partial | Need detailed weights for dumbbells/kettlebells/barbells/bands/machines. |
 | Bodyweight-only | Toggle bodyweight-only workouts | Built / Partial | Per-exercise bodyweight load fractions now feed recovery/strength; keep tuning as real logs accumulate. |
-| Cardio preferences | Add cardio to plan | Missing / Partial | Data model supports cardio fields; generator and UI need parity. |
-| Stretching / mobility | Dynamic, static, primers, soft tissue, warm-up routines | Missing / Partial | Keep as non-video text/timed blocks. |
+| Cardio preferences | Add cardio to plan | Built / Partial | Plan toggle now adds one eligible cardio slot to generated workouts; richer cardio programming and UI controls remain. |
+| Stretching / mobility | Dynamic, static, primers, soft tissue, warm-up routines | Built / Partial | Plan toggle now adds one eligible timed stretching slot; richer mobility sequencing remains. |
 | Pregnancy mode | Pregnancy-aware workout constraints | Missing | If built, make it cautious, transparent, and clearly not medical advice. |
 | Injuries / limitations | Avoid or modify movements around injuries | Missing | High-value safety feature. Needs careful UX and conservative generator constraints. |
 | Body tab recovery | Muscle recovery percentage and body map | Built | Keep transparent model, not Fitbod's proprietary formula. |

@@ -61,6 +61,7 @@ const STRENGTH_CATEGORIES = new Set([
   'olympic weightlifting',
   'strongman',
 ])
+type ActivityCategory = 'cardio' | 'stretching'
 
 // Equipment quality tier: prefer standard gym lifts (barbell/dumbbell/machine) over
 // odd "other"/band movements, so a real squat outranks a sled drag on a tie.
@@ -95,6 +96,8 @@ export interface GeneratorConfig {
   weightIncrementKg: number
   supersetRestMultiplier: number
   minSupersetRestSeconds: number
+  /** Strength-set budget units reserved for each selected activity slot. */
+  activityBudgetUnits: number
   focusPointMultiplier: number
   deprioritizedMultiplier: number
   feedbackMoreBonus: number
@@ -117,6 +120,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   weightIncrementKg: 2.5,
   supersetRestMultiplier: 0.65,
   minSupersetRestSeconds: 30,
+  activityBudgetUnits: 1,
   focusPointMultiplier: 0.25,
   deprioritizedMultiplier: 0.5,
   feedbackMoreBonus: 45,
@@ -129,7 +133,7 @@ export interface GeneratedExercise {
   exerciseId: string
   isFocus: boolean
   targetSets: number
-  targetReps: number
+  targetReps: number | null
   targetWeightKg: number | null
   restSeconds: number
   supersetGroup: number | null
@@ -223,14 +227,21 @@ function isPrimaryFor(ex: Exercise, muscleId: number): boolean {
   return ex.muscles.some((m) => m.muscleGroupId === muscleId && m.role === 'primary')
 }
 
-function isEligible(ex: Exercise, plan: PlanConfig): boolean {
-  if (!STRENGTH_CATEGORIES.has(ex.category)) return false
+function respectsPlanConstraints(ex: Exercise, plan: PlanConfig): boolean {
   if (LEVEL_RANK[ex.level] > EXP_RANK[plan.experience] + 1) return false
   if (plan.bodyweightOnly) return ex.equipment === 'body only'
   if (plan.equipment.length > 0 && ex.equipment != null && !plan.equipment.includes(ex.equipment)) {
     return false
   }
   return true
+}
+
+function isEligible(ex: Exercise, plan: PlanConfig): boolean {
+  return STRENGTH_CATEGORIES.has(ex.category) && respectsPlanConstraints(ex, plan)
+}
+
+function isEligibleActivity(ex: Exercise, category: ActivityCategory, plan: PlanConfig): boolean {
+  return ex.category === category && respectsPlanConstraints(ex, plan)
 }
 
 /** Pick the split day whose candidate muscles are most recovered on average. */
@@ -388,6 +399,60 @@ function selectExercises(
   return chosen
 }
 
+interface ActivitySelection {
+  exercises: Exercise[]
+  notes: string[]
+}
+
+/** Select at most one deterministic activity slot for each enabled plan toggle. */
+function selectActivityExercises(input: GeneratorInput, cfg: GeneratorConfig): ActivitySelection {
+  const requested: Array<{ category: ActivityCategory; label: string; enabled: boolean }> = [
+    { category: 'cardio', label: 'Cardio', enabled: input.plan.cardioEnabled },
+    { category: 'stretching', label: 'Stretching', enabled: input.plan.stretchingEnabled },
+  ]
+  const used = new Set<string>()
+  const exercises: Exercise[] = []
+  const notes: string[] = []
+
+  for (const request of requested) {
+    if (!request.enabled) continue
+    const eligible = EXERCISES.filter(
+      (ex) =>
+        !used.has(ex.id) &&
+        isEligibleActivity(ex, request.category, input.plan),
+    )
+    const preferred = eligible.filter(
+      (ex) => input.exerciseFeedbackById?.get(ex.id)?.recommendation !== 'exclude',
+    )
+    const pool = preferred.length > 0 ? preferred : eligible
+    if (pool.length === 0) {
+      notes.push(`${request.label} skipped — no eligible exercise matches the current plan`)
+      continue
+    }
+    pool.sort((a, b) => {
+      const d = rankExercise(
+        b,
+        input.recentExerciseIds,
+        input.plan.exerciseVariability,
+        input.exerciseFeedbackById,
+        cfg,
+      ) - rankExercise(
+        a,
+        input.recentExerciseIds,
+        input.plan.exerciseVariability,
+        input.exerciseFeedbackById,
+        cfg,
+      )
+      return d !== 0 ? d : a.id.localeCompare(b.id)
+    })
+    const selected = pool[0]
+    exercises.push(selected)
+    used.add(selected.id)
+  }
+
+  return { exercises, notes }
+}
+
 function round(weight: number, increment: number): number {
   return Math.max(increment, Math.round(weight / increment) * increment)
 }
@@ -444,6 +509,7 @@ function canSuperset(a: GeneratedExercise, b: GeneratedExercise): boolean {
   const exA = getExercise(a.exerciseId)
   const exB = getExercise(b.exerciseId)
   if (!exA || !exB) return false
+  if (!STRENGTH_CATEGORIES.has(exA.category) || !STRENGTH_CATEGORIES.has(exB.category)) return false
 
   const aMuscles = new Set(exA.muscles.map((m) => m.muscleGroupId))
   if (exB.muscles.some((m) => aMuscles.has(m.muscleGroupId))) return false
@@ -502,9 +568,14 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   const day = input.day ?? pickDay(input.plan, input.recovery)
   const candidates = DAY_MUSCLES[day]
 
-  const budget = setBudget(input.plan, cfg)
+  const activitySelection = selectActivityExercises(input, cfg)
+  const budget = Math.max(
+    0,
+    setBudget(input.plan, cfg) - activitySelection.exercises.length * cfg.activityBudgetUnits,
+  )
   const emphasisMultipliers = planTargetMultipliers(input.plan, cfg, input.targetDeficit)
   const { sets, notes } = allocateSets(candidates, input.recovery, budget, cfg, emphasisMultipliers)
+  notes.unshift(...activitySelection.notes)
   const chosen = selectExercises(sets, candidates, input, cfg)
 
   const rest = cfg.restSecondsByExperience[input.plan.experience]
@@ -547,6 +618,20 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       built = [focus, ...built.filter((e) => e !== focus)]
     }
   }
+
+  // Activity slots are intentionally not prescribed as reps or loads. The user
+  // enters actual duration/metrics through ActivityLogCard at session time.
+  built.push(
+    ...activitySelection.exercises.map((exercise) => ({
+      exerciseId: exercise.id,
+      isFocus: false,
+      targetSets: 1,
+      targetReps: null,
+      targetWeightKg: null,
+      restSeconds: rest,
+      supersetGroup: null,
+    })),
+  )
 
   if (input.plan.circuitsSupersetsEnabled) {
     built = applySupersets(built, rest, cfg)
