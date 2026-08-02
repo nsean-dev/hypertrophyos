@@ -115,6 +115,43 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    const bicepsCurlVariants = [
+      'Barbell_Curls_Lying_Against_An_Incline',
+      'Dumbbell_Prone_Incline_Curl',
+      'EZ-Bar_Curl',
+      'Flexor_Incline_Dumbbell_Curls',
+      'Incline_Dumbbell_Curl',
+      'Incline_Inner_Biceps_Curl',
+      'Lying_Cable_Curl',
+      'Lying_Close-Grip_Bar_Curl_On_High_Pulley',
+      'Lying_High_Bench_Barbell_Curl',
+      'Lying_Supine_Dumbbell_Curl',
+      'Machine_Bicep_Curl',
+      'Machine_Preacher_Curls',
+      'One_Arm_Dumbbell_Preacher_Curl',
+      'Overhead_Cable_Curl',
+      'Preacher_Curl',
+      'Seated_Close-Grip_Concentration_Barbell_Curl',
+      'Seated_Dumbbell_Curl',
+      'Seated_Dumbbell_Inner_Biceps_Curl',
+      'Spider_Curl',
+      'Standing_Biceps_Cable_Curl',
+      'Standing_Inner-Biceps_Curl',
+      'Standing_One-Arm_Cable_Curl',
+      'Standing_One-Arm_Dumbbell_Curl_Over_Incline_Bench',
+      'Two-Arm_Dumbbell_Preacher_Curl',
+      'Wide-Grip_Standing_Barbell_Curl',
+    ]
+    for (const id of bicepsCurlVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
+    expect(getExercise('Brachialis-SMR')?.muscles).toEqual([
+      { muscleGroupId: 7, role: 'primary', weight: 1 },
+    ])
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
