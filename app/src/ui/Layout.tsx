@@ -56,7 +56,10 @@ export default function Layout() {
   const navigate = useNavigate()
   return (
     <div className="mx-auto flex h-full max-w-md flex-col bg-base">
-      <header className="flex items-center justify-between border-b border-ink/[0.07] px-4 py-3">
+      {/* pt uses the iOS safe-area inset (see viewport-fit=cover in index.html): with
+          status-bar-style black-translucent the header would otherwise render under the clock
+          and battery. max() keeps the normal py-3 spacing on devices with no inset. */}
+      <header className="flex items-center justify-between border-b border-ink/[0.07] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <button onClick={() => navigate('/')} className="flex items-center gap-2">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-white">
             <IconDumbbell className="h-4 w-4" />
@@ -92,7 +95,9 @@ export default function Layout() {
         <Outlet />
       </main>
 
-      <nav className="grid grid-cols-4 border-t border-ink/[0.07] bg-base-deep">
+      {/* The bottom tab bar is the one control iOS's home indicator overlaps. Pad by the
+          safe-area inset so the tap targets clear it; resolves to 0 on devices without one. */}
+      <nav className="grid grid-cols-4 border-t border-ink/[0.07] bg-base-deep pb-[env(safe-area-inset-bottom)]">
         {tabs.map(({ to, label, Icon, end }) => (
           <NavLink
             key={to}

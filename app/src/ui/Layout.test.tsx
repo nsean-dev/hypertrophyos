@@ -99,3 +99,24 @@ describe('Layout', () => {
     expectOnlyTabActive('Workout')
   })
 })
+
+describe('iOS safe-area insets', () => {
+  // These are invisible on desktop and in jsdom: env(safe-area-inset-*) resolves to 0 everywhere
+  // except a real notched iOS device, so a regression here looks perfectly fine in Chrome and
+  // only shows up on an iPhone. The app sets apple-mobile-web-app-status-bar-style
+  // "black-translucent", which draws the web view UNDER the status bar and home indicator, so
+  // without these the header sits beneath the clock and the tab bar sits beneath the home
+  // indicator, where its tap targets are hard to hit.
+  it('pads the bottom tab bar by the home-indicator inset', () => {
+    const { container } = renderLayout('/')
+    const nav = container.querySelector('nav')
+    expect(nav?.className).toContain('pb-[env(safe-area-inset-bottom)]')
+  })
+
+  it('pads the header by the status-bar inset, keeping normal spacing when there is none', () => {
+    const { container } = renderLayout('/')
+    const header = container.querySelector('header')
+    // max() so devices without an inset keep the original py-3 (0.75rem) spacing.
+    expect(header?.className).toContain('pt-[max(0.75rem,env(safe-area-inset-top))]')
+  })
+})

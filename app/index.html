@@ -5,7 +5,15 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      viewport-fit=cover is REQUIRED here, not cosmetic. This app ships
+      apple-mobile-web-app-status-bar-style="black-translucent" (below), which makes iOS draw the
+      web view full-bleed underneath the status bar and the home indicator. Without
+      viewport-fit=cover, env(safe-area-inset-*) resolves to 0 on iOS, so nothing can pad around
+      those areas: the header sits under the clock/battery and the bottom tab bar sits under the
+      home indicator, where its tap targets are hard to hit.
+    -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="description" content="A free, local-first strength training app with recovery-aware workout generation." />
     <meta name="theme-color" content="#1A1614" />
     <meta name="mobile-web-app-capable" content="yes" />
