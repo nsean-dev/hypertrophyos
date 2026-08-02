@@ -1,0 +1,129 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Exercise } from '../../types'
+import ExerciseDetail from './ExerciseDetail'
+
+const routerMocks = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  params: { exerciseId: undefined as string | undefined },
+  searchParams: new URLSearchParams(),
+}))
+
+const mocks = vi.hoisted(() => ({
+  addExerciseToWorkout: vi.fn(),
+  getExercise: vi.fn(),
+}))
+
+vi.mock('react-router', () => ({
+  useNavigate: () => routerMocks.navigate,
+  useParams: () => routerMocks.params,
+  useSearchParams: () => [routerMocks.searchParams],
+}))
+
+vi.mock('../../db/content', () => ({
+  getExercise: (...args: unknown[]) => mocks.getExercise(...args),
+  imageUrl: (path: string) => `/test-images/${path}`,
+}))
+
+vi.mock('../../db/operations', () => ({
+  addExerciseToWorkout: (...args: unknown[]) => mocks.addExerciseToWorkout(...args),
+}))
+
+const exercise: Exercise = {
+  id: 'incline-dumbbell-press',
+  name: 'Incline Dumbbell Press',
+  force: 'push',
+  level: 'intermediate',
+  mechanic: 'compound',
+  equipment: 'dumbbell',
+  category: 'strength',
+  instructions: [
+    'Set the bench to an incline and sit with a dumbbell in each hand.',
+    'Press the dumbbells upward until your arms are extended.',
+    'Lower the dumbbells with control and repeat.',
+  ],
+  images: ['incline-dumbbell-press/start.jpg', 'incline-dumbbell-press/end.jpg'],
+  muscles: [
+    { muscleGroupId: 1, role: 'primary', weight: 1 },
+    { muscleGroupId: 3, role: 'secondary', weight: 0.5 },
+  ],
+  isCustom: false,
+  source: 'test',
+}
+
+function renderDetail() {
+  return render(<ExerciseDetail />)
+}
+
+describe('ExerciseDetail', () => {
+  beforeEach(() => {
+    routerMocks.navigate.mockReset()
+    routerMocks.params = { exerciseId: exercise.id }
+    routerMocks.searchParams = new URLSearchParams()
+    mocks.addExerciseToWorkout.mockReset().mockResolvedValue(undefined)
+    mocks.getExercise.mockReset().mockImplementation((id: string) => (id === exercise.id ? exercise : undefined))
+  })
+
+  it('shows a not-found message for an unknown exercise', () => {
+    routerMocks.params = { exerciseId: 'missing-exercise' }
+
+    renderDetail()
+
+    expect(screen.getByText('Exercise not found.')).toBeVisible()
+  })
+
+  it('renders exercise metadata, muscles, image alts, and instructions in order', () => {
+    renderDetail()
+
+    expect(screen.getByRole('heading', { name: exercise.name })).toBeVisible()
+    expect(screen.getByText('dumbbell - intermediate - compound - strength')).toBeVisible()
+    expect(screen.getByText('Chest', { exact: true })).toBeVisible()
+    expect(screen.getByText('Triceps', { exact: true })).toBeVisible()
+    expect(screen.getByRole('img', { name: `${exercise.name} start` })).toBeVisible()
+    expect(screen.getByRole('img', { name: `${exercise.name} end` })).toBeVisible()
+
+    const instructions = screen.getByRole('list')
+    expect(within(instructions).getAllByRole('listitem').map((item) => item.textContent)).toEqual(exercise.instructions)
+  })
+
+  it('navigates to exercise history', async () => {
+    const user = userEvent.setup()
+    renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'View History' }))
+
+    expect(routerMocks.navigate).toHaveBeenCalledWith(`/exercise/${exercise.id}/history`)
+  })
+
+  it('does not show Add to Workout without a pick query parameter', () => {
+    renderDetail()
+
+    expect(screen.queryByRole('button', { name: 'Add to Workout' })).not.toBeInTheDocument()
+  })
+
+  it('adds the exercise and navigates to the picked workout after the add resolves', async () => {
+    let resolveAdd!: () => void
+    const addPromise = new Promise<void>((resolve) => {
+      resolveAdd = resolve
+    })
+    routerMocks.searchParams = new URLSearchParams({ pick: 'workout-42' })
+    mocks.addExerciseToWorkout.mockReturnValue(addPromise)
+    const user = userEvent.setup()
+
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Add to Workout' }))
+
+    expect(mocks.addExerciseToWorkout).toHaveBeenCalledWith('workout-42', exercise.id)
+    expect(routerMocks.navigate).not.toHaveBeenCalled()
+
+    resolveAdd()
+
+    await vi.waitFor(() => {
+      expect(routerMocks.navigate).toHaveBeenCalledWith('/workout/workout-42')
+    })
+  })
+})
