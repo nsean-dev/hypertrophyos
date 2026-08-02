@@ -130,6 +130,31 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Lying_Leg_Curls')?.muscles).toContainEqual({
+      muscleGroupId: 12,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Prone_Manual_Hamstring')?.muscles).toContainEqual({
+      muscleGroupId: 12,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Seated_Band_Hamstring_Curl')?.muscles).toContainEqual({
+      muscleGroupId: 12,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Seated_Leg_Curl')?.muscles).toContainEqual({
+      muscleGroupId: 12,
+      role: 'secondary',
+      weight: 0.5,
+    })
+    expect(getExercise('Standing_Leg_Curl')?.muscles).toContainEqual({
+      muscleGroupId: 12,
+      role: 'secondary',
+      weight: 0.5,
+    })
     expect(getExercise('Cable_Russian_Twists')?.muscles).toEqual([
       { muscleGroupId: 14, role: 'primary', weight: 1 },
     ])

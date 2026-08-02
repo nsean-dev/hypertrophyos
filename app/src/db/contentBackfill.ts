@@ -43,6 +43,12 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Side_Jackknife: ['shoulders'],
   // A shrug named for the middle back still elevates the scapula through the traps.
   Middle_Back_Shrug: ['traps'],
+  // The gastrocnemius assists the knee-flexion pattern in hamstring curls.
+  Lying_Leg_Curls: ['calves'],
+  Prone_Manual_Hamstring: ['calves'],
+  Seated_Band_Hamstring_Curl: ['calves'],
+  Seated_Leg_Curl: ['calves'],
+  Standing_Leg_Curl: ['calves'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */
