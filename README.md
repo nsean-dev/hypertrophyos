@@ -44,6 +44,7 @@ for the current data-handling disclosure.
 - [`Free-First-Launch-Plan.md`](Free-First-Launch-Plan.md) — free PWA launch direction
 - [`Technical-Design-Document.md`](Technical-Design-Document.md) — architecture and contracts
 - [`PROGRESS.md`](PROGRESS.md) — build handoff and verification history
+- [`SECURITY.md`](SECURITY.md) — reporting guidance and dependency audit notes
 
 ## Data and attribution
 
