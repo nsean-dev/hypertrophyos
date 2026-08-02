@@ -19,8 +19,12 @@ function formatSetCount(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
+function clampPct(value: number): number {
+  return Math.max(0, Math.min(100, value))
+}
+
 function targetPct(completed: number, target: number): number {
-  return target > 0 ? Math.min(100, (completed / target) * 100) : 0
+  return target > 0 ? clampPct((completed / target) * 100) : 0
 }
 
 function remainingLabel(target: number, completed: number): string {
@@ -36,7 +40,8 @@ function shortDate(ms: number): string {
 function ProgressRing({ pct }: { pct: number }) {
   const r = 42
   const c = 2 * Math.PI * r
-  const dash = (Math.max(0, Math.min(100, pct)) / 100) * c
+  const displayPct = clampPct(pct)
+  const dash = (displayPct / 100) * c
   return (
     <div className="relative grid h-28 w-28 shrink-0 place-items-center">
       <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
@@ -51,7 +56,7 @@ function ProgressRing({ pct }: { pct: number }) {
           strokeDasharray={`${dash} ${c - dash}`}
         />
       </svg>
-      <span className="absolute font-display text-3xl tabular-nums text-ink">{pct}%</span>
+      <span className="absolute font-display text-3xl tabular-nums text-ink">{displayPct}%</span>
     </div>
   )
 }
@@ -99,16 +104,17 @@ function Stat({ value, label }: { value: string | number; label: string }) {
 
 function RegionCard({ summary }: { summary: RegionTargetProgress }) {
   const remaining = Math.max(0, summary.target - summary.completed)
+  const pct = clampPct(summary.overallPct)
   return (
     <div className="rounded-lg border border-ink/[0.07] bg-surface p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="text-sm font-semibold text-ink">{REGION_LABELS[summary.region]}</p>
-        <p className="text-xs tabular-nums text-muted">{summary.overallPct}%</p>
+        <p className="text-xs tabular-nums text-muted">{pct}%</p>
       </div>
       <div className="mt-2 h-2 overflow-hidden rounded-full bg-base-deep">
         <div
           className="h-full rounded-full bg-accent"
-          style={{ width: `${summary.overallPct}%` }}
+          style={{ width: `${pct}%` }}
         />
       </div>
       <p className="mt-2 text-[11px] text-muted-deep">
@@ -121,7 +127,7 @@ function RegionCard({ summary }: { summary: RegionTargetProgress }) {
 
 function HistoryHex({ week, index }: { week: WeeklyTargetSummary; index: number }) {
   const label = index === 0 ? 'This week' : shortDate(week.weekStart)
-  const pct = Math.max(0, Math.min(100, week.overallPct))
+  const pct = clampPct(week.overallPct)
   return (
     <div className="flex flex-col items-center gap-1.5 text-center">
       <div
@@ -192,7 +198,7 @@ export default function Targets() {
       <section>
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-muted">Training regions</h2>
-          <span className="text-xs text-muted-deep">{summary.overallPct}% overall</span>
+          <span className="text-xs text-muted-deep">{clampPct(summary.overallPct)}% overall</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
           {regionSummaries.map((region) => (
