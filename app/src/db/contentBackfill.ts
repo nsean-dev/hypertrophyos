@@ -101,6 +101,16 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Cable_One_Arm_Tricep_Extension: ['forearms'],
   Kneeling_Cable_Triceps_Extension: ['forearms'],
   Low_Cable_Triceps_Extension: ['forearms'],
+  // Direct dumbbell triceps extensions retain the same forearm-grip demand.
+  Decline_Dumbbell_Triceps_Extension: ['forearms'],
+  'Dumbbell_One-Arm_Triceps_Extension': ['forearms'],
+  'Dumbbell_Tricep_Extension_-Pronated_Grip': ['forearms'],
+  One_Arm_Pronated_Dumbbell_Triceps_Extension: ['forearms'],
+  One_Arm_Supinated_Dumbbell_Triceps_Extension: ['forearms'],
+  'Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension': ['forearms'],
+  'Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension': ['forearms'],
+  'Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension': ['forearms'],
+  Standing_Dumbbell_Triceps_Extension: ['forearms'],
   // Loaded side bends and torso twists follow the source convention that the lower back assists trunk control.
   Cable_Russian_Twists: ['lower back'],
   Dumbbell_Side_Bend: ['lower back'],

@@ -230,6 +230,24 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const dumbbellTricepsExtensionVariants = [
+      'Decline_Dumbbell_Triceps_Extension',
+      'Dumbbell_One-Arm_Triceps_Extension',
+      'Dumbbell_Tricep_Extension_-Pronated_Grip',
+      'One_Arm_Pronated_Dumbbell_Triceps_Extension',
+      'One_Arm_Supinated_Dumbbell_Triceps_Extension',
+      'Seated_Bent-Over_One-Arm_Dumbbell_Triceps_Extension',
+      'Seated_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension',
+      'Standing_Bent-Over_Two-Arm_Dumbbell_Triceps_Extension',
+      'Standing_Dumbbell_Triceps_Extension',
+    ]
+    for (const id of dumbbellTricepsExtensionVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const loadedTrunkRotationVariants = [
       'Cable_Russian_Twists',
       'Dumbbell_Side_Bend',
