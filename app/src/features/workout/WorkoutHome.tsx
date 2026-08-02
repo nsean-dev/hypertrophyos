@@ -24,6 +24,7 @@ import {
 import type { TemplateStartOptions } from '../../db/operations'
 import { formatProgramProgress } from '../../lib/programs'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
+import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 import {
@@ -40,6 +41,8 @@ export default function WorkoutHome() {
   const navigate = useNavigate()
   const templateFileRef = useRef<HTMLInputElement>(null)
   const [generating, setGenerating] = useState(false)
+  const [musclePickerOpen, setMusclePickerOpen] = useState(false)
+  const [selectedMuscleIds, setSelectedMuscleIds] = useState<number[]>([])
   const [busyTemplate, setBusyTemplate] = useState<string | null>(null)
   const [duplicatingTemplate, setDuplicatingTemplate] = useState<string | null>(null)
   const [expandedTemplate, setExpandedTemplate] = useState<string | null>(null)
@@ -74,6 +77,27 @@ export default function WorkoutHome() {
     let id: string
     try {
       id = await generateAndCreateWorkout()
+    } catch (err) {
+      reportError(err, 'Could not generate workout')
+      return
+    } finally {
+      setGenerating(false)
+    }
+    navigate(`/workout/${id}`)
+  }
+
+  function toggleMuscle(id: number) {
+    setSelectedMuscleIds((current) =>
+      current.includes(id) ? current.filter((selected) => selected !== id) : [...current, id],
+    )
+  }
+
+  async function generateForMuscles() {
+    if (selectedMuscleIds.length === 0) return
+    setGenerating(true)
+    let id: string
+    try {
+      id = await generateAndCreateWorkout({ muscleGroupIds: selectedMuscleIds })
     } catch (err) {
       reportError(err, 'Could not generate workout')
       return
@@ -283,6 +307,68 @@ export default function WorkoutHome() {
           >
             {generating ? 'Generating...' : 'Generate Workout'}
           </button>
+          <button
+            type="button"
+            onClick={() => setMusclePickerOpen((open) => !open)}
+            disabled={generating}
+            aria-expanded={musclePickerOpen}
+            className="rounded-card border border-accent/30 bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-accent disabled:opacity-60"
+          >
+            {musclePickerOpen ? 'Hide muscle picker' : 'Pick muscles'}
+          </button>
+          {musclePickerOpen && (
+            <section className="rounded-card border border-ink/[0.07] bg-surface p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="eyebrow text-accent">Custom session</p>
+                  <p className="mt-1 text-sm text-muted">
+                    Choose one or more muscles. Recovery, equipment, feedback, and progression rules still apply.
+                  </p>
+                </div>
+                {selectedMuscleIds.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMuscleIds([])}
+                    className="shrink-0 text-xs font-semibold uppercase tracking-label text-muted-deep hover:text-ink"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {MUSCLE_GROUPS.map((muscle) => {
+                  const selected = selectedMuscleIds.includes(muscle.id)
+                  return (
+                    <button
+                      key={muscle.id}
+                      type="button"
+                      aria-pressed={selected}
+                      onClick={() => toggleMuscle(muscle.id)}
+                      className={
+                        selected
+                          ? 'rounded-lg border border-accent bg-accent/10 px-3 py-2.5 text-left text-sm font-semibold text-accent'
+                          : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2.5 text-left text-sm font-semibold text-muted hover:border-accent/50 hover:text-ink'
+                      }
+                    >
+                      {muscle.name}
+                    </button>
+                  )
+                })}
+              </div>
+              <button
+                type="button"
+                onClick={() => void generateForMuscles()}
+                disabled={generating || selectedMuscleIds.length === 0}
+                className="mt-3 w-full rounded-lg bg-accent py-3 text-xs font-bold uppercase tracking-label text-accent-ink disabled:opacity-50"
+              >
+                {generating
+                  ? 'Generating...'
+                  : selectedMuscleIds.length === 0
+                    ? 'Select a muscle'
+                    : `Generate ${selectedMuscleIds.length} muscle${selectedMuscleIds.length === 1 ? '' : 's'}`}
+              </button>
+            </section>
+          )}
           <div className="flex gap-2.5">
             <button
               onClick={start}

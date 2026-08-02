@@ -95,7 +95,7 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 ```
 
 ### Workout generator (`Workout-Generator-Spec.md`)
-7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability/feedback, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline.
+7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability/feedback, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline; Pick Muscles bypasses only split-day candidate selection and keeps the shared safety/progression stages.
 
 ### Strength scoring (`Strength-Scoring-Spec.md`)
 Est-1RM per set (Epley, rep-capped); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Stored as a daily time-series → Body-tab charts, PRs, averages. Also seeds generator weights for new exercises.

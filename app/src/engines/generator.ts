@@ -171,6 +171,8 @@ export interface GeneratorInput {
   recentExerciseIds: Set<string>
   /** Explicit split day (Swap/Pick); otherwise the freshest day is auto-picked. */
   day?: SplitDay
+  /** Canonical muscle ids selected by the Pick Muscles entry point; bypasses split-day candidates. */
+  muscleGroupIds?: number[]
   /** Per-muscle weekly-target deficit multiplier (behind -> boost). Defaults to 1.0. */
   targetDeficit?: Map<number, number>
   /** Current user feedback keyed by exercise id; omitted for neutral legacy behavior. */
@@ -180,6 +182,20 @@ export interface GeneratorInput {
 
 function recoveredPctOf(recovery: MuscleRecoveryState[], muscleId: number): number {
   return recovery.find((s) => s.muscleGroupId === muscleId)?.recoveredPct ?? 100
+}
+
+function normalizeMuscleGroupIds(ids: number[] | undefined): number[] {
+  return [...new Set(ids ?? [])]
+    .filter((id) => Number.isInteger(id) && muscleGroupById(id) != null)
+    .sort((a, b) => a - b)
+}
+
+function customWorkoutName(ids: number[]): string {
+  const names = ids.map((id) => muscleName(id))
+  const label = names.length <= 3
+    ? names.join(' + ')
+    : `${names.slice(0, 3).join(' + ')} + ${names.length - 3} more`
+  return `${label} Workout`
 }
 
 function exactLoadsForExercise(plan: PlanConfig, ex: Exercise): number[] {
@@ -576,8 +592,11 @@ function applySupersets(
 /** Run the full pipeline and return an ordered, prescribed workout. */
 export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   const cfg = input.config ?? GENERATOR_CONFIG
-  const day = input.day ?? pickDay(input.plan, input.recovery)
-  const candidates = DAY_MUSCLES[day]
+  const selectedMuscleGroupIds = normalizeMuscleGroupIds(input.muscleGroupIds)
+  const day = input.day ?? (selectedMuscleGroupIds.length > 0 ? 'full' : pickDay(input.plan, input.recovery))
+  // Pick Muscles intentionally bypasses the split-day candidate list, but all later
+  // recovery, target, equipment, variability, feedback, and progression stages remain shared.
+  const candidates = selectedMuscleGroupIds.length > 0 ? selectedMuscleGroupIds : DAY_MUSCLES[day]
 
   const activitySelection = selectActivityExercises(input, cfg)
   const budget = Math.max(
@@ -651,5 +670,10 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     built = applySupersets(built, rest, cfg)
   }
 
-  return { name: DAY_NAME[day], day, exercises: built, notes }
+  return {
+    name: selectedMuscleGroupIds.length > 0 ? customWorkoutName(selectedMuscleGroupIds) : DAY_NAME[day],
+    day,
+    exercises: built,
+    notes,
+  }
 }

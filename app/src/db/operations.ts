@@ -268,10 +268,20 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
 
 /**
  * Gather inputs (plan, recovery, recent history) and run the generator, persisting
- * the result. `day` optionally forces a split day (Swap); otherwise the freshest is
- * auto-picked. Returns the new workout id.
+ * the result. A string argument preserves the existing split-day Swap entry point;
+ * an options object can also bypass the split with a canonical Pick Muscles selection.
+ * Returns the new workout id.
  */
-export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> {
+export interface GenerateWorkoutOptions {
+  day?: SplitDay
+  muscleGroupIds?: number[]
+}
+
+export async function generateAndCreateWorkout(
+  optionsOrDay?: SplitDay | GenerateWorkoutOptions,
+): Promise<string> {
+  const options: GenerateWorkoutOptions =
+    typeof optionsOrDay === 'string' ? { day: optionsOrDay } : (optionsOrDay ?? {})
   const [plan, settings, feedbackRows] = await Promise.all([
     getPlanConfig(),
     getSettings(),
@@ -355,7 +365,8 @@ export async function generateAndCreateWorkout(day?: SplitDay): Promise<string> 
     recentExerciseIds,
     exerciseFeedbackById,
     targetDeficit,
-    day,
+    day: options.day,
+    muscleGroupIds: options.muscleGroupIds,
   })
   return createGeneratedWorkout(gen)
 }

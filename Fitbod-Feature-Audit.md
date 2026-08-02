@@ -228,7 +228,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Splits | PPL and other split choices | Built / Partial | Expand split catalog and expose tradeoffs. |
 | Focus exercises | Prioritize selected cornerstone lifts | Built / Partial | My Plan now stores up to three searchable strength-lift ids and the generator prioritizes an eligible selected lift; richer per-program focus scopes remain future work. |
 | Focus areas | Prioritize body areas/muscles | Missing / Partial | Could merge with target-muscle and weekly target flows. |
-| Target muscles / pick muscles | Generate a workout around chosen muscles | Partial | Need a polished "pick muscles" entry point. |
+| Target muscles / pick muscles | Generate a workout around chosen muscles | Built / Partial | Workout Home now offers a today-only picker across the 14 canonical muscle groups; the shared generator keeps recovery and plan safeguards, while richer per-session duration/equipment overrides remain. |
 | Exercise diversity | More consistent vs more varied recommendations | Built / Partial | Generator has variability concept; UX should make it concrete. |
 | Gym profiles | Named locations and equipment sets | Built / Partial | Ensure profile switching is fast and visible on Workout tab. |
 | Equipment inventory | Available equipment and equipment weights | Partial | Need detailed weights for dumbbells/kettlebells/barbells/bands/machines. |

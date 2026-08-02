@@ -94,6 +94,32 @@ describe('generator', () => {
     expect(getExercise(gen.exercises[0].exerciseId)?.mechanic).toBe('compound')
   })
 
+  it('builds a named custom session from the selected canonical muscles', () => {
+    const gen = generateWorkout(input({ muscleGroupIds: [10, 9, 10, 999] }))
+
+    expect(gen.day).toBe('full')
+    expect(gen.name).toBe('Quadriceps + Hamstrings Workout')
+    expect(primarySetTotal(gen, 9)).toBeGreaterThan(0)
+    expect(primarySetTotal(gen, 10)).toBeGreaterThan(0)
+    expect(gen.exercises.some((item) =>
+      getExercise(item.exerciseId)?.muscles.some(
+        (muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary',
+      ),
+    )).toBe(false)
+  })
+
+  it('keeps recovery guards active for Pick Muscles sessions', () => {
+    const recovery = freshRecovery()
+    recovery.find((state) => state.muscleGroupId === 9)!.recoveredPct = 20
+
+    const gen = generateWorkout(input({ muscleGroupIds: [9, 1], recovery }))
+
+    expect(gen.name).toBe('Chest + Quadriceps Workout')
+    expect(gen.notes.join(' ')).toMatch(/Quadriceps/)
+    expect(primarySetTotal(gen, 9)).toBe(0)
+    expect(primarySetTotal(gen, 1)).toBeGreaterThan(0)
+  })
+
   it('prioritizes an eligible selected focus lift and marks it first', () => {
     const selectedId = 'Barbell_Bench_Press_-_Medium_Grip'
     const gen = generateWorkout(

@@ -25,6 +25,7 @@ A floating **Start Workout** button appears across most tabs.
 - Shows the current day's workout (e.g. "Pull Day") with a summary line: number of exercises and number of muscles worked.
 - Quick chips for **session duration** (e.g. 45m) and **active plan/profile** (e.g. a named profile).
 - **Swap** button to change the workout type.
+- Workout Home also exposes a **Pick Muscles** today-only flow: select one or more of the 14 canonical groups and generate a named custom session without changing the saved plan.
 - Per-exercise list cards, each showing: thumbnail, exercise name, prescribed sets × reps × weight, a trend arrow (progression indicator), and an overflow (•••) menu.
 - A **Focus Exercise** is highlighted/labeled at the top of the list.
 - Large **Start Workout** call-to-action.

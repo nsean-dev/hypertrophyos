@@ -30,6 +30,12 @@ Each stage is a pure function of its inputs — easy to test in isolation.
 
 ## Stage 1 — Today's muscle emphasis
 
+The normal Generate Workout entry point chooses candidates from the training split. The
+**Pick Muscles** entry point supplies an explicit, non-empty list of canonical muscle-group
+ids instead; this bypasses split-day selection while preserving every later generator stage.
+The picker does not persist a new plan or alter weekly targets. It creates one generated
+session named from the selected muscles (for example, `Chest + Triceps Workout`).
+
 Combine the **training split** (what's nominally scheduled) with **recovery** (what's actually ready).
 
 - **Split provides the candidate muscle set.** e.g. on a Push/Pull/Legs split, a "Pull" day proposes Upper Back, Lats, Biceps, (rear) Shoulders, Forearms. Full-body proposes all regions.
@@ -42,7 +48,10 @@ Combine the **training split** (what's nominally scheduled) with **recovery** (w
   - `target_deficit` — how far below the **weekly set target** this muscle is (muscles behind for the week get a boost). Ties the generator to the Targets tab.
 - **Hard guard:** if a scheduled muscle is severely fatigued (`recovered_pct < ~35%`), drop or minimize it and optionally suggest swapping the day (mirrors the "Swap Workout" UI).
 
-Output: a ranked list of muscles with emphasis weights.
+For a split-generated session, output a ranked list of muscles with emphasis weights. For a
+Pick Muscles session, the selected list is the candidate set in the user's canonical display
+order; recovery still drops severely fatigued muscles, and weekly-target/focus/deprioritization
+weights still affect allocation.
 
 ---
 
