@@ -43,6 +43,27 @@ describe('content / exercise matching', () => {
     expect(getExercise('Trail_Running_Walking')?.equipment).toBe('body only')
   })
 
+  it('applies only conservative app-authored content fallbacks', () => {
+    expect(getExercise('Band_Assisted_Pull-Up')?.force).toBe('pull')
+    expect(getExercise('Push-Up_Wide')?.force).toBe('push')
+    expect(getExercise('Lying_Prone_Quadriceps')?.force).toBe('static')
+    expect(getExercise('Double_Kettlebell_Windmill')?.mechanic).toBe('compound')
+    expect(getExercise('Reverse_Hyperextension')?.mechanic).toBe('compound')
+
+    expect(getExercise('Iron_Cross')?.instructions.length).toBeGreaterThan(0)
+    expect(getExercise('One-Arm_Kettlebell_Swings')?.instructions.length).toBeGreaterThan(0)
+    expect(getExercise('Push_Press')?.instructions.length).toBeGreaterThan(0)
+    expect(getExercise('Side_Bridge')?.instructions.length).toBeGreaterThan(0)
+    expect(getExercise('Side_Jackknife')?.instructions.length).toBeGreaterThan(0)
+    expect(EXERCISES.filter((exercise) => exercise.instructions.length === 0)).toEqual([])
+  })
+
+  it('preserves null for source values that do not have a single safe classification', () => {
+    expect(getExercise('Bicycling')?.force).toBeNull()
+    expect(getExercise('Bicycling')?.mechanic).toBeNull()
+    expect(getExercise('Side_Bridge')?.mechanic).toBeNull()
+  })
+
   it('matches exact dataset names', () => {
     expect(findExerciseByName('Barbell Bench Press - Medium Grip')?.id).toBe(
       'Barbell_Bench_Press_-_Medium_Grip',

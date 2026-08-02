@@ -2,6 +2,7 @@
 // in-memory view also receives local custom rows after app startup hydration.
 import rawExercises from '../data/exercises.json'
 import { canonicalMuscleId } from '../lib/muscleMap'
+import { FORCE_BACKFILL, INSTRUCTION_BACKFILL, MECHANIC_BACKFILL } from './contentBackfill'
 import { EQUIPMENT_BACKFILL } from './equipmentBackfill'
 import { EXERCISE_ALIASES } from './exerciseAliases'
 import type { Exercise, ExerciseMuscle } from '../types'
@@ -50,16 +51,20 @@ function normalize(raw: RawExercise): Exercise {
   const mechanic: Exercise['mechanic'] =
     raw.mechanic != null && MECHANICS.has(raw.mechanic as NonNullable<Exercise['mechanic']>)
       ? (raw.mechanic as Exercise['mechanic'])
-      : null
+      : MECHANIC_BACKFILL[raw.id] ?? null
+  const instructions =
+    raw.instructions != null && raw.instructions.length > 0
+      ? raw.instructions
+      : INSTRUCTION_BACKFILL[raw.id] ?? []
   return {
     id: raw.id,
     name: raw.name,
-    force: raw.force ?? null,
+    force: raw.force ?? FORCE_BACKFILL[raw.id] ?? null,
     level,
     mechanic,
     equipment: raw.equipment ?? EQUIPMENT_BACKFILL[raw.id] ?? null,
     category: raw.category,
-    instructions: raw.instructions ?? [],
+    instructions,
     images: raw.images ?? [],
     muscles: buildMuscles(raw),
     isCustom: raw.isCustom ?? false,

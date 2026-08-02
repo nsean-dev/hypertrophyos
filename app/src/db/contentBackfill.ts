@@ -1,0 +1,55 @@
+// Conservative, app-authored enrichment for source rows with clearly missing
+// content. The bundled JSON remains the source snapshot; normalization applies
+// only these high-confidence fallbacks and leaves ambiguous values null.
+
+export type ExerciseForce = 'push' | 'pull' | 'static'
+
+/** Force direction is only filled where the movement has one unambiguous vector. */
+export const FORCE_BACKFILL: Record<string, ExerciseForce> = {
+  'Band_Assisted_Pull-Up': 'pull',
+  Incline_Inner_Biceps_Curl: 'pull',
+  Lying_Prone_Quadriceps: 'static',
+  'Push-Up_Wide': 'push',
+  Single_Dumbbell_Raise: 'push',
+  Smith_Machine_Decline_Press: 'push',
+}
+
+/** Strength mechanics that can be classified from the movement pattern. */
+export const MECHANIC_BACKFILL: Record<string, 'compound' | 'isolation'> = {
+  Double_Kettlebell_Windmill: 'compound',
+  Kettlebell_Figure_8: 'compound',
+  Reverse_Hyperextension: 'compound',
+}
+
+/** Original HypertrophyOS instructions for the five source rows without any. */
+export const INSTRUCTION_BACKFILL: Record<string, string[]> = {
+  Iron_Cross: [
+    'Stand tall with a dumbbell in each hand and your arms at your sides.',
+    'Raise both arms out to shoulder height with a soft bend in the elbows.',
+    'Lower the dumbbells under control and repeat without swinging.',
+  ],
+  'One-Arm_Kettlebell_Swings': [
+    'Stand with your feet about shoulder-width apart and hold the kettlebell in one hand.',
+    'Hinge at the hips, hike the kettlebell between your legs, and keep your back neutral.',
+    'Drive through the floor to swing the kettlebell to shoulder height, then guide it back between your legs.',
+    'Complete the repetitions with control before changing sides.',
+  ],
+  Push_Press: [
+    'Hold the bar at shoulder height with your elbows slightly in front of the bar.',
+    'Dip through your knees and hips while keeping your torso upright.',
+    'Drive through your legs and press the bar overhead until your arms are extended.',
+    'Lower the bar to your shoulders under control and repeat.',
+  ],
+  Side_Bridge: [
+    'Lie on your side with your elbow below your shoulder and your legs extended.',
+    'Brace your trunk and lift your hips until your body forms a straight line.',
+    'Hold the position without letting your hips rotate or sag.',
+    'Lower with control and repeat on the other side.',
+  ],
+  Side_Jackknife: [
+    'Lie on your side with your lower arm supporting your upper body and your legs extended.',
+    'Brace your trunk and lift your hips from the floor.',
+    'Bring your top knee toward your top elbow, then extend back to the starting position.',
+    'Finish the repetitions with control before switching sides.',
+  ],
+}

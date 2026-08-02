@@ -23,7 +23,7 @@ import flow.
 
 ---
 
-## Field Completeness
+## Field Completeness (raw source)
 
 Out of 875 rows:
 
@@ -40,9 +40,30 @@ Out of 875 rows:
 | mechanic | 788 | 90.1% | compound / isolation; 87 are missing. |
 | secondaryMuscles | 603 | 68.9% | 272 have no secondaries; this remains the biggest recovery-accuracy gap. |
 
-The two gaps that matter most are still sparse secondary muscles and missing
-upstream equipment metadata. Equipment is normalized in
-`app/src/db/equipmentBackfill.ts`; secondary-muscle enrichment remains pending.
+The source table intentionally reports the upstream snapshot rather than
+silently rewriting it. The normalized app view applies the existing equipment
+backfill plus a conservative content backfill in
+`app/src/db/contentBackfill.ts`: five original instruction sets, six
+unambiguous force values, and three strength-mechanic values. Null remains the
+honest result for cardio, stretching, and movements without one safe force or
+mechanic classification. Secondary-muscle enrichment remains the largest
+recovery-accuracy gap.
+
+## Runtime content normalization
+
+The app preserves both copies of `exercises.json` unchanged and layers the
+following app-authored fallbacks at normalization time:
+
+| Fallback | Rows | Policy |
+|---|---:|---|
+| Equipment | 77 | Fill a missing label when the movement is clearly body-only. |
+| Instructions | 5 | Add short original instructions only where the source has none. |
+| Force | 6 | Fill only a single, unambiguous push, pull, or static direction. |
+| Mechanic | 3 | Fill only clearly compound strength movements. |
+
+This keeps source provenance auditable while making the runtime library useful
+for browsing and logging. It does not infer secondary muscles: the 272 rows
+without source secondaries still require a separate, reviewed mapping pass.
 
 ---
 
@@ -124,7 +145,8 @@ compound lower-body work.
    - Bundle or cache upstream exercise photos for full offline use.
    - Add exact photos for project-authored text-only entries when licensed
      assets are available.
-   - Fill the remaining instruction/mechanic/force metadata gaps.
+   - Review the remaining instruction/mechanic/force metadata gaps where a
+     null value is not intentionally non-applicable.
 
 ---
 
