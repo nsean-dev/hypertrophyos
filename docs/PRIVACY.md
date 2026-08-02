@@ -5,6 +5,8 @@ HypertrophyOS is currently a local-first browser application.
 - No account or required cloud service is used.
 - Workouts, sets, settings, plans, programs, body metrics, and progress photos
   are stored in this browser's IndexedDB database.
+- The app may ask the browser for durable-storage protection. Browsers can deny
+  that request or omit the API, so it is advisory rather than a guarantee.
 - Exported CSV and JSON backup files are created only when you request a
   download. A full JSON backup includes the local records listed in Settings,
   including progress photos.
