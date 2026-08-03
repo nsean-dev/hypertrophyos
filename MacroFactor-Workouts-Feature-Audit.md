@@ -148,9 +148,11 @@ HypertrophyOS target:
 - Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
   pass those bounds into the explainable progression engine; current-cycle, all-cycle, day-wide,
   and whole-program apply scopes remain deferred.
-- Program-day editors now also support optional per-slot tempo notes for rep-based work. The cue is
-  copied into future workout slots and shown in standard/guided prescription summaries, while set
-  types and scoped program edits remain deferred.
+- Program-day editors now also support optional per-slot tempo notes and a working-set type default
+  for rep-based work. The cue and `normal` / `backoff` / `amrap` default are copied into future
+  workout slots and shown/used by standard and guided logging; the actual logged `ExerciseSet`
+  type remains editable per row. Timed slots and warm-up prescriptions stay outside the default,
+  while scoped program edits remain deferred.
 
 ## Smart generation inputs
 
@@ -232,9 +234,10 @@ HypertrophyOS target:
   rule is specified. Standard and guided active rows can now correct reps, partial reps, load,
   multiplier, RIR, failure, and notes in place, while guided deletion requires an explicit local
   confirmation. `ExerciseSet.setType` now records the additive atomic categories `normal`, `warmup`,
-  `backoff`, `timed`, and `amrap`; it remains separate from program/template prescriptions and does
-  not change current derived math beyond the synchronized warm-up marker. Future `ExerciseSet`
-  expansion should be careful about:
+  `backoff`, `timed`, and `amrap`; rep-based program/template slots may now carry a single working-set
+  default (`normal`, `backoff`, or `amrap`) that initializes future logging without replacing the
+  logged source row. Set types do not change current derived math beyond the synchronized warm-up
+  marker. Future `ExerciseSet` expansion should be careful about:
   - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
   - left/right side support for unilateral exercises.
 - Keep prescription-level `targetRir` separate from the actual logged `ExerciseSet` result.

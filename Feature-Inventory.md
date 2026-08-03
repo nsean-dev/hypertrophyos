@@ -184,8 +184,9 @@ Notable points:
 - `Duration`, `Distance`, `Incline`, `Resistance` support **cardio and machine** exercises, not just free-weight reps.
 - `isWarmup` flags warm-up vs working sets (warm-up sets are excluded from strength/PR math), while
   additive `ExerciseSet.setType` metadata distinguishes normal, warm-up, back-off, timed, and AMRAP
-  rows without changing the existing derived contracts. Drop/myo and unilateral child-set modeling
-  remain deferred.
+  rows without changing the existing derived contracts. Saved/program exercise slots can also carry
+  a single normal/back-off/AMRAP working-set default that initializes future logging; the actual
+  logged row remains authoritative. Drop/myo and unilateral child-set modeling remain deferred.
 - `multiplier` likely accounts for per-side or bilateral loading (e.g. dumbbells × 2).
 - `Note` allows free-text per set.
 

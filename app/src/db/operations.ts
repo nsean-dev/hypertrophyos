@@ -26,7 +26,12 @@ import {
   type GroupedSession,
 } from '../lib/csv'
 import { clamp, sanitizeFinite, sanitizeNonNegative, sanitizeMultiplier } from '../lib/num'
-import { canonicalSetType, effectiveSetType, normalizeSetType } from '../lib/setType'
+import {
+  canonicalSetType,
+  effectiveSetType,
+  normalizeSetType,
+  normalizeWorkingSetType,
+} from '../lib/setType'
 import { normalizeLimitationTags } from '../lib/limitations'
 import {
   buildCustomExerciseRecord,
@@ -411,6 +416,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetSets: e.targetSets,
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
+    setType: null,
     minReps: null,
     maxReps: null,
     progressionMode: null,
@@ -697,6 +703,7 @@ function templateExerciseFromWorkoutExercise(
     targetSets: we.targetSets,
     targetReps: we.targetReps,
     targetWeightKg: we.targetWeightKg,
+    setType: we.targetDurationS == null ? we.setType ?? null : null,
     minReps: we.targetDurationS == null ? we.minReps ?? null : null,
     maxReps: we.targetDurationS == null ? we.maxReps ?? null : null,
     progressionMode: we.targetDurationS == null ? we.progressionMode ?? null : null,
@@ -794,6 +801,7 @@ export function buildWorkoutRecordsFromTemplate(
       targetSets: recommendation?.targetSets ?? te.targetSets,
       targetReps: recommendation?.targetReps ?? te.targetReps,
       targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
+      setType: te.targetDurationS == null ? te.setType ?? null : null,
       minReps: te.targetDurationS == null ? te.minReps ?? null : null,
       maxReps: te.targetDurationS == null ? te.maxReps ?? null : null,
       progressionMode: te.targetDurationS == null ? te.progressionMode ?? null : null,
@@ -838,6 +846,7 @@ export function buildOnDemandWorkoutRecords(
     targetSets: exercise.targetSets,
     targetReps: exercise.targetReps,
     targetWeightKg: null,
+    setType: null,
     minReps: null,
     maxReps: null,
     progressionMode: null,
@@ -1132,6 +1141,7 @@ export function buildGeneratedProgramRecords(
       targetSets: exercise.targetSets,
       targetReps: exercise.targetReps,
       targetWeightKg: exercise.targetWeightKg,
+      setType: null,
       minReps: null,
       maxReps: null,
       progressionMode: null,
@@ -1204,6 +1214,7 @@ export function buildStarterProgramRecords(
       targetSets: exercise.targetSets,
       targetReps: exercise.targetReps,
       targetWeightKg: null,
+      setType: null,
       minReps: null,
       maxReps: null,
       progressionMode: null,
@@ -1289,6 +1300,7 @@ export interface TemplateExercisePrescriptionPatch {
   targetSets?: number | null
   targetReps?: number | null
   targetWeightKg?: number | null
+  setType?: Exclude<TemplateExercise['setType'], 'warmup' | 'timed'> | null
   minReps?: number | null
   maxReps?: number | null
   progressionMode?: ProgressionMode | null
@@ -1314,6 +1326,12 @@ function normalizeTemplatePrescriptionWeight(value: number | null): number | nul
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error('targetWeightKg must be finite.')
   return Math.max(0, value)
+}
+
+function normalizeTemplateSetType(
+  value: TemplateExercisePrescriptionPatch['setType'],
+): TemplateExercise['setType'] {
+  return normalizeWorkingSetType(value)
 }
 
 function normalizeTemplateProgressionMode(value: ProgressionMode | null | undefined): ProgressionMode | null {
@@ -1392,6 +1410,7 @@ function normalizeTemplateRoundSchedule(
 function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
   if (next.targetDurationS != null) {
+    next.setType = null
     next.progressionMode = null
     next.tempoNotes = null
     next.targetRir = null
@@ -1432,6 +1451,9 @@ export function applyTemplateExercisePrescription(
   }
   if ('targetWeightKg' in patch) {
     next.targetWeightKg = normalizeTemplatePrescriptionWeight(patch.targetWeightKg ?? null)
+  }
+  if ('setType' in patch) {
+    next.setType = normalizeTemplateSetType(patch.setType)
   }
   if ('minReps' in patch || 'maxReps' in patch) {
     const repRange = normalizeTemplateRepRange(
@@ -2717,6 +2739,7 @@ export async function addExerciseToWorkout(
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: null,
+    setType: null,
     minReps: null,
     maxReps: null,
     progressionMode: null,
@@ -3719,6 +3742,9 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
   const targetRir = targetDurationS == null
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
+  const setType = targetDurationS == null
+    ? normalizeWorkingSetType(obj.setType, `${label}.setType`)
+    : null
   return {
     id: stringField(obj, 'id', label),
     workoutId: stringField(obj, 'workoutId', label),
@@ -3729,6 +3755,7 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    setType,
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,
     progressionMode:
@@ -4030,6 +4057,9 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
   const targetRir = targetDurationS == null
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
+  const setType = targetDurationS == null
+    ? normalizeWorkingSetType(obj.setType, `${label}.setType`)
+    : null
   return {
     id: stringField(obj, 'id', label),
     templateId: stringField(obj, 'templateId', label),
@@ -4040,6 +4070,7 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    setType,
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,
     progressionMode:
@@ -4556,6 +4587,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         targetSets: null,
         targetReps: null,
         targetWeightKg: null,
+        setType: null,
         minReps: null,
         maxReps: null,
         progressionMode: null,

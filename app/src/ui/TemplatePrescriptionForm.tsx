@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import type { TemplateExercisePrescriptionPatch } from '../db/operations'
 import { parseFinite } from '../lib/num'
+import { SET_TYPE_LABELS, WORKING_SET_TYPE_VALUES, type WorkingSetType } from '../lib/setType'
 import { reportError, surface } from './errors'
 import type { ProgressionMode, TemplateExercise } from '../types'
 
 interface TemplatePrescriptionDraft {
   targetSets: string
   targetReps: string
+  setType: string
   minReps: string
   maxReps: string
   progressionMode: string
@@ -24,6 +26,7 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
   return {
     targetSets: slot.targetSets == null ? '' : String(slot.targetSets),
     targetReps: isTimed || slot.targetReps == null ? '' : String(slot.targetReps),
+    setType: isTimed ? '' : slot.setType ?? '',
     minReps: isTimed || slot.minReps == null ? '' : String(slot.minReps),
     maxReps: isTimed || slot.maxReps == null ? '' : String(slot.maxReps),
     progressionMode: isTimed ? '' : slot.progressionMode ?? '',
@@ -77,6 +80,14 @@ function parseProgressionModeDraftValue(raw: string): ProgressionMode | null {
   return raw
 }
 
+function parseWorkingSetTypeDraftValue(raw: string): WorkingSetType | null {
+  if (raw === '') return null
+  if (!(WORKING_SET_TYPE_VALUES as readonly string[]).includes(raw)) {
+    throw new Error('Set type must be Normal, Back-off, or AMRAP.')
+  }
+  return raw as WorkingSetType
+}
+
 function parseRoundScheduleDraft(
   raw: string,
   label: string,
@@ -127,6 +138,7 @@ export function TemplatePrescriptionForm({
             minReps: '',
             maxReps: '',
             progressionMode: '',
+            setType: '',
             tempoNotes: '',
             targetRir: '',
             targetWeightKg: '',
@@ -149,6 +161,7 @@ export function TemplatePrescriptionForm({
             targetDurationS == null
               ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
               : null,
+          setType: targetDurationS == null ? parseWorkingSetTypeDraftValue(draft.setType) : null,
           minReps:
             targetDurationS == null
               ? parseRepBoundDraftValue(draft.minReps, 'Minimum reps')
@@ -267,6 +280,21 @@ export function TemplatePrescriptionForm({
           <option value="">Plan default</option>
           <option value="reps_first">Reps first</option>
           <option value="weight_first">Weight first</option>
+        </select>
+      </label>
+      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+        Set type
+        <select
+          value={draft.setType}
+          disabled={draft.targetDurationS.trim() !== ''}
+          aria-label={`Set type for ${exerciseName}`}
+          onChange={(e) => change('setType', e.target.value)}
+          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+        >
+          <option value="">Normal</option>
+          {WORKING_SET_TYPE_VALUES.filter((value) => value !== 'normal').map((value) => (
+            <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
+          ))}
         </select>
       </label>
       <label className="col-span-2 flex flex-col gap-1 text-[11px] text-muted-deep sm:col-span-4">

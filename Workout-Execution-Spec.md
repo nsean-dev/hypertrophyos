@@ -164,9 +164,12 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   current source-row contracts.
 - Standard saved rows and guided **Previous Sets** rows can correct the type in place. Changing a
   row to warm-up updates the compatibility marker and removes RIR; changing it back to a working
-  type restores working-set semantics without creating a replacement row. The type is logged-set
-  metadata, not a program/template prescription in this slice. Backoff and AMRAP labels remain
-  visible in completed workout and exercise history, and in generated text reports.
+  type restores working-set semantics without creating a replacement row. A rep-based
+  `WorkoutExercise.setType` may provide a `normal`, `backoff`, or `amrap` default copied from its
+  `TemplateExercise`; the logger initializes the selector from that default, but each actual row
+  remains authoritative and editable. Timed/activity slots ignore the working-set default, and
+  warm-up prescriptions remain separate. Backoff and AMRAP labels remain visible in completed
+  workout and exercise history, and in generated text reports.
 - JSON backup and the current CSV export preserve the field. CSV import remains compatible with the
   legacy 11-column and 12-column exports by inferring the missing value. Drop sets and myo/rest-pause
   sets remain deferred because their multiple load/repetition segments need a normalized child
@@ -183,10 +186,11 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 
 ## Persistence and compatibility
 
-This slice adds only the optional logged-set `setType` field. It adds no table, Dexie migration, or
-backup-version change. Existing backups already preserve `planned` status and all child records;
-discard is an explicit user-requested deletion of those source rows, not a new status or derived
-record.
+This slice adds only optional planned-slot and logged-set type metadata. It adds no table, Dexie
+migration, or backup-version change. Missing planned defaults restore as null and missing logged
+types still infer from existing fields. Existing backups already preserve `planned` status and all
+child records; discard is an explicit user-requested deletion of those source rows, not a new status
+or derived record.
 
 ## Backfilling a past workout
 

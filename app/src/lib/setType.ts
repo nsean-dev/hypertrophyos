@@ -28,6 +28,23 @@ export function normalizeSetType(value: unknown, label = 'setType'): SetType | n
   return parsed
 }
 
+export function parseWorkingSetType(value: unknown): WorkingSetType | null {
+  if (typeof value !== 'string') return null
+  return (WORKING_SET_TYPE_VALUES as readonly string[]).includes(value)
+    ? value as WorkingSetType
+    : null
+}
+
+/** Normalize a planned working-set default without allowing warm-up/timed categories. */
+export function normalizeWorkingSetType(value: unknown, label = 'setType'): WorkingSetType | null {
+  if (value == null || value === '') return null
+  const parsed = parseWorkingSetType(value)
+  if (parsed == null) {
+    throw new Error(`${label} must be one of: ${WORKING_SET_TYPE_VALUES.join(', ')}`)
+  }
+  return parsed
+}
+
 export function inferSetType(input: Pick<ExerciseSet, 'isWarmup' | 'durationS'>): SetType {
   if (input.isWarmup) return 'warmup'
   if (input.durationS != null && input.durationS > 0) return 'timed'

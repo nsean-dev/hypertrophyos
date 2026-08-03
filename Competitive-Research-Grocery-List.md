@@ -181,8 +181,9 @@ Potential fields:
 - Set type: normal, warmup, dropset, backoff, myo-rep, timed, AMRAP.
 
 Current implementation covers the one-row categories `normal`, `warmup`, `backoff`, `timed`, and
-`AMRAP` as additive `ExerciseSet.setType` metadata. Drop/myo records and left/right logging remain
-deferred until the atomic model is extended with grouped segments.
+`AMRAP` as additive `ExerciseSet.setType` metadata. Program/template slots can additionally store
+one working-set default (`normal`, `backoff`, or `amrap`) for future sessions. Drop/myo records and
+left/right logging remain deferred until the atomic model is extended with grouped segments.
 - Partial reps.
 - Side-specific fields only if needed; do not complicate the common case.
 - Per-set and per-exercise notes.

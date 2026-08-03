@@ -73,6 +73,8 @@ export interface WorkoutExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
+  /** Optional default for rep-based working sets; absent means Normal. */
+  setType?: Exclude<SetType, 'warmup' | 'timed'> | null
   /** Optional progression bounds for rep-based slots; absent on legacy rows. */
   minReps?: number | null
   maxReps?: number | null
@@ -153,6 +155,8 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
+  /** Optional default for rep-based working sets; absent means Normal. */
+  setType?: Exclude<SetType, 'warmup' | 'timed'> | null
   /** Optional progression bounds for rep-based slots; absent on legacy rows. */
   minReps?: number | null
   maxReps?: number | null

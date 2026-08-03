@@ -43,6 +43,8 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null   // kg internally, like WorkoutExercise
+  /** Optional default for rep-based working sets: normal, backoff, or amrap. */
+  setType?: 'normal' | 'backoff' | 'amrap' | null
   /** Optional desired reps in reserve for each non-warm-up working set; 0–10. */
   targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
@@ -132,15 +134,15 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   rejects deletion of the final exercise so saved workouts stay directly startable.
 - `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
   sets, target reps, target weight (kg internally), optional paired rep bounds, progression mode
-  (`reps_first` / `weight_first`), tempo notes, target RIR (0–10), target duration (seconds),
-  per-round timed durations/rest values, and rest seconds for one saved slot in a single local
-  transaction; tempo notes are trimmed user-facing cues for rep-based work and are not part of
-  derived math. A positive target duration switches the slot to timed logging, clears
-  rep/load/progression-mode/tempo/target-RIR advice, and uses target sets as its fixed round count.
-  Optional comma-separated schedules must contain exactly one value per round; blank schedules fall
-  back to the base duration/rest values. Blank duration returns the slot to rep-based prescription
-  editing and clears any timed schedules. All other slot fields and all logged history remain
-  unchanged.
+  (`reps_first` / `weight_first`), working-set type default (`normal` / `backoff` / `amrap`), tempo
+  notes, target RIR (0–10), target duration (seconds), per-round timed durations/rest values, and
+  rest seconds for one saved slot in a single local transaction; tempo notes and set-type defaults
+  are user-facing execution guidance and are not part of derived math. A positive target duration
+  switches the slot to timed logging, clears rep/load/set-type/progression-mode/tempo/target-RIR
+  advice, and uses target sets as its fixed round count. Optional comma-separated schedules must
+  contain exactly one value per round; blank schedules fall back to the base duration/rest values.
+  Blank duration returns the slot to rep-based prescription editing and clears any timed schedules.
+  All other slot fields and all logged history remain unchanged.
 - `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
   slot with a known exercise selected from the current eligible candidate list while preserving
   slot identity/order/focus/grouping, target sets/reps, and rest. It clears target weight,

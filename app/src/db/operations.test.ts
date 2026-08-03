@@ -530,6 +530,7 @@ describe('buildTemplateFromWorkout', () => {
         id: 'b',
         orderIndex: 5,
         exerciseId: EXERCISES[1].id,
+        setType: 'amrap',
         minReps: 8,
         maxReps: 12,
         progressionMode: 'reps_first',
@@ -569,6 +570,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[1].maxReps).toBe(12)
     expect(templateExercises[1].progressionMode).toBe('reps_first')
     expect(templateExercises[1].tempoNotes).toBe('controlled eccentric')
+    expect(templateExercises[1].setType).toBe('amrap')
   })
 
   it('is total on an empty workout (no slots; the DB op rejects the save)', () => {
@@ -613,6 +615,7 @@ describe('buildWorkoutRecordsFromTemplate', () => {
         id: 't0',
         orderIndex: 0,
         exerciseId: EXERCISES[2].id,
+        setType: 'backoff',
         targetRir: 4,
         minReps: 6,
         maxReps: 10,
@@ -642,6 +645,7 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises[0].maxReps).toBe(10)
     expect(result.workoutExercises[0].progressionMode).toBeNull()
     expect(result.workoutExercises[0].tempoNotes).toBe('controlled eccentric')
+    expect(result.workoutExercises[0].setType).toBe('backoff')
     expect(result.workoutExercises[1].targetDurationS).toBe(30)
     expect(result.workoutExercises[1].targetRir).toBeNull()
     expect(result.workoutExercises[1].minReps).toBeNull()
@@ -1451,6 +1455,20 @@ describe('template exercise editing helpers', () => {
     ).toThrow(/progressionMode/i)
   })
 
+  it('validates and applies a working-set default, clearing it for timed slots', () => {
+    const source = te({ setType: null, targetDurationS: null })
+
+    const updated = applyTemplateExercisePrescription(source, { setType: 'backoff' })
+    expect(updated.setType).toBe('backoff')
+    expect(source.setType).toBeNull()
+
+    const cleared = applyTemplateExercisePrescription(updated, { targetDurationS: 30 })
+    expect(cleared.setType).toBeNull()
+    expect(() =>
+      applyTemplateExercisePrescription(source, { setType: 'warmup' as never }),
+    ).toThrow(/normal, backoff, amrap/i)
+  })
+
   it('trims tempo notes for rep-based slots and clears them for timed slots', () => {
     const source = te({ tempoNotes: null, targetDurationS: null })
 
@@ -1908,6 +1926,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].minReps).toBe(6)
     expect(backup.data.workoutExercises[0].maxReps).toBe(10)
     expect(backup.data.workoutExercises[0].progressionMode).toBe('weight_first')
+    expect(backup.data.workoutExercises[0].setType).toBeNull() // absent on older backups
     expect(backup.data.workoutExercises[0].tempoNotes).toBeNull() // absent on older backups
     expect(backup.data.workoutExercises[0].roundDurationsS).toBeNull()
     expect(backup.data.workoutExercises[0].roundRestSeconds).toBeNull()
@@ -1930,6 +1949,10 @@ describe('HypertrophyOS JSON backup', () => {
       setType: 'backoff',
       isWarmup: false,
     })
+
+    const withPlannedAmrap = backupFixture()
+    Object.assign(withPlannedAmrap.data.workoutExercises[0], { setType: 'amrap' })
+    expect(normalizeHypertrophyOSBackup(withPlannedAmrap).data.workoutExercises[0].setType).toBe('amrap')
   })
 
   it('normalizes durable exercise feedback records', () => {

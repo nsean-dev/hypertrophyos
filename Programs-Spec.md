@@ -185,6 +185,14 @@ recovery, volume, strength, or progression math. The cue is copied into a fresh
 `WorkoutExercise`, shown in standard and guided prescription summaries, and cleared when the slot
 becomes timed/activity-based or when an exercise is replaced. Blank text is stored as null.
 
+Rep-based program-day slots may also carry an optional `setType` default: `normal`, `backoff`, or
+`amrap`. Missing or null means Normal. The default is copied into a fresh `WorkoutExercise` and
+initializes the standard/guided working-set selector, but the user may change each logged row; the
+actual `ExerciseSet.setType` remains the source of truth. Timed/activity slots clear or ignore the
+default, and generated warm-up prescriptions remain separate from this field. This is a single
+default for a slot, not a per-set pattern; mixed normal/back-off/AMRAP schedules and grouped drop/
+myo segments remain deferred until a normalized set-segment model exists.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -214,7 +222,6 @@ changed. Cycle-specific, day-wide, and whole-program scopes remain deferred.
 
 Deferred additive fields for richer programs:
 
-- set type
 - scoped edits: this session, current cycle, all cycles for exercise, this day, whole program
 
 ## Operations
@@ -259,11 +266,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   exercise prescriptions or historical workouts.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch)` updates the
   selected program-day slot's future-session sets, reps, kg load, optional rep bounds, progression
-  mode, tempo notes, target RIR, duration, and rest values, verifies the slot belongs to the supplied
-  program, preserves its identity/order/focus/group and any non-target metadata, and updates the
-  owning program timestamp in the same transaction. A positive duration enables fixed timed rounds
-  and clears rep/load/progression/tempo/target-RIR advice; blank duration returns the slot to
-  rep-based editing. It must not rewrite workouts or logged sets.
+  mode, working-set type default, tempo notes, target RIR, duration, and rest values, verifies the
+  slot belongs to the supplied program, preserves its identity/order/focus/group and any non-target
+  metadata, and updates the owning program timestamp in the same transaction. A positive duration
+  enables fixed timed rounds and clears rep/load/set-type/progression/tempo/target-RIR advice; blank
+  duration returns the slot to rep-based editing. It must not rewrite workouts or logged sets.
 - `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
   that the replacement is a known, different exercise and that the slot belongs to the supplied
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
@@ -392,4 +399,5 @@ Cover pure builders and backup normalization first:
 ## Non-goals
 
 Native widgets, account sync, social program marketplace, spreadsheet import, cycle-specific scoped
-edits, richer set types, and exercise-level override tables are later additive slices.
+edits, richer grouped set types (drop/myo/segments), and exercise-level override tables are later
+additive slices.

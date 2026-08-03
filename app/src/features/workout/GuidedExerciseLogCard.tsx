@@ -88,7 +88,9 @@ export default function GuidedExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
-  const [workingSetType, setWorkingSetType] = useState<WorkingSetType>('normal')
+  const [workingSetType, setWorkingSetType] = useState<WorkingSetType>(
+    we.setType === 'backoff' || we.setType === 'amrap' ? we.setType : 'normal',
+  )
   const [showWarmups, setShowWarmups] = useState(true)
   const [editingSetId, setEditingSetId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<SetEditDraft | null>(null)
@@ -115,12 +117,17 @@ export default function GuidedExerciseLogCard({
         ? ' · Weight first'
         : ''
   const tempoNotesLabel = we.tempoNotes?.trim() ? ` · Tempo: ${we.tempoNotes.trim()}` : ''
+  const setTypeDescription =
+    we.setType != null && we.setType !== 'normal' ? `${SET_TYPE_LABELS[we.setType]} sets` : ''
+  const setTypeLabel = setTypeDescription ? ` · ${setTypeDescription}` : ''
   const prescription =
     we.targetSets != null && we.targetReps != null
-      ? `${we.targetSets} x ${we.targetReps}${repRangeLabel}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}${progressionModeLabel}${tempoNotesLabel}`
+      ? `${we.targetSets} x ${we.targetReps}${repRangeLabel}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}${progressionModeLabel}${setTypeLabel}${tempoNotesLabel}`
       : we.targetRir != null
-        ? `Target RIR ${we.targetRir}${tempoNotesLabel}`
-        : tempoNotesLabel ? `Tempo: ${we.tempoNotes?.trim()}` : null
+        ? `Target RIR ${we.targetRir}${setTypeLabel}${tempoNotesLabel}`
+        : tempoNotesLabel
+          ? `Tempo: ${we.tempoNotes?.trim()}`
+          : setTypeDescription ? `Set type: ${setTypeDescription}` : null
 
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
