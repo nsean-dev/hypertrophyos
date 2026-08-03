@@ -171,10 +171,17 @@ export function findExerciseByName(name: string): Exercise | undefined {
 
 const BUNDLED_IMAGE_PREFIX = '/exercise-images/'
 
+function encodeImagePathSegment(segment: string): string {
+  const encoded = encodeURIComponent(segment)
+  // encodeURIComponent intentionally leaves periods readable, but literal dot
+  // segments would still be interpreted as URL traversal by a browser/server.
+  return segment === '.' || segment === '..' ? encoded.replaceAll('.', '%2E') : encoded
+}
+
 /** Same-origin URL for a bundled dataset image path. */
 export function imageUrl(path: string): string {
   // Encode each path segment so a stray space / ? / # / .. in a (possibly custom)
   // exercise image path can't break out of the URL; slashes stay as separators.
-  const safe = path.split('/').map(encodeURIComponent).join('/')
+  const safe = path.split('/').map(encodeImagePathSegment).join('/')
   return `${BUNDLED_IMAGE_PREFIX}${safe}`
 }

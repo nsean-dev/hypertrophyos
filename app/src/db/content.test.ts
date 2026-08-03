@@ -21,6 +21,13 @@ describe('content / exercise matching', () => {
     expect(imageUrl('3_4_Sit-Up/0.jpg')).toBe('/exercise-images/3_4_Sit-Up/0.jpg')
   })
 
+  it('keeps unsafe image path segments inside the bundled asset boundary', () => {
+    expect(imageUrl('../outside.jpg')).toBe('/exercise-images/%2E%2E/outside.jpg')
+    expect(imageUrl('nested/./photo?x=1#fragment')).toBe(
+      '/exercise-images/nested/%2E/photo%3Fx%3D1%23fragment',
+    )
+  })
+
   it('loads app-authored modern exercise entries with source metadata', () => {
     const deadHang = findExerciseByName('Dead Hang')
     expect(deadHang).toMatchObject({

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { imageUrl } from '../db/content'
 
-/** Lazy CDN image with a graceful placeholder when offline / missing. */
+/** Lazy bundled image with a graceful placeholder when offline / missing. */
 export default function ExerciseImage({
   path,
   alt,
