@@ -215,6 +215,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Scissor_Kick: ['adductors'],
   Toe_Touchers: ['adductors'],
   Tuck_Crunch: ['adductors'],
+  // Crossed ankle/knee glute-mobility rows explicitly place and draw the leg through the hip region.
+  Ankle_On_The_Knee: ['adductors'],
+  'Piriformis-SMR': ['adductors'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.

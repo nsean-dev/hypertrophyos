@@ -430,6 +430,13 @@ describe('content / exercise matching', () => {
         { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
       ])
     }
+    const gluteHipMobilityVariants = ['Ankle_On_The_Knee', 'Piriformis-SMR']
+    for (const id of gluteHipMobilityVariants) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 11, role: 'primary', weight: 1 },
+        { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+      ])
+    }
     const hipFlexorQuadStretchVariants = [
       'Intermediate_Hip_Flexor_and_Quad_Stretch',
       'Lying_Prone_Quadriceps',
