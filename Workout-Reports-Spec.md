@@ -39,6 +39,16 @@ leaves the workout and report state untouched.
 Sharing is best-effort and non-blocking: cancellation or unavailable browser APIs leave the local
 workout untouched and surface a short status message.
 
+## Local backup reminder
+
+- A completed-workout report shows a local-data reminder because the app remains local-first and
+  has no required account sync. The reminder explains that the log is tied to the current browser
+  and device, links to Settings, and offers a one-click **Export full backup** action.
+- The action reuses `exportHypertrophyOSBackup`, downloads the complete JSON payload with a dated
+  filename, and keeps backup data separate from report text, share cards, and any external request.
+  It is guarded while exporting, reports success or failure inline, and never mutates the workout
+  or any logged row.
+
 ## Persistence and invariants
 
 - No new table, field, Dexie version, or backup version is needed.
@@ -52,6 +62,8 @@ workout untouched and surface a short status message.
 - Generate and copy the enhanced text report.
 - Build an escaped, bounded SVG card and download it from the completed report.
 - Use Web Share when available and retain clipboard fallback behavior.
+- Offer the completed-report full-backup action, including dated download, success/failure status,
+  retryability, and the Settings link.
 - Keep loading, missing, empty, and report-failure states usable.
 
 ## Non-goals

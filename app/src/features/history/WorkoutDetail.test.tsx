@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   buildEnhancedWorkoutReport: vi.fn(),
   enhancedReportToText: vi.fn(),
   buildWorkoutCardSvg: vi.fn(),
+  exportBackup: vi.fn(),
   getExerciseFeedback: vi.fn(),
   saveExerciseFeedback: vi.fn(),
 }))
@@ -42,6 +43,7 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../db/operations', () => ({
   saveWorkoutAsTemplate: vi.fn(),
+  exportHypertrophyOSBackup: mocks.exportBackup,
   getExerciseFeedback: mocks.getExerciseFeedback,
   saveExerciseFeedback: mocks.saveExerciseFeedback,
 }))
@@ -290,6 +292,7 @@ describe('WorkoutDetail', () => {
     mocks.buildEnhancedWorkoutReport.mockReset()
     mocks.enhancedReportToText.mockReset()
     mocks.buildWorkoutCardSvg.mockReset().mockReturnValue('<svg>card</svg>')
+    mocks.exportBackup.mockReset()
     mocks.getExerciseFeedback.mockReset()
     mocks.saveExerciseFeedback.mockReset()
   })
@@ -471,6 +474,44 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('Card downloaded')).toBeVisible()
 
     click.mockRestore()
+  })
+
+  it('offers a one-click full backup from the completed report', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
+    const createObjectURL = vi.fn().mockReturnValue('blob:workout-backup')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const clickedDownload = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedDownload(this.download)
+    })
+    const user = userEvent.setup()
+    const expectedName = `hypertrophyos-backup-${new Date().toISOString().slice(0, 10)}.json`
+
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Export full backup' }))
+
+    expect(mocks.exportBackup).toHaveBeenCalledOnce()
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('application/json')
+    expect(clickedDownload).toHaveBeenCalledWith(expectedName)
+    expect(screen.getByText('Backup downloaded')).toBeVisible()
+
+    click.mockRestore()
+  })
+
+  it('keeps the report usable when a post-workout backup fails', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    mocks.exportBackup.mockRejectedValue(new Error('storage unavailable'))
+    const user = userEvent.setup()
+
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Export full backup' }))
+
+    expect(await screen.findByText('Backup export failed')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Protect your workout history' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Export full backup' })).toBeEnabled()
   })
 
   it('keeps the basic workout detail usable when report generation fails', async () => {

@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { saveWorkoutAsTemplate } from '../../db/operations'
+import { exportHypertrophyOSBackup, saveWorkoutAsTemplate } from '../../db/operations'
 import { reportError } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
@@ -28,6 +28,19 @@ function cardFileName(workoutName: string): string {
   return `${slug || 'workout'}-card.svg`
 }
 
+function downloadText(filename: string, text: string, type: string) {
+  const blob = new Blob([text], { type })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.rel = 'noopener'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  URL.revokeObjectURL(url)
+}
+
 export default function WorkoutDetail() {
   const { workoutId } = useParams()
   const navigate = useNavigate()
@@ -38,6 +51,8 @@ export default function WorkoutDetail() {
   const [cardExporting, setCardExporting] = useState(false)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
+  const [backupExporting, setBackupExporting] = useState(false)
+  const [backupStatus, setBackupStatus] = useState<string | null>(null)
   const [enhancedReport, setEnhancedReport] = useState<EnhancedWorkoutReport | null>(null)
   const [reportLoading, setReportLoading] = useState(false)
   const [reportStatus, setReportStatus] = useState<string | null>(null)
@@ -204,6 +219,23 @@ export default function WorkoutDetail() {
     }
   }
 
+  async function exportBackup() {
+    if (backupExporting) return
+    setBackupExporting(true)
+    setBackupStatus(null)
+    try {
+      const json = await exportHypertrophyOSBackup()
+      const day = new Date().toISOString().slice(0, 10)
+      downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      setBackupStatus('Backup downloaded')
+    } catch (err) {
+      reportError(err, 'Could not export backup')
+      setBackupStatus('Backup export failed')
+    } finally {
+      setBackupExporting(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
@@ -271,6 +303,37 @@ export default function WorkoutDetail() {
       {reportLoading && <p className="text-sm text-muted-deep">Building report...</p>}
       {reportStatus && <p className="text-sm text-muted-deep">{reportStatus}</p>}
       {enhancedReport && <WorkoutReportSections report={enhancedReport} />}
+
+      {workout.completedAt != null && (
+        <section
+          aria-labelledby="backup-reminder-title"
+          className="rounded-card border border-accent/25 bg-accent/[0.04] p-4"
+        >
+          <p className="eyebrow text-accent">Local data</p>
+          <h2 id="backup-reminder-title" className="mt-1 font-display text-xl text-ink">
+            Protect your workout history
+          </h2>
+          <p className="mt-1 text-xs leading-5 text-muted-deep">
+            Your log stays in this browser on this device. Keep a full JSON backup before clearing
+            browser data or moving devices. This download includes local app data and is separate
+            from the report text or share card.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void exportBackup()}
+              disabled={backupExporting}
+              className="rounded-card bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40"
+            >
+              {backupExporting ? 'Exporting backup...' : 'Export full backup'}
+            </button>
+            <Link to="/settings" className="text-xs font-medium text-muted hover:text-ink">
+              Backup settings
+            </Link>
+            {backupStatus && <span className="text-xs text-muted-deep" aria-live="polite">{backupStatus}</span>}
+          </div>
+        </section>
+      )}
 
       <div className="flex flex-col gap-3">
         {blocks.map(({ we, exercise, sets }) => (

@@ -43,6 +43,8 @@ Build tasks before public PWA launch:
 - Installed PWAs now surface a waiting service-worker update in Settings; the user can activate it explicitly, and the app reloads only after the new worker controls the page without touching local data.
 - Settings now reports whether the browser is protecting local storage and lets the user retry the persistence request; this is advisory only and does not replace JSON backups.
 - JSON backup/restore is implemented alongside CSV; keep hardening it with real-device testing because CSV is useful but lossy for full app state.
+- Completed-workout reports now offer a one-click full JSON backup reminder, while Settings remains
+  the durable backup/restore surface.
 - Settings explains that workouts, plans, settings, custom exercises, and body data stay in the current browser/device until optional account sync exists.
 - Test iOS Safari install, Android Chrome install, offline launch, workout logging, and reload persistence.
 - The complete 873-row upstream exercise-photo catalog is now bundled and precached for offline use; Exercise Detail and Library retain optional runtime photo preparation, and Settings can clear optional runtime cache copies. Real-device install, quota, update, and eviction validation remain launch follow-up work.
