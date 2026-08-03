@@ -439,9 +439,9 @@ describe('GuidedExerciseLogCard', () => {
   })
 
   it('shows the saved progression mode beside the guided prescription', () => {
-    renderCard({ we: { ...workoutExercise, progressionMode: 'reps_first' } })
+    renderCard({ we: { ...workoutExercise, progressionMode: 'reps_first', tempoNotes: '3-1-1' } })
 
-    expect(screen.getByText(/3 x 8 @ 80 kg · Reps first/)).toBeVisible()
+    expect(screen.getByText(/3 x 8 @ 80 kg · Reps first · Tempo: 3-1-1/)).toBeVisible()
   })
 
   it('logs optional partial reps separately from full reps', async () => {

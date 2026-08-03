@@ -104,10 +104,13 @@ export default function GuidedExerciseLogCard({
       : we.progressionMode === 'weight_first'
         ? ' · Weight first'
         : ''
+  const tempoNotesLabel = we.tempoNotes?.trim() ? ` · Tempo: ${we.tempoNotes.trim()}` : ''
   const prescription =
     we.targetSets != null && we.targetReps != null
-      ? `${we.targetSets} x ${we.targetReps}${repRangeLabel}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}${progressionModeLabel}`
-      : we.targetRir != null ? `Target RIR ${we.targetRir}` : null
+      ? `${we.targetSets} x ${we.targetReps}${repRangeLabel}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}${progressionModeLabel}${tempoNotesLabel}`
+      : we.targetRir != null
+        ? `Target RIR ${we.targetRir}${tempoNotesLabel}`
+        : tempoNotesLabel ? `Tempo: ${we.tempoNotes?.trim()}` : null
 
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'

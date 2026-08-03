@@ -485,9 +485,9 @@ describe('ExerciseLogCard generated warm-ups', () => {
   it('shows the saved progression mode beside the prescription', () => {
     vi.mocked(useLiveQuery).mockReturnValue([])
 
-    renderCard({ progressionMode: 'weight_first' })
+    renderCard({ progressionMode: 'weight_first', tempoNotes: ' 3-1-1 ' })
 
-    expect(screen.getByText(/3 x 8 @ 80 kg · Weight first/)).toBeVisible()
+    expect(screen.getByText(/3 x 8 @ 80 kg · Weight first · Tempo: 3-1-1/)).toBeVisible()
   })
 
   it('logs optional partial reps separately from full reps', async () => {

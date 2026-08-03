@@ -76,6 +76,8 @@ export interface WorkoutExercise {
   maxReps?: number | null
   /** Optional per-slot progression strategy; absent uses the active plan goal default. */
   progressionMode?: ProgressionMode | null
+  /** Optional concise execution cue for rep-based work; absent on legacy rows. */
+  tempoNotes?: string | null
   /** Optional desired reps in reserve for each non-warm-up working set; absent on legacy rows. */
   targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
@@ -152,6 +154,8 @@ export interface TemplateExercise {
   maxReps?: number | null
   /** Optional per-slot progression strategy; absent uses the owning plan goal default. */
   progressionMode?: ProgressionMode | null
+  /** Optional concise execution cue for rep-based work; absent on legacy rows. */
+  tempoNotes?: string | null
   /** Optional desired reps in reserve for each non-warm-up working set; absent on legacy rows. */
   targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */

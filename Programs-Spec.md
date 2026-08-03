@@ -179,6 +179,12 @@ bound is solid. When absent, the owning plan goal selects the default mode (`str
 does not mutate the template when a recommendation is applied, and timed/activity slots clear or
 ignore it.
 
+Rep-based program-day slots may also carry optional trimmed `tempoNotes` text, such as `3-1-1` or
+`controlled eccentric`. It is a user-facing execution cue, not a logged result and not an input to
+recovery, volume, strength, or progression math. The cue is copied into a fresh
+`WorkoutExercise`, shown in standard and guided prescription summaries, and cleared when the slot
+becomes timed/activity-based or when an exercise is replaced. Blank text is stored as null.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -208,7 +214,7 @@ changed. Cycle-specific, day-wide, and whole-program scopes remain deferred.
 
 Deferred additive fields for richer programs:
 
-- set type and tempo notes
+- set type
 - scoped edits: this session, current cycle, all cycles for exercise, this day, whole program
 
 ## Operations
@@ -252,11 +258,12 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch)` updates the
-  selected program-day slot's future-session sets, reps, kg load, optional target RIR, duration, and
-  rest values, verifies the slot belongs to the supplied program, preserves its identity/order/focus/
-  group and any non-target metadata, and updates the owning program timestamp in the same
-  transaction. A positive duration enables fixed timed rounds and clears rep/load/target-RIR advice;
-  blank duration returns the slot to rep-based editing. It must not rewrite workouts or logged sets.
+  selected program-day slot's future-session sets, reps, kg load, optional rep bounds, progression
+  mode, tempo notes, target RIR, duration, and rest values, verifies the slot belongs to the supplied
+  program, preserves its identity/order/focus/group and any non-target metadata, and updates the
+  owning program timestamp in the same transaction. A positive duration enables fixed timed rounds
+  and clears rep/load/progression/tempo/target-RIR advice; blank duration returns the slot to
+  rep-based editing. It must not rewrite workouts or logged sets.
 - `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
   that the replacement is a known, different exercise and that the slot belongs to the supplied
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural

@@ -508,6 +508,7 @@ describe('PlanScreen plan input edges', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }), '82.5')
     await user.clear(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }), '2')
+    await user.type(screen.getByRole('textbox', { name: 'Tempo notes for Barbell Bench Press' }), ' 3-1-1 ')
     await user.clear(screen.getByRole('spinbutton', { name: 'Rest for Barbell Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Rest for Barbell Bench Press' }), '150')
     await user.click(screen.getByRole('button', { name: 'Save prescription' }))
@@ -520,6 +521,7 @@ describe('PlanScreen plan input edges', () => {
         minReps: 6,
         maxReps: 10,
         progressionMode: 'weight_first',
+        tempoNotes: '3-1-1',
         targetRir: 2,
         targetDurationS: null,
         roundDurationsS: null,
@@ -540,6 +542,7 @@ describe('PlanScreen plan input edges', () => {
         minReps: null,
         maxReps: null,
         progressionMode: null,
+        tempoNotes: null,
         targetRir: null,
         targetDurationS: 45,
         roundDurationsS: null,

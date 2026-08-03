@@ -148,6 +148,9 @@ HypertrophyOS target:
 - Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
   pass those bounds into the explainable progression engine; current-cycle, all-cycle, day-wide,
   and whole-program apply scopes remain deferred.
+- Program-day editors now also support optional per-slot tempo notes for rep-based work. The cue is
+  copied into future workout slots and shown in standard/guided prescription summaries, while set
+  types and scoped program edits remain deferred.
 
 ## Smart generation inputs
 

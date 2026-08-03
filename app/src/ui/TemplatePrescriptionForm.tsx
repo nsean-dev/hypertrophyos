@@ -10,6 +10,7 @@ interface TemplatePrescriptionDraft {
   minReps: string
   maxReps: string
   progressionMode: string
+  tempoNotes: string
   targetRir: string
   targetWeightKg: string
   targetDurationS: string
@@ -26,6 +27,7 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
     minReps: isTimed || slot.minReps == null ? '' : String(slot.minReps),
     maxReps: isTimed || slot.maxReps == null ? '' : String(slot.maxReps),
     progressionMode: isTimed ? '' : slot.progressionMode ?? '',
+    tempoNotes: isTimed ? '' : slot.tempoNotes ?? '',
     targetRir: isTimed || slot.targetRir == null ? '' : String(slot.targetRir),
     targetWeightKg: isTimed || slot.targetWeightKg == null ? '' : String(slot.targetWeightKg),
     targetDurationS: slot.targetDurationS == null ? '' : String(slot.targetDurationS),
@@ -125,6 +127,7 @@ export function TemplatePrescriptionForm({
             minReps: '',
             maxReps: '',
             progressionMode: '',
+            tempoNotes: '',
             targetRir: '',
             targetWeightKg: '',
           }
@@ -156,6 +159,7 @@ export function TemplatePrescriptionForm({
               : null,
           progressionMode:
             targetDurationS == null ? parseProgressionModeDraftValue(draft.progressionMode) : null,
+          tempoNotes: targetDurationS == null ? draft.tempoNotes.trim() || null : null,
           targetRir: targetDurationS == null ? parseTargetRirDraftValue(draft.targetRir) : null,
           targetWeightKg:
             targetDurationS == null
@@ -264,6 +268,18 @@ export function TemplatePrescriptionForm({
           <option value="reps_first">Reps first</option>
           <option value="weight_first">Weight first</option>
         </select>
+      </label>
+      <label className="col-span-2 flex flex-col gap-1 text-[11px] text-muted-deep sm:col-span-4">
+        Tempo notes
+        <input
+          type="text"
+          value={draft.tempoNotes}
+          disabled={draft.targetDurationS.trim() !== ''}
+          aria-label={`Tempo notes for ${exerciseName}`}
+          onChange={(e) => change('tempoNotes', e.target.value)}
+          placeholder="e.g. 3-1-1"
+          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+        />
       </label>
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Weight (kg)

@@ -132,13 +132,15 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   rejects deletion of the final exercise so saved workouts stay directly startable.
 - `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
   sets, target reps, target weight (kg internally), optional paired rep bounds, progression mode
-  (`reps_first` / `weight_first`), target RIR (0–10), target duration (seconds), per-round timed
-  durations/rest values, and rest seconds for one saved slot in a single local transaction; a
-  positive target duration switches the slot to timed logging, clears rep/load/progression-mode/
-  target-RIR advice, and uses target sets as its fixed round count. Optional comma-separated
-  schedules must contain exactly one value per round; blank schedules fall back to the base
-  duration/rest values. Blank duration returns the slot to rep-based prescription editing and clears
-  any timed schedules. All other slot fields and all logged history remain unchanged.
+  (`reps_first` / `weight_first`), tempo notes, target RIR (0–10), target duration (seconds),
+  per-round timed durations/rest values, and rest seconds for one saved slot in a single local
+  transaction; tempo notes are trimmed user-facing cues for rep-based work and are not part of
+  derived math. A positive target duration switches the slot to timed logging, clears
+  rep/load/progression-mode/tempo/target-RIR advice, and uses target sets as its fixed round count.
+  Optional comma-separated schedules must contain exactly one value per round; blank schedules fall
+  back to the base duration/rest values. Blank duration returns the slot to rep-based prescription
+  editing and clears any timed schedules. All other slot fields and all logged history remain
+  unchanged.
 - `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
   slot with a known exercise selected from the current eligible candidate list while preserving
   slot identity/order/focus/grouping, target sets/reps, and rest. It clears target weight,

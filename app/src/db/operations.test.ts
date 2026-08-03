@@ -520,6 +520,7 @@ describe('buildTemplateFromWorkout', () => {
         minReps: 6,
         maxReps: 10,
         progressionMode: 'weight_first',
+        tempoNotes: '3-1-1',
         targetRir: 2,
         targetDurationS: 30,
         warmupSets: [{ reps: 5, weightKg: 40 }],
@@ -532,6 +533,7 @@ describe('buildTemplateFromWorkout', () => {
         minReps: 8,
         maxReps: 12,
         progressionMode: 'reps_first',
+        tempoNotes: 'controlled eccentric',
       }),
     ]
     const { template, templateExercises } = buildTemplateFromWorkout(
@@ -556,6 +558,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[0].minReps).toBeNull()
     expect(templateExercises[0].maxReps).toBeNull()
     expect(templateExercises[0].progressionMode).toBeNull()
+    expect(templateExercises[0].tempoNotes).toBeNull()
     expect(templateExercises[0].targetRir).toBe(2)
     expect(templateExercises[0].targetDurationS).toBe(30)
     expect(templateExercises[0].warmupSets).toEqual([{ reps: 5, weightKg: 40 }])
@@ -565,6 +568,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[1].minReps).toBe(8)
     expect(templateExercises[1].maxReps).toBe(12)
     expect(templateExercises[1].progressionMode).toBe('reps_first')
+    expect(templateExercises[1].tempoNotes).toBe('controlled eccentric')
   })
 
   it('is total on an empty workout (no slots; the DB op rejects the save)', () => {
@@ -599,12 +603,21 @@ describe('buildWorkoutRecordsFromTemplate', () => {
         maxReps: 8,
         progressionMode: 'weight_first',
         targetRir: 3,
+        tempoNotes: 'pause at chest',
         roundDurationsS: [30, 45],
         roundRestSeconds: [60, 90],
         warmupSets: [{ reps: 5, weightKg: 50 }],
         isFocus: true,
       }),
-      te({ id: 't0', orderIndex: 0, exerciseId: EXERCISES[2].id, targetRir: 4, minReps: 6, maxReps: 10 }),
+      te({
+        id: 't0',
+        orderIndex: 0,
+        exerciseId: EXERCISES[2].id,
+        targetRir: 4,
+        minReps: 6,
+        maxReps: 10,
+        tempoNotes: 'controlled eccentric',
+      }),
     ]
     const result = buildWorkoutRecordsFromTemplate(template, tes, { now: 5000, makeId: idGen() })
 
@@ -628,11 +641,13 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises[0].minReps).toBe(6)
     expect(result.workoutExercises[0].maxReps).toBe(10)
     expect(result.workoutExercises[0].progressionMode).toBeNull()
+    expect(result.workoutExercises[0].tempoNotes).toBe('controlled eccentric')
     expect(result.workoutExercises[1].targetDurationS).toBe(30)
     expect(result.workoutExercises[1].targetRir).toBeNull()
     expect(result.workoutExercises[1].minReps).toBeNull()
     expect(result.workoutExercises[1].maxReps).toBeNull()
     expect(result.workoutExercises[1].progressionMode).toBeNull()
+    expect(result.workoutExercises[1].tempoNotes).toBeNull()
     expect(result.workoutExercises[1].roundDurationsS).toEqual([30, 45])
     expect(result.workoutExercises[1].roundRestSeconds).toEqual([60, 90])
     expect(result.workoutExercises[1].warmupSets).toEqual([{ reps: 5, weightKg: 50 }])
@@ -1436,6 +1451,23 @@ describe('template exercise editing helpers', () => {
     ).toThrow(/progressionMode/i)
   })
 
+  it('trims tempo notes for rep-based slots and clears them for timed slots', () => {
+    const source = te({ tempoNotes: null, targetDurationS: null })
+
+    const updated = applyTemplateExercisePrescription(source, { tempoNotes: ' 3-1-1 ' })
+    expect(updated.tempoNotes).toBe('3-1-1')
+    expect(source.tempoNotes).toBeNull()
+
+    const blank = applyTemplateExercisePrescription(updated, { tempoNotes: '   ' })
+    expect(blank.tempoNotes).toBeNull()
+
+    const cleared = applyTemplateExercisePrescription(updated, { targetDurationS: 30 })
+    expect(cleared.tempoNotes).toBeNull()
+    expect(() =>
+      applyTemplateExercisePrescription(source, { tempoNotes: 42 as never }),
+    ).toThrow(/tempoNotes/i)
+  })
+
   it('validates and applies one timed schedule value per planned round', () => {
     const source = te({
       targetSets: 3,
@@ -1469,6 +1501,7 @@ describe('template exercise editing helpers', () => {
       isFocus: true,
       supersetGroup: 2,
       targetDurationS: 30,
+      tempoNotes: 'old cue',
       warmupSets: [{ reps: 5, weightKg: 40 }],
     })
 
@@ -1485,6 +1518,7 @@ describe('template exercise editing helpers', () => {
       targetReps: source.targetReps,
       targetWeightKg: null,
       targetDurationS: null,
+      tempoNotes: null,
       warmupSets: null,
       restSeconds: source.restSeconds,
     })
@@ -1874,6 +1908,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].minReps).toBe(6)
     expect(backup.data.workoutExercises[0].maxReps).toBe(10)
     expect(backup.data.workoutExercises[0].progressionMode).toBe('weight_first')
+    expect(backup.data.workoutExercises[0].tempoNotes).toBeNull() // absent on older backups
     expect(backup.data.workoutExercises[0].roundDurationsS).toBeNull()
     expect(backup.data.workoutExercises[0].roundRestSeconds).toBeNull()
     expect(backup.data.workoutExercises[0].warmupSets).toBeNull()
@@ -1996,6 +2031,19 @@ describe('HypertrophyOS JSON backup', () => {
     const timed = normalizeHypertrophyOSBackup(fixture)
     expect(timed.data.workoutExercises[0].targetRir).toBeNull()
     expect(timed.data.workoutExercises[0].progressionMode).toBeNull()
+  })
+
+  it('restores trimmed tempo notes and clears them for timed slots', () => {
+    const fixture = backupFixture()
+    const row = fixture.data.workoutExercises[0] as Record<string, unknown>
+    row.tempoNotes = ' 3-1-1 '
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+    expect(backup.data.workoutExercises[0].tempoNotes).toBe('3-1-1')
+
+    row.targetDurationS = 30
+    const timed = normalizeHypertrophyOSBackup(fixture)
+    expect(timed.data.workoutExercises[0].tempoNotes).toBeNull()
   })
 
   it('fills effort fields when restoring older backups', () => {

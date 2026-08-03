@@ -404,6 +404,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     minReps: null,
     maxReps: null,
     progressionMode: null,
+    tempoNotes: null,
     targetRir: null,
     targetDurationS: e.targetDurationS ?? null,
     roundDurationsS: null,
@@ -689,6 +690,7 @@ function templateExerciseFromWorkoutExercise(
     minReps: we.targetDurationS == null ? we.minReps ?? null : null,
     maxReps: we.targetDurationS == null ? we.maxReps ?? null : null,
     progressionMode: we.targetDurationS == null ? we.progressionMode ?? null : null,
+    tempoNotes: we.targetDurationS == null ? sanitizeNote(we.tempoNotes) : null,
     targetRir: we.targetRir ?? null,
     targetDurationS: we.targetDurationS ?? null,
     roundDurationsS: copyRoundSchedule(we.roundDurationsS),
@@ -785,6 +787,7 @@ export function buildWorkoutRecordsFromTemplate(
       minReps: te.targetDurationS == null ? te.minReps ?? null : null,
       maxReps: te.targetDurationS == null ? te.maxReps ?? null : null,
       progressionMode: te.targetDurationS == null ? te.progressionMode ?? null : null,
+      tempoNotes: te.targetDurationS == null ? sanitizeNote(te.tempoNotes) : null,
       targetRir: te.targetDurationS == null ? te.targetRir ?? null : null,
       targetDurationS: te.targetDurationS ?? null,
       roundDurationsS: copyRoundSchedule(te.roundDurationsS),
@@ -1279,6 +1282,7 @@ export interface TemplateExercisePrescriptionPatch {
   minReps?: number | null
   maxReps?: number | null
   progressionMode?: ProgressionMode | null
+  tempoNotes?: string | null
   targetRir?: number | null
   targetDurationS?: number | null
   roundDurationsS?: number[] | null
@@ -1308,6 +1312,12 @@ function normalizeTemplateProgressionMode(value: ProgressionMode | null | undefi
     throw new Error('progressionMode must be reps_first or weight_first.')
   }
   return value
+}
+
+function normalizeTemplateTempoNotes(value: string | null | undefined): string | null {
+  if (value == null) return null
+  if (typeof value !== 'string') throw new Error('tempoNotes must be a string or null.')
+  return sanitizeNote(value)
 }
 
 function normalizeTemplateRepBound(value: number | null | undefined, label: string): number | null {
@@ -1373,6 +1383,7 @@ function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
   if (next.targetDurationS != null) {
     next.progressionMode = null
+    next.tempoNotes = null
     next.targetRir = null
     next.minReps = null
     next.maxReps = null
@@ -1422,6 +1433,9 @@ export function applyTemplateExercisePrescription(
   }
   if ('progressionMode' in patch) {
     next.progressionMode = normalizeTemplateProgressionMode(patch.progressionMode)
+  }
+  if ('tempoNotes' in patch) {
+    next.tempoNotes = normalizeTemplateTempoNotes(patch.tempoNotes)
   }
   if ('targetRir' in patch) {
     next.targetRir = normalizeTemplatePrescriptionRir(patch.targetRir ?? null)
@@ -1476,6 +1490,7 @@ export function buildReplacedTemplateExercise(
     roundDurationsS: null,
     roundRestSeconds: null,
     warmupSets: null,
+    tempoNotes: null,
   }
 }
 
@@ -2727,6 +2742,7 @@ export function buildReplacedWorkoutExercise(
     roundDurationsS: null,
     roundRestSeconds: null,
     warmupSets: null,
+    tempoNotes: null,
     progressionAction: null,
     progressionReasons: [],
     selectionReasons: [],
@@ -3705,6 +3721,10 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
           ? null
           : oneOf(obj.progressionMode, PROGRESSION_MODE_VALUES, `${label}.progressionMode`)
         : null,
+    tempoNotes:
+      targetDurationS == null
+        ? sanitizeNote(nullableStringField(obj, 'tempoNotes', label))
+        : null,
     targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
@@ -4004,6 +4024,10 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
         ? obj.progressionMode == null
           ? null
           : oneOf(obj.progressionMode, PROGRESSION_MODE_VALUES, `${label}.progressionMode`)
+        : null,
+    tempoNotes:
+      targetDurationS == null
+        ? sanitizeNote(nullableStringField(obj, 'tempoNotes', label))
         : null,
     targetRir,
     targetDurationS,
