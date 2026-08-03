@@ -178,6 +178,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Monster_Walk: ['glutes'],
   // Side-leg abduction follows the same gluteal support pattern as the band walk.
   Side_Leg_Raises: ['glutes'],
+  // The source title explicitly names the glute as an additional stretch target.
+  IT_Band_and_Glute_Stretch: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.
   Side_Jackknife: ['shoulders'],
   // A shrug named for the middle back still elevates the scapula through the traps.

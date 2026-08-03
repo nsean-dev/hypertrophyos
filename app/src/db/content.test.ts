@@ -519,6 +519,10 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 13, role: 'primary', weight: 1 },
       { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('IT_Band_and_Glute_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 13, role: 'primary', weight: 1 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
     expect(getExercise('Side_Jackknife')?.muscles).toContainEqual({
       muscleGroupId: 2,
       role: 'secondary',
