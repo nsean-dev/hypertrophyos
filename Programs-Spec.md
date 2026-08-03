@@ -18,7 +18,10 @@ settings and the existing transparent workout generator:
 
 - `createGeneratedProgram({ name, cycleCount })` reads the current plan, settings, feedback, and
   logged-set-derived recovery/progression context using the same input preparation as
-  `generateAndCreateWorkout`.
+  `generateAndCreateWorkout`. It also accepts an optional program-creation emphasis override:
+  weighted focus muscles and up to five deprioritized muscles are applied to a copied plan for
+  this generation only; the global My Plan remains unchanged. The wizard's cadence, split, goal,
+  and selected gym snapshot are likewise applied to a copied plan and persisted on the new program.
 - It generates one ordered day per configured weekly session. `full_body` repeats Full Body;
   `upper_lower` alternates Upper and Lower; and `push_pull_legs` cycles Push, Pull, and Legs until
   `workoutsPerWeek` days are present.
@@ -27,7 +30,9 @@ settings and the existing transparent workout generator:
   intentionally a starting block: later program-day edits affect future sessions only.
 - The new `Program` is a library record with `source = 'generated'`, the current plan's schedule,
   split, goal, session duration, and gym profile, plus the requested cycle count. The generator's
-  day notes are retained on their templates when present.
+  day notes are retained on their templates when present. The program also snapshots the chosen
+  focus/deprioritized muscle intent so an exported program documents the settings that produced its
+  initial block.
 - The operation is atomic and creates no `Workout` or `ExerciseSet` rows. Starting a program day
   later remains the only path that creates a workout, preserving the logged-set source-of-truth
   invariant.
@@ -81,6 +86,8 @@ export interface Program {
   sessionDurationMin: number
   trainingSplit: TrainingSplit
   goal: Goal
+  focusMuscleTargets: PlanMuscleFocus[]
+  deprioritizedMuscleGroupIds: number[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
   createdAt: number
@@ -94,6 +101,14 @@ Program days are existing `WorkoutTemplate` rows:
 - `WorkoutTemplate.programOrderIndex = 0..n-1`
 - `TemplateExercise` rows remain the exercise prescriptions for that day
 - standalone saved workouts keep `programId = null`
+
+`focusMuscleTargets` uses the same 14-group ids and five-point budget as `PlanConfig`, while
+`deprioritizedMuscleGroupIds` is a separate list capped at five and mutually exclusive with focus
+targets. These are creation snapshots, not logged or derived data. Legacy program rows and older
+portable/full backups may omit them; normalization supplies empty arrays. The generated-program
+creator applies the selected values to a copied `PlanConfig` before exercise selection, then stores
+the normalized snapshot on the resulting `Program`. Starting an existing program reuses its
+editable template block; changing the global plan later does not rewrite that block.
 
 This deliberately avoids a separate `ProgramDay` table for the first build. Rest days are implied by
 `scheduleDays` and the current template pointer. If later cycle-specific rest days, calendar dates,
@@ -307,6 +322,9 @@ First code slice should provide pure builders plus thin Dexie operations:
   order.
 - `createGeneratedProgram({ name, cycleCount, deloadMode? })` generates the current plan's weekly
   block and persists it atomically as a library program without creating workouts or logged sets.
+  Optional cadence/split/goal/gym fields plus `focusMuscleTargets` and
+  `deprioritizedMuscleGroupIds` are normalized, applied to a copied plan for generation, and stored
+  on the program.
 - `createStarterProgram(slug, deloadMode?)` resolves one complete authored catalog entry and
   persists its program-owned manual days atomically without creating workouts or logged sets.
 - `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
@@ -405,6 +423,9 @@ override array remain valid.
 First program UI should stay utilitarian:
 
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
+- Program creation: generated programs can choose weighted focus muscles and up to five
+  deprioritized muscles without changing the global My Plan; the selected intent is visible in the
+  program snapshot and travels with program export.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with explicit selected-day,
@@ -465,6 +486,9 @@ Cover pure builders and backup normalization first:
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
   preserve/sanitize optional target RIR, apply the selected-day and all-matching-program-slot scopes,
   update all touched source timestamps, and leave workout/log rows untouched
+- program emphasis normalizes to the five-point/five-muscle caps, removes focus/deprioritized
+  conflicts, changes only a copied generation plan, and round-trips through portable/full JSON
+  export without mutating the global plan
 - current-cycle prescription edits materialize an additive overlay, compose on a prior overlay,
   remove redundant overlays, merge before progression/deload at workout start, and leave the base
   template plus workout/log rows untouched

@@ -70,6 +70,10 @@ import {
   type ResolvedStarterProgram,
 } from '../lib/starterPrograms'
 import {
+  applyProgramEmphasisToPlan,
+  normalizeProgramEmphasis,
+} from '../lib/programEmphasis'
+import {
   buildGroupedWorkoutExercises,
   buildUngroupedWorkoutExercises,
 } from '../lib/workoutSections'
@@ -1215,7 +1219,14 @@ export function buildStarterProgramRecords(
   {
     gymProfileId = null,
     deloadMode = 'none',
-  }: { gymProfileId?: string | null; deloadMode?: ProgramDeloadMode } = {},
+    focusMuscleTargets,
+    deprioritizedMuscleGroupIds,
+  }: {
+    gymProfileId?: string | null
+    deloadMode?: ProgramDeloadMode
+    focusMuscleTargets?: PlanMuscleFocus[] | null
+    deprioritizedMuscleGroupIds?: number[] | null
+  } = {},
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
 ): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
   if (definition.days.length === 0) throw new Error('Starter program has no workout days.')
@@ -1237,6 +1248,8 @@ export function buildStarterProgramRecords(
       sessionDurationMin: definition.sessionDurationMin,
       trainingSplit: definition.trainingSplit,
       goal: definition.goal,
+      focusMuscleTargets,
+      deprioritizedMuscleGroupIds,
       gymProfileId,
       deloadMode,
     },
@@ -2341,6 +2354,7 @@ export async function importWorkoutTemplateJson(text: string): Promise<string> {
 export async function exportProgramJson(programId: string): Promise<string> {
   const program = await db.programs.get(programId)
   if (!program) throw new Error('Program not found.')
+  const normalizedProgram = withNormalizedProgramEmphasis(program)
   const workoutTemplates = await db.workoutTemplates.where('programId').equals(programId).sortBy('programOrderIndex')
   const templateIds = new Set(workoutTemplates.map((template) => template.id))
   const templateExercises = (await db.templateExercises.toArray())
@@ -2362,7 +2376,7 @@ export async function exportProgramJson(programId: string): Promise<string> {
     kind: PROGRAM_EXPORT_KIND,
     version: PROGRAM_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { program, workoutTemplates, templateExercises, programCycleOverrides },
+    data: { program: normalizedProgram, workoutTemplates, templateExercises, programCycleOverrides },
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }
@@ -2436,6 +2450,8 @@ export interface ProgramInput {
   sessionDurationMin: number
   trainingSplit: TrainingSplit
   goal: Goal
+  focusMuscleTargets?: PlanMuscleFocus[] | null
+  deprioritizedMuscleGroupIds?: number[] | null
   gymProfileId?: string | null
   deloadMode?: ProgramDeloadMode
 }
@@ -2444,6 +2460,14 @@ export interface GeneratedProgramInput {
   name: string
   cycleCount: number
   deloadMode?: ProgramDeloadMode
+  workoutsPerWeek?: number
+  scheduleDays?: number[] | null
+  sessionDurationMin?: number
+  trainingSplit?: TrainingSplit
+  goal?: Goal
+  gymProfileId?: string | null
+  focusMuscleTargets?: PlanMuscleFocus[] | null
+  deprioritizedMuscleGroupIds?: number[] | null
 }
 
 export interface ProgramFromTemplatesInput extends ProgramInput {
@@ -2458,6 +2482,60 @@ export interface ProgramSummary {
 export interface ProgramDaySummary {
   template: WorkoutTemplate
   exerciseCount: number
+}
+
+/** Build the copied plan used for one generated program; never mutates the saved My Plan. */
+export function buildProgramGenerationPlan(
+  sourcePlan: PlanConfig,
+  input: Pick<
+    GeneratedProgramInput,
+    | 'workoutsPerWeek'
+    | 'scheduleDays'
+    | 'sessionDurationMin'
+    | 'trainingSplit'
+    | 'goal'
+    | 'gymProfileId'
+    | 'focusMuscleTargets'
+    | 'deprioritizedMuscleGroupIds'
+  >,
+): PlanConfig {
+  const trainingSplit = input.trainingSplit ?? sourcePlan.trainingSplit
+  if (!SPLIT_VALUES.includes(trainingSplit)) throw new Error('Invalid program training split.')
+  const goal = input.goal ?? sourcePlan.goal
+  if (!GOAL_VALUES.includes(goal)) throw new Error('Invalid program goal.')
+  const configuredPlan: PlanConfig = {
+    ...sourcePlan,
+    workoutsPerWeek: clamp(Math.round(input.workoutsPerWeek ?? sourcePlan.workoutsPerWeek), 1, 14),
+    scheduleDays:
+      input.scheduleDays == null
+        ? [...sourcePlan.scheduleDays]
+        : uniqueWholeNumbers(input.scheduleDays, 0, 6, 7, sourcePlan.scheduleDays),
+    sessionDurationMin: clamp(
+      Math.round(input.sessionDurationMin ?? sourcePlan.sessionDurationMin),
+      10,
+      180,
+    ),
+    trainingSplit,
+    goal,
+    activeGymProfileId:
+      input.gymProfileId === undefined ? sourcePlan.activeGymProfileId : input.gymProfileId,
+  }
+  const emphasis = normalizeProgramEmphasis({
+    focusMuscleTargets: input.focusMuscleTargets ?? configuredPlan.focusMuscleTargets,
+    deprioritizedMuscleGroupIds:
+      input.deprioritizedMuscleGroupIds ?? configuredPlan.deprioritizedMuscleGroupIds,
+  })
+  return applyProgramEmphasisToPlan(configuredPlan, emphasis)
+}
+
+function withNormalizedProgramEmphasis(program: Program): Program {
+  return {
+    ...program,
+    ...normalizeProgramEmphasis({
+      focusMuscleTargets: program.focusMuscleTargets,
+      deprioritizedMuscleGroupIds: program.deprioritizedMuscleGroupIds,
+    }),
+  }
 }
 
 function orderedProgramTemplates(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
@@ -2611,6 +2689,10 @@ export function buildProgramRecord(
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
 ): Program {
   const cycleCount = clamp(Math.round(input.cycleCount), 1, 52)
+  const emphasis = normalizeProgramEmphasis({
+    focusMuscleTargets: input.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: input.deprioritizedMuscleGroupIds,
+  })
   return {
     id: makeId('prog'),
     name: input.name.trim() || 'Program',
@@ -2625,6 +2707,8 @@ export function buildProgramRecord(
     sessionDurationMin: clamp(Math.round(input.sessionDurationMin), 10, 180),
     trainingSplit: input.trainingSplit,
     goal: input.goal,
+    focusMuscleTargets: emphasis.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: emphasis.deprioritizedMuscleGroupIds,
     gymProfileId: sanitizeNote(input.gymProfileId),
     deloadMode: input.deloadMode ?? 'none',
     createdAt: now,
@@ -2699,9 +2783,10 @@ export async function createProgram(input: ProgramInput): Promise<string> {
 /** Generate and persist a weekly program block from the current plan snapshot. */
 export async function createGeneratedProgram(input: GeneratedProgramInput): Promise<string> {
   const generatorInput = await getCurrentGeneratorInput()
-  const { plan } = generatorInput
-  const generatedWorkouts = splitDaysForTrainingSplit(plan.trainingSplit, plan.workoutsPerWeek)
-    .map((day) => generateWorkout({ ...generatorInput, day }))
+  const sourcePlan = generatorInput.plan
+  const generationPlan = buildProgramGenerationPlan(sourcePlan, input)
+  const generatedWorkouts = splitDaysForTrainingSplit(generationPlan.trainingSplit, generationPlan.workoutsPerWeek)
+    .map((day) => generateWorkout({ ...generatorInput, plan: generationPlan, day }))
   const { program, workoutTemplates, templateExercises } = buildGeneratedProgramRecords(
     {
       name: input.name,
@@ -2711,12 +2796,14 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
       cycleCount: input.cycleCount,
       currentCycleIndex: 0,
       currentTemplateIndex: 0,
-      workoutsPerWeek: plan.workoutsPerWeek,
-      scheduleDays: plan.scheduleDays,
-      sessionDurationMin: plan.sessionDurationMin,
-      trainingSplit: plan.trainingSplit,
-      goal: plan.goal,
-      gymProfileId: plan.activeGymProfileId,
+      workoutsPerWeek: generationPlan.workoutsPerWeek,
+      scheduleDays: generationPlan.scheduleDays,
+      sessionDurationMin: generationPlan.sessionDurationMin,
+      trainingSplit: generationPlan.trainingSplit,
+      goal: generationPlan.goal,
+      focusMuscleTargets: generationPlan.focusMuscleTargets,
+      deprioritizedMuscleGroupIds: generationPlan.deprioritizedMuscleGroupIds,
+      gymProfileId: generationPlan.activeGymProfileId,
       deloadMode: input.deloadMode ?? 'none',
     },
     generatedWorkouts,
@@ -2733,13 +2820,20 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
 export async function createStarterProgram(
   slug: string,
   deloadMode: ProgramDeloadMode = 'none',
+  emphasis: Pick<ProgramInput, 'focusMuscleTargets' | 'deprioritizedMuscleGroupIds'> = {},
 ): Promise<string> {
   const definition = resolveStarterProgram(slug)
   if (!definition) throw new Error('Starter program is unavailable.')
   const plan = await getPlanConfig()
   const { program, workoutTemplates, templateExercises } = buildStarterProgramRecords(
     definition,
-    { gymProfileId: plan.activeGymProfileId, deloadMode },
+    {
+      gymProfileId: plan.activeGymProfileId,
+      deloadMode,
+      focusMuscleTargets: emphasis.focusMuscleTargets ?? plan.focusMuscleTargets,
+      deprioritizedMuscleGroupIds:
+        emphasis.deprioritizedMuscleGroupIds ?? plan.deprioritizedMuscleGroupIds,
+    },
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
     await db.programs.put(program)
@@ -4499,6 +4593,10 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
 function normalizeBackupProgram(value: unknown, label: string): Program {
   const obj = asRecord(value, label)
   const cycleCount = clamp(Math.round(finiteNumberField(obj, 'cycleCount', label)), 1, 52)
+  const emphasis = normalizeProgramEmphasis({
+    focusMuscleTargets: optionalArrayField(obj, 'focusMuscleTargets', label),
+    deprioritizedMuscleGroupIds: optionalArrayField(obj, 'deprioritizedMuscleGroupIds', label),
+  })
   return {
     id: stringField(obj, 'id', label),
     name: stringField(obj, 'name', label).trim() || 'Program',
@@ -4523,6 +4621,8 @@ function normalizeBackupProgram(value: unknown, label: string): Program {
     sessionDurationMin: clamp(Math.round(finiteNumberField(obj, 'sessionDurationMin', label)), 10, 180),
     trainingSplit: oneOf(obj.trainingSplit, SPLIT_VALUES, `${label}.trainingSplit`),
     goal: oneOf(obj.goal, GOAL_VALUES, `${label}.goal`),
+    focusMuscleTargets: emphasis.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: emphasis.deprioritizedMuscleGroupIds,
     gymProfileId: optionalNullableStringField(obj, 'gymProfileId', label),
     deloadMode: obj.deloadMode == null ? 'none' : oneOf(obj.deloadMode, PROGRAM_DELOAD_VALUES, `${label}.deloadMode`),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
@@ -5047,7 +5147,9 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.equipment.localeCompare(b.equipment) ||
           a.id.localeCompare(b.id),
       ),
-      programs: programs.sort((a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)),
+      programs: programs.map(withNormalizedProgramEmphasis).sort(
+        (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
+      ),
       workoutTemplates: workoutTemplates.sort(
         (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
       ),

@@ -420,6 +420,38 @@ describe('PlanScreen plan input edges', () => {
       name: 'My Program',
       cycleCount: 4,
       deloadMode: 'first_cycle',
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      focusMuscleTargets: [],
+      deprioritizedMuscleGroupIds: [],
+    })
+  })
+
+  it('passes program-specific muscle emphasis without changing the global plan', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Add program focus point to Chest' }))
+    await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
+
+    expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+    expect(mocks.createGeneratedProgram).toHaveBeenCalledWith({
+      name: 'My Program',
+      cycleCount: 4,
+      deloadMode: 'none',
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      focusMuscleTargets: [{ muscleGroupId: 1, points: 1 }],
+      deprioritizedMuscleGroupIds: [],
     })
   })
 
@@ -431,7 +463,10 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Use starter: Starter Full Body' }))
 
     await waitFor(() => {
-      expect(mocks.createStarterProgram).toHaveBeenCalledWith('starter-full-body', 'none')
+      expect(mocks.createStarterProgram).toHaveBeenCalledWith('starter-full-body', 'none', {
+        focusMuscleTargets: [],
+        deprioritizedMuscleGroupIds: [],
+      })
     })
   })
 

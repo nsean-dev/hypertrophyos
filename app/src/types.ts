@@ -219,6 +219,10 @@ export interface Program {
   sessionDurationMin: number
   trainingSplit: TrainingSplit
   goal: Goal
+  /** Optional creation snapshot of weighted focus muscles; legacy rows may omit it. */
+  focusMuscleTargets?: PlanMuscleFocus[]
+  /** Optional creation snapshot of deprioritized muscles; legacy rows may omit it. */
+  deprioritizedMuscleGroupIds?: number[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
   createdAt: number

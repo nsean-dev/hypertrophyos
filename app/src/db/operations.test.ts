@@ -18,6 +18,7 @@ import {
   buildOnDemandWorkoutRecords,
   buildProgramRecord,
   buildProgramDayRecordsFromTemplate,
+  buildProgramGenerationPlan,
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
   buildExerciseFeedbackRecord,
@@ -445,10 +446,80 @@ describe('buildProgramRecord', () => {
       sessionDurationMin: 10,
       trainingSplit: 'upper_lower',
       goal: 'strength',
+      focusMuscleTargets: [],
+      deprioritizedMuscleGroupIds: [],
       gymProfileId: 'gp_1',
       deloadMode: 'last_cycle',
       createdAt: 4000,
       updatedAt: 4000,
+    })
+  })
+
+  it('normalizes a program emphasis snapshot independently from the global plan', () => {
+    const program = buildProgramRecord(
+      {
+        name: 'Focused block',
+        cycleCount: 3,
+        workoutsPerWeek: 3,
+        scheduleDays: [1, 3, 5],
+        sessionDurationMin: 45,
+        trainingSplit: 'full_body',
+        goal: 'build_muscle',
+        focusMuscleTargets: [
+          { muscleGroupId: 9, points: 3 },
+          { muscleGroupId: 1, points: 4 },
+        ],
+        deprioritizedMuscleGroupIds: [1, 4, 5, 6, 7, 8],
+      },
+      { now: 4000, makeId: idGen() },
+    )
+
+    expect(program.focusMuscleTargets).toEqual([
+      { muscleGroupId: 1, points: 2 },
+      { muscleGroupId: 9, points: 3 },
+    ])
+    expect(program.deprioritizedMuscleGroupIds).toEqual([4, 5, 6, 7, 8])
+  })
+})
+
+describe('buildProgramGenerationPlan', () => {
+  it('applies wizard overrides to a copied plan and preserves the saved plan', () => {
+    const source = {
+      ...DEFAULT_PLAN,
+      focusMuscleTargets: [{ muscleGroupId: 1, points: 1 }],
+      deprioritizedMuscleGroupIds: [4],
+      activeGymProfileId: 'old-gym',
+    }
+    const generated = buildProgramGenerationPlan(source, {
+      workoutsPerWeek: 20,
+      scheduleDays: [5, 1, 5, 99],
+      sessionDurationMin: 5,
+      trainingSplit: 'push_pull_legs',
+      goal: 'strength',
+      gymProfileId: null,
+      focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
+      deprioritizedMuscleGroupIds: [1, 2, 2, 99],
+    })
+
+    expect(generated).toMatchObject({
+      workoutsPerWeek: 14,
+      scheduleDays: [1, 5],
+      sessionDurationMin: 10,
+      trainingSplit: 'push_pull_legs',
+      goal: 'strength',
+      activeGymProfileId: null,
+      focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
+      deprioritizedMuscleGroupIds: [1, 2],
+    })
+    expect(source).toMatchObject({
+      workoutsPerWeek: DEFAULT_PLAN.workoutsPerWeek,
+      scheduleDays: DEFAULT_PLAN.scheduleDays,
+      sessionDurationMin: DEFAULT_PLAN.sessionDurationMin,
+      trainingSplit: DEFAULT_PLAN.trainingSplit,
+      goal: DEFAULT_PLAN.goal,
+      activeGymProfileId: 'old-gym',
+      focusMuscleTargets: [{ muscleGroupId: 1, points: 1 }],
+      deprioritizedMuscleGroupIds: [4],
     })
   })
 })
@@ -1296,6 +1367,8 @@ describe('buildGeneratedProgramRecords', () => {
     sessionDurationMin: 45,
     trainingSplit: 'upper_lower' as const,
     goal: 'build_muscle' as const,
+    focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
+    deprioritizedMuscleGroupIds: [1, 2],
     gymProfileId: null,
     deloadMode: 'none' as const,
   }
@@ -1329,6 +1402,8 @@ describe('buildGeneratedProgramRecords', () => {
       source: 'generated',
       currentCycleIndex: 0,
       currentTemplateIndex: 0,
+      focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
+      deprioritizedMuscleGroupIds: [1, 2],
       createdAt: 8000,
       updatedAt: 8000,
     })
@@ -1918,6 +1993,8 @@ describe('Program JSON export/import', () => {
     const exported = normalizeProgramExport(programExportFixture())
     expect(exported.kind).toBe('program')
     expect(exported.data.program.name).toBe('Program')
+    expect(exported.data.program.focusMuscleTargets).toEqual([])
+    expect(exported.data.program.deprioritizedMuscleGroupIds).toEqual([])
     expect(exported.data.workoutTemplates).toHaveLength(2)
     expect(exported.data.templateExercises).toHaveLength(2)
     expect(exported.data.programCycleOverrides).toHaveLength(1)
@@ -1953,6 +2030,37 @@ describe('Program JSON export/import', () => {
         restSeconds: 120,
       },
     ])
+  })
+
+  it('round-trips program emphasis in portable exports while keeping legacy links fresh', () => {
+    const base = programExportFixture()
+    const fixture = {
+      ...base,
+      data: {
+        ...base.data,
+        program: {
+          ...base.data.program,
+          focusMuscleTargets: [
+            { muscleGroupId: 9, points: 3 },
+            { muscleGroupId: 1, points: 4 },
+          ],
+          deprioritizedMuscleGroupIds: [1, 4, 5, 6, 7, 8],
+        },
+      },
+    }
+    const exported = normalizeProgramExport(fixture)
+    expect(exported.data.program.focusMuscleTargets).toEqual([
+      { muscleGroupId: 1, points: 2 },
+      { muscleGroupId: 9, points: 3 },
+    ])
+    expect(exported.data.program.deprioritizedMuscleGroupIds).toEqual([4, 5, 6, 7, 8])
+
+    const imported = buildImportedProgramRecords(exported, { now: 9000, makeId: idGen() })
+    expect(imported.program.focusMuscleTargets).toEqual([
+      { muscleGroupId: 1, points: 2 },
+      { muscleGroupId: 9, points: 3 },
+    ])
+    expect(imported.program.deprioritizedMuscleGroupIds).toEqual([4, 5, 6, 7, 8])
   })
 
   it('rejects malformed portable program exports', () => {
@@ -2457,6 +2565,8 @@ describe('HypertrophyOS JSON backup', () => {
         sessionDurationMin: 60,
         trainingSplit: 'upper_lower',
         goal: 'strength',
+        focusMuscleTargets: [],
+        deprioritizedMuscleGroupIds: [],
         gymProfileId: 'gp_1',
         deloadMode: 'last_cycle',
         createdAt: 3000,
@@ -2603,6 +2713,8 @@ describe('HypertrophyOS JSON backup', () => {
         sessionDurationMin: 60,
         trainingSplit: 'upper_lower',
         goal: 'strength',
+        focusMuscleTargets: [],
+        deprioritizedMuscleGroupIds: [],
         gymProfileId: 'gp_1',
         deloadMode: 'last_cycle',
         createdAt: 3000,

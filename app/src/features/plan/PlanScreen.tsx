@@ -51,6 +51,7 @@ import type {
   Goal,
   LimitationTag,
   PlanConfig,
+  PlanMuscleFocus,
   Program,
   ProgramDeloadMode,
   ProgramStatus,
@@ -490,6 +491,11 @@ export default function PlanScreen() {
                           {' - '}
                           {formatProgramProgress(program, dayCount)}
                         </p>
+                        {programEmphasisSummary(program) && (
+                          <p className="mt-1 text-xs text-muted-deep">
+                            {programEmphasisSummary(program)}
+                          </p>
+                        )}
                         <label className="mt-2 flex items-center gap-2 text-xs text-muted-deep">
                           <span>Scheduled deload</span>
                           <select
@@ -1212,6 +1218,127 @@ function ProgramSettingsEditor({
   )
 }
 
+function ProgramEmphasisFields({
+  focusMuscleTargets,
+  deprioritizedMuscleGroupIds,
+  disabled,
+  onChange,
+}: {
+  focusMuscleTargets: PlanMuscleFocus[]
+  deprioritizedMuscleGroupIds: number[]
+  disabled: boolean
+  onChange: (next: {
+    focusMuscleTargets: PlanMuscleFocus[]
+    deprioritizedMuscleGroupIds: number[]
+  }) => void
+}) {
+  const focusPointsUsed = focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
+  const focusPointsFor = (muscleGroupId: number) =>
+    focusMuscleTargets.find((item) => item.muscleGroupId === muscleGroupId)?.points ?? 0
+
+  function setFocusPoints(muscleGroupId: number, points: number) {
+    const current = focusPointsFor(muscleGroupId)
+    const remainingWithoutCurrent = 5 - (focusPointsUsed - current)
+    const safePoints = Math.max(0, Math.min(points, remainingWithoutCurrent))
+    onChange({
+      focusMuscleTargets: focusMuscleTargets
+        .filter((item) => item.muscleGroupId !== muscleGroupId)
+        .concat(safePoints > 0 ? [{ muscleGroupId, points: safePoints }] : [])
+        .sort((a, b) => a.muscleGroupId - b.muscleGroupId),
+      deprioritizedMuscleGroupIds: deprioritizedMuscleGroupIds.filter(
+        (id) => id !== muscleGroupId,
+      ),
+    })
+  }
+
+  function toggleDeprioritized(muscleGroupId: number) {
+    const selected = deprioritizedMuscleGroupIds.includes(muscleGroupId)
+    if (selected) {
+      onChange({
+        focusMuscleTargets,
+        deprioritizedMuscleGroupIds: deprioritizedMuscleGroupIds.filter((id) => id !== muscleGroupId),
+      })
+      return
+    }
+    if (deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscleGroupId) > 0) return
+    onChange({
+      focusMuscleTargets,
+      deprioritizedMuscleGroupIds: [...deprioritizedMuscleGroupIds, muscleGroupId].sort((a, b) => a - b),
+    })
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-ink/[0.08] bg-surface-2 px-3 py-3">
+      <div>
+        <p className="text-sm font-semibold text-ink">Program muscle emphasis</p>
+        <p className="mt-0.5 text-xs leading-5 text-muted-deep">
+          Used when generating this program&apos;s starting block. It does not change My Plan or existing logs.
+        </p>
+      </div>
+      <Field label="Focus muscles" hint={`${focusPointsUsed}/5 focus points used`}>
+        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {MUSCLE_GROUPS.map((muscle) => {
+            const points = focusPointsFor(muscle.id)
+            const blocked = points === 0 && focusPointsUsed >= 5
+            return (
+              <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-base-deep px-3 py-2">
+                <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={`Remove program focus point from ${muscle.name}`}
+                    onClick={() => setFocusPoints(muscle.id, points - 1)}
+                    disabled={disabled || points === 0}
+                    className="h-7 w-7 rounded bg-surface-2 text-sm text-muted disabled:opacity-30"
+                  >
+                    -
+                  </button>
+                  <span className="w-4 text-center text-sm font-semibold text-ink">{points}</span>
+                  <button
+                    type="button"
+                    aria-label={`Add program focus point to ${muscle.name}`}
+                    onClick={() => setFocusPoints(muscle.id, points + 1)}
+                    disabled={disabled || blocked}
+                    className="h-7 w-7 rounded bg-surface-2 text-sm text-muted disabled:opacity-30"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </Field>
+      <Field
+        label="Deprioritized muscles"
+        hint={`${deprioritizedMuscleGroupIds.length}/5 selected`}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {MUSCLE_GROUPS.map((muscle) => {
+            const on = deprioritizedMuscleGroupIds.includes(muscle.id)
+            const blocked =
+              !on && (deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscle.id) > 0)
+            return (
+              <button
+                key={muscle.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => toggleDeprioritized(muscle.id)}
+                disabled={disabled || blocked}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
+                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-base-deep text-muted'
+                }`}
+              >
+                {muscle.name}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+    </div>
+  )
+}
+
 function ProgramCreator({
   plan,
   templates,
@@ -1231,6 +1358,12 @@ function ProgramCreator({
   const [goal, setGoal] = useState<Goal>(plan.goal)
   const [scheduleDays, setScheduleDays] = useState<number[]>(plan.scheduleDays)
   const [deloadMode, setDeloadMode] = useState<ProgramDeloadMode>('none')
+  const [focusMuscleTargets, setFocusMuscleTargets] = useState<PlanMuscleFocus[]>(
+    plan.focusMuscleTargets.map((item) => ({ ...item })),
+  )
+  const [deprioritizedMuscleGroupIds, setDeprioritizedMuscleGroupIds] = useState<number[]>([
+    ...plan.deprioritizedMuscleGroupIds,
+  ])
   const templateList = templates ?? []
   const starterPrograms = listStarterPrograms()
   const selectedSet = new Set(selectedTemplateIds)
@@ -1262,6 +1395,8 @@ function ProgramCreator({
         sessionDurationMin,
         trainingSplit,
         goal,
+        focusMuscleTargets,
+        deprioritizedMuscleGroupIds,
         gymProfileId: plan.activeGymProfileId,
         deloadMode,
         templateIds: selectedIdsInList,
@@ -1279,7 +1414,19 @@ function ProgramCreator({
     if (creating) return
     setCreating(true)
     try {
-      await createGeneratedProgram({ name, cycleCount, deloadMode })
+      await createGeneratedProgram({
+        name,
+        cycleCount,
+        deloadMode,
+        workoutsPerWeek,
+        scheduleDays,
+        sessionDurationMin,
+        trainingSplit,
+        goal,
+        gymProfileId: plan.activeGymProfileId,
+        focusMuscleTargets,
+        deprioritizedMuscleGroupIds,
+      })
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
@@ -1293,7 +1440,10 @@ function ProgramCreator({
     if (creating) return
     setCreating(true)
     try {
-      await createStarterProgram(slug, deloadMode)
+      await createStarterProgram(slug, deloadMode, {
+        focusMuscleTargets,
+        deprioritizedMuscleGroupIds,
+      })
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
@@ -1348,6 +1498,16 @@ function ProgramCreator({
           ]}
         />
       </Field>
+
+      <ProgramEmphasisFields
+        focusMuscleTargets={focusMuscleTargets}
+        deprioritizedMuscleGroupIds={deprioritizedMuscleGroupIds}
+        disabled={creating}
+        onChange={({ focusMuscleTargets: nextFocus, deprioritizedMuscleGroupIds: nextDeprioritized }) => {
+          setFocusMuscleTargets(nextFocus)
+          setDeprioritizedMuscleGroupIds(nextDeprioritized)
+        }}
+      />
 
       <Field
         label="Scheduled deload"
@@ -1820,6 +1980,22 @@ function downloadText(filename: string, text: string, type: string) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
+}
+
+function programEmphasisSummary(program: Program): string | null {
+  const focus = (program.focusMuscleTargets ?? [])
+    .map((target) => {
+      const name = MUSCLE_GROUPS.find((muscle) => muscle.id === target.muscleGroupId)?.name
+      return name ? `${name} ${target.points}` : null
+    })
+    .filter((name): name is string => name != null)
+  const deprioritized = (program.deprioritizedMuscleGroupIds ?? [])
+    .map((id) => MUSCLE_GROUPS.find((muscle) => muscle.id === id)?.name ?? null)
+    .filter((name): name is string => name != null)
+  const parts: string[] = []
+  if (focus.length > 0) parts.push(`Focus: ${focus.join(', ')}`)
+  if (deprioritized.length > 0) parts.push(`Lower priority: ${deprioritized.join(', ')}`)
+  return parts.length > 0 ? parts.join(' · ') : null
 }
 
 function safeFileNamePart(name: string): string {
