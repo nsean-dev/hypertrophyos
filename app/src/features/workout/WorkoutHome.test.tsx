@@ -110,6 +110,7 @@ vi.mock('../../ui/widgets', () => ({
   StrengthTrendWidget: () => null,
   RecentPRsWidget: () => null,
   ProgramAdherenceWidget: () => null,
+  MaxEffortPromptWidget: () => null,
 }))
 
 vi.mock('../../ui/widgets/OnDemandWorkoutSection', () => ({

@@ -29,6 +29,7 @@ A floating **Start Workout** button appears across most tabs.
 - Per-exercise list cards, each showing: thumbnail, exercise name, prescribed sets × reps × weight, a trend arrow (progression indicator), and an overflow (•••) menu.
 - A **Focus Exercise** is highlighted/labeled at the top of the list.
 - Generated sessions expose compact **Why this workout?** and **Why this exercise?** disclosures from the transparent selection/progression context.
+- Workout Home shows at most one derived **Controlled top set** prompt when a familiar lift has consistent recent performance and all of its primary muscles are recovered; it never creates or mutates a workout.
 - Large **Start Workout** call-to-action.
 
 ### Exercise library / custom exercises

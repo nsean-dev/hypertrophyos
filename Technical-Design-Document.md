@@ -38,6 +38,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Focus-Exercise-Spec.md` - explicit cornerstone-lift selection and generator priority behavior.
 - `Custom-Exercise-Spec.md` - local custom strength exercise records, library CRUD, and backup compatibility.
 - `Movement-Limitations-Spec.md` - conservative plan-level movement filters for generation and replacement.
+- `Max-Effort-Prompt-Spec.md` - derived, conservative readiness prompts for familiar high-effort top sets.
 - `Generator-Explainability-Spec.md` - persisted, deterministic reasons for generated sessions and exercise choices.
 - `exercises.json` — the 875-exercise dataset, ready to import.
 
