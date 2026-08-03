@@ -9,6 +9,10 @@ import {
 } from './content'
 import rawExercises from '../data/exercises.json'
 import {
+  FORCE_BACKFILL,
+  FORCE_NO_LINK_REVIEW,
+  MECHANIC_BACKFILL,
+  MECHANIC_NO_LINK_REVIEW,
   SECONDARY_MUSCLE_BACKFILL,
   SECONDARY_MUSCLE_NO_LINK_REVIEW,
 } from './contentBackfill'
@@ -84,6 +88,48 @@ describe('content / exercise matching', () => {
     expect(getExercise('Bicycling')?.force).toBeNull()
     expect(getExercise('Bicycling')?.mechanic).toBeNull()
     expect(getExercise('Side_Bridge')?.mechanic).toBeNull()
+  })
+
+  it('records every remaining force and mechanic gap as a reviewed null outcome', () => {
+    const sourceById = new Map(
+      (
+        rawExercises as Array<{
+          id: string
+          force: string | null
+          mechanic: string | null
+        }>
+      ).map((exercise) => [exercise.id, exercise]),
+    )
+    const forceNoLinkIds = [...FORCE_NO_LINK_REVIEW]
+    const mechanicNoLinkIds = [...MECHANIC_NO_LINK_REVIEW]
+    const sourceMissingForceIds = (rawExercises as Array<{ id: string; force: string | null }>)
+      .filter((exercise) => exercise.force == null)
+      .map((exercise) => exercise.id)
+    const sourceMissingMechanicIds = (
+      rawExercises as Array<{ id: string; mechanic: string | null }>
+    )
+      .filter((exercise) => exercise.mechanic == null)
+      .map((exercise) => exercise.id)
+
+    expect(forceNoLinkIds).toHaveLength(22)
+    expect(new Set(forceNoLinkIds).size).toBe(forceNoLinkIds.length)
+    expect(forceNoLinkIds.filter((id) => Object.hasOwn(FORCE_BACKFILL, id))).toEqual([])
+    expect(forceNoLinkIds.filter((id) => !sourceById.has(id))).toEqual([])
+    expect(forceNoLinkIds.filter((id) => sourceById.get(id)?.force !== null)).toEqual([])
+    expect(forceNoLinkIds.filter((id) => getExercise(id)?.force !== null)).toEqual([])
+    expect(
+      [...new Set([...Object.keys(FORCE_BACKFILL), ...forceNoLinkIds])].sort(),
+    ).toEqual(sourceMissingForceIds.sort())
+
+    expect(mechanicNoLinkIds).toHaveLength(81)
+    expect(new Set(mechanicNoLinkIds).size).toBe(mechanicNoLinkIds.length)
+    expect(mechanicNoLinkIds.filter((id) => Object.hasOwn(MECHANIC_BACKFILL, id))).toEqual([])
+    expect(mechanicNoLinkIds.filter((id) => !sourceById.has(id))).toEqual([])
+    expect(mechanicNoLinkIds.filter((id) => sourceById.get(id)?.mechanic !== null)).toEqual([])
+    expect(mechanicNoLinkIds.filter((id) => getExercise(id)?.mechanic !== null)).toEqual([])
+    expect(
+      [...new Set([...Object.keys(MECHANIC_BACKFILL), ...mechanicNoLinkIds])].sort(),
+    ).toEqual(sourceMissingMechanicIds.sort())
   })
 
   it('adds only reviewed secondary-muscle enrichments', () => {

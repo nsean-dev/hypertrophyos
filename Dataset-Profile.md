@@ -35,20 +35,22 @@ Out of 875 rows:
 | level | 875 | 100.0% | beginner / intermediate / expert |
 | images | 873 | 99.8% | Upstream rows have 2 photos each; 2 project-authored entries are text-only. |
 | instructions | 870 | 99.4% | 5 upstream rows are missing instructions. |
-| force | 845 | 96.6% | push / pull / static; 30 are missing or null. |
+| force | 845 | 96.6% | push / pull / static; 30 are missing or null, all covered by 8 values and 22 reviewed null outcomes at runtime. |
 | equipment | 798 | 91.2% | 77 upstream blanks are covered by app-side backfill. |
-| mechanic | 788 | 90.1% | compound / isolation; 87 are missing. |
+| mechanic | 788 | 90.1% | compound / isolation; 87 are missing, all covered by 6 values and 81 reviewed null outcomes at runtime. |
 | secondaryMuscles | 603 | 68.9% | 272 have no source secondaries; runtime review records 199 links and 73 intentional no-link outcomes. |
 
 The source table intentionally reports the upstream snapshot rather than
 silently rewriting it. The normalized app view applies the existing equipment
 backfill plus a conservative content backfill in
 `app/src/db/contentBackfill.ts`: five original instruction sets, eight
-unambiguous force values, six mechanic values, one hundred and ninety-nine reviewed
-secondary-muscle links, and a ledger of seventy-three reviewed rows that intentionally
-remain primary-only. Null remains the honest result for cardio, stretching, and
-movements without one safe force or mechanic classification. The bundled source remains
-unchanged throughout this normalization layer.
+unambiguous force values, twenty-two reviewed force rows that intentionally remain
+null, six mechanic values, eighty-one reviewed mechanic rows that intentionally remain
+null, one hundred and ninety-nine reviewed secondary-muscle links, and a ledger of
+seventy-three reviewed rows that intentionally remain primary-only. Null remains the
+honest result for cardio, stretching, carries, mobility, SMR, and combined movements
+without one safe force or mechanic classification. The bundled source remains unchanged
+throughout this normalization layer.
 
 ## Runtime content normalization
 
@@ -60,7 +62,9 @@ following app-authored fallbacks at normalization time:
 | Equipment | 77 | Fill a missing label when the movement is clearly body-only. |
 | Instructions | 5 | Add short original instructions only where the source has none. |
 | Force | 8 | Fill only a single, unambiguous push, pull, or static direction. |
+| Force no-link reviews | 22 | Keep cardio, carries, mobility, and mixed-direction rows null. |
 | Mechanic | 6 | Fill only clearly compound strength or athletic movement patterns. |
+| Mechanic no-link reviews | 81 | Keep activity, stretching, SMR, and support-only rows null. |
 | Secondary muscles | 199 | Add only reviewed links with a clear movement-pattern rationale. |
 | Secondary no-link reviews | 73 | Record rows where an extra canonical target would be speculative. |
 
@@ -151,8 +155,7 @@ compound lower-body work.
      install quota, service-worker update, and eviction behavior.
    - Add exact photos for project-authored text-only entries when licensed
      assets are available.
-   - Review the remaining instruction/mechanic/force metadata gaps where a
-     null value is not intentionally non-applicable.
+   - Keep the force/mechanic review ledgers aligned if the upstream source snapshot changes; add a positive classification only with new movement-pattern evidence.
 
 ---
 

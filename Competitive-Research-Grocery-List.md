@@ -251,7 +251,7 @@ Outstanding work:
 - Keep the conservative secondary-muscle review ledger aligned if the source snapshot changes; the current 272 no-secondary rows have either a reviewed link or an explicit primary-only outcome.
 - Bundle or cache exercise images for offline use.
 - Fill missing instructions.
-- Fill missing mechanic and force metadata.
+- Keep the force/mechanic review ledgers aligned if the source snapshot changes; add positive values only when a single movement classification is supported by new evidence.
 - Add equipment-weight/increment metadata.
 - Keep licenses and attribution current.
 

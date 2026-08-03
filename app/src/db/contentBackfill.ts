@@ -18,6 +18,36 @@ export const FORCE_BACKFILL: Record<string, ExerciseForce> = {
   Smith_Machine_Decline_Press: 'push',
 }
 
+/**
+ * Reviewed source rows whose force direction intentionally remains null.
+ * Cardio, locomotion, carries, mobility drills, and combined movement patterns
+ * do not have one stable push, pull, or static classification.
+ */
+export const FORCE_NO_LINK_REVIEW = [
+  'Bicycling',
+  'Bicycling_Stationary',
+  'Carioca_Quick_Step',
+  'Conans_Wheel',
+  'Elliptical_Trainer',
+  'Farmers_Walk',
+  'Inchworm',
+  'Jogging_Treadmill',
+  'Linear_Acceleration_Wall_Drill',
+  'Moving_Claw_Series',
+  'Recumbent_Bike',
+  'Rickshaw_Carry',
+  'Rope_Jumping',
+  'Rowing_Stationary',
+  'Running_Treadmill',
+  'Skating',
+  'Stairmaster',
+  'Step_Mill',
+  'Trail_Running_Walking',
+  'Walking_Treadmill',
+  'Yoke_Walk',
+  'Biceps_Curl_To_Shoulder_Press',
+] as const
+
 /** Mechanics that can be classified conservatively from the movement pattern. */
 export const MECHANIC_BACKFILL: Record<string, 'compound' | 'isolation'> = {
   // These athletic drills coordinate multiple joints and muscle groups even though their source category is plyometrics.
@@ -29,6 +59,95 @@ export const MECHANIC_BACKFILL: Record<string, 'compound' | 'isolation'> = {
   Reverse_Hyperextension: 'compound',
   'Single-Cone_Sprint_Drill': 'compound',
 }
+
+/**
+ * Reviewed source rows whose mechanic intentionally remains null. Cardio,
+ * stretching, mobility, SMR, and support-only patterns do not have a useful
+ * compound/isolation label for the app's movement filters.
+ */
+export const MECHANIC_NO_LINK_REVIEW = [
+  '90_90_Hamstring',
+  'Adductor_Groin',
+  'All_Fours_Quad_Stretch',
+  'Ankle_On_The_Knee',
+  'Anterior_Tibialis-SMR',
+  'Bicycling',
+  'Bicycling_Stationary',
+  'Brachialis-SMR',
+  'Calves-SMR',
+  'Cat_Stretch',
+  'Chair_Upper_Body_Stretch',
+  'Childs_Pose',
+  'Chin_To_Chest_Stretch',
+  'Crossover_Reverse_Lunge',
+  'Dancers_Stretch',
+  'Dynamic_Back_Stretch',
+  'Dynamic_Chest_Stretch',
+  'Elliptical_Trainer',
+  'Foot-SMR',
+  'Front_Leg_Raises',
+  'Hug_Knees_To_Chest',
+  'IT_Band_and_Glute_Stretch',
+  'Jogging_Treadmill',
+  'Knee_Across_The_Body',
+  'Lower_Back-SMR',
+  'Lower_Back_Curl',
+  'Lying_Bent_Leg_Groin',
+  'Lying_Crossover',
+  'Lying_Glute',
+  'Lying_Hamstring',
+  'Lying_Prone_Quadriceps',
+  'Neck-SMR',
+  'One_Half_Locust',
+  'One_Handed_Hang',
+  'Overhead_Lat',
+  'Overhead_Triceps',
+  'Peroneals-SMR',
+  'Peroneals_Stretch',
+  'Posterior_Tibialis_Stretch',
+  'Pyramid',
+  'Quad_Stretch',
+  'Rear_Leg_Raises',
+  'Recumbent_Bike',
+  'Rhomboids-SMR',
+  'Rope_Jumping',
+  'Round_The_World_Shoulder_Stretch',
+  'Rowing_Stationary',
+  'Runners_Stretch',
+  'Running_Treadmill',
+  'Seated_Calf_Stretch',
+  'Seated_Floor_Hamstring_Stretch',
+  'Seated_Front_Deltoid',
+  'Seated_Glute',
+  'Seated_Hamstring',
+  'Seated_Hamstring_and_Calf_Stretch',
+  'Shoulder_Circles',
+  'Shoulder_Raise',
+  'Shoulder_Stretch',
+  'Side-Lying_Floor_Stretch',
+  'Side_Bridge',
+  'Side_Leg_Raises',
+  'Sit_Squats',
+  'Skating',
+  'Split_Squats',
+  'Stairmaster',
+  'Standing_Elevated_Quad_Stretch',
+  'Standing_Gastrocnemius_Calf_Stretch',
+  'Standing_Hamstring_and_Calf_Stretch',
+  'Standing_Lateral_Stretch',
+  'Standing_Toe_Touches',
+  'Step_Mill',
+  'The_Straddle',
+  'Torso_Rotation',
+  'Trail_Running_Walking',
+  'Tricep_Side_Stretch',
+  'Upper_Back-Leg_Grab',
+  'Upper_Back_Stretch',
+  'Upward_Stretch',
+  'Walking_Treadmill',
+  'Windmills',
+  'Worlds_Greatest_Stretch',
+] as const
 
 /** Reviewed secondary labels for source rows whose movement pattern is clear. */
 export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
