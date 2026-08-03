@@ -197,6 +197,38 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByRole('button', { name: '3 @ 60 kg' })).toBeEnabled()
   })
 
+  it('uses the persisted generated warm-up plan and logs its exact prescription', async () => {
+    const prescribed = {
+      ...workoutExercise,
+      warmupSets: [
+        { reps: 4, weightKg: 37.5 },
+        { reps: 2, weightKg: null },
+      ],
+    }
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter>
+        <ExerciseLogCard we={prescribed} units="kg" onSetLogged={onSetLogged} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Warm-up plan')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '5 @ 40 kg' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '4 @ 37.5 kg' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(prescribed.id, {
+        reps: 4,
+        weightKg: 37.5,
+        isWarmup: true,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    })
+    expect(onSetLogged).not.toHaveBeenCalled()
+  })
+
   it('shows the compact feedback control during active strength logging', () => {
     renderCard()
 

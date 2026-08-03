@@ -253,7 +253,7 @@ export default function ActiveWorkout() {
           {supersetEditorOpen && (
             <section aria-label="Edit supersets" className="mt-3 border-t border-ink/[0.07] pt-3">
               <p className="text-xs leading-5 text-muted-deep">
-                Select two or more ungrouped strength exercises. Cardio, timed activities, and timed intervals stay separate.
+                Select two or more ungrouped strength exercises. Cardio, timed activities, timed intervals, and warm-up plans stay separate.
               </p>
               <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
                 {exerciseList.map((we) => {
@@ -264,7 +264,8 @@ export default function ActiveWorkout() {
                   const canSelect =
                     group == null &&
                     exercise != null &&
-                    activityModeForWorkoutExercise(exercise, we) == null
+                    activityModeForWorkoutExercise(exercise, we) == null &&
+                    (we.warmupSets?.length ?? 0) === 0
                   return (
                     <button
                       key={we.id}

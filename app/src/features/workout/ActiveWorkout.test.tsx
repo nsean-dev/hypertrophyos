@@ -373,6 +373,26 @@ describe('ActiveWorkout finish flow', () => {
     })
   })
 
+  it('keeps warm-up-planned slots out of the manual superset editor', async () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, warmupSets: [{ reps: 5, weightKg: 40 }] },
+      secondWorkoutExercise,
+    ]
+    mocks.getExercise.mockImplementation((id: string) => ({
+      id,
+      name: id === 'bench-press' ? 'Bench Press' : 'Overhead Press',
+      category: 'strength',
+    }))
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Edit supersets' }))
+
+    expect(screen.getByRole('button', { name: 'Bench Press cannot be grouped' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Select Overhead Press for superset' })).toBeEnabled()
+    expect(screen.getByText(/warm-up plans stay separate/i)).toBeVisible()
+  })
+
   it('keeps guided navigation on the superset execution order', async () => {
     workoutExerciseRows = [
       { ...workoutExercise, exerciseId: 'press-a', supersetGroup: 1, orderIndex: 0 },

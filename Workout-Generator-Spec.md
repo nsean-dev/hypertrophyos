@@ -20,7 +20,7 @@ PlanConfig + GymProfile equipment + MuscleRecoveryState + Exercise DB + recent h
 3. Allocate sets across muscles         (emphasis × recovery × weekly targets)
 4. Select exercises per muscle          (equipment, variability, level, feedback, dedup)
 5. Prescribe sets/reps/weight           (goal + history + progressive overload)
-6. Add warm-ups, order, group supersets (format toggles)
+6. Add warm-up prescriptions, order, group supersets (format toggles)
 7. Assemble & return                     (focus exercise, rest times)
 ```
 
@@ -176,9 +176,17 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 
 ---
 
-## Stage 6 — Warm-ups, ordering, supersets
+## Stage 6 — Warm-up prescriptions, ordering, supersets
 
-- **Warm-up sets** (if enabled): add 1–2 ramp-up sets before the first heavy compound for a muscle (e.g. ~50% then ~75% of working weight), flagged `is_warmup = true` so they're excluded from analytics/recovery.
+- **Warm-up sets** (if enabled): attach a `warmup_sets` prescription to the first eligible heavy
+  compound for each primary muscle in generated order. A compound covering multiple new primary
+  muscles receives one shared ramp sequence and marks all of those muscles warmed. The default
+  centralized ramps are 5 reps at 50% and 3 reps at 75% of the working target, rounded through
+  the exercise's kg loading increment and capped below the working target. These are prescriptions,
+  not logged sets: the active logger offers each ramp for explicit user logging with
+  `is_warmup = true`, so unperformed warm-ups never enter the source-of-truth log or analytics.
+  Manual and legacy slots retain the existing fallback quick-warm-up suggestions when the plan
+  toggle is enabled.
 - **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
 - **Supersets / circuits** (if enabled): group two or three non-competing strength exercises (e.g. push + legs + core) into a `superset_group`; keep each group contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Candidate compatibility is checked across every existing group member, so shared canonical muscles, shared primary regions, focus lifts, and activity slots stay out. Active execution behavior is defined in `Superset-Execution-Spec.md`.
 - **Timed intervals** (if enabled): convert at most one eligible non-focus strength/bodyweight
@@ -193,7 +201,7 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 Build the `Workout`:
 - `name` from the day's emphasis ("Pull Day", "Full Body", or muscle-based for custom).
 - ordered `WorkoutExercise` rows (order_index, is_focus, superset_group, target_sets/reps/weight,
-  optional target_duration_s, rest_seconds).
+  optional target_duration_s, optional warmup_sets, rest_seconds).
 - `source = generated`.
 - Re-estimate total time; if over `duration`, trim from the lowest-emphasis accessory sets until within budget.
 

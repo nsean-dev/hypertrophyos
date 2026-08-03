@@ -11,7 +11,7 @@ import { reportError } from '../../ui/errors'
 import { usePlanConfig } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
-import type { Units, WorkoutExercise } from '../../types'
+import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -68,6 +68,7 @@ export default function GuidedExerciseLogCard({
   const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
   const hasWarmups = rows.some((s) => s.isWarmup)
+  const hasWorkingSets = rows.some((s) => !s.isWarmup)
   const progressionReasons = we.progressionReasons ?? []
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
@@ -81,13 +82,20 @@ export default function GuidedExerciseLogCard({
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
   const plateWeight = parseNonNegative(weight) ?? targetWeightDisplay
-  const showWarmupSuggestions =
+  const legacyWarmupPrescriptions: WarmupSetPrescription[] =
     plan.warmupSetsEnabled &&
-    !hasWarmups &&
     exercise.mechanic === 'compound' &&
     we.targetWeightKg != null &&
     we.targetWeightKg > 0
-  const warmupTargetWeightKg = showWarmupSuggestions ? we.targetWeightKg : null
+      ? [
+        { reps: 5, weightKg: we.targetWeightKg * 0.5 },
+        { reps: 3, weightKg: we.targetWeightKg * 0.75 },
+      ]
+      : []
+  const warmupPrescriptions =
+    !hasWarmups && !hasWorkingSets
+      ? we.warmupSets && we.warmupSets.length > 0 ? we.warmupSets : legacyWarmupPrescriptions
+      : []
 
   async function add(
     draft: SetDraft = {
@@ -129,12 +137,11 @@ export default function GuidedExerciseLogCard({
     if (!draft.isWarmup) onSetLogged(we.restSeconds)
   }
 
-  async function addWarmupSet(percent: number, warmupReps: number) {
-    if (we.targetWeightKg == null) return
+  async function addWarmupSet(warmup: WarmupSetPrescription) {
     try {
       await logSet(we.id, {
-        reps: warmupReps,
-        weightKg: we.targetWeightKg * percent,
+        reps: warmup.reps,
+        weightKg: warmup.weightKg,
         isWarmup: true,
         multiplier: 1,
         rir: null,
@@ -237,21 +244,22 @@ export default function GuidedExerciseLogCard({
           </div>
         )}
 
-        {warmupTargetWeightKg != null && (
+        {warmupPrescriptions.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-muted-deep">Quick warm-ups:</span>
-            <button
-              onClick={() => addWarmupSet(0.5, 5)}
-              className="rounded-lg bg-surface-2 px-3 py-2 text-muted hover:text-ink"
-            >
-              5 @ {Number(kgToDisplay(warmupTargetWeightKg * 0.5, units).toFixed(1))} {units}
-            </button>
-            <button
-              onClick={() => addWarmupSet(0.75, 3)}
-              className="rounded-lg bg-surface-2 px-3 py-2 text-muted hover:text-ink"
-            >
-              3 @ {Number(kgToDisplay(warmupTargetWeightKg * 0.75, units).toFixed(1))} {units}
-            </button>
+            <span className="text-muted-deep">
+              {we.warmupSets?.length ? 'Warm-up plan:' : 'Quick warm-ups:'}
+            </span>
+            {warmupPrescriptions.map((warmup, index) => (
+              <button
+                key={`${warmup.reps}-${warmup.weightKg ?? 'bodyweight'}-${index}`}
+                onClick={() => addWarmupSet(warmup)}
+                className="rounded-lg bg-surface-2 px-3 py-2 text-muted hover:text-ink"
+              >
+                {warmup.reps} @ {warmup.weightKg == null
+                  ? 'bodyweight'
+                  : `${Number(kgToDisplay(warmup.weightKg, units).toFixed(1))} ${units}`}
+              </button>
+            ))}
           </div>
         )}
       </div>

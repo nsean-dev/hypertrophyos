@@ -373,6 +373,31 @@ describe('GuidedExerciseLogCard', () => {
     expect(onSetLogged).not.toHaveBeenCalled()
   })
 
+  it('uses the persisted generated warm-up plan in guided mode', async () => {
+    const onSetLogged = vi.fn()
+    const prescribed = {
+      ...workoutExercise,
+      warmupSets: [{ reps: 4, weightKg: 37.5 }],
+    }
+    const user = userEvent.setup()
+    renderCard({ we: prescribed, onSetLogged })
+
+    expect(screen.getByText('Warm-up plan:')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '4 @ 37.5 kg' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(prescribed.id, {
+        reps: 4,
+        weightKg: 37.5,
+        isWarmup: true,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    })
+    expect(onSetLogged).not.toHaveBeenCalled()
+  })
+
   it('calls navigation callbacks and disables the current first or last action', async () => {
     const onPrevious = vi.fn()
     const onNext = vi.fn()

@@ -26,6 +26,7 @@ import type {
   Variability,
   ExerciseFeedback,
   FitnessDiscipline,
+  WarmupSetPrescription,
 } from '../types'
 
 export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
@@ -115,6 +116,8 @@ export interface GeneratorConfig {
   timedIntervalDurationSeconds: number
   /** Number of rounds/sets represented by the generated timed interval slot. */
   timedIntervalTargetSets: number
+  /** Load fractions and reps for generated compound warm-up prescriptions. */
+  warmupRamps: readonly WarmupRamp[]
   /** Strength-set budget units reserved for each selected activity slot. */
   activityBudgetUnits: number
   focusPointMultiplier: number
@@ -129,6 +132,11 @@ export interface GeneratorConfig {
   feedbackRatingWeight: number
   /** Movement-selection bias for the plan's fitness discipline. */
   disciplineRankBonuses: Record<FitnessDiscipline, DisciplineRankBonuses>
+}
+
+export interface WarmupRamp {
+  loadFraction: number
+  reps: number
 }
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
@@ -156,6 +164,10 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   maxCircuitMembers: 3,
   timedIntervalDurationSeconds: 30,
   timedIntervalTargetSets: 1,
+  warmupRamps: [
+    { loadFraction: 0.5, reps: 5 },
+    { loadFraction: 0.75, reps: 3 },
+  ],
   activityBudgetUnits: 1,
   focusPointMultiplier: 0.25,
   focusExerciseBonus: 100,
@@ -180,6 +192,7 @@ export interface GeneratedExercise {
   targetReps: number | null
   targetWeightKg: number | null
   targetDurationS?: number | null
+  warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number
   supersetGroup: number | null
   selectionReasons: string[]
@@ -853,7 +866,9 @@ function canSuperset(a: GeneratedExercise, b: GeneratedExercise): boolean {
     a.supersetGroup != null ||
     b.supersetGroup != null ||
     a.targetDurationS != null ||
-    b.targetDurationS != null
+    b.targetDurationS != null ||
+    (a.warmupSets?.length ?? 0) > 0 ||
+    (b.warmupSets?.length ?? 0) > 0
   ) return false
   const exA = getExercise(a.exerciseId)
   const exB = getExercise(b.exerciseId)
@@ -923,6 +938,75 @@ function applyTimedInterval(
     `Scheduled as a ${durationSeconds}-second timed interval because timed intervals are enabled in your plan.`,
   ]
   return { exercises: next, note: null }
+}
+
+function buildWarmupPrescriptions(
+  exercise: Exercise,
+  targetWeightKg: number,
+  plan: PlanConfig,
+  cfg: GeneratorConfig,
+): WarmupSetPrescription[] {
+  const loading = loadingConstraintsForExercise(plan, exercise)
+  const incrementKg = loading.incrementKg ?? plan.loadingIncrementKg
+  if (!Number.isFinite(incrementKg) || incrementKg <= 0) return []
+  const maxBelowTargetKg = Math.max(0, (Math.ceil(targetWeightKg / incrementKg) - 1) * incrementKg)
+  if (maxBelowTargetKg <= 0) return []
+  const seenWeights = new Set<number>()
+  return cfg.warmupRamps.flatMap((ramp) => {
+    if (
+      !Number.isFinite(ramp.loadFraction) ||
+      ramp.loadFraction <= 0 ||
+      ramp.loadFraction >= 1 ||
+      !Number.isFinite(ramp.reps) ||
+      ramp.reps <= 0
+    ) {
+      return []
+    }
+    const roundedWeightKg = round(targetWeightKg * ramp.loadFraction, incrementKg)
+    const weightKg = Math.min(maxBelowTargetKg, roundedWeightKg)
+    if (weightKg <= 0 || weightKg >= targetWeightKg || seenWeights.has(weightKg)) return []
+    seenWeights.add(weightKg)
+    return [{
+      reps: Math.max(1, Math.round(ramp.reps)),
+      weightKg,
+    }]
+  })
+}
+
+/** Attach deterministic, non-logged ramp-up prescriptions to first compounds per primary muscle. */
+export function applyWarmupPrescriptions(
+  exercises: GeneratedExercise[],
+  plan: PlanConfig,
+  cfg: GeneratorConfig,
+): GeneratedExercise[] {
+  if (!plan.warmupSetsEnabled) return exercises.map((exercise) => ({ ...exercise }))
+
+  const warmedMuscles = new Set<number>()
+  return exercises.map((exercise) => {
+    const next = { ...exercise, warmupSets: exercise.warmupSets ?? null }
+    const content = getExercise(exercise.exerciseId)
+    if (
+      content == null ||
+      !STRENGTH_CATEGORIES.has(content.category) ||
+      content.mechanic !== 'compound' ||
+      exercise.targetDurationS != null ||
+      exercise.targetWeightKg == null ||
+      !Number.isFinite(exercise.targetWeightKg) ||
+      exercise.targetWeightKg <= 0
+    ) {
+      return next
+    }
+
+    const primaryMuscleIds = primaryMuscles(exercise.exerciseId)
+    if (primaryMuscleIds.length === 0) return next
+    if (primaryMuscleIds.every((id) => warmedMuscles.has(id))) return next
+    const warmupSets = buildWarmupPrescriptions(content, exercise.targetWeightKg, plan, cfg)
+    if (warmupSets.length === 0) return next
+
+    for (const id of primaryMuscleIds) warmedMuscles.add(id)
+    next.warmupSets = warmupSets
+    return next
+  })
 }
 
 /** Group compatible generated strength slots into deterministic two/three-member blocks. */
@@ -1014,6 +1098,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetReps: reps,
       targetWeightKg: weightKg,
       targetDurationS: null,
+      warmupSets: null,
       restSeconds: rest,
       supersetGroup: null,
       selectionReasons: c.selectionReasons,
@@ -1059,6 +1144,8 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     if (timedInterval.note) notes.push(timedInterval.note)
   }
 
+  built = applyWarmupPrescriptions(built, input.plan, cfg)
+
   // Activity slots are intentionally not prescribed as reps or loads. The user
   // enters actual duration/metrics through ActivityLogCard at session time.
   built.push(
@@ -1069,6 +1156,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetReps: null,
       targetWeightKg: null,
       targetDurationS: null,
+      warmupSets: null,
       restSeconds: rest,
       supersetGroup: null,
       selectionReasons: exercise.selectionReasons,

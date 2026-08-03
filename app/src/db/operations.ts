@@ -84,6 +84,7 @@ import type {
   ExerciseFeedback,
   ExerciseFeedbackRecommendation,
   Exercise,
+  WarmupSetPrescription,
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
@@ -346,6 +347,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
     targetDurationS: e.targetDurationS ?? null,
+    warmupSets: e.warmupSets ?? null,
     restSeconds: e.restSeconds,
     progressionAction: e.progressionAction ?? null,
     progressionReasons: e.progressionReasons ?? [],
@@ -597,6 +599,7 @@ function templateExerciseFromWorkoutExercise(
     targetReps: we.targetReps,
     targetWeightKg: we.targetWeightKg,
     targetDurationS: we.targetDurationS ?? null,
+    warmupSets: we.warmupSets ?? null,
     restSeconds: we.restSeconds,
   }
 }
@@ -682,6 +685,7 @@ export function buildWorkoutRecordsFromTemplate(
     targetReps: te.targetReps,
     targetWeightKg: te.targetWeightKg,
     targetDurationS: te.targetDurationS ?? null,
+    warmupSets: te.warmupSets ?? null,
     restSeconds: te.restSeconds,
     progressionAction: null,
     progressionReasons: [],
@@ -717,6 +721,7 @@ export function buildOnDemandWorkoutRecords(
     targetReps: exercise.targetReps,
     targetWeightKg: null,
     targetDurationS: null,
+    warmupSets: null,
     restSeconds: exercise.restSeconds,
   }))
   return buildWorkoutRecordsFromTemplate(template, templateExercises, { now, makeId })
@@ -1927,6 +1932,7 @@ export async function addExerciseToWorkout(
     targetReps: 10,
     targetWeightKg: null,
     targetDurationS: null,
+    warmupSets: null,
     restSeconds: settings.defaultRestSeconds,
     progressionAction: null,
     progressionReasons: [],
@@ -1950,6 +1956,8 @@ export function buildReplacedWorkoutExercise(
     ...workoutExercise,
     exerciseId: cleanExerciseId,
     targetWeightKg: null,
+    targetDurationS: null,
+    warmupSets: null,
     progressionAction: null,
     progressionReasons: [],
     selectionReasons: [],
@@ -2789,6 +2797,23 @@ function nullableWholeNumber(
   return value == null ? null : Math.max(0, Math.round(value))
 }
 
+/** Normalize an optional generated ramp plan without creating any logged sets. */
+function normalizeWarmupPrescriptions(
+  values: unknown[] | null,
+  label: string,
+): WarmupSetPrescription[] | null {
+  if (!values || values.length === 0) return null
+  const normalized = values.slice(0, 2).map((value, index) => {
+    const itemLabel = `${label}[${index}]`
+    const item = asRecord(value, itemLabel)
+    return {
+      reps: Math.max(1, Math.round(finiteNumberField(item, 'reps', itemLabel))),
+      weightKg: sanitizeNonNegative(nullableFiniteField(item, 'weightKg', itemLabel)),
+    }
+  })
+  return normalized.length > 0 ? normalized : null
+}
+
 function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutExercise {
   const obj = asRecord(value, label)
   return {
@@ -2802,6 +2827,10 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
     targetDurationS: sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label)),
+    warmupSets: normalizeWarmupPrescriptions(
+      optionalArrayField(obj, 'warmupSets', label),
+      `${label}.warmupSets`,
+    ),
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
     progressionAction:
       obj.progressionAction == null
@@ -3063,6 +3092,10 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
     targetDurationS: sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label)),
+    warmupSets: normalizeWarmupPrescriptions(
+      optionalArrayField(obj, 'warmupSets', label),
+      `${label}.warmupSets`,
+    ),
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
   }
 }
@@ -3537,6 +3570,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         targetReps: null,
         targetWeightKg: null,
         targetDurationS: null,
+        warmupSets: null,
         restSeconds: null,
         progressionAction: null,
         progressionReasons: [],

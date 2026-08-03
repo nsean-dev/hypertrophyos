@@ -8,6 +8,7 @@ import {
   fitnessDisciplineBonus,
   findRelatedLiftEst1RM,
   applyCircuitGroups,
+  applyWarmupPrescriptions,
   GENERATOR_CONFIG,
   type GeneratorInput,
   type GeneratedExercise,
@@ -217,6 +218,54 @@ describe('generator', () => {
     const timed = gen.exercises.find((exercise) => exercise.targetDurationS != null)
     expect(timed?.supersetGroup).toBeNull()
     expect(gen.exercises.filter((exercise) => exercise.targetDurationS != null)).toHaveLength(1)
+  })
+
+  it('attaches rounded ramp prescriptions to eligible compounds', () => {
+    const compound = EXERCISES.find(
+      (exercise) => exercise.category === 'strength' && exercise.mechanic === 'compound' && exercise.equipment !== 'body only',
+    )
+    if (!compound) throw new Error('compound warm-up fixture is missing')
+
+    const result = applyWarmupPrescriptions(
+      [generatedExercise(compound.id, { targetWeightKg: 100 })],
+      { ...PLAN, warmupSetsEnabled: true },
+      {
+        ...GENERATOR_CONFIG,
+        warmupRamps: [
+          { loadFraction: 0.5, reps: 5 },
+          { loadFraction: 0.75, reps: 3 },
+        ],
+      },
+    )
+
+    expect(result[0].warmupSets).toEqual([
+      { reps: 5, weightKg: 50 },
+      { reps: 3, weightKg: 75 },
+    ])
+
+    const lowLoad = applyWarmupPrescriptions(
+      [generatedExercise(compound.id, { targetWeightKg: 5 })],
+      { ...PLAN, warmupSetsEnabled: true },
+      GENERATOR_CONFIG,
+    )
+    expect(lowLoad[0].warmupSets).toEqual([{ reps: 5, weightKg: 2.5 }])
+  })
+
+  it('keeps generated warm-up slots outside circuits and does not prescribe when disabled', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'push',
+        plan: { ...PLAN, circuitsSupersetsEnabled: true, warmupSetsEnabled: true },
+      }),
+    )
+    const warmupRows = gen.exercises.filter((exercise) => (exercise.warmupSets?.length ?? 0) > 0)
+    expect(warmupRows.length).toBeGreaterThan(0)
+    expect(warmupRows.every((exercise) => exercise.supersetGroup == null)).toBe(true)
+
+    const disabled = generateWorkout(
+      input({ day: 'push', plan: { ...PLAN, warmupSetsEnabled: false } }),
+    )
+    expect(disabled.exercises.every((exercise) => exercise.warmupSets == null)).toBe(true)
   })
 
   it('fills the actual push-day set budget and gives triceps direct work', () => {

@@ -21,7 +21,7 @@ Ranking is transparent and stable. The configured weights prefer primary-muscle 
 
 `replaceWorkoutExercise(workoutExerciseId, replacementExerciseId)` runs in a read/write Dexie transaction. It verifies that the slot exists, the replacement is a known library exercise and differs from the current exercise, and that the slot has no `ExerciseSet` rows. If any set exists, the operation rejects without changing the slot. This prevents a completed history from being silently attributed to another movement.
 
-On success, the same slot id and `orderIndex`, focus flag, superset group, target sets/reps, and rest duration are preserved. `targetWeightKg`, `progressionAction`, and `progressionReasons` are cleared because those values describe the exercise being replaced and must not be transferred as if they were a load history for the new movement.
+On success, the same slot id and `orderIndex`, focus flag, superset group, target sets/reps, and rest duration are preserved. `targetWeightKg`, `targetDurationS`, `warmupSets`, `progressionAction`, and `progressionReasons` are cleared because those values describe the exercise being replaced and must not be transferred as if they were a load or execution prescription for the new movement.
 
 ## UI scope
 

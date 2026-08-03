@@ -53,6 +53,12 @@ export interface Workout {
 
 export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
 
+/** A planned ramp-up entry; it becomes an ExerciseSet only after the user logs it. */
+export interface WarmupSetPrescription {
+  reps: number
+  weightKg: number | null
+}
+
 /** An exercise slot within a workout, in order. */
 export interface WorkoutExercise {
   id: string
@@ -66,6 +72,8 @@ export interface WorkoutExercise {
   targetWeightKg: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
+  /** Optional generated ramp-up plan; absent on legacy rows. */
+  warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
   progressionAction: ProgressionAction | null
   progressionReasons: string[]
@@ -127,6 +135,8 @@ export interface TemplateExercise {
   targetWeightKg: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
+  /** Optional generated ramp-up plan; absent on legacy rows. */
+  warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
 }
 

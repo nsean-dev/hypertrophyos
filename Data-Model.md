@@ -251,6 +251,7 @@ An exercise slot within a workout, in order.
 | superset_group | int? | same value = grouped as a superset/circuit |
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
 | target_duration_s | float? | optional generated strength timed-interval target; null for normal rep slots and activity rows |
+| warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan; null for normal/manual/activity and legacy rows |
 | rest_seconds | int? | for the rest timer |
 | progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable for manual/template slots |
 | progression_reasons | text[] | explain why generated reps/weight changed |
@@ -277,6 +278,11 @@ An exercise slot within a workout, in order.
 | is_pr | bool | | derived flag |
 
 > **Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
+
+`WarmupSetPrescription` is a planned, non-logged ramp-up entry with `reps` and optional `weight_kg`.
+It is copied with the workout slot and template prescription, but becomes an `ExerciseSet` only
+when the user actually logs the warm-up. This keeps the logged-set source-of-truth invariant
+intact.
 
 ---
 
@@ -313,6 +319,7 @@ pure field copies.
 | superset_group | int? | |
 | target_sets / target_reps / target_weight_kg | num? | kg internally |
 | target_duration_s | float? | optional generated strength timed-interval target; copied into a workout slot when a template is instantiated |
+| warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan copied into a workout slot when a template is instantiated |
 | rest_seconds | int? | |
 
 ## Program entities (P4 - Structured Programs)
