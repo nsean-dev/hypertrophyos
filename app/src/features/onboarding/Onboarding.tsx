@@ -5,6 +5,7 @@ import { usePlanConfig, useSettings } from '../../ui/hooks'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { parseNonNegative } from '../../lib/num'
+import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingSplits'
 import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit, Units } from '../../types'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
@@ -24,7 +25,7 @@ function Segmented<T extends string>({
   onChange,
 }: {
   value: T
-  options: { value: T; label: string }[]
+  options: readonly { value: T; label: string }[]
   onChange: (v: T) => void
 }) {
   return (
@@ -280,15 +281,14 @@ export default function Onboarding() {
                 ]}
               />
             </Field>
-            <Field label="Training split">
+            <Field
+              label="Training split"
+              hint={`${trainingSplitOption(trainingSplit).description} ${trainingSplitOption(trainingSplit).tradeoff}`}
+            >
               <Segmented<TrainingSplit>
                 value={trainingSplit}
                 onChange={setTrainingSplit}
-                options={[
-                  { value: 'full_body', label: 'Full Body' },
-                  { value: 'upper_lower', label: 'Upper / Lower' },
-                  { value: 'push_pull_legs', label: 'Push / Pull / Legs' },
-                ]}
+                options={TRAINING_SPLIT_OPTIONS}
               />
             </Field>
           </section>

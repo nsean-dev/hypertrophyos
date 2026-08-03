@@ -143,6 +143,7 @@ Reached from the top of the Workout tab. Controls the recommendation engine.
 
 ### Training format
 - **Training Split** (e.g. Push/Pull/Legs)
+- Split choices explain their session pattern and the practical frequency/focus tradeoff before the user saves the plan.
 - **Exercise Variability** (e.g. More Consistent ↔ more varied)
 - **Focus Exercises** (on/off)
 - **Warm-Up Sets** toggle

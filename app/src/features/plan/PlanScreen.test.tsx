@@ -244,6 +244,25 @@ describe('PlanScreen plan input edges', () => {
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ limitationTags: ['avoid_overhead'] })
   })
 
+  it('explains the selected split tradeoff and persists a changed split', async () => {
+    const user = userEvent.setup()
+
+    const view = render(<PlanScreen />)
+
+    const fullBodyDescriptions = screen.getAllByText(/Touches the major regions in every session/)
+    expect(fullBodyDescriptions).toHaveLength(2)
+    for (const description of fullBodyDescriptions) expect(description).toBeVisible()
+    const splitButtons = screen.getAllByRole('button', { name: 'Push / Pull / Legs' })
+    await user.click(splitButtons[1])
+
+    mocks.plan = makePlan({ trainingSplit: 'push_pull_legs' })
+    view.rerender(<PlanScreen />)
+
+    expect(screen.getByText(/Cycles pressing, pulling, and leg emphasis/)).toBeVisible()
+    expect(screen.getByText(/each emphasis returns less often/)).toBeVisible()
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ trainingSplit: 'push_pull_legs' })
+  })
+
   it.each([10, 180])(
     'reports the session duration at the %i-minute boundary',
     (duration) => {

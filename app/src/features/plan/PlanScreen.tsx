@@ -37,6 +37,7 @@ import { listReplacementCandidates } from '../../engines/replacement'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { formatProgramProgress } from '../../lib/programs'
 import { listStarterPrograms } from '../../lib/starterPrograms'
+import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingSplits'
 import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
@@ -95,7 +96,7 @@ function Segmented<T extends string>({
   onChange,
 }: {
   value: T
-  options: { value: T; label: string }[]
+  options: readonly { value: T; label: string }[]
   onChange: (v: T) => void
 }) {
   return (
@@ -579,15 +580,14 @@ export default function PlanScreen() {
         </div>
       </Field>
 
-      <Field label="Training split">
+      <Field
+        label="Training split"
+        hint={`${trainingSplitOption(plan.trainingSplit).description} ${trainingSplitOption(plan.trainingSplit).tradeoff}`}
+      >
         <Segmented<TrainingSplit>
           value={plan.trainingSplit}
           onChange={(v) => save({ trainingSplit: v })}
-          options={[
-            { value: 'full_body', label: 'Full Body' },
-            { value: 'upper_lower', label: 'Upper / Lower' },
-            { value: 'push_pull_legs', label: 'Push / Pull / Legs' },
-          ]}
+          options={TRAINING_SPLIT_OPTIONS}
         />
       </Field>
 
@@ -1136,15 +1136,14 @@ function ProgramCreator({
         </Field>
       </div>
 
-      <Field label="Training split">
+      <Field
+        label="Training split"
+        hint={`${trainingSplitOption(trainingSplit).description} ${trainingSplitOption(trainingSplit).tradeoff}`}
+      >
         <Segmented<TrainingSplit>
           value={trainingSplit}
           onChange={(v) => setTrainingSplit(v)}
-          options={[
-            { value: 'full_body', label: 'Full Body' },
-            { value: 'upper_lower', label: 'Upper / Lower' },
-            { value: 'push_pull_legs', label: 'Push / Pull / Legs' },
-          ]}
+          options={TRAINING_SPLIT_OPTIONS}
         />
       </Field>
 

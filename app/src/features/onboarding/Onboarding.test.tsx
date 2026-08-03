@@ -137,4 +137,16 @@ describe('Onboarding equipment', () => {
       limitationTags: ['avoid_overhead'],
     }))
   })
+
+  it('explains the selected split tradeoff before completion', async () => {
+    const user = userEvent.setup()
+
+    render(<Onboarding />)
+
+    expect(screen.getByText(/Touches the major regions in every session/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Push / Pull / Legs' }))
+
+    expect(screen.getByText(/Cycles pressing, pulling, and leg emphasis/)).toBeVisible()
+    expect(screen.getByText(/each emphasis returns less often/)).toBeVisible()
+  })
 })

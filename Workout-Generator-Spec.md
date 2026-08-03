@@ -51,6 +51,11 @@ block; no generated workout or logged set is persisted until the user starts a p
 
 Combine the **training split** (what's nominally scheduled) with **recovery** (what's actually ready).
 
+The onboarding and Plan surfaces use the same three supported split options as the pure
+generator (`full_body`, `upper_lower`, and `push_pull_legs`). Each option must show both its
+session pattern and its practical frequency/focus tradeoff so the saved choice is explainable;
+the copy is UI guidance only and does not alter the split or recovery math.
+
 - **Split provides the candidate muscle set.** e.g. on a Push/Pull/Legs split, a "Pull" day proposes Upper Back, Lats, Biceps, (rear) Shoulders, Forearms. Full-body proposes all regions.
 - **Recovery filters/reweights it.** Each candidate muscle gets an **eligibility weight**:
   ```
