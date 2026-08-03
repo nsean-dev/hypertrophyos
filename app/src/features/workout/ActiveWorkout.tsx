@@ -92,6 +92,10 @@ export default function ActiveWorkout() {
   if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
 
   const isCompleted = workout.status === 'completed'
+  const canUpdateProgram =
+    workout.source === 'program' &&
+    workout.programId != null &&
+    workout.programTemplateId != null
   const volume = totalVolumeKg(allSets ?? [])
   const workingSets = (allSets ?? []).filter((set) => !set.isWarmup)
   const loggedWorkingSetCount = workingSets.length
@@ -230,7 +234,15 @@ export default function ActiveWorkout() {
     if (exercise && activityModeForWorkoutExercise(exercise, we) != null) {
       return <ActivityLogCard key={we.id} we={we} onSetLogged={onSetLogged} />
     }
-    return <ExerciseLogCard key={we.id} we={we} units={settings.units} onSetLogged={onSetLogged} />
+    return (
+      <ExerciseLogCard
+        key={we.id}
+        we={we}
+        units={settings.units}
+        onSetLogged={onSetLogged}
+        canUpdateProgram={canUpdateProgram}
+      />
+    )
   }
 
   return (

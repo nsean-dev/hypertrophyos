@@ -9,6 +9,7 @@ import {
   buildGeneratedProgramRecords,
   buildStarterProgramRecords,
   buildPastWorkoutRecord,
+  buildProgramReplacementFromWorkout,
   buildReplacedTemplateExercise,
   buildGymProfileRecords,
   buildImportRecords,
@@ -1374,6 +1375,41 @@ describe('template exercise editing helpers', () => {
     expect(source.exerciseId).toBe(EXERCISES[0].id)
     expect(() => buildReplacedTemplateExercise(source, source.exerciseId)).toThrow(/differ/i)
     expect(() => buildReplacedTemplateExercise(source, '  ')).toThrow(/required/i)
+  })
+
+  it('builds a program update only when the session replacement still matches its source slot', () => {
+    const source = te({
+      targetDurationS: 30,
+      roundDurationsS: [30, 30, 30],
+      roundRestSeconds: [15, 15, 15],
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    const updated = buildProgramReplacementFromWorkout(
+      source,
+      we({ exerciseId: 'replacement' }),
+      source.exerciseId,
+    )
+
+    expect(updated).toMatchObject({
+      id: source.id,
+      templateId: source.templateId,
+      exerciseId: 'replacement',
+      orderIndex: source.orderIndex,
+      targetSets: source.targetSets,
+      targetReps: source.targetReps,
+      targetWeightKg: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+    })
+    expect(() =>
+      buildProgramReplacementFromWorkout(source, we({ exerciseId: source.exerciseId }), source.exerciseId),
+    ).toThrow(/replaced/i)
+    expect(() =>
+      buildProgramReplacementFromWorkout(source, we({ exerciseId: 'replacement' }), 'other'),
+    ).toThrow(/match/i)
   })
 })
 

@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   deleteSet: vi.fn(),
   removeWorkoutExercise: vi.fn(),
   replaceWorkoutExercise: vi.fn(),
+  applyProgramReplacementFromWorkout: vi.fn(),
   listReplacementCandidates: vi.fn(),
   usePlanConfig: vi.fn(),
   usePreviousExercisePerformance: vi.fn(),
@@ -45,6 +46,7 @@ vi.mock('../../db/operations', () => ({
   deleteSet: mocks.deleteSet,
   removeWorkoutExercise: mocks.removeWorkoutExercise,
   replaceWorkoutExercise: mocks.replaceWorkoutExercise,
+  applyProgramReplacementFromWorkout: mocks.applyProgramReplacementFromWorkout,
 }))
 
 vi.mock('../../engines/replacement', () => ({
@@ -161,13 +163,17 @@ function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
 
 const onSetLogged = vi.fn()
 
-function renderCard(overrides: Partial<WorkoutExercise> = {}) {
+function renderCard(
+  overrides: Partial<WorkoutExercise> = {},
+  options: { canUpdateProgram?: boolean } = {},
+) {
   return render(
     <MemoryRouter>
       <ExerciseLogCard
         we={{ ...workoutExercise, ...overrides }}
         units={'kg' as Units}
         onSetLogged={onSetLogged}
+        canUpdateProgram={options.canUpdateProgram}
       />
     </MemoryRouter>,
   )
@@ -183,6 +189,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     mocks.deleteSet.mockReset().mockResolvedValue(undefined)
     mocks.removeWorkoutExercise.mockReset().mockResolvedValue(undefined)
     mocks.replaceWorkoutExercise.mockReset().mockResolvedValue(undefined)
+    mocks.applyProgramReplacementFromWorkout.mockReset().mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([replacementCandidate])
     mocks.usePlanConfig.mockReset().mockReturnValue(plan)
     mocks.usePreviousExercisePerformance.mockReset().mockReturnValue(undefined)
@@ -194,6 +201,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
   afterEach(() => {
     cleanup()
+    vi.restoreAllMocks()
   })
 
   it('shows generated warm-up options while saved sets are still loading', () => {
@@ -306,6 +314,38 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     await waitFor(() => {
       expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
+    })
+  })
+
+  it('keeps a program replacement session-only when the update choice is declined', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    const user = userEvent.setup()
+
+    renderCard({}, { canUpdateProgram: true })
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
+
+    await waitFor(() => {
+      expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
+    })
+    expect(confirm).toHaveBeenCalledWith(
+      'Also update this program day for future sessions? Choose Cancel to keep this replacement in this session only.',
+    )
+    expect(mocks.applyProgramReplacementFromWorkout).not.toHaveBeenCalled()
+  })
+
+  it('can apply a program replacement to future sessions after explicit approval', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+
+    renderCard({}, { canUpdateProgram: true })
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
+
+    await waitFor(() => {
+      expect(mocks.applyProgramReplacementFromWorkout).toHaveBeenCalledWith('we-1', 'bench-press')
     })
   })
 

@@ -23,20 +23,30 @@ Ranking is transparent and stable. The configured weights prefer primary-muscle 
 
 On success, the same slot id and `orderIndex`, focus flag, superset group, target sets/reps, and rest duration are preserved. `targetWeightKg`, `targetDurationS`, `warmupSets`, `progressionAction`, and `progressionReasons` are cleared because those values describe the exercise being replaced and must not be transferred as if they were a load or execution prescription for the new movement.
 
+For a program-derived workout, the session replacement remains session-only by default. After the
+unlogged slot is replaced, the active card may offer an explicit opt-in to update future sessions
+from the owning program day. `applyProgramReplacementFromWorkout(workoutExerciseId,
+originalExerciseId)` verifies the program provenance, source template link, no-set guard, and the
+original exercise/order match before copying the current replacement to the template. The source
+template and owning program timestamps update atomically; the current workout and all logged-set
+rows remain unchanged.
+
 ## UI scope
 
 The standard active-workout card exposes `Replace` while the slot is unlogged. The picker shows ranked alternatives and reasons, reports an empty candidate pool honestly, and routes mutation failures through the existing error surface. Once a set is logged, the control is disabled with an explanation. Guided mode keeps its existing quick-log surface and can use the standard card when a user needs replacement controls.
 
-Structured program source replacement is a separate plan-editing surface defined in
-`Programs-Spec.md`. It uses the same ranker from the program-day editor and only changes
-future program sessions; it never relabels an already-created workout or logged set.
+Structured program source replacement is also a separate plan-editing surface defined in
+`Programs-Spec.md`. It uses the same ranker from the program-day editor and changes future program
+sessions only. The active-workout surface can opt into the same source update after a session
+replacement, but it never relabels an already-created workout or logged set.
 
 ## Non-goals
 
-This session-level slice does not add custom exercises, mutate saved templates or structured program
-source records from the active-workout surface, infer a movement-pattern taxonomy beyond the existing
-dataset fields, or migrate/relabel logged history. Standalone saved-template replacement and
-structured program-source replacement are separate plan-editing contracts in
+This session-level slice does not add custom exercises, mutate standalone saved templates from the
+active-workout surface, infer a movement-pattern taxonomy beyond the existing dataset fields, or
+migrate/relabel logged history. Its optional structured-program update is limited to the exact
+unlogged source slot for the current program day; broader scoped edits remain deferred. Standalone
+saved-template replacement and structured program-source replacement are separate plan-editing contracts in
 `Saved-Workouts-Spec.md` and `Programs-Spec.md`; both reuse this ranker without changing the
 logged-set guard.
 
@@ -44,4 +54,5 @@ logged-set guard.
 
 - Pure ranking tests cover muscle/category/equipment/experience/bodyweight/limitation filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
 - Operation tests cover preservation/clearing behavior, unknown and same-exercise rejection, and the logged-set guard.
-- Card tests cover candidate display, successful replacement, and the disabled state after a set is logged.
+- Card tests cover candidate display, successful replacement, session-only program scope, explicit
+  future-program approval, and the disabled state after a set is logged.

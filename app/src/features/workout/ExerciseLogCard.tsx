@@ -9,6 +9,7 @@ import {
   deleteSet,
   removeWorkoutExercise,
   replaceWorkoutExercise,
+  applyProgramReplacementFromWorkout,
 } from '../../db/operations'
 import { listReplacementCandidates } from '../../engines/replacement'
 import { displayToKg, kgToDisplay } from '../../lib/units'
@@ -34,10 +35,12 @@ export default function ExerciseLogCard({
   we,
   units,
   onSetLogged,
+  canUpdateProgram = false,
 }: {
   we: WorkoutExercise
   units: Units
   onSetLogged: (restSeconds?: number | null) => void
+  canUpdateProgram?: boolean
 }) {
   const exercise = getExercise(we.exerciseId)
   const plan = usePlanConfig()
@@ -153,6 +156,18 @@ export default function ExerciseLogCard({
     setReplaceBusy(true)
     try {
       await replaceWorkoutExercise(we.id, candidateId)
+      if (
+        canUpdateProgram &&
+        window.confirm(
+          'Also update this program day for future sessions? Choose Cancel to keep this replacement in this session only.',
+        )
+      ) {
+        try {
+          await applyProgramReplacementFromWorkout(we.id, we.exerciseId)
+        } catch (err) {
+          reportError(err, 'Exercise replaced for this session, but the program day was not updated')
+        }
+      }
       setReplaceOpen(false)
     } catch (err) {
       reportError(err, 'Could not replace exercise')

@@ -115,9 +115,18 @@ vi.mock('../../ui/hooks', () => ({
 }))
 
 vi.mock('./ExerciseLogCard', () => ({
-  default: ({ we, onSetLogged }: { we: WorkoutExercise; onSetLogged: (seconds?: number | null) => void }) => (
+  default: ({
+    we,
+    onSetLogged,
+    canUpdateProgram,
+  }: {
+    we: WorkoutExercise
+    onSetLogged: (seconds?: number | null) => void
+    canUpdateProgram?: boolean
+  }) => (
     <div>
       <div>Exercise: {we.exerciseId}</div>
+      {canUpdateProgram && <div>Program replacement updates enabled</div>}
       <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
     </div>
   ),
@@ -271,6 +280,19 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByText('Why this workout?', { exact: true }))
 
     expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
+  })
+
+  it('enables the future-program update choice only for a linked program session', () => {
+    workoutRow = {
+      ...workout,
+      source: 'program',
+      programId: 'program-1',
+      programTemplateId: 'template-1',
+    }
+
+    renderWorkout()
+
+    expect(screen.getByText('Program replacement updates enabled')).toBeVisible()
   })
 
   it('applies a transient session rest override and can restore exercise targets', async () => {

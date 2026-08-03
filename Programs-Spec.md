@@ -170,6 +170,19 @@ The first program version reuses the existing transparent progression engine:
 - The program template is stable by default; changing a workout during execution does not mutate the
   program unless a later "update program" flow explicitly applies that structural change.
 
+### In-session structural replacement scope
+
+When a program-derived workout replaces an unlogged `WorkoutExercise`, the default scope is this
+session only. The active strength card may then ask whether to update future sessions from the
+program day as well. A confirmed update calls
+`applyProgramReplacementFromWorkout(workoutExerciseId, originalExerciseId)`, which verifies the
+program provenance, the program/template link, the absence of logged sets, and the source slot's
+`orderIndex` plus original exercise id before applying the current replacement to the template.
+It uses the same replacement builder as plan editing, clears movement-specific prescription advice,
+and updates the program day and owning program timestamps in one transaction. It never rewrites the
+current `Workout` or any `ExerciseSet` rows. Canceling the prompt leaves only the session slot
+changed. Cycle-specific, day-wide, and whole-program scopes remain deferred.
+
 Deferred additive fields for richer programs:
 
 - per-template-exercise rep range (`minReps`, `maxReps`)
@@ -228,6 +241,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
   fields while clearing exercise-specific weight, timed-duration, and warm-up advice. It updates the
   program day and owning program timestamps together and must not rewrite workouts or logged sets.
+- `applyProgramReplacementFromWorkout(workoutExerciseId, originalExerciseId)` applies a previously
+  chosen replacement to the owning program day only after the caller's explicit update decision. It
+  requires an unlogged program-derived slot and an exact program-day source match by order and
+  original exercise id, then updates the source template and program timestamps atomically without
+  rewriting the current workout or logged sets.
 - `moveProgramDay(programId, templateId, direction)` reorders the existing program-owned
   `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
   by identity when possible.
@@ -313,6 +331,9 @@ Cover pure builders and backup normalization first:
 - program-day exercise replacement requires the supplied program link and a known different exercise,
   preserves structural and target fields, clears movement-specific advice, updates both source
   timestamps atomically, and leaves workout/log rows untouched
+- an active program-session replacement remains session-only unless the user explicitly approves the
+  future-program update prompt; an approved update requires an unlogged slot and exact source-slot
+  match, while canceling leaves the program template untouched
 - setting one active program demotes the previous active program
 - starting a program day creates a workout and workout exercises but zero sets
 - older backups restore with empty programs

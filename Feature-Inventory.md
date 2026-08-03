@@ -201,7 +201,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 - **Warm-up generation** — auto-added warm-up sets for heavy lifts.
 - **Focus exercises** — choose up to three cornerstone strength lifts in My Plan; eligible selected lifts are prioritized and one is marked as the generated workout focus.
 - **Mobility / stretching modules** — dynamic stretching, static stretching, primers, and soft-tissue/warm-up routines toggled per session.
-- **Exercise replacement / substitution** — swap an exercise for one hitting similar muscles when equipment/time is limited (the "Replace" action).
+- **Exercise replacement / substitution** — swap an exercise for one hitting similar muscles when equipment/time is limited (the "Replace" action); program-derived sessions keep the swap session-only by default and offer an explicit future-program update choice.
 - **Quick-add / manual logging** — log past or off-plan workouts manually.
 
 ### Tracking & analytics (beyond the visible charts)

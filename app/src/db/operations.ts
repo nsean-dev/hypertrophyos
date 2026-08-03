@@ -1409,6 +1409,23 @@ export function buildReplacedTemplateExercise(
   }
 }
 
+/** Build a future program update from a replacement already chosen in an unlogged session slot. */
+export function buildProgramReplacementFromWorkout(
+  source: TemplateExercise,
+  workoutExercise: Pick<WorkoutExercise, 'exerciseId'>,
+  originalExerciseId: string,
+): TemplateExercise {
+  const cleanOriginalExerciseId = originalExerciseId.trim()
+  if (!cleanOriginalExerciseId) throw new Error('Original exercise is required.')
+  if (source.exerciseId !== cleanOriginalExerciseId) {
+    throw new Error('Program day no longer matches this session slot.')
+  }
+  if (workoutExercise.exerciseId === cleanOriginalExerciseId) {
+    throw new Error('The session slot has not been replaced.')
+  }
+  return buildReplacedTemplateExercise(source, workoutExercise.exerciseId)
+}
+
 export interface TemplateSummary {
   template: WorkoutTemplate
   exerciseCount: number
@@ -2642,6 +2659,74 @@ export async function replaceWorkoutExercise(
       buildReplacedWorkoutExercise(workoutExercise, replacement.id),
     )
   })
+}
+
+/** Apply a session replacement to the owning program only after an explicit user choice. */
+export async function applyProgramReplacementFromWorkout(
+  workoutExerciseId: string,
+  originalExerciseId: string,
+): Promise<void> {
+  const cleanOriginalExerciseId = originalExerciseId.trim()
+  if (!cleanOriginalExerciseId) throw new Error('Original exercise is required.')
+
+  await db.transaction(
+    'rw',
+    [
+      db.workouts,
+      db.workoutExercises,
+      db.exerciseSets,
+      db.programs,
+      db.workoutTemplates,
+      db.templateExercises,
+    ],
+    async () => {
+      const workoutExercise = await db.workoutExercises.get(workoutExerciseId)
+      if (!workoutExercise) throw new Error('Workout exercise was not found.')
+      if (workoutExercise.exerciseId === cleanOriginalExerciseId) {
+        throw new Error('The session slot has not been replaced.')
+      }
+      if (!getExerciseContent(workoutExercise.exerciseId)) {
+        throw new Error('Replacement exercise was not found.')
+      }
+
+      const loggedSets = await db.exerciseSets.where({ workoutExerciseId }).count()
+      if (loggedSets > 0) {
+        throw new Error('Cannot update a program after a set has been logged.')
+      }
+
+      const workout = await db.workouts.get(workoutExercise.workoutId)
+      if (
+        !workout ||
+        workout.source !== 'program' ||
+        workout.programId == null ||
+        workout.programTemplateId == null
+      ) {
+        throw new Error('Workout exercise is not from a structured program.')
+      }
+
+      const program = await db.programs.get(workout.programId)
+      if (!program) throw new Error('Program not found.')
+      const template = await db.workoutTemplates.get(workout.programTemplateId)
+      if (!template || template.programId !== program.id) {
+        throw new Error('Program day does not belong to this program.')
+      }
+
+      const source = (await db.templateExercises.where({ templateId: template.id }).toArray()).find(
+        (row) => row.orderIndex === workoutExercise.orderIndex && row.exerciseId === cleanOriginalExerciseId,
+      )
+      if (!source) throw new Error('Program day no longer matches this session slot.')
+
+      const updated = buildProgramReplacementFromWorkout(
+        source,
+        workoutExercise,
+        cleanOriginalExerciseId,
+      )
+      const now = Date.now()
+      await db.templateExercises.put(updated)
+      await db.workoutTemplates.put({ ...template, updatedAt: now })
+      await db.programs.put({ ...program, updatedAt: now })
+    },
+  )
 }
 
 export async function removeWorkoutExercise(workoutExerciseId: string): Promise<void> {

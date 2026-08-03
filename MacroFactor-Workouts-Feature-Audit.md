@@ -141,7 +141,9 @@ HypertrophyOS target:
   - all cycles for this exercise,
   - this day,
   - full program.
-- Add an "update program" decision after in-session structural changes, so temporary substitutions do not accidentally rewrite the template.
+- The active replacement slice now defaults to this session only and offers an explicit "update
+  program" decision after an unlogged structural substitution; cycle, day-wide, and full-program
+  scopes remain deferred.
 
 ## Smart generation inputs
 
