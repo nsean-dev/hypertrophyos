@@ -36,6 +36,13 @@ ids instead; this bypasses split-day selection while preserving every later gene
 The picker does not persist a new plan or alter weekly targets. It creates one generated
 session named from the selected muscles (for example, `Chest + Triceps Workout`).
 
+Workout Home may also supply transient controls for a Pick Muscles session: a positive
+10–180-minute duration, a selected equipment list, or bodyweight-only mode. The generator
+applies these values to a copy of `PlanConfig` for that session only, so the saved plan,
+active gym profile, weekly targets, and future recommendations remain unchanged. The normal
+exercise eligibility, loading inventories, recovery guards, feedback, and progression rules
+still apply; the created workout records a reason for each active override.
+
 The generated-program entry point reuses the same single-session pipeline for an ordered weekly
 block. It expands the configured split pattern to `PlanConfig.workoutsPerWeek` days (repeating the
 single Full Body day, alternating Upper/Lower, or cycling Push/Pull/Legs) and snapshots each pure

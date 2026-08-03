@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router'
 import { db } from '../../db/db'
-import { getExercise } from '../../db/content'
+import { EQUIPMENT, getExercise } from '../../db/content'
 import {
   createWorkout,
   createWorkoutFromProgramNextDay,
@@ -27,7 +27,8 @@ import {
   applyGymProfile,
   updateTemplateExercisePrescription,
 } from '../../db/operations'
-import type { GymProfileSummary, TemplateStartOptions } from '../../db/operations'
+import type { GenerateWorkoutOptions, GymProfileSummary, TemplateStartOptions } from '../../db/operations'
+import { parseNonNegative } from '../../lib/num'
 import { formatProgramProgress } from '../../lib/programs'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -50,6 +51,16 @@ import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { usePlanConfig } from '../../ui/hooks'
 import type { PlanConfig } from '../../types'
 
+type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
+const SESSION_EQUIPMENT_OPTIONS = EQUIPMENT.filter((equipment) => equipment !== 'body only')
+
+function parseSessionDuration(raw: string): number | undefined | null {
+  if (raw.trim() === '') return undefined
+  const parsed = parseNonNegative(raw)
+  if (parsed == null || parsed < 10 || parsed > 180) return null
+  return Math.round(parsed)
+}
+
 export default function WorkoutHome() {
   const navigate = useNavigate()
   const plan = usePlanConfig()
@@ -57,6 +68,10 @@ export default function WorkoutHome() {
   const [generating, setGenerating] = useState(false)
   const [musclePickerOpen, setMusclePickerOpen] = useState(false)
   const [selectedMuscleIds, setSelectedMuscleIds] = useState<number[]>([])
+  const [sessionDurationDraft, setSessionDurationDraft] = useState('')
+  const [sessionEquipmentMode, setSessionEquipmentMode] = useState<SessionEquipmentMode>('plan')
+  const [sessionEquipment, setSessionEquipment] = useState<string[]>([])
+  const [sessionOverrideError, setSessionOverrideError] = useState<string | null>(null)
   const [busyTemplate, setBusyTemplate] = useState<string | null>(null)
   const [duplicatingTemplate, setDuplicatingTemplate] = useState<string | null>(null)
   const [expandedTemplate, setExpandedTemplate] = useState<string | null>(null)
@@ -115,10 +130,28 @@ export default function WorkoutHome() {
 
   async function generateForMuscles() {
     if (selectedMuscleIds.length === 0) return
+    const sessionDurationMin = parseSessionDuration(sessionDurationDraft)
+    if (sessionDurationMin === null) {
+      setSessionOverrideError('Session duration must be 10–180 minutes, or leave it blank to use the plan.')
+      return
+    }
+    if (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0) {
+      setSessionOverrideError('Choose at least one equipment type for this session, or use the plan settings.')
+      return
+    }
+    setSessionOverrideError(null)
+    const options: GenerateWorkoutOptions = { muscleGroupIds: [...selectedMuscleIds] }
+    if (sessionDurationMin !== undefined) options.sessionDurationMin = sessionDurationMin
+    if (sessionEquipmentMode === 'bodyweight') {
+      options.sessionBodyweightOnly = true
+    } else if (sessionEquipmentMode === 'custom') {
+      options.sessionBodyweightOnly = false
+      options.sessionEquipment = [...sessionEquipment]
+    }
     setGenerating(true)
     let id: string
     try {
-      id = await generateAndCreateWorkout({ muscleGroupIds: selectedMuscleIds })
+      id = await generateAndCreateWorkout(options)
     } catch (err) {
       reportError(err, 'Could not generate workout')
       return
@@ -126,6 +159,23 @@ export default function WorkoutHome() {
       setGenerating(false)
     }
     navigate(`/workout/${id}`)
+  }
+
+  function chooseSessionEquipmentMode(mode: SessionEquipmentMode) {
+    setSessionEquipmentMode(mode)
+    setSessionOverrideError(null)
+    if (mode === 'custom' && sessionEquipment.length === 0 && plan.equipment.length > 0) {
+      setSessionEquipment([...plan.equipment])
+    }
+  }
+
+  function toggleSessionEquipment(equipment: string) {
+    setSessionEquipment((current) =>
+      current.includes(equipment)
+        ? current.filter((item) => item !== equipment)
+        : [...current, equipment],
+    )
+    setSessionOverrideError(null)
   }
 
   async function resumePausedWorkout(id: string) {
@@ -481,16 +531,80 @@ export default function WorkoutHome() {
                   )
                 })}
               </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                <label className="text-xs font-semibold text-muted-deep">
+                  Session duration (minutes)
+                  <input
+                    type="number"
+                    min={10}
+                    max={180}
+                    step={5}
+                    value={sessionDurationDraft}
+                    onChange={(event) => {
+                      setSessionDurationDraft(event.target.value)
+                      setSessionOverrideError(null)
+                    }}
+                    placeholder={`Plan: ${plan.sessionDurationMin}`}
+                    aria-label="Custom session duration (minutes)"
+                    className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm font-normal text-ink"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-muted-deep">
+                  Equipment for this session
+                  <select
+                    value={sessionEquipmentMode}
+                    onChange={(event) => chooseSessionEquipmentMode(event.target.value as SessionEquipmentMode)}
+                    aria-label="Custom session equipment mode"
+                    className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm font-normal text-ink"
+                  >
+                    <option value="plan">Use plan / gym profile</option>
+                    <option value="bodyweight">Bodyweight only</option>
+                    <option value="custom">Choose equipment</option>
+                  </select>
+                </label>
+              </div>
+              {sessionEquipmentMode === 'custom' && (
+                <div className="mt-3 rounded-lg border border-ink/[0.08] bg-base-deep p-3">
+                  <p className="text-xs text-muted-deep">Choose one or more equipment types for this workout only.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Custom session equipment choices">
+                    {SESSION_EQUIPMENT_OPTIONS.map((equipment) => {
+                      const selected = sessionEquipment.includes(equipment)
+                      return (
+                        <button
+                          key={equipment}
+                          type="button"
+                          aria-pressed={selected}
+                          aria-label={`${selected ? 'Remove' : 'Select'} ${equipment} for this session`}
+                          onClick={() => toggleSessionEquipment(equipment)}
+                          className={
+                            selected
+                              ? 'rounded-lg bg-accent/15 px-2.5 py-1.5 text-xs font-semibold text-accent ring-1 ring-accent/40'
+                              : 'rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink'
+                          }
+                        >
+                          {equipment}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+              <p className="mt-3 text-xs text-muted-deep">
+                These controls apply only to the generated session; your saved plan and gym profile stay unchanged.
+              </p>
+              {sessionOverrideError && <p className="mt-2 text-xs text-rose-400" role="alert">{sessionOverrideError}</p>}
               <button
                 type="button"
                 onClick={() => void generateForMuscles()}
-                disabled={generating || selectedMuscleIds.length === 0}
+                disabled={generating || selectedMuscleIds.length === 0 || (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0)}
                 className="mt-3 w-full rounded-lg bg-accent py-3 text-xs font-bold uppercase tracking-label text-accent-ink disabled:opacity-50"
               >
                 {generating
                   ? 'Generating...'
                   : selectedMuscleIds.length === 0
                     ? 'Select a muscle'
+                    : sessionEquipmentMode === 'custom' && sessionEquipment.length === 0
+                      ? 'Choose equipment'
                     : `Generate ${selectedMuscleIds.length} muscle${selectedMuscleIds.length === 1 ? '' : 's'}`}
               </button>
             </section>

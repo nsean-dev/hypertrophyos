@@ -39,9 +39,12 @@ import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../e
 import {
   GENERATOR_CONFIG,
   generateWorkout,
+  applyGeneratorSessionOverrides,
+  generatorSessionOverrideReasons,
   loadingConstraintsForExercise,
   splitDaysForTrainingSplit,
   type GeneratedWorkout,
+  type GeneratorSessionOverrides,
   type GeneratorInput,
   type GeneratorProgressionHistory,
   type SplitDay,
@@ -420,7 +423,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
  * an options object can also bypass the split with a canonical Pick Muscles selection.
  * Returns the new workout id.
  */
-export interface GenerateWorkoutOptions {
+export interface GenerateWorkoutOptions extends GeneratorSessionOverrides {
   day?: SplitDay
   muscleGroupIds?: number[]
 }
@@ -526,8 +529,19 @@ export async function generateAndCreateWorkout(
 ): Promise<string> {
   const options: GenerateWorkoutOptions =
     typeof optionsOrDay === 'string' ? { day: optionsOrDay } : (optionsOrDay ?? {})
-  const gen = generateWorkout({ ...await getCurrentGeneratorInput(), ...options })
-  return createGeneratedWorkout(gen)
+  const currentInput = await getCurrentGeneratorInput()
+  const sessionPlan = applyGeneratorSessionOverrides(currentInput.plan, options)
+  const gen = generateWorkout({
+    ...currentInput,
+    plan: sessionPlan,
+    day: options.day,
+    muscleGroupIds: options.muscleGroupIds,
+  })
+  const sessionReasons = generatorSessionOverrideReasons(options)
+  return createGeneratedWorkout({
+    ...gen,
+    generationReasons: [...new Set([...gen.generationReasons, ...sessionReasons])],
+  })
 }
 
 // ---- Exercise feedback ----------------------------------------------------

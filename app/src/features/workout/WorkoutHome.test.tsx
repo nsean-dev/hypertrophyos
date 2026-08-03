@@ -13,6 +13,7 @@ import WorkoutHome from './WorkoutHome'
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   reportError: vi.fn(),
+  generateAndCreateWorkout: vi.fn(),
   resumeWorkout: vi.fn(),
   applyGymProfile: vi.fn(),
   getExercise: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock('../../db/db', () => ({
 }))
 
 vi.mock('../../db/content', () => ({
+  EQUIPMENT: ['barbell', 'dumbbell'],
   getExercise: (...args: unknown[]) => mocks.getExercise(...args),
 }))
 
@@ -77,7 +79,7 @@ vi.mock('../../db/operations', () => ({
   deleteTemplate: vi.fn(),
   duplicateTemplate: vi.fn(),
   exportWorkoutTemplateJson: vi.fn(),
-  generateAndCreateWorkout: vi.fn(),
+  generateAndCreateWorkout: (...args: unknown[]) => mocks.generateAndCreateWorkout(...args),
   getTemplateExercises: vi.fn(),
   importWorkoutTemplateJson: vi.fn(),
   listProgramDaySummaries: vi.fn(),
@@ -240,6 +242,7 @@ describe('WorkoutHome paused sessions', () => {
   beforeEach(() => {
     mocks.navigate.mockReset()
     mocks.reportError.mockReset()
+    mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
     mocks.getExercise.mockReset().mockReturnValue(undefined)
@@ -283,6 +286,32 @@ describe('WorkoutHome paused sessions', () => {
       expect(mocks.applyGymProfile).toHaveBeenCalledWith('gp-commercial')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it('generates a picked-muscle session with transient duration and equipment controls', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Custom session duration (minutes)' }), '30')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Custom session equipment mode' }),
+      'custom',
+    )
+    await user.click(screen.getByRole('button', { name: 'Select barbell for this session' }))
+    await user.click(screen.getByRole('button', { name: 'Select dumbbell for this session' }))
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    await waitFor(() => {
+      expect(mocks.generateAndCreateWorkout).toHaveBeenCalledWith({
+        muscleGroupIds: [1],
+        sessionDurationMin: 30,
+        sessionBodyweightOnly: false,
+        sessionEquipment: ['barbell', 'dumbbell'],
+      })
+    })
+    expect(mocks.navigate).toHaveBeenCalledWith('/workout/generated-workout')
   })
 
   it('shows the local training-day status and plan link', () => {

@@ -7,6 +7,7 @@ import { EXERCISES, getExercise } from '../db/content'
 import { muscleGroupById, muscleName } from '../lib/muscleMap'
 import { barbellLoadingIncrementKg } from '../lib/plates'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
+import { clamp } from '../lib/num'
 import { variabilityGenerationReason } from '../lib/variability'
 import { workingWeightFromEst1RM } from './strength'
 import {
@@ -31,6 +32,60 @@ import type {
 } from '../types'
 
 export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
+
+/** Transient controls for one Workout Home generation; never persisted to PlanConfig. */
+export interface GeneratorSessionOverrides {
+  sessionDurationMin?: number
+  sessionEquipment?: readonly string[]
+  sessionBodyweightOnly?: boolean
+}
+
+function normalizeSessionEquipment(values: readonly string[] | undefined): string[] {
+  if (!Array.isArray(values)) return []
+  return [...new Set(values.map((value) => String(value).trim()).filter(Boolean))].sort()
+}
+
+/** Apply one-session controls to a plan copy while leaving the saved plan untouched. */
+export function applyGeneratorSessionOverrides(
+  plan: PlanConfig,
+  overrides?: GeneratorSessionOverrides,
+): PlanConfig {
+  if (!overrides) return plan
+  const next = { ...plan }
+  if (typeof overrides.sessionDurationMin === 'number' && Number.isFinite(overrides.sessionDurationMin)) {
+    next.sessionDurationMin = clamp(Math.round(overrides.sessionDurationMin), 10, 180)
+  }
+  if (overrides.sessionEquipment !== undefined) {
+    next.equipment = normalizeSessionEquipment(overrides.sessionEquipment)
+  }
+  if (typeof overrides.sessionBodyweightOnly === 'boolean') {
+    next.bodyweightOnly = overrides.sessionBodyweightOnly
+  }
+  if (next.bodyweightOnly) next.equipment = []
+  return next
+}
+
+/** Persistable generation explanations for transient session controls. */
+export function generatorSessionOverrideReasons(overrides?: GeneratorSessionOverrides): string[] {
+  if (!overrides) return []
+  const reasons: string[] = []
+  if (typeof overrides.sessionDurationMin === 'number' && Number.isFinite(overrides.sessionDurationMin)) {
+    reasons.push(
+      `Session duration was set to ${clamp(Math.round(overrides.sessionDurationMin), 10, 180)} minutes for this workout.`,
+    )
+  }
+  if (overrides.sessionBodyweightOnly === true) {
+    reasons.push('Session equipment was limited to bodyweight-only movements for this workout.')
+  } else if (overrides.sessionEquipment !== undefined) {
+    const equipment = normalizeSessionEquipment(overrides.sessionEquipment)
+    reasons.push(
+      equipment.length > 0
+        ? `Session equipment was limited to ${equipment.join(', ')} for this workout.`
+        : 'Session equipment override allows all available equipment for this workout.',
+    )
+  }
+  return reasons
+}
 
 /** Candidate muscle-group ids per split day (ids from muscleMap.ts). */
 const DAY_MUSCLES: Record<SplitDay, number[]> = {

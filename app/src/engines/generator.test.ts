@@ -10,6 +10,8 @@ import {
   findRelatedLiftEst1RM,
   applyCircuitGroups,
   applyWarmupPrescriptions,
+  applyGeneratorSessionOverrides,
+  generatorSessionOverrideReasons,
   restSecondsForExercise,
   GENERATOR_CONFIG,
   type GeneratorInput,
@@ -114,6 +116,43 @@ function generatedExercise(exerciseId: string, overrides: Partial<GeneratedExerc
 }
 
 describe('generator', () => {
+  it('applies transient duration and equipment overrides without mutating the saved plan', () => {
+    const resolved = applyGeneratorSessionOverrides(PLAN, {
+      sessionDurationMin: 30,
+      sessionEquipment: ['dumbbell', 'barbell', 'dumbbell'],
+      sessionBodyweightOnly: false,
+    })
+
+    expect(resolved).toMatchObject({
+      sessionDurationMin: 30,
+      equipment: ['barbell', 'dumbbell'],
+      bodyweightOnly: false,
+    })
+    expect(PLAN.sessionDurationMin).toBe(45)
+    expect(PLAN.equipment).toEqual([])
+    expect(generatorSessionOverrideReasons({
+      sessionDurationMin: 30,
+      sessionEquipment: ['dumbbell', 'barbell', 'dumbbell'],
+      sessionBodyweightOnly: false,
+    })).toEqual([
+      'Session duration was set to 30 minutes for this workout.',
+      'Session equipment was limited to barbell, dumbbell for this workout.',
+    ])
+  })
+
+  it('clears equipment for a transient bodyweight-only session', () => {
+    const resolved = applyGeneratorSessionOverrides(
+      { ...PLAN, equipment: ['barbell', 'dumbbell'] },
+      { sessionBodyweightOnly: true },
+    )
+
+    expect(resolved.bodyweightOnly).toBe(true)
+    expect(resolved.equipment).toEqual([])
+    expect(generatorSessionOverrideReasons({ sessionBodyweightOnly: true })).toEqual([
+      'Session equipment was limited to bodyweight-only movements for this workout.',
+    ])
+  })
+
   it('derives generated rest from experience and movement type', () => {
     expect(restSecondsForExercise({ mechanic: 'compound' }, 'intermediate')).toBe(120)
     expect(restSecondsForExercise({ mechanic: 'isolation' }, 'intermediate')).toBe(75)
