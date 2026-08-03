@@ -324,9 +324,14 @@ export default function ActiveWorkout() {
           <div>
             <p className="text-sm font-semibold text-ink">Guided mode</p>
             {guidedMode && (
-              <p className="text-xs text-muted-deep">
-                Exercise {guidedIndex + 1} of {executionExerciseList.length}
-              </p>
+              <>
+                <p className="text-xs text-muted-deep">
+                  Exercise {guidedIndex + 1} of {executionExerciseList.length}
+                </p>
+                <p className="mt-1 text-[11px] leading-4 text-muted-deep">
+                  The final prescribed set or round advances automatically.
+                </p>
+              </>
             )}
           </div>
           <button

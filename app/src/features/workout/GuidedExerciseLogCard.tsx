@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
@@ -95,9 +95,11 @@ export default function GuidedExerciseLogCard({
   const [editingSetId, setEditingSetId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<SetEditDraft | null>(null)
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
+  const autoAdvancedAfterCompletion = useRef(false)
 
   if (!exercise) return null
   const rows = sets ?? []
+  const workingSetCount = rows.filter((set) => !set.isWarmup).length
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
   const hasWarmups = rows.some((s) => s.isWarmup)
   const hasWorkingSets = rows.some((s) => !s.isWarmup)
@@ -146,6 +148,10 @@ export default function GuidedExerciseLogCard({
     !hasWarmups && !hasWorkingSets
       ? we.warmupSets && we.warmupSets.length > 0 ? we.warmupSets : legacyWarmupPrescriptions
       : []
+  const prescribedWorkingSetCount =
+    typeof we.targetSets === 'number' && Number.isFinite(we.targetSets) && we.targetSets > 0
+      ? Math.max(1, Math.round(we.targetSets))
+      : null
 
   async function add(
     draft: SetDraft = {
@@ -190,7 +196,17 @@ export default function GuidedExerciseLogCard({
     setMultiplier('')
     setRir(targetRirDefault)
     setHitFailure(false)
-    if (!draft.isWarmup) onSetLogged(we.restSeconds)
+    if (!draft.isWarmup) {
+      onSetLogged(we.restSeconds)
+      const completesPrescription =
+        prescribedWorkingSetCount != null &&
+        workingSetCount < prescribedWorkingSetCount &&
+        workingSetCount + 1 >= prescribedWorkingSetCount
+      if (completesPrescription && !isLast && !autoAdvancedAfterCompletion.current) {
+        autoAdvancedAfterCompletion.current = true
+        onNext()
+      }
+    }
   }
 
   async function addWarmupSet(warmup: WarmupSetPrescription) {

@@ -393,6 +393,38 @@ describe('GuidedExerciseLogCard', () => {
     expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
   })
 
+  it('auto-advances after the final prescribed working set', async () => {
+    setRows = [
+      makeSet({ id: 'working-set-1', setIndex: 0 }),
+      makeSet({ id: 'working-set-2', setIndex: 1 }),
+    ]
+    const onNext = vi.fn()
+    const user = userEvent.setup()
+    renderCard({ onNext, isLast: false })
+
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledOnce()
+      expect(onNext).toHaveBeenCalledOnce()
+    })
+  })
+
+  it('does not auto-advance a final set when the current exercise is last', async () => {
+    setRows = [
+      makeSet({ id: 'working-set-1', setIndex: 0 }),
+      makeSet({ id: 'working-set-2', setIndex: 1 }),
+    ]
+    const onNext = vi.fn()
+    const user = userEvent.setup()
+    renderCard({ onNext, isLast: true })
+
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledOnce())
+    expect(onNext).not.toHaveBeenCalled()
+  })
+
   it('forwards manual warm-up and effort fields without starting rest', async () => {
     const onSetLogged = vi.fn()
     setRows = [makeSet({ id: 'previous-set', rir: 2, hitFailure: true })]

@@ -492,6 +492,7 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(guidedToggle())
 
     expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
+    expect(screen.getByText('The final prescribed set or round advances automatically.')).toBeVisible()
     expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
     expect(screen.queryByText('Exercise: bench-press')).not.toBeInTheDocument()
     expect(screen.queryByText('Exercise: overhead-press')).not.toBeInTheDocument()

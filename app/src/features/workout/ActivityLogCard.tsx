@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
@@ -74,6 +74,7 @@ export default function ActivityLogCard({
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerRemaining, setTimerRemaining] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const autoAdvancedAfterCompletion = useRef(false)
 
   useEffect(() => {
     if (!timerRunning) return
@@ -174,7 +175,17 @@ export default function ActivityLogCard({
     setNote('')
     setWarmup(false)
     resetTimer()
-    if (!warmup) onSetLogged(restForRound(we, loggedRounds))
+    if (!warmup) {
+      onSetLogged(restForRound(we, loggedRounds))
+      const completesPrescription =
+        plannedRounds != null &&
+        loggedRounds < plannedRounds &&
+        loggedRounds + 1 >= plannedRounds
+      if (completesPrescription && onNext && !isLast && !autoAdvancedAfterCompletion.current) {
+        autoAdvancedAfterCompletion.current = true
+        onNext()
+      }
+    }
   }
 
   function prefillFromLast() {
