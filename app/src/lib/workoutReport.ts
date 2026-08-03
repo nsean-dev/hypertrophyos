@@ -1,5 +1,6 @@
 import { formatWeight, kgToDisplay } from './units'
-import type { Units } from '../types'
+import { effectiveSetType, SET_TYPE_LABELS } from './setType'
+import type { SetType, Units } from '../types'
 
 export interface WorkoutReportSet {
   reps: number | null
@@ -7,6 +8,8 @@ export interface WorkoutReportSet {
   isWarmup: boolean
   multiplier: number
   partialReps?: number | null
+  durationS?: number | null
+  setType?: SetType | null
   rir?: number | null
   hitFailure?: boolean | null
 }
@@ -35,11 +38,17 @@ function setLabel(set: WorkoutReportSet, index: number, units: Units): string {
       ? ` x ${Number(kgToDisplay(set.weightKg, units).toFixed(1))} ${units}`
       : ''
   const multiplier = set.multiplier !== 1 ? ` (x${set.multiplier})` : ''
+  const setType = effectiveSetType({
+    setType: set.setType,
+    isWarmup: set.isWarmup,
+    durationS: set.durationS ?? null,
+  })
+  const typeLabel = setType !== 'normal' ? ` · ${SET_TYPE_LABELS[setType]}` : ''
   const effort = [
     set.rir != null ? `RIR ${set.rir}` : '',
     set.hitFailure ? 'failure' : '',
   ].filter(Boolean)
-  return `${slot}. ${reps}${partialReps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`
+  return `${slot}. ${reps}${partialReps}${weight}${multiplier}${typeLabel}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`
 }
 
 export function buildWorkoutReport(input: WorkoutReportInput): string {

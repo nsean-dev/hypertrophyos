@@ -7,6 +7,7 @@ import { findPRSetIds, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets } from '../engines/targets'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { muscleName } from './muscleMap'
+import { effectiveSetType, SET_TYPE_LABELS } from './setType'
 import type { Units, ExerciseSet, WorkoutExercise } from '../types'
 
 export interface EnhancedWorkoutReport {
@@ -86,6 +87,7 @@ export interface ExerciseSummary {
     isWarmup: boolean
     multiplier: number
     partialReps?: number | null
+    setType?: ExerciseSet['setType']
     rir?: number | null
     hitFailure?: boolean | null
   }[]
@@ -206,6 +208,7 @@ export async function buildEnhancedWorkoutReport(
       isWarmup: s.isWarmup,
       multiplier: s.multiplier,
       partialReps: s.partialReps,
+      setType: effectiveSetType(s),
       rir: s.rir,
       hitFailure: s.hitFailure,
     })),
@@ -541,11 +544,12 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
         ? ` x ${Number(kgToDisplay(set.weightKg, report.units).toFixed(1))} ${report.units}`
         : ''
       const multiplier = set.multiplier !== 1 ? ` (x${set.multiplier})` : ''
+      const typeLabel = set.setType && set.setType !== 'normal' ? ` · ${SET_TYPE_LABELS[set.setType]}` : ''
       const effort = [
         set.rir != null ? `RIR ${set.rir}` : '',
         set.hitFailure ? 'failure' : '',
       ].filter(Boolean)
-      lines.push(`  ${slot}. ${reps}${partialReps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
+      lines.push(`  ${slot}. ${reps}${partialReps}${weight}${multiplier}${typeLabel}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
     })
   }
 

@@ -9,6 +9,7 @@ import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
+import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import {
   buildEnhancedWorkoutReport,
   enhancedReportToText,
@@ -369,6 +370,9 @@ export default function WorkoutDetail() {
                             ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
                             : ''
                         }`}
+                    {effectiveSetType(s) !== 'normal' && effectiveSetType(s) !== 'warmup' && s.durationS == null
+                      ? ` · ${SET_TYPE_LABELS[effectiveSetType(s)]}`
+                      : ''}
                     {s.distanceM != null ? ` · ${s.distanceM} m` : ''}
                     {s.incline != null ? ` · ${s.incline}%` : ''}
                     {s.resistance != null ? ` · resistance ${s.resistance}` : ''}

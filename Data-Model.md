@@ -278,6 +278,7 @@ An exercise slot within a workout, in order.
 | distance_m | float? | Distance(m) | cardio |
 | incline | float? | Incline | machine/treadmill |
 | resistance | float? | Resistance | machine |
+| set_type | enum? | setType | additive logged-set label: `normal`, `warmup`, `backoff`, `timed`, or `amrap`; absent on legacy rows; drop/myo and left/right records remain deferred until a grouped set model exists |
 | is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
 | note | text? | Note | |
 | multiplier | float | multiplier | per-side loading (e.g. dumbbells = 2.0) |
@@ -289,6 +290,10 @@ An exercise slot within a workout, in order.
 
 > **Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
 > `partial_reps` is preserved as an actual logging detail, but has no derived-metric weighting until a separate transparent rule is designed.
+> `set_type` is descriptive for current derived math: `normal`, `backoff`, and `amrap` remain working sets;
+> `warmup` is synchronized to `is_warmup = true`; and `timed` remains governed by the existing duration/activity
+> rules. Legacy rows without `set_type` infer `warmup` from `is_warmup`, `timed` from a positive duration, and
+> `normal` otherwise.
 
 The dashboard's current-week **Volume Mix** is an additional derived view, not a persisted field or
 replacement for the existing total-volume calculation. Loaded movements contribute external-load
@@ -446,8 +451,8 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 ## Import & export
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
-- **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps`; the parser continues to accept the older 11-column export for round-trip compatibility with data already created by the app.
-- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `tempoNotes`, and `targetRir` are additive fields on the existing workout/template records, `partialReps` is an additive field on logged `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing values to null, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+- **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps` and `setType`; the parser continues to accept the older 11-column and 12-column exports for round-trip compatibility with data already created by the app.
+- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `tempoNotes`, and `targetRir` are additive fields on the existing workout/template records, `partialReps` and `setType` are additive fields on logged `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups infer a missing `setType` from their existing warm-up and duration fields, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

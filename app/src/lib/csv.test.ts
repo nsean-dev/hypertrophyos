@@ -38,9 +38,11 @@ describe('csv', () => {
     expect(rows[0].reps).toBe(10)
     expect(rows[0].weightKg).toBeCloseTo(20.41, 2)
     expect(rows[0].isWarmup).toBe(true)
+    expect(rows[0].setType).toBe('warmup')
     expect(rows[0].multiplier).toBe(2)
     expect(rows[0].partialReps).toBeNull() // legacy 11-column rows default to null
     expect(rows[1].note).toBe('felt strong')
+    expect(rows[1].setType).toBe('normal')
   })
 
   it('parses and round-trips the optional partial-reps column', () => {
@@ -49,6 +51,15 @@ describe('csv', () => {
     const rows = parseWorkoutCsv(csv)
     expect(rows[0].partialReps).toBe(2)
     expect(parseWorkoutCsv(toWorkoutCsv(rows))[0].partialReps).toBe(2)
+  })
+
+  it('parses and round-trips current atomic set types while keeping legacy columns valid', () => {
+    const csv = `Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType
+2026-06-23 23:00:45 +0000,Bench, 8,80,0,0,0,0,false,, 1, 0, backoff
+2026-06-23 23:10:00 +0000,Bench, 12,70,0,0,0,0,false,, 1, 0, amrap`
+    const rows = parseWorkoutCsv(csv)
+    expect(rows.map((row) => row.setType)).toEqual(['backoff', 'amrap'])
+    expect(parseWorkoutCsv(toWorkoutCsv(rows)).map((row) => row.setType)).toEqual(['backoff', 'amrap'])
   })
 
   it('parses exported timezone dates', () => {

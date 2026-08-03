@@ -53,6 +53,8 @@ export interface Workout {
 
 export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
 export type ProgressionMode = 'reps_first' | 'weight_first'
+/** Atomic logged-set categories currently represented without child segment records. */
+export type SetType = 'normal' | 'warmup' | 'backoff' | 'timed' | 'amrap'
 
 /** A planned ramp-up entry; it becomes an ExerciseSet only after the user logs it. */
 export interface WarmupSetPrescription {
@@ -106,6 +108,8 @@ export interface ExerciseSet {
   distanceM: number | null
   incline: number | null
   resistance: number | null
+  /** Optional logged-set category; legacy rows infer it from isWarmup/durationS. */
+  setType?: SetType | null
   isWarmup: boolean
   note: string | null
   multiplier: number

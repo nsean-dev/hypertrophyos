@@ -1,9 +1,11 @@
 // Parse / serialize HypertrophyOS's portable workout CSV format. Columns:
-// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps
+// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType
 // Values in the real export carry leading spaces and dates look like
 // "2026-06-23 23:00:45 +0000". This parser is tolerant of both.
 
 import { parseFinite, parseNonNegative } from './num'
+import { effectiveSetType, parseSetType } from './setType'
+import type { SetType } from '../types'
 
 export interface ParsedSetRow {
   date: string // raw date string from the file
@@ -20,10 +22,12 @@ export interface ParsedSetRow {
   multiplier: number
   /** Optional count of additional partial reps; absent on legacy 11-column rows. */
   partialReps?: number | null
+  /** Optional logged-set category; absent on legacy 11/12-column rows. */
+  setType?: SetType | null
 }
 
 export const CSV_HEADER =
-  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps'
+  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType'
 
 /** Split a single CSV line into fields, honoring double-quoted fields. */
 function splitCsvLine(line: string): string[] {
@@ -124,20 +128,25 @@ export function parseWorkoutCsvWithStats(text: string): ParseStats {
       continue
     }
     const mult = nonNeg(f[10])
+    const durationS = nonNeg(f[4])
+    const isWarmup = f[8].trim().toLowerCase() === 'true'
+    const importedSetType = f.length >= 13 ? parseSetType(f[12].trim().toLowerCase()) : null
+    const setType = effectiveSetType({ setType: importedSetType, isWarmup, durationS })
     rows.push({
       date,
       loggedAt,
       exercise: unguardCsvField(f[1]).trim(),
       reps: nonNeg(f[2]),
       weightKg: nonNeg(f[3]),
-      durationS: nonNeg(f[4]),
+      durationS,
       distanceM: nonNeg(f[5]),
       incline: num(f[6]), // incline can be negative (decline)
       resistance: nonNeg(f[7]),
-      isWarmup: f[8].trim().toLowerCase() === 'true',
+      isWarmup: setType === 'warmup',
       note: unguardCsvField(f[9]).trim() === '' ? null : unguardCsvField(f[9]).trim(),
       multiplier: mult != null && mult > 0 ? mult : 1,
       partialReps: f.length >= 12 ? nonNeg(f[11]) : null,
+      setType,
     })
   }
   return { rows, rowsSkipped }
@@ -214,6 +223,7 @@ export function toWorkoutCsv(rows: ParsedSetRow[]): string {
       csvField(r.note ?? ''),
       r.multiplier,
       r.partialReps ?? '',
+      effectiveSetType(r),
     ].join(','),
   )
   return [CSV_HEADER, ...body].join('\n')

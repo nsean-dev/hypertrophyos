@@ -26,6 +26,7 @@ import {
   type GroupedSession,
 } from '../lib/csv'
 import { clamp, sanitizeFinite, sanitizeNonNegative, sanitizeMultiplier } from '../lib/num'
+import { canonicalSetType, effectiveSetType, normalizeSetType } from '../lib/setType'
 import { normalizeLimitationTags } from '../lib/limitations'
 import {
   buildCustomExerciseRecord,
@@ -199,6 +200,15 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   if ('rir' in out) out.rir = sanitizeRange(out.rir, 10)
   if ('hitFailure' in out) out.hitFailure = out.hitFailure === true
   if ('note' in out) out.note = sanitizeNote(out.note)
+  if ('isWarmup' in out) out.isWarmup = out.isWarmup === true
+  if ('setType' in out) {
+    const setType = normalizeSetType(out.setType)
+    out.setType = setType
+    if (setType != null) {
+      out.isWarmup = setType === 'warmup'
+      if (setType === 'warmup' || setType === 'timed') out.rir = null
+    }
+  }
   return out
 }
 
@@ -2892,6 +2902,11 @@ export async function logSet(
   const count = await db.exerciseSets.where({ workoutExerciseId }).count()
   const id = newId('s')
   const clean = sanitizeSetFields(data)
+  const setType = canonicalSetType({
+    setType: clean.setType,
+    isWarmup: clean.isWarmup,
+    durationS: clean.durationS,
+  })
   const set: ExerciseSet = {
     id,
     workoutExerciseId,
@@ -2902,11 +2917,12 @@ export async function logSet(
     distanceM: clean.distanceM ?? null,
     incline: clean.incline ?? null,
     resistance: clean.resistance ?? null,
-    isWarmup: clean.isWarmup ?? false,
+    setType,
+    isWarmup: setType === 'warmup',
     note: clean.note ?? null,
     multiplier: sanitizeMultiplier(data.multiplier),
     partialReps: clean.partialReps ?? null,
-    rir: clean.rir ?? null,
+    rir: setType === 'warmup' || setType === 'timed' ? null : clean.rir ?? null,
     hitFailure: clean.hitFailure ?? false,
     loggedAt: validLoggedAt(data.loggedAt),
   }
@@ -3757,6 +3773,7 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
 
 function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
   const obj = asRecord(value, label)
+  const isWarmup = boolField(obj, 'isWarmup', label)
   const clean = sanitizeSetFields({
     reps: nullableFiniteField(obj, 'reps', label),
     weightKg: nullableFiniteField(obj, 'weightKg', label),
@@ -3767,7 +3784,12 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     multiplier: finiteNumberField(obj, 'multiplier', label),
     partialReps: nullableFiniteField(obj, 'partialReps', label),
     rir: nullableFiniteField(obj, 'rir', label),
+    setType: normalizeSetType(obj.setType, `${label}.setType`),
   })
+  const setType = canonicalSetType(
+    { setType: clean.setType, isWarmup, durationS: clean.durationS },
+    `${label}.setType`,
+  )
   return {
     id: stringField(obj, 'id', label),
     workoutExerciseId: stringField(obj, 'workoutExerciseId', label),
@@ -3778,11 +3800,12 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     distanceM: clean.distanceM ?? null,
     incline: clean.incline ?? null,
     resistance: clean.resistance ?? null,
-    isWarmup: boolField(obj, 'isWarmup', label),
+    setType,
+    isWarmup: setType === 'warmup',
     note: sanitizeNote(nullableStringField(obj, 'note', label)),
     multiplier: clean.multiplier ?? 1,
     partialReps: clean.partialReps ?? null,
-    rir: clean.rir ?? null,
+    rir: setType === 'warmup' || setType === 'timed' ? null : clean.rir ?? null,
     hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
     loggedAt: validLoggedAt(finiteNumberField(obj, 'loggedAt', label)),
   }
@@ -4353,7 +4376,15 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.orderIndex - b.orderIndex ||
           a.id.localeCompare(b.id),
       ),
-      exerciseSets: exerciseSets.sort(
+      exerciseSets: exerciseSets.map((set) => {
+        const setType = effectiveSetType(set)
+        return {
+          ...set,
+          setType,
+          isWarmup: setType === 'warmup',
+          rir: setType === 'warmup' || setType === 'timed' ? null : set.rir,
+        }
+      }).sort(
         (a, b) =>
           a.loggedAt - b.loggedAt ||
           a.workoutExerciseId.localeCompare(b.workoutExerciseId) ||
@@ -4593,7 +4624,8 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
     distanceM: sanitizeNonNegative(r.distanceM),
     incline: sanitizeFinite(r.incline),
     resistance: sanitizeNonNegative(r.resistance),
-    isWarmup: r.isWarmup,
+    setType: effectiveSetType(r),
+    isWarmup: effectiveSetType(r) === 'warmup',
     note: sanitizeNote(r.note),
     multiplier: sanitizeMultiplier(r.multiplier),
     partialReps: sanitizeWholeNonNegative(r.partialReps),
@@ -4640,6 +4672,7 @@ export async function exportWorkoutsCsv(): Promise<string> {
       note: s.note,
       multiplier: s.multiplier,
       partialReps: s.partialReps ?? null,
+      setType: effectiveSetType(s),
     })
   }
   return toWorkoutCsv(rows)

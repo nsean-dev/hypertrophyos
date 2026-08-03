@@ -14,6 +14,13 @@ import {
 import { listReplacementCandidates } from '../../engines/replacement'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
+import {
+  effectiveSetType,
+  SET_TYPE_LABELS,
+  SET_TYPE_VALUES,
+  WORKING_SET_TYPE_VALUES,
+  type WorkingSetType,
+} from '../../lib/setType'
 import { effectiveLoad } from '../../lib/volume'
 import { reportError, surface } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
@@ -21,7 +28,7 @@ import PlateBreakdown from './PlateBreakdown'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
-import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import type { SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -59,6 +66,7 @@ export default function ExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
+  const [workingSetType, setWorkingSetType] = useState<WorkingSetType>('normal')
   const [showWarmups, setShowWarmups] = useState(true)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [replaceBusy, setReplaceBusy] = useState(false)
@@ -130,6 +138,7 @@ export default function ExerciseLogCard({
         isWarmup: warmup,
         multiplier: m ?? 1,
         ...(partial == null ? {} : { partialReps: partial }),
+        ...(warmup || workingSetType === 'normal' ? {} : { setType: workingSetType }),
         rir: warmup ? null : rpeReserve,
         hitFailure,
         note: cleanNote || null,
@@ -198,6 +207,8 @@ export default function ExerciseLogCard({
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
+    const lastType = effectiveSetType(lastWorking)
+    setWorkingSetType(lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
   }
 
   return (
@@ -353,7 +364,7 @@ export default function ExerciseLogCard({
           )}
           {visibleRows.length > 0 ? (
             <>
-              <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+              <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
                 <span>Set</span>
                 <span>Reps</span>
                 <span title="partial reps">Part</span>
@@ -361,6 +372,7 @@ export default function ExerciseLogCard({
                 <span>Mult</span>
                 <span>RIR</span>
                 <span title="failure">F</span>
+                <span>Type</span>
                 <span title="warm-up">W</span>
                 <span></span>
                 <span className="col-span-full">Note</span>
@@ -452,6 +464,19 @@ export default function ExerciseLogCard({
             className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
           />
         </label>
+        <label className="col-span-full text-xs text-muted-deep">
+          Working set type
+          <select
+            aria-label="Working set type"
+            value={workingSetType}
+            onChange={(e) => setWorkingSetType(e.target.value as WorkingSetType)}
+            className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+          >
+            {WORKING_SET_TYPE_VALUES.map((value) => (
+              <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
+            ))}
+          </select>
+        </label>
       </div>
       <ExerciseFeedbackControl exerciseId={exercise.id} compact />
     </div>
@@ -468,8 +493,9 @@ function SetRow({
   units: Units
 }) {
   const load = effectiveLoad(set)
+  const setType = effectiveSetType(set)
   return (
-    <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 py-1">
+    <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem] items-center gap-2 py-1">
       <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
         {set.isWarmup ? 'W' : index + 1}
       </span>
@@ -505,11 +531,12 @@ function SetRow({
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
       />
       <input
-        defaultValue={set.rir ?? ''}
+        defaultValue={setType === 'warmup' || setType === 'timed' ? '' : set.rir ?? ''}
         onBlur={(e) => surface(updateSet(set.id, { rir: parseNonNegative(e.target.value) }), 'Could not save set')}
         inputMode="numeric"
         placeholder="-"
         title="reps in reserve"
+        disabled={setType === 'warmup' || setType === 'timed'}
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
       />
       <input
@@ -519,6 +546,16 @@ function SetRow({
         title="failure / no more reps"
         className="mx-auto h-4 w-4 accent-brand"
       />
+      <select
+        defaultValue={setType}
+        onChange={(e) => surface(updateSet(set.id, { setType: e.target.value as SetType }), 'Could not save set')}
+        aria-label={`Set type for set ${index + 1}`}
+        className="w-full rounded-md border border-transparent bg-base-deep px-1 py-1 text-xs text-ink focus:border-ink/10"
+      >
+        {SET_TYPE_VALUES.map((value) => (
+          <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
+        ))}
+      </select>
       <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg-reps`}>
         {set.isWarmup ? 'W' : ''}
       </span>

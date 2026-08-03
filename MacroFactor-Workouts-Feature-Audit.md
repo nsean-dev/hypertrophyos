@@ -231,8 +231,10 @@ HypertrophyOS target:
   in exports/reports, and is intentionally excluded from derived math until a transparent weighting
   rule is specified. Standard and guided active rows can now correct reps, partial reps, load,
   multiplier, RIR, failure, and notes in place, while guided deletion requires an explicit local
-  confirmation. Future `ExerciseSet` expansion should be careful about:
-  - `setType`,
+  confirmation. `ExerciseSet.setType` now records the additive atomic categories `normal`, `warmup`,
+  `backoff`, `timed`, and `amrap`; it remains separate from program/template prescriptions and does
+  not change current derived math beyond the synchronized warm-up marker. Future `ExerciseSet`
+  expansion should be careful about:
   - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
   - left/right side support for unilateral exercises.
 - Keep prescription-level `targetRir` separate from the actual logged `ExerciseSet` result.
@@ -439,7 +441,7 @@ P4 should now be ordered:
 ## Open design questions
 
 - Should HypertrophyOS model programs by week, by cycle, or both? MacroFactor's cycle-first model is resilient to missed workouts and should be the starting point.
-- Should advanced set types be represented as child `SetSegment` records or encoded inside `ExerciseSet`? Prefer normalized child records if drop/myo logging needs multiple weight/reps entries under one set.
+- Should drop/myo set types be represented as child `SetSegment` records or encoded inside `ExerciseSet`? The current atomic `setType` field covers one-row categories only; prefer normalized child records if drop/myo logging needs multiple weight/reps entries under one set.
 - Should focus points live on `Program`, `PlanConfig`, or a separate `MusclePriority` table? Prefer a reusable table keyed by owner type.
 - Should session edits always ask whether to update the program, or only when structure changes? MacroFactor only surfaces the decision after structural changes; that is the less noisy path.
 - Should bodyweight contribution be editable per exercise by users? MacroFactor exposes it for custom exercises; HypertrophyOS should allow expert overrides eventually.

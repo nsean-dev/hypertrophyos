@@ -6,6 +6,7 @@ import { getExercise } from '../../db/content'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
+import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
 import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../../engines/strength'
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
@@ -213,6 +214,9 @@ export default function ExerciseHistory() {
                               ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
                               : ''
                           }`}
+                      {effectiveSetType(x) !== 'normal' && effectiveSetType(x) !== 'warmup' && x.durationS == null
+                        ? ` · ${SET_TYPE_LABELS[effectiveSetType(x)]}`
+                        : ''}
                       {x.distanceM != null ? ` · ${x.distanceM} m` : ''}
                       {x.incline != null ? ` · ${x.incline}%` : ''}
                       {x.resistance != null ? ` · resistance ${x.resistance}` : ''}

@@ -1914,6 +1914,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].warmupSets).toBeNull()
     expect(backup.data.exerciseSets[0].reps).toBeNull()
     expect(backup.data.exerciseSets[0].partialReps).toBeNull() // absent on older backups
+    expect(backup.data.exerciseSets[0].setType).toBe('normal') // inferred from legacy warm-up/duration fields
     expect(backup.data.exerciseSets[0].multiplier).toBe(1)
     expect(backup.data.exerciseSets[0].rir).toBe(10)
     expect(backup.data.exerciseSets[0].hitFailure).toBe(true)
@@ -1922,6 +1923,13 @@ describe('HypertrophyOS JSON backup', () => {
     const withPartial = backupFixture()
     Object.assign(withPartial.data.exerciseSets[0], { partialReps: 2.6 })
     expect(normalizeHypertrophyOSBackup(withPartial).data.exerciseSets[0].partialReps).toBe(3)
+
+    const withBackoff = backupFixture()
+    Object.assign(withBackoff.data.exerciseSets[0], { setType: 'backoff' })
+    expect(normalizeHypertrophyOSBackup(withBackoff).data.exerciseSets[0]).toMatchObject({
+      setType: 'backoff',
+      isWarmup: false,
+    })
   })
 
   it('normalizes durable exercise feedback records', () => {

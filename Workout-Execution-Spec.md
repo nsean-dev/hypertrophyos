@@ -149,6 +149,29 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   and progression calculations continue to use full `reps` only. The app must not silently estimate
   fractional full-rep equivalents from a partial count.
 
+## Logged set types
+
+- The atomic `ExerciseSet` now carries an additive optional `setType` label for the set categories
+  the current logger can represent without child records: `normal`, `warmup`, `backoff`, `timed`, and
+  `amrap`. The standard and guided strength cards keep the common path fast with a working-set type
+  selector; the existing warm-up toggle remains the quick warm-up affordance. Activity/timed logging
+  records `timed` from its positive duration.
+- At the database boundary, `setType` is canonical when present. `warmup` synchronizes to the existing
+  `isWarmup` marker and clears logged RIR; `normal`, `backoff`, and `amrap` remain working sets; and
+  `timed` does not become a strength/RIR result. Legacy rows without the additive field infer
+  `warmup` from `isWarmup`, `timed` from a positive duration, and `normal` otherwise. Existing
+  recovery, volume, strength, target-progress, and progression calculations therefore retain their
+  current source-row contracts.
+- Standard saved rows and guided **Previous Sets** rows can correct the type in place. Changing a
+  row to warm-up updates the compatibility marker and removes RIR; changing it back to a working
+  type restores working-set semantics without creating a replacement row. The type is logged-set
+  metadata, not a program/template prescription in this slice. Backoff and AMRAP labels remain
+  visible in completed workout and exercise history, and in generated text reports.
+- JSON backup and the current CSV export preserve the field. CSV import remains compatible with the
+  legacy 11-column and 12-column exports by inferring the missing value. Drop sets and myo/rest-pause
+  sets remain deferred because their multiple load/repetition segments need a normalized child
+  `SetSegment`-style model; left/right unilateral logging is likewise deferred.
+
 ## Workout-tab behavior
 
 - The Workout tab keeps its existing single current `in_progress` affordance.
@@ -160,7 +183,7 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 
 ## Persistence and compatibility
 
-This slice reuses the existing `Workout.status` enum. It adds no table, field, Dexie migration, or
+This slice adds only the optional logged-set `setType` field. It adds no table, Dexie migration, or
 backup-version change. Existing backups already preserve `planned` status and all child records;
 discard is an explicit user-requested deletion of those source rows, not a new status or derived
 record.

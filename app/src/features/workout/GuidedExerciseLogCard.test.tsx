@@ -256,6 +256,7 @@ describe('GuidedExerciseLogCard', () => {
     const partialRepsInput = screen.getByRole('spinbutton', { name: 'Partial reps for set 1' })
     const weightInput = screen.getByRole('spinbutton', { name: 'Weight for set 1' })
     const rirInput = screen.getByRole('spinbutton', { name: 'RIR for set 1' })
+    const setTypeInput = screen.getByRole('combobox', { name: 'Set type for set 1' })
     const noteInput = screen.getByRole('textbox', { name: 'Note for set 1' })
     expect(repsInput).toHaveValue(8)
     expect(weightInput).toHaveValue(220.46)
@@ -271,6 +272,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(rirInput, '1')
     await user.clear(noteInput)
     await user.type(noteInput, 'new cue')
+    await user.selectOptions(setTypeInput, 'backoff')
     await user.click(screen.getByRole('checkbox', { name: 'Failure for set 1' }))
     await user.click(screen.getByRole('button', { name: 'Save set 1' }))
 
@@ -280,6 +282,7 @@ describe('GuidedExerciseLogCard', () => {
       partialReps: 3,
       multiplier: 1.5,
       rir: 1,
+      setType: 'backoff',
       hitFailure: true,
       note: 'new cue',
     }))
@@ -463,6 +466,24 @@ describe('GuidedExerciseLogCard', () => {
         note: null,
       })
     })
+  })
+
+  it('quick logs a selected AMRAP working set type', async () => {
+    vi.useFakeTimers()
+    renderCard()
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Working set type' }), { target: { value: 'amrap' } })
+    fireEvent.click(screen.getByRole('button', { name: '10 reps' }))
+
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      isWarmup: false,
+      setType: 'amrap',
+    }))
   })
 
   it('turns negative manual reps and weight into null values', async () => {

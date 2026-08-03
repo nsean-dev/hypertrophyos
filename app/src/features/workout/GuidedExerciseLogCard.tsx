@@ -6,6 +6,13 @@ import { getExercise } from '../../db/content'
 import { deleteSet, logSet, updateSet } from '../../db/operations'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
+import {
+  effectiveSetType,
+  SET_TYPE_LABELS,
+  SET_TYPE_VALUES,
+  WORKING_SET_TYPE_VALUES,
+  type WorkingSetType,
+} from '../../lib/setType'
 import { effectiveLoad } from '../../lib/volume'
 import { reportError } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
@@ -13,7 +20,7 @@ import PlateBreakdown from './PlateBreakdown'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
-import type { ExerciseSet, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import type { ExerciseSet, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -40,6 +47,7 @@ interface SetDraft {
   note: string
   multiplier: string
   rir: string
+  setType: WorkingSetType
   isWarmup: boolean
   hitFailure: boolean
 }
@@ -50,6 +58,7 @@ interface SetEditDraft {
   weight: string
   multiplier: string
   rir: string
+  setType: SetType
   note: string
   hitFailure: boolean
 }
@@ -79,6 +88,7 @@ export default function GuidedExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
+  const [workingSetType, setWorkingSetType] = useState<WorkingSetType>('normal')
   const [showWarmups, setShowWarmups] = useState(true)
   const [editingSetId, setEditingSetId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<SetEditDraft | null>(null)
@@ -138,6 +148,7 @@ export default function GuidedExerciseLogCard({
       note,
       multiplier,
       rir,
+      setType: workingSetType,
       isWarmup: warmup,
       hitFailure,
     },
@@ -156,6 +167,7 @@ export default function GuidedExerciseLogCard({
         isWarmup: draft.isWarmup,
         multiplier: m ?? 1,
         ...(partial == null ? {} : { partialReps: partial }),
+        ...(draft.isWarmup || draft.setType === 'normal' ? {} : { setType: draft.setType }),
         rir: draft.isWarmup ? null : rpeReserve,
         hitFailure: draft.hitFailure,
         note: cleanNote || null,
@@ -200,6 +212,8 @@ export default function GuidedExerciseLogCard({
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
+    const lastType = effectiveSetType(lastWorking)
+    setWorkingSetType(lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
   }
 
   function startEditing(set: ExerciseSet) {
@@ -211,6 +225,7 @@ export default function GuidedExerciseLogCard({
       weight: set.weightKg != null ? String(Number(kgToDisplay(set.weightKg, units).toFixed(2))) : '',
       multiplier: set.multiplier !== 1 ? String(set.multiplier) : '',
       rir: set.rir != null ? String(set.rir) : '',
+      setType: effectiveSetType(set),
       note: set.note ?? '',
       hitFailure: set.hitFailure,
     })
@@ -228,13 +243,16 @@ export default function GuidedExerciseLogCard({
     const weightDisplay = parseNonNegative(editDraft.weight)
     const multiplier = parseNonNegative(editDraft.multiplier) ?? 1
     const rir = parseNonNegative(editDraft.rir)
+    const setType = editDraft.setType
+    const typePatch = setType === effectiveSetType(set) ? {} : { setType }
     try {
       await updateSet(set.id, {
         reps,
         partialReps,
         weightKg: weightDisplay == null ? null : displayToKg(weightDisplay, units),
         multiplier,
-        rir: set.isWarmup ? null : rir,
+        ...typePatch,
+        rir: setType === 'warmup' || setType === 'timed' ? null : rir,
         hitFailure: editDraft.hitFailure,
         note: editDraft.note.trim() || null,
       })
@@ -263,6 +281,7 @@ export default function GuidedExerciseLogCard({
       note,
       multiplier,
       rir,
+      setType: workingSetType,
       isWarmup: warmup,
       hitFailure,
     }
@@ -385,17 +404,18 @@ export default function GuidedExerciseLogCard({
           )}
           {visibleRows.length > 0 ? (
             <>
-              <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
+              <div className="grid grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
                 <span>Set</span>
                 <span>Reps</span>
                 <span>Weight</span>
+                <span>Type</span>
                 <span>RIR</span>
                 <span>Load</span>
                 <span>Actions</span>
               </div>
               {visibleRows.map((s, i) => (
                 <div key={s.id} className="border-t border-ink/[0.07]">
-                  <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto_auto] items-center gap-3 py-2">
+                  <div className="grid grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto] items-center gap-3 py-2">
                     <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
                       {s.isWarmup ? 'W' : i + 1}
                     </span>
@@ -405,6 +425,7 @@ export default function GuidedExerciseLogCard({
                     <span className="text-sm text-ink">
                       {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
                     </span>
+                    <span className="text-xs text-muted-deep">{SET_TYPE_LABELS[effectiveSetType(s)]}</span>
                     <span className="text-sm text-ink">{s.rir ?? '-'}</span>
                     <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
                       {Math.round(effectiveLoad(s))}
@@ -476,6 +497,19 @@ export default function GuidedExerciseLogCard({
                           />
                         </label>
                         <label className="text-xs text-muted-deep">
+                          Set type
+                          <select
+                            value={editDraft.setType}
+                            onChange={(e) => setEditDraft({ ...editDraft, setType: e.target.value as SetType })}
+                            aria-label={`Set type for set ${i + 1}`}
+                            className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
+                          >
+                            {SET_TYPE_VALUES.map((value) => (
+                              <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="text-xs text-muted-deep">
                           Multiplier
                           <input
                             type="number"
@@ -498,7 +532,7 @@ export default function GuidedExerciseLogCard({
                             value={editDraft.rir}
                             onChange={(e) => setEditDraft({ ...editDraft, rir: e.target.value })}
                             aria-label={`RIR for set ${i + 1}`}
-                            disabled={s.isWarmup}
+                            disabled={editDraft.setType === 'warmup' || editDraft.setType === 'timed'}
                             placeholder="-"
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink disabled:opacity-40"
                           />
@@ -668,6 +702,19 @@ export default function GuidedExerciseLogCard({
             placeholder="Technique cue or set context"
             className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
+        </label>
+        <label className="mt-4 block text-xs text-muted-deep">
+          Working set type
+          <select
+            aria-label="Working set type"
+            value={workingSetType}
+            onChange={(e) => setWorkingSetType(e.target.value as WorkingSetType)}
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            {WORKING_SET_TYPE_VALUES.map((value) => (
+              <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
+            ))}
+          </select>
         </label>
 
         <div className="mt-4 flex items-center justify-between">

@@ -512,6 +512,22 @@ describe('ExerciseLogCard generated warm-ups', () => {
     })
   })
 
+  it('logs a non-normal working set type without changing the warm-up marker', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), 'backoff')
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+        isWarmup: false,
+        setType: 'backoff',
+      }))
+    })
+  })
+
   it('uses the default feedback values when a working set is logged without them', async () => {
     vi.mocked(useLiveQuery).mockReturnValue([])
     const user = userEvent.setup()
