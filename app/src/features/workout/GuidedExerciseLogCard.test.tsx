@@ -438,6 +438,12 @@ describe('GuidedExerciseLogCard', () => {
     })
   })
 
+  it('shows the saved progression mode beside the guided prescription', () => {
+    renderCard({ we: { ...workoutExercise, progressionMode: 'reps_first' } })
+
+    expect(screen.getByText(/3 x 8 @ 80 kg · Reps first/)).toBeVisible()
+  })
+
   it('logs optional partial reps separately from full reps', async () => {
     const user = userEvent.setup()
     renderCard()

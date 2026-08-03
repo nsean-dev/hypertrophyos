@@ -172,6 +172,13 @@ present, the range overrides the active plan goal's default progression range fo
 `WorkoutExercise` and remain unchanged when a recommendation adjusts the current target. Timed or
 activity slots clear or ignore the bounds, and legacy slots without them retain goal-based ranges.
 
+Rep-based program-day slots may also carry an optional `progressionMode`: `reps_first` adds reps
+inside the slot's range before increasing load, while `weight_first` increases load once the lower
+bound is solid. When absent, the owning plan goal selects the default mode (`strength` uses
+`weight_first`; other goals use `reps_first`). The mode is copied into a fresh `WorkoutExercise`,
+does not mutate the template when a recommendation is applied, and timed/activity slots clear or
+ignore it.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -179,6 +186,8 @@ The first program version reuses the existing transparent progression engine:
 - Template exercises store the current prescription.
 - Template exercises may store a paired per-slot rep range that overrides the plan goal range for
   progression.
+- Template exercises may store a per-slot progression mode that overrides the plan goal's default
+  reps-first or weight-first strategy.
 - At start time, the app may choose original template targets, latest logged targets, or current
   progression recommendations using `Progression-Rules-Spec.md`.
 - The program template is stable by default; changing a workout during execution does not mutate the
@@ -199,7 +208,6 @@ changed. Cycle-specific, day-wide, and whole-program scopes remain deferred.
 
 Deferred additive fields for richer programs:
 
-- progression mode (`reps_first` / `weight_first`)
 - set type and tempo notes
 - scoped edits: this session, current cycle, all cycles for exercise, this day, whole program
 

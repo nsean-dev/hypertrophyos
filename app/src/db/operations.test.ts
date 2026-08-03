@@ -67,6 +67,7 @@ function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: 60,
+    progressionMode: null,
     targetRir: null,
     targetDurationS: null,
     warmupSets: null,
@@ -103,6 +104,7 @@ function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: 60,
+    progressionMode: null,
     targetRir: null,
     targetDurationS: null,
     warmupSets: null,
@@ -517,12 +519,20 @@ describe('buildTemplateFromWorkout', () => {
         targetWeightKg: 80,
         minReps: 6,
         maxReps: 10,
+        progressionMode: 'weight_first',
         targetRir: 2,
         targetDurationS: 30,
         warmupSets: [{ reps: 5, weightKg: 40 }],
         restSeconds: 120,
       }),
-      we({ id: 'b', orderIndex: 5, exerciseId: EXERCISES[1].id, minReps: 8, maxReps: 12 }),
+      we({
+        id: 'b',
+        orderIndex: 5,
+        exerciseId: EXERCISES[1].id,
+        minReps: 8,
+        maxReps: 12,
+        progressionMode: 'reps_first',
+      }),
     ]
     const { template, templateExercises } = buildTemplateFromWorkout(
       { name: '  Push Day  ', source: 'from_workout', sourceWorkoutId: 'w_origin', wes },
@@ -545,6 +555,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[0].targetWeightKg).toBe(80)
     expect(templateExercises[0].minReps).toBeNull()
     expect(templateExercises[0].maxReps).toBeNull()
+    expect(templateExercises[0].progressionMode).toBeNull()
     expect(templateExercises[0].targetRir).toBe(2)
     expect(templateExercises[0].targetDurationS).toBe(30)
     expect(templateExercises[0].warmupSets).toEqual([{ reps: 5, weightKg: 40 }])
@@ -553,6 +564,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[1].id).toBe('te_3')
     expect(templateExercises[1].minReps).toBe(8)
     expect(templateExercises[1].maxReps).toBe(12)
+    expect(templateExercises[1].progressionMode).toBe('reps_first')
   })
 
   it('is total on an empty workout (no slots; the DB op rejects the save)', () => {
@@ -585,6 +597,7 @@ describe('buildWorkoutRecordsFromTemplate', () => {
         targetDurationS: 30,
         minReps: 4,
         maxReps: 8,
+        progressionMode: 'weight_first',
         targetRir: 3,
         roundDurationsS: [30, 45],
         roundRestSeconds: [60, 90],
@@ -614,10 +627,12 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises[0].targetRir).toBe(4)
     expect(result.workoutExercises[0].minReps).toBe(6)
     expect(result.workoutExercises[0].maxReps).toBe(10)
+    expect(result.workoutExercises[0].progressionMode).toBeNull()
     expect(result.workoutExercises[1].targetDurationS).toBe(30)
     expect(result.workoutExercises[1].targetRir).toBeNull()
     expect(result.workoutExercises[1].minReps).toBeNull()
     expect(result.workoutExercises[1].maxReps).toBeNull()
+    expect(result.workoutExercises[1].progressionMode).toBeNull()
     expect(result.workoutExercises[1].roundDurationsS).toEqual([30, 45])
     expect(result.workoutExercises[1].roundRestSeconds).toEqual([60, 90])
     expect(result.workoutExercises[1].warmupSets).toEqual([{ reps: 5, weightKg: 50 }])
@@ -881,6 +896,35 @@ describe('recommendTemplateProgression', () => {
 
     expect(recommendation).toMatchObject({
       targetReps: 6,
+      targetWeightKg: 105,
+      action: 'increase_weight',
+    })
+  })
+
+  it('uses a slot progression mode instead of the plan goal default', () => {
+    const source = te({
+      id: 'te_weight_first',
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      minReps: 8,
+      maxReps: 12,
+      progressionMode: 'weight_first',
+    })
+    const performance: ProgressionSetPerformance[] = [
+      { reps: 8, weightKg: 100 },
+      { reps: 8, weightKg: 100 },
+      { reps: 8, weightKg: 100 },
+    ]
+
+    const recommendation = recommendTemplateProgression(
+      [source],
+      { ...DEFAULT_PLAN, goal: 'build_muscle', availableWeightsKg: [100, 105] },
+      new Map([[source.exerciseId, performance]]),
+    ).get(source.id)
+
+    expect(recommendation).toMatchObject({
+      targetReps: 8,
       targetWeightKg: 105,
       action: 'increase_weight',
     })
@@ -1378,6 +1422,20 @@ describe('template exercise editing helpers', () => {
     expect(timed.maxReps).toBeNull()
   })
 
+  it('validates and applies a per-slot progression mode', () => {
+    const source = te({ progressionMode: null, targetDurationS: null })
+
+    const updated = applyTemplateExercisePrescription(source, { progressionMode: 'weight_first' })
+    expect(updated.progressionMode).toBe('weight_first')
+    expect(source.progressionMode).toBeNull()
+
+    const cleared = applyTemplateExercisePrescription(updated, { targetDurationS: 30 })
+    expect(cleared.progressionMode).toBeNull()
+    expect(() =>
+      applyTemplateExercisePrescription(source, { progressionMode: 'unknown' as never }),
+    ).toThrow(/progressionMode/i)
+  })
+
   it('validates and applies one timed schedule value per planned round', () => {
     const source = te({
       targetSets: 3,
@@ -1498,6 +1556,7 @@ describe('Workout template JSON export/import', () => {
             targetWeightKg: -5,
             minReps: 6,
             maxReps: 10,
+            progressionMode: 'reps_first',
           }),
           te({
             id: 'te_early',
@@ -1521,6 +1580,7 @@ describe('Workout template JSON export/import', () => {
     expect(exported.data.templateExercises[0].targetWeightKg).toBeNull()
     expect(exported.data.templateExercises[0].minReps).toBe(6)
     expect(exported.data.templateExercises[0].maxReps).toBe(10)
+    expect(exported.data.templateExercises[0].progressionMode).toBe('reps_first')
   })
 
   it('builds imported template records with fresh standalone ids and contiguous order', () => {
@@ -1545,6 +1605,7 @@ describe('Workout template JSON export/import', () => {
     ])
     expect(result.templateExercises[1].minReps).toBe(6)
     expect(result.templateExercises[1].maxReps).toBe(10)
+    expect(result.templateExercises[1].progressionMode).toBe('reps_first')
   })
 
   it('rejects an exercise that points outside the exported template', () => {
@@ -1729,6 +1790,7 @@ describe('HypertrophyOS JSON backup', () => {
             targetWeightKg: null,
             minReps: 6,
             maxReps: 10,
+            progressionMode: 'weight_first',
             restSeconds: 90,
             progressionAction: 'add_reps',
             progressionReasons: ['All sets met the target.'],
@@ -1811,6 +1873,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].targetDurationS).toBeNull()
     expect(backup.data.workoutExercises[0].minReps).toBe(6)
     expect(backup.data.workoutExercises[0].maxReps).toBe(10)
+    expect(backup.data.workoutExercises[0].progressionMode).toBe('weight_first')
     expect(backup.data.workoutExercises[0].roundDurationsS).toBeNull()
     expect(backup.data.workoutExercises[0].roundRestSeconds).toBeNull()
     expect(backup.data.workoutExercises[0].warmupSets).toBeNull()
@@ -1932,6 +1995,7 @@ describe('HypertrophyOS JSON backup', () => {
     row.targetDurationS = 30
     const timed = normalizeHypertrophyOSBackup(fixture)
     expect(timed.data.workoutExercises[0].targetRir).toBeNull()
+    expect(timed.data.workoutExercises[0].progressionMode).toBeNull()
   })
 
   it('fills effort fields when restoring older backups', () => {

@@ -127,6 +127,7 @@ MacroFactor lets users customize:
 - gym profile per program or day,
 - sets per exercise,
 - min/max rep ranges,
+- per-slot reps-first / weight-first progression mode,
 - RIR targets,
 - rest timers,
 - set types,

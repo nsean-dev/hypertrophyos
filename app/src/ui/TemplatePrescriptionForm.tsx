@@ -2,13 +2,14 @@ import { useState } from 'react'
 import type { TemplateExercisePrescriptionPatch } from '../db/operations'
 import { parseFinite } from '../lib/num'
 import { reportError, surface } from './errors'
-import type { TemplateExercise } from '../types'
+import type { ProgressionMode, TemplateExercise } from '../types'
 
 interface TemplatePrescriptionDraft {
   targetSets: string
   targetReps: string
   minReps: string
   maxReps: string
+  progressionMode: string
   targetRir: string
   targetWeightKg: string
   targetDurationS: string
@@ -24,6 +25,7 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
     targetReps: isTimed || slot.targetReps == null ? '' : String(slot.targetReps),
     minReps: isTimed || slot.minReps == null ? '' : String(slot.minReps),
     maxReps: isTimed || slot.maxReps == null ? '' : String(slot.maxReps),
+    progressionMode: isTimed ? '' : slot.progressionMode ?? '',
     targetRir: isTimed || slot.targetRir == null ? '' : String(slot.targetRir),
     targetWeightKg: isTimed || slot.targetWeightKg == null ? '' : String(slot.targetWeightKg),
     targetDurationS: slot.targetDurationS == null ? '' : String(slot.targetDurationS),
@@ -63,6 +65,14 @@ function parseRepBoundDraftValue(raw: string, label: string): number | null {
     throw new Error(`${label} must be blank or a whole number of at least 1.`)
   }
   return value
+}
+
+function parseProgressionModeDraftValue(raw: string): ProgressionMode | null {
+  if (raw === '') return null
+  if (raw !== 'reps_first' && raw !== 'weight_first') {
+    throw new Error('Progression mode must be Plan default, Reps first, or Weight first.')
+  }
+  return raw
 }
 
 function parseRoundScheduleDraft(
@@ -110,7 +120,14 @@ export function TemplatePrescriptionForm({
       [field]: value,
       ...(field === 'targetDurationS'
         ? value.trim() !== ''
-          ? { targetReps: '', minReps: '', maxReps: '', targetRir: '', targetWeightKg: '' }
+          ? {
+            targetReps: '',
+            minReps: '',
+            maxReps: '',
+            progressionMode: '',
+            targetRir: '',
+            targetWeightKg: '',
+          }
           : { roundDurationsS: '', roundRestSeconds: '' }
         : {}),
     }))
@@ -137,6 +154,8 @@ export function TemplatePrescriptionForm({
             targetDurationS == null
               ? parseRepBoundDraftValue(draft.maxReps, 'Maximum reps')
               : null,
+          progressionMode:
+            targetDurationS == null ? parseProgressionModeDraftValue(draft.progressionMode) : null,
           targetRir: targetDurationS == null ? parseTargetRirDraftValue(draft.targetRir) : null,
           targetWeightKg:
             targetDurationS == null
@@ -163,7 +182,7 @@ export function TemplatePrescriptionForm({
   }
 
   return (
-    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-10">
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-12">
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Sets
         <input
@@ -231,6 +250,20 @@ export function TemplatePrescriptionForm({
           placeholder="optional"
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
+      </label>
+      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+        Progression
+        <select
+          value={draft.progressionMode}
+          disabled={draft.targetDurationS.trim() !== ''}
+          aria-label={`Progression mode for ${exerciseName}`}
+          onChange={(e) => change('progressionMode', e.target.value)}
+          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+        >
+          <option value="">Plan default</option>
+          <option value="reps_first">Reps first</option>
+          <option value="weight_first">Weight first</option>
+        </select>
       </label>
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Weight (kg)
@@ -302,7 +335,7 @@ export function TemplatePrescriptionForm({
         type="button"
         onClick={() => void save()}
         disabled={disabled || saving}
-        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-10"
+        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-12"
       >
         {saving ? 'Saving...' : 'Save prescription'}
       </button>

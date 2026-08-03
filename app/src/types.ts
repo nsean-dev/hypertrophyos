@@ -52,6 +52,7 @@ export interface Workout {
 }
 
 export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
+export type ProgressionMode = 'reps_first' | 'weight_first'
 
 /** A planned ramp-up entry; it becomes an ExerciseSet only after the user logs it. */
 export interface WarmupSetPrescription {
@@ -73,6 +74,8 @@ export interface WorkoutExercise {
   /** Optional progression bounds for rep-based slots; absent on legacy rows. */
   minReps?: number | null
   maxReps?: number | null
+  /** Optional per-slot progression strategy; absent uses the active plan goal default. */
+  progressionMode?: ProgressionMode | null
   /** Optional desired reps in reserve for each non-warm-up working set; absent on legacy rows. */
   targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
@@ -147,6 +150,8 @@ export interface TemplateExercise {
   /** Optional progression bounds for rep-based slots; absent on legacy rows. */
   minReps?: number | null
   maxReps?: number | null
+  /** Optional per-slot progression strategy; absent uses the owning plan goal default. */
+  progressionMode?: ProgressionMode | null
   /** Optional desired reps in reserve for each non-warm-up working set; absent on legacy rows. */
   targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */

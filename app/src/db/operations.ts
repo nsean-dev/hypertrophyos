@@ -96,6 +96,7 @@ import type {
   ExerciseFeedbackRecommendation,
   Exercise,
   WarmupSetPrescription,
+  ProgressionMode,
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
@@ -402,6 +403,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetWeightKg: e.targetWeightKg,
     minReps: null,
     maxReps: null,
+    progressionMode: null,
     targetRir: null,
     targetDurationS: e.targetDurationS ?? null,
     roundDurationsS: null,
@@ -686,6 +688,7 @@ function templateExerciseFromWorkoutExercise(
     targetWeightKg: we.targetWeightKg,
     minReps: we.targetDurationS == null ? we.minReps ?? null : null,
     maxReps: we.targetDurationS == null ? we.maxReps ?? null : null,
+    progressionMode: we.targetDurationS == null ? we.progressionMode ?? null : null,
     targetRir: we.targetRir ?? null,
     targetDurationS: we.targetDurationS ?? null,
     roundDurationsS: copyRoundSchedule(we.roundDurationsS),
@@ -781,6 +784,7 @@ export function buildWorkoutRecordsFromTemplate(
       targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
       minReps: te.targetDurationS == null ? te.minReps ?? null : null,
       maxReps: te.targetDurationS == null ? te.maxReps ?? null : null,
+      progressionMode: te.targetDurationS == null ? te.progressionMode ?? null : null,
       targetRir: te.targetDurationS == null ? te.targetRir ?? null : null,
       targetDurationS: te.targetDurationS ?? null,
       roundDurationsS: copyRoundSchedule(te.roundDurationsS),
@@ -823,6 +827,7 @@ export function buildOnDemandWorkoutRecords(
     targetWeightKg: null,
     minReps: null,
     maxReps: null,
+    progressionMode: null,
     targetRir: null,
     targetDurationS: exercise.targetDurationS ?? null,
     roundDurationsS: null,
@@ -1116,6 +1121,7 @@ export function buildGeneratedProgramRecords(
       targetWeightKg: exercise.targetWeightKg,
       minReps: null,
       maxReps: null,
+      progressionMode: null,
       targetRir: null,
       targetDurationS: exercise.targetDurationS ?? null,
       roundDurationsS: null,
@@ -1187,6 +1193,7 @@ export function buildStarterProgramRecords(
       targetWeightKg: null,
       minReps: null,
       maxReps: null,
+      progressionMode: null,
       targetRir: null,
       targetDurationS: null,
       roundDurationsS: null,
@@ -1271,6 +1278,7 @@ export interface TemplateExercisePrescriptionPatch {
   targetWeightKg?: number | null
   minReps?: number | null
   maxReps?: number | null
+  progressionMode?: ProgressionMode | null
   targetRir?: number | null
   targetDurationS?: number | null
   roundDurationsS?: number[] | null
@@ -1292,6 +1300,14 @@ function normalizeTemplatePrescriptionWeight(value: number | null): number | nul
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error('targetWeightKg must be finite.')
   return Math.max(0, value)
+}
+
+function normalizeTemplateProgressionMode(value: ProgressionMode | null | undefined): ProgressionMode | null {
+  if (value == null) return null
+  if (value !== 'reps_first' && value !== 'weight_first') {
+    throw new Error('progressionMode must be reps_first or weight_first.')
+  }
+  return value
 }
 
 function normalizeTemplateRepBound(value: number | null | undefined, label: string): number | null {
@@ -1356,6 +1372,7 @@ function normalizeTemplateRoundSchedule(
 function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
   if (next.targetDurationS != null) {
+    next.progressionMode = null
     next.targetRir = null
     next.minReps = null
     next.maxReps = null
@@ -1402,6 +1419,9 @@ export function applyTemplateExercisePrescription(
     )
     next.minReps = repRange.minReps
     next.maxReps = repRange.maxReps
+  }
+  if ('progressionMode' in patch) {
+    next.progressionMode = normalizeTemplateProgressionMode(patch.progressionMode)
   }
   if ('targetRir' in patch) {
     next.targetRir = normalizeTemplatePrescriptionRir(patch.targetRir ?? null)
@@ -1670,7 +1690,7 @@ export function recommendTemplateProgression(
   plan: PlanConfig,
   performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
 ): Map<string, ProgressionRecommendation> {
-  const mode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
+  const defaultMode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
   const recommendations = new Map<string, ProgressionRecommendation>()
 
   for (const templateExercise of templateExercises) {
@@ -1685,6 +1705,7 @@ export function recommendTemplateProgression(
 
     const exercise = getExerciseContent(templateExercise.exerciseId)
     const repRange = repRangeForTemplateExercise(templateExercise, plan)
+    const mode = templateExercise.progressionMode ?? defaultMode
     recommendations.set(
       templateExercise.id,
       recommendProgression({
@@ -2673,6 +2694,7 @@ export async function addExerciseToWorkout(
     targetWeightKg: null,
     minReps: null,
     maxReps: null,
+    progressionMode: null,
     targetRir: null,
     targetDurationS: null,
     roundDurationsS: null,
@@ -3197,6 +3219,7 @@ const PROGRESSION_ACTION_VALUES = [
   'deload',
   'blocked',
 ] as const
+const PROGRESSION_MODE_VALUES = ['reps_first', 'weight_first'] as const
 
 function asRecord(value: unknown, label: string): Record<string, unknown> {
   if (typeof value !== 'object' || value == null || Array.isArray(value)) {
@@ -3676,6 +3699,12 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,
+    progressionMode:
+      targetDurationS == null
+        ? obj.progressionMode == null
+          ? null
+          : oneOf(obj.progressionMode, PROGRESSION_MODE_VALUES, `${label}.progressionMode`)
+        : null,
     targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
@@ -3970,6 +3999,12 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,
+    progressionMode:
+      targetDurationS == null
+        ? obj.progressionMode == null
+          ? null
+          : oneOf(obj.progressionMode, PROGRESSION_MODE_VALUES, `${label}.progressionMode`)
+        : null,
     targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
@@ -4468,6 +4503,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         targetWeightKg: null,
         minReps: null,
         maxReps: null,
+        progressionMode: null,
         targetDurationS: null,
         warmupSets: null,
         restSeconds: null,

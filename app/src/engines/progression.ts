@@ -1,11 +1,10 @@
 // Transparent set/weight progression rules.
 // Per Progression-Rules-Spec.md. Pure functions over a previous prescription,
 // recent working sets, and loading constraints; all thresholds live in config.
-import type { ProgressionAction } from '../types'
+import type { ProgressionAction, ProgressionMode } from '../types'
 
-export type ProgressionMode = 'reps_first' | 'weight_first'
 export type ProgressionBaseMode = 'original_template' | 'latest_logged' | 'current_recommendation'
-export type { ProgressionAction }
+export type { ProgressionAction, ProgressionMode }
 
 export interface ProgressionConfig {
   defaultIncrementKg: number

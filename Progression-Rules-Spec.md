@@ -88,7 +88,8 @@ Saved workout templates can use the same engine at start time through an explici
 template exercise, keeps the saved template unchanged, and copies the recommendation into the new
 workout's exercise slots. Exercises without usable recent working-set history keep their saved
 prescriptions. Program-derived workout starts use this same adaptation path automatically, using the
-program's goal to select reps-first or weight-first mode. Duration-based activity slots are left
+program's goal to select a default reps-first or weight-first mode, unless the slot carries an
+explicit progression mode override. Duration-based activity slots are left
 unchanged because their logger is time/distance-based rather than rep/weight-based.
 
 When a template slot carries both optional `minReps` and `maxReps`, the caller passes that paired
@@ -96,6 +97,11 @@ range to the engine for the slot instead of the active plan goal's default range
 remains the current target inside the range; the recommendation may add reps up to `maxReps` or
 reset to `minReps` after a load increase. Timed/activity slots clear or ignore the bounds. Legacy
 templates without the pair continue to use the plan goal range.
+
+Rep-based template slots may optionally carry `progressionMode`: `reps_first` or `weight_first`.
+This overrides the plan goal's default mode for that slot and is copied into the fresh workout
+slot. Timed/activity slots clear or ignore the mode, and legacy templates without it continue to
+use the goal-based default.
 
 Program boundary deloads are applied after this normal recommendation. The scheduled program
 deload reduces working sets by one (minimum one) and lowers positive load targets by the configured

@@ -500,6 +500,10 @@ describe('PlanScreen plan input edges', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }), '6')
     await user.type(screen.getByRole('spinbutton', { name: 'Minimum reps for Barbell Bench Press' }), '6')
     await user.type(screen.getByRole('spinbutton', { name: 'Maximum reps for Barbell Bench Press' }), '10')
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Progression mode for Barbell Bench Press' }),
+      'weight_first',
+    )
     await user.clear(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }), '82.5')
     await user.clear(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }))
@@ -515,6 +519,7 @@ describe('PlanScreen plan input edges', () => {
         targetWeightKg: 82.5,
         minReps: 6,
         maxReps: 10,
+        progressionMode: 'weight_first',
         targetRir: 2,
         targetDurationS: null,
         roundDurationsS: null,
@@ -534,6 +539,7 @@ describe('PlanScreen plan input edges', () => {
         targetWeightKg: null,
         minReps: null,
         maxReps: null,
+        progressionMode: null,
         targetRir: null,
         targetDurationS: 45,
         roundDurationsS: null,
