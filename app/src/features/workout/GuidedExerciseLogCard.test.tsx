@@ -12,9 +12,11 @@ import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 const mocks = vi.hoisted(() => ({
   getExercise: vi.fn(),
   getExerciseFeedback: vi.fn(),
+  deleteSet: vi.fn(),
   logSet: vi.fn(),
   reportError: vi.fn(),
   saveExerciseFeedback: vi.fn(),
+  updateSet: vi.fn(),
   usePlanConfig: vi.fn(),
   usePreviousExercisePerformance: vi.fn(),
 }))
@@ -38,9 +40,11 @@ vi.mock('../../db/content', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
+  deleteSet: mocks.deleteSet,
   getExerciseFeedback: mocks.getExerciseFeedback,
   logSet: mocks.logSet,
   saveExerciseFeedback: mocks.saveExerciseFeedback,
+  updateSet: mocks.updateSet,
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -157,11 +161,13 @@ function renderCard(overrides: Partial<CardProps> = {}) {
 describe('GuidedExerciseLogCard', () => {
   beforeEach(() => {
     setRows = []
+    mocks.deleteSet.mockReset().mockResolvedValue(undefined)
     mocks.getExercise.mockReset().mockReturnValue(exercise)
     mocks.getExerciseFeedback.mockReset()
     mocks.logSet.mockReset().mockResolvedValue('set-logged')
     mocks.reportError.mockReset()
     mocks.saveExerciseFeedback.mockReset().mockResolvedValue(undefined)
+    mocks.updateSet.mockReset().mockResolvedValue(undefined)
     mocks.usePlanConfig.mockReset().mockReturnValue(plan)
     mocks.usePreviousExercisePerformance.mockReset().mockReturnValue(undefined)
     vi.mocked(useLiveQuery).mockReset().mockImplementation(() => setRows)
@@ -217,6 +223,62 @@ describe('GuidedExerciseLogCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Show warm-ups' }))
     expect(screen.getByText('6', { exact: true })).toBeVisible()
+  })
+
+  it('edits and deletes a guided logged set through source operations', async () => {
+    setRows = [
+      makeSet({
+        id: 'guided-set',
+        partialReps: 1,
+        weightKg: 100,
+        multiplier: 1.5,
+        rir: 2,
+        note: 'old cue',
+      }),
+    ]
+    const user = userEvent.setup()
+
+    renderCard({ units: 'lb' })
+
+    await user.click(screen.getByRole('button', { name: 'Edit set 1' }))
+    const repsInput = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
+    const partialRepsInput = screen.getByRole('spinbutton', { name: 'Partial reps for set 1' })
+    const weightInput = screen.getByRole('spinbutton', { name: 'Weight for set 1' })
+    const rirInput = screen.getByRole('spinbutton', { name: 'RIR for set 1' })
+    const noteInput = screen.getByRole('textbox', { name: 'Note for set 1' })
+    expect(repsInput).toHaveValue(8)
+    expect(weightInput).toHaveValue(220.46)
+    expect(screen.getByRole('spinbutton', { name: 'Multiplier for set 1' })).toHaveValue(1.5)
+
+    await user.clear(repsInput)
+    await user.type(repsInput, '10')
+    await user.clear(partialRepsInput)
+    await user.type(partialRepsInput, '3')
+    await user.clear(weightInput)
+    await user.type(weightInput, '220.5')
+    await user.clear(rirInput)
+    await user.type(rirInput, '1')
+    await user.clear(noteInput)
+    await user.type(noteInput, 'new cue')
+    await user.click(screen.getByRole('checkbox', { name: 'Failure for set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Save set 1' }))
+
+    await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledOnce())
+    expect(mocks.updateSet).toHaveBeenCalledWith('guided-set', expect.objectContaining({
+      reps: 10,
+      partialReps: 3,
+      multiplier: 1.5,
+      rir: 1,
+      hitFailure: true,
+      note: 'new cue',
+    }))
+    const patch = mocks.updateSet.mock.calls[0]?.[1]
+    expect(patch.weightKg).toBeCloseTo(220.5 * 0.45359237, 8)
+
+    await user.click(screen.getByRole('button', { name: 'Delete set 1' }))
+    expect(screen.getByText(/Delete this logged set\?/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1' }))
+    await waitFor(() => expect(mocks.deleteSet).toHaveBeenCalledWith('guided-set'))
   })
 
   it('shows the latest completed same-exercise performance before quick logging', () => {

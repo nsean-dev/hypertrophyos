@@ -220,7 +220,9 @@ HypertrophyOS target:
 - Keep the existing optional `ExerciseSet.rir` and `hitFailure` fields. `ExerciseSet.partialReps`
   now records an optional non-negative count of actual partial reps, remains editable and visible
   in exports/reports, and is intentionally excluded from derived math until a transparent weighting
-  rule is specified. Future `ExerciseSet` expansion should be careful about:
+  rule is specified. Standard and guided active rows can now correct reps, partial reps, load,
+  multiplier, RIR, failure, and notes in place, while guided deletion requires an explicit local
+  confirmation. Future `ExerciseSet` expansion should be careful about:
   - `setType`,
   - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
   - left/right side support for unilateral exercises.

@@ -98,6 +98,19 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   source-of-truth rules are unchanged. Warm-ups remain excluded from derived strength and volume
   calculations, while non-warm-up activity rows remain the rows that count as logged work.
 
+## Guided logged-set correction
+
+- Guided **Previous Sets** rows expose an edit action for reps, partial reps, display weight,
+  multiplier, RIR, failure, and notes. Saving parses the same non-negative and bounded values as
+  the existing logger and converts display weight back to the internal kg field; warm-up rows
+  continue to store `rir: null`.
+- Guided rows also expose a local delete confirmation. Keeping the row cancels the action;
+  confirming calls the existing `deleteSet` operation. A failed update or delete leaves the row and
+  editing/confirmation surface available and reports the failure for retry.
+- Correction patches or removes the existing `ExerciseSet` source row. It never creates a
+  replacement log or writes a derived record; history, reports, recovery, volume, strength, and
+  target progress rebuild from the remaining source rows.
+
 ## Partial repetitions during logging
 
 - Rep-based standard and guided logging may record an optional non-negative integer
@@ -158,3 +171,5 @@ Active-workout coverage proves finish confirmation, working-set/exercise counts,
 empty-session warning, keep-editing behavior, double-tap guarding, and retry after a completion
 failure. It also proves discard confirmation, all-row counting including warm-ups, cancellation,
 double-tap guarding, navigation after successful deletion, and retry after a delete failure.
+Guided-card coverage also proves display-unit conversion and persistence of edited effort fields,
+notes, partial reps, and multipliers, plus the explicit delete confirmation path.

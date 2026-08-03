@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { logSet } from '../../db/operations'
+import { deleteSet, logSet, updateSet } from '../../db/operations'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { effectiveLoad } from '../../lib/volume'
@@ -13,7 +13,7 @@ import PlateBreakdown from './PlateBreakdown'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
-import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import type { ExerciseSet, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -44,6 +44,16 @@ interface SetDraft {
   hitFailure: boolean
 }
 
+interface SetEditDraft {
+  reps: string
+  partialReps: string
+  weight: string
+  multiplier: string
+  rir: string
+  note: string
+  hitFailure: boolean
+}
+
 export default function GuidedExerciseLogCard({
   we,
   units,
@@ -70,6 +80,9 @@ export default function GuidedExerciseLogCard({
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
   const [showWarmups, setShowWarmups] = useState(true)
+  const [editingSetId, setEditingSetId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState<SetEditDraft | null>(null)
+  const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null)
 
   if (!exercise) return null
   const rows = sets ?? []
@@ -175,6 +188,59 @@ export default function GuidedExerciseLogCard({
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
+  }
+
+  function startEditing(set: ExerciseSet) {
+    setDeleteConfirmId(null)
+    setEditingSetId(set.id)
+    setEditDraft({
+      reps: set.reps != null ? String(set.reps) : '',
+      partialReps: set.partialReps != null ? String(set.partialReps) : '',
+      weight: set.weightKg != null ? String(Number(kgToDisplay(set.weightKg, units).toFixed(2))) : '',
+      multiplier: set.multiplier !== 1 ? String(set.multiplier) : '',
+      rir: set.rir != null ? String(set.rir) : '',
+      note: set.note ?? '',
+      hitFailure: set.hitFailure,
+    })
+  }
+
+  function cancelEditing() {
+    setEditingSetId(null)
+    setEditDraft(null)
+  }
+
+  async function saveEditing(set: ExerciseSet) {
+    if (!editDraft) return
+    const reps = parseNonNegative(editDraft.reps)
+    const partialReps = parseNonNegative(editDraft.partialReps)
+    const weightDisplay = parseNonNegative(editDraft.weight)
+    const multiplier = parseNonNegative(editDraft.multiplier) ?? 1
+    const rir = parseNonNegative(editDraft.rir)
+    try {
+      await updateSet(set.id, {
+        reps,
+        partialReps,
+        weightKg: weightDisplay == null ? null : displayToKg(weightDisplay, units),
+        multiplier,
+        rir: set.isWarmup ? null : rir,
+        hitFailure: editDraft.hitFailure,
+        note: editDraft.note.trim() || null,
+      })
+    } catch (err) {
+      reportError(err, 'Could not save set')
+      return
+    }
+    cancelEditing()
+  }
+
+  async function deleteLoggedSet(set: ExerciseSet) {
+    try {
+      await deleteSet(set.id)
+    } catch (err) {
+      reportError(err, 'Could not delete set')
+      return
+    }
+    setDeleteConfirmId(null)
   }
 
   function quickAdd(repsValue: number, weightValue?: number) {
@@ -296,28 +362,188 @@ export default function GuidedExerciseLogCard({
           )}
           {visibleRows.length > 0 ? (
             <>
-              <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
+              <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
                 <span>Set</span>
                 <span>Reps</span>
                 <span>Weight</span>
                 <span>RIR</span>
                 <span>Load</span>
+                <span>Actions</span>
               </div>
               {visibleRows.map((s, i) => (
-                <div key={s.id} className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 py-2 border-t border-ink/[0.07]">
-                  <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
-                    {s.isWarmup ? 'W' : i + 1}
-                  </span>
-                  <span className="text-sm text-ink">
-                    {s.reps ?? '-'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
-                  </span>
-                  <span className="text-sm text-ink">
-                    {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
-                  </span>
-                  <span className="text-sm text-ink">{s.rir ?? '-'}</span>
-                  <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
-                    {Math.round(effectiveLoad(s))}
-                  </span>
+                <div key={s.id} className="border-t border-ink/[0.07]">
+                  <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto_auto] items-center gap-3 py-2">
+                    <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
+                      {s.isWarmup ? 'W' : i + 1}
+                    </span>
+                    <span className="text-sm text-ink">
+                      {s.reps ?? '-'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
+                    </span>
+                    <span className="text-sm text-ink">
+                      {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
+                    </span>
+                    <span className="text-sm text-ink">{s.rir ?? '-'}</span>
+                    <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
+                      {Math.round(effectiveLoad(s))}
+                    </span>
+                    {editingSetId === s.id ? (
+                      <span className="text-xs text-muted-deep">Editing</span>
+                    ) : (
+                      <div className="flex items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => startEditing(s)}
+                          aria-label={`Edit set ${i + 1}`}
+                          className="text-xs text-muted-deep hover:text-ink"
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingSetId(null)
+                            setEditDraft(null)
+                            setDeleteConfirmId(s.id)
+                          }}
+                          aria-label={`Delete set ${i + 1}`}
+                          className="text-xs text-muted-deep hover:text-rose-400"
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                  {editingSetId === s.id && editDraft && (
+                    <div className="rounded-lg bg-base-deep px-3 py-3">
+                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                        <label className="text-xs text-muted-deep">
+                          Reps
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={editDraft.reps}
+                            onChange={(e) => setEditDraft({ ...editDraft, reps: e.target.value })}
+                            aria-label={`Reps for set ${i + 1}`}
+                            className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
+                          />
+                        </label>
+                        <label className="text-xs text-muted-deep">
+                          Partial reps
+                          <input
+                            type="number"
+                            min={0}
+                            step={1}
+                            value={editDraft.partialReps}
+                            onChange={(e) => setEditDraft({ ...editDraft, partialReps: e.target.value })}
+                            aria-label={`Partial reps for set ${i + 1}`}
+                            className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
+                          />
+                        </label>
+                        <label className="text-xs text-muted-deep">
+                          Weight ({units})
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={editDraft.weight}
+                            onChange={(e) => setEditDraft({ ...editDraft, weight: e.target.value })}
+                            aria-label={`Weight for set ${i + 1}`}
+                            className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
+                          />
+                        </label>
+                        <label className="text-xs text-muted-deep">
+                          Multiplier
+                          <input
+                            type="number"
+                            min={0}
+                            step="any"
+                            value={editDraft.multiplier}
+                            onChange={(e) => setEditDraft({ ...editDraft, multiplier: e.target.value })}
+                            aria-label={`Multiplier for set ${i + 1}`}
+                            placeholder="1"
+                            className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
+                          />
+                        </label>
+                        <label className="text-xs text-muted-deep">
+                          RIR
+                          <input
+                            type="number"
+                            min={0}
+                            max={10}
+                            step={1}
+                            value={editDraft.rir}
+                            onChange={(e) => setEditDraft({ ...editDraft, rir: e.target.value })}
+                            aria-label={`RIR for set ${i + 1}`}
+                            disabled={s.isWarmup}
+                            placeholder="-"
+                            className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink disabled:opacity-40"
+                          />
+                        </label>
+                        <label className="flex items-end gap-2 pb-1 text-xs text-muted-deep">
+                          <input
+                            type="checkbox"
+                            checked={editDraft.hitFailure}
+                            onChange={(e) => setEditDraft({ ...editDraft, hitFailure: e.target.checked })}
+                            aria-label={`Failure for set ${i + 1}`}
+                            className="h-4 w-4 accent-brand"
+                          />
+                          Failure
+                        </label>
+                      </div>
+                      <label className="mt-3 block text-xs text-muted-deep">
+                        Note
+                        <input
+                          value={editDraft.note}
+                          onChange={(e) => setEditDraft({ ...editDraft, note: e.target.value })}
+                          aria-label={`Note for set ${i + 1}`}
+                          placeholder="Technique cue or set context"
+                          className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
+                        />
+                      </label>
+                      <div className="mt-3 flex justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={cancelEditing}
+                          aria-label={`Cancel editing set ${i + 1}`}
+                          className="rounded-lg border border-ink/10 px-3 py-1.5 text-xs text-muted-deep hover:text-ink"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void saveEditing(s)}
+                          aria-label={`Save set ${i + 1}`}
+                          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
+                        >
+                          Save
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {deleteConfirmId === s.id && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-400/10 px-3 py-2 text-xs">
+                      <span className="text-muted-deep">Delete this logged set? Derived totals will rebuild from the remaining rows.</span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => void deleteLoggedSet(s)}
+                          aria-label={`Confirm delete set ${i + 1}`}
+                          className="rounded-lg bg-rose-400/20 px-3 py-1.5 font-semibold text-rose-400"
+                        >
+                          Delete set
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConfirmId(null)}
+                          aria-label={`Keep set ${i + 1}`}
+                          className="rounded-lg border border-ink/10 px-3 py-1.5 text-muted-deep hover:text-ink"
+                        >
+                          Keep set
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
               ))}
             </>
