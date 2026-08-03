@@ -1,26 +1,22 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
-import { useAchievements } from '../hooks'
 import { CheckIcon, MedalIcon } from '../icons'
+import {
+  computeProgramAdherence,
+  PROGRAM_ADHERENCE_DAY_LABELS,
+} from '../../lib/programAdherence'
 
 export function ProgramAdherenceWidget() {
-  const achievements = useAchievements()
-  
   const activeProgram = useLiveQuery(async () => {
     const programs = await db.programs.where('status').equals('active').toArray()
-    return programs[0] || null
+    return programs[0] ?? null
   }, [])
 
-  const recentWorkouts = useLiveQuery(async () => {
-    return db.workouts
-      .where('status')
-      .equals('completed')
-      .reverse()
-      .limit(10)
-      .sortBy('completedAt')
+  const completedWorkouts = useLiveQuery(async () => {
+    return db.workouts.where('status').equals('completed').toArray()
   }, [])
 
-  if (!achievements || !recentWorkouts) {
+  if (activeProgram === undefined || completedWorkouts === undefined) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
@@ -36,23 +32,16 @@ export function ProgramAdherenceWidget() {
     )
   }
 
-  const { currentStreakWeeks, thisWeek } = achievements
-  
-  // Calculate adherence rate for the last 4 weeks
-  const fourWeeksAgo = Date.now() - (28 * 24 * 60 * 60 * 1000)
-  const recentCompleted = recentWorkouts.filter(w => 
-    w.completedAt && w.completedAt >= fourWeeksAgo
-  ).length
-  
-  const adherenceRate = activeProgram 
-    ? Math.round((recentCompleted / (activeProgram.workoutsPerWeek * 4)) * 100)
-    : 0
+  if (!activeProgram) {
+    return (
+      <div className="rounded-card border border-ink/10 bg-surface p-4">
+        <p className="eyebrow text-muted">Program Adherence</p>
+        <p className="mt-1 text-sm text-muted-deep">No active program</p>
+      </div>
+    )
+  }
 
-  // Calculate days since last workout
-  const lastWorkout = recentWorkouts[0]
-  const daysSinceLastWorkout = lastWorkout?.completedAt
-    ? Math.floor((Date.now() - lastWorkout.completedAt) / (1000 * 60 * 60 * 24))
-    : null
+  const adherence = computeProgramAdherence(activeProgram, completedWorkouts, { now: Date.now() })
 
   const getAdherenceColor = (rate: number) => {
     if (rate >= 90) return 'text-emerald-500'
@@ -80,35 +69,35 @@ export function ProgramAdherenceWidget() {
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">
               <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
-                <span className={`font-display text-2xl ${getAdherenceColor(adherenceRate)}`}>
-                  {adherenceRate}%
+                <span className={`font-display text-2xl ${getAdherenceColor(adherence.adherenceRate)}`}>
+                  {adherence.adherenceRate}%
                 </span>
               </div>
               <div 
-                className={`absolute inset-0 rounded-full ${getAdherenceBgColor(adherenceRate)} opacity-10`}
+                className={`absolute inset-0 rounded-full ${getAdherenceBgColor(adherence.adherenceRate)} opacity-10`}
                 style={{ 
-                  clipPath: `circle(${Math.min(100, adherenceRate)}% at 50% 50%)`
+                  clipPath: `circle(${adherence.adherenceRate}% at 50% 50%)`
                 }}
               />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <MedalIcon className="h-4 w-4 text-muted" />
-                <span className={`text-sm font-medium ${getStreakColor(currentStreakWeeks)}`}>
-                  {currentStreakWeeks} week{currentStreakWeeks !== 1 ? 's' : ''} streak
+                <span className={`text-sm font-medium ${getStreakColor(adherence.currentStreakWeeks)}`}>
+                  {adherence.currentStreakWeeks} week{adherence.currentStreakWeeks !== 1 ? 's' : ''} streak
                 </span>
               </div>
               <div className="mt-1 flex items-center gap-2">
                 <CheckIcon className="h-4 w-4 text-muted" />
                 <span className="text-sm font-medium text-ink">
-                  {thisWeek.done}/{thisWeek.goal} workouts this week
+                  {adherence.thisWeekDone}/{adherence.thisWeekGoal} workouts this week
                 </span>
               </div>
-              {daysSinceLastWorkout !== null && (
+              {adherence.daysSinceLastWorkout !== null && (
                 <p className="mt-1 text-xs text-muted-deep">
-                  Last workout: {daysSinceLastWorkout === 0 ? 'Today' : 
-                               daysSinceLastWorkout === 1 ? 'Yesterday' : 
-                               `${daysSinceLastWorkout} days ago`}
+                  Last workout: {adherence.daysSinceLastWorkout === 0 ? 'Today' :
+                               adherence.daysSinceLastWorkout === 1 ? 'Yesterday' :
+                               `${adherence.daysSinceLastWorkout} days ago`}
                 </p>
               )}
             </div>
@@ -120,23 +109,36 @@ export function ProgramAdherenceWidget() {
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs font-medium text-ink">Weekly progress</p>
           <p className="text-xs text-muted-deep">
-            Goal: {activeProgram?.workoutsPerWeek || 3}/week
+            {adherence.completedLastFourWeeks}/{adherence.scheduledLastFourWeeks} sessions in 4 weeks
           </p>
         </div>
         
         <div className="grid grid-cols-7 gap-1">
-          {Array.from({ length: 7 }).map((_, index) => {
-            // Simple visualization - would need actual day-by-day data
-            const hasWorkout = Math.random() > 0.5 // Placeholder
+          {adherence.currentWeek.map((day) => {
+            const hasWorkout = day.completedCount > 0
+            const status = hasWorkout
+              ? `completed, ${day.completedCount} workout${day.completedCount === 1 ? '' : 's'}`
+              : day.scheduled
+                ? day.isFuture ? 'upcoming scheduled workout' : 'scheduled, no workout'
+                : 'rest day'
             return (
-              <div key={index} className="flex flex-col items-center">
+              <div
+                key={day.dateKey}
+                className="flex flex-col items-center"
+                aria-label={`${PROGRAM_ADHERENCE_DAY_LABELS[day.dayOfWeek]}: ${status}`}
+                title={`${day.dateKey}: ${status}`}
+              >
                 <div className="text-xs text-muted-deep">
-                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'][index]}
+                  {PROGRAM_ADHERENCE_DAY_LABELS[day.dayOfWeek]}
                 </div>
                 <div className={`mt-1 h-6 w-6 rounded-full flex items-center justify-center ${
-                  hasWorkout ? 'bg-emerald-500/20 text-emerald-500' : 'bg-ink/5 text-muted-deep'
+                  hasWorkout
+                    ? 'bg-emerald-500/20 text-emerald-500'
+                    : day.scheduled
+                      ? 'bg-accent/10 text-accent'
+                      : 'bg-ink/5 text-muted-deep'
                 }`}>
-                  {hasWorkout ? '✓' : '—'}
+                  {hasWorkout ? '✓' : day.scheduled ? '·' : '—'}
                 </div>
               </div>
             )

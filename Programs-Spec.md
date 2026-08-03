@@ -168,6 +168,24 @@ First program UI should stay utilitarian:
 
 Do not build a social program marketplace in the local-first core.
 
+### Program adherence dashboard
+
+The Workout dashboard may expose a derived program-adherence widget without adding a
+persisted record:
+
+- Completed `Workout` rows count only when their `programId` matches the active program;
+  incomplete, unassociated, and other-program workouts do not inflate adherence.
+- The four-week rate is completed active-program sessions in the current four local
+  calendar weeks divided by `workoutsPerWeek * 4`, capped at 100 percent. The raw
+  completed and scheduled counts remain visible so extra sessions are not hidden.
+- The current local Sunday-through-Saturday row is derived from `scheduleDays` and
+  completed timestamps. Each day distinguishes completed, due-but-unlogged, upcoming,
+  and rest-day states; no random or placeholder state is allowed.
+- The widget's current-week count and streak use the same program-scoped completed rows
+  and a Sunday-based week aligned with `scheduleDays`; the current week receives the
+  same in-progress grace as the existing achievements rules. This view is rebuildable
+  from program metadata and logged workout rows and is excluded from backup/schema changes.
+
 ## Tests
 
 Cover pure builders and backup normalization first:
