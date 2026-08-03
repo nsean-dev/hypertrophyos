@@ -181,6 +181,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // These lateral torso stretches explicitly incline the trunk while the abdominals remain primary.
   Seated_Overhead_Stretch: ['lower back'],
   Standing_Lateral_Stretch: ['lower back'],
+  // Air Bike combines cross-body trunk flexion with alternating hip flexion and knee drive.
+  Air_Bike: ['lower back', 'adductors'],
   // Unloaded oblique and cross-body crunches explicitly rotate or side-bend the trunk.
   Alternate_Heel_Touchers: ['lower back'],
   'Cross-Body_Crunch': ['lower back'],

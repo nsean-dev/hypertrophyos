@@ -625,6 +625,11 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 14, role: 'primary', weight: 1 },
       { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Air_Bike')?.muscles).toEqual([
+      { muscleGroupId: 14, role: 'primary', weight: 1 },
+      { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
+      { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+    ])
     for (const id of [
       'Alternate_Heel_Touchers',
       'Cross-Body_Crunch',
@@ -669,7 +674,7 @@ describe('content / exercise matching', () => {
     )
 
     expect(sourceOverlaps).toEqual([])
-    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(196)
+    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(197)
   })
 
   it('matches exact dataset names', () => {
