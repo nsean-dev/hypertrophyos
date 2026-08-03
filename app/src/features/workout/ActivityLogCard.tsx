@@ -66,6 +66,12 @@ export default function ActivityLogCard({
   if (!exercise || mode == null) return null
   const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
+  const plannedRounds =
+    typeof we.targetSets === 'number' && Number.isFinite(we.targetSets) && we.targetSets > 0
+      ? Math.round(we.targetSets)
+      : null
+  const loggedRounds = rows.filter((set) => !set.isWarmup).length
+  const remainingRounds = plannedRounds == null ? null : Math.max(0, plannedRounds - loggedRounds)
   const isCardio = mode === 'cardio'
   const isStrengthTimedInterval =
     mode === 'timed' &&
@@ -75,6 +81,10 @@ export default function ActivityLogCard({
     we.targetDurationS > 0
   const activityLabel = isCardio ? 'Cardio' : isStrengthTimedInterval ? 'Timed interval' : 'Timed'
   const selectionReasons = we.selectionReasons ?? []
+  const targetDurationValue =
+    typeof we.targetDurationS === 'number' && Number.isFinite(we.targetDurationS) && we.targetDurationS > 0
+      ? String(we.targetDurationS)
+      : ''
 
   function clearError() {
     if (error) setError(null)
@@ -126,7 +136,7 @@ export default function ActivityLogCard({
       reportError(err, 'Could not log activity')
       return
     }
-    setDuration('')
+    setDuration(targetDurationValue)
     setDistance('')
     setIncline('')
     setResistance('')
@@ -174,13 +184,19 @@ export default function ActivityLogCard({
             {we.targetSets != null && (
               <span className="text-accent/80">
                 {' · '}
-                {we.targetSets} {we.targetSets === 1 ? 'round' : 'rounds'}
+                {plannedRounds ?? we.targetSets} {(plannedRounds ?? we.targetSets) === 1 ? 'round' : 'rounds'}
               </span>
             )}
             {isStrengthTimedInterval && (
               <span className="text-accent/80"> · target {we.targetDurationS}s</span>
             )}
           </p>
+          {plannedRounds != null && (
+            <p className="mt-1 text-[11px] text-muted-deep" aria-live="polite">
+              {loggedRounds} of {plannedRounds} {plannedRounds === 1 ? 'round' : 'rounds'} logged ·{' '}
+              {remainingRounds} remaining
+            </p>
+          )}
           {selectionReasons.length > 0 && (
             <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
               <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
@@ -233,7 +249,7 @@ export default function ActivityLogCard({
                 clearError()
               }}
               inputMode="numeric"
-              placeholder={we.targetDurationS != null ? String(we.targetDurationS) : 'e.g. 60'}
+              placeholder={targetDurationValue || 'e.g. 60'}
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
             </label>

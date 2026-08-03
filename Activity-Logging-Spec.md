@@ -31,8 +31,11 @@ non-focus strength slot in generated order. The converted slot has `targetSets` 
 centralized generator config (default 1), `targetReps = null`, `targetWeightKg = null`, and a
 finite `targetDurationS` from that config; the user still logs the actual duration through
 `ExerciseSet.durationS`. Authored on-demand cardio or stretching presets may use the same optional
-`targetDurationS` field as a starting timer value; they likewise record only the user's actual
-duration in `ExerciseSet.durationS`. Circuit scheduling
+`targetDurationS` field as a starting timer value and a `targetSets` value greater than one for
+fixed repeated rounds; they likewise record only the user's actual duration in
+`ExerciseSet.durationS` per round. The activity card shows logged-versus-planned rounds and carries
+a valid target duration forward after a successful round so the user can start the next countdown
+without retyping it. Circuit scheduling
 uses the existing `supersetGroup` execution contract, and converted timed slots stay outside
 superset/circuit groups.
 
@@ -67,8 +70,10 @@ Activity selection is a pure extension of the generator's exercise-selection sta
   variability, and durable exercise feedback. Excluded candidates are used only when no preferred
   candidate remains, matching strength selection behavior.
 - Activity slots are appended after strength exercises, are never focus exercises or superset
-  members, and use `targetSets = 1`, `targetReps = null`, and `targetWeightKg = null`. Their
-  `restSeconds` uses the experience default so the existing rest timer remains usable.
+  members, and use a positive `targetSets` round count, `targetReps = null`, and
+  `targetWeightKg = null`. Generator-selected activity slots remain one round; authored on-demand
+  presets may use a fixed multi-round count. Their `restSeconds` uses the experience default so
+  the existing rest timer remains usable.
 - Each selected activity reserves one unit from the strength set budget. If no eligible candidate
   exists, the generator records a human-readable note and does not reserve that unit.
 - No target duration is invented: the user enters the actual duration in the activity card.

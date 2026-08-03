@@ -242,6 +242,34 @@ describe('ActivityLogCard', () => {
     })
   })
 
+  it('shows timed round progress and carries the target duration into the next round', async () => {
+    mocks.getExercise.mockReturnValue(timedStrength)
+    const timedWorkoutExercise = {
+      ...workoutExercise,
+      exerciseId: timedStrength.id,
+      targetSets: 3,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+    }
+    setRows = [makeSet({ id: 'round-1', durationS: 28 })]
+    const user = userEvent.setup()
+    renderCard({ we: timedWorkoutExercise })
+
+    expect(screen.getByText('1 of 3 rounds logged · 2 remaining')).toBeVisible()
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(
+        timedWorkoutExercise.id,
+        expect.objectContaining({ durationS: 30 }),
+      )
+      expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+    })
+  })
+
   it('counts down, pauses, and resets the optional timer', () => {
     vi.useFakeTimers()
     renderCard()

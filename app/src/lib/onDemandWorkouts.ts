@@ -208,6 +208,21 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
     ],
   },
   {
+    slug: 'cardio-interval-rounds',
+    name: 'Cardio Interval Rounds',
+    description: 'A short, repeatable bike interval block with a fixed work duration and recovery between rounds.',
+    durationMin: 10,
+    exercises: [
+      {
+        exerciseName: 'Bicycling, Stationary',
+        targetSets: 6,
+        targetReps: null,
+        targetDurationS: 45,
+        restSeconds: 30,
+      },
+    ],
+  },
+  {
     slug: 'mobility-reset',
     name: 'Mobility Reset',
     description: 'A short, equipment-free stretching sequence with clear starting holds and the existing timed logger.',

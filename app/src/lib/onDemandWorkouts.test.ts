@@ -22,6 +22,7 @@ describe('on-demand workout catalog', () => {
       'dumbbell-lower-and-pull',
       'bodyweight-core-conditioning',
       'steady-cardio-starter',
+      'cardio-interval-rounds',
       'mobility-reset',
     ])
     expect(new Set(ON_DEMAND_WORKOUTS.map((workout) => workout.slug)).size).toBe(
@@ -40,7 +41,7 @@ describe('on-demand workout catalog', () => {
         expect(exercise.exerciseId).toBeTruthy()
         if (exercise.targetDurationS != null) {
           expect(exercise.targetDurationS).toBeGreaterThan(0)
-          expect(exercise.targetSets).toBe(1)
+          expect(exercise.targetSets).toBeGreaterThan(0)
           expect(exercise.targetReps).toBeNull()
         } else {
           expect(exercise.targetSets).toBeGreaterThan(0)
@@ -63,6 +64,18 @@ describe('on-demand workout catalog', () => {
       expect(workout?.exercises.every((exercise) => exercise.targetReps === null)).toBe(true)
       expect(workout?.exercises.every((exercise) => getExercise(exercise.exerciseId)?.category === category)).toBe(true)
     }
+  })
+
+  it('resolves a fixed multi-round timed cardio preset through the activity contract', () => {
+    const workout = resolveOnDemandWorkout('cardio-interval-rounds')
+    const exercise = workout?.exercises[0]
+
+    expect(exercise).toMatchObject({
+      targetSets: 6,
+      targetReps: null,
+      targetDurationS: 45,
+    })
+    expect(getExercise(exercise?.exerciseId ?? '')?.category).toBe('cardio')
   })
 
   it('returns no workout for an unknown slug', () => {

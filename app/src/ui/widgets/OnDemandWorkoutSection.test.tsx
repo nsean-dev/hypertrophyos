@@ -57,4 +57,18 @@ describe('OnDemandWorkoutSection', () => {
 
     expect(screen.getByText('Timed activity · actual duration logged in session')).toBeVisible()
   })
+
+  it('labels fixed multi-round timed sessions with their planned round count', () => {
+    const workout = listOnDemandWorkouts().find((candidate) => candidate.slug === 'cardio-interval-rounds')
+    if (!workout) throw new Error('Expected the authored cardio interval preset.')
+
+    render(
+      <OnDemandWorkoutSection
+        workouts={[workout]}
+        onStartWorkout={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Timed activity · 6 rounds · actual duration logged in session')).toBeVisible()
+  })
 })

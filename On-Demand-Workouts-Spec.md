@@ -12,8 +12,8 @@ surface on top of the existing workout logger, not a second logging model.
   plan from a service.
 - Each entry has a stable slug, a display name, a short description, an approximate duration, and
   ordered exercise prescriptions. Rep-based prescriptions use positive `targetSets`,
-  `targetReps`, and rest seconds. Timed activity prescriptions use `targetSets = 1`,
-  `targetReps = null`, a positive `targetDurationS`, and rest seconds.
+  `targetReps`, and rest seconds. Timed activity prescriptions use a positive `targetSets` round
+  count, `targetReps = null`, a positive `targetDurationS`, and rest seconds.
 - Timed activity prescriptions reference cardio or stretching exercises and use the existing
   duration logger. `targetDurationS` is only a starting value; the logged `ExerciseSet.durationS`
   remains the source of truth for the user's actual activity.
@@ -47,6 +47,7 @@ The bundled catalog is intentionally equipment-light and currently includes:
 - Dumbbell Lower + Pull
 - Bodyweight Core + Conditioning
 - Steady Cardio Starter
+- Cardio Interval Rounds
 - Mobility Reset
 
 The catalog can grow through additional authored entries as long as each entry remains fully
@@ -75,6 +76,6 @@ the existing active-workout flow and can save the session as a reusable template
 ## Non-goals
 
 The catalog does not add a new database table, backup version, program type, network catalog,
-multi-round interval editor, or social/template marketplace. Each timed entry remains a fixed,
-single-duration activity slot over the existing logger; richer authored programs can be additive
-later.
+multi-round interval editor, or social/template marketplace. A timed entry may be a fixed
+multi-round activity preset over the existing logger; a user-authored interval editor and richer
+round-specific programming can be additive later.
