@@ -162,6 +162,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Bosu_Ball_Cable_Crunch_With_Side_Bends: ['lower back'],
   Cable_Judo_Flip: ['lower back'],
   Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists: ['lower back'],
+  // These lateral torso stretches explicitly incline the trunk while the abdominals remain primary.
+  Seated_Overhead_Stretch: ['lower back'],
+  Standing_Lateral_Stretch: ['lower back'],
   // Plank-supported core work follows the source convention that the shoulders stabilize the support position.
   Plank: ['shoulders'],
   Suspended_Reverse_Crunch: ['shoulders'],
