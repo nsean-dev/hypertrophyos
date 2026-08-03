@@ -65,7 +65,14 @@ export function volumeMixForSet(
     return { externalLoadKg, bodyweightProxyKg: 0, totalKg: externalLoadKg }
   }
 
-  const bodyweightProxyKg = reps * bodyweightWorkingLoadKg(exerciseId, bodyweightKg, null, 1)
+  const bodyweightProxyKg = reps * bodyweightWorkingLoadKg(
+    exerciseId,
+    bodyweightKg,
+    null,
+    1,
+    undefined,
+    exercise.bodyweightLoadFraction,
+  )
   return {
     externalLoadKg,
     bodyweightProxyKg,

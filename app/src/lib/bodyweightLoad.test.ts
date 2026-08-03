@@ -32,6 +32,13 @@ describe('bodyweight load fractions', () => {
     expect(bodyweightLoadFractionFor('custom-bodyweight-lift')).toBe(DEFAULT_BODYWEIGHT_LOAD_FRACTION)
   })
 
+  it('prefers an explicit custom fraction, including an intentional zero', () => {
+    expect(bodyweightLoadFractionFor('custom-bodyweight-lift', 0.65, 0.8)).toBe(0.8)
+    expect(bodyweightLoadFractionFor('custom-bodyweight-lift', 0.65, 0)).toBe(0)
+    expect(bodyweightWorkingLoadKg('custom-bodyweight-lift', 80, null, 1, 0.65, 0.8)).toBe(64)
+    expect(bodyweightWorkingLoadKg('custom-bodyweight-lift', 80, 10, 1, 0.65, 0)).toBe(10)
+  })
+
   it('adds logged external load to the bodyweight proxy for weighted bodyweight work', () => {
     expect(bodyweightWorkingLoadKg('Pullups', 80, null, 1)).toBe(80)
     expect(bodyweightWorkingLoadKg('Pullups', 80, 20, 1)).toBe(100)

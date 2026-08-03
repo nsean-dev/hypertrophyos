@@ -92,7 +92,14 @@ export function setEst1RM(
   const ex = getExercise(exerciseId)
   if (isBodyweightExercise(ex)) {
     return est1RM(
-      bodyweightWorkingLoadKg(exerciseId, bodyweightKg, set.weightKg, set.multiplier || 1, cfg.bodyweightFraction),
+      bodyweightWorkingLoadKg(
+        exerciseId,
+        bodyweightKg,
+        set.weightKg,
+        set.multiplier || 1,
+        cfg.bodyweightFraction,
+        ex?.bodyweightLoadFraction,
+      ),
       set.reps,
       cfg.repCap,
     )

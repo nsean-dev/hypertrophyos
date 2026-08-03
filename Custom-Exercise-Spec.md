@@ -16,6 +16,11 @@ Each custom record uses the existing `Exercise` content shape and is stored in t
 - `muscles` contains one primary canonical muscle group with weight `1.0` and zero or more
   distinct secondary canonical groups with weight `0.5`.
 - `equipment`, `level`, `mechanic`, `force`, and text instructions are editable metadata.
+- Strength records may include an optional `bodyweightLoadFraction` override from `0` through
+  `1.25` (stored as a fraction; the form displays `0` through `125%`). An omitted or `null`
+  value uses the existing bundled estimate or generic `0.65` fallback; `0` intentionally
+  contributes no bodyweight proxy. The override is used by recovery, volume, and strength
+  derivations only when the exercise is bodyweight/unloaded.
 - `images` is empty. Custom exercise images and demonstration media remain outside this slice
   and the project's no-video boundary.
 - `isCustom = true` and `source = "user"` identify the local owner and licensing boundary.
@@ -32,6 +37,10 @@ removing the content would make historical or planned records unreadable. Editin
 rewrite logged sets; recovery, target, strength, and report calculations intentionally derive
 from the current exercise metadata, and the UI keeps the operation local and explicit.
 
+Strength custom exercises also expose an optional bodyweight contribution percentage. Leaving it
+blank preserves the shared fallback behavior; the persisted value is a kg-independent fraction so
+the same setting works for any current bodyweight metric and unit display.
+
 Custom exercises are included in library search/filtering, CSV name matching, manual workout
 selection, replacement, recovery/target/strength calculations, and strength generation when
 their metadata satisfies the existing plan constraints. Custom cardio and stretching rows are
@@ -41,9 +50,10 @@ recommended.
 
 ## Backup and migration
 
-Full JSON backup format is currently v7 and includes `data.customExercises`. Restore accepts
-versions 1 through 7; v1–v5 backups normalize the missing array to `[]`, while v6–v7 custom
-rows accept the same strength/cardio/stretching categories. Existing strength-only custom rows
+Full JSON backup format is currently v8 and includes `data.customExercises`. Restore accepts
+versions 1 through 8; v1–v5 backups normalize the missing array to `[]`, while v6–v8 custom
+rows accept the same strength/cardio/stretching categories. The optional
+`bodyweightLoadFraction` field is additive, so older custom rows use the shared fallback and
 remain valid. Restore replaces the local custom library atomically with the rest of the
 device-owned source records, then hydrates the synchronous content index used by pure engines.
 No custom data is sent to a server.

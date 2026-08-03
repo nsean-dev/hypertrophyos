@@ -138,7 +138,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 2. **Backfill equipment** on 77 exercises (else invisible to equipment-filtered generation). Implemented in `app/src/db/equipmentBackfill.ts` during content normalization.
 3. **Review secondaryMuscles** on the 272 source rows without secondaries (else recovery may under-credit assisting muscles) — runtime normalization now records 199 conservative app-authored links plus 73 reviewed primary-only outcomes; any future wger-derived enrichment must remain separately attributed under CC-BY-SA share-alike.
 4. **Review force and mechanic gaps** — runtime normalization now accounts for all 30 null force rows (8 conservative values plus 22 intentional nulls) and all 87 null mechanic rows (6 conservative values plus 81 intentional nulls). Cardio, carries, mobility, stretching, SMR, support-only, and combined movement patterns remain null when no single filter classification is reliable; the raw source remains unchanged.
-5. **Add bodyweight load fractions** per bodyweight exercise (for recovery + strength signal). Initial transparent estimates now live in `app/src/lib/bodyweightLoad.ts`; tune from real logs over time.
+5. **Add bodyweight load fractions** per bodyweight exercise (for recovery + strength signal). Initial transparent estimates now live in `app/src/lib/bodyweightLoad.ts`; tune from real logs over time. Custom strength exercises may provide an optional per-exercise override, stored as a fraction and used by recovery, volume, and strength derivations.
 
 ---
 

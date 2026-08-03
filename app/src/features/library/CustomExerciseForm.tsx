@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { EQUIPMENT } from '../../db/content'
 import { createCustomExercise, updateCustomExercise } from '../../db/operations'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { parseNonNegative } from '../../lib/num'
 import {
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_CATEGORY,
@@ -30,6 +31,11 @@ function secondaryMuscleIds(exercise: Exercise | undefined): Set<number> {
   )
 }
 
+function bodyweightContributionPercent(exercise: Exercise | undefined): string {
+  const fraction = exercise?.bodyweightLoadFraction
+  return fraction == null ? '' : String(Number((fraction * 100).toFixed(2)))
+}
+
 const CATEGORY_LABELS: Record<CustomExerciseCategory, string> = {
   strength: 'Strength',
   cardio: 'Cardio',
@@ -45,6 +51,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
   const [level, setLevel] = useState<Exercise['level']>(initial?.level ?? 'beginner')
   const [mechanic, setMechanic] = useState<NonNullable<Exercise['mechanic']> | ''>(initial?.mechanic ?? '')
   const [equipment, setEquipment] = useState(initial?.equipment ?? '')
+  const [bodyweightPercent, setBodyweightPercent] = useState(bodyweightContributionPercent(initial))
   const [primaryId, setPrimaryId] = useState(primaryMuscleId(initial))
   const [secondaryIds, setSecondaryIds] = useState<Set<number>>(() => secondaryMuscleIds(initial))
   const [instructions, setInstructions] = useState(initial?.instructions.join('\n') ?? '')
@@ -81,6 +88,12 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
       level,
       mechanic: mechanic || null,
       equipment: equipment || null,
+      bodyweightLoadFraction: category === 'strength'
+        ? (() => {
+          const percent = parseNonNegative(bodyweightPercent)
+          return percent == null ? null : percent / 100
+        })()
+        : undefined,
       instructions: instructions.split(/\r?\n/),
       primaryMuscleGroupId: primaryId,
       secondaryMuscleGroupIds: [...secondaryIds],
@@ -164,6 +177,27 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           </datalist>
         </label>
       </div>
+
+      {category === 'strength' && (
+        <label className="text-sm text-muted">
+          Bodyweight contribution (%)
+          <input
+            aria-label="Bodyweight contribution (%)"
+            type="number"
+            min="0"
+            max="125"
+            step="0.5"
+            inputMode="decimal"
+            value={bodyweightPercent}
+            onChange={(event) => setBodyweightPercent(event.target.value)}
+            placeholder="Default"
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          />
+          <span className="mt-1 block text-xs text-muted-deep">
+            Optional. Used for unloaded/body-only strength exercises; blank keeps the shared estimate.
+          </span>
+        </label>
+      )}
 
       {category !== 'strength' && (
         <p className="-mt-2 text-xs text-muted-deep">

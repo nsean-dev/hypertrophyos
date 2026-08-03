@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import { decay, effectiveSetLoad, computeRecovery } from './recovery'
-import { EXERCISES } from '../db/content'
+import { EXERCISES, removeCustomExercise, upsertCustomExercise } from '../db/content'
+import { buildCustomExerciseRecord } from '../lib/customExercise'
 import type { ExerciseSet } from '../types'
 
 const HOUR = 3_600_000
@@ -46,6 +47,8 @@ describe('decay', () => {
 })
 
 describe('effectiveSetLoad', () => {
+  afterEach(() => removeCustomExercise('custom_recovery_push_up'))
+
   it('uses full reps x weight x multiplier when no partial reps are present', () => {
     expect(effectiveSetLoad(set({ reps: 8, weightKg: 80, multiplier: 1 }), CHEST.id, 80, 0.65)).toBe(640)
     expect(effectiveSetLoad(set({ reps: 10, weightKg: 20, multiplier: 2 }), CHEST.id, 80, 0.65)).toBe(400)
@@ -63,6 +66,24 @@ describe('effectiveSetLoad', () => {
   it('uses exercise-specific fractions and added load for weighted bodyweight exercises', () => {
     const load = effectiveSetLoad(set({ reps: 5, weightKg: 20 }), PULLUP.id, 80, 0.65)
     expect(load).toBe(5 * (80 + 20))
+  })
+
+  it('uses a custom bodyweight contribution override', () => {
+    upsertCustomExercise(buildCustomExerciseRecord({
+      name: 'Recovery Push-Up',
+      level: 'beginner',
+      mechanic: 'compound',
+      equipment: 'body only',
+      bodyweightLoadFraction: 0.8,
+      primaryMuscleGroupId: 1,
+    }, 'custom_recovery_push_up'))
+
+    expect(effectiveSetLoad(
+      set({ reps: 10, weightKg: null }),
+      'custom_recovery_push_up',
+      80,
+      0.65,
+    )).toBe(640)
   })
 
   it('is 0 for sets with no reps (cardio/timed)', () => {

@@ -361,7 +361,10 @@ Exercise-specific settings include:
 
 HypertrophyOS target:
 - Custom exercises need near-content parity with built-in exercises.
-- Add laterality, tracking metric, bodyweight contribution, aliases, exercise note, and do-not-recommend controls.
+- Implemented P4 slice: custom strength exercises can set an optional bodyweight contribution
+  override (0–125% in the UI, stored as a 0–1.25 fraction); blank uses the shared fallback and
+  the setting feeds recovery, volume, and strength derivations for unloaded rows.
+- Add laterality, tracking metric, aliases, exercise note, and do-not-recommend controls.
 
 ## Dashboard and analytics
 
@@ -470,4 +473,5 @@ P4 should now be ordered:
 - Should drop/myo set types be represented as child `SetSegment` records or encoded inside `ExerciseSet`? The current atomic `setType` field covers one-row categories only; prefer normalized child records if drop/myo logging needs multiple weight/reps entries under one set.
 - Should focus points live on `Program`, `PlanConfig`, or a separate `MusclePriority` table? Prefer a reusable table keyed by owner type.
 - Should session edits always ask whether to update the program, or only when structure changes? MacroFactor only surfaces the decision after structural changes; that is the less noisy path.
-- Should bodyweight contribution be editable per exercise by users? MacroFactor exposes it for custom exercises; HypertrophyOS should allow expert overrides eventually.
+- Bodyweight contribution is editable for custom strength exercises. Laterality, tracking metric,
+  aliases, exercise notes, and do-not-recommend controls remain separate parity work.

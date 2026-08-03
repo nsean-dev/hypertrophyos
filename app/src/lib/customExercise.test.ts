@@ -71,6 +71,32 @@ describe('buildCustomExerciseRecord', () => {
     expect(legacy.category).toBe('strength')
   })
 
+  it('preserves an optional bodyweight contribution override and rejects unsafe fractions', () => {
+    const exercise = buildCustomExerciseRecord(
+      {
+        name: 'Custom Push-Up',
+        level: 'beginner',
+        mechanic: 'compound',
+        equipment: 'body only',
+        bodyweightLoadFraction: 0.8,
+        primaryMuscleGroupId: 1,
+      },
+      'custom_push_up',
+    )
+
+    expect(exercise.bodyweightLoadFraction).toBe(0.8)
+    expect(() => buildCustomExerciseRecord(
+      {
+        name: 'Unsafe Push-Up',
+        level: 'beginner',
+        mechanic: 'compound',
+        bodyweightLoadFraction: 1.26,
+        primaryMuscleGroupId: 1,
+      },
+      'custom_unsafe_push_up',
+    )).toThrow(/between 0 and 1\.25/i)
+  })
+
   it('requires a name, canonical primary muscle, and custom id prefix', () => {
     expect(() => buildCustomExerciseRecord({
       name: ' ',

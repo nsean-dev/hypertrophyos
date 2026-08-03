@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
 import {
   est1RM,
   setEst1RM,
@@ -12,7 +12,8 @@ import {
   STRENGTH_CONFIG,
   workingWeightFromEst1RM,
 } from './strength'
-import { EXERCISES } from '../db/content'
+import { EXERCISES, removeCustomExercise, upsertCustomExercise } from '../db/content'
+import { buildCustomExerciseRecord } from '../lib/customExercise'
 import type { ExerciseSet } from '../types'
 
 const CHEST = EXERCISES.find((e) => e.muscles.some((m) => m.muscleGroupId === 1 && m.role === 'primary'))!
@@ -57,6 +58,8 @@ describe('est1RM', () => {
 })
 
 describe('setEst1RM', () => {
+  afterEach(() => removeCustomExercise('custom_strength_push_up'))
+
   it('uses multiplier for loaded sets', () => {
     expect(setEst1RM(set({ weightKg: 20, reps: 10, multiplier: 2 }), CHEST.id, 85, STRENGTH_CONFIG)).toBeCloseTo(
       est1RM(40, 10, 12),
@@ -81,6 +84,24 @@ describe('setEst1RM', () => {
       est1RM(100, 5, 12),
       5,
     )
+  })
+
+  it('uses a custom bodyweight contribution override', () => {
+    upsertCustomExercise(buildCustomExerciseRecord({
+      name: 'Strength Push-Up',
+      level: 'beginner',
+      mechanic: 'compound',
+      equipment: 'body only',
+      bodyweightLoadFraction: 0.8,
+      primaryMuscleGroupId: 1,
+    }, 'custom_strength_push_up'))
+
+    expect(setEst1RM(
+      set({ reps: 5, weightKg: null }),
+      'custom_strength_push_up',
+      80,
+      STRENGTH_CONFIG,
+    )).toBeCloseTo(est1RM(64, 5, STRENGTH_CONFIG.repCap), 5)
   })
   it('does not produce strength from passive zero-fraction mobility work', () => {
     expect(setEst1RM(set({ reps: 10, weightKg: null }), HAMSTRING_STRETCH.id, 80, STRENGTH_CONFIG)).toBe(0)

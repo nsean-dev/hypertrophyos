@@ -3116,6 +3116,20 @@ describe('HypertrophyOS JSON backup', () => {
     ])
   })
 
+  it('preserves a custom bodyweight override without changing the backup version', () => {
+    const fixture = v6CustomFixture()
+    ;(fixture.data.customExercises as Record<string, unknown>[])[0].bodyweightLoadFraction = 0.8
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.version).toBe(8)
+    expect(backup.data.customExercises[0].bodyweightLoadFraction).toBe(0.8)
+
+    const invalid = v6CustomFixture()
+    ;(invalid.data.customExercises as Record<string, unknown>[])[0].bodyweightLoadFraction = 1.26
+    expect(() => normalizeHypertrophyOSBackup(invalid)).toThrow(/between 0 and 1\.25/i)
+  })
+
   it('restores custom cardio categories without changing the backup version', () => {
     const activity = v6CustomFixture()
     ;(activity.data.customExercises as Record<string, unknown>[])[0].category = 'cardio'

@@ -40,7 +40,9 @@ A floating **Start Workout** button appears across most tabs.
 ### Exercise library / custom exercises
 - Browse/search/filter the bundled exercise library plus local custom exercises.
 - **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
-  one primary plus optional secondary canonical muscle groups.
+  one primary plus optional secondary canonical muscle groups. Strength custom exercises may also
+  set an optional bodyweight contribution percentage for transparent recovery, volume, and
+  strength derivations.
 - Custom exercise detail supports editing and guarded deletion; custom records remain available
   to manual selection, generation, history, and analytics.
 

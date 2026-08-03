@@ -1,4 +1,6 @@
-import { describe, it, expect } from 'vitest'
+import { afterEach, describe, it, expect } from 'vitest'
+import { upsertCustomExercise, removeCustomExercise } from '../db/content'
+import { buildCustomExerciseRecord } from './customExercise'
 import {
   effectiveLoad,
   summarizeVolumeMix,
@@ -30,6 +32,8 @@ function set(partial: Partial<ExerciseSet>): ExerciseSet {
 }
 
 describe('volume', () => {
+  afterEach(() => removeCustomExercise('custom_volume_push_up'))
+
   it('computes effective load as full reps x weight x multiplier when no partials are present', () => {
     expect(effectiveLoad(set({ reps: 8, weightKg: 80, multiplier: 1 }))).toBe(640)
     // dumbbells: multiplier 2
@@ -79,6 +83,23 @@ describe('volume', () => {
       externalLoadKg: 110,
       bodyweightProxyKg: 572,
       totalKg: 682,
+    })
+  })
+
+  it('uses the custom bodyweight contribution in the derived volume split', () => {
+    upsertCustomExercise(buildCustomExerciseRecord({
+      name: 'Volume Push-Up',
+      level: 'beginner',
+      mechanic: 'compound',
+      equipment: 'body only',
+      bodyweightLoadFraction: 0.8,
+      primaryMuscleGroupId: 1,
+    }, 'custom_volume_push_up'))
+
+    expect(volumeMixForSet(set({ reps: 10, weightKg: null }), 'custom_volume_push_up', 80)).toEqual({
+      externalLoadKg: 0,
+      bodyweightProxyKg: 640,
+      totalKg: 640,
     })
   })
 

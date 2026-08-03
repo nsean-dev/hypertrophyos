@@ -1,4 +1,5 @@
 import { muscleGroupById } from './muscleMap'
+import { normalizeBodyweightLoadFraction } from './bodyweightLoad'
 import type { Exercise, ExerciseMuscle } from '../types'
 
 export const CUSTOM_EXERCISE_CATEGORIES = ['strength', 'cardio', 'stretching'] as const
@@ -14,6 +15,7 @@ export interface CustomExerciseInput {
   level: Exercise['level']
   mechanic: Exercise['mechanic']
   equipment?: string | null
+  bodyweightLoadFraction?: number | null
   instructions?: readonly string[]
   primaryMuscleGroupId: number
   secondaryMuscleGroupIds?: readonly number[]
@@ -62,6 +64,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
   if (input.mechanic != null && !MECHANICS.has(input.mechanic)) {
     throw new Error('Choose a valid exercise mechanic.')
   }
+  const bodyweightLoadFraction = normalizeBodyweightLoadFraction(input.bodyweightLoadFraction)
 
   return {
     id: cleanId,
@@ -76,6 +79,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
       .filter((step) => step.length > 0),
     images: [],
     muscles: canonicalMuscles(input),
+    ...(input.bodyweightLoadFraction !== undefined ? { bodyweightLoadFraction } : {}),
     isCustom: true,
     source: 'user',
   }

@@ -109,7 +109,14 @@ export function effectiveSetLoad(
   const mult = set.multiplier || 1
   const ex = getExercise(exerciseId)
   if (isBodyweightExercise(ex)) {
-    return reps * bodyweightWorkingLoadKg(exerciseId, bodyweightKg, set.weightKg, mult, fraction)
+    return reps * bodyweightWorkingLoadKg(
+      exerciseId,
+      bodyweightKg,
+      set.weightKg,
+      mult,
+      fraction,
+      ex?.bodyweightLoadFraction,
+    )
   }
   if (set.weightKg != null && set.weightKg > 0) {
     return reps * set.weightKg * mult

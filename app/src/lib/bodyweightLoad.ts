@@ -5,6 +5,16 @@
 import type { Exercise } from '../types'
 
 export const DEFAULT_BODYWEIGHT_LOAD_FRACTION = 0.65
+export const MAX_BODYWEIGHT_LOAD_FRACTION = 1.25
+
+/** Validate a custom bodyweight proxy fraction while preserving blank/legacy fallback semantics. */
+export function normalizeBodyweightLoadFraction(value: number | null | undefined): number | null {
+  if (value == null) return null
+  if (!Number.isFinite(value) || value < 0 || value > MAX_BODYWEIGHT_LOAD_FRACTION) {
+    throw new Error(`Bodyweight load fraction must be between 0 and ${MAX_BODYWEIGHT_LOAD_FRACTION}.`)
+  }
+  return value
+}
 
 export const BODYWEIGHT_LOAD_FRACTIONS: Record<string, number> = {
   // Core and trunk flexion / bracing.
@@ -213,11 +223,12 @@ export function isBodyweightExercise(exercise: Pick<Exercise, 'equipment'> | und
 export function bodyweightLoadFractionFor(
   exerciseId: string,
   fallback = DEFAULT_BODYWEIGHT_LOAD_FRACTION,
+  explicitFraction?: number | null,
 ): number {
-  const explicit = BODYWEIGHT_LOAD_FRACTIONS[exerciseId]
+  const explicit = explicitFraction ?? BODYWEIGHT_LOAD_FRACTIONS[exerciseId]
   const value = explicit ?? fallback
   if (!Number.isFinite(value)) return fallback
-  return Math.max(0, Math.min(1.25, value))
+  return Math.max(0, Math.min(MAX_BODYWEIGHT_LOAD_FRACTION, value))
 }
 
 export function bodyweightWorkingLoadKg(
@@ -226,10 +237,10 @@ export function bodyweightWorkingLoadKg(
   addedWeightKg: number | null | undefined,
   multiplier: number,
   fallbackFraction = DEFAULT_BODYWEIGHT_LOAD_FRACTION,
+  explicitFraction?: number | null,
 ): number {
   if (bodyweightKg <= 0) return 0
-  const fraction = bodyweightLoadFractionFor(exerciseId, fallbackFraction)
-  if (fraction <= 0) return 0
+  const fraction = bodyweightLoadFractionFor(exerciseId, fallbackFraction, explicitFraction)
   const added = addedWeightKg != null && addedWeightKg > 0 ? addedWeightKg * (multiplier || 1) : 0
   return bodyweightKg * fraction + added
 }

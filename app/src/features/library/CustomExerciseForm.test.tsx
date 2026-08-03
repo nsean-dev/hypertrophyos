@@ -75,6 +75,20 @@ describe('CustomExerciseForm', () => {
     expect(onSaved).toHaveBeenCalledWith('custom_new')
   })
 
+  it('stores the optional bodyweight contribution as a fraction', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Bodyweight Press')
+    await user.type(screen.getByLabelText('Bodyweight contribution (%)'), '80')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    expect(mocks.createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({
+      bodyweightLoadFraction: 0.8,
+    }))
+  })
+
   it('updates an existing custom exercise without changing its id', async () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()

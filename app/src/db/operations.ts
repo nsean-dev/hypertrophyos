@@ -34,6 +34,7 @@ import {
 } from '../lib/setType'
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
+import { normalizeBodyweightLoadFraction } from '../lib/bodyweightLoad'
 import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORIES,
@@ -5306,6 +5307,9 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
     }
   }
   if (primaryMuscleGroupId == null) throw new Error(`${label} must contain one primary muscle.`)
+  const bodyweightLoadFraction = Object.prototype.hasOwnProperty.call(obj, 'bodyweightLoadFraction')
+    ? normalizeBodyweightLoadFraction(nullableFiniteField(obj, 'bodyweightLoadFraction', label))
+    : undefined
   return buildCustomExerciseRecord(
     {
       name: stringField(obj, 'name', label),
@@ -5317,6 +5321,7 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
           ? null
           : oneOf(obj.mechanic, ['compound', 'isolation'] as const, `${label}.mechanic`),
       equipment: optionalNullableStringField(obj, 'equipment', label),
+      bodyweightLoadFraction,
       instructions: optionalStringArrayField(obj, 'instructions', label),
       primaryMuscleGroupId,
       secondaryMuscleGroupIds,
