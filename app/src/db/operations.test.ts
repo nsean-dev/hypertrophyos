@@ -6,6 +6,7 @@ import {
   buildDuplicatedProgramRecords,
   buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
+  buildReplacedTemplateExercise,
   buildGymProfileRecords,
   buildImportRecords,
   buildImportedProgramRecords,
@@ -1034,6 +1035,35 @@ describe('template exercise editing helpers', () => {
     })
     expect(source.targetSets).toBe(3)
     expect(source.targetReps).toBe(10)
+  })
+
+  it('replaces a template exercise without transferring exercise-specific advice', () => {
+    const source = te({
+      isFocus: true,
+      supersetGroup: 2,
+      targetDurationS: 30,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    const updated = buildReplacedTemplateExercise(source, 'replacement')
+
+    expect(updated).toMatchObject({
+      id: source.id,
+      templateId: source.templateId,
+      exerciseId: 'replacement',
+      orderIndex: source.orderIndex,
+      isFocus: true,
+      supersetGroup: 2,
+      targetSets: source.targetSets,
+      targetReps: source.targetReps,
+      targetWeightKg: null,
+      targetDurationS: null,
+      warmupSets: null,
+      restSeconds: source.restSeconds,
+    })
+    expect(source.exerciseId).toBe(EXERCISES[0].id)
+    expect(() => buildReplacedTemplateExercise(source, source.exerciseId)).toThrow(/differ/i)
+    expect(() => buildReplacedTemplateExercise(source, '  ')).toThrow(/required/i)
   })
 })
 

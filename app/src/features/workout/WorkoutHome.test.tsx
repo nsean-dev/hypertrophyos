@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   resumeWorkout: vi.fn(),
   applyGymProfile: vi.fn(),
+  getExercise: vi.fn(),
+  listReplacementCandidates: vi.fn(),
+  replaceTemplateExercise: vi.fn(),
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
@@ -62,7 +65,7 @@ vi.mock('../../db/db', () => ({
 }))
 
 vi.mock('../../db/content', () => ({
-  getExercise: vi.fn(),
+  getExercise: (...args: unknown[]) => mocks.getExercise(...args),
 }))
 
 vi.mock('../../db/operations', () => ({
@@ -83,6 +86,7 @@ vi.mock('../../db/operations', () => ({
   listTemplateSummaries: vi.fn(),
   moveTemplateExercise: vi.fn(),
   removeTemplateExercise: vi.fn(),
+  replaceTemplateExercise: (...args: unknown[]) => mocks.replaceTemplateExercise(...args),
   renameTemplate: vi.fn(),
   resumeWorkout: (...args: unknown[]) => mocks.resumeWorkout(...args),
   sortPausedWorkouts: (workouts: Workout[]) => workouts,
@@ -91,6 +95,10 @@ vi.mock('../../db/operations', () => ({
 
 vi.mock('../../lib/onDemandWorkouts', () => ({
   listOnDemandWorkouts: () => [],
+}))
+
+vi.mock('../../engines/replacement', () => ({
+  listReplacementCandidates: (...args: unknown[]) => mocks.listReplacementCandidates(...args),
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -233,6 +241,9 @@ describe('WorkoutHome paused sessions', () => {
     mocks.reportError.mockReset()
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
+    mocks.getExercise.mockReset().mockReturnValue(undefined)
+    mocks.listReplacementCandidates.mockReset().mockReturnValue([])
+    mocks.replaceTemplateExercise.mockReset().mockResolvedValue(undefined)
     mocks.updateTemplateExercisePrescription.mockReset().mockResolvedValue(undefined)
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
     vi.mocked(useLiveQuery).mockReset()
@@ -359,6 +370,65 @@ describe('WorkoutHome paused sessions', () => {
       targetReps: 10,
       targetWeightKg: 82.5,
       restSeconds: 120,
+    })
+  })
+
+  it('offers ranked saved-workout replacements and updates the selected slot', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-upper',
+        name: 'Upper day',
+        notes: null,
+        source: 'from_workout',
+        sourceWorkoutId: 'w-old',
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 1,
+    }
+    const slot: TemplateExercise = {
+      id: 'te-bench',
+      templateId: 'wt-upper',
+      exerciseId: 'bench',
+      orderIndex: 0,
+      isFocus: true,
+      supersetGroup: null,
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 80,
+      targetDurationS: null,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+      restSeconds: 90,
+    }
+    mocks.getExercise.mockReturnValue({ id: 'bench', name: 'Bench Press' })
+    mocks.listReplacementCandidates.mockReturnValue([
+      {
+        exercise: { id: 'replacement', name: 'Incline Press' },
+        score: 100,
+        reasons: ['Shares primary Chest', 'Same compound movement'],
+      },
+    ])
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return [slot]
+      return []
+    }) as never)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const row = screen.getByText('Bench Press').closest('li')
+    if (!row) throw new Error('Saved exercise row was not rendered')
+    await user.click(within(row).getByRole('button', { name: 'Replace' }))
+
+    expect(screen.getByText('Choose a similar exercise')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Incline Press/ }))
+
+    await waitFor(() => {
+      expect(mocks.replaceTemplateExercise).toHaveBeenCalledWith('te-bench', 'replacement')
     })
   })
 })

@@ -21,6 +21,7 @@ import {
   listGymProfileSummaries,
   listTemplateSummaries,
   removeTemplateExercise,
+  replaceTemplateExercise,
   resumeWorkout,
   sortPausedWorkouts,
   applyGymProfile,
@@ -32,6 +33,7 @@ import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { parseFinite } from '../../lib/num'
 import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
+import { listReplacementCandidates } from '../../engines/replacement'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 import {
@@ -45,7 +47,7 @@ import {
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { usePlanConfig } from '../../ui/hooks'
-import type { TemplateExercise } from '../../types'
+import type { PlanConfig, TemplateExercise } from '../../types'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
@@ -669,7 +671,7 @@ export default function WorkoutHome() {
                         </div>
                       </div>
                     </div>
-                    <TemplateExerciseEditor templateId={template.id} />
+                    <TemplateExerciseEditor templateId={template.id} plan={plan} />
                   </div>
                 )}
               </li>
@@ -723,11 +725,16 @@ export default function WorkoutHome() {
   )
 }
 
-function TemplateExerciseEditor({ templateId }: { templateId: string }) {
+function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan: PlanConfig }) {
   const [editingSlot, setEditingSlot] = useState<string | null>(null)
+  const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
+  const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
   const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
+  const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
+  const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
+
   async function moveSlot(id: string, direction: -1 | 1) {
-    if (editingSlot) return
+    if (editingSlot || replacementBusy) return
     setEditingSlot(id)
     try {
       await surface(moveTemplateExercise(id, direction), 'Could not move exercise')
@@ -737,12 +744,25 @@ function TemplateExerciseEditor({ templateId }: { templateId: string }) {
   }
 
   async function removeSlot(id: string) {
-    if (editingSlot || !window.confirm('Remove this exercise from the saved workout?')) return
+    if (editingSlot || replacementBusy || !window.confirm('Remove this exercise from the saved workout?')) return
     setEditingSlot(id)
     try {
       await surface(removeTemplateExercise(id), 'Could not remove exercise')
     } finally {
       setEditingSlot(null)
+    }
+  }
+
+  async function replaceSlot(id: string, replacementExerciseId: string) {
+    if (editingSlot || replacementBusy) return
+    setReplacementBusy(id)
+    try {
+      await replaceTemplateExercise(id, replacementExerciseId)
+      setReplacementSlot(null)
+    } catch (err) {
+      reportError(err, 'Could not replace saved exercise')
+    } finally {
+      setReplacementBusy(null)
     }
   }
 
@@ -756,15 +776,64 @@ function TemplateExerciseEditor({ templateId }: { templateId: string }) {
     <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
       {exercises.map((slot, index) => {
         const exercise = getExercise(slot.exerciseId)
-        const disabled = editingSlot != null
+        const exerciseName = exercise?.name ?? slot.exerciseId
+        const replacementCandidates = exercise
+          ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
+          : []
+        const disabled = editingSlot != null || replacementBusy != null
         return (
           <li key={slot.id} className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-ink">{exercise?.name ?? slot.exerciseId}</p>
+              <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
               <p className="text-xs text-muted-deep">Edit the future prescription below. Weights are entered in kg.</p>
-              <TemplatePrescriptionForm slot={slot} exerciseName={exercise?.name ?? slot.exerciseId} disabled={disabled} />
+              <TemplatePrescriptionForm
+                key={`${slot.id}:${slot.exerciseId}`}
+                slot={slot}
+                exerciseName={exerciseName}
+                disabled={disabled}
+              />
+              {replacementSlot === slot.id && (
+                <div
+                  className="mt-2 border-t border-ink/[0.07] pt-2"
+                  aria-label={`Replace ${exerciseName}`}
+                >
+                  <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
+                  {replacementCandidates.length === 0 ? (
+                    <p className="mt-1 text-xs text-muted-deep">
+                      No eligible alternatives match this exercise and your current plan.
+                    </p>
+                  ) : (
+                    <div className="mt-1.5 grid gap-1.5">
+                      {replacementCandidates.map((candidate) => (
+                        <button
+                          key={candidate.exercise.id}
+                          type="button"
+                          onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
+                          disabled={replacementBusy != null}
+                          className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                        >
+                          <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
+                          {candidate.reasons.length > 0 && (
+                            <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                              {candidate.reasons.slice(0, 2).join(' · ')}
+                            </span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
             <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
+                disabled={disabled}
+                className="rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
+              >
+                {replacementSlot === slot.id ? 'Close' : 'Replace'}
+              </button>
               <button
                 onClick={() => {
                   void moveSlot(slot.id, -1)

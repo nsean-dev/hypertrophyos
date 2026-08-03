@@ -1059,6 +1059,25 @@ export function applyTemplateExercisePrescription(
   return next
 }
 
+/** Build a template replacement without transferring exercise-specific load advice. */
+export function buildReplacedTemplateExercise(
+  source: TemplateExercise,
+  replacementExerciseId: string,
+): TemplateExercise {
+  const cleanExerciseId = replacementExerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Replacement exercise is required.')
+  if (cleanExerciseId === source.exerciseId) {
+    throw new Error('Replacement exercise must differ from the current exercise.')
+  }
+  return {
+    ...source,
+    exerciseId: cleanExerciseId,
+    targetWeightKg: null,
+    targetDurationS: null,
+    warmupSets: null,
+  }
+}
+
 export interface TemplateSummary {
   template: WorkoutTemplate
   exerciseCount: number
@@ -1384,6 +1403,30 @@ export async function updateTemplateExercisePrescription(
     const now = Date.now()
     await db.templateExercises.put(updated)
     await db.workoutTemplates.put({ ...template, updatedAt: now })
+  })
+}
+
+/** Replace a saved slot while preserving its structural prescription fields and local history. */
+export async function replaceTemplateExercise(
+  templateExerciseId: string,
+  replacementExerciseId: string,
+): Promise<void> {
+  const cleanExerciseId = replacementExerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Replacement exercise is required.')
+  const replacement = getExerciseContent(cleanExerciseId)
+  if (!replacement) throw new Error('Replacement exercise was not found.')
+
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    const row = await db.templateExercises.get(templateExerciseId)
+    if (!row) throw new Error('Template exercise not found.')
+    const template = await db.workoutTemplates.get(row.templateId)
+    if (!template) throw new Error('Saved workout not found.')
+    if (template.programId != null) {
+      throw new Error('Program-owned template exercises must be edited through the program editor.')
+    }
+    const updated = buildReplacedTemplateExercise(row, replacement.id)
+    await db.templateExercises.put(updated)
+    await db.workoutTemplates.put({ ...template, updatedAt: Date.now() })
   })
 }
 

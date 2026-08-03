@@ -127,6 +127,12 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
   sets, target reps, target weight (kg internally), and rest seconds for one saved slot in a single
   local transaction; all other slot fields and all logged history remain unchanged.
+- `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
+  slot with a known exercise selected from the current eligible candidate list while preserving
+  slot identity/order/focus/grouping, target sets/reps, and rest. It clears target weight,
+  timed-interval duration, and warm-up prescriptions because those values describe the old movement;
+  the template timestamp is updated in the same local transaction and no workout or logged set is
+  changed. Program-owned templates are rejected until the program editor owns that mutation.
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
   and deterministically sorted `data.templateExercises`.
@@ -163,7 +169,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
   up/down/remove controls for existing exercise slots plus an explicit prescription form for target
   sets, target reps, target weight (entered in kg), and rest seconds. Saving updates only the future
-  template plan; existing workouts and logs are never rewritten.
+  template plan; existing workouts and logs are never rewritten. Each slot also has a ranked
+  `Replace` picker using the current plan's equipment/experience/limitation rules and exercise
+  feedback; replacement preserves the slot structure while clearing exercise-specific load advice.
   Template import/export also lives here: the section stays visible with zero saved workouts so a
   fresh install can import one, per-row export downloads `hypertrophyos-template-<name>-<day>.json`,
   duplicate creates an independent local copy, and import accepts the portable template JSON file as
@@ -185,6 +193,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   remove compacts order and rejects deleting the final exercise. Prescription editing changes only
   target sets/reps/weight/rest and preserves exercise identity, order, focus, grouping, timed
   intervals, warm-ups, and other non-target fields.
+- Template exercise replacement: pure replacement preserves the slot id/order/focus/grouping,
+  target sets/reps, and rest while clearing weight, timed duration, and warm-ups; the picker uses
+  deterministic replacement ranking and the DB operation updates only the future template plan.
 - Template export/import: portable template files normalize with backup-grade sanitation; malformed
   files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
   get fresh local ids, standalone provenance, and contiguous slot order.
@@ -194,5 +205,5 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 ## Non-goals (deferred to later slices)
 Full structured `Program` (ordered template days + weekly schedule + transparent progression rules);
-RIR/feedback capture on sets; adding or swapping exercises inside saved templates; compound
+RIR/feedback capture on sets; richer program-owned template editing; compound
 `[templateId+orderIndex]` index and template-level rest defaults (additive later, no migration).

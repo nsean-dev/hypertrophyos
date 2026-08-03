@@ -29,7 +29,10 @@ The standard active-workout card exposes `Replace` while the slot is unlogged. T
 
 ## Non-goals
 
-This slice does not add custom exercises, replace exercises inside saved templates or structured program source records, infer a movement-pattern taxonomy beyond the existing dataset fields, or migrate/relabel logged history. Those can be separate contracts if the product later needs them.
+This session-level slice does not add custom exercises, mutate saved templates or structured program
+source records, infer a movement-pattern taxonomy beyond the existing dataset fields, or
+migrate/relabel logged history. Standalone saved-template replacement is a separate plan-editing
+contract in `Saved-Workouts-Spec.md` and reuses this ranker without changing this logged-set guard.
 
 ## Verification
 
