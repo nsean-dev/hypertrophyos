@@ -210,15 +210,15 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Excluded exercises | Block exercises from recommendations | Built / Partial | Exercise detail can persist exclusions; the generator honors them when an eligible alternative exists. |
 | Preferred exercises | Prefer/favorite exercises in generation | Built / Partial | Exercise detail and completed-workout cards persist explicit rating and recommend more/less feedback; broader replacement UX remains. |
 | Custom exercises | User-created exercises | Built / Partial | Local custom strength records now support full metadata, canonical muscles, library CRUD, generator/history integration, and backup; custom cardio/media and richer movement fields remain future work. |
-| Saved workouts | Save sessions and reuse later | Missing / Partial | Need save, load, edit, and generate variants from saved templates. |
-| Saved workout adaptation | Original weights, current recommendations, or latest logged weights | Missing | Add when saved workouts are built. |
+| Saved workouts | Save sessions and reuse later | Built | Workout Home saves completed or planned sessions as local templates, supports start/edit/duplicate/rename/delete, and provides additive JSON import/export. |
+| Saved workout adaptation | Original weights, current recommendations, or latest logged weights | Built | Starting a saved template offers original-template, latest-logged, current-recommendation, or fresh recovery/equipment-aware generation while leaving the template unchanged. |
 | On-demand workouts | Browse prebuilt/guided sessions | Built / Partial | Workout Home ships a small offline local catalog; multi-week authored plans and broader self-host extension remain future work. |
-| Exercise plans/programs | Multi-week plans such as "Beginner Strength" | Missing | Distinct from single-session generator; add as optional plan templates. |
-| Guided workout mode | Step-by-step exercise/set flow | Missing / Partial | Active workout exists; guided mode should reduce choices and support watch/mobile use. |
+| Exercise plans/programs | Multi-week plans such as "Beginner Strength" | Built / Partial | Local structured Programs support active/library status, ordered template days, cycle pointers, schedules, program-derived workouts, duplication, and portable JSON; authored smart multi-week plan generation remains future work. |
+| Guided workout mode | Step-by-step exercise/set flow | Built / Partial | Guided workout mode provides one exercise/set flow with quick logging, previous prescriptions, rest behavior, warm-ups, effort, notes, and feedback; wearable-specific surfaces remain future work. |
 | Workout sharing | Share completed/planned workout summaries | Built / Partial | Completed reports support Web Share text and clipboard fallback; image/card export remains future work. |
 | Workout report | Post-workout summary with records, volume, muscles, calories | Built / Partial | Completed workout detail now renders derived duration, volume, calories, PRs, target progress, recovery impact, and next-session hints. |
 | Exercise rating | In-workout feedback for recommendation quality | Built / Partial | Library detail, completed-workout cards, standard/activity active cards, and guided strength logging persist 1–5 ratings plus more/less/exclude preferences; richer explainability remains. |
-| Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
+| Reps in reserve / no-more-reps | Capture effort and failure proximity | Built | `ExerciseSet.rir` and `hitFailure` are persisted through standard and guided logging, included in backup normalization, and consumed by progression recommendations. |
 | Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |
 | Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Built / Partial | Pausing preserves the local workout and its sets, paused sessions remain visible on Workout Home, and Resume returns them to the active flow; broader stop/backfill/report polish remains. |
 | Workout schedule | Weekly training goal/schedule and reminders | Built / Partial | Plan and Program schedules now surface today's training/rest status and session duration on Workout Home; browser reminders remain future work. |
@@ -227,11 +227,11 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Experience | Beginner/intermediate/advanced | Built | Used by generator/recovery after support pass. |
 | Splits | PPL and other split choices | Built / Partial | Expand split catalog and expose tradeoffs. |
 | Focus exercises | Prioritize selected cornerstone lifts | Built / Partial | My Plan now stores up to three searchable strength-lift ids and the generator prioritizes an eligible selected lift; richer per-program focus scopes remain future work. |
-| Focus areas | Prioritize body areas/muscles | Missing / Partial | Could merge with target-muscle and weekly target flows. |
+| Focus areas | Prioritize body areas/muscles | Built / Partial | Plan stores weighted focus-muscle points plus a separately capped deprioritized-muscle list; the generator consumes both while richer per-program scopes remain future work. |
 | Target muscles / pick muscles | Generate a workout around chosen muscles | Built / Partial | Workout Home now offers a today-only picker across the 14 canonical muscle groups; the shared generator keeps recovery and plan safeguards, while richer per-session duration/equipment overrides remain. |
 | Exercise diversity | More consistent vs more varied recommendations | Built / Partial | Generator has variability concept; UX should make it concrete. |
 | Gym profiles | Named locations and equipment sets | Built / Partial | Plan owns full profile editing; Workout Home now shows the active equipment context and offers fast switching, while richer location metadata remains out of scope. |
-| Equipment inventory | Available equipment and equipment weights | Partial | Need detailed weights for dumbbells/kettlebells/barbells/bands/machines. |
+| Equipment inventory | Available equipment and equipment weights | Built / Partial | Plan and named gym profiles store exact fallback, dumbbell, kettlebell, cable, machine, bar, and per-side plate inventories; band-specific and per-machine metadata remain future refinements. |
 | Bodyweight-only | Toggle bodyweight-only workouts | Built / Partial | Per-exercise bodyweight load fractions now feed recovery/strength; keep tuning as real logs accumulate. |
 | Cardio preferences | Add cardio to plan | Built / Partial | Plan toggle now adds one eligible cardio slot to generated workouts; richer cardio programming and UI controls remain. |
 | Stretching / mobility | Dynamic, static, primers, soft tissue, warm-up routines | Built / Partial | Plan toggle now adds one eligible timed stretching slot; richer mobility sequencing remains. |
@@ -239,8 +239,8 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Injuries / limitations | Avoid or modify movements around injuries | Missing | High-value safety feature. Needs careful UX and conservative generator constraints. |
 | Body tab recovery | Muscle recovery percentage and body map | Built | Keep transparent model, not Fitbod's proprietary formula. |
 | Body tab strength | Overall and per-muscle strength, est-1RM trends | Built | Current strength engine and charts cover most core parity. |
-| Body composition | Weight/body fat/measurements tracking | Missing | Add local metrics and optional Apple Health/Health Connect sync later. |
-| Progress photos | Local photo storage/comparison | Missing | P4 buildable in browser with local storage/File System APIs where available. |
+| Body composition | Weight/body fat/measurements tracking | Built | Body stores local weight, body-fat, and measurement snapshots with history and trends; platform sync remains a later P5 decision. |
+| Progress photos | Local photo storage/comparison | Built / Partial | Body stores, compares, deletes, and full-backup-restores local pose-tagged photos; upload/sync is intentionally excluded from the first local-first release. |
 | Weekly targets | Weekly set targets by muscle group | Built | Already follows primary=1 / secondary=0.5 weighting. |
 | Exercise history | Per-exercise results and trends | Built | Add exercise percentiles later if source data/privacy model supports it. |
 | Workout history | Calendar, past workouts, volume, calories, records | Built | Add richer report/share flow. |
