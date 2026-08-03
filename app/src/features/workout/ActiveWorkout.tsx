@@ -15,6 +15,7 @@ import { reportError, surface } from '../../ui/errors'
 import { useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
+import { parseNonNegative } from '../../lib/num'
 import { getExercise } from '../../db/content'
 import { activityModeForWorkoutExercise } from '../../lib/activity'
 import { buildWorkoutSections } from '../../lib/workoutSections'
@@ -32,6 +33,9 @@ export default function ActiveWorkout() {
   const settings = useSettings()
   const [restToken, setRestToken] = useState(0)
   const [restSeconds, setRestSeconds] = useState<number | null>(null)
+  const [sessionRestDraft, setSessionRestDraft] = useState('')
+  const [sessionRestOverride, setSessionRestOverride] = useState<number | null>(null)
+  const [sessionRestError, setSessionRestError] = useState<string | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
   const [finishOpen, setFinishOpen] = useState(false)
@@ -44,6 +48,12 @@ export default function ActiveWorkout() {
   const [selectedForSuperset, setSelectedForSuperset] = useState<string[]>([])
   const [supersetBusy, setSupersetBusy] = useState(false)
   const [supersetMessage, setSupersetMessage] = useState<string | null>(null)
+
+  useEffect(() => {
+    setSessionRestDraft('')
+    setSessionRestOverride(null)
+    setSessionRestError(null)
+  }, [workoutId])
 
   const workout = useLiveQuery(() => (workoutId ? db.workouts.get(workoutId) : undefined), [workoutId])
   const exercises = useLiveQuery(
@@ -98,8 +108,32 @@ export default function ActiveWorkout() {
     : null
 
   function onSetLogged(seconds?: number | null) {
-    setRestSeconds(seconds ?? settings.defaultRestSeconds)
+    setRestSeconds(sessionRestOverride ?? seconds ?? settings.defaultRestSeconds)
     setRestToken((t) => t + 1)
+  }
+
+  function applySessionRestOverride() {
+    const raw = sessionRestDraft.trim()
+    if (raw === '') {
+      setSessionRestOverride(null)
+      setSessionRestError(null)
+      return
+    }
+    const parsed = parseNonNegative(raw)
+    if (parsed == null) {
+      setSessionRestError('Enter a non-negative number of seconds, or leave the field blank.')
+      return
+    }
+    const seconds = Math.round(parsed)
+    setSessionRestOverride(seconds)
+    setSessionRestDraft(String(seconds))
+    setSessionRestError(null)
+  }
+
+  function clearSessionRestOverride() {
+    setSessionRestOverride(null)
+    setSessionRestDraft('')
+    setSessionRestError(null)
   }
 
   async function pause() {
@@ -218,6 +252,59 @@ export default function ActiveWorkout() {
             {generationReasons.map((reason) => <li key={reason}>{reason}</li>)}
           </ul>
         </details>
+      )}
+
+      {!isCompleted && (
+        <section
+          aria-label="Session rest settings"
+          className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2.5"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div className="min-w-[12rem] flex-1">
+              <p className="text-sm font-semibold text-ink">Session rest override</p>
+              <p className="mt-0.5 text-xs leading-5 text-muted-deep">
+                Apply one rest target to subsequent non-warm-up sets without changing exercise prescriptions.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-2">
+              <label className="text-[11px] text-muted-deep">
+                Seconds
+                <input
+                  type="number"
+                  min={0}
+                  step={15}
+                  value={sessionRestDraft}
+                  onChange={(e) => setSessionRestDraft(e.target.value)}
+                  aria-label="Session rest override (seconds)"
+                  placeholder="Exercise targets"
+                  className="mt-1 w-32 rounded-lg border border-ink/10 bg-base-deep px-2.5 py-1.5 text-sm text-ink"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={applySessionRestOverride}
+                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
+              >
+                Apply rest override
+              </button>
+              {sessionRestOverride != null && (
+                <button
+                  type="button"
+                  onClick={clearSessionRestOverride}
+                  className="rounded-lg border border-ink/10 px-3 py-1.5 text-xs text-muted hover:text-ink"
+                >
+                  Use exercise rest targets
+                </button>
+              )}
+            </div>
+          </div>
+          <p className="mt-2 text-[11px] text-muted-deep" aria-live="polite">
+            {sessionRestOverride == null
+              ? `Using each exercise's rest target; the ${settings.defaultRestSeconds}s Settings default applies when one is blank.`
+              : `Subsequent non-warm-up sets use ${sessionRestOverride}s. The current timer is unchanged.`}
+          </p>
+          {sessionRestError && <p className="mt-1 text-xs text-rose-400" role="alert">{sessionRestError}</p>}
+        </section>
       )}
 
       {executionExerciseList.length > 0 && (

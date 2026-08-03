@@ -273,11 +273,11 @@ HypertrophyOS target:
   supplies the base, compounds use `1.25×`, isolation work uses `0.75×`, and other movements use
   `1×`, rounded to 15-second increments. Explicit exercise/template/program/on-demand rest
   prescriptions remain authoritative, and the active session can still make a transient adjustment.
-- The broader rest and warm-up hierarchy remains a future extension:
-  - global default,
-  - movement type default,
-  - exercise-specific override,
-  - session override.
+- Rest resolution now has a transient session override above authored round/slot targets, the
+  generated movement profile, and the Settings fallback. The override applies to subsequent
+  non-warm-up sets across standard, guided, cardio, and timed-interval cards and can be cleared
+  without rewriting source rows. A persistent exercise-specific default and richer warm-up
+  hierarchy remain future extensions.
 - Extend equipment profiles with loadable bars, machine base weights, plate inventory, and increments.
 
 ## Gym profiles and exercise availability

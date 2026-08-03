@@ -44,6 +44,11 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 
 - Logging a non-warm-up set starts a local countdown from that exercise's finite, non-negative
   `restSeconds` prescription, falling back to the settings default when the prescription is absent.
+- Active Workout exposes an optional transient **Session rest override**. When set, it takes
+  precedence over authored exercise/round rest targets for subsequent non-warm-up sets across
+  standard, guided, cardio, and timed-interval cards; clearing it restores the normal slot-first,
+  settings-fallback resolution. Warm-ups never start the timer, and changing the override does not
+  rewrite the current timer or any workout, template, backup, or logged-set row.
 - Generated rep-based strength slots derive their `restSeconds` from the experience base and the
   centralized movement profile: compound `1.25×`, isolation `0.75×`, and other `1×`, rounded to
   15-second increments. Explicit rest values on saved, program, and on-demand slots are preserved;

@@ -115,18 +115,25 @@ vi.mock('../../ui/hooks', () => ({
 }))
 
 vi.mock('./ExerciseLogCard', () => ({
-  default: ({ we }: { we: WorkoutExercise }) => <div>Exercise: {we.exerciseId}</div>,
+  default: ({ we, onSetLogged }: { we: WorkoutExercise; onSetLogged: (seconds?: number | null) => void }) => (
+    <div>
+      <div>Exercise: {we.exerciseId}</div>
+      <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
+    </div>
+  ),
 }))
 
 vi.mock('./GuidedExerciseLogCard', () => ({
   default: ({
     we,
+    onSetLogged,
     onPrevious,
     onNext,
     isFirst,
     isLast,
   }: {
     we: WorkoutExercise
+    onSetLogged: (seconds?: number | null) => void
     onPrevious: () => void
     onNext: () => void
     isFirst: boolean
@@ -134,6 +141,7 @@ vi.mock('./GuidedExerciseLogCard', () => ({
   }) => (
     <div>
       <div>Guided exercise: {we.exerciseId}</div>
+      <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
       <button onClick={onPrevious} disabled={isFirst}>
         ← Previous Exercise
       </button>
@@ -147,12 +155,14 @@ vi.mock('./GuidedExerciseLogCard', () => ({
 vi.mock('./ActivityLogCard', () => ({
   default: ({
     we,
+    onSetLogged,
     onPrevious,
     onNext,
     isFirst,
     isLast,
   }: {
     we: WorkoutExercise
+    onSetLogged: (seconds?: number | null) => void
     onPrevious?: () => void
     onNext?: () => void
     isFirst?: boolean
@@ -160,6 +170,7 @@ vi.mock('./ActivityLogCard', () => ({
   }) => (
     <div>
       <div>Activity exercise: {we.exerciseId}</div>
+      <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
       {onPrevious && onNext && (
         <>
           <button onClick={onPrevious} disabled={isFirst}>
@@ -175,7 +186,9 @@ vi.mock('./ActivityLogCard', () => ({
 }))
 
 vi.mock('./RestTimer', () => ({
-  default: () => null,
+  default: ({ seconds }: { seconds: number }) => (
+    <div data-testid="rest-timer" data-seconds={seconds} />
+  ),
 }))
 
 function liveQueryResult(query: () => unknown) {
@@ -258,6 +271,24 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByText('Why this workout?', { exact: true }))
 
     expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
+  })
+
+  it('applies a transient session rest override and can restore exercise targets', async () => {
+    const user = userEvent.setup()
+
+    renderWorkout()
+
+    expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90')
+    await user.type(screen.getByRole('spinbutton', { name: 'Session rest override (seconds)' }), '45')
+    await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
+
+    expect(screen.getByText(/Subsequent non-warm-up sets use 45s/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
+    await waitFor(() => expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '45'))
+
+    await user.click(screen.getByRole('button', { name: 'Use exercise rest targets' }))
+    await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
+    await waitFor(() => expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90'))
   })
 
   it('finishes an incomplete workout with the workout id and opens its log', async () => {
