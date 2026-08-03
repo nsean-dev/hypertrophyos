@@ -195,6 +195,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.
   Dead_Bug: ['glutes'],
+  // Pelvic-lift core variants explicitly elevate the pelvis and glutes during the compound crunch.
+  Bottoms_Up: ['glutes'],
+  Cocoons: ['glutes'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */

@@ -408,6 +408,14 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    const pelvicLiftCoreVariants = ['Bottoms_Up', 'Cocoons']
+    for (const id of pelvicLiftCoreVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 11,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
