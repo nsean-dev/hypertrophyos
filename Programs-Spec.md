@@ -53,6 +53,11 @@ because the authored entry becomes an ordinary user-owned local plan after creat
 creates an additive copy with fresh ids. This catalog is bundled content, not a network catalog,
 new database table, or backup-format change.
 
+The current catalog includes `Starter Full Body`, `Bodyweight Base`, `Upper / Lower Base`, and
+`Push / Pull / Legs Base`. `Bodyweight Base` uses only normalized `body only` exercises so a user
+who starts with bodyweight-only onboarding or a home/travel setup has a complete three-day program
+path without needing to edit equipment-dependent prescriptions first.
+
 ## First data model
 
 The first implementation should add the smallest source records needed for ordered program days:

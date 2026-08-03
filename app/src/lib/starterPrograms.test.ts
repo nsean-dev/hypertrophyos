@@ -4,11 +4,13 @@ import {
   resolveStarterProgram,
   STARTER_PROGRAMS,
 } from './starterPrograms'
+import { getExercise } from '../db/content'
 
 describe('starter program catalog', () => {
   it('keeps the authored slugs stable and unique', () => {
     expect(STARTER_PROGRAMS.map((program) => program.slug)).toEqual([
       'starter-full-body',
+      'bodyweight-base',
       'upper-lower-base',
       'push-pull-legs-base',
     ])
@@ -39,5 +41,16 @@ describe('starter program catalog', () => {
 
   it('returns no program for an unknown slug', () => {
     expect(resolveStarterProgram('not-a-real-program')).toBeUndefined()
+  })
+
+  it('keeps the bodyweight starter free of equipment requirements', () => {
+    const program = resolveStarterProgram('bodyweight-base')
+
+    expect(program).toBeDefined()
+    for (const day of program?.days ?? []) {
+      for (const exercise of day.exercises) {
+        expect(getExercise(exercise.exerciseId)?.equipment).toBe('body only')
+      }
+    }
   })
 })

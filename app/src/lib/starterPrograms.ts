@@ -80,6 +80,46 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
     ],
   },
   {
+    slug: 'bodyweight-base',
+    name: 'Bodyweight Base',
+    description: 'A three-day, equipment-free foundation for training at home or while traveling.',
+    cycleCount: 4,
+    workoutsPerWeek: 3,
+    scheduleDays: [1, 3, 5],
+    sessionDurationMin: 30,
+    trainingSplit: 'full_body',
+    goal: 'build_muscle',
+    days: [
+      {
+        name: 'Bodyweight A',
+        exercises: [
+          { exerciseName: 'Bodyweight Squat', targetSets: 3, targetReps: 12, restSeconds: 60 },
+          { exerciseName: 'Pushups', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Glute Kickback', targetSets: 3, targetReps: 10, restSeconds: 45 },
+          { exerciseName: 'Crunches', targetSets: 3, targetReps: 12, restSeconds: 45 },
+        ],
+      },
+      {
+        name: 'Bodyweight B',
+        exercises: [
+          { exerciseName: 'Bodyweight Walking Lunge', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Push-Up Wide', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Single Leg Glute Bridge', targetSets: 3, targetReps: 10, restSeconds: 45 },
+          { exerciseName: 'Reverse Crunch', targetSets: 3, targetReps: 12, restSeconds: 45 },
+        ],
+      },
+      {
+        name: 'Bodyweight C',
+        exercises: [
+          { exerciseName: 'Bodyweight Squat', targetSets: 3, targetReps: 10, restSeconds: 60 },
+          { exerciseName: 'Push-Ups - Close Triceps Position', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Hyperextensions With No Hyperextension Bench', targetSets: 3, targetReps: 10, restSeconds: 45 },
+          { exerciseName: '3/4 Sit-Up', targetSets: 3, targetReps: 10, restSeconds: 45 },
+        ],
+      },
+    ],
+  },
+  {
     slug: 'upper-lower-base',
     name: 'Upper / Lower Base',
     description: 'A four-day upper/lower split with stable compound and accessory work.',
