@@ -205,6 +205,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Rear_Leg_Raises: ['glutes'],
   // This stretch explicitly raises the toes and names the calf as the additional target.
   Standing_Hamstring_and_Calf_Stretch: ['calves'],
+  // These hamstring stretches explicitly name the calves or groin as additional targets.
+  Hamstring_Stretch: ['calves'],
+  Intermediate_Groin_Stretch: ['adductors'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */

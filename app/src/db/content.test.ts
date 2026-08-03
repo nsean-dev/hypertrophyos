@@ -433,6 +433,14 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 10, role: 'primary', weight: 1 },
       { muscleGroupId: 12, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Hamstring_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 10, role: 'primary', weight: 1 },
+      { muscleGroupId: 12, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Intermediate_Groin_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 10, role: 'primary', weight: 1 },
+      { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+    ])
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
