@@ -36,6 +36,12 @@ ids instead; this bypasses split-day selection while preserving every later gene
 The picker does not persist a new plan or alter weekly targets. It creates one generated
 session named from the selected muscles (for example, `Chest + Triceps Workout`).
 
+The generated-program entry point reuses the same single-session pipeline for an ordered weekly
+block. It expands the configured split pattern to `PlanConfig.workoutsPerWeek` days (repeating the
+single Full Body day, alternating Upper/Lower, or cycling Push/Pull/Legs) and snapshots each pure
+generator result into a program template. It uses one current recovery/history context for the
+block; no generated workout or logged set is persisted until the user starts a program day.
+
 Combine the **training split** (what's nominally scheduled) with **recovery** (what's actually ready).
 
 - **Split provides the candidate muscle set.** e.g. on a Push/Pull/Legs split, a "Pull" day proposes Upper Back, Lats, Biceps, (rear) Shoulders, Forearms. Full-body proposes all regions.

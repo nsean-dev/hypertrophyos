@@ -11,6 +11,30 @@ day, and export/import a complete program as JSON. A program is a plan, never a 
 `WorkoutTemplate` days and `TemplateExercise` prescriptions, while real performance stays in
 `Workout`, `WorkoutExercise`, and `ExerciseSet`.
 
+## Generated multi-week programs
+
+The first generated-program flow creates a reusable one-week block from the current My Plan
+settings and the existing transparent workout generator:
+
+- `createGeneratedProgram({ name, cycleCount })` reads the current plan, settings, feedback, and
+  logged-set-derived recovery/progression context using the same input preparation as
+  `generateAndCreateWorkout`.
+- It generates one ordered day per configured weekly session. `full_body` repeats Full Body;
+  `upper_lower` alternates Upper and Lower; and `push_pull_legs` cycles Push, Pull, and Legs until
+  `workoutsPerWeek` days are present.
+- Each generated day becomes a program-owned `WorkoutTemplate` with `source = 'generated'`, and
+  each generated exercise becomes a `TemplateExercise` prescription. The generation snapshot is
+  intentionally a starting block: later program-day edits affect future sessions only.
+- The new `Program` is a library record with `source = 'generated'`, the current plan's schedule,
+  split, goal, session duration, and gym profile, plus the requested cycle count. The generator's
+  day notes are retained on their templates when present.
+- The operation is atomic and creates no `Workout` or `ExerciseSet` rows. Starting a program day
+  later remains the only path that creates a workout, preserving the logged-set source-of-truth
+  invariant.
+
+If a generated day has no eligible exercises after the normal plan/recovery/equipment guards, the
+operation rejects the entire program and leaves no partial source records.
+
 ## First data model
 
 The first implementation should add the smallest source records needed for ordered program days:
@@ -96,9 +120,14 @@ First code slice should provide pure builders plus thin Dexie operations:
 
 - `buildProgramRecords(input, { now?, makeId? })` creates a `Program`, ordered program templates,
   and template exercises with fresh ids and contiguous order.
+- `buildGeneratedProgramRecords(input, generatedWorkouts, { now?, makeId? })` converts an ordered
+  generated weekly block into a generated `Program`, program-owned generated templates, and
+  template prescriptions with fresh ids and contiguous order.
 - `buildProgramRecordsFromTemplates(input, templates, templateExercises, { now?, makeId? })` copies
   standalone saved workouts into fresh program-owned days with fresh ids and contiguous day/slot
   order.
+- `createGeneratedProgram({ name, cycleCount })` generates the current plan's weekly block and
+  persists it atomically as a library program without creating workouts or logged sets.
 - `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
   workouts, preserving the originals as reusable saved workouts.
 - `listProgramSummaries()` returns programs with day count and active marker.

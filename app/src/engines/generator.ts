@@ -47,6 +47,16 @@ const SPLIT_DAYS: Record<TrainingSplit, SplitDay[]> = {
   push_pull_legs: ['push', 'pull', 'legs'],
 }
 
+/** Expand the configured split into the ordered weekly sessions a program should contain. */
+export function splitDaysForTrainingSplit(
+  trainingSplit: TrainingSplit,
+  workoutsPerWeek: number,
+): SplitDay[] {
+  const baseDays = SPLIT_DAYS[trainingSplit]
+  const count = Math.max(1, Math.round(workoutsPerWeek))
+  return Array.from({ length: count }, (_, index) => baseDays[index % baseDays.length])
+}
+
 const DAY_NAME: Record<SplitDay, string> = {
   push: 'Push Day',
   pull: 'Pull Day',

@@ -40,7 +40,9 @@ import {
   GENERATOR_CONFIG,
   generateWorkout,
   loadingConstraintsForExercise,
+  splitDaysForTrainingSplit,
   type GeneratedWorkout,
+  type GeneratorInput,
   type GeneratorProgressionHistory,
   type SplitDay,
 } from '../engines/generator'
@@ -371,11 +373,10 @@ export interface GenerateWorkoutOptions {
   muscleGroupIds?: number[]
 }
 
-export async function generateAndCreateWorkout(
-  optionsOrDay?: SplitDay | GenerateWorkoutOptions,
-): Promise<string> {
-  const options: GenerateWorkoutOptions =
-    typeof optionsOrDay === 'string' ? { day: optionsOrDay } : (optionsOrDay ?? {})
+type CurrentGeneratorInput = Omit<GeneratorInput, 'day' | 'muscleGroupIds'>
+
+/** Gather the current source-of-truth inputs shared by one generated session or program block. */
+async function getCurrentGeneratorInput(): Promise<CurrentGeneratorInput> {
   const [plan, settings, feedbackRows] = await Promise.all([
     getPlanConfig(),
     getSettings(),
@@ -455,7 +456,7 @@ export async function generateAndCreateWorkout(
     })
   }
 
-  const gen = generateWorkout({
+  return {
     plan,
     recovery,
     bodyweightKg: settings.bodyweightKg,
@@ -465,9 +466,15 @@ export async function generateAndCreateWorkout(
     recentExerciseIds,
     exerciseFeedbackById,
     targetDeficit,
-    day: options.day,
-    muscleGroupIds: options.muscleGroupIds,
-  })
+  }
+}
+
+export async function generateAndCreateWorkout(
+  optionsOrDay?: SplitDay | GenerateWorkoutOptions,
+): Promise<string> {
+  const options: GenerateWorkoutOptions =
+    typeof optionsOrDay === 'string' ? { day: optionsOrDay } : (optionsOrDay ?? {})
+  const gen = generateWorkout({ ...await getCurrentGeneratorInput(), ...options })
   return createGeneratedWorkout(gen)
 }
 
@@ -947,6 +954,64 @@ export function buildProgramRecordsFromTemplates(
       })
     }
   }
+
+  return { program, workoutTemplates, templateExercises }
+}
+
+/** Convert a generated weekly block into program source records without creating a workout/log. */
+export function buildGeneratedProgramRecords(
+  input: ProgramInput,
+  generatedWorkouts: GeneratedWorkout[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  if (generatedWorkouts.length === 0) throw new Error('Generate at least one program day.')
+  for (const [index, generated] of generatedWorkouts.entries()) {
+    if (generated.exercises.length === 0) {
+      throw new Error(`Generated program day ${index + 1} has no eligible exercises.`)
+    }
+  }
+
+  const program = buildProgramRecord(
+    {
+      ...input,
+      status: 'library',
+      source: 'generated',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    },
+    { now, makeId },
+  )
+  const workoutTemplates = generatedWorkouts.map((generated, index) => {
+    const notes = generated.notes.length > 0 ? generated.notes.join(' ') : null
+    return {
+      id: makeId('wt'),
+      name: generated.name.trim() || `Day ${index + 1}`,
+      notes,
+      source: 'generated' as TemplateSource,
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: index,
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+  const templateExercises = generatedWorkouts.flatMap((generated, templateIndex) => {
+    const templateId = workoutTemplates[templateIndex].id
+    return generated.exercises.map((exercise, orderIndex) => ({
+      id: makeId('te'),
+      templateId,
+      exerciseId: exercise.exerciseId,
+      orderIndex,
+      isFocus: exercise.isFocus,
+      supersetGroup: exercise.supersetGroup,
+      targetSets: exercise.targetSets,
+      targetReps: exercise.targetReps,
+      targetWeightKg: exercise.targetWeightKg,
+      targetDurationS: exercise.targetDurationS ?? null,
+      warmupSets: exercise.warmupSets ?? null,
+      restSeconds: exercise.restSeconds,
+    }))
+  })
 
   return { program, workoutTemplates, templateExercises }
 }
@@ -1583,6 +1648,11 @@ export interface ProgramInput {
   deloadMode?: ProgramDeloadMode
 }
 
+export interface GeneratedProgramInput {
+  name: string
+  cycleCount: number
+}
+
 export interface ProgramFromTemplatesInput extends ProgramInput {
   templateIds: string[]
 }
@@ -1779,6 +1849,39 @@ export function assertProgramCanBeActivated(program: Pick<Program, 'status'>): v
 export async function createProgram(input: ProgramInput): Promise<string> {
   const program = buildProgramRecord(input)
   await db.programs.put(program)
+  return program.id
+}
+
+/** Generate and persist a weekly program block from the current plan snapshot. */
+export async function createGeneratedProgram(input: GeneratedProgramInput): Promise<string> {
+  const generatorInput = await getCurrentGeneratorInput()
+  const { plan } = generatorInput
+  const generatedWorkouts = splitDaysForTrainingSplit(plan.trainingSplit, plan.workoutsPerWeek)
+    .map((day) => generateWorkout({ ...generatorInput, day }))
+  const { program, workoutTemplates, templateExercises } = buildGeneratedProgramRecords(
+    {
+      name: input.name,
+      notes: 'Generated from the current plan, recovery, and training history.',
+      status: 'library',
+      source: 'generated',
+      cycleCount: input.cycleCount,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: plan.workoutsPerWeek,
+      scheduleDays: plan.scheduleDays,
+      sessionDurationMin: plan.sessionDurationMin,
+      trainingSplit: plan.trainingSplit,
+      goal: plan.goal,
+      gymProfileId: plan.activeGymProfileId,
+      deloadMode: 'none',
+    },
+    generatedWorkouts,
+  )
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    await db.programs.put(program)
+    await db.workoutTemplates.bulkPut(workoutTemplates)
+    await db.templateExercises.bulkPut(templateExercises)
+  })
   return program.id
 }
 

@@ -6,6 +6,7 @@ import {
   buildDuplicatedProgramRecords,
   buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
+  buildGeneratedProgramRecords,
   buildReplacedTemplateExercise,
   buildGymProfileRecords,
   buildImportRecords,
@@ -41,6 +42,7 @@ import { DEFAULT_PLAN } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
+import type { GeneratedWorkout } from '../engines/generator'
 import type { Workout, WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
 
 /** Deterministic id factory for asserting fresh-id behavior in pure builders. */
@@ -98,6 +100,30 @@ function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
     targetDurationS: null,
     warmupSets: null,
     restSeconds: 90,
+    ...p,
+  }
+}
+
+function generatedWorkout(p: Partial<GeneratedWorkout> = {}): GeneratedWorkout {
+  return {
+    name: 'Generated Day',
+    day: 'full',
+    exercises: [
+      {
+        exerciseId: EXERCISES[0].id,
+        isFocus: true,
+        targetSets: 3,
+        targetReps: 8,
+        targetWeightKg: 60,
+        restSeconds: 90,
+        supersetGroup: null,
+        selectionReasons: ['Primary muscle coverage'],
+        targetDurationS: null,
+        warmupSets: null,
+      },
+    ],
+    notes: [],
+    generationReasons: ['Built from the current plan.'],
     ...p,
   }
 }
@@ -864,6 +890,76 @@ describe('buildProgramRecordsFromTemplates', () => {
     expect(() =>
       buildProgramRecordsFromTemplates(input, [tpl({ id: 'wt_empty' })], []),
     ).toThrow(/at least one exercise/i)
+  })
+})
+
+describe('buildGeneratedProgramRecords', () => {
+  const input = {
+    name: '  Generated Block  ',
+    notes: '  from current setup  ',
+    cycleCount: 6,
+    workoutsPerWeek: 2,
+    scheduleDays: [1, 4],
+    sessionDurationMin: 45,
+    trainingSplit: 'upper_lower' as const,
+    goal: 'build_muscle' as const,
+    gymProfileId: null,
+    deloadMode: 'none' as const,
+  }
+
+  it('copies generated days into fresh program-owned templates and slots', () => {
+    const result = buildGeneratedProgramRecords(
+      input,
+      [
+        generatedWorkout({ name: 'Upper Body', notes: ['A recovery note.'] }),
+        generatedWorkout({
+          name: 'Lower Body',
+          exercises: [
+            {
+              ...generatedWorkout().exercises[0],
+              exerciseId: EXERCISES[1].id,
+              isFocus: false,
+              targetDurationS: 30,
+              warmupSets: [{ reps: 5, weightKg: 20 }],
+            },
+          ],
+        }),
+      ],
+      { now: 8000, makeId: idGen() },
+    )
+
+    expect(result.program).toMatchObject({
+      id: 'prog_1',
+      name: 'Generated Block',
+      notes: 'from current setup',
+      status: 'library',
+      source: 'generated',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      createdAt: 8000,
+      updatedAt: 8000,
+    })
+    expect(result.workoutTemplates.map((template) => template.id)).toEqual(['wt_2', 'wt_3'])
+    expect(result.workoutTemplates.map((template) => template.name)).toEqual(['Upper Body', 'Lower Body'])
+    expect(result.workoutTemplates.map((template) => template.source)).toEqual(['generated', 'generated'])
+    expect(result.workoutTemplates.map((template) => template.programOrderIndex)).toEqual([0, 1])
+    expect(result.workoutTemplates.map((template) => template.notes)).toEqual(['A recovery note.', null])
+    expect(result.templateExercises.map((exercise) => exercise.id)).toEqual(['te_4', 'te_5'])
+    expect(result.templateExercises.map((exercise) => exercise.templateId)).toEqual(['wt_2', 'wt_3'])
+    expect(result.templateExercises.map((exercise) => exercise.exerciseId)).toEqual([
+      EXERCISES[0].id,
+      EXERCISES[1].id,
+    ])
+    expect(result.templateExercises[1]).toMatchObject({
+      targetDurationS: 30,
+      warmupSets: [{ reps: 5, weightKg: 20 }],
+    })
+  })
+
+  it('rejects an empty generated day before source records can be persisted', () => {
+    expect(() => buildGeneratedProgramRecords(input, [generatedWorkout({ exercises: [] })])).toThrow(
+      /no eligible exercises/i,
+    )
   })
 })
 

@@ -6,6 +6,7 @@ import {
   addProgramDayFromTemplate,
   applyGymProfile,
   archiveProgram,
+  createGeneratedProgram,
   createProgramFromTemplates,
   deleteProgramDay,
   deleteProgram,
@@ -1018,6 +1019,20 @@ function ProgramCreator({
     }
   }
 
+  async function createFromCurrentPlan() {
+    if (creating) return
+    setCreating(true)
+    try {
+      await createGeneratedProgram({ name, cycleCount })
+      setSelectedTemplateIds([])
+      onCreated()
+    } catch (err) {
+      reportError(err, 'Could not generate program')
+    } finally {
+      setCreating(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 border-b border-ink/[0.07] pb-3">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
@@ -1139,6 +1154,21 @@ function ProgramCreator({
           })}
         </div>
       )}
+      <div className="rounded-lg border border-accent/20 bg-focus px-3 py-2.5">
+        <p className="text-sm font-semibold text-ink">Generate from current plan</p>
+        <p className="mt-0.5 text-xs text-muted-deep">
+          Builds {plan.workoutsPerWeek} generated day{plan.workoutsPerWeek === 1 ? '' : 's'} from your current split, recovery, and training history. You can edit each day before starting it.
+        </p>
+        <button
+          onClick={() => {
+            void createFromCurrentPlan()
+          }}
+          disabled={creating}
+          className="mt-2 self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+        >
+          {creating ? 'Generating...' : 'Generate from current plan'}
+        </button>
+      </div>
       <button
         onClick={() => {
           void createFromTemplates()

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
       toArray: vi.fn(),
     },
   },
+  createGeneratedProgram: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
   replaceProgramTemplateExercise: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock('../../db/operations', () => ({
   addProgramDayFromTemplate: vi.fn(),
   applyGymProfile: vi.fn(),
   archiveProgram: vi.fn(),
+  createGeneratedProgram: (...args: unknown[]) => mocks.createGeneratedProgram(...args),
   createProgramFromTemplates: vi.fn(),
   deleteGymProfile: vi.fn(),
   deleteProgram: vi.fn(),
@@ -157,6 +159,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.updatePlanConfig.mockResolvedValue(undefined)
     mocks.savePlanAsGymProfile.mockReset()
     mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
+    mocks.createGeneratedProgram.mockReset()
+    mocks.createGeneratedProgram.mockResolvedValue('program-id')
     mocks.replaceProgramTemplateExercise.mockReset()
     mocks.replaceProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([
@@ -337,6 +341,16 @@ describe('PlanScreen plan input edges', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('generates a multi-day program from the current plan without saved workouts', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
+
+    expect(mocks.createGeneratedProgram).toHaveBeenCalledWith({ name: 'My Program', cycleCount: 4 })
   })
 
   it('edits the future prescription for a program day', async () => {

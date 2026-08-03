@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   generateWorkout,
+  splitDaysForTrainingSplit,
   setBudget,
   pickDay,
   allocateSets,
@@ -112,6 +113,18 @@ function generatedExercise(exerciseId: string, overrides: Partial<GeneratedExerc
 }
 
 describe('generator', () => {
+  it.each([
+    ['full_body', 4, ['full', 'full', 'full', 'full']],
+    ['upper_lower', 5, ['upper', 'lower', 'upper', 'lower', 'upper']],
+    ['push_pull_legs', 7, ['push', 'pull', 'legs', 'push', 'pull', 'legs', 'push']],
+  ] as const)('expands %s into %i ordered weekly sessions', (split, count, expected) => {
+    expect(splitDaysForTrainingSplit(split, count)).toEqual(expected)
+  })
+
+  it('keeps a non-positive weekly count usable for a generated block', () => {
+    expect(splitDaysForTrainingSplit('full_body', 0)).toEqual(['full'])
+  })
+
   it('applies transparent movement preferences for each fitness discipline', () => {
     const isolation = EXERCISES.find((exercise) => exercise.name === 'Dumbbell Bicep Curl')
     const powerlifting = EXERCISES.find((exercise) => exercise.name === 'Barbell Bench Press - Medium Grip')
