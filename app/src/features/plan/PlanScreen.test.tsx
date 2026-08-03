@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   setProgramDeloadMode: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
+  replaceProgramCycleExercise: vi.fn(),
   replaceProgramTemplateExercise: vi.fn(),
   listReplacementCandidates: vi.fn(),
   updateProgramTemplateExercisePrescription: vi.fn(),
@@ -78,6 +79,7 @@ vi.mock('../../db/operations', () => ({
   regenerateGeneratedProgram: (...args: unknown[]) => mocks.regenerateGeneratedProgram(...args),
   restartCompletedProgram: (...args: unknown[]) => mocks.restartCompletedProgram(...args),
   restoreProgram: vi.fn(),
+  replaceProgramCycleExercise: (...args: unknown[]) => mocks.replaceProgramCycleExercise(...args),
   replaceProgramTemplateExercise: (...args: unknown[]) =>
     mocks.replaceProgramTemplateExercise(...args),
   savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
@@ -219,6 +221,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.restartCompletedProgram.mockResolvedValue(undefined)
     mocks.setProgramDeloadMode.mockReset()
     mocks.setProgramDeloadMode.mockResolvedValue(undefined)
+    mocks.replaceProgramCycleExercise.mockReset()
+    mocks.replaceProgramCycleExercise.mockResolvedValue(undefined)
     mocks.replaceProgramTemplateExercise.mockReset()
     mocks.replaceProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([
@@ -827,6 +831,18 @@ describe('PlanScreen plan input edges', () => {
     await waitFor(() => {
       expect(mocks.replaceProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1', 'squat')
     })
+
+    mocks.replaceProgramTemplateExercise.mockClear()
+    await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
+    const cycleReplacementPicker = screen.getByText('Choose a similar exercise').parentElement
+    if (!cycleReplacementPicker) throw new Error('Current-cycle replacement picker was not rendered')
+    await user.click(within(cycleReplacementPicker).getByRole('button', { name: 'Cycle 1 only' }))
+    await user.click(within(cycleReplacementPicker).getByRole('button', { name: /Barbell Squat/ }))
+    await waitFor(() => {
+      expect(mocks.replaceProgramCycleExercise).toHaveBeenCalledWith('prog-1', 'te-1', 'squat')
+      expect(mocks.replaceProgramTemplateExercise).not.toHaveBeenCalled()
+    })
+
     await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }), '5')
     await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }))

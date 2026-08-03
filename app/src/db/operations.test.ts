@@ -727,6 +727,57 @@ describe('program cycle prescription overlays', () => {
     expect(source.targetWeightKg).toBe(60)
   })
 
+  it('materializes a cycle-only exercise replacement without changing slot metadata', () => {
+    const source = te({
+      id: 'te_cycle_replacement',
+      exerciseId: 'bench',
+      targetSets: 4,
+      targetReps: 8,
+      targetWeightKg: 80,
+      isFocus: true,
+      supersetGroup: 3,
+      orderIndex: 2,
+    })
+    const replacement = {
+      ...source,
+      exerciseId: 'squat',
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      targetWeightKg: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+      tempoNotes: null,
+    }
+    const override = buildProgramCycleOverrideRecord(
+      'prog_1',
+      0,
+      source.id,
+      replacement,
+      { now: 9000, makeId: idGen(), baseExerciseId: source.exerciseId },
+    )
+
+    expect(override.exerciseId).toBe('squat')
+    expect(applyProgramCycleOverride(source, override)).toEqual({
+      ...source,
+      exerciseId: 'squat',
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      targetWeightKg: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+      tempoNotes: null,
+    })
+    expect(source.exerciseId).toBe('bench')
+    expect(source.orderIndex).toBe(2)
+    expect(source.supersetGroup).toBe(3)
+  })
+
   it('merges only matching overlay slots and preserves base order', () => {
     const first = te({ id: 'te_first', orderIndex: 0 })
     const second = te({ id: 'te_second', orderIndex: 1, targetSets: 5 })
@@ -2204,6 +2255,7 @@ describe('Program JSON export/import', () => {
     expect(exported.data.workoutTemplates).toHaveLength(2)
     expect(exported.data.templateExercises).toHaveLength(2)
     expect(exported.data.programCycleOverrides).toHaveLength(1)
+    expect(exported.data.programCycleOverrides?.[0]?.exerciseId).toBeNull()
   })
 
   it('imports a portable program with fresh local ids and library status', () => {
@@ -2894,7 +2946,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
-    expect(backup.version).toBe(7)
+    expect(backup.version).toBe(8)
     expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
     expect(backup.data.gymProfiles).toHaveLength(1)
     expect(backup.data.gymProfiles[0]).toMatchObject({
@@ -2915,7 +2967,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v4 progress photos', () => {
     const backup = normalizeHypertrophyOSBackup(v4Fixture())
-    expect(backup.version).toBe(7)
+    expect(backup.version).toBe(8)
     expect(backup.data.progressPhotos).toEqual([
       {
         id: 'pp_1',
@@ -2965,6 +3017,7 @@ describe('HypertrophyOS JSON backup', () => {
         programId: 'prog_1',
         cycleIndex: 2,
         templateExerciseId: 'te_1',
+        exerciseId: null,
         targetSets: 4,
         targetWeightKg: 65,
         restSeconds: 120,
@@ -2974,7 +3027,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
     const backup = normalizeHypertrophyOSBackup(v5FeedbackFixture())
-    expect(backup.version).toBe(7)
+    expect(backup.version).toBe(8)
     expect(backup.data.exerciseFeedback).toEqual([
       {
         id: `feedback:${EXERCISES[0].id}`,
@@ -2998,7 +3051,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v6 custom exercises with canonical metadata', () => {
     const backup = normalizeHypertrophyOSBackup(v6CustomFixture())
-    expect(backup.version).toBe(7)
+    expect(backup.version).toBe(8)
     expect(backup.data.customExercises).toEqual([
       {
         id: 'custom_landmine_press',
@@ -3026,7 +3079,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(activity)
 
-    expect(backup.version).toBe(7)
+    expect(backup.version).toBe(8)
     expect(backup.data.customExercises[0].category).toBe('cardio')
   })
 
@@ -3078,7 +3131,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('rejects an unsupported backup version', () => {
     const f = v4Fixture()
-    f.version = 8
+    f.version = 9
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
   })
 

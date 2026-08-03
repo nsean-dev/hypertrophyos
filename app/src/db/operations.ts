@@ -113,12 +113,13 @@ import type {
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 7
+const BACKUP_VERSION = 8
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
 // photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises; v1-v6
-// files predate generator explanations. Missing arrays normalize to [].
-const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const
+// files predate generator explanations; v1-v7 files predate cycle-only exercise replacements.
+// Missing arrays and optional fields normalize to their documented empty/null defaults.
+const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'
@@ -695,6 +696,7 @@ interface BuilderOptions {
   now?: number
   makeId?: (prefix: string) => string
   programRevision?: number
+  baseExerciseId?: string
 }
 
 const DEFAULT_PROGRAM_REVISION = 0
@@ -1619,6 +1621,7 @@ function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
 
 type ProgramCycleOverrideFields = Pick<
   ProgramCycleOverride,
+  | 'exerciseId'
   | 'targetSets'
   | 'targetReps'
   | 'targetWeightKg'
@@ -1634,8 +1637,12 @@ type ProgramCycleOverrideFields = Pick<
   | 'restSeconds'
 >
 
-function programCycleOverrideFieldsFromTemplate(source: TemplateExercise): ProgramCycleOverrideFields {
+function programCycleOverrideFieldsFromTemplate(
+  source: TemplateExercise,
+  baseExerciseId = source.exerciseId,
+): ProgramCycleOverrideFields {
   return {
+    exerciseId: source.exerciseId === baseExerciseId ? null : source.exerciseId,
     targetSets: source.targetSets ?? null,
     targetReps: source.targetReps ?? null,
     targetWeightKg: source.targetWeightKg ?? null,
@@ -1666,6 +1673,7 @@ function sameProgramCycleOverrideFields(
   right: ProgramCycleOverrideFields,
 ): boolean {
   return (
+    left.exerciseId === right.exerciseId &&
     left.targetSets === right.targetSets &&
     left.targetReps === right.targetReps &&
     left.targetWeightKg === right.targetWeightKg &&
@@ -1689,6 +1697,7 @@ export function applyProgramCycleOverride(
 ): TemplateExercise {
   return {
     ...source,
+    exerciseId: override.exerciseId ?? source.exerciseId,
     targetSets: override.targetSets,
     targetReps: override.targetReps,
     targetWeightKg: override.targetWeightKg,
@@ -1725,14 +1734,14 @@ export function buildProgramCycleOverrideRecord(
   cycleIndex: number,
   templateExerciseId: string,
   source: TemplateExercise,
-  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+  { now = Date.now(), makeId = newId, baseExerciseId = source.exerciseId }: BuilderOptions = {},
 ): ProgramCycleOverride {
   return {
     id: makeId('pco'),
     programId,
     cycleIndex: Math.max(0, Math.round(cycleIndex)),
     templateExerciseId,
-    ...programCycleOverrideFieldsFromTemplate(source),
+    ...programCycleOverrideFieldsFromTemplate(source, baseExerciseId),
     createdAt: now,
     updatedAt: now,
   }
@@ -2393,8 +2402,8 @@ export async function updateProgramTemplateExercisePrescription(
       const effective = existing ? applyProgramCycleOverride(row, existing) : row
       const updated = applyTemplateExercisePrescription(effective, patch)
       if (sameProgramCycleOverrideFields(
-        programCycleOverrideFieldsFromTemplate(row),
-        programCycleOverrideFieldsFromTemplate(updated),
+        programCycleOverrideFieldsFromTemplate(row, row.exerciseId),
+        programCycleOverrideFieldsFromTemplate(updated, row.exerciseId),
       )) {
         if (existing) await db.programCycleOverrides.delete(existing.id)
       } else {
@@ -2403,7 +2412,7 @@ export async function updateProgramTemplateExercisePrescription(
           cycleIndex,
           templateExerciseId,
           updated,
-          { now },
+          { now, baseExerciseId: row.exerciseId },
         )
         await db.programCycleOverrides.put({
           ...next,
@@ -2486,6 +2495,75 @@ export async function replaceProgramTemplateExercise(
     }
     await db.workoutTemplates.put({ ...template, updatedAt: now })
     await db.programs.put({ ...program, updatedAt: now })
+    },
+  )
+}
+
+/** Replace a program slot only for the program's current cycle. */
+export async function replaceProgramCycleExercise(
+  programId: string,
+  templateExerciseId: string,
+  replacementExerciseId: string,
+): Promise<void> {
+  const cleanExerciseId = replacementExerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Replacement exercise is required.')
+  const replacement = getExerciseContent(cleanExerciseId)
+  if (!replacement) throw new Error('Replacement exercise was not found.')
+
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+      const program = await db.programs.get(programId)
+      if (!program) throw new Error('Program not found.')
+      const row = await db.templateExercises.get(templateExerciseId)
+      if (!row) throw new Error('Template exercise not found.')
+      const template = await db.workoutTemplates.get(row.templateId)
+      if (!template || !isCurrentProgramTemplate(program, template)) {
+        throw new Error('Template exercise does not belong to this program.')
+      }
+      const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
+      const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
+      const existing = (
+        await db.programCycleOverrides
+          .where('programId')
+          .equals(program.id)
+          .filter(
+            (override) =>
+              override.cycleIndex === cycleIndex &&
+              override.templateExerciseId === templateExerciseId,
+          )
+          .toArray()
+      )[0]
+      const effective = existing ? applyProgramCycleOverride(row, existing) : row
+      if (replacement.id === effective.exerciseId) {
+        throw new Error('Replacement exercise must differ from the current cycle exercise.')
+      }
+      const updated = buildReplacedTemplateExercise(effective, replacement.id)
+      const now = Date.now()
+      if (sameProgramCycleOverrideFields(
+        programCycleOverrideFieldsFromTemplate(row, row.exerciseId),
+        programCycleOverrideFieldsFromTemplate(updated, row.exerciseId),
+      )) {
+        if (existing) await db.programCycleOverrides.delete(existing.id)
+      } else {
+        const next = buildProgramCycleOverrideRecord(
+          program.id,
+          cycleIndex,
+          templateExerciseId,
+          updated,
+          { now, baseExerciseId: row.exerciseId },
+        )
+        await db.programCycleOverrides.put({
+          ...next,
+          id: existing?.id ?? next.id,
+          createdAt: existing?.createdAt ?? next.createdAt,
+        })
+      }
+      await db.programs.put({ ...program, updatedAt: now })
     },
   )
 }
@@ -5269,6 +5347,7 @@ function normalizeBackupProgramCycleOverride(value: unknown, label: string): Pro
     programId: stringField(obj, 'programId', label),
     cycleIndex: Math.max(0, Math.round(finiteNumberField(obj, 'cycleIndex', label))),
     templateExerciseId: stringField(obj, 'templateExerciseId', label),
+    exerciseId: obj.exerciseId == null ? null : stringField(obj, 'exerciseId', label),
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
@@ -5533,6 +5612,12 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
     const template = data.workoutTemplates.find((item) => item.id === templateExercise.templateId)
     if (!template || template.programId !== program.id) {
       throw new Error(`Backup program cycle override ${override.id} points outside its program.`)
+    }
+    if (
+      override.exerciseId?.startsWith(CUSTOM_EXERCISE_ID_PREFIX) &&
+      !customExerciseIds.has(override.exerciseId)
+    ) {
+      throw new Error(`Backup cycle override ${override.id} points to a missing custom exercise.`)
     }
     const key = `${override.programId}:${override.cycleIndex}:${override.templateExerciseId}`
     if (cycleOverrideKeys.has(key)) {

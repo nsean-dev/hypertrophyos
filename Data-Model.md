@@ -438,8 +438,9 @@ authoring.
 The program owns one shared ordered template block across its cycles; prescription edits mutate
 those source templates, not individual cycle instances. The program editor can update one selected
 slot, the current cycle through a `ProgramCycleOverride`, or every program-owned slot with the same
-exercise id. Cycle-specific structural overrides remain a future additive decision. Existing
-workouts and logged sets remain historical source rows and are never rewritten by any scope.
+exercise id. A current-cycle overlay may also carry a replacement `exercise_id` for that slot while
+leaving the shared source exercise and other cycles unchanged. Existing workouts and logged sets
+remain historical source rows and are never rewritten by any scope.
 
 Program cadence fields (`cycle_count`, `workouts_per_week`, `schedule_days`, and
 `session_duration_min`) are editable source metadata after creation. Split and goal are also
@@ -475,8 +476,8 @@ archive is the non-destructive alternative.
 ### ProgramCycleOverride
 
 An additive future-prescription overlay for one program-owned template slot in one zero-based
-cycle. It stores the editable prescription fields only; structural slot metadata, exercise identity,
-and generated warm-up advice remain on `TemplateExercise`.
+cycle. It stores the editable prescription fields plus an optional cycle-only replacement exercise
+id; structural slot metadata and generated warm-up advice remain on `TemplateExercise`.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -484,6 +485,7 @@ and generated warm-up advice remain on `TemplateExercise`.
 | program_id | FK | owning `Program` |
 | cycle_index | int | `0 <= cycle_index < Program.cycle_count` |
 | template_exercise_id | FK | program-owned `TemplateExercise` slot |
+| exercise_id | text? | cycle-only replacement exercise; null keeps the source template exercise |
 | target_sets / target_reps / target_weight_kg | num? | effective cycle prescription |
 | set_type | enum? | normal / backoff / amrap; timed and warmup are excluded |
 | min_reps / max_reps | int? | paired rep bounds |
@@ -549,7 +551,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps` and `setType`; the parser continues to accept the older 11-column and 12-column exports for round-trip compatibility with data already created by the app.
-**Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, and `programRevision` are additive fields on the existing plan/profile/workout/template/program records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType`, `machineStationProfiles`, and `programRevision` values to empty/zero and infer missing logged `setType` from their existing warm-up and duration fields, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+**Full JSON backup (format v8):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, `programRevision`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType`, `machineStationProfiles`, `programRevision`, and cycle-only `exerciseId` values to empty/zero/null and infer missing logged `setType` from their existing warm-up and duration fields, so the current v8 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v8 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

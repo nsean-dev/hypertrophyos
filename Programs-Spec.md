@@ -208,7 +208,7 @@ either the global plan or the stored program intent does not rewrite that block 
 This deliberately avoids a separate `ProgramDay` table for the first build. Rest days are implied by
 `scheduleDays` and the current template pointer. If later cycle-specific rest days, calendar dates,
 or richer per-cycle structure becomes necessary, add records additively rather than rewriting
-templates. The first current-cycle prescription slice uses this record:
+templates. The current-cycle overlay uses this record:
 
 ```ts
 export interface ProgramCycleOverride {
@@ -216,6 +216,8 @@ export interface ProgramCycleOverride {
   programId: string
   cycleIndex: number
   templateExerciseId: string
+  /** Null keeps the source-template exercise; otherwise this is the cycle-only replacement. */
+  exerciseId: string | null
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
@@ -234,11 +236,15 @@ export interface ProgramCycleOverride {
 }
 ```
 
-It materializes only editable prescription fields for one program-owned slot and zero-based cycle.
-The source template remains the fallback for every field not overridden, while the override itself
-is the effective prescription for that slot when the cycle starts. Redundant overlays equal to the
-base prescription are removed. The record is additive and portable through the full backup and
-program JSON formats; it never rewrites a workout or logged set.
+It materializes editable prescription fields for one program-owned slot and zero-based cycle. The
+source template remains the fallback for every field not overridden, while the override itself is
+the effective prescription for that slot when the cycle starts. A non-null `exerciseId` replaces the
+source exercise for that cycle only; slot identity, order, focus, grouping, and preserved targets
+remain attached to the original `TemplateExercise`. Replacing a cycle slot clears exercise-specific
+load, timed, warm-up, and tempo advice using the shared replacement builder, while keeping the
+current effective sets/reps/rest. Redundant overlays equal to the base prescription are removed.
+The record is additive and portable through the full backup and program JSON formats; it never
+rewrites a workout or logged set.
 
 ## Program-derived workouts
 
@@ -358,8 +364,15 @@ program provenance, the program/template link, the absence of logged sets, and t
 It uses the same replacement builder as plan editing, clears movement-specific prescription advice,
 and updates the program day and owning program timestamps in one transaction. It never rewrites the
 current `Workout` or any `ExerciseSet` rows. Canceling the prompt leaves only the session slot
-changed. Cycle-specific structural replacement remains deferred; prescription edits have the
-separate source-edit scopes below.
+changed.
+
+The program editor also offers an explicit **current cycle only** replacement. It writes the
+effective replacement exercise into the current cycle's `ProgramCycleOverride`, leaves the shared
+source slot and other cycle overlays unchanged, and uses the same eligibility/ranking rules as
+ordinary program replacement. A future-program replacement still clears every overlay for the
+source slot because it changes the shared movement; a cycle-only replacement can be removed by
+replacing that cycle with the source exercise or by editing the source day. Neither path rewrites
+existing workouts or logged sets.
 
 ### Program prescription apply scope
 
@@ -374,8 +387,8 @@ prescription editor offers explicit scopes:
   patch is normalized against each row's timed or rep-based compatibility rules.
 - `current_cycle` writes an additive `ProgramCycleOverride` for the selected slot at the program's
   current cycle pointer. The editor reads the effective overlay so a second edit composes on top of
-  the current-cycle prescription. Starting that cycle merges the overlay before progression and
-  deload logic; the shared source template remains unchanged.
+  the current-cycle prescription or exercise replacement. Starting that cycle merges the overlay
+  before progression and deload logic; the shared source template remains unchanged.
 
 All scopes update only future source/override rows and the owning timestamps in one transaction.
 They never rewrite existing `Workout`, `WorkoutExercise`, or `ExerciseSet` rows. Existing
@@ -486,6 +499,10 @@ First code slice should provide pure builders plus thin Dexie operations:
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
   fields while clearing exercise-specific weight, timed-duration, and warm-up advice. It updates the
   program day and owning program timestamps together and must not rewrite workouts or logged sets.
+- `replaceProgramCycleExercise(programId, templateExerciseId, replacementExerciseId)` applies the
+  same validated replacement only at the program's current cycle pointer. It preserves the shared
+  source slot and all other cycle overlays, stores the effective replacement in the additive cycle
+  overlay, clears exercise-specific advice, and never rewrites workouts or logged sets.
 - `applyProgramReplacementFromWorkout(workoutExerciseId, originalExerciseId)` applies a previously
   chosen replacement to the owning program day only after the caller's explicit update decision. It
   requires an unlogged program-derived slot and an exact program-day source match by order and
@@ -510,9 +527,11 @@ First code slice should provide pure builders plus thin Dexie operations:
 
 Full JSON backup should include `programs`, all program-owned template revisions, and
 `programCycleOverrides` with deterministic ordering. `Program.revision` and
-`WorkoutTemplate.programRevision` are additive fields in backup v7; missing values normalize to zero
-for program-owned rows and null for standalone templates.
-The override array is additive to backup v7; older files restore with `programCycleOverrides: []`.
+`WorkoutTemplate.programRevision` are additive fields in backup v8; missing values normalize to zero
+for program-owned rows and null for standalone templates. Missing
+`ProgramCycleOverride.exerciseId` values normalize to null, preserving the prior
+prescription-only behavior. The override array is additive to backup v8; older files restore with
+`programCycleOverrides: []`.
 Restore validates each override's program, cycle, template-day, and template-exercise links before
 replacing local source records.
 
@@ -628,6 +647,9 @@ Cover pure builders and backup normalization first:
 - current-cycle prescription edits materialize an additive overlay, compose on a prior overlay,
   remove redundant overlays, merge before progression/deload at workout start, and leave the base
   template plus workout/log rows untouched
+- current-cycle-only program exercise replacement uses the ranked replacement picker, persists the
+  replacement in the current-cycle overlay, preserves the shared source slot and other cycles, and
+  leaves workout/log rows untouched
 - program settings edits clamp/validate cadence and goal fields, normalize focus/deprioritized intent,
   preserve completed status, clamp an out-of-range cycle pointer, and leave templates, overlays, and
   workout/log rows untouched

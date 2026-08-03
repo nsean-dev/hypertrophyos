@@ -62,6 +62,7 @@ const {
   buildReplacedTemplateExercise,
   buildReplacedWorkoutExercise,
   moveProgramTemplateExercise,
+  replaceProgramCycleExercise,
   removeProgramTemplateExercise,
   replaceProgramTemplateExercise,
   replaceTemplateExercise,
@@ -441,6 +442,55 @@ describe('replaceWorkoutExercise', () => {
     })
   })
 
+  it('preserves a cycle-only replacement when editing its overlay prescription', async () => {
+    const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
+    const currentSlot = { ...templateSlot, targetDurationS: null }
+    const existingOverlay = {
+      id: 'pco-1',
+      programId: program.id,
+      cycleIndex: 0,
+      templateExerciseId: currentSlot.id,
+      exerciseId: replacementExercise.id,
+      targetSets: currentSlot.targetSets,
+      targetReps: currentSlot.targetReps,
+      targetWeightKg: null,
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      progressionMode: null,
+      tempoNotes: null,
+      targetRir: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      restSeconds: currentSlot.restSeconds,
+      createdAt: 3,
+      updatedAt: 4,
+    }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+    mocks.db.templateExercises.get.mockResolvedValue(currentSlot)
+    mocks.db.programCycleOverrides.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        filter: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([existingOverlay]) }),
+      }),
+    })
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      currentSlot.id,
+      { targetSets: 5 },
+      'current_cycle',
+    )
+
+    expect(mocks.db.programCycleOverrides.put).toHaveBeenCalledWith(expect.objectContaining({
+      id: existingOverlay.id,
+      exerciseId: replacementExercise.id,
+      targetSets: 5,
+    }))
+    expect(mocks.db.programCycleOverrides.delete).not.toHaveBeenCalled()
+    expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+  })
+
   it('replaces a program-day exercise and updates both source timestamps atomically', async () => {
     const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
     mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
@@ -468,6 +518,33 @@ describe('replaceWorkoutExercise', () => {
     const templateTimestamp = mocks.db.workoutTemplates.put.mock.calls[0][0].updatedAt
     const programTimestamp = mocks.db.programs.put.mock.calls[0][0].updatedAt
     expect(programTimestamp).toBe(templateTimestamp)
+  })
+
+  it('replaces a program-day exercise only in the current cycle overlay', async () => {
+    const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
+    const currentSlot = { ...templateSlot, targetDurationS: null }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+    mocks.db.templateExercises.get.mockResolvedValue(currentSlot)
+
+    await replaceProgramCycleExercise(program.id, currentSlot.id, replacementExercise.id)
+
+    expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+    expect(mocks.db.programCycleOverrides.put).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'id',
+      programId: program.id,
+      cycleIndex: 0,
+      templateExerciseId: currentSlot.id,
+      exerciseId: replacementExercise.id,
+      targetSets: currentSlot.targetSets,
+      targetReps: currentSlot.targetReps,
+      targetWeightKg: null,
+      targetDurationS: null,
+      restSeconds: currentSlot.restSeconds,
+    }))
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: expect.any(Number),
+    })
   })
 
   it('rejects a slot that is not owned by the supplied program without writing', async () => {

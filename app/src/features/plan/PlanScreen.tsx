@@ -35,6 +35,7 @@ import {
   setActiveProgram,
   setProgramDeloadMode,
   getTemplateExercisesForProgramCycle,
+  replaceProgramCycleExercise,
   replaceProgramTemplateExercise,
   updateProgramSettings,
   updateProgramTemplateExercisePrescription,
@@ -98,6 +99,7 @@ const MACHINE_EXERCISE_OPTIONS = EXERCISES
   .sort((a, b) => a.name.localeCompare(b.name))
 const MAX_VISIBLE_FOCUS_EXERCISES = 40
 const MAX_VISIBLE_PROGRAM_EXERCISES = 40
+type ProgramReplacementScope = 'program' | 'current_cycle'
 
 function parseWeightList(text: string): number[] {
   const values = text
@@ -2069,6 +2071,7 @@ function ProgramDayEditor({
   plan: PlanConfig
 }) {
   const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
+  const [replacementScope, setReplacementScope] = useState<ProgramReplacementScope>('program')
   const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
   const [structuralBusy, setStructuralBusy] = useState<string | null>(null)
   const [exerciseQuery, setExerciseQuery] = useState('')
@@ -2089,11 +2092,19 @@ function ProgramDayEditor({
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, MAX_VISIBLE_PROGRAM_EXERCISES)
 
-  async function replaceSlot(id: string, replacementExerciseId: string) {
+  async function replaceSlot(
+    id: string,
+    replacementExerciseId: string,
+    scope: ProgramReplacementScope,
+  ) {
     if (replacementBusy || structuralBusy || exerciseBusy) return
     setReplacementBusy(id)
     try {
-      await replaceProgramTemplateExercise(program.id, id, replacementExerciseId)
+      if (scope === 'current_cycle') {
+        await replaceProgramCycleExercise(program.id, id, replacementExerciseId)
+      } else {
+        await replaceProgramTemplateExercise(program.id, id, replacementExerciseId)
+      }
       setReplacementSlot(null)
     } catch (err) {
       reportError(err, 'Could not replace program exercise')
@@ -2268,6 +2279,39 @@ function ProgramDayEditor({
                     aria-label={`Replace ${exerciseName}`}
                   >
                     <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
+                    <div
+                      className="mt-2 flex flex-wrap items-center gap-1.5"
+                      role="group"
+                      aria-label={`Replacement scope for ${exerciseName}`}
+                    >
+                      <span className="text-[11px] text-muted-deep">Apply to:</span>
+                      <button
+                        type="button"
+                        aria-pressed={replacementScope === 'program'}
+                        onClick={() => setReplacementScope('program')}
+                        disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
+                        className={`rounded px-2 py-1 text-[11px] font-semibold disabled:opacity-40 ${
+                          replacementScope === 'program'
+                            ? 'bg-accent text-accent-ink'
+                            : 'bg-base-deep text-muted hover:text-ink'
+                        }`}
+                      >
+                        Future program sessions
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={replacementScope === 'current_cycle'}
+                        onClick={() => setReplacementScope('current_cycle')}
+                        disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
+                        className={`rounded px-2 py-1 text-[11px] font-semibold disabled:opacity-40 ${
+                          replacementScope === 'current_cycle'
+                            ? 'bg-accent text-accent-ink'
+                            : 'bg-base-deep text-muted hover:text-ink'
+                        }`}
+                      >
+                        Cycle {cycleIndex + 1} only
+                      </button>
+                    </div>
                     {replacementCandidates.length === 0 ? (
                       <p className="mt-1 text-xs text-muted-deep">
                         No eligible alternatives match this exercise and your current plan.
@@ -2278,7 +2322,7 @@ function ProgramDayEditor({
                           <button
                             key={candidate.exercise.id}
                             type="button"
-                            onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
+                            onClick={() => void replaceSlot(slot.id, candidate.exercise.id, replacementScope)}
                             disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
                             className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
                           >

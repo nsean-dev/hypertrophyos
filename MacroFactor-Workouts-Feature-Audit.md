@@ -146,8 +146,9 @@ HypertrophyOS target:
   - this day,
   - full program.
 - The active replacement slice now defaults to this session only and offers an explicit "update
-  program" decision after an unlogged structural substitution; cycle-specific structural
-  replacement remains deferred.
+  program" decision after an unlogged structural substitution. Program editing can also apply a
+  ranked replacement only to the current cycle through the existing additive cycle overlay; the
+  shared source day and other cycles remain unchanged.
 - Build-from-scratch program days now support adding known exercise slots, moving them within the
   day, and removing them. Movement preserves slot identity and cycle overlays; removal cleans the
   selected slot's overlays and can leave a temporary empty authoring day, while program starts
@@ -156,7 +157,8 @@ HypertrophyOS target:
   pass those bounds into the explainable progression engine. Prescription edits now have explicit
   `this_day` (selected slot), `current_cycle` (an additive overlay for the program pointer's
   cycle), and `all_program` (all matching exercise slots across the shared program template block)
-  scopes; cycle-specific structural overrides remain deferred.
+  scopes; current-cycle exercise replacement uses the same overlay boundary without changing the
+  source slot's identity.
 - Program-day editors now also support optional per-slot tempo notes and a working-set type default
   for rep-based work. The cue and `normal` / `backoff` / `amrap` default are copied into future
   workout slots and shown/used by standard and guided logging; the actual logged `ExerciseSet`
@@ -425,7 +427,7 @@ Do:
 - Stable program structure plus changing progression recommendations.
 - RIR targets and logged RIR.
 - Program target editing with explicit selected-day, current-cycle-only, and all-matching-program-slot
-  apply scopes; cycle-specific structural overrides remain future work.
+  apply scopes, plus current-cycle-only exercise replacement over the same additive overlay.
 - Temporary session edits versus update-program edits.
 - Equipment-aware weights and plate calculations.
 - Bodyweight contribution.

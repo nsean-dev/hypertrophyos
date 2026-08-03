@@ -185,6 +185,8 @@ export interface ProgramCycleOverride {
   programId: string
   cycleIndex: number
   templateExerciseId: string
+  /** Null keeps the source template exercise; otherwise this is the current-cycle replacement. */
+  exerciseId: string | null
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
