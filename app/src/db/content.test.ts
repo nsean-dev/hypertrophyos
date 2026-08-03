@@ -235,6 +235,10 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 9, role: 'secondary', weight: 0.5 },
       { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Overhead_Slam')?.muscles).toEqual([
+      { muscleGroupId: 4, role: 'primary', weight: 1 },
+      { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
+    ])
     const barTricepsExtensionVariants = [
       'Cable_Incline_Triceps_Extension',
       'Cable_Lying_Triceps_Extension',

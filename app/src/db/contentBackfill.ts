@@ -104,6 +104,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'One-Arm_Kettlebell_Clean_and_Jerk': ['quadriceps', 'glutes'],
   // The backward medicine-ball throw starts with a squat and drives through the hips into full extension.
   Backward_Medicine_Ball_Throw: ['quadriceps', 'glutes'],
+  // The overhead slam raises the ball overhead before reversing through shoulder extension into the slam.
+  Overhead_Slam: ['shoulders'],
   // Bar/straight-bar extensions follow the source convention that gripping the implement recruits forearms.
   Cable_Incline_Triceps_Extension: ['forearms'],
   Cable_Lying_Triceps_Extension: ['forearms'],
