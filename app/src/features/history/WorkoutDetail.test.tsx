@@ -19,6 +19,7 @@ const routerMocks = vi.hoisted(() => ({
 const mocks = vi.hoisted(() => ({
   buildEnhancedWorkoutReport: vi.fn(),
   enhancedReportToText: vi.fn(),
+  buildWorkoutCardSvg: vi.fn(),
   getExerciseFeedback: vi.fn(),
   saveExerciseFeedback: vi.fn(),
 }))
@@ -56,6 +57,10 @@ vi.mock('../../ui/hooks', () => ({
 vi.mock('../../lib/workoutReport', () => ({
   buildEnhancedWorkoutReport: mocks.buildEnhancedWorkoutReport,
   enhancedReportToText: mocks.enhancedReportToText,
+}))
+
+vi.mock('../../lib/workoutCard', () => ({
+  buildWorkoutCardSvg: mocks.buildWorkoutCardSvg,
 }))
 
 const SETTINGS: Settings = {
@@ -284,6 +289,7 @@ describe('WorkoutDetail', () => {
     vi.mocked(saveWorkoutAsTemplate).mockReset()
     mocks.buildEnhancedWorkoutReport.mockReset()
     mocks.enhancedReportToText.mockReset()
+    mocks.buildWorkoutCardSvg.mockReset().mockReturnValue('<svg>card</svg>')
     mocks.getExerciseFeedback.mockReset()
     mocks.saveExerciseFeedback.mockReset()
   })
@@ -425,6 +431,43 @@ describe('WorkoutDetail', () => {
     expect(screen.queryByText('Share failed')).not.toBeInTheDocument()
     expect(screen.getByText('Copied')).toBeVisible()
     expect(writeText).toHaveBeenCalledWith('fallback text')
+  })
+
+  it('builds and downloads a local SVG workout card', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const createObjectURL = vi.fn().mockReturnValue('blob:workout-card')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const clickedDownload = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedDownload(this.download)
+    })
+    const user = userEvent.setup()
+
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Export Card' }))
+
+    expect(mocks.buildWorkoutCardSvg).toHaveBeenCalledWith(expect.objectContaining({
+      workoutName: WORKOUT.name,
+      units: SETTINGS.units,
+      volumeKg: 980,
+      exercises: [
+        expect.objectContaining({
+          name: BENCH.name,
+          sets: expect.arrayContaining([
+            expect.objectContaining({ reps: 8, weightKg: 60, isWarmup: false }),
+          ]),
+        }),
+        expect.objectContaining({ name: ROW.name }),
+      ],
+    }))
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/svg+xml')
+    expect(click).toHaveBeenCalled()
+    expect(clickedDownload).toHaveBeenCalledWith('upper-body-a-card.svg')
+    expect(screen.getByText('Card downloaded')).toBeVisible()
+
+    click.mockRestore()
   })
 
   it('keeps the basic workout detail usable when report generation fails', async () => {

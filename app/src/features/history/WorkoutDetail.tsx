@@ -14,9 +14,19 @@ import {
   enhancedReportToText,
   type EnhancedWorkoutReport,
 } from '../../lib/workoutReport'
+import { buildWorkoutCardSvg } from '../../lib/workoutCard'
 import { estimateCalories } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
+
+function cardFileName(workoutName: string): string {
+  const slug = workoutName
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return `${slug || 'workout'}-card.svg`
+}
 
 export default function WorkoutDetail() {
   const { workoutId } = useParams()
@@ -24,6 +34,8 @@ export default function WorkoutDetail() {
   const settings = useSettings()
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const [shareStatus, setShareStatus] = useState<string | null>(null)
+  const [cardStatus, setCardStatus] = useState<string | null>(null)
+  const [cardExporting, setCardExporting] = useState(false)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
   const [enhancedReport, setEnhancedReport] = useState<EnhancedWorkoutReport | null>(null)
@@ -134,6 +146,51 @@ export default function WorkoutDetail() {
     }
   }
 
+  async function exportCard() {
+    if (cardExporting) return
+    setCardExporting(true)
+    setCardStatus(null)
+    try {
+      if (typeof URL.createObjectURL !== 'function') {
+        throw new Error('Card downloads are unavailable in this browser.')
+      }
+      const svg = buildWorkoutCardSvg({
+        workoutName: workout.name,
+        completedLabel: workout.completedAt ? new Date(workout.completedAt).toLocaleDateString() : '',
+        durationMin,
+        volumeKg: volume,
+        calories,
+        units: settings.units,
+        exercises: blocks.map(({ we, exercise, sets }) => ({
+          name: exercise?.name ?? we.exerciseId,
+          sets: sets.map((set) => ({
+            reps: set.reps,
+            weightKg: set.weightKg,
+            isWarmup: set.isWarmup,
+            multiplier: set.multiplier,
+            rir: set.rir,
+            hitFailure: set.hitFailure,
+          })),
+        })),
+      })
+      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+      const anchor = document.createElement('a')
+      anchor.href = url
+      anchor.download = cardFileName(workout.name)
+      anchor.rel = 'noopener'
+      document.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      window.setTimeout(() => URL.revokeObjectURL(url), 0)
+      setCardStatus('Card downloaded')
+    } catch (err) {
+      reportError(err, 'Could not export workout card')
+      setCardStatus('Card export failed')
+    } finally {
+      setCardExporting(false)
+    }
+  }
+
   async function saveTemplate() {
     if (savingTemplate) return // double-tap guard: saving is not idempotent
     setSavingTemplate(true)
@@ -185,6 +242,13 @@ export default function WorkoutDetail() {
             Share Report
           </button>
           <button
+            onClick={exportCard}
+            disabled={cardExporting || blocks.length === 0}
+            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
+          >
+            {cardExporting ? 'Building Card...' : 'Export Card'}
+          </button>
+          <button
             onClick={saveTemplate}
             disabled={savingTemplate || blocks.length === 0}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
@@ -193,6 +257,7 @@ export default function WorkoutDetail() {
           </button>
           {copyStatus && <span className="text-xs text-muted-deep">{copyStatus}</span>}
           {shareStatus && <span className="text-xs text-muted-deep">{shareStatus}</span>}
+          {cardStatus && <span className="text-xs text-muted-deep">{cardStatus}</span>}
           {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
         </div>
       </div>

@@ -27,6 +27,15 @@ when available and falls back to the clipboard on browsers that do not expose it
 remains available as an explicit clipboard action. The payload contains workout/report information
 only; it does not include body metrics, plan settings, or backup data.
 
+### Workout card export
+
+“Export Card” builds a self-contained `image/svg+xml` card from the same derived report inputs and
+downloads it locally with a safe workout-based filename. The card contains the workout name/date,
+duration when known, exercise count, volume, calories when available, and a compact exercise/set
+summary. It includes report data only; no body metrics, plan settings, backup data, remote images,
+or external requests are introduced. Card generation is pure and best-effort: a download failure
+leaves the workout and report state untouched.
+
 Sharing is best-effort and non-blocking: cancellation or unavailable browser APIs leave the local
 workout untouched and surface a short status message.
 
@@ -41,10 +50,10 @@ workout untouched and surface a short status message.
 
 - Render a completed report with PR, target, recovery, and next-session sections.
 - Generate and copy the enhanced text report.
+- Build an escaped, bounded SVG card and download it from the completed report.
 - Use Web Share when available and retain clipboard fallback behavior.
 - Keep loading, missing, empty, and report-failure states usable.
 
 ## Non-goals
 
-Image/card rendering, cloud sharing, public links, and aggregate/year-in-review reports are later
-additive work. The first pass is text-first and browser-native.
+Cloud sharing, public links, and aggregate/year-in-review reports remain later additive work.
