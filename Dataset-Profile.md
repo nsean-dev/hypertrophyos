@@ -44,7 +44,7 @@ The source table intentionally reports the upstream snapshot rather than
 silently rewriting it. The normalized app view applies the existing equipment
 backfill plus a conservative content backfill in
 `app/src/db/contentBackfill.ts`: five original instruction sets, eight
-unambiguous force values, six mechanic values, and one hundred and twenty-four reviewed
+unambiguous force values, six mechanic values, and one hundred and twenty-seven reviewed
 secondary-muscle links. Null remains the honest result for cardio, stretching,
 and movements without one safe force or mechanic classification. Secondary-
 muscle enrichment remains the largest recovery-accuracy gap.
@@ -60,10 +60,10 @@ following app-authored fallbacks at normalization time:
 | Instructions | 5 | Add short original instructions only where the source has none. |
 | Force | 8 | Fill only a single, unambiguous push, pull, or static direction. |
 | Mechanic | 6 | Fill only clearly compound strength or athletic movement patterns. |
-| Secondary muscles | 124 | Add only reviewed links with a clear movement-pattern rationale. |
+| Secondary muscles | 127 | Add only reviewed links with a clear movement-pattern rationale. |
 
 This keeps source provenance auditable while making the runtime library useful
-for browsing and logging. It does not infer secondary muscles broadly: 150 of
+for browsing and logging. It does not infer secondary muscles broadly: 147 of
 the 272 rows without source secondaries still require a separate, reviewed
 mapping pass.
 
@@ -116,7 +116,7 @@ app-authored backfills; the raw source table above remains unchanged.
 
 | Group | As primary | Weighted load |
 |---|---:|---:|
-| Shoulders | 128 | 241.0 |
+| Shoulders | 128 | 242.5 |
 | Quadriceps | 148 | 188.5 |
 | Hamstrings | 79 | 178.0 |
 | Triceps | 71 | 145.0 |
@@ -144,7 +144,7 @@ compound lower-body work.
 2. The app can import the attached sample workout export at 100/100 unique
    exercise-name coverage after aliases plus the two project-authored entries.
 3. Outstanding cleanup:
-   - Enrich secondary muscles on the remaining 150 of 272 rows.
+   - Enrich secondary muscles on the remaining 147 of 272 rows.
    - Validate the bundled exercise-photo catalog on real devices, including
      install quota, service-worker update, and eviction behavior.
    - Add exact photos for project-authored text-only entries when licensed

@@ -159,10 +159,14 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // Plank-supported core work follows the source convention that the shoulders stabilize the support position.
   Plank: ['shoulders'],
   Suspended_Reverse_Crunch: ['shoulders'],
+  // Forearm-plank and ball pull-in core patterns keep the shoulders loaded as upper-body supports.
+  'Butt-Ups': ['shoulders'],
+  'Exercise_Ball_Pull-In': ['shoulders'],
   // Hanging and parallel-bar core work requires continuous shoulder support while the legs move.
   Hanging_Leg_Raise: ['shoulders'],
   Hanging_Pike: ['shoulders'],
   Knee_Hip_Raise_On_Parallel_Bars: ['shoulders'],
+  Wind_Sprints: ['shoulders'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.

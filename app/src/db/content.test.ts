@@ -352,7 +352,12 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
-    const plankSupportedCoreVariants = ['Plank', 'Suspended_Reverse_Crunch']
+    const plankSupportedCoreVariants = [
+      'Plank',
+      'Suspended_Reverse_Crunch',
+      'Butt-Ups',
+      'Exercise_Ball_Pull-In',
+    ]
     for (const id of plankSupportedCoreVariants) {
       expect(getExercise(id)?.muscles).toContainEqual({
         muscleGroupId: 2,
@@ -372,6 +377,11 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    expect(getExercise('Wind_Sprints')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
