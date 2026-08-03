@@ -145,9 +145,11 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   do not apply to those logging modes.
 - JSON backup and the current CSV export preserve the field. CSV import remains backward-compatible
   with the legacy 11-column export by defaulting the missing field to null.
-- Until a separately reviewed weighting rule exists, volume, recovery, strength, PR, target-progress,
-  and progression calculations continue to use full `reps` only. The app must not silently estimate
-  fractional full-rep equivalents from a partial count.
+- For load-based volume and recovery, each recorded partial contributes a fixed 0.5 load-rep credit
+  when the set also has positive full reps. This is a conservative derived-load rule, not a rewrite
+  of the logged full-rep count. Weekly target progress remains set-based; strength, PR, and
+  progression calculations continue to use full `reps` only. Timed/activity rows receive no partial
+  credit.
 
 ## Logged set types
 

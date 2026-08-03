@@ -7,6 +7,7 @@
 import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
+import { effectiveRepCredit } from '../lib/reps'
 import type { ExerciseSet, Experience, MuscleRecoveryState } from '../types'
 
 const HOUR_MS = 3_600_000
@@ -92,8 +93,9 @@ export function decay(deltaHours: number, halfLifeHours: number): number {
 }
 
 /**
- * Effective load (kg-reps) of one working set. Bodyweight / unloaded exercises use a
- * proxy load (fraction x bodyweight x reps) so push-ups/pull-ups still create fatigue.
+ * Effective load (kg-reps) of one working set. Partial reps add conservative load credit.
+ * Bodyweight / unloaded exercises use a
+ * proxy load (fraction x bodyweight x effective reps) so push-ups/pull-ups still create fatigue.
  * Cardio/timed sets (no reps) and machine-only loads return 0.
  */
 export function effectiveSetLoad(
@@ -102,14 +104,15 @@ export function effectiveSetLoad(
   bodyweightKg: number,
   fraction: number,
 ): number {
-  if (set.reps == null || set.reps <= 0) return 0
+  const reps = effectiveRepCredit(set)
+  if (reps <= 0) return 0
   const mult = set.multiplier || 1
   const ex = getExercise(exerciseId)
   if (isBodyweightExercise(ex)) {
-    return set.reps * bodyweightWorkingLoadKg(exerciseId, bodyweightKg, set.weightKg, mult, fraction)
+    return reps * bodyweightWorkingLoadKg(exerciseId, bodyweightKg, set.weightKg, mult, fraction)
   }
   if (set.weightKg != null && set.weightKg > 0) {
-    return set.reps * set.weightKg * mult
+    return reps * set.weightKg * mult
   }
   return 0
 }

@@ -63,6 +63,12 @@ describe('setEst1RM', () => {
       5,
     )
   })
+
+  it('keeps partial reps out of full-rep strength calculations', () => {
+    const full = setEst1RM(set({ reps: 5, weightKg: 80 }), CHEST.id, 85, STRENGTH_CONFIG)
+    const partial = setEst1RM(set({ reps: 5, partialReps: 3, weightKg: 80 }), CHEST.id, 85, STRENGTH_CONFIG)
+    expect(partial).toBe(full)
+  })
   it('is 0 for warm-ups', () => {
     expect(setEst1RM(set({ isWarmup: true }), CHEST.id, 85, STRENGTH_CONFIG)).toBe(0)
   })

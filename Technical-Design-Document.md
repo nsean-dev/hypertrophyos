@@ -90,9 +90,11 @@ Full detail in `Data-Model.md`. Entities:
 - **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (atomic; mirrors `WorkoutExport.csv` columns).
 - **Derived (cached, rebuildable):** `MuscleRecoveryState`, `StrengthScore` (time-series), `WeeklyTarget` + `MuscleTargetProgress`.
 
-**Effective load for a set** = `reps × weight_kg × multiplier` (working sets only). Optional
-`partialReps` is preserved as actual rep-detail source data but is not weighted into derived
-metrics until a separate transparent rule is designed.
+For load-based volume and recovery, a working set's **effective rep credit** is
+`full_reps + (partial_reps × 0.5)`, and its effective load is that credit × `weight_kg ×
+multiplier`. Partial reps remain distinct source data rather than becoming full reps. Weekly
+target progress remains set-based, while strength/PR and progression calculations continue to
+use full reps only.
 
 ---
 

@@ -57,6 +57,15 @@ describe('targets', () => {
     expect(muscles.find((m) => m.muscleGroupId === secondary.muscleGroupId)!.completed).toBe(0.5)
   })
 
+  it('keeps weekly progress set-based when partial reps are logged', () => {
+    const { muscles } = computeWeeklyTargets([set({ partialReps: 4 })], map, {
+      weekStart: start,
+      weekEnd: end,
+      goal: 'general',
+    })
+    expect(muscles.find((m) => m.muscleGroupId === 1)!.completed).toBe(1)
+  })
+
   it('ignores warm-ups and out-of-week sets', () => {
     const { muscles } = computeWeeklyTargets(
       [set({ isWarmup: true }), set({ id: 'old', loggedAt: start - 86_400_000 })],

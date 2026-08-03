@@ -242,8 +242,10 @@ MacroFactor supports:
 HypertrophyOS target:
 - Keep the existing optional `ExerciseSet.rir` and `hitFailure` fields. `ExerciseSet.partialReps`
   now records an optional non-negative count of actual partial reps, remains editable and visible
-  in exports/reports, and is intentionally excluded from derived math until a transparent weighting
-  rule is specified. Standard and guided active rows can now correct reps, partial reps, load,
+  in exports/reports, and contributes a conservative 0.5 load-rep credit per partial to derived
+  volume and recovery. It remains separate from full-rep counts, so weekly set-target progress,
+  strength/PR, and progression math continue to use full reps only. Standard and guided active rows
+  can now correct reps, partial reps, load,
   multiplier, RIR, failure, and notes in place, while guided deletion requires an explicit local
   confirmation. `ExerciseSet.setType` now records the additive atomic categories `normal`, `warmup`,
   `backoff`, `timed`, and `amrap`; rep-based program/template slots may now carry a single working-set

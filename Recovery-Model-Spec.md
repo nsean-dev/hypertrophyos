@@ -11,7 +11,7 @@
 Each working set you log deposits **fatigue** into the muscles it works (more into primary movers, less into secondaries). Fatigue then **decays exponentially** over time as the muscle recovers. A muscle's `recovered_pct` is just how much of its accumulated fatigue has decayed away, scaled against a personal capacity.
 
 Three inputs decide how much fatigue a set deposits:
-1. **How much work** — the set's volume load (reps × weight).
+1. **How much work** — the set's volume load (full reps plus half-credit partial reps × weight).
 2. **How involved the muscle was** — primary (full) vs secondary (half).
 3. **How long ago** — older fatigue has already partly decayed.
 
@@ -22,7 +22,7 @@ Three inputs decide how much fatigue a set deposits:
 | Input | Source | Role |
 |---|---|---|
 | Working sets (last ~10 days) | `ExerciseSet` where `is_warmup = false` | the fatigue events |
-| Effective load per set | `reps × weight_kg × multiplier` | work magnitude |
+| Effective load per set | `(full reps + partial reps × 0.5) × weight_kg × multiplier` | work magnitude for load-based fatigue |
 | Muscle involvement | `ExerciseMuscle.weight` (1.0 primary / 0.5 secondary) | distributes work to muscles |
 | Time since set | `now − logged_at` | drives decay |
 | Per-muscle recovery rate | model parameter (table below) | how fast a muscle bounces back |
@@ -45,6 +45,11 @@ decay(Δt, m) = exp( −ln(2) × Δt / half_life(m) )
 - `Δt` = hours since the set was logged.
 - `half_life(m)` = hours for that muscle's fatigue to halve (table in §5).
 - At `Δt = 0`, `decay = 1` (full fatigue); at `Δt = half_life`, `decay = 0.5`; and so on.
+
+For a rep-based working set, `effective_load` uses `effective_rep_credit × weight_kg ×
+multiplier`, where `effective_rep_credit = full_reps + (partial_reps × 0.5)`. This fixed half-rep
+credit applies to volume and recovery only; partial reps do not increase full-rep counts or enter
+strength, PR, target-progress, or progression calculations.
 
 ### Total current fatigue for a muscle
 Sum the decayed contribution of every recent working set that touches it:
@@ -106,8 +111,11 @@ These are deliberately conservative and centralized in one config table so they 
 
 ## 6. Edge cases & rules
 
-- **Bodyweight exercises** (`weight_kg = 0`): substitute a proxy load = `bodyweight_fraction × user_bodyweight × reps`, where `bodyweight_fraction` is a per-exercise estimate (e.g. push-up ≈ 0.65). Default to a mid value if unknown.
+- **Bodyweight exercises** (`weight_kg = 0`): substitute a proxy load = `bodyweight_fraction × user_bodyweight × effective_rep_credit`, where `bodyweight_fraction` is a per-exercise estimate (e.g. push-up ≈ 0.65). Default to a mid value if unknown.
 - **Cardio / timed sets** (`duration_s`/`distance_m`, no reps×weight): out of scope for muscle fatigue in v1; they don't deposit strength fatigue. Revisit if cardio recovery is wanted later.
+- **Partial reps:** each recorded partial contributes a fixed 0.5 load-rep credit when the set also
+  has positive full reps. The shared rule is deliberately conservative and centralized so it can be
+  tuned later without changing logged source rows.
 - **Missing secondary muscles** (272 exercises): until backfilled, those exercises only fatigue primaries — under-counts assisting muscles. This is exactly why the §Dataset-Profile cleanup matters.
 - **Lookback window:** only sum sets from the last ~10 days; older sets have decayed to negligible fatigue, so ignoring them is safe and cheap.
 - **Recompute trigger:** recompute on app open, after logging a set, and on a timer while the app is open (decay is continuous in time).
@@ -149,6 +157,7 @@ With triceps capacity 1200 → ratio 0.46 → **recovered ≈ 54%** (recovering,
 - experience-level capacity defaults
 - bodyweight load fractions per exercise
 - lookback window length
+- partial-rep load credit (currently 0.5 per recorded partial)
 
 Keeping every magic number in a single config table means the model can be calibrated against real logged data later without rewriting logic.
 

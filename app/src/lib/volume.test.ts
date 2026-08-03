@@ -30,10 +30,14 @@ function set(partial: Partial<ExerciseSet>): ExerciseSet {
 }
 
 describe('volume', () => {
-  it('computes effective load as reps x weight x multiplier', () => {
+  it('computes effective load as full reps x weight x multiplier when no partials are present', () => {
     expect(effectiveLoad(set({ reps: 8, weightKg: 80, multiplier: 1 }))).toBe(640)
     // dumbbells: multiplier 2
     expect(effectiveLoad(set({ reps: 10, weightKg: 20, multiplier: 2 }))).toBe(400)
+  })
+
+  it('credits partial reps at half weight for load-based volume', () => {
+    expect(effectiveLoad(set({ reps: 10, partialReps: 2, weightKg: 50 }))).toBe(550)
   })
 
   it('excludes warm-up sets from load', () => {
@@ -70,6 +74,11 @@ describe('volume', () => {
       externalLoadKg: 640,
       bodyweightProxyKg: 0,
       totalKg: 640,
+    })
+    expect(volumeMixForSet(set({ reps: 10, partialReps: 2, weightKg: 10 }), 'Pushups', 80)).toEqual({
+      externalLoadKg: 110,
+      bodyweightProxyKg: 572,
+      totalKg: 682,
     })
   })
 

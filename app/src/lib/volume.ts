@@ -1,14 +1,16 @@
-// Effective load and workout volume. Per Data-Model.md:
-// effective load for a set = reps x weight_kg x multiplier (working sets only).
+// Effective load and workout volume. Per Data-Model.md, load-based volume uses the shared
+// effective rep credit: full reps plus 0.5 load-rep credit per recorded partial.
 import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from './bodyweightLoad'
+import { effectiveRepCredit } from './reps'
 import type { ExerciseSet } from '../types'
 
-/** Effective load (kg-reps) for a single set. Warm-ups and non-rep sets contribute 0. */
+/** Effective load (kg-reps) for a single set. Partial reps add conservative load credit. */
 export function effectiveLoad(set: ExerciseSet): number {
-  if (set.isWarmup) return 0
-  if (set.reps == null || set.weightKg == null) return 0
-  return set.reps * set.weightKg * (set.multiplier || 1)
+  if (set.weightKg == null) return 0
+  const reps = effectiveRepCredit(set)
+  if (reps <= 0) return 0
+  return reps * set.weightKg * (set.multiplier || 1)
 }
 
 /** True if the set is a working (non-warmup) set with reps logged. */
@@ -51,12 +53,13 @@ export function volumeMixForSet(
   exerciseId: string,
   bodyweightKg: number,
 ): VolumeMix {
-  if (!isWorkingSet(set) || set.reps == null || set.reps <= 0) return EMPTY_VOLUME_MIX
+  if (!isWorkingSet(set)) return EMPTY_VOLUME_MIX
   const exercise = getExercise(exerciseId)
   if (!exercise) return EMPTY_VOLUME_MIX
 
   const multiplier = Math.max(0, set.multiplier || 1)
-  const reps = set.reps
+  const reps = effectiveRepCredit(set)
+  if (reps <= 0) return EMPTY_VOLUME_MIX
   const externalLoadKg = reps * Math.max(0, set.weightKg ?? 0) * multiplier
   if (!isBodyweightExercise(exercise)) {
     return { externalLoadKg, bodyweightProxyKg: 0, totalKg: externalLoadKg }

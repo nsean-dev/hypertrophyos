@@ -240,7 +240,7 @@ A single session (planned or completed).
 | generation_reasons | text[] | deterministic user-facing reasons captured by the live generator; empty for non-generated plans |
 | gym_profile_id | FK? | where it was done |
 | est_calories | int? | derived/cached |
-| total_volume_kg | float? | derived/cached (Σ reps×weight×multiplier of working sets) |
+| total_volume_kg | float? | derived/cached (Σ effective-rep-credit×weight×multiplier of working sets) |
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
@@ -284,14 +284,16 @@ An exercise slot within a workout, in order.
 | is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
 | note | text? | Note | |
 | multiplier | float | multiplier | per-side loading (e.g. dumbbells = 2.0) |
-| partial_reps | int? | partialReps | optional count of additional partial reps completed after the full `reps` count; non-negative; does not change current full-rep-derived volume/strength/recovery math |
+| partial_reps | int? | partialReps | optional count of additional partial reps completed after the full `reps` count; non-negative; each contributes 0.5 load-rep credit to volume/recovery only |
 | rir | int? | | reps in reserve, 0–10; optional effort signal for progression |
 | hit_failure | bool | | true when the set reached failure / no more reps |
 | logged_at | datetime | Date | |
 | is_pr | bool | | derived flag |
 
-> **Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
-> `partial_reps` is preserved as an actual logging detail, but has no derived-metric weighting until a separate transparent rule is designed.
+> For load-based volume and recovery, **effective rep credit** = `full_reps + (partial_reps × 0.5)`;
+> effective load = effective rep credit × `weight_kg × multiplier` (working sets only).
+> `partial_reps` remains an actual logging detail, not a full-rep count. Weekly target progress is
+> set-based, and strength/PR/progression math continues to use full reps only.
 > `set_type` is descriptive for current derived math: `normal`, `backoff`, and `amrap` remain working sets;
 > `warmup` is synchronized to `is_warmup = true`; and `timed` remains governed by the existing duration/activity
 > rules. Legacy rows without `set_type` infer `warmup` from `is_warmup`, `timed` from a positive duration, and

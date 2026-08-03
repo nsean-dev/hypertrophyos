@@ -46,9 +46,13 @@ describe('decay', () => {
 })
 
 describe('effectiveSetLoad', () => {
-  it('is reps x weight x multiplier for loaded sets', () => {
+  it('uses full reps x weight x multiplier when no partial reps are present', () => {
     expect(effectiveSetLoad(set({ reps: 8, weightKg: 80, multiplier: 1 }), CHEST.id, 80, 0.65)).toBe(640)
     expect(effectiveSetLoad(set({ reps: 10, weightKg: 20, multiplier: 2 }), CHEST.id, 80, 0.65)).toBe(400)
+  })
+
+  it('adds half-rep load credit for logged partial reps', () => {
+    expect(effectiveSetLoad(set({ reps: 10, partialReps: 2, weightKg: 80 }), CHEST.id, 80, 0.65)).toBe(880)
   })
 
   it('uses a bodyweight proxy for unloaded bodyweight exercises', () => {

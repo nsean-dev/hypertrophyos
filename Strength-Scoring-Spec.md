@@ -21,6 +21,8 @@ est_1rm = weight × (1 + reps / 30)
 - For `reps = 1`, est_1rm = weight (correct).
 - Epley is simple, widely used, and accurate in the 1–10 rep range. Above ~12 reps it drifts, so **cap the rep count used to ~12** (sets above that estimate 1RM from reps=12; they're endurance work, not max-strength signal).
 - Apply per **working set** (warm-ups excluded). `weight` includes the `multiplier` and any added weight.
+- Partial reps remain visible source detail but do not increase the full-rep count used by Epley,
+  est-1RM, PR detection, or strength trends.
 - **Bodyweight exercises:** use the bodyweight proxy load from the recovery spec (bodyweight_fraction × user_bodyweight) as `weight`, so pull-ups/push-ups still produce a strength signal. Pure rep-only sets with no load model are excluded.
 
 **Per-exercise current est-1RM** = the best (max) est_1rm from that exercise's recent working sets (e.g. trailing 4–6 weeks), so a single fluke isn't permanent but a real PR registers immediately.
