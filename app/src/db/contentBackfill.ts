@@ -174,6 +174,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // These mobility rows explicitly use a push-up position to support the torso while the legs move.
   Inchworm: ['shoulders'],
   Groiners: ['shoulders'],
+  // This wall-supported calf stretch explicitly places body weight on the forearms.
+  Calf_Stretch_Elbows_Against_Wall: ['forearms'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // Side-leg abduction follows the same gluteal support pattern as the band walk.

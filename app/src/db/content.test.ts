@@ -395,6 +395,10 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 13, role: 'primary', weight: 1 },
       { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Calf_Stretch_Elbows_Against_Wall')?.muscles).toEqual([
+      { muscleGroupId: 12, role: 'primary', weight: 1 },
+      { muscleGroupId: 8, role: 'secondary', weight: 0.5 },
+    ])
     const hipIsolationVariants = ['Cable_Hip_Adduction', 'Hip_Flexion_with_Band']
     for (const id of hipIsolationVariants) {
       expect(getExercise(id)?.muscles).toContainEqual({
