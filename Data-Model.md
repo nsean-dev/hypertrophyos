@@ -410,7 +410,9 @@ temporarily own zero `TemplateExercise` rows. These are source-plan editing stat
 workouts: the program UI keeps an empty shell in the library, and workout creation rejects a
 program with no days or a selected day with no exercises. Adding the first exercise creates the
 same prescription shape used by other program paths, with standard starter sets/reps and the
-device's default rest setting. No workout or logged-set row is created by authoring.
+device's default rest setting. Reordering changes only contiguous `order_index`; removing a slot
+also removes only its future cycle overlays. No workout or logged-set row is created or rewritten by
+authoring.
 
 The program owns one shared ordered template block across its cycles; prescription edits mutate
 those source templates, not individual cycle instances. The program editor can update one selected

@@ -88,6 +88,22 @@ backup version. Empty program-owned templates are permitted only as an in-progre
 state, while generated, starter, saved-workout, and imported program paths continue to require
 complete day prescriptions.
 
+### Program exercise structural editing
+
+Program-day exercise slots are source-plan rows and can be structurally edited without changing
+history:
+
+- `moveProgramTemplateExercise(programId, templateExerciseId, direction)` reorders the selected
+  program-owned slot within its day, compacts `orderIndex`, preserves the slot id and all cycle
+  overlays, and updates the day/program timestamps.
+- `removeProgramTemplateExercise(programId, templateExerciseId)` removes the selected
+  program-owned slot, compacts the remaining slots, and deletes cycle overlays that point to the
+  removed slot. A program day may temporarily become empty during authoring; starting that day
+  still rejects it with the existing no-exercises guard.
+- Both operations validate the supplied program link and update only program source rows. They do
+  not delete or rewrite `Workout`, `WorkoutExercise`, or `ExerciseSet` history, including history
+  created from an earlier version of the day.
+
 ## First data model
 
 The first implementation should add the smallest source records needed for ordered program days:
@@ -364,6 +380,10 @@ First code slice should provide pure builders plus thin Dexie operations:
   exercise rows; `addProgramDay(programId, name)` appends a blank program-owned day; and
   `addProgramTemplateExercise(programId, templateId, exerciseId)` appends a known exercise with
   the standard starter prescription while validating program ownership.
+- `moveProgramTemplateExercise(programId, templateExerciseId, direction)` reorders a slot within
+  its owned day while preserving slot identity and overlays; `removeProgramTemplateExercise(...)`
+  removes a slot, compacts the day, and cleans its cycle overlays while allowing a temporary empty
+  authoring day.
 - `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
   workouts, preserving the originals as reusable saved workouts.
 - `listProgramSummaries()` returns programs with day count and active marker.
@@ -468,9 +488,9 @@ First program UI should stay utilitarian:
   rest, set type, tempo, and progression fields.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
-  controls, an inline editor for each day's future exercise prescriptions with explicit selected-day,
-  current-cycle-only, or all-matching-program-slot apply scope, a cadence/goal/emphasis editor, and
-  a ranked replacement picker for each program-day exercise.
+  controls, an inline editor for each day's future exercise prescriptions with add, move, remove,
+  explicit selected-day, current-cycle-only, or all-matching-program-slot apply scope, a
+  cadence/goal/emphasis editor, and a ranked replacement picker for each program-day exercise.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -522,6 +542,9 @@ Cover pure builders and backup normalization first:
 - scratch-program creation leaves an empty library shell, blank-day creation appends an ordered
   empty manual template, and adding an exercise validates ownership/content and uses starter
   prescription defaults
+- program exercise movement preserves slot identity/order compaction and cycle overlays, while
+  removal compacts the day, removes only the selected slot's overlays, allows a temporary empty
+  authoring day, and leaves workout/log rows untouched
 - every starter-program catalog entry resolves all exercise names and uses positive fixed
   sets/reps/rest prescriptions
 - starter-program creation produces fresh, linked program/template/slot records and zero workouts

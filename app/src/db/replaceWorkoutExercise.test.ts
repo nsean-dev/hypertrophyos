@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
       get: vi.fn(),
       put: vi.fn(),
       bulkPut: vi.fn(),
+      delete: vi.fn(),
       where: vi.fn(),
     },
     programCycleOverrides: {
@@ -58,6 +59,8 @@ vi.mock('./content', () => ({
 const {
   buildReplacedTemplateExercise,
   buildReplacedWorkoutExercise,
+  moveProgramTemplateExercise,
+  removeProgramTemplateExercise,
   replaceProgramTemplateExercise,
   replaceTemplateExercise,
   replaceWorkoutExercise,
@@ -162,6 +165,7 @@ describe('replaceWorkoutExercise', () => {
     mocks.db.templateExercises.get.mockReset().mockResolvedValue(templateSlot)
     mocks.db.templateExercises.put.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.bulkPut.mockReset().mockResolvedValue(undefined)
+    mocks.db.templateExercises.delete.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.where.mockReset()
     mocks.db.programCycleOverrides.where.mockReset().mockReturnValue({
       equals: vi.fn().mockReturnValue({
@@ -474,6 +478,62 @@ describe('replaceWorkoutExercise', () => {
       replaceProgramTemplateExercise(program.id, templateSlot.id, 'missing'),
     ).rejects.toThrow('Replacement exercise was not found.')
     expect(mocks.db.transaction).not.toHaveBeenCalled()
+  })
+
+  it('moves a program slot while preserving identity and updating both source timestamps', async () => {
+    const programTemplate = { ...template, programId: program.id, source: 'manual' as const, sourceWorkoutId: null }
+    const secondSlot = { ...templateSlot, id: 'te-2', orderIndex: 0, exerciseId: replacementExercise.id }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+    mocks.db.templateExercises.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        sortBy: vi.fn().mockResolvedValue([secondSlot, templateSlot]),
+      }),
+    })
+
+    await moveProgramTemplateExercise(program.id, templateSlot.id, -1)
+
+    expect(mocks.db.templateExercises.bulkPut).toHaveBeenCalledWith([
+      { ...templateSlot, orderIndex: 0 },
+      { ...secondSlot, orderIndex: 1 },
+    ])
+    expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
+      ...programTemplate,
+      updatedAt: expect.any(Number),
+    })
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: expect.any(Number),
+    })
+  })
+
+  it('removes a program slot, cleans its overlays, and permits an empty authoring day', async () => {
+    const programTemplate = { ...template, programId: program.id, source: 'manual' as const, sourceWorkoutId: null }
+    const overlay = { id: 'pco-1', programId: program.id, templateExerciseId: templateSlot.id }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+    mocks.db.templateExercises.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        sortBy: vi.fn().mockResolvedValue([templateSlot]),
+      }),
+    })
+    mocks.db.programCycleOverrides.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        filter: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([overlay]) }),
+      }),
+    })
+
+    await removeProgramTemplateExercise(program.id, templateSlot.id)
+
+    expect(mocks.db.templateExercises.delete).toHaveBeenCalledWith(templateSlot.id)
+    expect(mocks.db.templateExercises.bulkPut).not.toHaveBeenCalled()
+    expect(mocks.db.programCycleOverrides.bulkDelete).toHaveBeenCalledWith([overlay.id])
+    expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
+      ...programTemplate,
+      updatedAt: expect.any(Number),
+    })
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: expect.any(Number),
+    })
   })
 
   it('builds a saved-template replacement as a pure, non-mutating operation', () => {

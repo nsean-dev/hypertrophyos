@@ -23,7 +23,9 @@ import {
   listProgramDaySummaries,
   listProgramSummaries,
   listTemplateSummaries,
+  moveProgramTemplateExercise,
   moveProgramDay,
+  removeProgramTemplateExercise,
   renameProgramDay,
   renameProgram,
   restartCompletedProgram,
@@ -1746,6 +1748,7 @@ function ProgramDayEditor({
 }) {
   const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
   const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
+  const [structuralBusy, setStructuralBusy] = useState<string | null>(null)
   const [exerciseQuery, setExerciseQuery] = useState('')
   const [selectedExerciseId, setSelectedExerciseId] = useState('')
   const [exerciseBusy, setExerciseBusy] = useState(false)
@@ -1765,7 +1768,7 @@ function ProgramDayEditor({
     .slice(0, MAX_VISIBLE_PROGRAM_EXERCISES)
 
   async function replaceSlot(id: string, replacementExerciseId: string) {
-    if (replacementBusy) return
+    if (replacementBusy || structuralBusy || exerciseBusy) return
     setReplacementBusy(id)
     try {
       await replaceProgramTemplateExercise(program.id, id, replacementExerciseId)
@@ -1778,7 +1781,7 @@ function ProgramDayEditor({
   }
 
   async function addExercise() {
-    if (exerciseBusy || replacementBusy || !selectedExerciseId) return
+    if (exerciseBusy || replacementBusy || structuralBusy || !selectedExerciseId) return
     setExerciseBusy(true)
     try {
       await addProgramTemplateExercise(program.id, templateId, selectedExerciseId)
@@ -1788,6 +1791,36 @@ function ProgramDayEditor({
       reportError(err, 'Could not add program exercise')
     } finally {
       setExerciseBusy(false)
+    }
+  }
+
+  async function moveSlot(id: string, direction: -1 | 1) {
+    if (structuralBusy || replacementBusy || exerciseBusy) return
+    setStructuralBusy(id)
+    try {
+      await moveProgramTemplateExercise(program.id, id, direction)
+    } catch (err) {
+      reportError(err, 'Could not move program exercise')
+    } finally {
+      setStructuralBusy(null)
+    }
+  }
+
+  async function removeSlot(id: string, exerciseName: string) {
+    if (
+      structuralBusy ||
+      replacementBusy ||
+      exerciseBusy ||
+      !window.confirm(`Remove ${exerciseName} from this program day? Existing workout history stays unchanged.`)
+    ) return
+    setStructuralBusy(id)
+    try {
+      await removeProgramTemplateExercise(program.id, id)
+      setReplacementSlot(null)
+    } catch (err) {
+      reportError(err, 'Could not remove program exercise')
+    } finally {
+      setStructuralBusy(null)
     }
   }
 
@@ -1810,14 +1843,14 @@ function ProgramDayEditor({
             onChange={(e) => setExerciseQuery(e.target.value)}
             placeholder="Search exercises"
             aria-label={`Search exercises for ${program.name} ${templateId}`}
-            disabled={exerciseBusy || replacementBusy != null}
+            disabled={exerciseBusy || replacementBusy != null || structuralBusy != null}
             className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
           />
           <select
             value={selectedExerciseId}
             onChange={(e) => setSelectedExerciseId(e.target.value)}
             aria-label={`Exercise to add to ${program.name} ${templateId}`}
-            disabled={exerciseBusy || replacementBusy != null}
+            disabled={exerciseBusy || replacementBusy != null || structuralBusy != null}
             className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
           >
             <option value="">Choose exercise</option>
@@ -1830,7 +1863,7 @@ function ProgramDayEditor({
           <button
             type="button"
             onClick={() => void addExercise()}
-            disabled={exerciseBusy || replacementBusy != null || !selectedExerciseId}
+            disabled={exerciseBusy || replacementBusy != null || structuralBusy != null || !selectedExerciseId}
             className="min-h-9 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
           >
             {exerciseBusy ? 'Adding...' : 'Add exercise'}
@@ -1844,26 +1877,58 @@ function ProgramDayEditor({
         <p className="mt-2 text-xs text-muted-deep">No exercises in this program day.</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
-          {exercises.map((slot) => {
+          {exercises.map((slot, index) => {
             const exercise = getExercise(slot.exerciseId)
             const exerciseName = exercise?.name ?? slot.exerciseId
             const replacementCandidates = exercise
               ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
               : []
-            const disabled = replacementBusy != null || exerciseBusy
+            const disabled = replacementBusy != null || exerciseBusy || structuralBusy != null
             return (
               <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
                 <div className="flex items-start justify-between gap-2">
                   <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
-                  <button
-                    type="button"
-                    onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
-                    disabled={disabled}
-                    aria-label={`Replace ${exerciseName}`}
-                    className="shrink-0 rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
-                  >
-                    {replacementSlot === slot.id ? 'Close' : 'Replace'}
-                  </button>
+                  <div className="flex shrink-0 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
+                      disabled={disabled}
+                      aria-label={`Replace ${exerciseName}`}
+                      className="rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
+                    >
+                      {replacementSlot === slot.id ? 'Close' : 'Replace'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void moveSlot(slot.id, -1)}
+                      disabled={disabled || index === 0}
+                      aria-label={`Move ${exerciseName} up`}
+                      title="Move exercise up"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                    >
+                      <ChevronUpIcon className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void moveSlot(slot.id, 1)}
+                      disabled={disabled || index === exercises.length - 1}
+                      aria-label={`Move ${exerciseName} down`}
+                      title="Move exercise down"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                    >
+                      <ChevronDownIcon className="h-4 w-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void removeSlot(slot.id, exerciseName)}
+                      disabled={disabled}
+                      aria-label={`Remove ${exerciseName} from program day`}
+                      title="Remove exercise"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-rose-400 disabled:opacity-30"
+                    >
+                      <TrashIcon className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
                 <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose this day, the current cycle only, or every matching program slot.</p>
                 <TemplatePrescriptionForm
@@ -1892,7 +1957,7 @@ function ProgramDayEditor({
                             key={candidate.exercise.id}
                             type="button"
                             onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
-                            disabled={replacementBusy != null}
+                            disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
                             className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
                           >
                             <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>

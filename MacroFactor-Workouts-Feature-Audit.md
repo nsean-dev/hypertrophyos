@@ -148,6 +148,10 @@ HypertrophyOS target:
 - The active replacement slice now defaults to this session only and offers an explicit "update
   program" decision after an unlogged structural substitution; cycle-specific structural
   replacement remains deferred.
+- Build-from-scratch program days now support adding known exercise slots, moving them within the
+  day, and removing them. Movement preserves slot identity and cycle overlays; removal cleans the
+  selected slot's overlays and can leave a temporary empty authoring day, while program starts
+  continue to reject an empty day and historical workout/log rows remain untouched.
 - Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
   pass those bounds into the explainable progression engine. Prescription edits now have explicit
   `this_day` (selected slot), `current_cycle` (an additive overlay for the program pointer's
@@ -442,8 +446,9 @@ P4 should now be ordered:
 1. Program data model and local JSON import/export.
 2. Program creator wizard: goal, frequency, duration, gym, split, experience, deload, focus points, deprioritized muscles. Generated-program creation now applies the chosen muscle emphasis to a copied plan and snapshots it on the portable program record; program settings can now edit that intent after creation without rebuilding stable days or logs. Explicit regeneration remains a later slice.
 3. Program editor: cycles, days, rest days, exercises, sets, rep ranges, RIR, rest, set types. The
-   build-from-scratch path now creates an empty shell, appends blank days, and adds known exercise
-   slots before the existing prescription editor fills in the detailed plan.
+   build-from-scratch path now creates an empty shell, appends blank days, adds known exercise
+   slots, and supports moving/removing them before the existing prescription editor fills in the
+   detailed plan.
 4. Saved workouts as a simpler template surface.
 5. Guided active workout mode.
 6. Partial reps, RIR, failure, myo/drop sets.

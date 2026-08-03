@@ -1362,6 +1362,18 @@ export function removeTemplateExerciseFromList(
   return compactTemplateExerciseOrder(ordered.filter((te) => te.id !== templateExerciseId))
 }
 
+/** Remove a program slot and compact its day; program authoring may temporarily leave a day empty. */
+export function removeProgramTemplateExerciseFromList(
+  sourceExercises: TemplateExercise[],
+  templateExerciseId: string,
+): TemplateExercise[] {
+  const ordered = orderedTemplateExercises(sourceExercises)
+  if (!ordered.some((te) => te.id === templateExerciseId)) {
+    throw new Error('Program template exercise not found.')
+  }
+  return compactTemplateExerciseOrder(ordered.filter((te) => te.id !== templateExerciseId))
+}
+
 export interface TemplateExercisePrescriptionPatch {
   targetSets?: number | null
   targetReps?: number | null
@@ -2125,6 +2137,33 @@ export async function moveTemplateExercise(templateExerciseId: string, direction
   })
 }
 
+/** Reorder a program-owned exercise slot without changing its identity, overlays, or history. */
+export async function moveProgramTemplateExercise(
+  programId: string,
+  templateExerciseId: string,
+  direction: -1 | 1,
+): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const row = await db.templateExercises.get(templateExerciseId)
+    if (!row) throw new Error('Program template exercise not found.')
+    const template = await db.workoutTemplates.get(row.templateId)
+    if (!template || template.programId !== program.id) {
+      throw new Error('Program template exercise not found.')
+    }
+    const next = moveTemplateExerciseInList(
+      await getTemplateExercises(row.templateId),
+      templateExerciseId,
+      direction,
+    )
+    const now = Date.now()
+    await db.templateExercises.bulkPut(next)
+    await db.workoutTemplates.put({ ...template, updatedAt: now })
+    await db.programs.put({ ...program, updatedAt: now })
+  })
+}
+
 export async function removeTemplateExercise(templateExerciseId: string): Promise<void> {
   const row = await db.templateExercises.get(templateExerciseId)
   if (!row) throw new Error('Template exercise not found.')
@@ -2141,6 +2180,47 @@ export async function removeTemplateExercise(templateExerciseId: string): Promis
     if (next.length > 0) await db.templateExercises.bulkPut(next)
     await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
   })
+}
+
+/** Remove a program-owned exercise slot, its cycle overlays, and no historical workout rows. */
+export async function removeProgramTemplateExercise(
+  programId: string,
+  templateExerciseId: string,
+): Promise<void> {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+      const program = await db.programs.get(programId)
+      if (!program) throw new Error('Program not found.')
+      const row = await db.templateExercises.get(templateExerciseId)
+      if (!row) throw new Error('Program template exercise not found.')
+      const template = await db.workoutTemplates.get(row.templateId)
+      if (!template || template.programId !== program.id) {
+        throw new Error('Program template exercise not found.')
+      }
+      const next = removeProgramTemplateExerciseFromList(
+        await getTemplateExercises(row.templateId),
+        templateExerciseId,
+      )
+      const overrides = await db.programCycleOverrides
+        .where('programId')
+        .equals(program.id)
+        .filter((override) => override.templateExerciseId === templateExerciseId)
+        .toArray()
+      const now = Date.now()
+      await db.templateExercises.delete(templateExerciseId)
+      if (next.length > 0) await db.templateExercises.bulkPut(next)
+      if (overrides.length > 0) {
+        await db.programCycleOverrides.bulkDelete(overrides.map((override) => override.id))
+      }
+      await db.workoutTemplates.put({ ...template, updatedAt: now })
+      await db.programs.put({ ...program, updatedAt: now })
+    },
+  )
 }
 
 /** Update a saved slot's future-session targets without rewriting any workout or logged set. */

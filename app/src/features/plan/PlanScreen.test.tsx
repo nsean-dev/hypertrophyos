@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   createGeneratedProgram: vi.fn(),
   createProgramFromScratch: vi.fn(),
   createStarterProgram: vi.fn(),
+  moveProgramTemplateExercise: vi.fn(),
+  removeProgramTemplateExercise: vi.fn(),
   restartCompletedProgram: vi.fn(),
   setProgramDeloadMode: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
@@ -67,7 +69,9 @@ vi.mock('../../db/operations', () => ({
   listProgramDaySummaries: vi.fn(),
   listProgramSummaries: vi.fn(),
   listTemplateSummaries: vi.fn(),
+  moveProgramTemplateExercise: (...args: unknown[]) => mocks.moveProgramTemplateExercise(...args),
   moveProgramDay: vi.fn(),
+  removeProgramTemplateExercise: (...args: unknown[]) => mocks.removeProgramTemplateExercise(...args),
   renameProgram: vi.fn(),
   renameProgramDay: vi.fn(),
   restartCompletedProgram: (...args: unknown[]) => mocks.restartCompletedProgram(...args),
@@ -201,6 +205,10 @@ describe('PlanScreen plan input edges', () => {
     mocks.addProgramDay.mockResolvedValue('day-id')
     mocks.addProgramTemplateExercise.mockReset()
     mocks.addProgramTemplateExercise.mockResolvedValue('slot-id')
+    mocks.moveProgramTemplateExercise.mockReset()
+    mocks.moveProgramTemplateExercise.mockResolvedValue(undefined)
+    mocks.removeProgramTemplateExercise.mockReset()
+    mocks.removeProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.restartCompletedProgram.mockReset()
     mocks.restartCompletedProgram.mockResolvedValue(undefined)
     mocks.setProgramDeloadMode.mockReset()
@@ -557,6 +565,96 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Add exercise' }))
 
     expect(mocks.addProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'wt-1', 'bench')
+  })
+
+  it('reorders and removes program exercises without using the saved-workout operations', async () => {
+    const program: Program = {
+      id: 'prog-1',
+      name: 'Scratch block',
+      notes: null,
+      status: 'library',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    const template: WorkoutTemplate = {
+      id: 'wt-1',
+      name: 'Day 1',
+      notes: null,
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: 0,
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    const slots: TemplateExercise[] = [
+      {
+        id: 'te-1',
+        templateId: template.id,
+        exerciseId: 'bench',
+        orderIndex: 0,
+        isFocus: true,
+        supersetGroup: null,
+        targetSets: 4,
+        targetReps: 8,
+        targetWeightKg: 80,
+        restSeconds: 120,
+      },
+      {
+        id: 'te-2',
+        templateId: template.id,
+        exerciseId: 'squat',
+        orderIndex: 1,
+        isFocus: false,
+        supersetGroup: null,
+        targetSets: 3,
+        targetReps: 10,
+        targetWeightKg: 60,
+        restSeconds: 90,
+      },
+    ]
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 1 }]
+      if (source.includes('listProgramDaySummaries')) return [{ template, exerciseCount: 2 }]
+      if (source.includes('getTemplateExercises')) return slots
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Days' }))
+      await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+      await user.click(screen.getByRole('button', { name: 'Move Barbell Bench Press down' }))
+      await waitFor(() => {
+        expect(mocks.moveProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1', 1)
+      })
+      await user.click(screen.getByRole('button', { name: 'Remove Barbell Bench Press from program day' }))
+      await waitFor(() => {
+        expect(confirmMock).toHaveBeenCalledWith(
+          'Remove Barbell Bench Press from this program day? Existing workout history stays unchanged.',
+        )
+        expect(mocks.removeProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1')
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('edits the future prescription for a program day', async () => {

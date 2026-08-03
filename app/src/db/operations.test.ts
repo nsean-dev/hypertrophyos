@@ -45,6 +45,7 @@ import {
   parseProgramExportJson,
   parseWorkoutTemplateExportJson,
   removeProgramDayFromList,
+  removeProgramTemplateExerciseFromList,
   removeTemplateExerciseFromList,
   resumePausedWorkout,
   sortPausedWorkouts,
@@ -1659,6 +1660,14 @@ describe('template exercise editing helpers', () => {
     expect(removed.map((item) => item.id)).toEqual(['te_a', 'te_c'])
     expect(removed.map((item) => item.orderIndex)).toEqual([0, 1])
     expect(() => removeTemplateExerciseFromList([te({ id: 'only' })], 'only')).toThrow(/at least one/i)
+  })
+
+  it('allows a program day to become empty while compacting its remaining slots', () => {
+    const removed = removeProgramTemplateExerciseFromList(rows(), 'te_b')
+    expect(removed.map((item) => item.id)).toEqual(['te_a', 'te_c'])
+    expect(removed.map((item) => item.orderIndex)).toEqual([0, 1])
+    expect(removeProgramTemplateExerciseFromList([te({ id: 'only' })], 'only')).toEqual([])
+    expect(() => removeProgramTemplateExerciseFromList(rows(), 'te_missing')).toThrow(/program template exercise/i)
   })
 
   it('updates only future prescription fields and preserves the rest of the slot', () => {
