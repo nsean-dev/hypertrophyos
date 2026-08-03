@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   activityDurationFromInput,
   activityModeForExercise,
+  activityModeForWorkoutExercise,
   formatActivityDuration,
 } from './activity'
 
@@ -10,6 +11,12 @@ describe('activity helpers', () => {
     expect(activityModeForExercise({ category: 'cardio' })).toBe('cardio')
     expect(activityModeForExercise({ category: 'stretching' })).toBe('timed')
     expect(activityModeForExercise({ category: 'strength' })).toBeNull()
+  })
+
+  it('routes a generated strength duration target through timed logging', () => {
+    expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: 30 })).toBe('timed')
+    expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: null })).toBeNull()
+    expect(activityModeForWorkoutExercise({ category: 'cardio' }, { targetDurationS: 30 })).toBe('cardio')
   })
 
   it('formats duration as minutes and seconds', () => {

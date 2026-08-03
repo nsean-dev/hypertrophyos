@@ -64,6 +64,7 @@ const cardio: Exercise = {
 }
 
 const stretching: Exercise = { ...cardio, id: 'hamstring-stretch', name: 'Hamstring Stretch', category: 'stretching' }
+const timedStrength: Exercise = { ...cardio, id: 'plank', name: 'Plank', category: 'strength', equipment: 'body only' }
 
 const workoutExercise: WorkoutExercise = {
   id: 'we-cardio',
@@ -195,6 +196,40 @@ describe('ActivityLogCard', () => {
         reps: null,
         weightKg: null,
         durationS: 45,
+        distanceM: null,
+        incline: null,
+        resistance: null,
+        isWarmup: false,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+        note: null,
+      })
+    })
+  })
+
+  it('uses a generated strength interval target as the timer starting value', async () => {
+    mocks.getExercise.mockReturnValue(timedStrength)
+    const user = userEvent.setup()
+    const timedWorkoutExercise = {
+      ...workoutExercise,
+      exerciseId: timedStrength.id,
+      targetSets: 1,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+    }
+    renderCard({ we: timedWorkoutExercise })
+
+    expect(screen.getByText(/target 30s/)).toBeVisible()
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(timedWorkoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        durationS: 30,
         distanceM: null,
         incline: null,
         resistance: null,

@@ -58,6 +58,7 @@ function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: 60,
+    targetDurationS: null,
     restSeconds: 90,
     progressionAction: null,
     progressionReasons: [],
@@ -91,6 +92,7 @@ function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: 60,
+    targetDurationS: null,
     restSeconds: 90,
     ...p,
   }
@@ -454,6 +456,7 @@ describe('buildTemplateFromWorkout', () => {
         targetSets: 4,
         targetReps: 8,
         targetWeightKg: 80,
+        targetDurationS: 30,
         restSeconds: 120,
       }),
       we({ id: 'b', orderIndex: 5, exerciseId: EXERCISES[1].id }),
@@ -477,6 +480,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[0].isFocus).toBe(true)
     expect(templateExercises[0].supersetGroup).toBe(1)
     expect(templateExercises[0].targetWeightKg).toBe(80)
+    expect(templateExercises[0].targetDurationS).toBe(30)
     expect(templateExercises[0].restSeconds).toBe(120)
     expect(templateExercises[0].id).toBe('te_2') // fresh ids, minted after the template id
     expect(templateExercises[1].id).toBe('te_3')
@@ -505,7 +509,7 @@ describe('buildWorkoutRecordsFromTemplate', () => {
   it('creates an in-progress template workout with copied prescription and zero sets', () => {
     const template = tpl({ name: 'Leg Day' })
     const tes = [
-      te({ id: 't1', orderIndex: 1, targetWeightKg: 100, isFocus: true }),
+      te({ id: 't1', orderIndex: 1, targetWeightKg: 100, targetDurationS: 30, isFocus: true }),
       te({ id: 't0', orderIndex: 0, exerciseId: EXERCISES[2].id }),
     ]
     const result = buildWorkoutRecordsFromTemplate(template, tes, { now: 5000, makeId: idGen() })
@@ -526,6 +530,7 @@ describe('buildWorkoutRecordsFromTemplate', () => {
       EXERCISES[0].id,
     ])
     expect(result.workoutExercises.map((w) => w.orderIndex)).toEqual([0, 1])
+    expect(result.workoutExercises[1].targetDurationS).toBe(30)
     expect(result.workoutExercises.every((w) => w.workoutId === 'w_1')).toBe(true)
     expect(result.workoutExercises.every((w) => w.progressionAction == null)).toBe(true)
     expect(result.workoutExercises.every((w) => w.progressionReasons.length === 0)).toBe(true)
@@ -1315,6 +1320,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].progressionAction).toBe('add_reps')
     expect(backup.data.workoutExercises[0].progressionReasons).toEqual(['All sets met the target.'])
     expect(backup.data.workoutExercises[0].selectionReasons).toEqual([])
+    expect(backup.data.workoutExercises[0].targetDurationS).toBeNull()
     expect(backup.data.exerciseSets[0].reps).toBeNull()
     expect(backup.data.exerciseSets[0].multiplier).toBe(1)
     expect(backup.data.exerciseSets[0].rir).toBe(10)

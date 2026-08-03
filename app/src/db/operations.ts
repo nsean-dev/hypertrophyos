@@ -345,6 +345,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetSets: e.targetSets,
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
+    targetDurationS: e.targetDurationS ?? null,
     restSeconds: e.restSeconds,
     progressionAction: e.progressionAction ?? null,
     progressionReasons: e.progressionReasons ?? [],
@@ -595,6 +596,7 @@ function templateExerciseFromWorkoutExercise(
     targetSets: we.targetSets,
     targetReps: we.targetReps,
     targetWeightKg: we.targetWeightKg,
+    targetDurationS: we.targetDurationS ?? null,
     restSeconds: we.restSeconds,
   }
 }
@@ -679,6 +681,7 @@ export function buildWorkoutRecordsFromTemplate(
     targetSets: te.targetSets,
     targetReps: te.targetReps,
     targetWeightKg: te.targetWeightKg,
+    targetDurationS: te.targetDurationS ?? null,
     restSeconds: te.restSeconds,
     progressionAction: null,
     progressionReasons: [],
@@ -713,6 +716,7 @@ export function buildOnDemandWorkoutRecords(
     targetSets: exercise.targetSets,
     targetReps: exercise.targetReps,
     targetWeightKg: null,
+    targetDurationS: null,
     restSeconds: exercise.restSeconds,
   }))
   return buildWorkoutRecordsFromTemplate(template, templateExercises, { now, makeId })
@@ -1922,6 +1926,7 @@ export async function addExerciseToWorkout(
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: null,
+    targetDurationS: null,
     restSeconds: settings.defaultRestSeconds,
     progressionAction: null,
     progressionReasons: [],
@@ -2796,6 +2801,7 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetSets: nullableWholeNumber(obj, 'targetSets', label),
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetDurationS: sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label)),
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
     progressionAction:
       obj.progressionAction == null
@@ -3056,6 +3062,7 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     targetSets: nullableWholeNumber(obj, 'targetSets', label),
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetDurationS: sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label)),
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
   }
 }
@@ -3529,6 +3536,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         targetSets: null,
         targetReps: null,
         targetWeightKg: null,
+        targetDurationS: null,
         restSeconds: null,
         progressionAction: null,
         progressionReasons: [],

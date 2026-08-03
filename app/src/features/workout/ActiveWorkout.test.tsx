@@ -433,4 +433,26 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Activity exercise: treadmill')).toBeVisible()
     expect(screen.queryByText('Guided exercise: treadmill')).not.toBeInTheDocument()
   })
+
+  it('routes generated strength timed intervals through the activity card', async () => {
+    workoutExerciseRows = [{
+      ...workoutExercise,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+      exerciseId: 'plank',
+    }]
+    mocks.getExercise.mockReturnValue({ category: 'strength' })
+    const user = userEvent.setup()
+
+    renderWorkout()
+
+    expect(screen.getByText('Activity exercise: plank')).toBeVisible()
+    expect(screen.queryByText('Exercise: plank')).not.toBeInTheDocument()
+
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Activity exercise: plank')).toBeVisible()
+    expect(screen.queryByText('Guided exercise: plank')).not.toBeInTheDocument()
+  })
 })

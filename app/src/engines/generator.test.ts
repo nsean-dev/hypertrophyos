@@ -177,6 +177,48 @@ describe('generator', () => {
     expect(gen.exercises.every((exercise) => exercise.selectionReasons.length > 0)).toBe(true)
   })
 
+  it('converts one non-focus strength slot into a deterministic timed interval', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'legs',
+        plan: { ...PLAN, timedIntervalsEnabled: true, equipment: ['body only'] },
+        config: { ...GENERATOR_CONFIG, timedIntervalDurationSeconds: 45 },
+      }),
+    )
+
+    const timed = gen.exercises.filter((exercise) => exercise.targetDurationS != null)
+    expect(timed).toHaveLength(1)
+    expect(timed[0]).toMatchObject({
+      targetSets: 1,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 45,
+      isFocus: false,
+      supersetGroup: null,
+    })
+    expect(timed[0].selectionReasons.join(' ')).toMatch(/timed interval/i)
+    expect(gen.exercises.filter((exercise) => exercise.isFocus)).toHaveLength(1)
+    expect(gen.exercises.find((exercise) => exercise.isFocus)?.targetDurationS).toBeNull()
+  })
+
+  it('keeps generated timed intervals outside circuit groups', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'legs',
+        plan: {
+          ...PLAN,
+          timedIntervalsEnabled: true,
+          circuitsSupersetsEnabled: true,
+          equipment: ['body only'],
+        },
+      }),
+    )
+
+    const timed = gen.exercises.find((exercise) => exercise.targetDurationS != null)
+    expect(timed?.supersetGroup).toBeNull()
+    expect(gen.exercises.filter((exercise) => exercise.targetDurationS != null)).toHaveLength(1)
+  })
+
   it('fills the actual push-day set budget and gives triceps direct work', () => {
     const plan = {
       ...PLAN,

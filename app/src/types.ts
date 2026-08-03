@@ -64,6 +64,8 @@ export interface WorkoutExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
+  /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
+  targetDurationS?: number | null
   restSeconds: number | null
   progressionAction: ProgressionAction | null
   progressionReasons: string[]
@@ -123,6 +125,8 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
+  /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
+  targetDurationS?: number | null
   restSeconds: number | null
 }
 

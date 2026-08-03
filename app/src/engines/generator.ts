@@ -111,6 +111,10 @@ export interface GeneratorConfig {
   minSupersetRestSeconds: number
   /** Maximum number of non-competing strength slots in one generated circuit/superset group. */
   maxCircuitMembers: number
+  /** Starting duration for a generated strength timed interval. */
+  timedIntervalDurationSeconds: number
+  /** Number of rounds/sets represented by the generated timed interval slot. */
+  timedIntervalTargetSets: number
   /** Strength-set budget units reserved for each selected activity slot. */
   activityBudgetUnits: number
   focusPointMultiplier: number
@@ -150,6 +154,8 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   supersetRestMultiplier: 0.65,
   minSupersetRestSeconds: 30,
   maxCircuitMembers: 3,
+  timedIntervalDurationSeconds: 30,
+  timedIntervalTargetSets: 1,
   activityBudgetUnits: 1,
   focusPointMultiplier: 0.25,
   focusExerciseBonus: 100,
@@ -173,6 +179,7 @@ export interface GeneratedExercise {
   targetSets: number
   targetReps: number | null
   targetWeightKg: number | null
+  targetDurationS?: number | null
   restSeconds: number
   supersetGroup: number | null
   selectionReasons: string[]
@@ -840,7 +847,14 @@ function primaryMuscles(exerciseId: string): number[] {
 }
 
 function canSuperset(a: GeneratedExercise, b: GeneratedExercise): boolean {
-  if (a.isFocus || b.isFocus || a.supersetGroup != null || b.supersetGroup != null) return false
+  if (
+    a.isFocus ||
+    b.isFocus ||
+    a.supersetGroup != null ||
+    b.supersetGroup != null ||
+    a.targetDurationS != null ||
+    b.targetDurationS != null
+  ) return false
   const exA = getExercise(a.exerciseId)
   const exB = getExercise(b.exerciseId)
   if (!exA || !exB) return false
@@ -862,6 +876,53 @@ function canJoinCircuit(
   candidate: GeneratedExercise,
 ): boolean {
   return members.every((member) => canSuperset(member, candidate))
+}
+
+interface TimedIntervalResult {
+  exercises: GeneratedExercise[]
+  note: string | null
+}
+
+/** Convert one generated strength slot into a deterministic, one-round timed interval. */
+function applyTimedInterval(
+  exercises: GeneratedExercise[],
+  cfg: GeneratorConfig,
+): TimedIntervalResult {
+  const eligible = exercises
+    .map((exercise, index) => ({ exercise, index, content: getExercise(exercise.exerciseId) }))
+    .filter(({ exercise, content }) =>
+      !exercise.isFocus &&
+      exercise.targetDurationS == null &&
+      content != null &&
+      STRENGTH_CATEGORIES.has(content.category),
+    )
+  const selected = eligible.find(({ content }) => content?.equipment === 'body only') ?? eligible[0]
+  if (!selected) {
+    return {
+      exercises,
+      note: 'Timed intervals were enabled, but no non-focus strength slot was eligible for conversion.',
+    }
+  }
+
+  const durationSeconds = Number.isFinite(cfg.timedIntervalDurationSeconds)
+    ? Math.max(1, Math.floor(cfg.timedIntervalDurationSeconds))
+    : GENERATOR_CONFIG.timedIntervalDurationSeconds
+  const targetSets = Number.isFinite(cfg.timedIntervalTargetSets)
+    ? Math.max(1, Math.floor(cfg.timedIntervalTargetSets))
+    : GENERATOR_CONFIG.timedIntervalTargetSets
+  const next = exercises.map((exercise) => ({ ...exercise }))
+  const converted = next[selected.index]
+  converted.targetSets = targetSets
+  converted.targetReps = null
+  converted.targetWeightKg = null
+  converted.targetDurationS = durationSeconds
+  delete converted.progressionAction
+  delete converted.progressionReasons
+  converted.selectionReasons = [
+    ...converted.selectionReasons,
+    `Scheduled as a ${durationSeconds}-second timed interval because timed intervals are enabled in your plan.`,
+  ]
+  return { exercises: next, note: null }
 }
 
 /** Group compatible generated strength slots into deterministic two/three-member blocks. */
@@ -952,6 +1013,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetSets: c.sets,
       targetReps: reps,
       targetWeightKg: weightKg,
+      targetDurationS: null,
       restSeconds: rest,
       supersetGroup: null,
       selectionReasons: c.selectionReasons,
@@ -991,6 +1053,12 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     }
   }
 
+  if (input.plan.timedIntervalsEnabled) {
+    const timedInterval = applyTimedInterval(built, cfg)
+    built = timedInterval.exercises
+    if (timedInterval.note) notes.push(timedInterval.note)
+  }
+
   // Activity slots are intentionally not prescribed as reps or loads. The user
   // enters actual duration/metrics through ActivityLogCard at session time.
   built.push(
@@ -1000,6 +1068,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetSets: 1,
       targetReps: null,
       targetWeightKg: null,
+      targetDurationS: null,
       restSeconds: rest,
       supersetGroup: null,
       selectionReasons: exercise.selectionReasons,

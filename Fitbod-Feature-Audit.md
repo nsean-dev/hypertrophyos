@@ -205,7 +205,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
 | Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator groups two or three non-competing strength exercises contiguously, active workout renders alternating pair blocks or round-based circuit blocks, and the standard view can manually group/ungroup strength slots; common-load normalization remains out of scope. |
-| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion remains. |
+| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots and one generated non-focus strength slot now use the countdown-backed duration logger; richer multi-round timed programming remains. |
 | Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator adds one eligible cardio slot when enabled, while richer cardio programming remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Standard strength/activity cards and guided strength logging accept optional notes; Copy Last carries them forward, existing standard rows edit them, and completed detail/history render them. |
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
@@ -296,7 +296,7 @@ Build the missing active-session features:
 - First-class generated superset/circuit execution blocks (two or three compatible members) plus standard-view manual grouping/ungrouping.
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
-- Strength timed-interval conversion; manual grouping and generated variable circuit behavior are implemented over the existing execution fields.
+- Strength timed-interval conversion using the existing duration logger; richer multi-round timed programming remains.
 
 ### P4D - Body, reports, and progress
 

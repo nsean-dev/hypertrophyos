@@ -7,6 +7,7 @@ import { deleteSet, logSet, removeWorkoutExercise, updateSet } from '../../db/op
 import {
   activityDurationFromInput,
   activityModeForExercise,
+  activityModeForWorkoutExercise,
   formatActivityDuration,
   type ActivityMode,
 } from '../../lib/activity'
@@ -33,12 +34,14 @@ export default function ActivityLogCard({
   isLast = false,
 }: ActivityLogCardProps) {
   const exercise = getExercise(we.exerciseId)
-  const mode = exercise ? activityModeForExercise(exercise) : null
+  const mode = exercise ? activityModeForWorkoutExercise(exercise, we) : null
   const sets = useLiveQuery(
     () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
     [we.id],
   )
-  const [duration, setDuration] = useState('')
+  const [duration, setDuration] = useState(
+    we.targetDurationS != null ? String(we.targetDurationS) : '',
+  )
   const [distance, setDistance] = useState('')
   const [incline, setIncline] = useState('')
   const [resistance, setResistance] = useState('')
@@ -64,7 +67,13 @@ export default function ActivityLogCard({
   const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
   const isCardio = mode === 'cardio'
-  const activityLabel = isCardio ? 'Cardio' : 'Timed'
+  const isStrengthTimedInterval =
+    mode === 'timed' &&
+    activityModeForExercise(exercise) == null &&
+    typeof we.targetDurationS === 'number' &&
+    Number.isFinite(we.targetDurationS) &&
+    we.targetDurationS > 0
+  const activityLabel = isCardio ? 'Cardio' : isStrengthTimedInterval ? 'Timed interval' : 'Timed'
   const selectionReasons = we.selectionReasons ?? []
 
   function clearError() {
@@ -168,6 +177,9 @@ export default function ActivityLogCard({
                 {we.targetSets} {we.targetSets === 1 ? 'round' : 'rounds'}
               </span>
             )}
+            {isStrengthTimedInterval && (
+              <span className="text-accent/80"> · target {we.targetDurationS}s</span>
+            )}
           </p>
           {selectionReasons.length > 0 && (
             <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
@@ -221,7 +233,7 @@ export default function ActivityLogCard({
                 clearError()
               }}
               inputMode="numeric"
-              placeholder="e.g. 60"
+              placeholder={we.targetDurationS != null ? String(we.targetDurationS) : 'e.g. 60'}
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
             </label>
@@ -293,7 +305,11 @@ export default function ActivityLogCard({
           >
             Reset timer
           </button>
-          <span className="text-[11px] text-muted-deep">Timer is optional; logging uses the entered duration.</span>
+          <span className="text-[11px] text-muted-deep">
+            {isStrengthTimedInterval
+              ? 'Timer starts from the target; logging uses the actual duration.'
+              : 'Timer is optional; logging uses the entered duration.'}
+          </span>
         </div>
 
         {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}

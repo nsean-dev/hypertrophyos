@@ -139,6 +139,14 @@ use the same experience/equipment/bodyweight/variability/feedback constraints, r
 budget unit each, and are created with `target_sets = 1`, null rep/load targets, and no focus or
 superset group. The activity logger captures actual duration and metrics; the generator does not
 invent a target duration. See `Activity-Logging-Spec.md`.
+When `timed_intervals_enabled` is on, convert at most one non-focus strength-family slot in the
+selected output into a timed interval rather than appending another exercise. Prefer a body-only
+candidate; otherwise use the first eligible non-focus strength slot in generated order. Set
+`target_sets` from the centralized generator configuration (default 1), null the rep/load targets,
+and set `target_duration_s` from that same configuration. The target is a timer starting point,
+not a logged result; the user still records the actual duration through `ExerciseSet.durationS`.
+The converted slot is not a superset/circuit member. If no non-focus strength slot exists, leave
+the workout unchanged and record a human-readable generation note.
 Movement limitations apply to activity candidates as well; if a selected tag removes every
 candidate, the activity slot is omitted and the normal no-eligible-candidate note is retained.
 
@@ -173,8 +181,9 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 - **Warm-up sets** (if enabled): add 1–2 ramp-up sets before the first heavy compound for a muscle (e.g. ~50% then ~75% of working weight), flagged `is_warmup = true` so they're excluded from analytics/recovery.
 - **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
 - **Supersets / circuits** (if enabled): group two or three non-competing strength exercises (e.g. push + legs + core) into a `superset_group`; keep each group contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Candidate compatibility is checked across every existing group member, so shared canonical muscles, shared primary regions, focus lifts, and activity slots stay out. Active execution behavior is defined in `Superset-Execution-Spec.md`.
-- **Timed intervals** (if enabled): convert prescribed strength/bodyweight sets to duration-based
-  targets for eligible exercises. Cardio/stretching activity slots use the activity logger's
+- **Timed intervals** (if enabled): convert at most one eligible non-focus strength/bodyweight
+  slot to a configured duration target (default one round), preferring body-only exercises and
+  excluding it from superset/circuit grouping. Cardio/stretching activity slots use the activity logger's
   actual-duration entry instead; see `Activity-Logging-Spec.md`.
 
 ---
@@ -183,7 +192,8 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 
 Build the `Workout`:
 - `name` from the day's emphasis ("Pull Day", "Full Body", or muscle-based for custom).
-- ordered `WorkoutExercise` rows (order_index, is_focus, superset_group, target_sets/reps/weight, rest_seconds).
+- ordered `WorkoutExercise` rows (order_index, is_focus, superset_group, target_sets/reps/weight,
+  optional target_duration_s, rest_seconds).
 - `source = generated`.
 - Re-estimate total time; if over `duration`, trim from the lowest-emphasis accessory sets until within budget.
 
@@ -212,6 +222,7 @@ The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace ex
 - variability penalty/bonus weights
 - recommend-more / recommend-less / exclude / rating selection weights
 - warm-up ramp percentages
+- timed-interval target duration and interval set count
 
 ---
 

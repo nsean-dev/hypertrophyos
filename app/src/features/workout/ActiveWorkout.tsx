@@ -16,7 +16,7 @@ import { useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import { getExercise } from '../../db/content'
-import { activityModeForExercise } from '../../lib/activity'
+import { activityModeForWorkoutExercise } from '../../lib/activity'
 import { buildWorkoutSections } from '../../lib/workoutSections'
 import type { WorkoutExercise } from '../../types'
 import ExerciseLogCard from './ExerciseLogCard'
@@ -81,7 +81,10 @@ export default function ActiveWorkout() {
   const generationReasons = workout.generationReasons ?? []
   const currentExercise = guidedMode ? executionExerciseList[guidedIndex] : undefined
   const currentActivityMode = currentExercise
-    ? activityModeForExercise(getExercise(currentExercise.exerciseId) ?? { category: '' })
+    ? activityModeForWorkoutExercise(
+      getExercise(currentExercise.exerciseId) ?? { category: '' },
+      currentExercise,
+    )
     : null
 
   function onSetLogged(seconds?: number | null) {
@@ -173,7 +176,7 @@ export default function ActiveWorkout() {
 
   function renderExerciseCard(we: WorkoutExercise) {
     const exercise = getExercise(we.exerciseId)
-    if (exercise && activityModeForExercise(exercise) != null) {
+    if (exercise && activityModeForWorkoutExercise(exercise, we) != null) {
       return <ActivityLogCard key={we.id} we={we} onSetLogged={onSetLogged} />
     }
     return <ExerciseLogCard key={we.id} we={we} units={settings.units} onSetLogged={onSetLogged} />
@@ -250,7 +253,7 @@ export default function ActiveWorkout() {
           {supersetEditorOpen && (
             <section aria-label="Edit supersets" className="mt-3 border-t border-ink/[0.07] pt-3">
               <p className="text-xs leading-5 text-muted-deep">
-                Select two or more ungrouped strength exercises. Cardio and timed activities stay separate.
+                Select two or more ungrouped strength exercises. Cardio, timed activities, and timed intervals stay separate.
               </p>
               <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
                 {exerciseList.map((we) => {
@@ -258,7 +261,10 @@ export default function ActiveWorkout() {
                   const name = exercise?.name ?? we.exerciseId
                   const selected = selectedForSuperset.includes(we.id)
                   const group = we.supersetGroup
-                  const canSelect = group == null && exercise != null && activityModeForExercise(exercise) == null
+                  const canSelect =
+                    group == null &&
+                    exercise != null &&
+                    activityModeForWorkoutExercise(exercise, we) == null
                   return (
                     <button
                       key={we.id}

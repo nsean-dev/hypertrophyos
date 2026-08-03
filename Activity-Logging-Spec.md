@@ -22,9 +22,15 @@ operation so a finished timer cannot silently create a record.
 
 The plan's cardio/stretching/timed toggles are generator-selection controls. The generator creates
 at most one eligible cardio slot and one eligible stretching slot when those toggles are enabled;
-the logger then captures the user's actual duration and optional cardio metrics. Timed intervals
-for strength/bodyweight exercises remain a separate follow-up; circuit scheduling uses the
-existing `supersetGroup` execution contract.
+the logger then captures the user's actual duration and optional cardio metrics. When
+`timedIntervalsEnabled` is on, the generator also converts at most one non-focus strength-family
+slot into a timed interval: it prefers a body-only exercise, otherwise keeps the first eligible
+non-focus strength slot in generated order. The converted slot has `targetSets` from the
+centralized generator config (default 1), `targetReps = null`, `targetWeightKg = null`, and a
+finite `targetDurationS` from that config; the user still logs the actual duration through
+`ExerciseSet.durationS`. Circuit scheduling
+uses the existing `supersetGroup` execution contract, and converted timed slots stay outside
+superset/circuit groups.
 
 ## Source-of-truth contract
 
@@ -60,11 +66,17 @@ Activity selection is a pure extension of the generator's exercise-selection sta
 - Each selected activity reserves one unit from the strength set budget. If no eligible candidate
   exists, the generator records a human-readable note and does not reserve that unit.
 - No target duration is invented: the user enters the actual duration in the activity card.
+- Strength timed intervals are different from activity slots: their generated prescription carries
+  `targetDurationS` as a starting timer value, but logging still writes only the actual
+  `ExerciseSet.durationS`. They reserve the existing selected strength slot rather than adding a
+  second workout-exercise row.
 
 ## Non-goals
 
-This slice does not add strength timed-interval conversion, calorie model changes, heart-rate
-capture, custom activity types, or video/how-to media.
+This slice does not add calorie model changes, heart-rate capture, custom activity types, or
+video/how-to media. It does not add a new logged-set field, Dexie table, or backup version;
+`targetDurationS` is an optional prescription field with a null default for legacy rows and old
+template/program exports.
 
 ## Verification
 
@@ -72,5 +84,7 @@ capture, custom activity types, or video/how-to media.
 - Activity-card tests cover cardio fields, timed logging, timer countdown, validation, editing, and
   guided navigation props.
 - Generator tests prove toggle-driven activity selection, eligibility, budget reservation, and
-  fallback notes. Active-workout tests prove cardio/stretching slots route to the activity card
-  without changing the existing strength guided/standard toggle.
+  fallback notes. Generator tests also prove deterministic strength timed-interval conversion,
+  body-only preference, focus exclusion, and non-grouping. Active-workout tests prove cardio,
+  stretching, and generated strength-timed slots route to the activity card without changing the
+  existing strength guided/standard toggle.

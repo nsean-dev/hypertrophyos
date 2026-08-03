@@ -1,4 +1,4 @@
-import type { Exercise } from '../types'
+import type { Exercise, WorkoutExercise } from '../types'
 
 export type ActivityMode = 'timed' | 'cardio'
 
@@ -18,6 +18,24 @@ export function activityModeForExercise(
 ): ActivityMode | null {
   if (exercise.category === 'cardio') return 'cardio'
   if (exercise.category === 'stretching') return 'timed'
+  return null
+}
+
+/** Route generated strength timed intervals through the same duration logger as stretching. */
+export function activityModeForWorkoutExercise(
+  exercise: Pick<Exercise, 'category'>,
+  workoutExercise: Pick<WorkoutExercise, 'targetDurationS'>,
+): ActivityMode | null {
+  const existingMode = activityModeForExercise(exercise)
+  if (existingMode != null) return existingMode
+
+  if (
+    workoutExercise.targetDurationS != null &&
+    Number.isFinite(workoutExercise.targetDurationS) &&
+    workoutExercise.targetDurationS > 0
+  ) {
+    return 'timed'
+  }
   return null
 }
 
