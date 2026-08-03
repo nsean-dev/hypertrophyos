@@ -1,4 +1,4 @@
-# Workout Execution — Pause and Resume
+# Workout Execution — Pause, Resume, and Rest Timer
 
 ## Purpose
 
@@ -14,6 +14,20 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - `completed` is terminal for the active-session flow and is shown in history.
 - Resuming is valid only for a `planned` workout. It changes only `status` to `in_progress` and
   keeps every other workout field unchanged.
+
+## Rest-timer behavior
+
+- Logging a non-warm-up set starts a local countdown from that exercise's finite, non-negative
+  `restSeconds` prescription, falling back to the settings default when the prescription is absent.
+- **Pause** stops the countdown without changing the displayed remaining time. **Resume** continues
+  from that value; **Restart** resets the timer to the original prescription; and **Skip** dismisses
+  the current rest period.
+- Reaching zero keeps a visible **Rest complete!** state until the user starts or skips the next
+  rest period. Completion uses best-effort audio and device vibration when available, and exposes a
+  live status label for assistive technology. These signals must never block logging or workout
+  progress.
+- The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
+  derived-engine record.
 
 ## Workout-tab behavior
 
@@ -52,4 +66,5 @@ calendar date, trims/falls back the name, and creates a completed manual shell. 
 proves the form rejects invalid dates, creates the shell, and opens the logger; completed logger and
 detail coverage prove editing returns to the completed report without calling pause or completion.
 Workout Home coverage proves paused rows are visible, newest-first, and resume through the operation
-before navigation.
+before navigation. Rest-timer coverage proves auto-start, pause/resume retention, restart/skip
+semantics, completion feedback, accessible status, and finite non-negative countdown formatting.

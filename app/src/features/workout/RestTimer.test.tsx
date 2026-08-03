@@ -34,6 +34,12 @@ function stubAudioContext() {
   return { AudioContextMock, context, gain, oscillator }
 }
 
+function stubVibration() {
+  const vibrate = vi.fn()
+  vi.stubGlobal('navigator', { vibrate })
+  return vibrate
+}
+
 describe('RestTimer', () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -56,11 +62,13 @@ describe('RestTimer', () => {
 
     expect(screen.getByText('Resting')).toBeVisible()
     expect(screen.getByText('0:05')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
   })
 
   it('shows completion and invokes the audio path when the countdown reaches zero', () => {
     const audio = stubAudioContext()
+    const vibrate = stubVibration()
     render(<RestTimer seconds={2} startToken={1} />)
 
     act(() => {
@@ -75,6 +83,35 @@ describe('RestTimer', () => {
     expect(audio.context.createGain).toHaveBeenCalledOnce()
     expect(audio.oscillator.start).toHaveBeenCalledOnce()
     expect(audio.oscillator.stop).toHaveBeenCalledWith(0.6)
+    expect(vibrate).toHaveBeenCalledWith([120, 80, 120])
+  })
+
+  it('pauses without losing the remaining time and resumes to completion', () => {
+    const audio = stubAudioContext()
+    render(<RestTimer seconds={5} startToken={1} />)
+
+    act(() => {
+      vi.advanceTimersByTime(2_000)
+    })
+    expect(screen.getByText('0:03')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    expect(screen.getByText('Rest paused')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
+
+    act(() => {
+      vi.advanceTimersByTime(3_000)
+    })
+    expect(screen.getByText('0:03')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    act(() => {
+      vi.advanceTimersByTime(3_000)
+    })
+
+    expect(screen.getByText('Rest complete!')).toBeVisible()
+    expect(audio.AudioContextMock).toHaveBeenCalledOnce()
   })
 
   it('hides the running timer when Skip is clicked', () => {
@@ -99,6 +136,7 @@ describe('RestTimer', () => {
     expect(screen.getByText('Resting')).toBeVisible()
     expect(screen.getByText('0:02')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible()
     expect(screen.queryByText('Rest complete!')).not.toBeInTheDocument()
 
     act(() => {

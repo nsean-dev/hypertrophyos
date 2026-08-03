@@ -19,8 +19,23 @@ function beep() {
   }
 }
 
+function completionFeedback() {
+  beep()
+  try {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([120, 80, 120])
+    }
+  } catch {
+    /* haptics not available */
+  }
+}
+
+function normalizeSeconds(s: number): number {
+  return Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0
+}
+
 function fmt(s: number): string {
-  const safe = Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0
+  const safe = normalizeSeconds(s)
   const m = Math.floor(safe / 60)
   const sec = safe % 60
   return `${m}:${String(sec).padStart(2, '0')}`
@@ -28,7 +43,8 @@ function fmt(s: number): string {
 
 /**
  * Countdown rest timer. `startToken` changes each time a set is logged, which
- * (re)starts the countdown from `seconds`. Beeps + flashes on reaching zero.
+ * (re)starts the countdown from `seconds`. Pause keeps the remaining time;
+ * completion uses best-effort audio and haptic feedback.
  */
 export default function RestTimer({
   seconds,
@@ -39,29 +55,34 @@ export default function RestTimer({
 }) {
   const [remaining, setRemaining] = useState(0)
   const [running, setRunning] = useState(false)
+  const [paused, setPaused] = useState(false)
   const [done, setDone] = useState(false)
+  const remainingRef = useRef(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Auto-start when a new set is logged.
   useEffect(() => {
     if (startToken === 0) return
-    setRemaining(seconds)
+    const initial = normalizeSeconds(seconds)
+    remainingRef.current = initial
+    setRemaining(initial)
     setRunning(true)
+    setPaused(false)
     setDone(false)
   }, [startToken, seconds])
 
   useEffect(() => {
     if (!running) return
     intervalRef.current = setInterval(() => {
-      setRemaining((r) => {
-        if (r <= 1) {
-          setRunning(false)
-          setDone(true)
-          beep()
-          return 0
-        }
-        return r - 1
-      })
+      const next = remainingRef.current <= 1 ? 0 : remainingRef.current - 1
+      remainingRef.current = next
+      setRemaining(next)
+      if (next === 0) {
+        setRunning(false)
+        setPaused(false)
+        setDone(true)
+        completionFeedback()
+      }
     }, 1000)
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current)
@@ -80,30 +101,79 @@ export default function RestTimer({
           : 'ol-card text-ink'
       }`}
     >
-      <span className="text-sm font-medium">{done ? 'Rest complete!' : 'Resting'}</span>
+      <span
+        className="text-sm font-medium"
+        role="status"
+        aria-live={done ? 'assertive' : 'polite'}
+        aria-atomic="true"
+      >
+        {done ? 'Rest complete!' : paused ? 'Rest paused' : 'Resting'}
+      </span>
       <div className="flex items-center gap-3">
-        <span className="font-mono text-lg tabular-nums">{fmt(remaining)}</span>
-        {running ? (
+        <span className="font-mono text-lg tabular-nums" aria-label={`${fmt(remaining)} remaining`}>
+          {fmt(remaining)}
+        </span>
+        {done ? (
           <button
+            type="button"
             onClick={() => {
-              setRunning(false)
-              setRemaining(0)
-            }}
-            className="rounded-md bg-surface-2 px-2 py-1 text-xs"
-          >
-            Skip
-          </button>
-        ) : (
-          <button
-            onClick={() => {
-              setRemaining(seconds)
+              const initial = normalizeSeconds(seconds)
+              remainingRef.current = initial
+              setRemaining(initial)
               setRunning(true)
+              setPaused(false)
               setDone(false)
             }}
             className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink"
           >
             Restart
           </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              onClick={() => {
+                if (running) {
+                  setRunning(false)
+                  setPaused(true)
+                } else {
+                  setRunning(true)
+                  setPaused(false)
+                }
+              }}
+              className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink"
+            >
+              {running ? 'Pause' : 'Resume'}
+            </button>
+            {!running && (
+              <button
+                type="button"
+                onClick={() => {
+                  const initial = normalizeSeconds(seconds)
+                  remainingRef.current = initial
+                  setRemaining(initial)
+                  setRunning(true)
+                  setPaused(false)
+                  setDone(false)
+                }}
+                className="rounded-md bg-surface-2 px-2 py-1 text-xs"
+              >
+                Restart
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                setRunning(false)
+                setPaused(false)
+                remainingRef.current = 0
+                setRemaining(0)
+              }}
+              className="rounded-md bg-surface-2 px-2 py-1 text-xs"
+            >
+              Skip
+            </button>
+          </>
         )}
       </div>
     </div>
