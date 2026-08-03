@@ -171,6 +171,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Hanging_Pike: ['shoulders'],
   Knee_Hip_Raise_On_Parallel_Bars: ['shoulders'],
   Wind_Sprints: ['shoulders'],
+  // These mobility rows explicitly use a push-up position to support the torso while the legs move.
+  Inchworm: ['shoulders'],
+  Groiners: ['shoulders'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.

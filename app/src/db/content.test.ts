@@ -385,6 +385,14 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Inchworm')?.muscles).toEqual([
+      { muscleGroupId: 10, role: 'primary', weight: 1 },
+      { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Groiners')?.muscles).toEqual([
+      { muscleGroupId: 13, role: 'primary', weight: 1 },
+      { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
+    ])
     const hipIsolationVariants = ['Cable_Hip_Adduction', 'Hip_Flexion_with_Band']
     for (const id of hipIsolationVariants) {
       expect(getExercise(id)?.muscles).toContainEqual({
