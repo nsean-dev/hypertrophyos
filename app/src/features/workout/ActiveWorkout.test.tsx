@@ -302,6 +302,46 @@ describe('ActiveWorkout finish flow', () => {
     expect(mocks.completeWorkout).not.toHaveBeenCalled()
   })
 
+  it('requires explicit discard confirmation and keeps the session when canceled', async () => {
+    setRows = [makeSet({ id: 'working-1' }), makeSet({ id: 'warmup-1', isWarmup: true })]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      '2 logged sets, including warm-ups, and this session will be permanently removed from this device.',
+    )
+    expect(mocks.deleteWorkout).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Keep workout' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mocks.deleteWorkout).not.toHaveBeenCalled()
+  })
+
+  it('guards discard confirmation against double taps', async () => {
+    let resolveDelete: (() => void) | undefined
+    mocks.deleteWorkout.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        resolveDelete = resolve
+      }),
+    )
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    const discardButton = screen.getByRole('button', { name: 'Discard Workout' })
+    await user.click(discardButton)
+    await user.click(discardButton)
+
+    expect(mocks.deleteWorkout).toHaveBeenCalledOnce()
+    expect(discardButton).toBeDisabled()
+
+    resolveDelete?.()
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'))
+  })
+
   it('guards the confirmation action against double taps', async () => {
     let resolveCompletion: (() => void) | undefined
     mocks.completeWorkout.mockImplementation(
@@ -367,6 +407,23 @@ describe('ActiveWorkout finish flow', () => {
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Confirm Finish Workout' })).toBeEnabled()
+  })
+
+  it('reports a discard failure and keeps the confirmation retryable', async () => {
+    const error = new Error('storage unavailable')
+    mocks.deleteWorkout.mockRejectedValue(error)
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    await user.click(screen.getByRole('button', { name: 'Discard Workout' }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not discard workout')
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Discard Workout' })).toBeEnabled()
+    expect(screen.getByRole('dialog')).toBeVisible()
   })
 
   it('switches between the standard all-exercise view and guided mode', async () => {

@@ -36,6 +36,8 @@ export default function ActiveWorkout() {
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
   const [finishOpen, setFinishOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
+  const [discardOpen, setDiscardOpen] = useState(false)
+  const [discarding, setDiscarding] = useState(false)
   const [guidedMode, setGuidedMode] = useState(false)
   const [guidedIndex, setGuidedIndex] = useState(0)
   const [supersetEditorOpen, setSupersetEditorOpen] = useState(false)
@@ -84,6 +86,7 @@ export default function ActiveWorkout() {
   const workingSets = (allSets ?? []).filter((set) => !set.isWarmup)
   const loggedWorkingSetCount = workingSets.length
   const loggedExerciseCount = new Set(workingSets.map((set) => set.workoutExerciseId)).size
+  const loggedSetCount = allSets?.length ?? 0
   const setsReady = allSets != null
   const generationReasons = workout.generationReasons ?? []
   const currentExercise = guidedMode ? executionExerciseList[guidedIndex] : undefined
@@ -124,13 +127,16 @@ export default function ActiveWorkout() {
   }
 
   async function discard() {
-    if (!confirm('Discard this workout and all its sets?')) return
+    if (discarding) return
+    setDiscarding(true)
     try {
       await deleteWorkout(workout!.id)
     } catch (err) {
       reportError(err, 'Could not discard workout')
+      setDiscarding(false)
       return
     }
+    setDiscarding(false)
     navigate('/')
   }
 
@@ -398,6 +404,47 @@ export default function ActiveWorkout() {
         {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
       </div>
 
+      {discardOpen && !isCompleted && (
+        <section
+          role="dialog"
+          aria-labelledby="discard-workout-title"
+          className="rounded-card border border-rose-300/35 bg-rose-50/40 p-4"
+        >
+          <h2 id="discard-workout-title" className="font-display text-xl text-ink">Discard this workout?</h2>
+          {!setsReady ? (
+            <p className="mt-1 text-sm text-muted-deep">Checking logged sets...</p>
+          ) : loggedSetCount === 0 ? (
+            <p className="mt-1 text-sm text-muted-deep">
+              No logged sets are attached. Discarding removes this empty session from this device.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-deep">
+              {loggedSetCount} logged {loggedSetCount === 1 ? 'set' : 'sets'}, including warm-ups, and this
+              session will be permanently removed from this device.
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted-deep">Pause instead if you may want to return to this workout.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setDiscardOpen(false)}
+              disabled={discarding}
+              className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
+            >
+              Keep workout
+            </button>
+            <button
+              type="button"
+              onClick={() => void discard()}
+              disabled={discarding}
+              className="rounded-card bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            >
+              {discarding ? 'Discarding...' : 'Discard Workout'}
+            </button>
+          </div>
+        </section>
+      )}
+
       {finishOpen && !isCompleted && (
         <section
           role="dialog"
@@ -443,18 +490,30 @@ export default function ActiveWorkout() {
       <div className="mt-2 flex gap-2">
         {!isCompleted && (
           <>
-            <button onClick={discard} className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted">
+            <button
+              onClick={() => {
+                setDiscardOpen(true)
+                setFinishOpen(false)
+              }}
+              disabled={finishOpen || discardOpen || finishing || discarding}
+              className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
+            >
               Discard
             </button>
             <button
               onClick={pause}
-              className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted"
+              disabled={finishOpen || discardOpen || finishing || discarding}
+              className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
             >
               Pause
             </button>
             <button
-              onClick={() => setFinishOpen(true)}
-              className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
+              onClick={() => {
+                setFinishOpen(true)
+                setDiscardOpen(false)
+              }}
+              disabled={finishOpen || discardOpen || finishing || discarding}
+              className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-40"
             >
               Finish Workout
             </button>

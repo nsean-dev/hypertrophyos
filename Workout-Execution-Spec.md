@@ -1,4 +1,4 @@
-# Workout Execution — Pause, Resume, and Rest Timer
+# Workout Execution — Pause, Resume, Finish, Discard, and Rest Timer
 
 ## Purpose
 
@@ -27,6 +27,19 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - The completion action is guarded against double taps. A failed completion leaves the confirmation
   open and keeps the action available for retry.
 
+## Discard confirmation
+
+- The active **Discard** action first opens a local destructive confirmation surface; it does not
+  delete the workout on the first tap.
+- The confirmation derives its warning from the current `ExerciseSet` rows and counts every logged
+  row, including warm-ups, because all child rows are removed by the existing `deleteWorkout`
+  operation. An empty session receives an explicit empty-session warning.
+- **Keep workout** closes the confirmation without changing the `Workout`, `WorkoutExercise`, or
+  `ExerciseSet` rows. Confirming permanently removes the local session and its child rows, then
+  returns to Workout Home; the user is told to use Pause when they may want to resume later.
+- The destructive action is guarded against double taps. A failed delete leaves the confirmation
+  open, reports the failure, and keeps the action available for retry.
+
 ## Rest-timer behavior
 
 - Logging a non-warm-up set starts a local countdown from that exercise's finite, non-negative
@@ -53,7 +66,9 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 ## Persistence and compatibility
 
 This slice reuses the existing `Workout.status` enum. It adds no table, field, Dexie migration, or
-backup-version change. Existing backups already preserve `planned` status and all child records.
+backup-version change. Existing backups already preserve `planned` status and all child records;
+discard is an explicit user-requested deletion of those source rows, not a new status or derived
+record.
 
 ## Backfilling a past workout
 
@@ -82,4 +97,5 @@ before navigation. Rest-timer coverage proves auto-start, pause/resume retention
 semantics, completion feedback, accessible status, and finite non-negative countdown formatting.
 Active-workout coverage proves finish confirmation, working-set/exercise counts, warm-up exclusion,
 empty-session warning, keep-editing behavior, double-tap guarding, and retry after a completion
-failure.
+failure. It also proves discard confirmation, all-row counting including warm-ups, cancellation,
+double-tap guarding, navigation after successful deletion, and retry after a delete failure.
