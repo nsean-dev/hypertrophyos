@@ -123,6 +123,20 @@ reason are copied to the new `WorkoutExercise`; the program-owned `TemplateExerc
 mutated. This keeps progression explainable and rebuildable from logged sets while allowing the
 program block to remain a stable source plan.
 
+`Program.deloadMode` makes one boundary cycle a transparent scheduled deload:
+
+- `none` leaves every cycle on the normal progression path.
+- `first_cycle` applies the deload while `currentCycleIndex` is zero.
+- `last_cycle` applies the deload while `currentCycleIndex` is the final cycle.
+
+After the normal progression recommendation is calculated, each rep-based slot in the scheduled
+cycle loses one working set (minimum one) and reduces a positive target load by 10%, rounded down
+through the current equipment constraints. The target reps remain unchanged. If no lighter load is
+available, the load is held and the workout explanation says so. Slots without a rep target and
+timed activities are unchanged. A program with one cycle treats that cycle as both the first and
+last boundary. Scheduled deloads affect only the newly instantiated `WorkoutExercise` rows; the
+program template and logged sets remain untouched.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -153,10 +167,10 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `buildProgramRecordsFromTemplates(input, templates, templateExercises, { now?, makeId? })` copies
   standalone saved workouts into fresh program-owned days with fresh ids and contiguous day/slot
   order.
-- `createGeneratedProgram({ name, cycleCount })` generates the current plan's weekly block and
-  persists it atomically as a library program without creating workouts or logged sets.
-- `createStarterProgram(slug)` resolves one complete authored catalog entry and persists its
-  program-owned manual days atomically without creating workouts or logged sets.
+- `createGeneratedProgram({ name, cycleCount, deloadMode? })` generates the current plan's weekly
+  block and persists it atomically as a library program without creating workouts or logged sets.
+- `createStarterProgram(slug, deloadMode?)` resolves one complete authored catalog entry and
+  persists its program-owned manual days atomically without creating workouts or logged sets.
 - `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
   workouts, preserving the originals as reusable saved workouts.
 - `listProgramSummaries()` returns programs with day count and active marker.
@@ -166,6 +180,8 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `setActiveProgram(programId)` makes one library program active and demotes the previous active
   program to library status without deleting logs; archived programs must be restored first and
   completed programs should be duplicated before reuse.
+- `setProgramDeloadMode(programId, deloadMode)` changes the future scheduled-deload boundary for
+  an existing program without rewriting its templates or historical workouts.
 - `archiveProgram(programId)` marks a program archived without deleting program days or historical
   workouts.
 - `restoreProgram(programId)` returns an archived program to library status.

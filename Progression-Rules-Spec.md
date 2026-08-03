@@ -91,6 +91,14 @@ prescriptions. Program-derived workout starts use this same adaptation path auto
 program's goal to select reps-first or weight-first mode. Duration-based activity slots are left
 unchanged because their logger is time/distance-based rather than rep/weight-based.
 
+Program boundary deloads are applied after this normal recommendation. The scheduled program
+deload reduces working sets by one (minimum one) and lowers positive load targets by the configured
+10% deload amount, rounded down through the active loading constraints. It keeps the recommended
+rep target, reports the override in `progression_reasons`, and holds the load with an explanation
+when the equipment inventory has no lighter option. Slots without a rep target and timed activity
+slots are skipped; when there is no recent history, the saved template prescription is the base for
+the scheduled deload.
+
 ## Tests
 
 Cover at least:
@@ -99,6 +107,8 @@ Cover at least:
 - top-of-range weight increases
 - explicit equipment inventory blocking
 - deload after a severe miss
+- scheduled first/last-cycle deloads, including set reduction, load rounding, blocked inventory,
+  no-history, and timed-slot behavior
 - RIR-aware larger increases
 - starting-prescription selection for original template, latest logged, and
   current recommendation modes

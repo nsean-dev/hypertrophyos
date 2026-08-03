@@ -26,6 +26,7 @@ import {
   restoreProgram,
   savePlanAsGymProfile,
   setActiveProgram,
+  setProgramDeloadMode,
   getTemplateExercises,
   replaceProgramTemplateExercise,
   updateProgramTemplateExercisePrescription,
@@ -47,6 +48,7 @@ import type {
   Goal,
   LimitationTag,
   PlanConfig,
+  ProgramDeloadMode,
   ProgramStatus,
   TrainingSplit,
   Variability,
@@ -304,6 +306,20 @@ export default function PlanScreen() {
     }
   }
 
+  async function changeProgramDeloadMode(id: string, deloadMode: ProgramDeloadMode) {
+    if (busyProgram) return
+    setBusyProgram(`deload:${id}`)
+    setProgramMessage(null)
+    try {
+      await setProgramDeloadMode(id, deloadMode)
+      setProgramMessage('Scheduled deload updated.')
+    } catch (err) {
+      reportError(err, 'Could not update scheduled deload')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   async function copyProgram(id: string) {
     if (busyProgram) return
     setBusyProgram(`copy:${id}`)
@@ -433,6 +449,22 @@ export default function PlanScreen() {
                           {' - '}
                           {formatProgramProgress(program, dayCount)}
                         </p>
+                        <label className="mt-2 flex items-center gap-2 text-xs text-muted-deep">
+                          <span>Scheduled deload</span>
+                          <select
+                            aria-label={`Scheduled deload for ${program.name}`}
+                            value={program.deloadMode ?? 'none'}
+                            onChange={(e) => {
+                              void changeProgramDeloadMode(program.id, e.target.value as ProgramDeloadMode)
+                            }}
+                            disabled={busyProgram != null}
+                            className="rounded border border-ink/10 bg-base-deep px-2 py-1 text-xs text-ink disabled:opacity-50"
+                          >
+                            <option value="none">None</option>
+                            <option value="first_cycle">First cycle</option>
+                            <option value="last_cycle">Last cycle</option>
+                          </select>
+                        </label>
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1.5">
                         <button
@@ -982,6 +1014,7 @@ function ProgramCreator({
   const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(plan.trainingSplit)
   const [goal, setGoal] = useState<Goal>(plan.goal)
   const [scheduleDays, setScheduleDays] = useState<number[]>(plan.scheduleDays)
+  const [deloadMode, setDeloadMode] = useState<ProgramDeloadMode>('none')
   const templateList = templates ?? []
   const starterPrograms = listStarterPrograms()
   const selectedSet = new Set(selectedTemplateIds)
@@ -1014,7 +1047,7 @@ function ProgramCreator({
         trainingSplit,
         goal,
         gymProfileId: plan.activeGymProfileId,
-        deloadMode: 'none',
+        deloadMode,
         templateIds: selectedIdsInList,
       })
       setSelectedTemplateIds([])
@@ -1030,7 +1063,7 @@ function ProgramCreator({
     if (creating) return
     setCreating(true)
     try {
-      await createGeneratedProgram({ name, cycleCount })
+      await createGeneratedProgram({ name, cycleCount, deloadMode })
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
@@ -1044,7 +1077,7 @@ function ProgramCreator({
     if (creating) return
     setCreating(true)
     try {
-      await createStarterProgram(slug)
+      await createStarterProgram(slug, deloadMode)
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
@@ -1099,6 +1132,22 @@ function ProgramCreator({
             { value: 'general', label: 'General' },
           ]}
         />
+      </Field>
+
+      <Field
+        label="Scheduled deload"
+        hint="Reduce rep-based work by one set and 10% load during the first or last cycle. Timed activities are unchanged."
+      >
+        <select
+          aria-label="Scheduled deload for new program"
+          value={deloadMode}
+          onChange={(e) => setDeloadMode(e.target.value as ProgramDeloadMode)}
+          className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+        >
+          <option value="none">None</option>
+          <option value="first_cycle">First cycle</option>
+          <option value="last_cycle">Last cycle</option>
+        </select>
       </Field>
 
       <div className="grid grid-cols-2 gap-4">

@@ -715,7 +715,7 @@ describe('buildStarterProgramRecords', () => {
     const definition = listStarterPrograms()[0]
     const result = buildStarterProgramRecords(
       definition,
-      { gymProfileId: 'gp_home' },
+      { gymProfileId: 'gp_home', deloadMode: 'last_cycle' },
       { now: 8000, makeId: idGen() },
     )
 
@@ -727,6 +727,7 @@ describe('buildStarterProgramRecords', () => {
       workoutsPerWeek: definition.workoutsPerWeek,
       scheduleDays: definition.scheduleDays,
       gymProfileId: 'gp_home',
+      deloadMode: 'last_cycle',
       createdAt: 8000,
       updatedAt: 8000,
     })

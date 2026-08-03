@@ -348,7 +348,7 @@ workout; the logged sets from that workout remain the only performance source of
 | training_split | enum | mirrors `PlanConfig.training_split` |
 | goal | enum | mirrors `PlanConfig.goal` |
 | gym_profile_id | FK? | optional selected gym profile |
-| deload_mode | enum | none / first_cycle / last_cycle |
+| deload_mode | enum | none / first_cycle / last_cycle; applies a one-set, 10% load reduction to rep-based slots in the selected boundary cycle |
 | created_at / updated_at | datetime | |
 
 Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep

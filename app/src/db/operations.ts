@@ -51,6 +51,7 @@ import {
   type ProgressionRecommendation,
   type ProgressionSetPerformance,
 } from '../engines/progression'
+import { applyProgramDeload } from '../engines/programDeload'
 import {
   resolveOnDemandWorkout,
   type ResolvedOnDemandWorkout,
@@ -1056,7 +1057,10 @@ export function buildGeneratedProgramRecords(
 
 export function buildStarterProgramRecords(
   definition: ResolvedStarterProgram,
-  { gymProfileId = null }: { gymProfileId?: string | null } = {},
+  {
+    gymProfileId = null,
+    deloadMode = 'none',
+  }: { gymProfileId?: string | null; deloadMode?: ProgramDeloadMode } = {},
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
 ): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
   if (definition.days.length === 0) throw new Error('Starter program has no workout days.')
@@ -1079,7 +1083,7 @@ export function buildStarterProgramRecords(
       trainingSplit: definition.trainingSplit,
       goal: definition.goal,
       gymProfileId,
-      deloadMode: 'none',
+      deloadMode,
     },
     { now, makeId },
   )
@@ -1778,6 +1782,7 @@ export interface ProgramInput {
 export interface GeneratedProgramInput {
   name: string
   cycleCount: number
+  deloadMode?: ProgramDeloadMode
 }
 
 export interface ProgramFromTemplatesInput extends ProgramInput {
@@ -2000,7 +2005,7 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
       trainingSplit: plan.trainingSplit,
       goal: plan.goal,
       gymProfileId: plan.activeGymProfileId,
-      deloadMode: 'none',
+      deloadMode: input.deloadMode ?? 'none',
     },
     generatedWorkouts,
   )
@@ -2013,13 +2018,16 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
 }
 
 /** Materialize a bundled starter program as an ordinary editable local program. */
-export async function createStarterProgram(slug: string): Promise<string> {
+export async function createStarterProgram(
+  slug: string,
+  deloadMode: ProgramDeloadMode = 'none',
+): Promise<string> {
   const definition = resolveStarterProgram(slug)
   if (!definition) throw new Error('Starter program is unavailable.')
   const plan = await getPlanConfig()
   const { program, workoutTemplates, templateExercises } = buildStarterProgramRecords(
     definition,
-    { gymProfileId: plan.activeGymProfileId },
+    { gymProfileId: plan.activeGymProfileId, deloadMode },
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
     await db.programs.put(program)
@@ -2092,6 +2100,18 @@ export async function renameProgram(programId: string, name: string): Promise<vo
       name: name.trim() || 'Program',
       updatedAt: Date.now(),
     })
+  })
+}
+
+export async function setProgramDeloadMode(
+  programId: string,
+  deloadMode: ProgramDeloadMode,
+): Promise<void> {
+  if (!PROGRAM_DELOAD_VALUES.includes(deloadMode)) throw new Error('Invalid program deload mode.')
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    await db.programs.put({ ...program, deloadMode, updatedAt: Date.now() })
   })
 }
 
@@ -2288,13 +2308,35 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       if (templateExercises.length === 0) throw new Error('Program day has no exercises.')
 
       const plan = await getPlanConfig()
+      const progressionPlan = { ...plan, goal: program.goal }
       const performanceByExercise = await getLatestProgressionPerformanceByExercise(
         new Set(templateExercises.map((templateExercise) => templateExercise.exerciseId)),
       )
-      const progressionByTemplateExerciseId = recommendTemplateProgression(
+      const recommendations = recommendTemplateProgression(
         templateExercises,
-        { ...plan, goal: program.goal },
+        progressionPlan,
         performanceByExercise,
+      )
+      const loadingByTemplateExerciseId = new Map(
+        templateExercises.map((templateExercise) => {
+          const exercise = getExerciseContent(templateExercise.exerciseId)
+          return [
+            templateExercise.id,
+            exercise
+              ? loadingConstraintsForExercise(progressionPlan, exercise)
+              : { incrementKg: plan.loadingIncrementKg },
+          ] as const
+        }),
+      )
+      const progressionByTemplateExerciseId = applyProgramDeload(
+        templateExercises,
+        recommendations,
+        loadingByTemplateExerciseId,
+        {
+          mode: program.deloadMode ?? 'none',
+          cycleIndex,
+          cycleCount,
+        },
       )
 
       const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(

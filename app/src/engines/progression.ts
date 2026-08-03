@@ -63,6 +63,16 @@ export interface ProgressionRecommendation {
   reasons: string[]
 }
 
+export interface ScheduledDeloadConfig {
+  setReduction: number
+  weightReductionPct: number
+}
+
+export const SCHEDULED_DELOAD_CONFIG: ScheduledDeloadConfig = {
+  setReduction: 1,
+  weightReductionPct: PROGRESSION_CONFIG.deloadPct,
+}
+
 export interface ProgressionBaseSelection {
   mode: ProgressionBaseMode
   originalTemplate?: ProgressionPrescription | null
@@ -257,6 +267,60 @@ function deload(
   return {
     targetSets: Math.max(1, Math.round(prescription.sets)),
     targetReps: lo,
+    targetWeightKg: rounded.weightKg,
+    action: 'deload',
+    reasons,
+  }
+}
+
+/** Apply a planned program deload after the normal progression recommendation is calculated. */
+export function applyScheduledDeloadRecommendation(
+  recommendation: ProgressionRecommendation,
+  loading?: LoadingConstraints,
+  config: ScheduledDeloadConfig = SCHEDULED_DELOAD_CONFIG,
+): ProgressionRecommendation {
+  const setReduction = Math.max(0, Math.round(config.setReduction))
+  const targetSets = Math.max(1, Math.round(recommendation.targetSets) - setReduction)
+  const reasons = [
+    'Normal progression was overridden by a scheduled program deload.',
+    `Working sets are reduced by ${setReduction}, with a minimum of one set.`,
+  ]
+  const current = recommendation.targetWeightKg
+  if (!finitePositive(current)) {
+    return {
+      ...recommendation,
+      targetSets,
+      action: 'deload',
+      reasons: [...reasons, 'No positive load target is available, so weight is unchanged.'],
+    }
+  }
+
+  const weightReductionPct = Math.max(0, Math.min(1, config.weightReductionPct))
+  const rounded = roundedLoad(
+    current * (1 - weightReductionPct),
+    current,
+    'down',
+    loading,
+    PROGRESSION_CONFIG,
+  )
+  if (rounded.blocked || rounded.weightKg >= current - EPS) {
+    return {
+      ...recommendation,
+      targetSets,
+      action: 'deload',
+      reasons: [...reasons, 'No lighter configured load is available, so weight is unchanged.'],
+    }
+  }
+
+  reasons.push(`Target weight reduced by ${Math.round(weightReductionPct * 100)}%.`)
+  if (rounded.usedExplicitInventory) {
+    reasons.push('Target weight was rounded down to the next available equipment load.')
+  } else {
+    reasons.push(`Target weight was rounded down to the nearest ${incrementFor(loading, PROGRESSION_CONFIG)} kg step.`)
+  }
+  return {
+    ...recommendation,
+    targetSets,
     targetWeightKg: rounded.weightKg,
     action: 'deload',
     reasons,

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   },
   createGeneratedProgram: vi.fn(),
   createStarterProgram: vi.fn(),
+  setProgramDeloadMode: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
   replaceProgramTemplateExercise: vi.fn(),
@@ -65,6 +66,7 @@ vi.mock('../../db/operations', () => ({
     mocks.replaceProgramTemplateExercise(...args),
   savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
   setActiveProgram: vi.fn(),
+  setProgramDeloadMode: (...args: unknown[]) => mocks.setProgramDeloadMode(...args),
   updateProgramTemplateExercisePrescription: (...args: unknown[]) =>
     mocks.updateProgramTemplateExercisePrescription(...args),
 }))
@@ -182,6 +184,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.createGeneratedProgram.mockResolvedValue('program-id')
     mocks.createStarterProgram.mockReset()
     mocks.createStarterProgram.mockResolvedValue('starter-program-id')
+    mocks.setProgramDeloadMode.mockReset()
+    mocks.setProgramDeloadMode.mockResolvedValue(undefined)
     mocks.replaceProgramTemplateExercise.mockReset()
     mocks.replaceProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([
@@ -381,9 +385,14 @@ describe('PlanScreen plan input edges', () => {
 
     render(<PlanScreen />)
 
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Scheduled deload for new program' }), 'first_cycle')
     await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
 
-    expect(mocks.createGeneratedProgram).toHaveBeenCalledWith({ name: 'My Program', cycleCount: 4 })
+    expect(mocks.createGeneratedProgram).toHaveBeenCalledWith({
+      name: 'My Program',
+      cycleCount: 4,
+      deloadMode: 'first_cycle',
+    })
   })
 
   it('creates a bundled starter program through the existing local program flow', async () => {
@@ -394,7 +403,7 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Use starter: Starter Full Body' }))
 
     await waitFor(() => {
-      expect(mocks.createStarterProgram).toHaveBeenCalledWith('starter-full-body')
+      expect(mocks.createStarterProgram).toHaveBeenCalledWith('starter-full-body', 'none')
     })
   })
 
@@ -479,6 +488,46 @@ describe('PlanScreen plan input edges', () => {
         targetWeightKg: 82.5,
         restSeconds: 150,
       })
+    })
+  })
+
+  it('updates the scheduled deload for an existing program', async () => {
+    const program: Program = {
+      id: 'prog-1',
+      name: 'Strength block',
+      notes: null,
+      status: 'library',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'upper_lower',
+      goal: 'strength',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 1 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Scheduled deload for Strength block' }),
+      'last_cycle',
+    )
+
+    await waitFor(() => {
+      expect(mocks.setProgramDeloadMode).toHaveBeenCalledWith('prog-1', 'last_cycle')
     })
   })
 })
