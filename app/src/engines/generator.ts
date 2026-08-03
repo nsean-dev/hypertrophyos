@@ -85,6 +85,8 @@ export interface GeneratorConfig {
   utilization: number
   avgSetSeconds: number
   restSecondsByExperience: Record<Experience, number>
+  /** Relative emphasis for incidental muscles on each split day; omitted ids default to 1.0. */
+  splitPriorityByDay: Record<SplitDay, Readonly<Record<number, number>>>
   minSetsPerMuscle: number
   maxSetsPerMuscle: number
   maxSetsPerExercise: number
@@ -115,6 +117,14 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   utilization: 0.8,
   avgSetSeconds: 40,
   restSecondsByExperience: { beginner: 75, intermediate: 90, advanced: 120 },
+  splitPriorityByDay: {
+    push: { 1: 1, 2: 1, 3: 1 },
+    pull: { 4: 1, 7: 1, 6: 0.75, 8: 0.5, 5: 0.5 },
+    legs: { 9: 1, 10: 1, 11: 1, 12: 0.75, 13: 0.75, 14: 0.5 },
+    upper: { 1: 1, 2: 1, 3: 1, 4: 1, 7: 1, 6: 0.75, 8: 0.5 },
+    lower: { 9: 1, 10: 1, 11: 1, 12: 0.75, 13: 0.75, 14: 0.5 },
+    full: { 1: 1, 2: 1, 4: 1, 7: 1, 9: 1, 10: 1, 11: 1, 14: 0.5 },
+  },
   minSetsPerMuscle: 2,
   maxSetsPerMuscle: 9,
   maxSetsPerExercise: 4,
@@ -302,6 +312,7 @@ export function allocateSets(
   budget: number,
   cfg: GeneratorConfig,
   targetDeficit?: Map<number, number>,
+  splitPriority?: Readonly<Record<number, number>>,
 ): { sets: Map<number, number>; notes: string[] } {
   const notes: string[] = []
   const emphasis = new Map<number, number>()
@@ -312,7 +323,10 @@ export function allocateSets(
       continue
     }
     // emphasis = recovery x split_priority(1.0) x weekly-target deficit
-    emphasis.set(id, (rec / 100) * (targetDeficit?.get(id) ?? 1))
+    emphasis.set(
+      id,
+      (rec / 100) * (splitPriority?.[id] ?? 1) * (targetDeficit?.get(id) ?? 1),
+    )
   }
 
   const sets = new Map<number, number>()
@@ -831,7 +845,15 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     setBudget(input.plan, cfg) - activitySelection.exercises.length * cfg.activityBudgetUnits,
   )
   const emphasisMultipliers = planTargetMultipliers(input.plan, cfg, input.targetDeficit)
-  const { sets, notes } = allocateSets(candidates, input.recovery, budget, cfg, emphasisMultipliers)
+  const splitPriority = selectedMuscleGroupIds.length > 0 ? undefined : cfg.splitPriorityByDay[day]
+  const { sets, notes } = allocateSets(
+    candidates,
+    input.recovery,
+    budget,
+    cfg,
+    emphasisMultipliers,
+    splitPriority,
+  )
   notes.unshift(...activitySelection.notes)
   const chosen = selectExercises(sets, candidates, input, cfg, budget)
 

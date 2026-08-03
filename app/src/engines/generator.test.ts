@@ -141,6 +141,28 @@ describe('generator', () => {
     expect(directTricepsSets).toBeLessThan(allocation.sets.get(3)!)
   })
 
+  it('favors primary split muscles over incidental muscles during allocation', () => {
+    const allocation = allocateSets(
+      [4, 7, 6, 8, 5],
+      freshRecovery(),
+      16,
+      GENERATOR_CONFIG,
+      undefined,
+      GENERATOR_CONFIG.splitPriorityByDay.pull,
+    )
+
+    expect(allocation.sets.get(4)).toBeGreaterThan(allocation.sets.get(8)!)
+    expect(allocation.sets.get(7)).toBeGreaterThan(allocation.sets.get(5)!)
+  })
+
+  it('keeps Pick Muscles allocation neutral instead of applying split priorities', () => {
+    const neutral = allocateSets([4, 8], freshRecovery(), 8, GENERATOR_CONFIG)
+    const custom = generateWorkout(input({ muscleGroupIds: [4, 8] }))
+
+    expect(neutral.sets.get(4)).toBe(neutral.sets.get(8))
+    expect(primarySetTotal(custom, 4)).toBe(primarySetTotal(custom, 8))
+  })
+
   it('builds a named custom session from the selected canonical muscles', () => {
     const gen = generateWorkout(input({ muscleGroupIds: [10, 9, 10, 999] }))
 

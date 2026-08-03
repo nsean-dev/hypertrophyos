@@ -48,6 +48,20 @@ Combine the **training split** (what's nominally scheduled) with **recovery** (w
   - `target_deficit` — how far below the **weekly set target** this muscle is (muscles behind for the week get a boost). Ties the generator to the Targets tab.
 - **Hard guard:** if a scheduled muscle is severely fatigued (`recovered_pct < ~35%`), drop or minimize it and optionally suggest swapping the day (mirrors the "Swap Workout" UI).
 
+The default generator keeps split priorities in its single engine config. A day's primary
+muscles use `1.0`; incidental candidates use a lower multiplier:
+
+| Day | Primary (`1.0`) | Incidental (`0.75`) | Incidental (`0.5`) |
+|---|---|---|---|
+| Push | Chest, Shoulders, Triceps | — | — |
+| Pull | Upper Back, Biceps | Traps | Forearms, Lower Back |
+| Legs / Lower | Quadriceps, Hamstrings, Glutes | Calves, Hips / Adductors | Abdominals |
+| Upper | Chest, Shoulders, Triceps, Upper Back, Biceps | Traps | Forearms |
+| Full | Chest, Shoulders, Upper Back, Biceps, Quadriceps, Hamstrings, Glutes | — | Abdominals |
+
+Explicit **Pick Muscles** sessions bypass this table and use neutral priority (`1.0`) for
+each selected muscle; recovery and weekly-target multipliers still apply.
+
 For a split-generated session, output a ranked list of muscles with emphasis weights. For a
 Pick Muscles session, the selected list is the candidate set in the user's canonical display
 order; recovery still drops severely fatigued muscles, and weekly-target/focus/deprioritization
