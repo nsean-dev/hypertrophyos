@@ -365,6 +365,7 @@ describe('gym profile records', () => {
         kettlebellWeightsKg: [16, 24, 16],
         cableWeightsKg: [5, 2.5, 5],
         machineWeightsKg: [30, 40, 30],
+        bandResistanceKg: [5, 5, -1, 1001, 7.1234],
         barWeightKg: 0.5,
         availablePlatesKg: [20, 20, -5, 101, 10.1234],
       },
@@ -381,6 +382,7 @@ describe('gym profile records', () => {
       kettlebellWeightsKg: [16, 24],
       cableWeightsKg: [2.5, 5],
       machineWeightsKg: [30, 40],
+      bandResistanceKg: [5, 7.123],
       barWeightKg: 1,
       availablePlatesKg: [20, 10.123],
       createdAt: 3000,
@@ -401,6 +403,7 @@ describe('gym profile records', () => {
         kettlebellWeightsKg: [],
         cableWeightsKg: [],
         machineWeightsKg: [],
+        bandResistanceKg: [],
         barWeightKg: 15,
         availablePlatesKg: [5, 25, 10, 10],
       },
@@ -2322,6 +2325,7 @@ describe('HypertrophyOS JSON backup', () => {
           kettlebellWeightsKg: [16, 24, 16],
           cableWeightsKg: [2.5, 5, 5],
           machineWeightsKg: [30, 40, 30],
+          bandResistanceKg: [5, 5, -1, 7.1234],
           barWeightKg: 0.5,
           availablePlatesKg: [20, 20, -5, 101, 10.1234],
         },
@@ -2418,6 +2422,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.kettlebellWeightsKg).toEqual([16, 24])
     expect(backup.data.planConfig.cableWeightsKg).toEqual([2.5, 5])
     expect(backup.data.planConfig.machineWeightsKg).toEqual([30, 40])
+    expect(backup.data.planConfig.bandResistanceKg).toEqual([5, 7.123])
     expect(backup.data.planConfig.barWeightKg).toBe(1)
     expect(backup.data.planConfig.availablePlatesKg).toEqual([20, 10.123])
     expect(backup.data.workouts[0].programId).toBeNull()
@@ -2623,6 +2628,7 @@ describe('HypertrophyOS JSON backup', () => {
     delete (fixture.data.planConfig as Record<string, unknown>).kettlebellWeightsKg
     delete (fixture.data.planConfig as Record<string, unknown>).cableWeightsKg
     delete (fixture.data.planConfig as Record<string, unknown>).machineWeightsKg
+    delete (fixture.data.planConfig as Record<string, unknown>).bandResistanceKg
     delete (fixture.data.planConfig as Record<string, unknown>).barWeightKg
     delete (fixture.data.planConfig as Record<string, unknown>).availablePlatesKg
 
@@ -2644,6 +2650,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.kettlebellWeightsKg).toEqual([])
     expect(backup.data.planConfig.cableWeightsKg).toEqual([])
     expect(backup.data.planConfig.machineWeightsKg).toEqual([])
+    expect(backup.data.planConfig.bandResistanceKg).toEqual([])
     expect(backup.data.planConfig.barWeightKg).toBe(20)
     expect(backup.data.planConfig.availablePlatesKg).toEqual([25, 20, 15, 10, 5, 2.5, 1.25])
     expect(backup.data.planConfig.activeGymProfileId).toBeNull()
@@ -2711,6 +2718,7 @@ describe('HypertrophyOS JSON backup', () => {
         kettlebellWeightsKg: [16, -1, 24],
         cableWeightsKg: [2.5, 5, 5],
         machineWeightsKg: [30, 30, 40],
+        bandResistanceKg: [5, 10, 5],
         barWeightKg: 15,
         availablePlatesKg: [25, 25, 10, -1],
         createdAt: 1000,
@@ -2868,6 +2876,7 @@ describe('HypertrophyOS JSON backup', () => {
       kettlebellWeightsKg: [16, 24],
       cableWeightsKg: [2.5, 5],
       machineWeightsKg: [30, 40],
+      bandResistanceKg: [5, 10],
       barWeightKg: 15,
       availablePlatesKg: [25, 10],
     })

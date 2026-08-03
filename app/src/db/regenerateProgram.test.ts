@@ -35,6 +35,7 @@ const mocks = vi.hoisted(() => ({
     kettlebellWeightsKg: [],
     cableWeightsKg: [],
     machineWeightsKg: [],
+    bandResistanceKg: [],
     barWeightKg: 20,
     availablePlatesKg: [],
   },

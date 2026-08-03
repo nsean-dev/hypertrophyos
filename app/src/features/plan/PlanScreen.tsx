@@ -870,6 +870,7 @@ export default function PlanScreen() {
                   profile.kettlebellWeightsKg,
                   profile.cableWeightsKg,
                   profile.machineWeightsKg,
+                  profile.bandResistanceKg ?? [],
                 ].filter((list) => list.length > 0).length
                 return (
                   <div
@@ -993,6 +994,13 @@ export default function PlanScreen() {
           hint={plan.machineWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.machineWeightsKg.length} loads`}
           placeholder="10, 20, 30, 40"
           onSave={(weights) => save({ activeGymProfileId: null, machineWeightsKg: weights })}
+        />
+        <WeightListField
+          label="Band resistance equivalents"
+          value={plan.bandResistanceKg}
+          hint={plan.bandResistanceKg.length === 0 ? 'Optional estimates; bands vary by stretch.' : `${plan.bandResistanceKg.length} checkpoints`}
+          placeholder="5, 10, 15, 20"
+          onSave={(weights) => save({ activeGymProfileId: null, bandResistanceKg: weights })}
         />
       </div>
 

@@ -12,6 +12,7 @@ import {
   applyWarmupPrescriptions,
   applyGeneratorSessionOverrides,
   generatorSessionOverrideReasons,
+  loadingConstraintsForExercise,
   restSecondsForExercise,
   GENERATOR_CONFIG,
   type GeneratorInput,
@@ -50,6 +51,7 @@ const PLAN: PlanConfig = {
   kettlebellWeightsKg: [],
   cableWeightsKg: [],
   machineWeightsKg: [],
+  bandResistanceKg: [],
   barWeightKg: 20,
   availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
 }
@@ -792,6 +794,26 @@ describe('generator', () => {
 
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
     expect(same.targetWeightKg).toBe(40)
+  })
+
+  it('uses band resistance checkpoints before the generic inventory', () => {
+    const bandExercise = EXERCISES.find((exercise) => exercise.equipment === 'bands')
+    expect(bandExercise).toBeDefined()
+
+    const loading = loadingConstraintsForExercise(
+      {
+        ...PLAN,
+        equipment: ['bands'],
+        availableWeightsKg: [20, 40],
+        bandResistanceKg: [5, 10, 15],
+      },
+      bandExercise!,
+    )
+
+    expect(loading).toEqual({
+      incrementKg: 2.5,
+      availableWeightsKg: [5, 10, 15],
+    })
   })
 
   it('respects the bodyweight-only filter', () => {

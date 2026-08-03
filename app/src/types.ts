@@ -282,6 +282,8 @@ export interface GymProfile {
   kettlebellWeightsKg: number[]
   cableWeightsKg: number[]
   machineWeightsKg: number[]
+  /** Optional estimated resistance checkpoints for banded movements. */
+  bandResistanceKg: number[]
   barWeightKg: number
   availablePlatesKg: number[]
   createdAt: number
@@ -384,6 +386,8 @@ export interface PlanConfig {
   kettlebellWeightsKg: number[]
   cableWeightsKg: number[]
   machineWeightsKg: number[]
+  /** Optional estimated resistance checkpoints; bands vary by stretch and angle. */
+  bandResistanceKg: number[]
   /** Bar used by the plate calculator. */
   barWeightKg: number
   /** Available plate denominations per side, kg internally. */

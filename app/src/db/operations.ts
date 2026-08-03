@@ -4208,6 +4208,7 @@ export interface GymProfileInput {
   kettlebellWeightsKg: number[]
   cableWeightsKg: number[]
   machineWeightsKg: number[]
+  bandResistanceKg?: number[]
   barWeightKg: number
   availablePlatesKg: number[]
 }
@@ -4275,6 +4276,7 @@ export function buildGymProfileRecords(
     kettlebellWeightsKg: sanitizeWeightList(input.kettlebellWeightsKg),
     cableWeightsKg: sanitizeWeightList(input.cableWeightsKg),
     machineWeightsKg: sanitizeWeightList(input.machineWeightsKg),
+    bandResistanceKg: sanitizeWeightList(input.bandResistanceKg),
     barWeightKg: sanitizeBarWeight(input.barWeightKg),
     availablePlatesKg: sanitizePlateList(input.availablePlatesKg),
     createdAt: now,
@@ -4299,7 +4301,7 @@ export async function listGymProfileSummaries(): Promise<GymProfileSummary[]> {
     else byProfile.set(row.gymProfileId, [row.equipment])
   }
   return profiles.map((profile) => ({
-    profile,
+    profile: { ...profile, bandResistanceKg: profile.bandResistanceKg ?? [] },
     equipment: (byProfile.get(profile.id) ?? []).sort(),
   }))
 }
@@ -4316,6 +4318,7 @@ export async function savePlanAsGymProfile(name: string): Promise<string> {
     kettlebellWeightsKg: plan.kettlebellWeightsKg,
     cableWeightsKg: plan.cableWeightsKg,
     machineWeightsKg: plan.machineWeightsKg,
+    bandResistanceKg: plan.bandResistanceKg,
     barWeightKg: plan.barWeightKg,
     availablePlatesKg: plan.availablePlatesKg,
   })
@@ -4342,6 +4345,7 @@ export async function applyGymProfile(profileId: string): Promise<void> {
     kettlebellWeightsKg: profile.kettlebellWeightsKg,
     cableWeightsKg: profile.cableWeightsKg,
     machineWeightsKg: profile.machineWeightsKg,
+    bandResistanceKg: profile.bandResistanceKg ?? [],
     barWeightKg: profile.barWeightKg,
     availablePlatesKg: profile.availablePlatesKg,
   })
@@ -4743,6 +4747,9 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
     machineWeightsKg: normalizeAvailableWeights(
       optionalArrayField(obj, 'machineWeightsKg', 'backup.data.planConfig'),
     ),
+    bandResistanceKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'bandResistanceKg', 'backup.data.planConfig'),
+    ),
     barWeightKg: clamp(
       roundKg(
         optionalFiniteNumberField(
@@ -4999,6 +5006,9 @@ function normalizeBackupGymProfile(value: unknown, label: string): GymProfile {
     ),
     machineWeightsKg: normalizeAvailableWeights(
       optionalArrayField(obj, 'machineWeightsKg', label),
+    ),
+    bandResistanceKg: normalizeAvailableWeights(
+      optionalArrayField(obj, 'bandResistanceKg', label),
     ),
     barWeightKg: clamp(
       roundKg(optionalFiniteNumberField(obj, 'barWeightKg', label, DEFAULT_PLAN.barWeightKg)),
@@ -5663,7 +5673,10 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
       ),
       bodyMetrics: bodyMetrics.sort((a, b) => a.loggedAt - b.loggedAt || a.id.localeCompare(b.id)),
       progressPhotos: progressPhotos.sort((a, b) => a.takenAt - b.takenAt || a.id.localeCompare(b.id)),
-      gymProfiles: gymProfiles.sort((a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)),
+      gymProfiles: gymProfiles.map((profile) => ({
+        ...profile,
+        bandResistanceKg: profile.bandResistanceKg ?? [],
+      })).sort((a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id)),
       gymEquipment: gymEquipment.sort(
         (a, b) =>
           a.gymProfileId.localeCompare(b.gymProfileId) ||

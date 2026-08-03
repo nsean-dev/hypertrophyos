@@ -362,6 +362,7 @@ function exactLoadsForExercise(plan: PlanConfig, ex: Exercise): number[] {
   if (ex.equipment === 'kettlebells' && plan.kettlebellWeightsKg.length > 0) return plan.kettlebellWeightsKg
   if (ex.equipment === 'cable' && plan.cableWeightsKg.length > 0) return plan.cableWeightsKg
   if (ex.equipment === 'machine' && plan.machineWeightsKg.length > 0) return plan.machineWeightsKg
+  if (ex.equipment === 'bands' && plan.bandResistanceKg.length > 0) return plan.bandResistanceKg
   return plan.availableWeightsKg
 }
 

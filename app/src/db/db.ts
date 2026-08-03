@@ -159,6 +159,7 @@ export const DEFAULT_PLAN: PlanConfig = {
   kettlebellWeightsKg: [],
   cableWeightsKg: [],
   machineWeightsKg: [],
+  bandResistanceKg: [],
   barWeightKg: PLATE_CONFIG.barKg,
   availablePlatesKg: PLATE_CONFIG.platesKg,
 }
@@ -477,6 +478,7 @@ function clampPlan(p: PlanConfig): PlanConfig {
     kettlebellWeightsKg: clampAvailableWeights(p.kettlebellWeightsKg),
     cableWeightsKg: clampAvailableWeights(p.cableWeightsKg),
     machineWeightsKg: clampAvailableWeights(p.machineWeightsKg),
+    bandResistanceKg: clampAvailableWeights(p.bandResistanceKg),
     barWeightKg: clampBarWeight(p.barWeightKg),
     availablePlatesKg: clampAvailablePlates(p.availablePlatesKg),
   }

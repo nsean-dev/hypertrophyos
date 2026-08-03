@@ -34,6 +34,7 @@ const plan: PlanConfig = {
   kettlebellWeightsKg: [],
   cableWeightsKg: [],
   machineWeightsKg: [],
+  bandResistanceKg: [],
   barWeightKg: 20,
   availablePlatesKg: [20, 10, 5],
 }

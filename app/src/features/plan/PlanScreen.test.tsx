@@ -170,6 +170,7 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
     kettlebellWeightsKg: [],
     cableWeightsKg: [],
     machineWeightsKg: [],
+    bandResistanceKg: [],
     barWeightKg: 20,
     availablePlatesKg: [],
     ...overrides,
@@ -394,6 +395,22 @@ describe('PlanScreen plan input edges', () => {
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
       activeGymProfileId: null,
       availableWeightsKg: [5.556, 10, 20],
+    })
+  })
+
+  it('saves band resistance checkpoints as a separate equipment inventory', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    const bandLoads = getFieldInput('Band resistance equivalents', 'textbox')
+    await user.clear(bandLoads)
+    await user.type(bandLoads, '20, 5, 10, 5.5555')
+    await user.tab()
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
+      activeGymProfileId: null,
+      bandResistanceKg: [5, 5.556, 10, 20],
     })
   })
 

@@ -28,7 +28,7 @@ The engine must stay pure and rebuildable from the logged set history.
   - default kg increment
   - optional explicit available weights, selected by the caller from the active
     equipment-specific inventory for dumbbells, kettlebells, cables, machines,
-    or the fallback exact load list
+    band-resistance checkpoints, or the fallback exact load list
   - barbell calls may pass an increment derived from the configured plate
     denominations when no explicit exact load list is supplied
 

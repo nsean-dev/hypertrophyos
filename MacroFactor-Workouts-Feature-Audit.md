@@ -307,7 +307,7 @@ HypertrophyOS target:
   without rewriting source rows. A persistent exercise-specific default is now stored with the
   existing exercise feedback record and applied to generated/newly added slots without an explicit
   target; richer warm-up hierarchy remains a future extension.
-- Extend equipment profiles with loadable bars, machine base weights, plate inventory, and increments.
+- Extend equipment profiles with loadable bars, machine base weights, plate inventory, band-resistance checkpoints, and increments.
 
 ## Gym profiles and exercise availability
 
