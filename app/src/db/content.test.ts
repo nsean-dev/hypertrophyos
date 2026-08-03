@@ -357,6 +357,18 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const loadedSpinalFlexionVariants = [
+      'Cable_Crunch',
+      'Cable_Seated_Crunch',
+      'Rope_Crunch',
+      'Standing_Rope_Crunch',
+    ]
+    for (const id of loadedSpinalFlexionVariants) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 14, role: 'primary', weight: 1 },
+        { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
+      ])
+    }
     const plankSupportedCoreVariants = [
       'Plank',
       'Suspended_Reverse_Crunch',
@@ -640,6 +652,7 @@ describe('content / exercise matching', () => {
     )
 
     expect(sourceOverlaps).toEqual([])
+    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(186)
   })
 
   it('matches exact dataset names', () => {

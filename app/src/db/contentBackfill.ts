@@ -162,6 +162,11 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Bosu_Ball_Cable_Crunch_With_Side_Bends: ['lower back'],
   Cable_Judo_Flip: ['lower back'],
   Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists: ['lower back'],
+  // Loaded spinal-flexion crunches explicitly flex or stabilize the lower back during the cable pattern.
+  Cable_Crunch: ['lower back'],
+  Cable_Seated_Crunch: ['lower back'],
+  Rope_Crunch: ['lower back'],
+  Standing_Rope_Crunch: ['lower back'],
   // These lateral torso stretches explicitly incline the trunk while the abdominals remain primary.
   Seated_Overhead_Stretch: ['lower back'],
   Standing_Lateral_Stretch: ['lower back'],
