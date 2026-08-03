@@ -364,7 +364,9 @@ HypertrophyOS target:
 - Implemented P4 slice: custom strength exercises can set an optional bodyweight contribution
   override (0–125% in the UI, stored as a 0–1.25 fraction); blank uses the shared fallback and
   the setting feeds recovery, volume, and strength derivations for unloaded rows.
-- Add laterality, tracking metric, aliases, exercise note, and do-not-recommend controls.
+- Implemented P4 slice: custom exercises can also store normalized alternate names used by Library
+  search and CSV matching, with collisions rejected so the canonical exercise id remains stable.
+- Add laterality, tracking metric, exercise note, and do-not-recommend controls.
 
 ## Dashboard and analytics
 

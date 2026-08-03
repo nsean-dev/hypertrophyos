@@ -42,7 +42,7 @@ A floating **Start Workout** button appears across most tabs.
 - **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
   one primary plus optional secondary canonical muscle groups. Strength custom exercises may also
   set an optional bodyweight contribution percentage for transparent recovery, volume, and
-  strength derivations.
+  strength derivations, plus alternate names for Library search and CSV matching.
 - Custom exercise detail supports editing and guarded deletion; custom records remain available
   to manual selection, generation, history, and analytics.
 

@@ -12,6 +12,8 @@ import {
 } from './db'
 import {
   findExerciseByName,
+  findBundledExerciseByName,
+  normalizeExerciseName,
   getExercise as getExerciseContent,
   hydrateCustomExercises,
   removeCustomExercise as removeCustomExerciseContent,
@@ -362,11 +364,20 @@ export async function listCustomExercises(): Promise<Exercise[]> {
   return db.customExercises.orderBy('name').toArray()
 }
 
+/** Reject canonical names and aliases that would resolve to another exercise. */
+export function assertCustomExerciseNamesAvailable(exercise: Exercise, existingId?: string): void {
+  for (const name of [exercise.name, ...(exercise.aliases ?? [])]) {
+    const match = findExerciseByName(name)
+    if (!match || match.id === existingId) continue
+    if (name === exercise.name) throw new Error('An exercise with this name already exists.')
+    throw new Error(`Alternate name "${name}" already matches another exercise.`)
+  }
+}
+
 export async function createCustomExercise(input: CustomExerciseInput): Promise<string> {
   const id = newId('custom')
   const exercise = buildCustomExerciseRecord(input, id)
-  const nameCollision = findExerciseByName(exercise.name)
-  if (nameCollision) throw new Error('An exercise with this name already exists.')
+  assertCustomExerciseNamesAvailable(exercise)
   await db.customExercises.put(exercise)
   upsertCustomExercise(exercise)
   return id
@@ -376,10 +387,7 @@ export async function updateCustomExercise(id: string, input: CustomExerciseInpu
   const existing = await db.customExercises.get(id)
   if (!existing) throw new Error('Custom exercise not found.')
   const exercise = buildCustomExerciseRecord(input, id)
-  const nameCollision = findExerciseByName(exercise.name)
-  if (nameCollision && nameCollision.id !== id) {
-    throw new Error('An exercise with this name already exists.')
-  }
+  assertCustomExerciseNamesAvailable(exercise, id)
   await db.customExercises.put(exercise)
   upsertCustomExercise(exercise)
 }
@@ -5313,6 +5321,7 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   return buildCustomExerciseRecord(
     {
       name: stringField(obj, 'name', label),
+      aliases: optionalStringArrayField(obj, 'aliases', label),
       category,
       force: optionalNullableStringField(obj, 'force', label),
       level: oneOf(obj.level, ['beginner', 'intermediate', 'expert'] as const, `${label}.level`),
@@ -5658,6 +5667,8 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
   const feedbackExerciseIds = new Set<string>()
   const customExerciseIds = new Set<string>()
+  const customExerciseNames = new Map<string, string>()
+  const customExerciseAliases = new Map<string, string>()
   const activePrograms = data.programs.filter((program) => program.status === 'active')
   if (activePrograms.length > 1) throw new Error('Backup has more than one active program.')
   if (data.planConfig.activeGymProfileId != null && !gymProfileIds.has(data.planConfig.activeGymProfileId)) {
@@ -5700,6 +5711,33 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
       throw new Error(`Backup has duplicate custom exercise ${exercise.id}.`)
     }
     customExerciseIds.add(exercise.id)
+    const normalizedName = normalizeExerciseName(exercise.name)
+    if (!normalizedName) throw new Error(`Custom exercise ${exercise.id} must have a name.`)
+    const bundledMatch = findBundledExerciseByName(exercise.name)
+    if (bundledMatch) {
+      throw new Error(`Custom exercise ${exercise.id} duplicates bundled exercise ${bundledMatch.name}.`)
+    }
+    if (customExerciseNames.has(normalizedName)) {
+      throw new Error(`Backup has duplicate custom exercise name ${exercise.name}.`)
+    }
+    customExerciseNames.set(normalizedName, exercise.id)
+  }
+  for (const exercise of data.customExercises) {
+    for (const alias of exercise.aliases ?? []) {
+      const normalizedAlias = normalizeExerciseName(alias)
+      if (!normalizedAlias) continue
+      if (customExerciseNames.has(normalizedAlias)) {
+        throw new Error(`Custom exercise alias ${alias} conflicts with a custom exercise name.`)
+      }
+      if (customExerciseAliases.has(normalizedAlias)) {
+        throw new Error(`Backup has duplicate custom exercise alias ${alias}.`)
+      }
+      const bundledMatch = findBundledExerciseByName(alias)
+      if (bundledMatch) {
+        throw new Error(`Custom exercise alias ${alias} matches bundled exercise ${bundledMatch.name}.`)
+      }
+      customExerciseAliases.set(normalizedAlias, exercise.id)
+    }
   }
   for (const we of data.workoutExercises) {
     if (we.exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX) && !customExerciseIds.has(we.exerciseId)) {

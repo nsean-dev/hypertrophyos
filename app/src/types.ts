@@ -32,6 +32,8 @@ export interface Exercise {
   instructions: string[]
   images: string[]
   muscles: ExerciseMuscle[]
+  /** Optional custom alternate names used for library search and CSV matching. */
+  aliases?: string[]
   /** Optional custom override for the share of bodyweight treated as working load. */
   bodyweightLoadFraction?: number | null
   isCustom: boolean

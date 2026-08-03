@@ -62,6 +62,7 @@ and `source = "user"`.
 | equipment_id | FK? | nullable — **77 to backfill** |
 | category | enum | strength / stretching / plyometrics / cardio / etc. |
 | instructions | text[] | ordered steps |
+| aliases | text[]? | custom-only alternate names used by Library search and CSV name matching |
 | bodyweight_load_fraction | float? | custom-only override for bodyweight proxy work, `0..1.25`; absent/null uses the shared exercise or generic fallback |
 | is_custom | bool | true for user-created exercises |
 | source | text | "free-exercise-db" / "hypertrophyos" / "user" / "wger" (license tracking) |
@@ -77,7 +78,8 @@ editable metadata/instructions, and no images. Deletion is blocked once a workou
 saved/program template references the id; editing leaves logged sets untouched and derived
 analytics use the current content mapping. Strength custom rows may provide an optional
 `bodyweight_load_fraction`; recovery, volume, and strength use it only for bodyweight/unloaded
-rows, while absent/null values preserve the shared fallback.
+rows, while absent/null values preserve the shared fallback. Optional aliases are normalized
+alternate names only; they never replace the canonical `Exercise.id` used by source records.
 
 ### ExerciseMuscle (join)
 Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.

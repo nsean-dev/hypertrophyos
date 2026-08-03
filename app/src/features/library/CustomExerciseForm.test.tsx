@@ -28,6 +28,7 @@ const custom: Exercise = {
     { muscleGroupId: 1, role: 'primary', weight: 1 },
     { muscleGroupId: 3, role: 'secondary', weight: 0.5 },
   ],
+  aliases: ['Old Press Name'],
   isCustom: true,
   source: 'user',
 }
@@ -47,6 +48,7 @@ describe('CustomExerciseForm', () => {
     await user.selectOptions(screen.getByLabelText('Primary muscle'), '2')
     await user.click(screen.getByRole('checkbox', { name: 'Chest' }))
     await user.type(screen.getByLabelText('Equipment'), 'landmine')
+    await user.type(screen.getByLabelText('Alternate names'), 'Landmine Press Alt\nPress From a Landmine')
     await user.click(screen.getByRole('button', { name: 'Create exercise' }))
 
     expect(mocks.createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({
@@ -54,6 +56,7 @@ describe('CustomExerciseForm', () => {
       primaryMuscleGroupId: 2,
       secondaryMuscleGroupIds: [1],
       equipment: 'landmine',
+      aliases: ['Landmine Press Alt', 'Press From a Landmine'],
     }))
     expect(onSaved).toHaveBeenCalledWith('custom_new')
   })
@@ -97,6 +100,7 @@ describe('CustomExerciseForm', () => {
     const name = screen.getByLabelText('Name')
     await user.clear(name)
     await user.type(name, 'Renamed Press')
+    expect(screen.getByLabelText('Alternate names')).toHaveValue('Old Press Name')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(mocks.updateCustomExercise).toHaveBeenCalledWith('custom_press', expect.objectContaining({

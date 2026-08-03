@@ -10,6 +10,7 @@ export const MAX_CUSTOM_SECONDARY_MUSCLES = 13
 
 export interface CustomExerciseInput {
   name: string
+  aliases?: readonly string[] | null
   category?: CustomExerciseCategory
   force?: string | null
   level: Exercise['level']
@@ -30,6 +31,28 @@ export function isCustomExerciseCategory(value: unknown): value is CustomExercis
 
 function cleanNullableText(value: string | null | undefined): string | null {
   return typeof value === 'string' ? value.trim() || null : null
+}
+
+function normalizeAliasKey(value: string): string {
+  return value.trim().replace(/\s+/g, ' ').toLowerCase()
+}
+
+/** Normalize custom alternate names while preserving the user's first casing choice. */
+export function normalizeCustomExerciseAliases(
+  values: readonly string[] | null | undefined,
+  canonicalName: string,
+): string[] {
+  const canonicalKey = normalizeAliasKey(canonicalName)
+  const seen = new Set<string>()
+  const aliases: string[] = []
+  for (const value of values ?? []) {
+    const alias = value.trim().replace(/\s+/g, ' ')
+    const key = alias.toLowerCase()
+    if (!alias || key === canonicalKey || seen.has(key)) continue
+    seen.add(key)
+    aliases.push(alias)
+  }
+  return aliases
 }
 
 function canonicalMuscles(input: CustomExerciseInput): ExerciseMuscle[] {
@@ -64,6 +87,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
   if (input.mechanic != null && !MECHANICS.has(input.mechanic)) {
     throw new Error('Choose a valid exercise mechanic.')
   }
+  const aliases = normalizeCustomExerciseAliases(input.aliases, name)
   const bodyweightLoadFraction = normalizeBodyweightLoadFraction(input.bodyweightLoadFraction)
 
   return {
@@ -79,6 +103,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
       .filter((step) => step.length > 0),
     images: [],
     muscles: canonicalMuscles(input),
+    ...(aliases.length > 0 ? { aliases } : {}),
     ...(input.bodyweightLoadFraction !== undefined ? { bodyweightLoadFraction } : {}),
     isCustom: true,
     source: 'user',

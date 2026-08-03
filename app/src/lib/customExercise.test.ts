@@ -1,7 +1,28 @@
 import { describe, expect, it } from 'vitest'
-import { buildCustomExerciseRecord } from './customExercise'
+import { buildCustomExerciseRecord, normalizeCustomExerciseAliases } from './customExercise'
 
 describe('buildCustomExerciseRecord', () => {
+  it('normalizes alternate names without duplicating the canonical name', () => {
+    expect(normalizeCustomExerciseAliases([
+      '  DB   Press  ',
+      'db press',
+      'Custom Lift',
+      ' ',
+    ], ' Custom Lift ')).toEqual(['DB Press'])
+
+    const exercise = buildCustomExerciseRecord(
+      {
+        name: 'Custom Lift',
+        aliases: ['  DB   Press  ', 'db press', 'Custom Lift'],
+        level: 'beginner',
+        mechanic: null,
+        primaryMuscleGroupId: 1,
+      },
+      'custom_lift',
+    )
+    expect(exercise.aliases).toEqual(['DB Press'])
+  })
+
   it('normalizes a custom strength row with canonical weighted muscles', () => {
     const exercise = buildCustomExerciseRecord(
       {

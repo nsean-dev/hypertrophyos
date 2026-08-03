@@ -44,6 +44,7 @@ const CATEGORY_LABELS: Record<CustomExerciseCategory, string> = {
 
 export default function CustomExerciseForm({ initial, onSaved, onCancel }: CustomExerciseFormProps) {
   const [name, setName] = useState(initial?.name ?? '')
+  const [aliases, setAliases] = useState(initial?.aliases?.join('\n') ?? '')
   const [category, setCategory] = useState<CustomExerciseCategory>(() =>
     isCustomExerciseCategory(initial?.category) ? initial.category : CUSTOM_EXERCISE_CATEGORY,
   )
@@ -83,6 +84,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
     setError(null)
     const input: CustomExerciseInput = {
       name,
+      aliases: aliases.split(/\r?\n/),
       category,
       force: force || null,
       level,
@@ -204,6 +206,21 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           This activity uses duration-based logging and stays available for manual workouts; the generator does not auto-recommend custom activities.
         </p>
       )}
+
+      <label className="text-sm text-muted">
+        Alternate names (one per line)
+        <textarea
+          aria-label="Alternate names"
+          value={aliases}
+          onChange={(event) => setAliases(event.target.value)}
+          rows={3}
+          placeholder="Names you may use when searching or importing CSV data"
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+        />
+        <span className="mt-1 block text-xs text-muted-deep">
+          Optional. The canonical name and exercise id stay unchanged; duplicate names are removed when saved.
+        </span>
+      </label>
 
       <fieldset>
         <legend className="text-sm text-muted">Secondary muscles</legend>

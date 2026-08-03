@@ -60,7 +60,7 @@ export default function Library({
   const { results, matchCount } = useMemo(() => {
     const q = debouncedQuery.trim().toLowerCase()
     const matched = libraryExercises.filter((e) => {
-      if (q && !e.name.toLowerCase().includes(q)) return false
+      if (q && ![e.name, ...(e.aliases ?? [])].some((name) => name.toLowerCase().includes(q))) return false
       if (equipment && e.equipment !== equipment) return false
       if (muscleId != null && !e.muscles.some((m) => m.muscleGroupId === muscleId)) return false
       if (level && e.level !== level) return false

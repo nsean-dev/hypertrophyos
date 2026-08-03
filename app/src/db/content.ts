@@ -90,6 +90,8 @@ export const EXERCISES: Exercise[] = [...BUNDLED_EXERCISES]
 const BY_ID = new Map<string, Exercise>()
 const BY_NAME = new Map<string, Exercise>()
 const BY_NORM = new Map<string, Exercise>()
+const BY_ALIAS = new Map<string, Exercise>()
+const BY_ALIAS_NORM = new Map<string, Exercise>()
 export const EQUIPMENT: string[] = []
 
 /**
@@ -97,7 +99,7 @@ export const EQUIPMENT: string[] = []
  * singularize trailing 's', sort tokens. Makes "Leg Extension" == "Leg Extensions"
  * and "Dumbbell Incline Bench Press" == "Incline Dumbbell Bench Press".
  */
-function normalizeName(name: string): string {
+export function normalizeExerciseName(name: string): string {
   return name
     .toLowerCase()
     .replace(/[^a-z0-9 ]/g, ' ')
@@ -112,11 +114,32 @@ function rebuildIndexes(): void {
   BY_ID.clear()
   BY_NAME.clear()
   BY_NORM.clear()
+  BY_ALIAS.clear()
+  BY_ALIAS_NORM.clear()
   for (const e of EXERCISES) {
     BY_ID.set(e.id, e)
     BY_NAME.set(e.name.toLowerCase(), e)
-    const k = normalizeName(e.name)
+    const k = normalizeExerciseName(e.name)
     if (!BY_NORM.has(k)) BY_NORM.set(k, e)
+  }
+  const curatedAliasKeys = new Set(Object.keys(EXERCISE_ALIASES).map((key) => key.toLowerCase()))
+  for (const e of EXERCISES) {
+    if (!e.isCustom) continue
+    for (const alias of e.aliases ?? []) {
+      const aliasKey = alias.toLowerCase()
+      const normalizedAlias = normalizeExerciseName(alias)
+      if (
+        !aliasKey ||
+        aliasKey === e.name.toLowerCase() ||
+        curatedAliasKeys.has(aliasKey) ||
+        BY_NAME.has(aliasKey) ||
+        BY_ALIAS.has(aliasKey) ||
+        BY_NORM.has(normalizedAlias) ||
+        BY_ALIAS_NORM.has(normalizedAlias)
+      ) continue
+      BY_ALIAS.set(aliasKey, e)
+      BY_ALIAS_NORM.set(normalizedAlias, e)
+    }
   }
   const equipment = [...new Set(EXERCISES.map((e) => e.equipment).filter(Boolean) as string[])].sort()
   EQUIPMENT.splice(0, EQUIPMENT.length, ...equipment)
@@ -156,8 +179,9 @@ export function getExercise(id: string): Exercise | undefined {
 
 /**
  * Match an exercise to a (possibly foreign) name, used by CSV import. Tries, in
- * order: exact name → curated alias map → normalized token-set. Returns undefined
- * if none match, so the caller can report it honestly.
+ * order: exact name → curated alias map → custom alias → normalized canonical name
+ * → normalized custom alias. Returns undefined if none match, so the caller can
+ * report it honestly.
  */
 export function findExerciseByName(name: string): Exercise | undefined {
   const key = name.trim().toLowerCase()
@@ -169,7 +193,25 @@ export function findExerciseByName(name: string): Exercise | undefined {
     const alias = BY_ID.get(EXERCISE_ALIASES[key])
     if (alias) return alias
   }
-  return BY_NORM.get(normalizeName(name))
+  const customAlias = BY_ALIAS.get(key)
+  if (customAlias) return customAlias
+  const normalized = normalizeExerciseName(name)
+  return BY_NORM.get(normalized) ?? BY_ALIAS_NORM.get(normalized)
+}
+
+/** Match against bundled content only, independent of the current local custom library. */
+export function findBundledExerciseByName(name: string): Exercise | undefined {
+  const key = name.trim().toLowerCase()
+  const exact = BUNDLED_EXERCISES.find((exercise) => exercise.name.toLowerCase() === key)
+  if (exact) return exact
+  if (Object.prototype.hasOwnProperty.call(EXERCISE_ALIASES, key)) {
+    const alias = BUNDLED_IDS.has(EXERCISE_ALIASES[key])
+      ? BUNDLED_EXERCISES.find((exercise) => exercise.id === EXERCISE_ALIASES[key])
+      : undefined
+    if (alias) return alias
+  }
+  const normalized = normalizeExerciseName(name)
+  return BUNDLED_EXERCISES.find((exercise) => normalizeExerciseName(exercise.name) === normalized)
 }
 
 const BUNDLED_IMAGE_PREFIX = '/exercise-images/'

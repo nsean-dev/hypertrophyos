@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   assertProgramCanBeActivated,
+  assertCustomExerciseNamesAvailable,
   advanceProgramPointer,
   buildBodyMetricRecord,
   buildDuplicatedProgramRecords,
@@ -58,6 +59,7 @@ import { EXERCISES } from './content'
 import { DEFAULT_PLAN } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import { listStarterPrograms } from '../lib/starterPrograms'
+import { buildCustomExerciseRecord } from '../lib/customExercise'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
@@ -2386,6 +2388,37 @@ describe('Program JSON export/import', () => {
   })
 })
 
+describe('custom exercise name matching', () => {
+  it('allows unique aliases and rejects canonical or bundled-name collisions', () => {
+    const unique = buildCustomExerciseRecord(
+      {
+        name: 'Personal Landmine Press',
+        aliases: ['My Landmine Press'],
+        level: 'intermediate',
+        mechanic: 'compound',
+        primaryMuscleGroupId: 2,
+      },
+      'custom_personal_landmine_press',
+    )
+    expect(() => assertCustomExerciseNamesAvailable(unique)).not.toThrow()
+
+    const bundledAlias = buildCustomExerciseRecord(
+      {
+        name: 'Personal Push Variation',
+        aliases: ['Pushups'],
+        level: 'beginner',
+        mechanic: 'compound',
+        primaryMuscleGroupId: 1,
+      },
+      'custom_personal_push_variation',
+    )
+    expect(() => assertCustomExerciseNamesAvailable(bundledAlias)).toThrow(/alternate name/i)
+
+    const bundledCanonical = { ...bundledAlias, name: 'Pushups', aliases: [] }
+    expect(() => assertCustomExerciseNamesAvailable(bundledCanonical)).toThrow(/name already exists/i)
+  })
+})
+
 describe('HypertrophyOS JSON backup', () => {
   function backupFixture() {
     return {
@@ -3114,6 +3147,40 @@ describe('HypertrophyOS JSON backup', () => {
         source: 'user',
       },
     ])
+  })
+
+  it('restores custom aliases without changing the backup version and rejects collisions', () => {
+    const fixture = v6CustomFixture()
+    ;(fixture.data.customExercises as Record<string, unknown>[])[0].aliases = [
+      '  Landmine Press Alt  ',
+      'Press From a Landmine',
+    ]
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.version).toBe(8)
+    expect(backup.data.customExercises[0].aliases).toEqual([
+      'Landmine Press Alt',
+      'Press From a Landmine',
+    ])
+
+    const bundledAlias = v6CustomFixture()
+    ;(bundledAlias.data.customExercises as Record<string, unknown>[])[0].aliases = ['Pushups']
+    expect(() => normalizeHypertrophyOSBackup(bundledAlias)).toThrow(/matches bundled exercise/i)
+
+    const bundledCanonical = v6CustomFixture()
+    ;(bundledCanonical.data.customExercises as Record<string, unknown>[])[0].name = 'Pushups'
+    expect(() => normalizeHypertrophyOSBackup(bundledCanonical)).toThrow(/duplicates bundled exercise/i)
+
+    const duplicateAlias = v6CustomFixture()
+    ;(duplicateAlias.data.customExercises as Record<string, unknown>[])[0].aliases = ['Landmine Press Alt']
+    ;(duplicateAlias.data.customExercises as Record<string, unknown>[]).push({
+      ...(duplicateAlias.data.customExercises as Record<string, unknown>[])[0],
+      id: 'custom_second_press',
+      name: 'Second Press',
+      aliases: ['Landmine Press Alt'],
+    })
+    expect(() => normalizeHypertrophyOSBackup(duplicateAlias)).toThrow(/duplicate custom exercise alias/i)
   })
 
   it('preserves a custom bodyweight override without changing the backup version', () => {

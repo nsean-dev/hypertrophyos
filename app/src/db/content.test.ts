@@ -801,6 +801,7 @@ describe('custom exercise content hydration', () => {
     const custom = buildCustomExerciseRecord(
       {
         name: 'Landmine Press',
+        aliases: ['Landmine Press Alt', 'Press From a Landmine'],
         force: 'push',
         level: 'intermediate',
         mechanic: 'compound',
@@ -816,6 +817,8 @@ describe('custom exercise content hydration', () => {
     expect(EXERCISES).toHaveLength(bundledCount + 1)
     expect(getExercise(custom.id)).toEqual(custom)
     expect(findExerciseByName('Landmine Press')).toEqual(custom)
+    expect(findExerciseByName('landmine press alt')).toEqual(custom)
+    expect(findExerciseByName('a press from landmine')).toEqual(custom)
     expect(EQUIPMENT).toContain('landmine')
   })
 

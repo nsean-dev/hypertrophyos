@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ const testData = vi.hoisted(() => {
   const press = {
     id: 'incline-dumbbell-press',
     name: 'Incline Dumbbell Press',
+    aliases: ['DB Press'],
     force: 'push',
     level: 'intermediate',
     mechanic: 'compound',
@@ -118,6 +119,17 @@ describe('Library exercise entries', () => {
     await user.click(getExerciseCard('Incline Dumbbell Press'))
 
     expect(screen.getByRole('heading', { name: 'Exercise detail' })).toBeVisible()
+  })
+
+  it('searches custom alternate names while displaying the canonical exercise name', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.type(screen.getByPlaceholderText('Search exercises...'), 'db press')
+    await waitFor(() => expect(screen.getByText('1 shown')).toBeVisible())
+
+    expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()
   })
 
   it('saves photos for the bounded first set of matching exercises', async () => {
