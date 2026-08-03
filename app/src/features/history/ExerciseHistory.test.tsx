@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getExercise } from '../../db/content'
 import { estimateRepMaxes, findPRSetIds, setEst1RM } from '../../engines/strength'
+import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
 import { recommendProgression } from '../../engines/progression'
 import { useExercise1RMSeries, usePlanConfig, useSettings } from '../../ui/hooks'
 import type { Exercise, ExerciseSet, PlanConfig, Settings, WorkoutExercise } from '../../types'
@@ -29,6 +30,10 @@ vi.mock('../../db/db', () => ({ db: {} }))
 
 vi.mock('../../db/content', () => ({
   getExercise: vi.fn(),
+}))
+
+vi.mock('../../lib/exerciseHistory', () => ({
+  summarizeExerciseHistory: vi.fn(),
 }))
 
 vi.mock('../../ui/hooks', () => ({
@@ -190,6 +195,14 @@ describe('ExerciseHistory', () => {
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
     vi.mocked(findPRSetIds).mockReset().mockReturnValue(new Set<string>())
     vi.mocked(estimateRepMaxes).mockReset().mockReturnValue({ oneRmKg: 0, threeRmKg: 0, tenRmKg: 0 })
+    vi.mocked(summarizeExerciseHistory).mockReset().mockReturnValue({
+      totalVolumeKg: 0,
+      bestSetVolumeKg: 0,
+      heaviestWeightKg: 0,
+      totalReps: 0,
+      bestSetReps: 0,
+      totalSets: 0,
+    })
     vi.mocked(setEst1RM).mockReset().mockReturnValue(0)
     vi.mocked(recommendProgression).mockReset().mockReturnValue({
       targetSets: 3,
@@ -304,6 +317,30 @@ describe('ExerciseHistory', () => {
     expect(within(card).getByText('10RM')).toBeVisible()
     expect(within(card).getByText('90 kg')).toBeVisible()
     expect(estimateRepMaxes).toHaveBeenCalledWith(sets, EXERCISE.id, SETTINGS.bodyweightKg)
+  })
+
+  it('shows derived exercise-history volume, load, rep, and set metrics', () => {
+    const sets = [exerciseSet('set-one', 0, { reps: 8, weightKg: 100 })]
+    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets })])
+    vi.mocked(summarizeExerciseHistory).mockReturnValue({
+      totalVolumeKg: 1800,
+      bestSetVolumeKg: 900,
+      heaviestWeightKg: 110,
+      totalReps: 18,
+      bestSetReps: 10,
+      totalSets: 2,
+    })
+
+    renderExerciseHistory()
+
+    const card = screen.getByRole('region', { name: 'Exercise history metrics' })
+    expect(within(card).getByText('1800 kg-reps')).toBeVisible()
+    expect(within(card).getByText('900 kg-reps')).toBeVisible()
+    expect(within(card).getByText('110 kg')).toBeVisible()
+    expect(within(card).getByText('18')).toBeVisible()
+    expect(within(card).getByText('10')).toBeVisible()
+    expect(within(card).getByText('2')).toBeVisible()
+    expect(summarizeExerciseHistory).toHaveBeenCalledWith(sets, EXERCISE.id, SETTINGS.bodyweightKg)
   })
 
   it('renders the next progression target and its reasons for a supported latest session', () => {

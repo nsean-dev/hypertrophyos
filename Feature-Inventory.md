@@ -209,7 +209,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 - **Quick-add / manual logging** — log past or off-plan workouts manually.
 
 ### Tracking & analytics (beyond the visible charts)
-- **Exercise rep-max metrics** — best estimated 1RM, projected 3RM, and 10RM from logged working sets, plus the 1RM trend chart.
+- **Exercise history metrics** — best estimated 1RM, projected 3RM and 10RM, total and best-set volume, heaviest weight, total and best-set full reps, total working sets, plus the 1RM trend chart. These are derived from the logged exercise history.
 - **Volume, intensity, and fatigue tracking** across 14 individual muscle groups.
 - **Heart-rate capture** during workouts (via Apple Watch).
 - **Calorie estimation** per workout.

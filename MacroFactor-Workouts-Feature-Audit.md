@@ -358,6 +358,7 @@ HypertrophyOS target:
   working sets, full reps, and transparent total volume; the captured workout cycle index remains
   authoritative instead of the advancing program pointer.
 - Surface 3RM/10RM estimates from the stable 1RM signal; Exercise History now derives and displays these projections from logged working sets.
+- Surface Exercise History detail metrics — total volume, best-set volume, heaviest weight, total full reps, best-set reps, and total working sets — as derived values over the same exercise's logged history. Count only non-warmup sets with positive full reps; use the existing total volume mix (including bodyweight proxy) for volume, and keep the metrics out of persisted source records.
 
 ## Body metrics and photos
 

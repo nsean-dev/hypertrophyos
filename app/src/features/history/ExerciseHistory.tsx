@@ -6,6 +6,7 @@ import { getExercise } from '../../db/content'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
+import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
 import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../../engines/strength'
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
@@ -57,7 +58,9 @@ export default function ExerciseHistory() {
   const loggedSets = list.flatMap((s) => s.sets)
   const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
   const repMaxes = estimateRepMaxes(loggedSets, exercise.id, settings.bodyweightKg)
+  const metrics = summarizeExerciseHistory(loggedSets, exercise.id, settings.bodyweightKg)
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
+  const volume = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(0))} ${settings.units}-reps`
   const latest = list[0]
   const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
   const topWeightKg = workingSets.reduce((max, set) => Math.max(max, set.weightKg ?? 0), 0)
@@ -111,6 +114,43 @@ export default function ExerciseHistory() {
             <div className="rounded-lg bg-surface-muted px-2 py-2">
               <p className="text-xs text-muted-deep">10RM</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.tenRmKg)}</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {metrics.totalSets > 0 && (
+        <section className="ol-card p-3" aria-label="Exercise history metrics">
+          <div className="flex items-baseline justify-between">
+            <p className="eyebrow">Exercise metrics</p>
+            <p className="text-xs text-muted-deep">Full reps · working sets</p>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">Total volume</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{volume(metrics.totalVolumeKg)}</p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">Best set volume</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{volume(metrics.bestSetVolumeKg)}</p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">Heaviest weight</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">
+                {metrics.heaviestWeightKg > 0 ? e1(metrics.heaviestWeightKg) : '—'}
+              </p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">Total reps</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{metrics.totalReps}</p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">Best set reps</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{metrics.bestSetReps}</p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">Total sets</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{metrics.totalSets}</p>
             </div>
           </div>
         </section>

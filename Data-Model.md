@@ -306,6 +306,13 @@ sessions, working sets, full reps, and total volume for each cycle, using the ca
 included; warm-ups, timed rows, unresolved exercise links, and cycles without working sets are
 excluded. No cycle summary is persisted.
 
+Exercise History's detail metrics are another derived view over all logged sets for the selected
+exercise. A valid history set is non-warmup with positive full `reps`; timed rows, zero/negative-rep
+rows, and warm-ups are excluded. Total volume and best-set volume use the existing per-set volume
+mix total in kg-reps (external load plus the exercise-specific bodyweight proxy); heaviest weight
+uses the maximum non-negative external `weightKg × multiplier`. Total reps, best-set reps, and total
+sets use full reps only. These metrics are presentation-only and are not persisted.
+
 `WarmupSetPrescription` is a planned, non-logged ramp-up entry with `reps` and optional `weight_kg`.
 It is copied with the workout slot and template prescription, but becomes an `ExerciseSet` only
 when the user actually logs the warm-up. This keeps the logged-set source-of-truth invariant
