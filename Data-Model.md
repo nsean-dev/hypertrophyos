@@ -405,6 +405,13 @@ workout; the logged sets from that workout remain the only performance source of
 Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep
 `program_id = null`.
 
+During build-from-scratch authoring, a program may temporarily own zero days and a day may
+temporarily own zero `TemplateExercise` rows. These are source-plan editing states, not runnable
+workouts: the program UI keeps an empty shell in the library, and workout creation rejects a
+program with no days or a selected day with no exercises. Adding the first exercise creates the
+same prescription shape used by other program paths, with standard starter sets/reps and the
+device's default rest setting. No workout or logged-set row is created by authoring.
+
 The program owns one shared ordered template block across its cycles; prescription edits mutate
 those source templates, not individual cycle instances. The program editor can update one selected
 slot, the current cycle through a `ProgramCycleOverride`, or every program-owned slot with the same

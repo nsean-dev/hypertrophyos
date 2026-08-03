@@ -2641,6 +2641,69 @@ export function buildProgramDayRecordsFromTemplate(
   return { workoutTemplate, templateExercises }
 }
 
+/** Build an empty manual program day for the in-progress authoring flow (pure — no DB). */
+export function buildEmptyProgramDayRecord(
+  programId: string,
+  name: string,
+  programOrderIndex: number,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): WorkoutTemplate {
+  const cleanProgramId = programId.trim()
+  if (!cleanProgramId) throw new Error('Program id is required.')
+  const safeOrderIndex = Number.isFinite(programOrderIndex)
+    ? Math.max(0, Math.round(programOrderIndex))
+    : 0
+  return {
+    id: makeId('wt'),
+    name: name.trim() || `Day ${safeOrderIndex + 1}`,
+    notes: null,
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: cleanProgramId,
+    programOrderIndex: safeOrderIndex,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+/** Build a standard manual program slot for the in-progress authoring flow (pure — no DB). */
+export function buildProgramTemplateExerciseRecord(
+  templateId: string,
+  exerciseId: string,
+  orderIndex: number,
+  restSeconds: number,
+  options: Pick<BuilderOptions, 'makeId'> = {},
+): TemplateExercise {
+  const makeId = options.makeId ?? newId
+  const cleanTemplateId = templateId.trim()
+  if (!cleanTemplateId) throw new Error('Template id is required.')
+  const cleanExerciseId = exerciseId.trim()
+  if (!cleanExerciseId) throw new Error('Exercise id is required.')
+  const safeOrderIndex = Number.isFinite(orderIndex) ? Math.max(0, Math.round(orderIndex)) : 0
+  return {
+    id: makeId('te'),
+    templateId: cleanTemplateId,
+    exerciseId: cleanExerciseId,
+    orderIndex: safeOrderIndex,
+    isFocus: false,
+    supersetGroup: null,
+    targetSets: 3,
+    targetReps: 10,
+    targetWeightKg: null,
+    setType: null,
+    minReps: null,
+    maxReps: null,
+    progressionMode: null,
+    tempoNotes: null,
+    targetRir: null,
+    targetDurationS: null,
+    roundDurationsS: null,
+    roundRestSeconds: null,
+    warmupSets: null,
+    restSeconds: sanitizeWholeNonNegative(restSeconds) ?? DEFAULT_SETTINGS.defaultRestSeconds,
+  }
+}
+
 export function removeProgramDayFromList(
   sourceTemplates: WorkoutTemplate[],
   templateId: string,
@@ -2787,6 +2850,19 @@ export function assertProgramCanBeActivated(program: Pick<Program, 'status'>): v
 
 export async function createProgram(input: ProgramInput): Promise<string> {
   const program = buildProgramRecord(input)
+  await db.programs.put(program)
+  return program.id
+}
+
+/** Create an empty manual library program for the build-from-scratch authoring flow. */
+export async function createProgramFromScratch(input: ProgramInput): Promise<string> {
+  const program = buildProgramRecord({
+    ...input,
+    status: 'library',
+    source: 'manual',
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+  })
   await db.programs.put(program)
   return program.id
 }
@@ -3152,6 +3228,70 @@ export async function addProgramDayFromTemplate(programId: string, templateId: s
     addedTemplateId = built.workoutTemplate.id
   })
   return addedTemplateId
+}
+
+/** Append an empty manual day to an existing program for build-from-scratch authoring. */
+export async function addProgramDay(programId: string, name: string): Promise<string> {
+  const cleanProgramId = programId.trim()
+  if (!cleanProgramId) throw new Error('Program id is required.')
+  let addedTemplateId = ''
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
+    const program = await db.programs.get(cleanProgramId)
+    if (!program) throw new Error('Program not found.')
+    const existing = orderedProgramTemplates(
+      await db.workoutTemplates.where('programId').equals(program.id).toArray(),
+    )
+    const now = Date.now()
+    const template = buildEmptyProgramDayRecord(program.id, name, existing.length, { now })
+    await db.workoutTemplates.put(template)
+    await db.programs.put({ ...program, updatedAt: now })
+    addedTemplateId = template.id
+  })
+  return addedTemplateId
+}
+
+/** Append a known exercise slot to a program-owned day with the standard starter prescription. */
+export async function addProgramTemplateExercise(
+  programId: string,
+  templateId: string,
+  exerciseId: string,
+): Promise<string> {
+  const cleanProgramId = programId.trim()
+  const cleanTemplateId = templateId.trim()
+  const cleanExerciseId = exerciseId.trim()
+  if (!cleanProgramId) throw new Error('Program id is required.')
+  if (!cleanTemplateId) throw new Error('Template id is required.')
+  const exercise = getExerciseContent(cleanExerciseId)
+  if (!exercise) throw new Error('Exercise was not found.')
+
+  let addedExerciseId = ''
+  await db.transaction(
+    'rw',
+    db.settings,
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    async () => {
+      const program = await db.programs.get(cleanProgramId)
+      if (!program) throw new Error('Program not found.')
+      const template = await db.workoutTemplates.get(cleanTemplateId)
+      if (!template || template.programId !== program.id) throw new Error('Program day not found.')
+      const existing = await db.templateExercises.where('templateId').equals(template.id).toArray()
+      const now = Date.now()
+      const settings = await getSettings()
+      const templateExercise = buildProgramTemplateExerciseRecord(
+        template.id,
+        exercise.id,
+        existing.length,
+        settings.defaultRestSeconds,
+      )
+      await db.templateExercises.put(templateExercise)
+      await db.workoutTemplates.put({ ...template, updatedAt: now })
+      await db.programs.put({ ...program, updatedAt: now })
+      addedExerciseId = templateExercise.id
+    },
+  )
+  return addedExerciseId
 }
 
 export async function deleteProgramDay(programId: string, templateId: string): Promise<void> {

@@ -3,10 +3,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
 import { db, MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
 import {
+  addProgramDay,
   addProgramDayFromTemplate,
+  addProgramTemplateExercise,
   applyGymProfile,
   archiveProgram,
   createGeneratedProgram,
+  createProgramFromScratch,
   createStarterProgram,
   createProgramFromTemplates,
   deleteProgramDay,
@@ -83,6 +86,7 @@ const FOCUS_EXERCISE_OPTIONS = EXERCISES
   .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
   .sort((a, b) => a.name.localeCompare(b.name))
 const MAX_VISIBLE_FOCUS_EXERCISES = 40
+const MAX_VISIBLE_PROGRAM_EXERCISES = 40
 
 function parseWeightList(text: string): number[] {
   const values = text
@@ -1442,6 +1446,32 @@ function ProgramCreator({
     }
   }
 
+  async function createFromScratch() {
+    if (creating) return
+    setCreating(true)
+    try {
+      await createProgramFromScratch({
+        name,
+        cycleCount,
+        workoutsPerWeek,
+        scheduleDays,
+        sessionDurationMin,
+        trainingSplit,
+        goal,
+        focusMuscleTargets,
+        deprioritizedMuscleGroupIds,
+        gymProfileId: plan.activeGymProfileId,
+        deloadMode,
+      })
+      setSelectedTemplateIds([])
+      onCreated()
+    } catch (err) {
+      reportError(err, 'Could not create program')
+    } finally {
+      setCreating(false)
+    }
+  }
+
   async function createFromCurrentPlan() {
     if (creating) return
     setCreating(true)
@@ -1661,6 +1691,22 @@ function ProgramCreator({
           </div>
         </div>
       )}
+      <div className="rounded-lg border border-ink/10 bg-surface-2 px-3 py-2.5">
+        <p className="text-sm font-semibold text-ink">Build from scratch</p>
+        <p className="mt-0.5 text-xs text-muted-deep">
+          Creates an empty program shell. Add blank days and exercises, then set each future prescription before starting it.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            void createFromScratch()
+          }}
+          disabled={creating}
+          className="mt-2 self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+        >
+          {creating ? 'Creating...' : 'Build from scratch'}
+        </button>
+      </div>
       <div className="rounded-lg border border-accent/20 bg-focus px-3 py-2.5">
         <p className="text-sm font-semibold text-ink">Generate from current plan</p>
         <p className="mt-0.5 text-xs text-muted-deep">
@@ -1700,6 +1746,9 @@ function ProgramDayEditor({
 }) {
   const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
   const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
+  const [exerciseQuery, setExerciseQuery] = useState('')
+  const [selectedExerciseId, setSelectedExerciseId] = useState('')
+  const [exerciseBusy, setExerciseBusy] = useState(false)
   const cycleIndex = Math.max(0, Math.min(Math.round(program.currentCycleIndex), Math.max(0, Math.round(program.cycleCount) - 1)))
   const exercises = useLiveQuery(
     () => getTemplateExercisesForProgramCycle(program.id, templateId, cycleIndex),
@@ -1707,6 +1756,13 @@ function ProgramDayEditor({
   )
   const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
   const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
+  const normalizedExerciseQuery = exerciseQuery.trim().toLowerCase()
+  const exerciseOptions = EXERCISES
+    .filter((exercise) =>
+      normalizedExerciseQuery.length === 0 || exercise.name.toLowerCase().includes(normalizedExerciseQuery),
+    )
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, MAX_VISIBLE_PROGRAM_EXERCISES)
 
   async function replaceSlot(id: string, replacementExerciseId: string) {
     if (replacementBusy) return
@@ -1721,82 +1777,142 @@ function ProgramDayEditor({
     }
   }
 
+  async function addExercise() {
+    if (exerciseBusy || replacementBusy || !selectedExerciseId) return
+    setExerciseBusy(true)
+    try {
+      await addProgramTemplateExercise(program.id, templateId, selectedExerciseId)
+      setSelectedExerciseId('')
+      setExerciseQuery('')
+    } catch (err) {
+      reportError(err, 'Could not add program exercise')
+    } finally {
+      setExerciseBusy(false)
+    }
+  }
+
   if (exercises === undefined) {
     return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">Loading exercises...</p>
   }
-  if (exercises.length === 0) {
-    return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">No exercises in this program day.</p>
-  }
-
   return (
-    <ul className="flex flex-col gap-2 border-t border-ink/[0.07] pt-2">
-      {exercises.map((slot) => {
-        const exercise = getExercise(slot.exerciseId)
-        const exerciseName = exercise?.name ?? slot.exerciseId
-        const replacementCandidates = exercise
-          ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
-          : []
-        const disabled = replacementBusy != null
-        return (
-          <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
-            <div className="flex items-start justify-between gap-2">
-              <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
-              <button
-                type="button"
-                onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
-                disabled={disabled}
-                aria-label={`Replace ${exerciseName}`}
-                className="shrink-0 rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
-              >
-                {replacementSlot === slot.id ? 'Close' : 'Replace'}
-              </button>
-            </div>
-            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose this day, the current cycle only, or every matching program slot.</p>
-            <TemplatePrescriptionForm
-              key={`${slot.id}:${slot.exerciseId}:${cycleIndex}`}
-              slot={slot}
-              exerciseName={exerciseName}
-              disabled={disabled}
-              programScoped
-              currentCycleIndex={cycleIndex}
-              onSave={(patch, scope) => updateProgramTemplateExercisePrescription(program.id, slot.id, patch, scope)}
-            />
-            {replacementSlot === slot.id && (
-              <div
-                className="mt-2 border-t border-ink/[0.07] pt-2"
-                aria-label={`Replace ${exerciseName}`}
-              >
-                <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
-                {replacementCandidates.length === 0 ? (
-                  <p className="mt-1 text-xs text-muted-deep">
-                    No eligible alternatives match this exercise and your current plan.
-                  </p>
-                ) : (
-                  <div className="mt-1.5 grid gap-1.5">
-                    {replacementCandidates.map((candidate) => (
-                      <button
-                        key={candidate.exercise.id}
-                        type="button"
-                        onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
-                        disabled={replacementBusy != null}
-                        className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
-                      >
-                        <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
-                        {candidate.reasons.length > 0 && (
-                          <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
-                            {candidate.reasons.slice(0, 2).join(' · ')}
-                          </span>
-                        )}
-                      </button>
-                    ))}
+    <div className="border-t border-ink/[0.07] pt-2">
+      <div className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2">
+        <div>
+          <p className="text-xs font-semibold text-ink">Add exercise</p>
+          <p className="mt-0.5 text-[11px] leading-4 text-muted-deep">
+            New slots start at 3 sets × 10 reps with your default rest. Edit the prescription below after adding it.
+          </p>
+        </div>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input
+            type="search"
+            value={exerciseQuery}
+            onChange={(e) => setExerciseQuery(e.target.value)}
+            placeholder="Search exercises"
+            aria-label={`Search exercises for ${program.name} ${templateId}`}
+            disabled={exerciseBusy || replacementBusy != null}
+            className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+          />
+          <select
+            value={selectedExerciseId}
+            onChange={(e) => setSelectedExerciseId(e.target.value)}
+            aria-label={`Exercise to add to ${program.name} ${templateId}`}
+            disabled={exerciseBusy || replacementBusy != null}
+            className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+          >
+            <option value="">Choose exercise</option>
+            {exerciseOptions.map((exercise) => (
+              <option key={exercise.id} value={exercise.id}>
+                {exercise.name}
+              </option>
+            ))}
+          </select>
+          <button
+            type="button"
+            onClick={() => void addExercise()}
+            disabled={exerciseBusy || replacementBusy != null || !selectedExerciseId}
+            className="min-h-9 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
+          >
+            {exerciseBusy ? 'Adding...' : 'Add exercise'}
+          </button>
+        </div>
+        {exerciseOptions.length === 0 && (
+          <p className="text-[11px] text-muted-deep">No exercises match that search.</p>
+        )}
+      </div>
+      {exercises.length === 0 ? (
+        <p className="mt-2 text-xs text-muted-deep">No exercises in this program day.</p>
+      ) : (
+        <ul className="mt-2 flex flex-col gap-2">
+          {exercises.map((slot) => {
+            const exercise = getExercise(slot.exerciseId)
+            const exerciseName = exercise?.name ?? slot.exerciseId
+            const replacementCandidates = exercise
+              ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
+              : []
+            const disabled = replacementBusy != null || exerciseBusy
+            return (
+              <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
+                <div className="flex items-start justify-between gap-2">
+                  <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
+                  <button
+                    type="button"
+                    onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
+                    disabled={disabled}
+                    aria-label={`Replace ${exerciseName}`}
+                    className="shrink-0 rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
+                  >
+                    {replacementSlot === slot.id ? 'Close' : 'Replace'}
+                  </button>
+                </div>
+                <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose this day, the current cycle only, or every matching program slot.</p>
+                <TemplatePrescriptionForm
+                  key={`${slot.id}:${slot.exerciseId}:${cycleIndex}`}
+                  slot={slot}
+                  exerciseName={exerciseName}
+                  disabled={disabled}
+                  programScoped
+                  currentCycleIndex={cycleIndex}
+                  onSave={(patch, scope) => updateProgramTemplateExercisePrescription(program.id, slot.id, patch, scope)}
+                />
+                {replacementSlot === slot.id && (
+                  <div
+                    className="mt-2 border-t border-ink/[0.07] pt-2"
+                    aria-label={`Replace ${exerciseName}`}
+                  >
+                    <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
+                    {replacementCandidates.length === 0 ? (
+                      <p className="mt-1 text-xs text-muted-deep">
+                        No eligible alternatives match this exercise and your current plan.
+                      </p>
+                    ) : (
+                      <div className="mt-1.5 grid gap-1.5">
+                        {replacementCandidates.map((candidate) => (
+                          <button
+                            key={candidate.exercise.id}
+                            type="button"
+                            onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
+                            disabled={replacementBusy != null}
+                            className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                          >
+                            <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
+                            {candidate.reasons.length > 0 && (
+                              <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                                {candidate.reasons.slice(0, 2).join(' · ')}
+                              </span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 )}
-              </div>
-            )}
-          </li>
-        )
-      })}
-    </ul>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
   )
 }
 
@@ -1804,6 +1920,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
   const programId = program.id
   const [busyDay, setBusyDay] = useState<string | null>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [newDayName, setNewDayName] = useState('')
   const [expandedDayId, setExpandedDayId] = useState<string | null>(null)
   const days = useLiveQuery(() => listProgramDaySummaries(programId), [programId])
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
@@ -1854,6 +1971,17 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     }
   }
 
+  async function addBlankDay() {
+    if (busyDay) return
+    setBusyDay('add-blank')
+    try {
+      await surface(addProgramDay(programId, newDayName), 'Could not add blank program day')
+      setNewDayName('')
+    } finally {
+      setBusyDay(null)
+    }
+  }
+
   async function removeDay(templateId: string, name: string) {
     if (busyDay || !confirm(`Delete day "${name}" from this program?`)) return
     setBusyDay(`delete:${templateId}`)
@@ -1871,6 +1999,24 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
 
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          value={newDayName}
+          onChange={(e) => setNewDayName(e.target.value)}
+          placeholder={`Day ${days.length + 1}`}
+          aria-label="New program day name"
+          disabled={busyDay != null}
+          className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+        />
+        <button
+          type="button"
+          onClick={() => void addBlankDay()}
+          disabled={busyDay != null}
+          className="min-h-9 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
+        >
+          {busyDay === 'add-blank' ? 'Adding...' : 'Add blank day'}
+        </button>
+      </div>
       {templates === undefined ? (
         <p className="text-xs text-muted-deep">Loading saved workouts...</p>
       ) : templateList.length > 0 ? (

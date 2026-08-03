@@ -14,7 +14,10 @@ const mocks = vi.hoisted(() => ({
       toArray: vi.fn(),
     },
   },
+  addProgramDay: vi.fn(),
+  addProgramTemplateExercise: vi.fn(),
   createGeneratedProgram: vi.fn(),
+  createProgramFromScratch: vi.fn(),
   createStarterProgram: vi.fn(),
   restartCompletedProgram: vi.fn(),
   setProgramDeloadMode: vi.fn(),
@@ -42,10 +45,13 @@ vi.mock('../../ui/hooks', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
+  addProgramDay: (...args: unknown[]) => mocks.addProgramDay(...args),
   addProgramDayFromTemplate: vi.fn(),
+  addProgramTemplateExercise: (...args: unknown[]) => mocks.addProgramTemplateExercise(...args),
   applyGymProfile: vi.fn(),
   archiveProgram: vi.fn(),
   createGeneratedProgram: (...args: unknown[]) => mocks.createGeneratedProgram(...args),
+  createProgramFromScratch: (...args: unknown[]) => mocks.createProgramFromScratch(...args),
   createStarterProgram: (...args: unknown[]) => mocks.createStarterProgram(...args),
   createProgramFromTemplates: vi.fn(),
   deleteGymProfile: vi.fn(),
@@ -187,8 +193,14 @@ describe('PlanScreen plan input edges', () => {
     mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
     mocks.createGeneratedProgram.mockReset()
     mocks.createGeneratedProgram.mockResolvedValue('program-id')
+    mocks.createProgramFromScratch.mockReset()
+    mocks.createProgramFromScratch.mockResolvedValue('scratch-program-id')
     mocks.createStarterProgram.mockReset()
     mocks.createStarterProgram.mockResolvedValue('starter-program-id')
+    mocks.addProgramDay.mockReset()
+    mocks.addProgramDay.mockResolvedValue('day-id')
+    mocks.addProgramTemplateExercise.mockReset()
+    mocks.addProgramTemplateExercise.mockResolvedValue('slot-id')
     mocks.restartCompletedProgram.mockReset()
     mocks.restartCompletedProgram.mockResolvedValue(undefined)
     mocks.setProgramDeloadMode.mockReset()
@@ -468,6 +480,83 @@ describe('PlanScreen plan input edges', () => {
         deprioritizedMuscleGroupIds: [],
       })
     })
+  })
+
+  it('creates a manual scratch program shell with the selected program settings', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Build from scratch' }))
+
+    expect(mocks.createProgramFromScratch).toHaveBeenCalledWith({
+      name: 'My Program',
+      cycleCount: 4,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      focusMuscleTargets: [],
+      deprioritizedMuscleGroupIds: [],
+      deloadMode: 'none',
+    })
+  })
+
+  it('adds blank program days and known exercises through the day editor', async () => {
+    const program: Program = {
+      id: 'prog-1',
+      name: 'Scratch block',
+      notes: null,
+      status: 'library',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    const template: WorkoutTemplate = {
+      id: 'wt-1',
+      name: 'Day 1',
+      notes: null,
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: 0,
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 1 }]
+      if (source.includes('listProgramDaySummaries')) return [{ template, exerciseCount: 0 }]
+      if (source.includes('getTemplateExercises')) return []
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+    await user.click(screen.getByRole('button', { name: 'Add blank day' }))
+    expect(mocks.addProgramDay).toHaveBeenCalledWith('prog-1', '')
+    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Exercise to add to Scratch block wt-1' }),
+      'bench',
+    )
+    await user.click(screen.getByRole('button', { name: 'Add exercise' }))
+
+    expect(mocks.addProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'wt-1', 'bench')
   })
 
   it('edits the future prescription for a program day', async () => {

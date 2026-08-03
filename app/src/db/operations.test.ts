@@ -6,6 +6,7 @@ import {
   buildDuplicatedProgramRecords,
   buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
+  buildEmptyProgramDayRecord,
   buildGeneratedProgramRecords,
   buildStarterProgramRecords,
   buildPastWorkoutRecord,
@@ -18,6 +19,7 @@ import {
   buildOnDemandWorkoutRecords,
   buildProgramRecord,
   buildProgramDayRecordsFromTemplate,
+  buildProgramTemplateExerciseRecord,
   buildProgramGenerationPlan,
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
@@ -1584,6 +1586,52 @@ describe('program day editing helpers', () => {
 
   it('does not remove the final program day', () => {
     expect(() => removeProgramDayFromList([tpl({ id: 'only', programId: 'prog_x' })], 'only')).toThrow(/at least one/i)
+  })
+})
+
+describe('build-from-scratch program helpers', () => {
+  it('builds an ordered empty manual day with a fallback name', () => {
+    const day = buildEmptyProgramDayRecord(' prog_x ', '  ', 2, { now: 5000, makeId: idGen() })
+
+    expect(day).toMatchObject({
+      id: 'wt_1',
+      name: 'Day 3',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: 'prog_x',
+      programOrderIndex: 2,
+      createdAt: 5000,
+      updatedAt: 5000,
+    })
+  })
+
+  it('builds a standard manual slot with fresh linkage and starter prescription', () => {
+    const slot = buildProgramTemplateExerciseRecord(
+      ' wt_x ',
+      ` ${EXERCISES[1].id} `,
+      1,
+      105,
+      { makeId: idGen() },
+    )
+
+    expect(slot).toMatchObject({
+      id: 'te_1',
+      templateId: 'wt_x',
+      exerciseId: EXERCISES[1].id,
+      orderIndex: 1,
+      isFocus: false,
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: null,
+      restSeconds: 105,
+    })
+    expect(slot.setType).toBeNull()
+    expect(slot.targetDurationS).toBeNull()
+  })
+
+  it('requires ids for scratch authoring records', () => {
+    expect(() => buildEmptyProgramDayRecord(' ', 'Day', 0)).toThrow(/program id/i)
+    expect(() => buildProgramTemplateExerciseRecord('wt_x', ' ', 0, 90)).toThrow(/exercise id/i)
   })
 })
 

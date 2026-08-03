@@ -63,6 +63,31 @@ The current catalog includes `Starter Full Body`, `Bodyweight Base`, `Upper / Lo
 who starts with bodyweight-only onboarding or a home/travel setup has a complete three-day program
 path without needing to edit equipment-dependent prescriptions first.
 
+## Build-from-scratch programs
+
+Build-from-scratch is the manual authoring path for users who want the same structured program
+model without selecting saved workouts or asking the generator for exercises:
+
+- `createProgramFromScratch(input)` creates a manual library `Program` shell with the selected
+  cadence, split, goal, gym snapshot, deload mode, and optional muscle-emphasis intent. It creates
+  no workout, template-day, template-exercise, or logged-set rows.
+- `addProgramDay(programId, name)` creates an empty program-owned `WorkoutTemplate` at the end of
+  the ordered day block. The temporary empty day is valid while authoring and uses `source =
+  'manual'`; it is not a workout and has no log rows.
+- `addProgramTemplateExercise(programId, templateId, exerciseId)` requires a known normalized
+  exercise and a day owned by the supplied program, then appends a fresh `TemplateExercise` slot.
+  The starter prescription is three sets, ten reps, no load, and the current device default rest;
+  all future fields remain editable through the normal program prescription editor.
+- Adding, editing, or reordering source rows never creates or rewrites `Workout` or `ExerciseSet`
+  records. A program day with no exercise remains unstartable and reports that requirement when a
+  start is attempted; a shell with no days remains a library authoring state until the user adds a
+  day.
+
+This path reuses `Program`, `WorkoutTemplate`, and `TemplateExercise`; it adds no Dexie table or
+backup version. Empty program-owned templates are permitted only as an in-progress authoring
+state, while generated, starter, saved-workout, and imported program paths continue to require
+complete day prescriptions.
+
 ## First data model
 
 The first implementation should add the smallest source records needed for ordered program days:
@@ -335,6 +360,10 @@ First code slice should provide pure builders plus thin Dexie operations:
   on the program.
 - `createStarterProgram(slug, deloadMode?)` resolves one complete authored catalog entry and
   persists its program-owned manual days atomically without creating workouts or logged sets.
+- `createProgramFromScratch(input)` creates an empty manual library program shell without day or
+  exercise rows; `addProgramDay(programId, name)` appends a blank program-owned day; and
+  `addProgramTemplateExercise(programId, templateId, exerciseId)` appends a known exercise with
+  the standard starter prescription while validating program ownership.
 - `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
   workouts, preserving the originals as reusable saved workouts.
 - `listProgramSummaries()` returns programs with day count and active marker.
@@ -434,6 +463,9 @@ First program UI should stay utilitarian:
 - Program creation: generated programs can choose weighted focus muscles and up to five
   deprioritized muscles without changing the global My Plan; the selected intent is visible in the
   program snapshot and travels with program export.
+- Program creation also offers a build-from-scratch shell. Its day editor can append blank days and
+  known exercise slots before using the existing prescription editor to set sets, reps, load, RIR,
+  rest, set type, tempo, and progression fields.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with explicit selected-day,
@@ -487,6 +519,9 @@ Cover pure builders and backup normalization first:
 
 - program ids, template ids, and template-exercise ids are fresh and internally linked
 - program template order is contiguous
+- scratch-program creation leaves an empty library shell, blank-day creation appends an ordered
+  empty manual template, and adding an exercise validates ownership/content and uses starter
+  prescription defaults
 - every starter-program catalog entry resolves all exercise names and uses positive fixed
   sets/reps/rest prescriptions
 - starter-program creation produces fresh, linked program/template/slot records and zero workouts
