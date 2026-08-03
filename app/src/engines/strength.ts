@@ -59,6 +59,7 @@ export const STRENGTH_CONFIG: StrengthConfig = {
 
 const DAY_MS = 86_400_000
 export const EPLEY_REP_FACTOR = 30
+const REP_MAX_PROJECTION_REPS = { three: 3, ten: 10 } as const
 
 /** Recency contribution in [0,1], using the same transparent half-life idea as recovery. */
 export function recencyWeight(ageDays: number, halfLifeDays: number): number {
@@ -100,6 +101,30 @@ export function setEst1RM(
     return est1RM(set.weightKg * (set.multiplier || 1), set.reps, cfg.repCap)
   }
   return 0
+}
+
+export interface RepMaxEstimates {
+  oneRmKg: number
+  threeRmKg: number
+  tenRmKg: number
+}
+
+/** Project 1RM, 3RM, and 10RM from the best valid working-set est-1RM. */
+export function estimateRepMaxes(
+  sets: ExerciseSet[],
+  exerciseId: string,
+  bodyweightKg: number,
+  cfg: StrengthConfig = STRENGTH_CONFIG,
+): RepMaxEstimates {
+  let bestOneRmKg = 0
+  for (const set of sets) {
+    bestOneRmKg = Math.max(bestOneRmKg, setEst1RM(set, exerciseId, bodyweightKg, cfg))
+  }
+  return {
+    oneRmKg: bestOneRmKg,
+    threeRmKg: workingWeightFromEst1RM(bestOneRmKg, REP_MAX_PROJECTION_REPS.three),
+    tenRmKg: workingWeightFromEst1RM(bestOneRmKg, REP_MAX_PROJECTION_REPS.ten),
+  }
 }
 
 export interface MuscleScore {

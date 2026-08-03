@@ -413,7 +413,7 @@ The recovery model's output — powers the body map and the generator.
 | value | float | est-1RM (exercise) or aggregate "strength score" (muscle/overall) |
 | computed_for_date | date | one point per day with activity |
 
-*Est. 1RM formula and the muscle "strength score" aggregation are to be defined (transparent, documented) — flagged in the MVP doc as a core decision.*
+The current strength engine uses the Epley formula documented in `Strength-Scoring-Spec.md` for exercise values and derives the muscle/overall scores from those values. Exercise History derives projected 3RM and 10RM loads by inverting the same formula; these presentation metrics are not persisted as additional source records.
 
 ### WeeklyTarget + MuscleTargetProgress
 | Field | Type | Notes |
@@ -447,11 +447,11 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 ## Open design decisions (deliberately deferred)
 1. **Recovery model math** — fatigue accumulation + decay curve per muscle.
-2. **Est. 1RM formula** — e.g. Epley/Brzycki, applied to working sets.
+2. **Est. 1RM and rep-max tuning** — the current implementation uses Epley for working sets and derives 3RM/10RM projections from it; alternate formulas can be compared later if useful.
 3. **Muscle "strength score"** — how per-exercise 1RMs roll up to a per-muscle and overall number (Fitbod's is proprietary; ours must be our own and documented).
 4. **Generator algorithm** — selection given plan config + recovery + variability.
 
-These are the "intelligence" pieces from the MVP roadmap (Phase 2/3); the schema above gives them everything they need to read and write.
+These are the remaining "intelligence" pieces from the MVP roadmap (Phase 2/3); the schema above gives them everything they need to read and write.
 
 ## Suggested next step
 Pick one of the deferred engines to design — I'd start with the **recovery model**, since the generator and the body map both depend on it, and it's the single feature that most defines the app. I can write a detailed spec for it (inputs, formula, decay, worked example) next.

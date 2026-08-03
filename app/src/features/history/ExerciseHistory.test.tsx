@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getExercise } from '../../db/content'
-import { findPRSetIds, setEst1RM } from '../../engines/strength'
+import { estimateRepMaxes, findPRSetIds, setEst1RM } from '../../engines/strength'
 import { recommendProgression } from '../../engines/progression'
 import { useExercise1RMSeries, usePlanConfig, useSettings } from '../../ui/hooks'
 import type { Exercise, ExerciseSet, PlanConfig, Settings, WorkoutExercise } from '../../types'
@@ -43,6 +43,7 @@ vi.mock('../../ui/TrendChart', () => ({
 
 vi.mock('../../engines/strength', () => ({
   STRENGTH_CONFIG: {},
+  estimateRepMaxes: vi.fn(),
   findPRSetIds: vi.fn(),
   setEst1RM: vi.fn(),
 }))
@@ -188,6 +189,7 @@ describe('ExerciseHistory', () => {
     vi.mocked(useExercise1RMSeries).mockReset().mockReturnValue([])
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
     vi.mocked(findPRSetIds).mockReset().mockReturnValue(new Set<string>())
+    vi.mocked(estimateRepMaxes).mockReset().mockReturnValue({ oneRmKg: 0, threeRmKg: 0, tenRmKg: 0 })
     vi.mocked(setEst1RM).mockReset().mockReturnValue(0)
     vi.mocked(recommendProgression).mockReset().mockReturnValue({
       targetSets: 3,
@@ -285,6 +287,23 @@ describe('ExerciseHistory', () => {
     expect(within(sessionCard).getByTitle('Personal record')).toHaveTextContent('PR')
     expect(within(sessionCard).getByText('Est. 1RM 120 kg')).toBeVisible()
     expect(findPRSetIds).toHaveBeenCalledWith(sets, EXERCISE.id, SETTINGS.bodyweightKg)
+  })
+
+  it('shows the best estimated 1RM, 3RM, and 10RM projections', () => {
+    const sets = [exerciseSet('set-best', 0, { reps: 5, weightKg: 100 })]
+    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets })])
+    vi.mocked(estimateRepMaxes).mockReturnValue({ oneRmKg: 120, threeRmKg: 109.1, tenRmKg: 90 })
+
+    renderExerciseHistory()
+
+    const card = screen.getByRole('region', { name: 'Estimated rep maxes' })
+    expect(within(card).getByText('1RM')).toBeVisible()
+    expect(within(card).getByText('120 kg')).toBeVisible()
+    expect(within(card).getByText('3RM')).toBeVisible()
+    expect(within(card).getByText('109.1 kg')).toBeVisible()
+    expect(within(card).getByText('10RM')).toBeVisible()
+    expect(within(card).getByText('90 kg')).toBeVisible()
+    expect(estimateRepMaxes).toHaveBeenCalledWith(sets, EXERCISE.id, SETTINGS.bodyweightKg)
   })
 
   it('renders the next progression target and its reasons for a supported latest session', () => {

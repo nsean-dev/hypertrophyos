@@ -6,7 +6,7 @@ import { getExercise } from '../../db/content'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
-import { setEst1RM, findPRSetIds, STRENGTH_CONFIG } from '../../engines/strength'
+import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../../engines/strength'
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
 import TrendChart from '../../ui/TrendChart'
@@ -54,7 +54,9 @@ export default function ExerciseHistory() {
   if (!exercise) return <div className="p-6 text-center text-sm text-muted-deep">Exercise not found.</div>
   if (sessions === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
   const list = sessions
-  const prIds = findPRSetIds(list.flatMap((s) => s.sets), exercise.id, settings.bodyweightKg)
+  const loggedSets = list.flatMap((s) => s.sets)
+  const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
+  const repMaxes = estimateRepMaxes(loggedSets, exercise.id, settings.bodyweightKg)
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
   const latest = list[0]
   const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
@@ -90,6 +92,29 @@ export default function ExerciseHistory() {
       <p className="-mt-2 text-xs text-muted-deep">{list.length} logged sessions</p>
 
       <TrendChart title="Est. 1RM trend" series={series} weeks={weeks} onWeeks={setWeeks} format={e1} />
+
+      {repMaxes.oneRmKg > 0 && (
+        <section className="ol-card p-3" aria-label="Estimated rep maxes">
+          <div className="flex items-baseline justify-between">
+            <p className="eyebrow">Best estimated rep maxes</p>
+            <p className="text-xs text-muted-deep">From best logged set</p>
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">1RM</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.oneRmKg)}</p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">3RM</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.threeRmKg)}</p>
+            </div>
+            <div className="rounded-lg bg-surface-muted px-2 py-2">
+              <p className="text-xs text-muted-deep">10RM</p>
+              <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.tenRmKg)}</p>
+            </div>
+          </div>
+        </section>
+      )}
 
       {nextProgression && nextTarget && (
         <div className="ol-card p-3">

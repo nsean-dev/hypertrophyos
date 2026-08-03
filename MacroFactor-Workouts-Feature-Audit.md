@@ -357,7 +357,7 @@ HypertrophyOS target:
 - Add a derived latest-logged-program-cycle vs previous-logged-cycle comparison using sessions,
   working sets, full reps, and transparent total volume; the captured workout cycle index remains
   authoritative instead of the advancing program pointer.
-- Add 3RM/10RM estimates if useful, after 1RM is stable.
+- Surface 3RM/10RM estimates from the stable 1RM signal; Exercise History now derives and displays these projections from logged working sets.
 
 ## Body metrics and photos
 

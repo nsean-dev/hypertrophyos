@@ -25,6 +25,12 @@ est_1rm = weight × (1 + reps / 30)
 
 **Per-exercise current est-1RM** = the best (max) est_1rm from that exercise's recent working sets (e.g. trailing 4–6 weeks), so a single fluke isn't permanent but a real PR registers immediately.
 
+**Exercise-history rep-max projections:** the exercise history surface reports the best estimated 1RM plus projected 3RM and 10RM loads when valid working-set history exists. The 3RM and 10RM values invert the same Epley relation from that best estimated 1RM:
+```
+projected_load = best_est_1rm / (1 + target_reps / 30)
+```
+The target rep counts are 3 and 10. These are presentation-only derived values; they do not add a persisted source field or record.
+
 > Alternative formula (Brzycki) is interchangeable; keep the choice in config so it can be swapped/compared. Epley is the default.
 
 ---
@@ -83,7 +89,7 @@ The generator's Stage 5 (weight prescription) needs a starting weight for exerci
   ```
 - First prescription is deliberately conservative (e.g. 85–90% of estimate) to gather a real data point safely.
 
-This is why strength scoring is specced alongside the generator — they share the est-1RM unit.
+This is why strength scoring is specced alongside the generator — they share the est-1RM unit and its transparent rep-max projections.
 
 ---
 

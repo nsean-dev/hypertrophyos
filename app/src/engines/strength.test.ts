@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   est1RM,
   setEst1RM,
+  estimateRepMaxes,
   computeStrength,
   computeStrengthSeries,
   computeMuscleScoreSeries,
@@ -77,6 +78,25 @@ describe('setEst1RM', () => {
   })
   it('does not produce strength from passive zero-fraction mobility work', () => {
     expect(setEst1RM(set({ reps: 10, weightKg: null }), HAMSTRING_STRETCH.id, 80, STRENGTH_CONFIG)).toBe(0)
+  })
+})
+
+describe('estimateRepMaxes', () => {
+  it('projects 3RM and 10RM from the best valid working-set est-1RM', () => {
+    const estimates = estimateRepMaxes(
+      [
+        set({ id: 'warmup', weightKg: 140, isWarmup: true }),
+        set({ id: 'best', weightKg: 90, reps: 3 }),
+        set({ id: 'backoff', weightKg: 80, reps: 5 }),
+        set({ id: 'invalid', weightKg: null, reps: 8 }),
+      ],
+      CHEST.id,
+      85,
+    )
+
+    expect(estimates.oneRmKg).toBeCloseTo(99, 5)
+    expect(estimates.threeRmKg).toBeCloseTo(90, 5)
+    expect(estimates.tenRmKg).toBeCloseTo(74.25, 5)
   })
 })
 
