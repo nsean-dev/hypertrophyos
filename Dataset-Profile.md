@@ -44,7 +44,7 @@ The source table intentionally reports the upstream snapshot rather than
 silently rewriting it. The normalized app view applies the existing equipment
 backfill plus a conservative content backfill in
 `app/src/db/contentBackfill.ts`: five original instruction sets, eight
-unambiguous force values, six mechanic values, and one hundred and eighteen reviewed
+unambiguous force values, six mechanic values, and one hundred and twenty reviewed
 secondary-muscle links. Null remains the honest result for cardio, stretching,
 and movements without one safe force or mechanic classification. Secondary-
 muscle enrichment remains the largest recovery-accuracy gap.
@@ -60,10 +60,10 @@ following app-authored fallbacks at normalization time:
 | Instructions | 5 | Add short original instructions only where the source has none. |
 | Force | 8 | Fill only a single, unambiguous push, pull, or static direction. |
 | Mechanic | 6 | Fill only clearly compound strength or athletic movement patterns. |
-| Secondary muscles | 118 | Add only reviewed links with a clear movement-pattern rationale. |
+| Secondary muscles | 120 | Add only reviewed links with a clear movement-pattern rationale. |
 
 This keeps source provenance auditable while making the runtime library useful
-for browsing and logging. It does not infer secondary muscles broadly: 155 of
+for browsing and logging. It does not infer secondary muscles broadly: 154 of
 the 272 rows without source secondaries still require a separate, reviewed
 mapping pass.
 
@@ -117,10 +117,10 @@ app-authored backfills; the raw source table above remains unchanged.
 | Group | As primary | Weighted load |
 |---|---:|---:|
 | Shoulders | 128 | 239.0 |
-| Quadriceps | 148 | 188.0 |
+| Quadriceps | 148 | 188.5 |
 | Hamstrings | 79 | 178.0 |
 | Triceps | 71 | 145.0 |
-| Glutes | 22 | 133.0 |
+| Glutes | 22 | 133.5 |
 | Abdominals | 93 | 121.0 |
 | Calves | 28 | 121.0 |
 | Chest | 84 | 115.5 |

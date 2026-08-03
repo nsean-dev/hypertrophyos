@@ -102,6 +102,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Sled_Reverse_Flye: ['middle back'],
   // The clean-and-jerk uses explicit leg drive, a knee dip, and a squat catch alongside the shoulder press.
   'One-Arm_Kettlebell_Clean_and_Jerk': ['quadriceps', 'glutes'],
+  // The backward medicine-ball throw starts with a squat and drives through the hips into full extension.
+  Backward_Medicine_Ball_Throw: ['quadriceps', 'glutes'],
   // Bar/straight-bar extensions follow the source convention that gripping the implement recruits forearms.
   Cable_Incline_Triceps_Extension: ['forearms'],
   Cable_Lying_Triceps_Extension: ['forearms'],

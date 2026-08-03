@@ -230,6 +230,11 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 9, role: 'secondary', weight: 0.5 },
       { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Backward_Medicine_Ball_Throw')?.muscles).toEqual([
+      { muscleGroupId: 2, role: 'primary', weight: 1 },
+      { muscleGroupId: 9, role: 'secondary', weight: 0.5 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
     const barTricepsExtensionVariants = [
       'Cable_Incline_Triceps_Extension',
       'Cable_Lying_Triceps_Extension',
