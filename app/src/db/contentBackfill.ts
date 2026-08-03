@@ -187,6 +187,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // Hip-isolation instructions explicitly move the hip despite the source quadriceps labels.
   Cable_Hip_Adduction: ['adductors'],
   Hip_Flexion_with_Band: ['adductors'],
+  // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
+  'Janda_Sit-Up': ['glutes', 'hamstrings'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */
