@@ -662,6 +662,10 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', {
       name: 'Program Strength block goal: Endurance',
     }))
+    const programFocusButtons = screen.getAllByRole('button', {
+      name: 'Add program focus point to Chest',
+    })
+    await user.click(programFocusButtons[programFocusButtons.length - 1])
     await user.click(screen.getByRole('button', { name: 'Save settings' }))
 
     await waitFor(() => {
@@ -672,6 +676,8 @@ describe('PlanScreen plan input edges', () => {
         sessionDurationMin: 60,
         trainingSplit: 'push_pull_legs',
         goal: 'endurance',
+        focusMuscleTargets: [{ muscleGroupId: 1, points: 1 }],
+        deprioritizedMuscleGroupIds: [],
       })
     })
   })

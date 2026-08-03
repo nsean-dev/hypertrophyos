@@ -36,6 +36,10 @@ import {
 import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
 import { listReplacementCandidates } from '../../engines/replacement'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
+import {
+  PROGRAM_DEPRIORITIZED_LIMIT,
+  PROGRAM_FOCUS_POINT_LIMIT,
+} from '../../lib/programEmphasis'
 import { formatProgramProgress } from '../../lib/programs'
 import { listStarterPrograms } from '../../lib/starterPrograms'
 import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingSplits'
@@ -1088,6 +1092,12 @@ function ProgramSettingsEditor({
   const [scheduleDays, setScheduleDays] = useState<number[]>(program.scheduleDays)
   const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(program.trainingSplit)
   const [goal, setGoal] = useState<Goal>(program.goal)
+  const [focusMuscleTargets, setFocusMuscleTargets] = useState<PlanMuscleFocus[]>(() =>
+    (program.focusMuscleTargets ?? []).map((item) => ({ ...item })),
+  )
+  const [deprioritizedMuscleGroupIds, setDeprioritizedMuscleGroupIds] = useState<number[]>(() => [
+    ...(program.deprioritizedMuscleGroupIds ?? []),
+  ])
 
   function toggleScheduleDay(day: number) {
     if (scheduleDays.includes(day)) {
@@ -1168,6 +1178,16 @@ function ProgramSettingsEditor({
           ariaLabel={`Program ${program.name} goal`}
         />
       </Field>
+      <ProgramEmphasisFields
+        focusMuscleTargets={focusMuscleTargets}
+        deprioritizedMuscleGroupIds={deprioritizedMuscleGroupIds}
+        disabled={disabled}
+        description="Update this program&apos;s stored generation intent. Existing program days, workouts, logged sets, and My Plan stay unchanged."
+        onChange={({ focusMuscleTargets: nextFocus, deprioritizedMuscleGroupIds: nextDeprioritized }) => {
+          setFocusMuscleTargets(nextFocus)
+          setDeprioritizedMuscleGroupIds(nextDeprioritized)
+        }}
+      />
       <Field label="Training days" hint={`${scheduleDays.length} selected`}>
         <div className="grid grid-cols-7 gap-1.5">
           {DAY_OPTIONS.map((day) => {
@@ -1199,6 +1219,8 @@ function ProgramSettingsEditor({
             sessionDurationMin,
             trainingSplit,
             goal,
+            focusMuscleTargets,
+            deprioritizedMuscleGroupIds,
           })}
           disabled={disabled}
           className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
@@ -1222,11 +1244,13 @@ function ProgramEmphasisFields({
   focusMuscleTargets,
   deprioritizedMuscleGroupIds,
   disabled,
+  description = 'Used when generating this program\'s starting block. It does not change My Plan or existing logs.',
   onChange,
 }: {
   focusMuscleTargets: PlanMuscleFocus[]
   deprioritizedMuscleGroupIds: number[]
   disabled: boolean
+  description?: string
   onChange: (next: {
     focusMuscleTargets: PlanMuscleFocus[]
     deprioritizedMuscleGroupIds: number[]
@@ -1238,7 +1262,7 @@ function ProgramEmphasisFields({
 
   function setFocusPoints(muscleGroupId: number, points: number) {
     const current = focusPointsFor(muscleGroupId)
-    const remainingWithoutCurrent = 5 - (focusPointsUsed - current)
+    const remainingWithoutCurrent = PROGRAM_FOCUS_POINT_LIMIT - (focusPointsUsed - current)
     const safePoints = Math.max(0, Math.min(points, remainingWithoutCurrent))
     onChange({
       focusMuscleTargets: focusMuscleTargets
@@ -1260,7 +1284,10 @@ function ProgramEmphasisFields({
       })
       return
     }
-    if (deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscleGroupId) > 0) return
+    if (
+      deprioritizedMuscleGroupIds.length >= PROGRAM_DEPRIORITIZED_LIMIT ||
+      focusPointsFor(muscleGroupId) > 0
+    ) return
     onChange({
       focusMuscleTargets,
       deprioritizedMuscleGroupIds: [...deprioritizedMuscleGroupIds, muscleGroupId].sort((a, b) => a - b),
@@ -1272,10 +1299,13 @@ function ProgramEmphasisFields({
       <div>
         <p className="text-sm font-semibold text-ink">Program muscle emphasis</p>
         <p className="mt-0.5 text-xs leading-5 text-muted-deep">
-          Used when generating this program&apos;s starting block. It does not change My Plan or existing logs.
+          {description}
         </p>
       </div>
-      <Field label="Focus muscles" hint={`${focusPointsUsed}/5 focus points used`}>
+      <Field
+        label="Focus muscles"
+        hint={`${focusPointsUsed}/${PROGRAM_FOCUS_POINT_LIMIT} focus points used`}
+      >
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {MUSCLE_GROUPS.map((muscle) => {
             const points = focusPointsFor(muscle.id)
@@ -1311,13 +1341,15 @@ function ProgramEmphasisFields({
       </Field>
       <Field
         label="Deprioritized muscles"
-        hint={`${deprioritizedMuscleGroupIds.length}/5 selected`}
+        hint={`${deprioritizedMuscleGroupIds.length}/${PROGRAM_DEPRIORITIZED_LIMIT} selected`}
       >
         <div className="flex flex-wrap gap-1.5">
           {MUSCLE_GROUPS.map((muscle) => {
             const on = deprioritizedMuscleGroupIds.includes(muscle.id)
             const blocked =
-              !on && (deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscle.id) > 0)
+              !on &&
+              (deprioritizedMuscleGroupIds.length >= PROGRAM_DEPRIORITIZED_LIMIT ||
+                focusPointsFor(muscle.id) > 0)
             return (
               <button
                 key={muscle.id}

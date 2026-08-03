@@ -587,6 +587,50 @@ describe('applyProgramSettingsPatch', () => {
       /invalid program goal/i,
     )
   })
+
+  it('normalizes editable program emphasis without mutating the stored source arrays', () => {
+    const source = buildProgramRecord(
+      {
+        name: 'Emphasis block',
+        cycleCount: 4,
+        workoutsPerWeek: 3,
+        scheduleDays: [1, 3, 5],
+        sessionDurationMin: 45,
+        trainingSplit: 'full_body',
+        goal: 'build_muscle',
+        focusMuscleTargets: [{ muscleGroupId: 1, points: 2 }],
+        deprioritizedMuscleGroupIds: [4],
+      },
+      { now: 4000, makeId: idGen() },
+    )
+    const original = {
+      ...source,
+      focusMuscleTargets: source.focusMuscleTargets?.map((item) => ({ ...item })),
+      deprioritizedMuscleGroupIds: [...(source.deprioritizedMuscleGroupIds ?? [])],
+    }
+
+    const updated = applyProgramSettingsPatch(source, {
+      focusMuscleTargets: [
+        { muscleGroupId: 9, points: 2 },
+        { muscleGroupId: 1, points: 4 },
+      ],
+      deprioritizedMuscleGroupIds: [1, 2, 3, 4, 5, 6],
+    })
+
+    expect(updated.focusMuscleTargets).toEqual([
+      { muscleGroupId: 1, points: 3 },
+      { muscleGroupId: 9, points: 2 },
+    ])
+    expect(updated.deprioritizedMuscleGroupIds).toEqual([2, 3, 4, 5, 6])
+    expect(source).toEqual(original)
+
+    const cleared = applyProgramSettingsPatch(updated, {
+      focusMuscleTargets: null,
+      deprioritizedMuscleGroupIds: [],
+    })
+    expect(cleared.focusMuscleTargets).toEqual([])
+    expect(cleared.deprioritizedMuscleGroupIds).toEqual([])
+  })
 })
 
 describe('program cycle prescription overlays', () => {

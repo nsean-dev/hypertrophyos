@@ -247,6 +247,8 @@ describe('replaceWorkoutExercise', () => {
       sessionDurationMin: 180,
       trainingSplit: 'push_pull_legs',
       goal: 'endurance',
+      focusMuscleTargets: [],
+      deprioritizedMuscleGroupIds: [],
       updatedAt: expect.any(Number),
     })
     expect(mocks.db.workoutTemplates.put).not.toHaveBeenCalled()

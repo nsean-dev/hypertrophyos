@@ -2723,6 +2723,8 @@ export interface ProgramSettingsPatch {
   sessionDurationMin?: number
   trainingSplit?: TrainingSplit
   goal?: Goal
+  focusMuscleTargets?: PlanMuscleFocus[] | null
+  deprioritizedMuscleGroupIds?: number[] | null
 }
 
 /** Normalize editable program cadence and goal fields without changing its templates or history. */
@@ -2755,6 +2757,14 @@ export function applyProgramSettingsPatch(
   if (!SPLIT_VALUES.includes(trainingSplit)) throw new Error('Invalid program training split.')
   const goal = patch.goal ?? source.goal
   if (!GOAL_VALUES.includes(goal)) throw new Error('Invalid program goal.')
+  const emphasis = normalizeProgramEmphasis({
+    focusMuscleTargets:
+      'focusMuscleTargets' in patch ? patch.focusMuscleTargets : source.focusMuscleTargets,
+    deprioritizedMuscleGroupIds:
+      'deprioritizedMuscleGroupIds' in patch
+        ? patch.deprioritizedMuscleGroupIds
+        : source.deprioritizedMuscleGroupIds,
+  })
   return {
     ...source,
     cycleCount,
@@ -2764,6 +2774,7 @@ export function applyProgramSettingsPatch(
     sessionDurationMin,
     trainingSplit,
     goal,
+    ...emphasis,
   }
 }
 

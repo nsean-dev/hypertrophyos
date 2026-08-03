@@ -396,8 +396,8 @@ workout; the logged sets from that workout remain the only performance source of
 | session_duration_min | int | |
 | training_split | enum | mirrors `PlanConfig.training_split` |
 | goal | enum | mirrors `PlanConfig.goal` |
-| focus_muscle_targets | array? | optional creation snapshot using canonical ids and a five-point total cap; legacy rows default to empty |
-| deprioritized_muscle_group_ids | int[]? | optional creation snapshot capped at five and mutually exclusive with focus targets; legacy rows default to empty |
+| focus_muscle_targets | array? | optional editable program-generation intent using canonical ids and a five-point total cap; legacy rows default to empty |
+| deprioritized_muscle_group_ids | int[]? | editable program-generation intent capped at five and mutually exclusive with focus targets; legacy rows default to empty |
 | gym_profile_id | FK? | optional selected gym profile |
 | deload_mode | enum | none / first_cycle / last_cycle; applies a one-set, 10% load reduction to rep-based slots in the selected boundary cycle |
 | created_at / updated_at | datetime | |
@@ -419,9 +419,11 @@ edits do not create or reorder `WorkoutTemplate` rows, and editing a completed p
 implicitly restart it.
 
 The optional program emphasis snapshot records the focus/deprioritized muscle intent used when a
-generated program block was created. It is source metadata for explainability and portability, not
-a replacement for the editable template prescriptions or any logged set. Older local rows and
-backups may omit it and normalize to empty arrays.
+generated program block was created and can be edited in program settings afterward. It is source
+metadata for explainability and portability, not a replacement for the editable template
+prescriptions or any logged set. Older local rows and backups may omit it and normalize to empty
+arrays. Updating the global `PlanConfig` or the stored program intent does not rebuild the stable
+program template block automatically.
 
 Program lifecycle is source metadata, not workout history: completing a program leaves its prior
 workouts and logged sets intact. An explicit restart may reset a completed program's cycle/day

@@ -104,11 +104,13 @@ Program days are existing `WorkoutTemplate` rows:
 
 `focusMuscleTargets` uses the same 14-group ids and five-point budget as `PlanConfig`, while
 `deprioritizedMuscleGroupIds` is a separate list capped at five and mutually exclusive with focus
-targets. These are creation snapshots, not logged or derived data. Legacy program rows and older
-portable/full backups may omit them; normalization supplies empty arrays. The generated-program
-creator applies the selected values to a copied `PlanConfig` before exercise selection, then stores
-the normalized snapshot on the resulting `Program`. Starting an existing program reuses its
-editable template block; changing the global plan later does not rewrite that block.
+targets. These are editable program-generation intent snapshots, not logged or derived data.
+Legacy program rows and older portable/full backups may omit them; normalization supplies empty
+arrays. The generated-program creator applies the selected values to a copied `PlanConfig` before
+exercise selection, then stores the normalized snapshot on the resulting `Program`. The program
+editor can update the stored intent after creation for a future explicit regeneration flow, but
+starting an existing program continues to reuse its stable, editable template block; changing
+either the global plan or the stored program intent does not rewrite that block automatically.
 
 This deliberately avoids a separate `ProgramDay` table for the first build. Rest days are implied by
 `scheduleDays` and the current template pointer. If later cycle-specific rest days, calendar dates,
@@ -292,7 +294,7 @@ movement.
 
 The program editor may also update the existing program snapshot after creation. The supported
 fields are `cycleCount`, `workoutsPerWeek`, `scheduleDays`, `sessionDurationMin`, `trainingSplit`,
-and `goal`:
+`goal`, `focusMuscleTargets`, and `deprioritizedMuscleGroupIds`:
 
 - `cycleCount` is clamped to 1–52. If the current cycle pointer is outside the new range, it is
   clamped to the final valid cycle. Editing a completed program does not silently restart it; the
@@ -303,6 +305,12 @@ and `goal`:
 - `trainingSplit` and `goal` are validated against the existing generator-supported values. The
   goal affects future program-start progression defaults when a slot has no explicit progression
   mode; existing template prescriptions remain unchanged.
+- `focusMuscleTargets` and `deprioritizedMuscleGroupIds` use the same five-point/five-muscle
+  normalization and conflict rules as program creation. An omitted field keeps its current value;
+  an explicit null or empty array clears that part of the intent. These edits update the stored
+  program snapshot and export without changing My Plan, the existing template block, current-cycle
+  overlays, existing workouts, or logged sets. A future explicit regeneration flow may use the
+  updated intent; ordinary program starts do not silently rebuild user-edited days.
 
 `updateProgramSettings(programId, patch)` writes the normalized source program and its timestamp in
 one transaction. It never rewrites program-day templates, existing workouts, or logged sets, and it
@@ -352,9 +360,9 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
 - `updateProgramSettings(programId, patch)` validates and normalizes the program's cycle count,
-  frequency, schedule days, session duration, split, and goal; clamps the current cycle pointer when
-  needed; preserves completed status; updates the program timestamp; and never rewrites templates or
-  workout/log rows.
+  frequency, schedule days, session duration, split, goal, and optional focus/deprioritized muscle
+  intent; clamps the current cycle pointer when needed; preserves completed status; updates the
+  program timestamp; and never rewrites templates, overlays, or workout/log rows.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch, scope =
   'this_day')` updates the selected program-day slot's future-session sets, reps, kg load, optional
   rep bounds, progression mode, working-set type default, tempo notes, target RIR, duration, and
@@ -429,8 +437,8 @@ First program UI should stay utilitarian:
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with explicit selected-day,
-  current-cycle-only, or all-matching-program-slot apply scope, a cadence/goal editor, and a ranked
-  replacement picker for each program-day exercise.
+  current-cycle-only, or all-matching-program-slot apply scope, a cadence/goal/emphasis editor, and
+  a ranked replacement picker for each program-day exercise.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -492,8 +500,9 @@ Cover pure builders and backup normalization first:
 - current-cycle prescription edits materialize an additive overlay, compose on a prior overlay,
   remove redundant overlays, merge before progression/deload at workout start, and leave the base
   template plus workout/log rows untouched
-- program settings edits clamp/validate cadence and goal fields, preserve completed status, clamp an
-  out-of-range cycle pointer, and leave templates and workout/log rows untouched
+- program settings edits clamp/validate cadence and goal fields, normalize focus/deprioritized intent,
+  preserve completed status, clamp an out-of-range cycle pointer, and leave templates, overlays, and
+  workout/log rows untouched
 - program-day exercise replacement requires the supplied program link and a known different exercise,
   preserves structural and target fields, clears movement-specific advice, updates both source
   timestamps atomically, and leaves workout/log rows untouched
