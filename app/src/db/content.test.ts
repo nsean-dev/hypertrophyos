@@ -225,6 +225,11 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    expect(getExercise('One-Arm_Kettlebell_Clean_and_Jerk')?.muscles).toEqual([
+      { muscleGroupId: 2, role: 'primary', weight: 1 },
+      { muscleGroupId: 9, role: 'secondary', weight: 0.5 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
     const barTricepsExtensionVariants = [
       'Cable_Incline_Triceps_Extension',
       'Cable_Lying_Triceps_Extension',
