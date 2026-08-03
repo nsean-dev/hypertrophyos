@@ -66,6 +66,39 @@ describe('RestTimer', () => {
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
   })
 
+  it('adjusts running and paused time without changing the restart prescription', () => {
+    render(<RestTimer seconds={30} startToken={1} />)
+
+    expect(screen.getByRole('button', { name: 'Remove 15 seconds' })).toBeEnabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Add 15 seconds' }))
+    expect(screen.getByText('0:45')).toBeVisible()
+
+    act(() => {
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(screen.getByText('0:44')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove 15 seconds' }))
+    expect(screen.getByText('0:29')).toBeVisible()
+    act(() => {
+      vi.advanceTimersByTime(2_000)
+    })
+    expect(screen.getByText('0:29')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
+    expect(screen.getByText('0:30')).toBeVisible()
+  })
+
+  it('keeps removal disabled at the minimum adjustment boundary', () => {
+    render(<RestTimer seconds={15} startToken={1} />)
+
+    expect(screen.getByRole('button', { name: 'Remove 15 seconds' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', { name: 'Add 15 seconds' }))
+    expect(screen.getByRole('button', { name: 'Remove 15 seconds' })).toBeEnabled()
+    expect(screen.getByText('0:30')).toBeVisible()
+  })
+
   it('shows completion and invokes the audio path when the countdown reaches zero', () => {
     const audio = stubAudioContext()
     const vibrate = stubVibration()

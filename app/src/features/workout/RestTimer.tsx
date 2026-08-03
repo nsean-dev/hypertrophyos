@@ -46,6 +46,8 @@ function fmt(s: number): string {
   return `${m}:${String(sec).padStart(2, '0')}`
 }
 
+const REST_ADJUSTMENT_SECONDS = 15
+
 /**
  * Countdown rest timer. `startToken` changes each time a set is logged, which
  * (re)starts the countdown from `seconds`. Pause keeps the remaining time;
@@ -111,6 +113,12 @@ export default function RestTimer({
     setRequestingAlerts(false)
   }
 
+  function adjustRemaining(delta: number) {
+    const next = Math.max(0, remainingRef.current + delta)
+    remainingRef.current = next
+    setRemaining(next)
+  }
+
   return (
     <div
       className={`sticky bottom-0 z-10 flex items-center justify-between rounded-card border px-4 py-2.5 ${
@@ -127,7 +135,7 @@ export default function RestTimer({
       >
         {done ? 'Rest complete!' : paused ? 'Rest paused' : 'Resting'}
       </span>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         {notificationPermission === 'default' && (
           <button
             type="button"
@@ -142,6 +150,27 @@ export default function RestTimer({
           <span className="text-[11px] text-muted-deep" aria-label="Browser alerts enabled">
             Alerts on
           </span>
+        )}
+        {!done && (
+          <>
+            <button
+              type="button"
+              onClick={() => adjustRemaining(-REST_ADJUSTMENT_SECONDS)}
+              disabled={remaining <= REST_ADJUSTMENT_SECONDS}
+              className="rounded-md bg-surface-2 px-2 py-1 text-xs disabled:opacity-40"
+              aria-label="Remove 15 seconds"
+            >
+              −15s
+            </button>
+            <button
+              type="button"
+              onClick={() => adjustRemaining(REST_ADJUSTMENT_SECONDS)}
+              className="rounded-md bg-surface-2 px-2 py-1 text-xs"
+              aria-label="Add 15 seconds"
+            >
+              +15s
+            </button>
+          </>
         )}
         <span className="font-mono text-lg tabular-nums" aria-label={`${fmt(remaining)} remaining`}>
           {fmt(remaining)}

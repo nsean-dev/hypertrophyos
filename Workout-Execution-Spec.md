@@ -47,6 +47,11 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - **Pause** stops the countdown without changing the displayed remaining time. **Resume** continues
   from that value; **Restart** resets the timer to the original prescription; and **Skip** dismisses
   the current rest period.
+- While a rest period is running or paused, **Add 15 seconds** and **Remove 15 seconds** adjust the
+  transient remaining time. Removal is disabled when 15 seconds or fewer remain so **Skip** stays
+  the explicit way to dismiss the period; reaching zero through the countdown still uses the normal
+  completion feedback. These adjustments never rewrite the workout slot's `restSeconds` prescription
+  or any persisted source record, and **Restart** returns to that original prescription.
 - Reaching zero keeps a visible **Rest complete!** state until the user starts or skips the next
   rest period. Completion uses best-effort audio, device vibration, and an optional browser alert
   when the user has explicitly granted browser notification permission. The alert prefers the
