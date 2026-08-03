@@ -48,6 +48,7 @@ import {
 } from '../engines/generator'
 import {
   recommendProgression,
+  type ProgressionRecommendation,
   type ProgressionSetPerformance,
 } from '../engines/progression'
 import {
@@ -685,20 +686,22 @@ export function buildTemplateFromWorkout(
 export function buildWorkoutRecordsFromTemplate(
   template: WorkoutTemplate,
   templateExercises: TemplateExercise[],
-  {
+  options: BuilderOptions & {
+    source?: Extract<Workout['source'], 'template' | 'program'>
+    programId?: string | null
+    programTemplateId?: string | null
+    programCycleIndex?: number | null
+    progressionByTemplateExerciseId?: ReadonlyMap<string, ProgressionRecommendation>
+  } = {},
+): { workout: Workout; workoutExercises: WorkoutExercise[] } {
+  const {
     now = Date.now(),
     makeId = newId,
     source = 'template',
     programId = null,
     programTemplateId = null,
     programCycleIndex = null,
-  }: BuilderOptions & {
-    source?: Extract<Workout['source'], 'template' | 'program'>
-    programId?: string | null
-    programTemplateId?: string | null
-    programCycleIndex?: number | null
-  } = {},
-): { workout: Workout; workoutExercises: WorkoutExercise[] } {
+  } = options
   const workoutId = makeId('w')
   const workout: Workout = {
     id: workoutId,
@@ -713,23 +716,26 @@ export function buildWorkoutRecordsFromTemplate(
     generationReasons: [],
   }
   const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
-  const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => ({
-    id: makeId('we'),
-    workoutId,
-    exerciseId: te.exerciseId,
-    orderIndex: i,
-    isFocus: te.isFocus,
-    supersetGroup: te.supersetGroup,
-    targetSets: te.targetSets,
-    targetReps: te.targetReps,
-    targetWeightKg: te.targetWeightKg,
-    targetDurationS: te.targetDurationS ?? null,
-    warmupSets: te.warmupSets ?? null,
-    restSeconds: te.restSeconds,
-    progressionAction: null,
-    progressionReasons: [],
-    selectionReasons: [],
-  }))
+  const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => {
+    const recommendation = options.progressionByTemplateExerciseId?.get(te.id)
+    return {
+      id: makeId('we'),
+      workoutId,
+      exerciseId: te.exerciseId,
+      orderIndex: i,
+      isFocus: te.isFocus,
+      supersetGroup: te.supersetGroup,
+      targetSets: recommendation?.targetSets ?? te.targetSets,
+      targetReps: recommendation?.targetReps ?? te.targetReps,
+      targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
+      targetDurationS: te.targetDurationS ?? null,
+      warmupSets: te.warmupSets ?? null,
+      restSeconds: te.restSeconds,
+      progressionAction: recommendation?.action ?? null,
+      progressionReasons: recommendation?.reasons ?? [],
+      selectionReasons: [],
+    }
+  })
   return { workout, workoutExercises }
 }
 
@@ -1407,38 +1413,61 @@ function highestLoggedWeight(performance: ProgressionSetPerformance[]): number |
   return highest > 0 ? highest : null
 }
 
+/** Build explainable progression recommendations for template slots with recent working history. */
+export function recommendTemplateProgression(
+  templateExercises: TemplateExercise[],
+  plan: PlanConfig,
+  performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
+): Map<string, ProgressionRecommendation> {
+  const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
+  const mode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
+  const recommendations = new Map<string, ProgressionRecommendation>()
+
+  for (const templateExercise of templateExercises) {
+    // Duration-based activity slots use the activity logger, not rep/weight progression.
+    if (templateExercise.targetDurationS != null) continue
+    const performance = performanceByExercise.get(templateExercise.exerciseId)
+    if (!performance) continue
+    const workingSetCount = performance.filter(
+      (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
+    ).length
+    if (workingSetCount === 0) continue
+
+    const exercise = getExerciseContent(templateExercise.exerciseId)
+    recommendations.set(
+      templateExercise.id,
+      recommendProgression({
+        prescription: {
+          sets: templateExercise.targetSets ?? workingSetCount,
+          reps: templateExercise.targetReps ?? repRange[0],
+          weightKg: templateExercise.targetWeightKg ?? highestLoggedWeight(performance),
+          repRange,
+        },
+        performance,
+        mode,
+        loading: exercise
+          ? loadingConstraintsForExercise(plan, exercise)
+          : { incrementKg: plan.loadingIncrementKg },
+      }),
+    )
+  }
+
+  return recommendations
+}
+
 /** Adapt a fresh template workout to the latest progression recommendation without mutating the template. */
 export function adaptTemplateExercisesWithProgression(
   templateExercises: TemplateExercise[],
   plan: PlanConfig,
   performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
 ): TemplateExercise[] {
-  const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
-  const mode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
+  const recommendations = recommendTemplateProgression(templateExercises, plan, performanceByExercise)
   return templateExercises.map((templateExercise) => {
-    const performance = performanceByExercise.get(templateExercise.exerciseId)
-    if (!performance) return templateExercise
-    const workingSetCount = performance.filter(
-      (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
-    ).length
-    if (workingSetCount === 0) return templateExercise
-
-    const exercise = getExerciseContent(templateExercise.exerciseId)
-    const recommendation = recommendProgression({
-      prescription: {
-        sets: templateExercise.targetSets ?? workingSetCount,
-        reps: templateExercise.targetReps ?? repRange[0],
-        weightKg: templateExercise.targetWeightKg ?? highestLoggedWeight(performance),
-        repRange,
-      },
-      performance,
-      mode,
-      loading: exercise
-        ? loadingConstraintsForExercise(plan, exercise)
-        : { incrementKg: plan.loadingIncrementKg },
-    })
+    const recommendation = recommendations.get(templateExercise.id)
+    if (!recommendation) return templateExercise
     return {
       ...templateExercise,
+      targetSets: recommendation.targetSets,
       targetReps: recommendation.targetReps,
       targetWeightKg: recommendation.targetWeightKg,
     }
@@ -1472,6 +1501,7 @@ export async function createWorkoutFromTemplateWithOptions(
   
   // Apply weight adaptation if requested
   let adaptedExercises = tes
+  let progressionByTemplateExerciseId: ReadonlyMap<string, ProgressionRecommendation> | undefined
   if (options.weightAdaptation && options.weightAdaptation !== 'original_template') {
     if (options.weightAdaptation === 'latest_logged') {
       // Create a new array with updated weights
@@ -1490,11 +1520,13 @@ export async function createWorkoutFromTemplateWithOptions(
       const performanceByExercise = await getLatestProgressionPerformanceByExercise(
         new Set(tes.map((te) => te.exerciseId)),
       )
-      adaptedExercises = adaptTemplateExercisesWithProgression(tes, plan, performanceByExercise)
+      progressionByTemplateExerciseId = recommendTemplateProgression(tes, plan, performanceByExercise)
     }
   }
   
-  const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, adaptedExercises)
+  const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, adaptedExercises, {
+    progressionByTemplateExerciseId,
+  })
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
     await db.workouts.put(workout)
     if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
@@ -2225,11 +2257,15 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
   let workoutId = ''
   await db.transaction(
     'rw',
-    db.programs,
-    db.workoutTemplates,
-    db.templateExercises,
-    db.workouts,
-    db.workoutExercises,
+    [
+      db.planConfig,
+      db.programs,
+      db.workoutTemplates,
+      db.templateExercises,
+      db.workouts,
+      db.workoutExercises,
+      db.exerciseSets,
+    ],
     async () => {
       const program = await db.programs.get(programId)
       if (!program) throw new Error('Program not found.')
@@ -2251,6 +2287,16 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       const templateExercises = await getTemplateExercises(template.id)
       if (templateExercises.length === 0) throw new Error('Program day has no exercises.')
 
+      const plan = await getPlanConfig()
+      const performanceByExercise = await getLatestProgressionPerformanceByExercise(
+        new Set(templateExercises.map((templateExercise) => templateExercise.exerciseId)),
+      )
+      const progressionByTemplateExerciseId = recommendTemplateProgression(
+        templateExercises,
+        { ...plan, goal: program.goal },
+        performanceByExercise,
+      )
+
       const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(
         template,
         templateExercises,
@@ -2259,6 +2305,7 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
           programId,
           programTemplateId: template.id,
           programCycleIndex: cycleIndex,
+          progressionByTemplateExerciseId,
         },
       )
       const pointer = advanceProgramPointer(program, templates.length)

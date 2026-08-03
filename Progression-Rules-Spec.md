@@ -87,7 +87,9 @@ Saved workout templates can use the same engine at start time through an explici
 `current_recommendation` adaptation mode. The operation selects the latest logged session for each
 template exercise, keeps the saved template unchanged, and copies the recommendation into the new
 workout's exercise slots. Exercises without usable recent working-set history keep their saved
-prescriptions.
+prescriptions. Program-derived workout starts use this same adaptation path automatically, using the
+program's goal to select reps-first or weight-first mode. Duration-based activity slots are left
+unchanged because their logger is time/distance-based rather than rep/weight-based.
 
 ## Tests
 

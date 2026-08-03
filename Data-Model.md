@@ -255,8 +255,8 @@ An exercise slot within a workout, in order.
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; null when no starting duration is prescribed |
 | warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan; null for normal/manual/activity and legacy rows |
 | rest_seconds | int? | for the rest timer |
-| progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable for manual/template slots |
-| progression_reasons | text[] | explain why generated reps/weight changed |
+| progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable when no recommendation was applied |
+| progression_reasons | text[] | explain why generated or program-start reps/weight changed |
 | selection_reasons | text[] | explain why the generator selected this exercise; empty for manual/template/program slots |
 
 ### ExerciseSet (atomic record — mirrors WorkoutExport.csv)

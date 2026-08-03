@@ -114,6 +114,15 @@ wraps to day 0 on the next cycle after the final day in a cycle. After the final
 cycle is started, the program status becomes `completed` and the pointer remains on that completed
 day until a later reactivation/duplicate flow is added.
 
+When a program day starts, the operation uses the current transparent progression recommendation
+for each slot that has recent working-set history. The program's saved goal selects the progression
+mode (`strength` uses weight-first; other goals use reps-first), while the current loading settings
+provide equipment rounding. Slots without usable history keep their saved targets, and duration-based
+activity slots are excluded from rep/weight progression. The recommendation target, action, and
+reason are copied to the new `WorkoutExercise`; the program-owned `TemplateExercise` is never
+mutated. This keeps progression explainable and rebuildable from logged sets while allowing the
+program block to remain a stable source plan.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -160,7 +169,8 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `archiveProgram(programId)` marks a program archived without deleting program days or historical
   workouts.
 - `restoreProgram(programId)` returns an archived program to library status.
-- `createWorkoutFromProgramNextDay(programId)` requires an active program, instantiates the current
+- `createWorkoutFromProgramNextDay(programId)` requires an active program, applies current
+  progression recommendations without mutating the source template, instantiates the current
   template, stamps workout program provenance, then advances the program pointer only after creation
   succeeds.
 - `duplicateProgram(programId)` creates an independent manual library copy with fresh

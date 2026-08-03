@@ -25,6 +25,7 @@ import {
   applyTemplateExercisePrescription,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
+  recommendTemplateProgression,
   moveProgramDayInList,
   moveTemplateExerciseInList,
   normalizeBodyMetricPatch,
@@ -634,6 +635,32 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     })
     expect(result.workoutExercises).toHaveLength(1)
   })
+
+  it('copies a current progression recommendation into the workout slot without changing the template', () => {
+    const source = te({ id: 'te_progression', targetSets: 3, targetReps: 10, targetWeightKg: 60 })
+    const recommendation = {
+      targetSets: 3,
+      targetReps: 11,
+      targetWeightKg: 62.5,
+      action: 'add_reps' as const,
+      reasons: ['All working sets met the current target, so reps increase inside the range.'],
+    }
+
+    const result = buildWorkoutRecordsFromTemplate(tpl(), [source], {
+      now: 6000,
+      makeId: idGen(),
+      progressionByTemplateExerciseId: new Map([[source.id, recommendation]]),
+    })
+
+    expect(result.workoutExercises[0]).toMatchObject({
+      targetSets: 3,
+      targetReps: 11,
+      targetWeightKg: 62.5,
+      progressionAction: 'add_reps',
+      progressionReasons: recommendation.reasons,
+    })
+    expect(source).toMatchObject({ targetSets: 3, targetReps: 10, targetWeightKg: 60 })
+  })
 })
 
 describe('buildOnDemandWorkoutRecords', () => {
@@ -777,6 +804,32 @@ describe('adaptTemplateExercisesWithProgression', () => {
     )
 
     expect(adapted).toEqual([source])
+  })
+})
+
+describe('recommendTemplateProgression', () => {
+  it('returns per-slot explanations for strength history and skips duration slots', () => {
+    const source = te({ id: 'te_strength', targetSets: 3, targetReps: 12, targetWeightKg: 100 })
+    const timed = te({ id: 'te_timed', targetDurationS: 30, targetReps: null, targetWeightKg: null })
+    const performance: ProgressionSetPerformance[] = [
+      { reps: 12, weightKg: 100 },
+      { reps: 12, weightKg: 100 },
+      { reps: 12, weightKg: 100 },
+    ]
+
+    const recommendations = recommendTemplateProgression(
+      [source, timed],
+      { ...DEFAULT_PLAN, availableWeightsKg: [100, 105] },
+      new Map([[source.exerciseId, performance]]),
+    )
+
+    expect(recommendations.get(source.id)).toMatchObject({
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 105,
+      action: 'increase_weight',
+    })
+    expect(recommendations.has(timed.id)).toBe(false)
   })
 })
 
