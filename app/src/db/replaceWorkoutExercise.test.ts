@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     },
     templateExercises: {
       get: vi.fn(),
+      toArray: vi.fn(),
       put: vi.fn(),
       bulkPut: vi.fn(),
       delete: vi.fn(),
@@ -160,13 +161,16 @@ describe('replaceWorkoutExercise', () => {
     mocks.db.workoutTemplates.get.mockReset().mockResolvedValue(template)
     mocks.db.workoutTemplates.put.mockReset().mockResolvedValue(undefined)
     mocks.db.workoutTemplates.bulkPut.mockReset().mockResolvedValue(undefined)
-    mocks.db.workoutTemplates.where.mockReset()
+    mocks.db.workoutTemplates.where.mockReset().mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
     mocks.db.programs.get.mockReset().mockResolvedValue(program)
     mocks.db.programs.put.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.get.mockReset().mockResolvedValue(templateSlot)
     mocks.db.templateExercises.put.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.bulkPut.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.delete.mockReset().mockResolvedValue(undefined)
+    mocks.db.templateExercises.toArray.mockReset().mockResolvedValue([])
     mocks.db.templateExercises.where.mockReset()
     mocks.db.programCycleOverrides.where.mockReset().mockReturnValue({
       equals: vi.fn().mockReturnValue({

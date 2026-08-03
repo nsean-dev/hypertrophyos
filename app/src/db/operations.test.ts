@@ -444,6 +444,7 @@ describe('buildProgramRecord', () => {
       notes: 'start light',
       status: 'active',
       source: 'generated',
+      revision: 0,
       cycleCount: 52,
       currentCycleIndex: 50,
       currentTemplateIndex: 0,
@@ -1547,37 +1548,20 @@ describe('buildGeneratedProgramRecords', () => {
 })
 
 describe('assertProgramCanBeRegenerated', () => {
-  it('rejects non-generated, archived, completed, started, and overlaid programs', () => {
-    expect(() =>
-      assertProgramCanBeRegenerated({ source: 'manual', status: 'library' }, {
-        hasProgramWorkouts: false,
-        hasCycleOverrides: false,
-      }),
-    ).toThrow(/only generated/i)
-    expect(() =>
-      assertProgramCanBeRegenerated({ source: 'generated', status: 'archived' }, {
-        hasProgramWorkouts: false,
-        hasCycleOverrides: false,
-      }),
-    ).toThrow(/restore/i)
-    expect(() =>
-      assertProgramCanBeRegenerated({ source: 'generated', status: 'completed' }, {
-        hasProgramWorkouts: false,
-        hasCycleOverrides: false,
-      }),
-    ).toThrow(/restart or duplicate/i)
-    expect(() =>
-      assertProgramCanBeRegenerated({ source: 'generated', status: 'library' }, {
-        hasProgramWorkouts: true,
-        hasCycleOverrides: false,
-      }),
-    ).toThrow(/before a program workout/i)
-    expect(() =>
-      assertProgramCanBeRegenerated({ source: 'generated', status: 'library' }, {
-        hasProgramWorkouts: false,
-        hasCycleOverrides: true,
-      }),
-    ).toThrow(/current-cycle/i)
+  it('rejects only program states that cannot be regenerated', () => {
+    expect(() => assertProgramCanBeRegenerated({ source: 'manual', status: 'library' })).toThrow(
+      /only generated/i,
+    )
+    expect(() => assertProgramCanBeRegenerated({ source: 'generated', status: 'archived' })).toThrow(
+      /restore/i,
+    )
+    expect(() => assertProgramCanBeRegenerated({ source: 'generated', status: 'completed' })).toThrow(
+      /restart or duplicate/i,
+    )
+  })
+
+  it('allows history and current-cycle edits so the operation can create a new revision', () => {
+    expect(() => assertProgramCanBeRegenerated({ source: 'generated', status: 'library' })).not.toThrow()
   })
 })
 
@@ -2914,6 +2898,7 @@ describe('HypertrophyOS JSON backup', () => {
         notes: 'base',
         status: 'active',
         source: 'manual',
+        revision: 0,
         cycleCount: 8,
         currentCycleIndex: 2,
         currentTemplateIndex: 0,

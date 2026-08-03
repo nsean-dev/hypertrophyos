@@ -377,7 +377,7 @@ export default function PlanScreen() {
     if (
       busyProgram ||
       !confirm(
-        `Regenerate "${name}" from its stored program intent? This replaces its current generated days and any manual edits. It is available only before a program workout starts; existing workouts and logged sets are never changed.`,
+        `Regenerate "${name}" from its stored program intent? This replaces the current future plan. If workout history or cycle edits exist, HypertrophyOS creates a new revision and keeps the prior plan provenance. Existing workouts and logged sets are never changed.`,
       )
     ) {
       return
@@ -453,7 +453,12 @@ export default function PlanScreen() {
   }
 
   async function removeProgram(id: string, name: string) {
-    if (busyProgram || !confirm(`Delete program "${name}"? Historical workouts stay in your log.`)) return
+    if (
+      busyProgram ||
+      !confirm(
+        `Delete program "${name}"? Programs with workout history must be archived instead; deleting an unstarted program removes its source plan.`,
+      )
+    ) return
     setBusyProgram(`delete:${id}`)
     setProgramMessage(null)
     try {

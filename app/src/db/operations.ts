@@ -692,6 +692,34 @@ export async function clearExerciseFeedback(exerciseId: string): Promise<void> {
 interface BuilderOptions {
   now?: number
   makeId?: (prefix: string) => string
+  programRevision?: number
+}
+
+const DEFAULT_PROGRAM_REVISION = 0
+
+/** Normalize the additive program source revision; legacy rows are revision zero. */
+export function normalizeProgramRevision(value: number | null | undefined): number {
+  return typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(DEFAULT_PROGRAM_REVISION, Math.round(value))
+    : DEFAULT_PROGRAM_REVISION
+}
+
+export function programRevisionOf(program: Pick<Program, 'revision'>): number {
+  return normalizeProgramRevision(program.revision)
+}
+
+function templateProgramRevision(template: Pick<WorkoutTemplate, 'programRevision'>): number {
+  return normalizeProgramRevision(template.programRevision)
+}
+
+function isCurrentProgramTemplate(
+  program: Pick<Program, 'id' | 'revision'>,
+  template: Pick<WorkoutTemplate, 'programId' | 'programRevision'>,
+): boolean {
+  return (
+    template.programId === program.id &&
+    templateProgramRevision(template) === programRevisionOf(program)
+  )
 }
 
 /** Copy a workout-exercise prescription into a fresh template slot (pure). */
@@ -748,6 +776,7 @@ export function buildTemplateFromWorkout(
     sourceWorkoutId: input.sourceWorkoutId,
     programId: null,
     programOrderIndex: null,
+    programRevision: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -841,6 +870,7 @@ export function buildOnDemandWorkoutRecords(
     sourceWorkoutId: null,
     programId: null,
     programOrderIndex: null,
+    programRevision: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -886,6 +916,7 @@ export function buildImportedTemplateRecords(
     sourceWorkoutId: null,
     programId: null,
     programOrderIndex: null,
+    programRevision: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -920,6 +951,7 @@ export function buildImportedProgramRecords(
     notes: sanitizeNote(exported.data.program.notes),
     status: 'library',
     source: 'imported',
+    revision: DEFAULT_PROGRAM_REVISION,
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
     focusExerciseIds: normalizeProgramFocusExerciseIds(exported.data.program.focusExerciseIds),
@@ -944,6 +976,7 @@ export function buildImportedProgramRecords(
       sourceWorkoutId: null,
       programId,
       programOrderIndex: index,
+      programRevision: programRevisionOf(program),
       createdAt: now,
       updatedAt: now,
     }
@@ -1011,6 +1044,7 @@ export function buildDuplicatedProgramRecords(
     notes: sanitizeNote(source.notes),
     status: 'library',
     source: 'manual',
+    revision: DEFAULT_PROGRAM_REVISION,
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
     focusExerciseIds: normalizeProgramFocusExerciseIds(source.focusExerciseIds),
@@ -1035,6 +1069,7 @@ export function buildDuplicatedProgramRecords(
       sourceWorkoutId: null,
       programId,
       programOrderIndex: index,
+      programRevision: programRevisionOf(program),
       createdAt: now,
       updatedAt: now,
     }
@@ -1113,6 +1148,7 @@ export function buildProgramRecordsFromTemplates(
       sourceWorkoutId: null,
       programId: program.id,
       programOrderIndex: index,
+      programRevision: programRevisionOf(program),
       createdAt: now,
       updatedAt: now,
     }
@@ -1177,6 +1213,7 @@ function buildGeneratedProgramDayRecords(
       sourceWorkoutId: null,
       programId: program.id,
       programOrderIndex: index,
+      programRevision: programRevisionOf(program),
       createdAt: now,
       updatedAt: now,
     }
@@ -1230,7 +1267,6 @@ export function buildGeneratedProgramRecords(
 
 export function assertProgramCanBeRegenerated(
   program: Pick<Program, 'source' | 'status'>,
-  state: { hasProgramWorkouts: boolean; hasCycleOverrides: boolean },
 ): void {
   if (program.source !== 'generated') {
     throw new Error('Only generated programs can be regenerated.')
@@ -1241,19 +1277,17 @@ export function assertProgramCanBeRegenerated(
   if (program.status === 'completed') {
     throw new Error('Restart or duplicate the completed program before regenerating it.')
   }
-  if (state.hasProgramWorkouts) {
-    throw new Error('Regeneration is available only before a program workout is started.')
-  }
-  if (state.hasCycleOverrides) {
-    throw new Error('Clear current-cycle edits before regenerating the program.')
-  }
 }
 
-/** Rebuild a generated program's unstarted source block while preserving its program identity. */
+/** Rebuild a generated program source block while preserving its program identity and history. */
 export function buildRegeneratedProgramRecords(
   source: Program,
   generatedWorkouts: GeneratedWorkout[],
-  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+  {
+    now = Date.now(),
+    makeId = newId,
+    programRevision = programRevisionOf(source),
+  }: BuilderOptions = {},
 ): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
   if (source.source !== 'generated') throw new Error('Only generated programs can be regenerated.')
   const emphasis = normalizeProgramEmphasis({
@@ -1263,6 +1297,7 @@ export function buildRegeneratedProgramRecords(
   const program: Program = {
     ...source,
     source: 'generated',
+    revision: normalizeProgramRevision(programRevision),
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
     focusMuscleTargets: emphasis.focusMuscleTargets,
@@ -1270,7 +1305,14 @@ export function buildRegeneratedProgramRecords(
     focusExerciseIds: normalizeProgramFocusExerciseIds(source.focusExerciseIds),
     updatedAt: now,
   }
-  return { program, ...buildGeneratedProgramDayRecords(program, generatedWorkouts, { now, makeId }) }
+  return {
+    program,
+    ...buildGeneratedProgramDayRecords(program, generatedWorkouts, {
+      now,
+      makeId,
+      programRevision: program.revision,
+    }),
+  }
 }
 
 export function buildStarterProgramRecords(
@@ -1372,6 +1414,7 @@ export function buildDuplicatedTemplateRecords(
     sourceWorkoutId: null,
     programId: null,
     programOrderIndex: null,
+    programRevision: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -1857,20 +1900,22 @@ export async function getTemplateExercisesForProgramCycle(
   const program = await db.programs.get(programId)
   if (!program) throw new Error('Program not found.')
   const template = await db.workoutTemplates.get(templateId)
-  if (!template || template.programId !== programId) throw new Error('Program day not found.')
+  if (!template || !isCurrentProgramTemplate(program, template)) {
+    throw new Error('Program day not found.')
+  }
   const safeCycleIndex = clamp(
     Math.round(cycleIndex),
     0,
     clamp(Math.round(program.cycleCount), 1, 52) - 1,
   )
-  const [sourceExercises, overrides] = await Promise.all([
-    getTemplateExercises(templateId),
-    db.programCycleOverrides
-      .where('programId')
-      .equals(programId)
-      .filter((override) => override.cycleIndex === safeCycleIndex)
-      .toArray(),
-  ])
+  const sourceExercises = await getTemplateExercises(templateId)
+  const currentExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
+  const overrides = (await db.programCycleOverrides
+    .where('programId')
+    .equals(programId)
+    .filter((override) => override.cycleIndex === safeCycleIndex)
+    .toArray())
+    .filter((override) => currentExerciseIds.has(override.templateExerciseId))
   return applyProgramCycleOverrides(sourceExercises, overrides)
 }
 
@@ -2211,7 +2256,7 @@ export async function moveProgramTemplateExercise(
     const row = await db.templateExercises.get(templateExerciseId)
     if (!row) throw new Error('Program template exercise not found.')
     const template = await db.workoutTemplates.get(row.templateId)
-    if (!template || template.programId !== program.id) {
+    if (!template || !isCurrentProgramTemplate(program, template)) {
       throw new Error('Program template exercise not found.')
     }
     const next = moveTemplateExerciseInList(
@@ -2261,7 +2306,7 @@ export async function removeProgramTemplateExercise(
       const row = await db.templateExercises.get(templateExerciseId)
       if (!row) throw new Error('Program template exercise not found.')
       const template = await db.workoutTemplates.get(row.templateId)
-      if (!template || template.programId !== program.id) {
+      if (!template || !isCurrentProgramTemplate(program, template)) {
         throw new Error('Program template exercise not found.')
       }
       const next = removeProgramTemplateExerciseFromList(
@@ -2325,7 +2370,7 @@ export async function updateProgramTemplateExercisePrescription(
     if (!row) throw new Error('Template exercise not found.')
     const template = await db.workoutTemplates.get(row.templateId)
     if (!template) throw new Error('Program day not found.')
-    if (template.programId !== program.id) {
+    if (!isCurrentProgramTemplate(program, template)) {
       throw new Error('Template exercise does not belong to this program.')
     }
     const now = Date.now()
@@ -2375,7 +2420,7 @@ export async function updateProgramTemplateExercisePrescription(
       await db.templateExercises.put(updated)
       await db.workoutTemplates.put({ ...template, updatedAt: now })
     } else {
-      const programTemplates = await db.workoutTemplates.where('programId').equals(program.id).toArray()
+      const programTemplates = await listCurrentProgramTemplates(program)
       const templateIds = programTemplates.map((programTemplate) => programTemplate.id)
       const sourceExercises = await db.templateExercises.where('templateId').anyOf(templateIds).toArray()
       const updatedExercises = applyProgramTemplateExercisePrescriptionScope(
@@ -2423,7 +2468,7 @@ export async function replaceProgramTemplateExercise(
     if (!row) throw new Error('Template exercise not found.')
     const template = await db.workoutTemplates.get(row.templateId)
     if (!template) throw new Error('Program day not found.')
-    if (template.programId !== program.id) {
+    if (!isCurrentProgramTemplate(program, template)) {
       throw new Error('Template exercise does not belong to this program.')
     }
     const updated = buildReplacedTemplateExercise(row, replacement.id)
@@ -2497,7 +2542,10 @@ export async function exportProgramJson(programId: string): Promise<string> {
   const program = await db.programs.get(programId)
   if (!program) throw new Error('Program not found.')
   const normalizedProgram = withNormalizedProgramEmphasis(program)
-  const workoutTemplates = await db.workoutTemplates.where('programId').equals(programId).sortBy('programOrderIndex')
+  const workoutTemplates = (await listCurrentProgramTemplates(program)).map((template) => ({
+    ...template,
+    programRevision: programRevisionOf(program),
+  }))
   const templateIds = new Set(workoutTemplates.map((template) => template.id))
   const templateExercises = (await db.templateExercises.toArray())
     .filter((exercise) => templateIds.has(exercise.templateId))
@@ -2507,12 +2555,15 @@ export async function exportProgramJson(programId: string): Promise<string> {
         a.orderIndex - b.orderIndex ||
         a.id.localeCompare(b.id),
     )
-  const programCycleOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray()).sort(
-    (a, b) =>
-      a.cycleIndex - b.cycleIndex ||
-      a.templateExerciseId.localeCompare(b.templateExerciseId) ||
-      a.id.localeCompare(b.id),
-  )
+  const currentExerciseIds = new Set(templateExercises.map((exercise) => exercise.id))
+  const programCycleOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
+    .filter((override) => currentExerciseIds.has(override.templateExerciseId))
+    .sort(
+      (a, b) =>
+        a.cycleIndex - b.cycleIndex ||
+        a.templateExerciseId.localeCompare(b.templateExerciseId) ||
+        a.id.localeCompare(b.id),
+    )
   const exported: HypertrophyOSProgramExport = {
     app: BACKUP_APP,
     kind: PROGRAM_EXPORT_KIND,
@@ -2546,12 +2597,14 @@ export async function importProgramJson(text: string): Promise<string> {
 export async function duplicateProgram(programId: string): Promise<string> {
   const source = await db.programs.get(programId)
   if (!source) throw new Error('Program not found.')
-  const sourceTemplates = await db.workoutTemplates.where('programId').equals(programId).toArray()
+  const sourceTemplates = await listCurrentProgramTemplates(source)
   const templateIds = new Set(sourceTemplates.map((template) => template.id))
   const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
     templateIds.has(exercise.templateId),
   )
-  const sourceOverrides = await db.programCycleOverrides.where('programId').equals(programId).toArray()
+  const sourceExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
+  const sourceOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
+    .filter((override) => sourceExerciseIds.has(override.templateExerciseId))
   const built = buildDuplicatedProgramRecords(
     source,
     sourceTemplates,
@@ -2687,6 +2740,7 @@ export function normalizeProgramFocusExerciseIds(values: string[] | null | undef
 function withNormalizedProgramEmphasis(program: Program): Program {
   return {
     ...program,
+    revision: programRevisionOf(program),
     focusExerciseIds: normalizeProgramFocusExerciseIds(program.focusExerciseIds),
     ...normalizeProgramEmphasis({
       focusMuscleTargets: program.focusMuscleTargets,
@@ -2700,6 +2754,26 @@ function orderedProgramTemplates(sourceTemplates: WorkoutTemplate[]): WorkoutTem
     (a, b) =>
       (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
       a.id.localeCompare(b.id),
+  )
+}
+
+/** Read only the current source-plan block; older revisions remain historical provenance. */
+async function listCurrentProgramTemplates(program: Program): Promise<WorkoutTemplate[]> {
+  const templates = await db.workoutTemplates.where('programId').equals(program.id).toArray()
+  return orderedProgramTemplates(templates.filter((template) => isCurrentProgramTemplate(program, template)))
+}
+
+async function listCurrentProgramTemplateExercises(program: Program): Promise<TemplateExercise[]> {
+  const templateIds = new Set((await listCurrentProgramTemplates(program)).map((template) => template.id))
+  return (await db.templateExercises.toArray()).filter((exercise) => templateIds.has(exercise.templateId))
+}
+
+async function listCurrentProgramCycleOverrides(program: Program): Promise<ProgramCycleOverride[]> {
+  const currentExerciseIds = new Set(
+    (await listCurrentProgramTemplateExercises(program)).map((exercise) => exercise.id),
+  )
+  return (await db.programCycleOverrides.where('programId').equals(program.id).toArray()).filter(
+    (override) => currentExerciseIds.has(override.templateExerciseId),
   )
 }
 
@@ -2743,6 +2817,7 @@ export function buildDuplicatedProgramDayRecords(
     source: 'manual',
     sourceWorkoutId: null,
     programOrderIndex: index + 1,
+    programRevision: templateProgramRevision(source),
     createdAt: now,
     updatedAt: now,
   }
@@ -2767,7 +2842,7 @@ export function buildProgramDayRecordsFromTemplate(
   sourceExercises: TemplateExercise[],
   programId: string,
   programOrderIndex: number,
-  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+  { now = Date.now(), makeId = newId, programRevision = DEFAULT_PROGRAM_REVISION }: BuilderOptions = {},
 ): { workoutTemplate: WorkoutTemplate; templateExercises: TemplateExercise[] } {
   if (source.programId != null) {
     throw new Error('Only standalone saved workouts can be added to a program.')
@@ -2786,6 +2861,7 @@ export function buildProgramDayRecordsFromTemplate(
     sourceWorkoutId: null,
     programId,
     programOrderIndex: Math.max(0, Math.round(programOrderIndex)),
+    programRevision: normalizeProgramRevision(programRevision),
     createdAt: now,
     updatedAt: now,
   }
@@ -2803,7 +2879,7 @@ export function buildEmptyProgramDayRecord(
   programId: string,
   name: string,
   programOrderIndex: number,
-  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+  { now = Date.now(), makeId = newId, programRevision = DEFAULT_PROGRAM_REVISION }: BuilderOptions = {},
 ): WorkoutTemplate {
   const cleanProgramId = programId.trim()
   if (!cleanProgramId) throw new Error('Program id is required.')
@@ -2818,6 +2894,7 @@ export function buildEmptyProgramDayRecord(
     sourceWorkoutId: null,
     programId: cleanProgramId,
     programOrderIndex: safeOrderIndex,
+    programRevision: normalizeProgramRevision(programRevision),
     createdAt: now,
     updatedAt: now,
   }
@@ -2919,6 +2996,7 @@ export function buildProgramRecord(
     notes: sanitizeNote(input.notes),
     status: input.status ?? 'library',
     source: input.source ?? 'manual',
+    revision: DEFAULT_PROGRAM_REVISION,
     cycleCount,
     currentCycleIndex: clamp(Math.round(input.currentCycleIndex ?? 0), 0, cycleCount - 1),
     currentTemplateIndex: Math.max(0, Math.round(input.currentTemplateIndex ?? 0)),
@@ -3067,7 +3145,7 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
   return program.id
 }
 
-/** Regenerate an unstarted generated program from its stored intent and current live context. */
+/** Regenerate a generated program from its stored intent without rewriting any workout history. */
 export async function regenerateGeneratedProgram(programId: string): Promise<void> {
   const cleanProgramId = programId.trim()
   if (!cleanProgramId) throw new Error('Program id is required.')
@@ -3076,12 +3154,13 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
   if (!initialProgram) throw new Error('Program not found.')
   const [initialWorkouts, initialOverrides] = await Promise.all([
     db.workouts.toArray(),
-    db.programCycleOverrides.where('programId').equals(cleanProgramId).toArray(),
+    listCurrentProgramCycleOverrides(initialProgram),
   ])
-  assertProgramCanBeRegenerated(initialProgram, {
-    hasProgramWorkouts: initialWorkouts.some((workout) => workout.programId === cleanProgramId),
-    hasCycleOverrides: initialOverrides.length > 0,
-  })
+  assertProgramCanBeRegenerated(initialProgram)
+  const requiresNewRevision =
+    initialWorkouts.some((workout) => workout.programId === cleanProgramId) ||
+    initialOverrides.length > 0
+  const nextRevision = programRevisionOf(initialProgram) + (requiresNewRevision ? 1 : 0)
 
   const generatorInput = await getCurrentGeneratorInput()
   const generationPlan = buildProgramGenerationPlan(generatorInput.plan, {
@@ -3099,7 +3178,10 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
     generationPlan.trainingSplit,
     generationPlan.workoutsPerWeek,
   ).map((day) => generateWorkout({ ...generatorInput, plan: generationPlan, day }))
-  const built = buildRegeneratedProgramRecords(initialProgram, generatedWorkouts, { now: Date.now() })
+  const built = buildRegeneratedProgramRecords(initialProgram, generatedWorkouts, {
+    now: Date.now(),
+    programRevision: nextRevision,
+  })
 
   await db.transaction(
     'rw',
@@ -3115,20 +3197,26 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
         throw new Error('Program changed while it was being regenerated. Reload and try again.')
       }
       const currentWorkouts = await db.workouts.toArray()
-      const currentOverrides = await db.programCycleOverrides
-        .where('programId')
-        .equals(cleanProgramId)
-        .toArray()
-      assertProgramCanBeRegenerated(currentProgram, {
-        hasProgramWorkouts: currentWorkouts.some((workout) => workout.programId === cleanProgramId),
-        hasCycleOverrides: currentOverrides.length > 0,
-      })
-
-      const currentTemplates = await db.workoutTemplates.where('programId').equals(cleanProgramId).toArray()
-      for (const template of currentTemplates) {
-        await db.templateExercises.where({ templateId: template.id }).delete()
+      const currentOverrides = await listCurrentProgramCycleOverrides(currentProgram)
+      assertProgramCanBeRegenerated(currentProgram)
+      const currentRequiresNewRevision =
+        currentWorkouts.some((workout) => workout.programId === cleanProgramId) ||
+        currentOverrides.length > 0
+      const currentNextRevision =
+        programRevisionOf(currentProgram) + (currentRequiresNewRevision ? 1 : 0)
+      if (currentNextRevision !== nextRevision) {
+        throw new Error('Program changed while it was being regenerated. Reload and try again.')
       }
-      await db.workoutTemplates.where('programId').equals(cleanProgramId).delete()
+
+      const currentTemplates = await listCurrentProgramTemplates(currentProgram)
+      if (!currentRequiresNewRevision) {
+        for (const template of currentTemplates) {
+          await db.templateExercises.where({ templateId: template.id }).delete()
+        }
+        if (currentTemplates.length > 0) {
+          await db.workoutTemplates.bulkDelete(currentTemplates.map((template) => template.id))
+        }
+      }
       await db.workoutTemplates.bulkPut(built.workoutTemplates)
       await db.templateExercises.bulkPut(built.templateExercises)
       await db.programs.put(built.program)
@@ -3201,16 +3289,22 @@ export async function listProgramSummaries(): Promise<ProgramSummary[]> {
   const templates = await db.workoutTemplates.toArray()
   const counts = new Map<string, number>()
   for (const template of templates) {
-    if (template.programId == null) continue
-    counts.set(template.programId, (counts.get(template.programId) ?? 0) + 1)
+    const programId = template.programId
+    if (programId == null) continue
+    const program = programs.find((candidate) => candidate.id === programId)
+    if (!program || !isCurrentProgramTemplate(program, template)) continue
+    counts.set(programId, (counts.get(programId) ?? 0) + 1)
   }
-  return programs.map((program) => ({ program, dayCount: counts.get(program.id) ?? 0 }))
+  return programs.map((program) => ({
+    program: withNormalizedProgramEmphasis(program),
+    dayCount: counts.get(program.id) ?? 0,
+  }))
 }
 
 export async function listProgramDaySummaries(programId: string): Promise<ProgramDaySummary[]> {
-  const templates = orderedProgramTemplates(
-    await db.workoutTemplates.where('programId').equals(programId).toArray(),
-  )
+  const program = await db.programs.get(programId)
+  if (!program) throw new Error('Program not found.')
+  const templates = await listCurrentProgramTemplates(program)
   if (templates.length === 0) return []
   const templateIds = new Set(templates.map((template) => template.id))
   const counts = new Map<string, number>()
@@ -3238,23 +3332,41 @@ export async function updateProgramSettings(
   programId: string,
   patch: ProgramSettingsPatch,
 ): Promise<void> {
-  await db.transaction('rw', db.programs, db.programCycleOverrides, async () => {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const now = Date.now()
     const updated = applyProgramSettingsPatch(program, patch)
     if (updated.cycleCount < program.cycleCount) {
+      const currentTemplates = await listCurrentProgramTemplates(program)
+      const currentTemplateIds = new Set(currentTemplates.map((template) => template.id))
+      const currentExerciseIds = new Set(
+        (await db.templateExercises.toArray())
+          .filter((exercise) => currentTemplateIds.has(exercise.templateId))
+          .map((exercise) => exercise.id),
+      )
       const stale = await db.programCycleOverrides
         .where('programId')
         .equals(program.id)
-        .filter((override) => override.cycleIndex >= updated.cycleCount)
+        .filter(
+          (override) =>
+            currentExerciseIds.has(override.templateExerciseId) &&
+            override.cycleIndex >= updated.cycleCount,
+        )
         .toArray()
       if (stale.length > 0) {
         await db.programCycleOverrides.bulkDelete(stale.map((override) => override.id))
       }
     }
     await db.programs.put({ ...updated, updatedAt: now })
-  })
+    },
+  )
 }
 
 export async function setProgramDeloadMode(
@@ -3292,7 +3404,7 @@ export async function restartCompletedProgram(programId: string): Promise<void> 
     if (target.status !== 'completed') {
       throw new Error('Only completed programs can be restarted.')
     }
-    const dayCount = await db.workoutTemplates.where('programId').equals(programId).count()
+    const dayCount = (await listCurrentProgramTemplates(target)).length
     if (dayCount < 1) throw new Error('Program has no workout days.')
 
     const now = Date.now()
@@ -3339,7 +3451,9 @@ export async function renameProgramDay(
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const template = await db.workoutTemplates.get(templateId)
-    if (!template || template.programId !== programId) throw new Error('Program day not found.')
+    if (!template || !isCurrentProgramTemplate(program, template)) {
+      throw new Error('Program day not found.')
+    }
     const now = Date.now()
     await db.workoutTemplates.put({
       ...template,
@@ -3358,9 +3472,7 @@ export async function moveProgramDay(
   await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
-    const sourceTemplates = orderedProgramTemplates(
-      await db.workoutTemplates.where('programId').equals(programId).toArray(),
-    )
+    const sourceTemplates = await listCurrentProgramTemplates(program)
     const currentTemplateId =
       sourceTemplates[clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)]
         ?.id ?? null
@@ -3388,9 +3500,7 @@ export async function duplicateProgramDay(programId: string, templateId: string)
     async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
-    const sourceTemplates = orderedProgramTemplates(
-      await db.workoutTemplates.where('programId').equals(programId).toArray(),
-    )
+    const sourceTemplates = await listCurrentProgramTemplates(program)
     const currentTemplateId =
       sourceTemplates[clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)]
         ?.id ?? null
@@ -3403,7 +3513,7 @@ export async function duplicateProgramDay(programId: string, templateId: string)
       sourceTemplates,
       allTemplateExercises,
       templateId,
-      { now },
+      { now, programRevision: programRevisionOf(program) },
     )
     const sourceExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
     const sourceOverrides = await db.programCycleOverrides
@@ -3451,14 +3561,15 @@ export async function addProgramDayFromTemplate(programId: string, templateId: s
     if (!program) throw new Error('Program not found.')
     const source = await db.workoutTemplates.get(templateId)
     if (!source) throw new Error('Saved workout not found.')
-    const programOrderIndex = await db.workoutTemplates.where('programId').equals(programId).count()
+    const programTemplates = await listCurrentProgramTemplates(program)
+    const programOrderIndex = programTemplates.length
     const now = Date.now()
     const built = buildProgramDayRecordsFromTemplate(
       source,
       await getTemplateExercises(templateId),
       programId,
       programOrderIndex,
-      { now },
+      { now, programRevision: programRevisionOf(program) },
     )
     await db.workoutTemplates.put(built.workoutTemplate)
     await db.templateExercises.bulkPut(built.templateExercises)
@@ -3476,11 +3587,12 @@ export async function addProgramDay(programId: string, name: string): Promise<st
   await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
     const program = await db.programs.get(cleanProgramId)
     if (!program) throw new Error('Program not found.')
-    const existing = orderedProgramTemplates(
-      await db.workoutTemplates.where('programId').equals(program.id).toArray(),
-    )
+    const existing = await listCurrentProgramTemplates(program)
     const now = Date.now()
-    const template = buildEmptyProgramDayRecord(program.id, name, existing.length, { now })
+    const template = buildEmptyProgramDayRecord(program.id, name, existing.length, {
+      now,
+      programRevision: programRevisionOf(program),
+    })
     await db.workoutTemplates.put(template)
     await db.programs.put({ ...program, updatedAt: now })
     addedTemplateId = template.id
@@ -3513,7 +3625,9 @@ export async function addProgramTemplateExercise(
       const program = await db.programs.get(cleanProgramId)
       if (!program) throw new Error('Program not found.')
       const template = await db.workoutTemplates.get(cleanTemplateId)
-      if (!template || template.programId !== program.id) throw new Error('Program day not found.')
+      if (!template || !isCurrentProgramTemplate(program, template)) {
+        throw new Error('Program day not found.')
+      }
       const existing = await db.templateExercises.where('templateId').equals(template.id).toArray()
       const now = Date.now()
       const settings = await getSettings()
@@ -3542,9 +3656,7 @@ export async function deleteProgramDay(programId: string, templateId: string): P
     async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
-    const sourceTemplates = orderedProgramTemplates(
-      await db.workoutTemplates.where('programId').equals(programId).toArray(),
-    )
+    const sourceTemplates = await listCurrentProgramTemplates(program)
     const sourceIndex = sourceTemplates.findIndex((template) => template.id === templateId)
     if (sourceIndex < 0) throw new Error('Program day not found.')
     const currentTemplateId =
@@ -3596,13 +3708,7 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       if (!program) throw new Error('Program not found.')
       if (program.status !== 'active') throw new Error('Program must be active to start its next workout.')
 
-      const templates = (
-        await db.workoutTemplates.where('programId').equals(programId).toArray()
-      ).sort(
-        (a, b) =>
-          (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
-          a.id.localeCompare(b.id),
-      )
+      const templates = await listCurrentProgramTemplates(program)
       if (templates.length === 0) throw new Error('Program has no workout days.')
 
       const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
@@ -3610,11 +3716,13 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
       const template = templates[dayIndex]
       const sourceTemplateExercises = await getTemplateExercises(template.id)
+      const currentExerciseIds = new Set(sourceTemplateExercises.map((exercise) => exercise.id))
       const cycleOverrides = await db.programCycleOverrides
         .where('programId')
         .equals(program.id)
         .filter((override) => override.cycleIndex === cycleIndex)
         .toArray()
+        .then((overrides) => overrides.filter((override) => currentExerciseIds.has(override.templateExerciseId)))
       const templateExercises = applyProgramCycleOverrides(sourceTemplateExercises, cycleOverrides)
       if (templateExercises.length === 0) throw new Error('Program day has no exercises.')
 
@@ -3673,15 +3781,27 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
 }
 
 export async function deleteProgram(programId: string): Promise<void> {
-  const templates = await db.workoutTemplates.where('programId').equals(programId).toArray()
-  const templateIds = templates.map((template) => template.id)
   await db.transaction(
     'rw',
     db.programs,
+    db.workouts,
     db.workoutTemplates,
     db.templateExercises,
     db.programCycleOverrides,
     async () => {
+    const workouts = await db.workouts.toArray()
+    const templates = await db.workoutTemplates.where('programId').equals(programId).toArray()
+    const templateIds = templates.map((template) => template.id)
+    const templateIdSet = new Set(templateIds)
+    if (
+      workouts.some(
+        (workout) =>
+          workout.programId === programId ||
+          (workout.programTemplateId != null && templateIdSet.has(workout.programTemplateId)),
+      )
+    ) {
+      throw new Error('Cannot delete a program with workout history. Archive it instead.')
+    }
     for (const templateId of templateIds) {
       await db.templateExercises.where({ templateId }).delete()
     }
@@ -3825,7 +3945,7 @@ export async function applyProgramReplacementFromWorkout(
       const program = await db.programs.get(workout.programId)
       if (!program) throw new Error('Program not found.')
       const template = await db.workoutTemplates.get(workout.programTemplateId)
-      if (!template || template.programId !== program.id) {
+      if (!template || !isCurrentProgramTemplate(program, template)) {
         throw new Error('Program day does not belong to this program.')
       }
 
@@ -4992,6 +5112,7 @@ function normalizeBackupProgram(value: unknown, label: string): Program {
     notes: sanitizeNote(nullableStringField(obj, 'notes', label)),
     status: oneOf(obj.status, PROGRAM_STATUS_VALUES, `${label}.status`),
     source: oneOf(obj.source, PROGRAM_SOURCE_VALUES, `${label}.source`),
+    revision: normalizeProgramRevision(nullableWholeNumber(obj, 'revision', label)),
     cycleCount,
     currentCycleIndex: clamp(
       Math.round(finiteNumberField(obj, 'currentCycleIndex', label)),
@@ -5026,14 +5147,19 @@ function normalizeBackupProgram(value: unknown, label: string): Program {
 
 function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate {
   const obj = asRecord(value, label)
+  const programId = nullableStringField(obj, 'programId', label)
   return {
     id: stringField(obj, 'id', label),
     name: stringField(obj, 'name', label).trim() || 'Template',
     notes: nullableStringField(obj, 'notes', label),
     source: oneOf(obj.source, TEMPLATE_SOURCE_VALUES, `${label}.source`),
     sourceWorkoutId: nullableStringField(obj, 'sourceWorkoutId', label),
-    programId: nullableStringField(obj, 'programId', label),
+    programId,
     programOrderIndex: nullableWholeNumber(obj, 'programOrderIndex', label),
+    programRevision:
+      programId == null
+        ? null
+        : normalizeProgramRevision(nullableWholeNumber(obj, 'programRevision', label)),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
   }
@@ -5223,6 +5349,9 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
     }
     if (template.programOrderIndex == null) {
       throw new Error(`Program template ${template.id} is missing an order index.`)
+    }
+    if (templateProgramRevision(template) !== programRevisionOf(program)) {
+      throw new Error(`Program template ${template.id} is from a different program revision.`)
     }
   }
   const rawExercises = data.templateExercises
@@ -5544,7 +5673,11 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
       programs: programs.map(withNormalizedProgramEmphasis).sort(
         (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
       ),
-      workoutTemplates: workoutTemplates.sort(
+      workoutTemplates: workoutTemplates.map((template) => ({
+        ...template,
+        programRevision:
+          template.programId == null ? null : normalizeProgramRevision(template.programRevision),
+      })).sort(
         (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
       ),
       templateExercises: templateExercises.sort(

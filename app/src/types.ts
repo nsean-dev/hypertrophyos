@@ -140,6 +140,8 @@ export interface WorkoutTemplate {
   programId: string | null
   /** Forward-compat: position within its Program. */
   programOrderIndex: number | null
+  /** Owning Program source-plan revision; legacy program rows default to 0. */
+  programRevision?: number | null
   createdAt: number
   updatedAt: number
 }
@@ -211,6 +213,8 @@ export interface Program {
   notes: string | null
   status: ProgramStatus
   source: ProgramSource
+  /** Current source-plan revision; legacy rows default to 0. */
+  revision?: number
   cycleCount: number
   currentCycleIndex: number
   currentTemplateIndex: number

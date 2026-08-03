@@ -73,7 +73,14 @@ describe('restartCompletedProgram', () => {
       equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([activeProgram]) }),
     })
     mocks.db.workoutTemplates.where.mockReset().mockReturnValue({
-      equals: vi.fn().mockReturnValue({ count: vi.fn().mockResolvedValue(3) }),
+      equals: vi.fn().mockReturnValue({
+        count: vi.fn().mockResolvedValue(3),
+        toArray: vi.fn().mockResolvedValue([
+          { id: 'wt-1', programId: completedProgram.id, programOrderIndex: 0 },
+          { id: 'wt-2', programId: completedProgram.id, programOrderIndex: 1 },
+          { id: 'wt-3', programId: completedProgram.id, programOrderIndex: 2 },
+        ]),
+      }),
     })
     mocks.db.transaction.mockReset().mockImplementation(async (...args: unknown[]) => {
       const callback = args.at(-1)
@@ -113,7 +120,10 @@ describe('restartCompletedProgram', () => {
 
   it('rejects a completed program with no remaining days', async () => {
     mocks.db.workoutTemplates.where.mockReturnValue({
-      equals: vi.fn().mockReturnValue({ count: vi.fn().mockResolvedValue(0) }),
+      equals: vi.fn().mockReturnValue({
+        count: vi.fn().mockResolvedValue(0),
+        toArray: vi.fn().mockResolvedValue([]),
+      }),
     })
 
     await expect(restartCompletedProgram(completedProgram.id)).rejects.toThrow(

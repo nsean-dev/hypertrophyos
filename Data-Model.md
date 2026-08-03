@@ -349,6 +349,7 @@ See `Saved-Workouts-Spec.md`.
 | source_workout_id | text? | provenance back-link (null for manual/generated origin) |
 | program_id | text? | forward-compat: owning Program (null = standalone saved workout) |
 | program_order_index | int? | forward-compat: position within its Program |
+| program_revision | int? | owning Program source-plan revision; null for standalone rows; legacy program rows default to 0 |
 | created_at / updated_at | datetime | |
 
 ### TemplateExercise
@@ -390,6 +391,7 @@ workout; the logged sets from that workout remain the only performance source of
 | notes | text? | |
 | status | enum | active / library / completed / archived |
 | source | enum | manual / generated / imported |
+| revision | int | current source-plan revision; legacy rows default to 0; increments only when regeneration preserves prior program-owned source rows |
 | cycle_count | int | 1-52 |
 | current_cycle_index | int | zero-based pointer |
 | current_template_index | int | zero-based pointer into ordered program templates |
@@ -406,7 +408,9 @@ workout; the logged sets from that workout remain the only performance source of
 | created_at / updated_at | datetime | |
 
 Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep
-`program_id = null`.
+`program_id = null` and `program_revision = null`. A program's current day block is the rows whose
+`program_revision` equals `Program.revision`; legacy program rows without the additive field are
+treated as revision 0.
 
 During build-from-scratch authoring, a program may temporarily own zero days and a day may
 temporarily own zero `TemplateExercise` rows. These are source-plan editing states, not runnable
@@ -437,19 +441,22 @@ prescriptions or any logged set. Older local rows and backups may omit it and no
 arrays. Updating the global `PlanConfig` or the stored program intent does not rebuild the stable
 program template block automatically.
 
-An explicit `regenerateGeneratedProgram` operation may replace that block only before the program has
-started: the program must be generated, non-archived, and free of program-owned workout rows and
-`ProgramCycleOverride` rows. It overlays the stored program cadence, split, goal, gym, emphasis, and
-focus-lift intent onto the current generator context, preserves the `Program` id and user-facing
-metadata, resets the pointer to cycle/day zero, and replaces only unstarted source templates and
-slots. Manual edits in that unstarted block are intentionally overwritten by this explicit action;
-existing workouts and logged sets are never rewritten. Versioned regeneration after history or
-cycle-specific edits remains deferred.
+An explicit `regenerateGeneratedProgram` operation rebuilds a generated, non-archived, non-completed
+program from the stored cadence, split, goal, gym, emphasis, and focus-lift intent over the current
+generator context. With no program workout and no current-revision overlay it replaces the unstarted
+block in place. Otherwise it increments `Program.revision`, retains the prior program-owned templates
+and slots so historical `Workout.program_template_id` links remain valid, creates a new current block,
+and resets the pointer to cycle/day zero. Current-revision future edits are superseded but retained with
+their old slots for full-backup fidelity; portable program export includes only the current revision.
+No workout or logged set is created or rewritten. Manual/starter/imported, archived, and completed
+programs remain ineligible.
 
 Program lifecycle is source metadata, not workout history: completing a program leaves its prior
-workouts and logged sets intact. An explicit restart may reset a completed program's cycle/day
-pointer and make it active again without changing the program id, templates, or historical rows;
-duplicate the program when an independent history should be tracked.
+workouts, logged sets, and source revisions intact. An explicit restart may reset a completed program's
+cycle/day pointer and make it active again without changing the program id, templates, or historical
+rows; duplicate the program when an independent history should be tracked. Deleting a program with any
+workout provenance is rejected so its historical program and template links cannot become orphaned;
+archive is the non-destructive alternative.
 
 ### ProgramCycleOverride
 
@@ -528,7 +535,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps` and `setType`; the parser continues to accept the older 11-column and 12-column exports for round-trip compatibility with data already created by the app.
-- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, and `targetRir` are additive fields on the existing workout/template records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType` values to null and infer missing logged `setType` from their existing warm-up and duration fields, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+**Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, and `programRevision` are additive fields on the existing workout/template/program records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType` and `programRevision` values to null/zero and infer missing logged `setType` from their existing warm-up and duration fields, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

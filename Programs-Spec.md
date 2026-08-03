@@ -118,28 +118,42 @@ strength exercises. The list is program-generation intent, not a claim about log
   legacy rows and backups normalize to an empty list.
 - Editing the list changes only the program metadata and future explicit generation intent. It does not
   rebuild existing program days, change current-cycle overlays, mutate My Plan, or rewrite workouts or
-  logged sets. The guarded pre-start regeneration path below is the only explicit rebuild path in this
-  slice; regeneration after history remains deferred.
+  logged sets. The explicit regeneration paths below are the only rebuild paths; ordinary starts never
+  rebuild a program implicitly.
 
-### Explicit regeneration of an unstarted generated program
+### Explicit regeneration of a generated program
 
-`regenerateGeneratedProgram(programId)` is the first explicit regeneration path. It is deliberately
-guarded so a user can revise a generated program before using it without creating an ambiguous
-version-history model:
+`regenerateGeneratedProgram(programId)` explicitly rebuilds a generated program from its stored intent
+and current live context. It has two safe paths:
 
-- The target must be a non-archived generated program with no `Workout` row carrying its `programId`
-  and no `ProgramCycleOverride` rows. Manual/starter/imported programs, completed or archived programs,
-  started program sessions, and current-cycle edits are rejected with an actionable error.
+- The target must be a non-archived, non-completed generated program. Manual/starter/imported programs
+  and archived/completed programs are rejected with an actionable error.
 - Regeneration reads the current plan's recovery, history, feedback, and equipment context, then
   overlays the stored program cadence, split, goal, gym snapshot, focus-muscle, deprioritized-muscle,
   and focus-lift intent. The saved global `PlanConfig` is never changed.
-- The existing program id, name, notes, cycle count, deload mode, and active/library status remain;
-  its pointer resets to cycle 1/day 1 and its program-owned generated template block is replaced with
-  a fresh eligible weekly block. Existing unstarted source template/slot rows are removed in the same
-  transaction; no `Workout` or `ExerciseSet` row is created or rewritten.
-- Because this first path is unstarted-only, fresh source day/slot ids are safe. Regeneration after
-  logged history or current-cycle overlays needs an additive versioning/merge design and remains
-  deferred.
+- When the current revision has no program workout and no current-revision overlay, the operation keeps
+  the existing revision and replaces only that unstarted source block, as before.
+- When any program workout or current-revision overlay exists, the operation increments the program's
+  `revision`, retains the old program-owned templates/slots and their provenance links, and writes a
+  fresh current-revision block with new day/slot ids. The pointer resets to cycle 1/day 1. Historical
+  workouts and logged sets keep their original `programTemplateId`; new starts use only the new block.
+- A revision change supersedes current-revision future edits, but does not delete them: their slots remain
+  attached to the prior revision for full-backup/history fidelity. Portable program export includes only
+  the current revision and its overlays. No regeneration path creates or rewrites a `Workout` or
+  `ExerciseSet` row.
+
+### Program revisions and historical source rows
+
+`Program.revision` identifies the current source-plan block and defaults to `0` for legacy rows.
+Program-owned `WorkoutTemplate.programRevision` records which block owns a day; legacy program days
+without the field normalize to revision `0`, while standalone saved workouts keep it null. All current
+program editing, day listing, cycle-overlay lookup, progression starts, and portable exports filter to
+the program's current revision. Older revisions remain read-only provenance for workouts that point at
+their template ids and are included in full JSON backup.
+
+Deleting a program with any workout provenance is refused because removing the `Program` or its template
+ids would orphan historical source links. The UI directs the user to archive the program instead;
+unstarted programs can still be deleted normally. Archiving never removes source rows or history.
 
 ## First data model
 
@@ -187,7 +201,7 @@ targets. These are editable program-generation intent snapshots, not logged or d
 Legacy program rows and older portable/full backups may omit them; normalization supplies empty
 arrays. The generated-program creator applies the selected values to a copied `PlanConfig` before
 exercise selection, then stores the normalized snapshot on the resulting `Program`. The program
-editor can update the stored intent after creation for a future explicit regeneration flow, but
+editor can update the stored intent after creation for an explicit regeneration flow, but
 starting an existing program continues to reuse its stable, editable template block; changing
 either the global plan or the stored program intent does not rewrite that block automatically.
 
@@ -388,8 +402,9 @@ fields are `cycleCount`, `workoutsPerWeek`, `scheduleDays`, `sessionDurationMin`
   normalization and conflict rules as program creation. An omitted field keeps its current value;
   an explicit null or empty array clears that part of the intent. These edits update the stored
   program snapshot and export without changing My Plan, the existing template block, current-cycle
-  overlays, existing workouts, or logged sets. A future explicit regeneration flow may use the
-  updated intent; ordinary program starts do not silently rebuild user-edited days.
+  overlays, existing workouts, or logged sets. An explicit regeneration action can apply the updated
+  intent to a fresh current revision when history or current-revision edits require provenance
+  preservation; ordinary program starts do not silently rebuild user-edited days.
 
 `updateProgramSettings(programId, patch)` writes the normalized source program and its timestamp in
 one transaction. It never rewrites program-day templates, existing workouts, or logged sets, and it
@@ -412,11 +427,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   Optional cadence/split/goal/gym fields plus `focusMuscleTargets`,
   `deprioritizedMuscleGroupIds`, and `focusExerciseIds` are normalized, applied to a copied plan for
   generation, and stored on the program.
-- `regenerateGeneratedProgram(programId)` explicitly rebuilds an unstarted generated program from
-  the current recovery/history/equipment context plus its stored program intent, preserving the
-  program id and user-facing metadata while replacing only its unstarted source template block.
-  It rejects manual/non-generated programs, archived/completed programs, started program workouts,
-  and current-cycle overrides.
+- `regenerateGeneratedProgram(programId)` explicitly rebuilds a generated program from the current
+  recovery/history/equipment context plus its stored program intent. It preserves the program id and
+  user-facing metadata; an unstarted clean block is replaced in place, while a started or current-
+  overlay block gets a new revision and retains its old source rows for historical template links.
+  It rejects manual/non-generated programs and archived/completed programs.
 - `createStarterProgram(slug, deloadMode?)` resolves one complete authored catalog entry and
   persists its program-owned manual days atomically without creating workouts or logged sets.
 - `createProgramFromScratch(input)` creates an empty manual library program shell without day or
@@ -487,12 +502,16 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `deleteProgramDay(programId, templateId)` removes one program day and its slots, rejects deleting
   the final day, compacts day order, and preserves the current next-day template by identity when
   possible.
-- `deleteProgram(programId)` deletes only program-owned templates/slots and the program source row;
-  historical workouts remain.
+- `deleteProgram(programId)` deletes an unstarted program and all of its source revisions. It rejects
+  programs with any historical or active workout provenance so backups cannot contain orphaned program
+  or template links; archive is the non-destructive action for programs with history.
 
 ## Backup and portable export
 
-Full JSON backup should include `programs` and `programCycleOverrides` with deterministic ordering.
+Full JSON backup should include `programs`, all program-owned template revisions, and
+`programCycleOverrides` with deterministic ordering. `Program.revision` and
+`WorkoutTemplate.programRevision` are additive fields in backup v7; missing values normalize to zero
+for program-owned rows and null for standalone templates.
 The override array is additive to backup v7; older files restore with `programCycleOverrides: []`.
 Restore validates each override's program, cycle, template-day, and template-exercise links before
 replacing local source records.
@@ -533,8 +552,9 @@ First program UI should stay utilitarian:
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with add, move, remove,
   explicit selected-day, current-cycle-only, or all-matching-program-slot apply scope, a
-  cadence/goal/emphasis editor, an explicit pre-start regenerate action for generated programs, and
-  a ranked replacement picker for each program-day exercise.
+  cadence/goal/emphasis editor, an explicit revision-safe regenerate action for generated programs, and
+  a ranked replacement picker for each program-day exercise. Programs with history expose archive
+  rather than destructive delete.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -602,9 +622,9 @@ Cover pure builders and backup normalization first:
 - program focus-lift intent normalizes to at most three ordered unique ids, applies to generated
   program creation without changing My Plan, and round-trips through portable/full JSON; editing
   or clearing it changes only program metadata and leaves existing days, overlays, and logs intact
-- guarded regeneration preserves the generated program id and stored intent, replaces only an
-  unstarted source template block, resets its pointer, refuses program history/overlays and manual
-  sources, and leaves My Plan, workouts, and logged sets unchanged
+- guarded regeneration preserves the generated program id and stored intent, replaces a clean
+  unstarted source block in place or creates a new current revision after history/overlays, resets
+  its pointer, rejects manual sources, and leaves My Plan, workouts, and logged sets unchanged
 - current-cycle prescription edits materialize an additive overlay, compose on a prior overlay,
   remove redundant overlays, merge before progression/deload at workout start, and leave the base
   template plus workout/log rows untouched

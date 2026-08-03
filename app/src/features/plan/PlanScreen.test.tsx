@@ -520,7 +520,7 @@ describe('PlanScreen plan input edges', () => {
 
       await waitFor(() => {
         expect(confirmMock).toHaveBeenCalledWith(
-          'Regenerate "Generated block" from its stored program intent? This replaces its current generated days and any manual edits. It is available only before a program workout starts; existing workouts and logged sets are never changed.',
+          'Regenerate "Generated block" from its stored program intent? This replaces the current future plan. If workout history or cycle edits exist, HypertrophyOS creates a new revision and keeps the prior plan provenance. Existing workouts and logged sets are never changed.',
         )
         expect(mocks.regenerateGeneratedProgram).toHaveBeenCalledWith('prog-generated')
       })

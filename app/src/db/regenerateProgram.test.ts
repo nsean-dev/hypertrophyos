@@ -42,8 +42,8 @@ const mocks = vi.hoisted(() => ({
   db: {
     programs: { get: vi.fn(), put: vi.fn() },
     workouts: { toArray: vi.fn() },
-    workoutTemplates: { where: vi.fn(), bulkPut: vi.fn() },
-    templateExercises: { where: vi.fn(), bulkPut: vi.fn() },
+    workoutTemplates: { where: vi.fn(), bulkPut: vi.fn(), bulkDelete: vi.fn() },
+    templateExercises: { where: vi.fn(), toArray: vi.fn(), bulkPut: vi.fn() },
     programCycleOverrides: { where: vi.fn() },
     exerciseSets: { where: vi.fn() },
     workoutExercises: { bulkGet: vi.fn() },
@@ -214,7 +214,11 @@ describe('regenerateGeneratedProgram', () => {
     mocks.db.templateExercises.where.mockReset().mockReturnValue({
       delete: vi.fn().mockResolvedValue(1),
     })
+    mocks.db.templateExercises.toArray.mockReset().mockResolvedValue([
+      { id: 'te-old', templateId: oldTemplate.id },
+    ])
     mocks.db.workoutTemplates.bulkPut.mockReset().mockResolvedValue(undefined)
+    mocks.db.workoutTemplates.bulkDelete.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.bulkPut.mockReset().mockResolvedValue(undefined)
     mocks.db.transaction.mockReset().mockImplementation(async (...args: unknown[]) => {
       const callback = args.at(-1)
@@ -243,6 +247,7 @@ describe('regenerateGeneratedProgram', () => {
     ])
     expect(mocks.db.programs.put).toHaveBeenCalledWith({
       ...program,
+      revision: 0,
       currentCycleIndex: 0,
       currentTemplateIndex: 0,
       updatedAt: expect.any(Number),
@@ -251,24 +256,42 @@ describe('regenerateGeneratedProgram', () => {
     expect(mocks.db.workouts.toArray).toHaveBeenCalled()
   })
 
-  it('rejects a program after its first program workout without mutating source rows', async () => {
+  it('creates a new revision after a program workout without mutating source rows', async () => {
     mocks.db.workouts.toArray.mockResolvedValue([programWorkout])
 
-    await expect(regenerateGeneratedProgram(program.id)).rejects.toThrow(
-      /before a program workout/i,
-    )
-    expect(mocks.db.transaction).not.toHaveBeenCalled()
-    expect(mocks.generateWorkout).not.toHaveBeenCalled()
-    expect(mocks.db.programs.put).not.toHaveBeenCalled()
+    await regenerateGeneratedProgram(program.id)
+
+    expect(mocks.db.workoutTemplates.bulkDelete).not.toHaveBeenCalled()
+    expect(mocks.db.templateExercises.where).not.toHaveBeenCalledWith({ templateId: oldTemplate.id })
+    expect(mocks.db.workoutTemplates.bulkPut).toHaveBeenCalledWith([
+      expect.objectContaining({
+        id: 'wt-fresh',
+        programId: program.id,
+        programRevision: 1,
+      }),
+    ])
+    expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({
+      id: program.id,
+      revision: 1,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    }))
   })
 
-  it('rejects current-cycle edits before generating or replacing source rows', async () => {
+  it('creates a new revision when current-cycle edits exist', async () => {
     mocks.db.programCycleOverrides.where.mockReturnValue({
-      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([{ id: 'override-1' }]) }),
+      equals: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([
+          { id: 'override-1', templateExerciseId: 'te-old', cycleIndex: 0 },
+        ]),
+      }),
     })
 
-    await expect(regenerateGeneratedProgram(program.id)).rejects.toThrow(/current-cycle/i)
-    expect(mocks.db.transaction).not.toHaveBeenCalled()
-    expect(mocks.generateWorkout).not.toHaveBeenCalled()
+    await regenerateGeneratedProgram(program.id)
+
+    expect(mocks.db.workoutTemplates.bulkPut).toHaveBeenCalledWith([
+      expect.objectContaining({ programRevision: 1 }),
+    ])
+    expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({ revision: 1 }))
   })
 })
