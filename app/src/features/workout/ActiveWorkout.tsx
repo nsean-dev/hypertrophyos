@@ -34,6 +34,8 @@ export default function ActiveWorkout() {
   const [restSeconds, setRestSeconds] = useState<number | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
+  const [finishOpen, setFinishOpen] = useState(false)
+  const [finishing, setFinishing] = useState(false)
   const [guidedMode, setGuidedMode] = useState(false)
   const [guidedIndex, setGuidedIndex] = useState(0)
   const [supersetEditorOpen, setSupersetEditorOpen] = useState(false)
@@ -79,6 +81,10 @@ export default function ActiveWorkout() {
 
   const isCompleted = workout.status === 'completed'
   const volume = totalVolumeKg(allSets ?? [])
+  const workingSets = (allSets ?? []).filter((set) => !set.isWarmup)
+  const loggedWorkingSetCount = workingSets.length
+  const loggedExerciseCount = new Set(workingSets.map((set) => set.workoutExerciseId)).size
+  const setsReady = allSets != null
   const generationReasons = workout.generationReasons ?? []
   const currentExercise = guidedMode ? executionExerciseList[guidedIndex] : undefined
   const currentActivityMode = currentExercise
@@ -104,12 +110,16 @@ export default function ActiveWorkout() {
   }
 
   async function finish() {
+    if (finishing) return
+    setFinishing(true)
     try {
       await completeWorkout(workout!.id)
     } catch (err) {
       reportError(err, 'Could not finish workout')
+      setFinishing(false)
       return
     }
+    setFinishing(false)
     navigate(`/log/${workout!.id}`)
   }
 
@@ -388,6 +398,48 @@ export default function ActiveWorkout() {
         {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
       </div>
 
+      {finishOpen && !isCompleted && (
+        <section
+          role="dialog"
+          aria-labelledby="finish-workout-title"
+          className="rounded-card border border-accent/35 bg-focus p-4"
+        >
+          <h2 id="finish-workout-title" className="font-display text-xl text-ink">Finish this workout?</h2>
+          {!setsReady ? (
+            <p className="mt-1 text-sm text-muted-deep">Checking logged sets...</p>
+          ) : loggedWorkingSetCount === 0 ? (
+            <p className="mt-1 text-sm text-muted-deep">
+              No working sets are logged. Finishing now keeps this empty session in your history;
+              warm-ups do not count as working sets.
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-deep">
+              {loggedWorkingSetCount} working {loggedWorkingSetCount === 1 ? 'set' : 'sets'} across{' '}
+              {loggedExerciseCount} {loggedExerciseCount === 1 ? 'exercise' : 'exercises'} will be saved
+              to history. Warm-ups are excluded from this count.
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setFinishOpen(false)}
+              disabled={finishing}
+              className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
+            >
+              Keep editing
+            </button>
+            <button
+              type="button"
+              onClick={() => void finish()}
+              disabled={finishing}
+              className="rounded-card bg-accent px-3 py-2 text-sm font-semibold text-accent-ink disabled:opacity-40"
+            >
+              {finishing ? 'Finishing...' : 'Confirm Finish Workout'}
+            </button>
+          </div>
+        </section>
+      )}
+
       <div className="mt-2 flex gap-2">
         {!isCompleted && (
           <>
@@ -401,7 +453,7 @@ export default function ActiveWorkout() {
               Pause
             </button>
             <button
-              onClick={finish}
+              onClick={() => setFinishOpen(true)}
               className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
             >
               Finish Workout

@@ -15,6 +15,18 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - Resuming is valid only for a `planned` workout. It changes only `status` to `in_progress` and
   keeps every other workout field unchanged.
 
+## Finish confirmation
+
+- The active **Finish Workout** action first opens a local confirmation surface; it does not complete
+  the workout on the first tap.
+- The confirmation derives its summary from the current `ExerciseSet` rows: it counts non-warm-up
+  working sets and the distinct exercise slots that contain them. Warm-ups are explicitly excluded.
+- A session with no working sets receives a clear empty-session warning, but the user may still
+  confirm. Confirming preserves the existing completion operation and opens the completed report;
+  **Keep editing** leaves the workout `in_progress` and all rows unchanged.
+- The completion action is guarded against double taps. A failed completion leaves the confirmation
+  open and keeps the action available for retry.
+
 ## Rest-timer behavior
 
 - Logging a non-warm-up set starts a local countdown from that exercise's finite, non-negative
@@ -68,3 +80,6 @@ detail coverage prove editing returns to the completed report without calling pa
 Workout Home coverage proves paused rows are visible, newest-first, and resume through the operation
 before navigation. Rest-timer coverage proves auto-start, pause/resume retention, restart/skip
 semantics, completion feedback, accessible status, and finite non-negative countdown formatting.
+Active-workout coverage proves finish confirmation, working-set/exercise counts, warm-up exclusion,
+empty-session warning, keep-editing behavior, double-tap guarding, and retry after a completion
+failure.

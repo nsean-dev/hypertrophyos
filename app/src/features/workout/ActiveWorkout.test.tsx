@@ -190,6 +190,27 @@ function renderWorkout() {
   return render(<ActiveWorkout />)
 }
 
+function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
+  return {
+    id: 'set-1',
+    workoutExerciseId: workoutExercise.id,
+    setIndex: 0,
+    reps: 8,
+    weightKg: 80,
+    durationS: null,
+    distanceM: null,
+    incline: null,
+    resistance: null,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    rir: null,
+    hitFailure: false,
+    loggedAt: 3_000,
+    ...overrides,
+  }
+}
+
 function guidedToggle() {
   const toggleRegion = screen.getByText('Guided mode').parentElement?.parentElement
   if (!toggleRegion) throw new Error('Guided mode controls were not rendered')
@@ -240,8 +261,6 @@ describe('ActiveWorkout finish flow', () => {
   })
 
   it('finishes an incomplete workout with the workout id and opens its log', async () => {
-    const confirmMock = vi.fn()
-    vi.stubGlobal('confirm', confirmMock)
     const user = userEvent.setup()
 
     renderWorkout()
@@ -250,13 +269,59 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('0 kg volume')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('No working sets are logged.')
+    expect(mocks.completeWorkout).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Finish Workout' }))
 
     await waitFor(() => {
       expect(mocks.completeWorkout).toHaveBeenCalledWith(workout.id)
       expect(mocks.navigate).toHaveBeenCalledWith(`/log/${workout.id}`)
     })
     expect(mocks.completeWorkout).toHaveBeenCalledOnce()
-    expect(confirmMock).not.toHaveBeenCalled()
+  })
+
+  it('summarizes logged working sets and lets the user keep editing', async () => {
+    workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
+    setRows = [
+      makeSet({ id: 'working-1' }),
+      makeSet({ id: 'warmup-1', isWarmup: true }),
+      makeSet({ id: 'working-2', workoutExerciseId: secondWorkoutExercise.id, setIndex: 1 }),
+    ]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent(
+      '2 working sets across 2 exercises will be saved to history.',
+    )
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(mocks.completeWorkout).not.toHaveBeenCalled()
+  })
+
+  it('guards the confirmation action against double taps', async () => {
+    let resolveCompletion: (() => void) | undefined
+    mocks.completeWorkout.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        resolveCompletion = resolve
+      }),
+    )
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
+    const confirmButton = screen.getByRole('button', { name: 'Confirm Finish Workout' })
+    await user.click(confirmButton)
+    await user.click(confirmButton)
+
+    expect(mocks.completeWorkout).toHaveBeenCalledOnce()
+    expect(confirmButton).toBeDisabled()
+
+    resolveCompletion?.()
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(`/log/${workout.id}`))
   })
 
   it('pauses the session and returns to Workout Home', async () => {
@@ -295,12 +360,13 @@ describe('ActiveWorkout finish flow', () => {
 
     renderWorkout()
     await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm Finish Workout' }))
 
     await waitFor(() => {
       expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not finish workout')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Finish Workout' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm Finish Workout' })).toBeEnabled()
   })
 
   it('switches between the standard all-exercise view and guided mode', async () => {
