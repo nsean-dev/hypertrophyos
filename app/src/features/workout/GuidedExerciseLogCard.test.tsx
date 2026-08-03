@@ -11,8 +11,10 @@ import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 
 const mocks = vi.hoisted(() => ({
   getExercise: vi.fn(),
+  getExerciseFeedback: vi.fn(),
   logSet: vi.fn(),
   reportError: vi.fn(),
+  saveExerciseFeedback: vi.fn(),
   usePlanConfig: vi.fn(),
 }))
 
@@ -35,7 +37,9 @@ vi.mock('../../db/content', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
+  getExerciseFeedback: mocks.getExerciseFeedback,
   logSet: mocks.logSet,
+  saveExerciseFeedback: mocks.saveExerciseFeedback,
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -150,8 +154,10 @@ describe('GuidedExerciseLogCard', () => {
   beforeEach(() => {
     setRows = []
     mocks.getExercise.mockReset().mockReturnValue(exercise)
+    mocks.getExerciseFeedback.mockReset()
     mocks.logSet.mockReset().mockResolvedValue('set-logged')
     mocks.reportError.mockReset()
+    mocks.saveExerciseFeedback.mockReset().mockResolvedValue(undefined)
     mocks.usePlanConfig.mockReset().mockReturnValue(plan)
     vi.mocked(useLiveQuery).mockReset().mockImplementation(() => setRows)
   })
@@ -193,6 +199,7 @@ describe('GuidedExerciseLogCard', () => {
 
     fireEvent.change(screen.getByPlaceholderText('8'), { target: { value: '3' } })
     fireEvent.change(screen.getByPlaceholderText('80'), { target: { value: '25' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Set note' }), { target: { value: 'quick cue' } })
     fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
 
     expect(mocks.logSet).not.toHaveBeenCalled()
@@ -208,6 +215,7 @@ describe('GuidedExerciseLogCard', () => {
       multiplier: 1,
       rir: null,
       hitFailure: false,
+      note: 'quick cue',
     })
 
     fireEvent.click(screen.getByRole('button', { name: '8 reps (no weight)' }))
@@ -223,6 +231,7 @@ describe('GuidedExerciseLogCard', () => {
       multiplier: 1,
       rir: null,
       hitFailure: false,
+      note: null,
     })
   })
 
@@ -258,6 +267,7 @@ describe('GuidedExerciseLogCard', () => {
       multiplier: 1,
       rir: 2,
       hitFailure: true,
+      note: null,
     })
     expect(loggedData.weightKg).toBeCloseTo(220.5 * 0.45359237, 8)
     expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
@@ -281,6 +291,7 @@ describe('GuidedExerciseLogCard', () => {
         multiplier: 1,
         rir: 2,
         hitFailure: true,
+        note: null,
       })
     })
     expect(onSetLogged).not.toHaveBeenCalled()
@@ -303,7 +314,40 @@ describe('GuidedExerciseLogCard', () => {
         multiplier: 1,
         rir: null,
         hitFailure: false,
+        note: null,
       })
+    })
+  })
+
+  it('carries and trims guided set notes, then exposes the shared feedback control', async () => {
+    setRows = [makeSet({ id: 'previous-set', note: 'Previous cue' })]
+    const user = userEvent.setup()
+    renderCard()
+
+    const noteInput = screen.getByRole('textbox', { name: 'Set note' })
+    await user.click(screen.getByRole('button', { name: 'Copy Last' }))
+    expect(noteInput).toHaveValue('Previous cue')
+
+    await user.clear(noteInput)
+    await user.type(noteInput, '  Brace hard  ')
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: 8,
+        weightKg: 80,
+        isWarmup: false,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+        note: 'Brace hard',
+      })
+    })
+    expect(noteInput).toHaveValue('')
+
+    await user.click(screen.getByRole('button', { name: '5 of 5' }))
+    await waitFor(() => {
+      expect(mocks.saveExerciseFeedback).toHaveBeenCalledWith(exercise.id, { rating: 5 })
     })
   })
 

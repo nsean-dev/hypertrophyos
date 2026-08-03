@@ -10,6 +10,7 @@ import { effectiveLoad } from '../../lib/volume'
 import { reportError } from '../../ui/errors'
 import { usePlanConfig } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
+import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { Units, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
@@ -33,6 +34,7 @@ interface GuidedExerciseLogCardProps {
 interface SetDraft {
   reps: string | number
   weight: string | number
+  note: string
   multiplier: string
   rir: string
   isWarmup: boolean
@@ -56,6 +58,7 @@ export default function GuidedExerciseLogCard({
   )
   const [reps, setReps] = useState('')
   const [weight, setWeight] = useState('')
+  const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
   const [rir, setRir] = useState('')
   const [hitFailure, setHitFailure] = useState(false)
@@ -90,6 +93,7 @@ export default function GuidedExerciseLogCard({
     draft: SetDraft = {
       reps,
       weight,
+      note,
       multiplier,
       rir,
       isWarmup: warmup,
@@ -101,6 +105,7 @@ export default function GuidedExerciseLogCard({
     const m = parseNonNegative(draft.multiplier)
     const rpeReserve = parseNonNegative(draft.rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
+    const cleanNote = draft.note.trim()
     try {
       await logSet(we.id, {
         reps: r,
@@ -109,6 +114,7 @@ export default function GuidedExerciseLogCard({
         multiplier: m ?? 1,
         rir: rpeReserve,
         hitFailure: draft.hitFailure,
+        note: cleanNote || null,
       })
     } catch (err) {
       reportError(err, 'Could not log set')
@@ -116,6 +122,7 @@ export default function GuidedExerciseLogCard({
     }
     setReps('')
     setWeight('')
+    setNote('')
     setMultiplier('')
     setRir('')
     setHitFailure(false)
@@ -144,6 +151,7 @@ export default function GuidedExerciseLogCard({
     setWeight(
       lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
     )
+    setNote(lastWorking.note ?? '')
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
@@ -153,6 +161,7 @@ export default function GuidedExerciseLogCard({
     const quickDraft: SetDraft = {
       reps: String(repsValue),
       weight: weightValue === undefined ? '' : String(weightValue),
+      note,
       multiplier,
       rir,
       isWarmup: warmup,
@@ -330,6 +339,17 @@ export default function GuidedExerciseLogCard({
           </div>
         </div>
 
+        <label className="mt-4 block text-xs text-muted-deep">
+          Note (optional)
+          <input
+            aria-label="Set note"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Technique cue or set context"
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        </label>
+
         <div className="mt-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
@@ -387,6 +407,8 @@ export default function GuidedExerciseLogCard({
           Next Exercise →
         </button>
       </div>
+
+      <ExerciseFeedbackControl exerciseId={exercise.id} compact />
     </div>
   )
 }

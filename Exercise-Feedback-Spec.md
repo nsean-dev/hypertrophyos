@@ -55,17 +55,18 @@ pipeline.
 
 ## User surfaces
 
-The library exercise detail surface, completed-workout exercise cards, and active standard/activity
-logging cards expose the same control (full-size on library detail, compact in workout surfaces):
+The library exercise detail surface, completed-workout exercise cards, active standard/activity
+logging cards, and the guided strength logger expose the same control (full-size on library detail,
+compact in workout surfaces):
 
 - five rating buttons;
 - `Recommend more`, `Neutral`, `Recommend less`, and `Exclude` choices;
 - an explicit saved status and non-blocking error handling.
 
 Controls are idempotent and can be toggled off. The exercise detail surface is the durable place
-to manage a preference; completed-workout and active standard/activity surfaces are in-session
-feedback prompts. The separate guided strength logger remains an independently scoped execution
-surface and must continue to use the same source record when its owner integrates feedback.
+to manage a preference; completed-workout, active standard/activity, and guided surfaces are
+in-session feedback prompts. The guided logger uses the same source record and compact control
+without changing the set/logging schema.
 
 ## Storage and backup
 

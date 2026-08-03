@@ -30,8 +30,12 @@ strength, target, or generator calculations.
   the same blank-to-null normalization as new-set logging.
 - Generated warm-up shortcuts intentionally create a blank note; a user can add a
   note afterward through the existing row editor.
-- The separate guided strength logger remains an independently scoped execution
-  surface; it must not change the logged-set schema or source-of-truth rule.
+- Guided strength logging exposes the same compact optional note field in its manual and quick-log
+  paths. `Copy Last` carries the previous working note forward, a successful write clears the field,
+  and a failed write leaves it available for retry. Existing guided rows remain read-only in this
+  surface; the standard logger remains the row-editing surface.
+- Guided logging remains an independently scoped execution surface, but it uses the same
+  `ExerciseSet.note` source of truth and does not change the logged-set schema.
 
 ## History behavior
 
