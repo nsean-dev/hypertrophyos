@@ -75,6 +75,14 @@ existing stale-while-revalidate behavior. Legacy CDN image requests remain
 outside the normal `imageUrl` contract and are not required for offline exercise
 content.
 
+When a later deployment installs a waiting service worker, the app reports the
+pending update in Settings. Applying the update is user-triggered: the app sends
+`SKIP_WAITING` to the waiting worker and reloads only after `controllerchange`,
+so an installed PWA does not remain on an obsolete shell indefinitely. The
+activation path does not clear caches, IndexedDB, backups, or logged sets. No
+automatic reload or background data mutation is allowed; browsers without
+service-worker support simply do not show the update control.
+
 ## Product boundary
 
 This slice makes the complete 875-exercise upstream photo library available

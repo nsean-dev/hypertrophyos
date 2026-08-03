@@ -53,6 +53,11 @@ assert(index.includes('/apple-touch-icon.png'), 'index.html must link the Apple 
 const serviceWorker = readFileSync(requireFile('sw.js'), 'utf8')
 assert(serviceWorker.includes('OFFLINE_NAVIGATION_BODY'), 'service worker needs an offline navigation response')
 assert(
+  serviceWorker.includes("event.data?.type === 'SKIP_WAITING'") &&
+    serviceWorker.includes('if (!self.registration.active) return self.skipWaiting()'),
+  'service worker updates must wait for an explicit SKIP_WAITING message after first install',
+)
+assert(
   serviceWorker.includes('navigateWithFallback') &&
     !serviceWorker.includes("fetch(request).catch(() => caches.match('/')"),
   'service worker navigation fallback must always return a response',

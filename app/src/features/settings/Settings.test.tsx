@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   >(),
   inspectStoragePersistence: vi.fn(),
   requestStoragePersistence: vi.fn(),
+  hasPendingServiceWorkerUpdate: vi.fn(),
+  applyPendingServiceWorkerUpdate: vi.fn(),
   settings: {
     id: 'singleton',
     units: 'kg' as const,
@@ -52,6 +54,12 @@ vi.mock('../../ui/hooks', () => ({
 vi.mock('../../ui/storagePersistence', () => ({
   inspectStoragePersistence: (...args: unknown[]) => mocks.inspectStoragePersistence(...args),
   requestStoragePersistence: (...args: unknown[]) => mocks.requestStoragePersistence(...args),
+}))
+
+vi.mock('../../ui/serviceWorker', () => ({
+  SERVICE_WORKER_UPDATE_EVENT: 'hypertrophyos:service-worker-update-ready',
+  hasPendingServiceWorkerUpdate: (...args: unknown[]) => mocks.hasPendingServiceWorkerUpdate(...args),
+  applyPendingServiceWorkerUpdate: (...args: unknown[]) => mocks.applyPendingServiceWorkerUpdate(...args),
 }))
 
 const RESTORE_CONFIRMATION =
@@ -94,6 +102,8 @@ describe('Settings backup controls', () => {
     mocks.clearOfflinePhotos.mockReset().mockResolvedValue({ removed: 0, unsupported: false })
     mocks.inspectStoragePersistence.mockReset().mockResolvedValue('best-effort')
     mocks.requestStoragePersistence.mockReset().mockResolvedValue('persistent')
+    mocks.hasPendingServiceWorkerUpdate.mockReset().mockResolvedValue(false)
+    mocks.applyPendingServiceWorkerUpdate.mockReset().mockResolvedValue(false)
   })
 
   afterEach(() => {
@@ -190,6 +200,20 @@ describe('Settings backup controls', () => {
 
     expect(prompt).toHaveBeenCalledOnce()
     expect(await screen.findByText('Installed for app-style launch on this device.')).toBeVisible()
+  })
+
+  it('shows and applies a waiting PWA update without changing local-data controls', async () => {
+    mocks.hasPendingServiceWorkerUpdate.mockResolvedValue(true)
+    mocks.applyPendingServiceWorkerUpdate.mockResolvedValue(true)
+    const user = userEvent.setup()
+
+    render(<Settings />)
+
+    expect(await screen.findByText('An app update is ready')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Update app' }))
+
+    expect(mocks.applyPendingServiceWorkerUpdate).toHaveBeenCalledOnce()
+    expect(screen.getByText(/Your local workouts and backups stay on this device/)).toBeVisible()
   })
 
   it('requires confirmation before clearing saved exercise photos', async () => {

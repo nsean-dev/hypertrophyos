@@ -4,6 +4,7 @@ import './index.css'
 import App from './App.tsx'
 import AppErrorBoundary from './ui/AppErrorBoundary'
 import { reportError } from './ui/errors'
+import { registerServiceWorker } from './ui/serviceWorker'
 import { requestStoragePersistence } from './ui/storagePersistence'
 
 // Safety net: surface any otherwise-swallowed promise rejection (e.g. a floating
@@ -12,13 +13,7 @@ window.addEventListener('unhandledrejection', (e) => {
   reportError(e.reason, 'Unexpected error')
 })
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker
-      .register('/sw.js')
-      .catch((err: unknown) => reportError(err, 'Could not enable offline mode'))
-  })
-}
+if (import.meta.env.PROD) registerServiceWorker((err) => reportError(err, 'Could not enable offline mode'))
 
 if (import.meta.env.PROD) {
   window.addEventListener('load', () => {

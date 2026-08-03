@@ -40,6 +40,7 @@ Build tasks before public PWA launch:
 
 - First-run onboarding is implemented for goal, experience, split, equipment, schedule, units, and bodyweight; continue with real-device polish.
 - In-app install/storage guidance, an explicit same-device data explanation, a browser-supported install prompt, and a post-workout backup reminder are implemented; iOS Safari/Android Chrome behavior still needs real-device validation.
+- Installed PWAs now surface a waiting service-worker update in Settings; the user can activate it explicitly, and the app reloads only after the new worker controls the page without touching local data.
 - Settings now reports whether the browser is protecting local storage and lets the user retry the persistence request; this is advisory only and does not replace JSON backups.
 - JSON backup/restore is implemented alongside CSV; keep hardening it with real-device testing because CSV is useful but lossy for full app state.
 - Settings explains that workouts, plans, settings, custom exercises, and body data stay in the current browser/device until optional account sync exists.

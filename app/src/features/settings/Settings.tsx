@@ -18,6 +18,11 @@ import {
   requestStoragePersistence,
   type StoragePersistenceStatus,
 } from '../../ui/storagePersistence'
+import {
+  applyPendingServiceWorkerUpdate,
+  hasPendingServiceWorkerUpdate,
+  SERVICE_WORKER_UPDATE_EVENT,
+} from '../../ui/serviceWorker'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
 import { surface } from '../../ui/errors'
 import type { Units } from '../../types'
@@ -38,6 +43,8 @@ export default function Settings() {
   const [message, setMessage] = useState<string | null>(null)
   const [offlinePhotoMessage, setOfflinePhotoMessage] = useState<string | null>(null)
   const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | 'checking'>('checking')
+  const [appUpdateReady, setAppUpdateReady] = useState(false)
+  const [updatingApp, setUpdatingApp] = useState(false)
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
 
   useEffect(() => {
@@ -47,6 +54,19 @@ export default function Settings() {
     })
     return () => {
       mounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let mounted = true
+    const onUpdateReady = () => setAppUpdateReady(true)
+    window.addEventListener(SERVICE_WORKER_UPDATE_EVENT, onUpdateReady)
+    void hasPendingServiceWorkerUpdate().then((pending) => {
+      if (mounted && pending) setAppUpdateReady(true)
+    })
+    return () => {
+      mounted = false
+      window.removeEventListener(SERVICE_WORKER_UPDATE_EVENT, onUpdateReady)
     }
   }, [])
 
@@ -180,6 +200,16 @@ export default function Settings() {
   async function protectLocalData() {
     setStorageStatus('checking')
     setStorageStatus(await requestStoragePersistence())
+  }
+
+  async function updateApp() {
+    if (updatingApp) return
+    setUpdatingApp(true)
+    const applied = await applyPendingServiceWorkerUpdate(() => window.location.reload())
+    if (!applied) {
+      setAppUpdateReady(false)
+      setUpdatingApp(false)
+    }
   }
 
   return (
@@ -320,6 +350,24 @@ export default function Settings() {
           backups before clearing browser data or moving devices.
         </p>
         <PwaInstallControl />
+        {appUpdateReady && (
+          <div className="flex flex-col gap-2 rounded-card border border-accent/25 bg-accent/5 p-3">
+            <div aria-live="polite">
+              <p className="text-sm font-medium text-ink">An app update is ready</p>
+              <p className="mt-1 text-xs leading-5 text-muted-deep">
+                Apply it when convenient. Your local workouts and backups stay on this device.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void updateApp()}
+              disabled={updatingApp}
+              className="self-start rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-50"
+            >
+              {updatingApp ? 'Updating...' : 'Update app'}
+            </button>
+          </div>
+        )}
         <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
           <div aria-live="polite">
             <p className="text-sm font-medium text-ink">Local storage protection</p>

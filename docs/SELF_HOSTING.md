@@ -36,7 +36,9 @@ Vite will print the local preview URL.
 - Configure a single-page-app fallback so every route serves `index.html`. The
   included `_redirects` file covers hosts such as Cloudflare Pages and Netlify;
   use the equivalent rule for Caddy, Nginx, GitHub Pages, or another host.
-- Keep `sw.js` uncached or short-cached so offline updates roll out promptly.
+- Keep `sw.js` uncached or short-cached so offline updates roll out promptly. When a new
+  worker is waiting, Settings exposes an explicit update action; activation reloads after
+  the new worker takes control and does not clear IndexedDB or backups.
 - The service worker returns a clear 503 response if a device goes offline before
   the app shell has ever been cached; it cannot make a first-ever offline visit
   work without a prior online load.
