@@ -70,6 +70,8 @@ export interface WorkoutExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
+  /** Optional desired reps in reserve for each non-warm-up working set; absent on legacy rows. */
+  targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
   /** Optional per-round timed targets; each value is a positive duration in seconds. */
@@ -137,6 +139,8 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
+  /** Optional desired reps in reserve for each non-warm-up working set; absent on legacy rows. */
+  targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
   /** Optional per-round timed targets; each value is a positive duration in seconds. */

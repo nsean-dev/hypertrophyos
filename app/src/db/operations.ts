@@ -208,6 +208,11 @@ function sanitizeRange(v: number | null | undefined, max: number): number | null
   return n == null ? null : clamp(n, 0, max)
 }
 
+function sanitizeTargetRir(v: number | null | undefined): number | null {
+  const n = sanitizeRange(v, 10)
+  return n == null ? null : Math.round(n)
+}
+
 function sanitizeNote(v: string | null | undefined): string | null {
   return typeof v === 'string' ? v.trim() || null : null
 }
@@ -386,6 +391,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetSets: e.targetSets,
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
+    targetRir: null,
     targetDurationS: e.targetDurationS ?? null,
     roundDurationsS: null,
     roundRestSeconds: null,
@@ -645,6 +651,7 @@ function templateExerciseFromWorkoutExercise(
     targetSets: we.targetSets,
     targetReps: we.targetReps,
     targetWeightKg: we.targetWeightKg,
+    targetRir: we.targetRir ?? null,
     targetDurationS: we.targetDurationS ?? null,
     roundDurationsS: copyRoundSchedule(we.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(we.roundRestSeconds),
@@ -737,6 +744,7 @@ export function buildWorkoutRecordsFromTemplate(
       targetSets: recommendation?.targetSets ?? te.targetSets,
       targetReps: recommendation?.targetReps ?? te.targetReps,
       targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
+      targetRir: te.targetDurationS == null ? te.targetRir ?? null : null,
       targetDurationS: te.targetDurationS ?? null,
       roundDurationsS: copyRoundSchedule(te.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
@@ -776,6 +784,7 @@ export function buildOnDemandWorkoutRecords(
     targetSets: exercise.targetSets,
     targetReps: exercise.targetReps,
     targetWeightKg: null,
+    targetRir: null,
     targetDurationS: exercise.targetDurationS ?? null,
     roundDurationsS: null,
     roundRestSeconds: null,
@@ -1066,6 +1075,7 @@ export function buildGeneratedProgramRecords(
       targetSets: exercise.targetSets,
       targetReps: exercise.targetReps,
       targetWeightKg: exercise.targetWeightKg,
+      targetRir: null,
       targetDurationS: exercise.targetDurationS ?? null,
       roundDurationsS: null,
       roundRestSeconds: null,
@@ -1134,6 +1144,7 @@ export function buildStarterProgramRecords(
       targetSets: exercise.targetSets,
       targetReps: exercise.targetReps,
       targetWeightKg: null,
+      targetRir: null,
       targetDurationS: null,
       roundDurationsS: null,
       roundRestSeconds: null,
@@ -1215,6 +1226,7 @@ export interface TemplateExercisePrescriptionPatch {
   targetSets?: number | null
   targetReps?: number | null
   targetWeightKg?: number | null
+  targetRir?: number | null
   targetDurationS?: number | null
   roundDurationsS?: number[] | null
   roundRestSeconds?: number[] | null
@@ -1235,6 +1247,12 @@ function normalizeTemplatePrescriptionWeight(value: number | null): number | nul
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error('targetWeightKg must be finite.')
   return Math.max(0, value)
+}
+
+function normalizeTemplatePrescriptionRir(value: number | null): number | null {
+  if (value == null) return null
+  if (!Number.isFinite(value)) throw new Error('targetRir must be finite.')
+  return clamp(Math.round(value), 0, 10)
 }
 
 function normalizeTemplatePrescriptionDuration(value: number | null): number | null {
@@ -1271,6 +1289,7 @@ function normalizeTemplateRoundSchedule(
 
 function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
+  if (next.targetDurationS != null) next.targetRir = null
   if (next.targetDurationS == null || roundCount == null || roundCount < 1) {
     next.roundDurationsS = null
     next.roundRestSeconds = null
@@ -1302,6 +1321,9 @@ export function applyTemplateExercisePrescription(
   }
   if ('targetWeightKg' in patch) {
     next.targetWeightKg = normalizeTemplatePrescriptionWeight(patch.targetWeightKg ?? null)
+  }
+  if ('targetRir' in patch) {
+    next.targetRir = normalizeTemplatePrescriptionRir(patch.targetRir ?? null)
   }
   if ('targetDurationS' in patch) {
     next.targetDurationS = normalizeTemplatePrescriptionDuration(patch.targetDurationS ?? null)
@@ -2500,6 +2522,7 @@ export async function addExerciseToWorkout(
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: null,
+    targetRir: null,
     targetDurationS: null,
     roundDurationsS: null,
     roundRestSeconds: null,
@@ -3414,6 +3437,9 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const targetRir = targetDurationS == null
+    ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
+    : null
   return {
     id: stringField(obj, 'id', label),
     workoutId: stringField(obj, 'workoutId', label),
@@ -3424,6 +3450,7 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
       optionalArrayField(obj, 'roundDurationsS', label),
@@ -3694,6 +3721,9 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const targetRir = targetDurationS == null
+    ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
+    : null
   return {
     id: stringField(obj, 'id', label),
     templateId: stringField(obj, 'templateId', label),
@@ -3704,6 +3734,7 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
       optionalArrayField(obj, 'roundDurationsS', label),

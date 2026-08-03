@@ -291,12 +291,37 @@ describe('GuidedExerciseLogCard', () => {
         weightKg: 80,
         isWarmup: true,
         multiplier: 1,
-        rir: 2,
+        rir: null,
         hitFailure: true,
         note: null,
       })
     })
     expect(onSetLogged).not.toHaveBeenCalled()
+  })
+
+  it('uses a target RIR as the guided working-set default and allows an override', async () => {
+    const user = userEvent.setup()
+    renderCard({ we: { ...workoutExercise, targetRir: 2 } })
+
+    const rirInput = screen.getByRole('spinbutton', { name: 'Reps in reserve' })
+    expect(rirInput).toHaveValue(2)
+    expect(screen.getByText(/3 x 8 @ 80 kg · RIR 2/)).toBeVisible()
+
+    await user.clear(rirInput)
+    await user.type(rirInput, '3')
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        isWarmup: false,
+        multiplier: 1,
+        rir: 3,
+        hitFailure: false,
+        note: null,
+      })
+    })
   })
 
   it('turns negative manual reps and weight into null values', async () => {

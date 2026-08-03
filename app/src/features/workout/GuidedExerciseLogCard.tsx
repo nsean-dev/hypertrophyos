@@ -60,7 +60,8 @@ export default function GuidedExerciseLogCard({
   const [weight, setWeight] = useState('')
   const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
-  const [rir, setRir] = useState('')
+  const targetRirDefault = we.targetRir == null ? '' : String(we.targetRir)
+  const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
 
@@ -76,8 +77,8 @@ export default function GuidedExerciseLogCard({
     we.targetWeightKg != null ? Number(kgToDisplay(we.targetWeightKg, units).toFixed(1)) : null
   const prescription =
     we.targetSets != null && we.targetReps != null
-      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}`
-      : null
+      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}`
+      : we.targetRir != null ? `Target RIR ${we.targetRir}` : null
 
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
@@ -120,7 +121,7 @@ export default function GuidedExerciseLogCard({
         weightKg,
         isWarmup: draft.isWarmup,
         multiplier: m ?? 1,
-        rir: rpeReserve,
+        rir: draft.isWarmup ? null : rpeReserve,
         hitFailure: draft.hitFailure,
         note: cleanNote || null,
       })
@@ -132,7 +133,7 @@ export default function GuidedExerciseLogCard({
     setWeight('')
     setNote('')
     setMultiplier('')
-    setRir('')
+    setRir(targetRirDefault)
     setHitFailure(false)
     if (!draft.isWarmup) onSetLogged(we.restSeconds)
   }
@@ -324,7 +325,7 @@ export default function GuidedExerciseLogCard({
         </div>
 
         {/* Manual entry */}
-        <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
           <div>
             <label className="mb-1 block text-xs text-muted-deep">Reps</label>
             <input
@@ -342,6 +343,21 @@ export default function GuidedExerciseLogCard({
               onChange={(e) => setWeight(e.target.value)}
               inputMode="decimal"
               placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
+              className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-muted-deep">RIR</label>
+            <input
+              type="number"
+              min={0}
+              max={10}
+              step={1}
+              value={rir}
+              onChange={(e) => setRir(e.target.value)}
+              inputMode="numeric"
+              placeholder={we.targetRir != null ? String(we.targetRir) : '-'}
+              aria-label="Reps in reserve"
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>

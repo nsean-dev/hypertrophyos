@@ -66,6 +66,7 @@ function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: 60,
+    targetRir: null,
     targetDurationS: null,
     warmupSets: null,
     restSeconds: 90,
@@ -101,6 +102,7 @@ function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: 60,
+    targetRir: null,
     targetDurationS: null,
     warmupSets: null,
     restSeconds: 90,
@@ -511,6 +513,7 @@ describe('buildTemplateFromWorkout', () => {
         targetSets: 4,
         targetReps: 8,
         targetWeightKg: 80,
+        targetRir: 2,
         targetDurationS: 30,
         warmupSets: [{ reps: 5, weightKg: 40 }],
         restSeconds: 120,
@@ -536,6 +539,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[0].isFocus).toBe(true)
     expect(templateExercises[0].supersetGroup).toBe(1)
     expect(templateExercises[0].targetWeightKg).toBe(80)
+    expect(templateExercises[0].targetRir).toBe(2)
     expect(templateExercises[0].targetDurationS).toBe(30)
     expect(templateExercises[0].warmupSets).toEqual([{ reps: 5, weightKg: 40 }])
     expect(templateExercises[0].restSeconds).toBe(120)
@@ -571,12 +575,13 @@ describe('buildWorkoutRecordsFromTemplate', () => {
         orderIndex: 1,
         targetWeightKg: 100,
         targetDurationS: 30,
+        targetRir: 3,
         roundDurationsS: [30, 45],
         roundRestSeconds: [60, 90],
         warmupSets: [{ reps: 5, weightKg: 50 }],
         isFocus: true,
       }),
-      te({ id: 't0', orderIndex: 0, exerciseId: EXERCISES[2].id }),
+      te({ id: 't0', orderIndex: 0, exerciseId: EXERCISES[2].id, targetRir: 4 }),
     ]
     const result = buildWorkoutRecordsFromTemplate(template, tes, { now: 5000, makeId: idGen() })
 
@@ -596,7 +601,9 @@ describe('buildWorkoutRecordsFromTemplate', () => {
       EXERCISES[0].id,
     ])
     expect(result.workoutExercises.map((w) => w.orderIndex)).toEqual([0, 1])
+    expect(result.workoutExercises[0].targetRir).toBe(4)
     expect(result.workoutExercises[1].targetDurationS).toBe(30)
+    expect(result.workoutExercises[1].targetRir).toBeNull()
     expect(result.workoutExercises[1].roundDurationsS).toEqual([30, 45])
     expect(result.workoutExercises[1].roundRestSeconds).toEqual([60, 90])
     expect(result.workoutExercises[1].warmupSets).toEqual([{ reps: 5, weightKg: 50 }])
@@ -1299,6 +1306,18 @@ describe('template exercise editing helpers', () => {
     expect(() => applyTemplateExercisePrescription(source, { targetDurationS: 0 })).toThrow(/positive/i)
   })
 
+  it('applies a bounded target RIR to rep-based slots and clears it for timed slots', () => {
+    const source = te({ targetRir: null, targetDurationS: null })
+
+    const updated = applyTemplateExercisePrescription(source, { targetRir: 2.6 })
+    expect(updated.targetRir).toBe(3)
+    expect(source.targetRir).toBeNull()
+
+    const cleared = applyTemplateExercisePrescription(updated, { targetDurationS: 30 })
+    expect(cleared.targetRir).toBeNull()
+    expect(() => applyTemplateExercisePrescription(source, { targetRir: Number.NaN })).toThrow(/finite/i)
+  })
+
   it('validates and applies one timed schedule value per planned round', () => {
     const source = te({
       targetSets: 3,
@@ -1685,6 +1704,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].progressionAction).toBe('add_reps')
     expect(backup.data.workoutExercises[0].progressionReasons).toEqual(['All sets met the target.'])
     expect(backup.data.workoutExercises[0].selectionReasons).toEqual([])
+    expect(backup.data.workoutExercises[0].targetRir).toBeNull()
     expect(backup.data.workoutExercises[0].targetDurationS).toBeNull()
     expect(backup.data.workoutExercises[0].roundDurationsS).toBeNull()
     expect(backup.data.workoutExercises[0].roundRestSeconds).toBeNull()
@@ -1750,6 +1770,20 @@ describe('HypertrophyOS JSON backup', () => {
 
     expect(backup.data.workoutExercises[0].roundDurationsS).toEqual([30, 45, 60])
     expect(backup.data.workoutExercises[0].roundRestSeconds).toEqual([15, 20, 0])
+  })
+
+  it('restores target RIR with legacy defaults and timed-slot clearing', () => {
+    const fixture = backupFixture()
+    const row = fixture.data.workoutExercises[0] as Record<string, unknown>
+    row.targetRir = 12
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.data.workoutExercises[0].targetRir).toBe(10)
+
+    row.targetDurationS = 30
+    const timed = normalizeHypertrophyOSBackup(fixture)
+    expect(timed.data.workoutExercises[0].targetRir).toBeNull()
   })
 
   it('fills effort fields when restoring older backups', () => {

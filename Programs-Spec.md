@@ -143,6 +143,12 @@ activity logger selects the schedule entry for the next un-warm-up round, while 
 `ExerciseSet.durationS` remains the authoritative actual duration. Blank schedules retain the base
 duration/rest behavior, and rep/weight progression remains excluded for timed slots.
 
+Rep-based program-day slots may also carry an optional `targetRir` from 0 through 10. It is one
+desired reps-in-reserve target applied to each non-warm-up working set in that slot; the active and
+guided loggers use it as the initial RIR entry for each new set, but never force the user's result.
+The actual logged `ExerciseSet.rir` remains the source of truth and continues to drive the existing
+RIR-aware progression rules. Timed/activity slots clear or ignore `targetRir`.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
@@ -156,7 +162,6 @@ The first program version reuses the existing transparent progression engine:
 Deferred additive fields for richer programs:
 
 - per-template-exercise rep range (`minReps`, `maxReps`)
-- `targetRir`
 - progression mode (`reps_first` / `weight_first`)
 - set type and tempo notes
 - scoped edits: this session, current cycle, all cycles for exercise, this day, whole program
@@ -200,11 +205,11 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch)` updates the
-  selected program-day slot's future-session sets, reps, kg load, optional duration, and rest values,
-  verifies the slot belongs to the supplied program, preserves its identity/order/focus/group and
-  any non-target metadata, and updates the owning program timestamp in the same transaction. A
-  positive duration enables fixed timed rounds and clears rep/load advice; blank duration returns
-  the slot to rep-based editing. It must not rewrite workouts or logged sets.
+  selected program-day slot's future-session sets, reps, kg load, optional target RIR, duration, and
+  rest values, verifies the slot belongs to the supplied program, preserves its identity/order/focus/
+  group and any non-target metadata, and updates the owning program timestamp in the same
+  transaction. A positive duration enables fixed timed rounds and clears rep/load/target-RIR advice;
+  blank duration returns the slot to rep-based editing. It must not rewrite workouts or logged sets.
 - `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
   that the replacement is a known, different exercise and that the slot belongs to the supplied
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
@@ -290,7 +295,8 @@ Cover pure builders and backup normalization first:
 - starter-program creation produces fresh, linked program/template/slot records and zero workouts
   or logged sets
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
-  update the owning program timestamp, and leave workout/log rows untouched
+  update the owning program timestamp, preserve/sanitize optional target RIR, and leave workout/log
+  rows untouched
 - program-day exercise replacement requires the supplied program link and a known different exercise,
   preserves structural and target fields, clears movement-specific advice, updates both source
   timestamps atomically, and leaves workout/log rows untouched
@@ -303,4 +309,4 @@ Cover pure builders and backup normalization first:
 ## Non-goals
 
 Native widgets, account sync, social program marketplace, spreadsheet import, cycle-specific scoped
-edits, and exercise-level override tables are later additive slices.
+edits, richer set types, and exercise-level override tables are later additive slices.

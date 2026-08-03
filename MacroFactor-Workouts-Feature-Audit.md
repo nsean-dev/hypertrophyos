@@ -197,8 +197,10 @@ MacroFactor uses RIR as a first-class program and logging field:
 - Failure sets are effectively RIR 0.
 
 HypertrophyOS target:
-- Add `rir` and `targetRir` only after updating `Data-Model.md`.
-- Keep RIR optional, but make it easy during logging.
+- `ExerciseSet.rir` is already persisted and consumed by progression; this slice adds optional
+  `targetRir` to saved/program workout slots and carries it into standard/guided logging as an
+  editable per-working-set default.
+- Keep both fields optional and keep actual logged RIR authoritative.
 - Use RIR to tune progression, not recovery source-of-truth math until the model is documented.
 
 ## Advanced set logging
@@ -215,13 +217,13 @@ MacroFactor supports:
 - set unchecking/editing after accidental logging.
 
 HypertrophyOS target:
-- Expand `ExerciseSet` carefully:
+- Keep the existing optional `ExerciseSet.rir` and `hitFailure` fields; future `ExerciseSet`
+  expansion should be careful about:
   - `setType`,
-  - `rir`,
-  - `targetRir`,
   - `partialReps`,
   - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
   - left/right side support for unilateral exercises.
+- Keep prescription-level `targetRir` separate from the actual logged `ExerciseSet` result.
 - Keep simple set entry fast. Advanced set types should not burden normal logging.
 
 ## Active workout flow

@@ -57,6 +57,15 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 
+## Target RIR during logging
+
+- A rep-based workout slot may carry one optional `targetRir` from 0 through 10 for each
+  non-warm-up working set. Standard and guided logging initialize the next RIR entry with that
+  target, while leaving the field editable and allowing the user to clear or override it.
+- The target is a plan cue, not a logged result. Each saved `ExerciseSet.rir` remains the actual
+  effort source record used by progression; target RIR never overwrites an entered result and is
+  not stored on warm-up or timed/activity records.
+
 ## Workout-tab behavior
 
 - The Workout tab keeps its existing single current `in_progress` affordance.

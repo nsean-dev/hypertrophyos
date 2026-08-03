@@ -7,6 +7,7 @@ import type { TemplateExercise } from '../types'
 interface TemplatePrescriptionDraft {
   targetSets: string
   targetReps: string
+  targetRir: string
   targetWeightKg: string
   targetDurationS: string
   roundDurationsS: string
@@ -19,6 +20,7 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
   return {
     targetSets: slot.targetSets == null ? '' : String(slot.targetSets),
     targetReps: isTimed || slot.targetReps == null ? '' : String(slot.targetReps),
+    targetRir: isTimed || slot.targetRir == null ? '' : String(slot.targetRir),
     targetWeightKg: isTimed || slot.targetWeightKg == null ? '' : String(slot.targetWeightKg),
     targetDurationS: slot.targetDurationS == null ? '' : String(slot.targetDurationS),
     roundDurationsS: slot.roundDurationsS?.join(', ') ?? '',
@@ -39,6 +41,15 @@ function parseDurationDraftValue(raw: string): number | null {
   const value = parseFinite(raw)
   if (value == null || value <= 0) throw new Error('Duration must be blank or a positive number.')
   return Math.max(1, Math.round(value))
+}
+
+function parseTargetRirDraftValue(raw: string): number | null {
+  if (raw.trim() === '') return null
+  const value = parseFinite(raw)
+  if (value == null || value < 0 || value > 10) {
+    throw new Error('Target RIR must be blank or a number from 0 through 10.')
+  }
+  return Math.round(value)
 }
 
 function parseRoundScheduleDraft(
@@ -86,7 +97,7 @@ export function TemplatePrescriptionForm({
       [field]: value,
       ...(field === 'targetDurationS'
         ? value.trim() !== ''
-          ? { targetReps: '', targetWeightKg: '' }
+          ? { targetReps: '', targetRir: '', targetWeightKg: '' }
           : { roundDurationsS: '', roundRestSeconds: '' }
         : {}),
     }))
@@ -105,6 +116,7 @@ export function TemplatePrescriptionForm({
             targetDurationS == null
               ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
               : null,
+          targetRir: targetDurationS == null ? parseTargetRirDraftValue(draft.targetRir) : null,
           targetWeightKg:
             targetDurationS == null
               ? parsePrescriptionDraftValue(draft.targetWeightKg, 'Weight')
@@ -130,7 +142,7 @@ export function TemplatePrescriptionForm({
   }
 
   return (
-    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-7">
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-8">
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Sets
         <input
@@ -141,6 +153,21 @@ export function TemplatePrescriptionForm({
           aria-label={`Sets for ${exerciseName}`}
           onChange={(e) => change('targetSets', e.target.value)}
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+        Target RIR
+        <input
+          type="number"
+          min={0}
+          max={10}
+          step={1}
+          value={draft.targetRir}
+          disabled={draft.targetDurationS.trim() !== ''}
+          aria-label={`Target RIR for ${exerciseName}`}
+          onChange={(e) => change('targetRir', e.target.value)}
+          placeholder="optional"
+          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
@@ -226,7 +253,7 @@ export function TemplatePrescriptionForm({
         type="button"
         onClick={() => void save()}
         disabled={disabled || saving}
-        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-7"
+        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-8"
       >
         {saving ? 'Saving...' : 'Save prescription'}
       </button>

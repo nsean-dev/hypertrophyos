@@ -43,6 +43,8 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null   // kg internally, like WorkoutExercise
+  /** Optional desired reps in reserve for each non-warm-up working set; 0–10. */
+  targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
   /** Optional exact positive duration in seconds for each authored timed round. */
@@ -129,13 +131,13 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and
   rejects deletion of the final exercise so saved workouts stay directly startable.
 - `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
-  sets, target reps, target weight (kg internally), target duration (seconds), per-round timed
-  durations/rest values, and rest seconds for one saved slot in a single local transaction; a
-  positive target duration switches the slot to timed logging, clears rep/load advice, and uses
-  target sets as its fixed round count. Optional comma-separated schedules must contain exactly one
-  value per round; blank schedules fall back to the base duration/rest values. Blank duration
-  returns the slot to rep-based prescription editing and clears any timed schedules. All other slot
-  fields and all logged history remain unchanged.
+  sets, target reps, target weight (kg internally), optional target RIR (0–10), target duration
+  (seconds), per-round timed durations/rest values, and rest seconds for one saved slot in a single
+  local transaction; a positive target duration switches the slot to timed logging, clears rep/load/
+  target-RIR advice, and uses target sets as its fixed round count. Optional comma-separated
+  schedules must contain exactly one value per round; blank schedules fall back to the base
+  duration/rest values. Blank duration returns the slot to rep-based prescription editing and clears
+  any timed schedules. All other slot fields and all logged history remain unchanged.
 - `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
   slot with a known exercise selected from the current eligible candidate list while preserving
   slot identity/order/focus/grouping, target sets/reps, and rest. It clears target weight,
@@ -219,5 +221,5 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 ## Non-goals (deferred to later slices)
 Full structured `Program` (ordered template days + weekly schedule + transparent progression rules);
-RIR/feedback capture on sets; richer program-owned template editing; compound
+richer program-owned template editing; compound
 `[templateId+orderIndex]` index and template-level rest defaults (additive later, no migration).

@@ -48,7 +48,8 @@ export default function ExerciseLogCard({
   const [weight, setWeight] = useState('')
   const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
-  const [rir, setRir] = useState('')
+  const targetRirDefault = we.targetRir == null ? '' : String(we.targetRir)
+  const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
   const [replaceOpen, setReplaceOpen] = useState(false)
@@ -73,8 +74,8 @@ export default function ExerciseLogCard({
     we.targetWeightKg != null ? Number(kgToDisplay(we.targetWeightKg, units).toFixed(1)) : null
   const prescription =
     we.targetSets != null && we.targetReps != null
-      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}`
-      : null
+      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}`
+      : we.targetRir != null ? `Target RIR ${we.targetRir}` : null
 
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
@@ -107,7 +108,7 @@ export default function ExerciseLogCard({
         weightKg,
         isWarmup: warmup,
         multiplier: m ?? 1,
-        rir: rpeReserve,
+        rir: warmup ? null : rpeReserve,
         hitFailure,
         note: cleanNote || null,
       })
@@ -119,7 +120,7 @@ export default function ExerciseLogCard({
     setWeight('')
     setNote('')
     setMultiplier('')
-    setRir('')
+    setRir(targetRirDefault)
     setHitFailure(false)
     if (!warmup) onSetLogged(we.restSeconds)
   }
@@ -356,7 +357,7 @@ export default function ExerciseLogCard({
           value={rir}
           onChange={(e) => setRir(e.target.value)}
           inputMode="numeric"
-          placeholder="-"
+          placeholder={we.targetRir != null ? String(we.targetRir) : '-'}
           title="reps in reserve"
           className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
         />

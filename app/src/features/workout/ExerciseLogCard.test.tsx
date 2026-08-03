@@ -159,10 +159,14 @@ function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
 
 const onSetLogged = vi.fn()
 
-function renderCard() {
+function renderCard(overrides: Partial<WorkoutExercise> = {}) {
   return render(
     <MemoryRouter>
-      <ExerciseLogCard we={workoutExercise} units={'kg' as Units} onSetLogged={onSetLogged} />
+      <ExerciseLogCard
+        we={{ ...workoutExercise, ...overrides }}
+        units={'kg' as Units}
+        onSetLogged={onSetLogged}
+      />
     </MemoryRouter>,
   )
 }
@@ -367,6 +371,32 @@ describe('ExerciseLogCard generated warm-ups', () => {
     })
     expect(rirInput).toHaveValue('')
     expect(failureInput).not.toBeChecked()
+  })
+
+  it('uses a target RIR as the editable default for each new working set', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard({ targetRir: 2 })
+
+    const rirInput = screen.getByTitle('reps in reserve')
+    expect(rirInput).toHaveValue('2')
+    expect(screen.getByText(/3 x 8 @ 80 kg · RIR 2/)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        isWarmup: false,
+        multiplier: 1,
+        rir: 2,
+        hitFailure: false,
+        note: null,
+      })
+    })
+    expect(rirInput).toHaveValue('2')
   })
 
   it('uses the default feedback values when a working set is logged without them', async () => {
