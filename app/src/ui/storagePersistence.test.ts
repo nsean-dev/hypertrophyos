@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { inspectStoragePersistence, requestStoragePersistence } from './storagePersistence'
+import {
+  inspectStorageEstimate,
+  inspectStoragePersistence,
+  requestStoragePersistence,
+  STORAGE_WARNING_PERCENT,
+} from './storagePersistence'
 
 describe('inspectStoragePersistence', () => {
   it('reads the current state without requesting persistence', async () => {
@@ -43,6 +48,31 @@ describe('requestStoragePersistence', () => {
   it('treats browser API failures as advisory errors', async () => {
     await expect(
       requestStoragePersistence({ persisted: vi.fn().mockRejectedValue(new Error('blocked')) }),
+    ).resolves.toBe('error')
+  })
+})
+
+describe('inspectStorageEstimate', () => {
+  it('reads and normalizes the browser origin usage estimate', async () => {
+    await expect(
+      inspectStorageEstimate({ estimate: vi.fn().mockResolvedValue({ usage: 512, quota: 1000 }) }),
+    ).resolves.toEqual({ usageBytes: 512, quotaBytes: 1000, percentUsed: 51 })
+  })
+
+  it('caps over-quota percentages and keeps the warning threshold explicit', async () => {
+    expect(STORAGE_WARNING_PERCENT).toBe(80)
+    await expect(
+      inspectStorageEstimate({ estimate: vi.fn().mockResolvedValue({ usage: 1200, quota: 1000 }) }),
+    ).resolves.toMatchObject({ usageBytes: 1200, quotaBytes: 1000, percentUsed: 100 })
+  })
+
+  it('reports unsupported and malformed browser estimates without throwing', async () => {
+    await expect(inspectStorageEstimate(null)).resolves.toBe('unsupported')
+    await expect(
+      inspectStorageEstimate({ estimate: vi.fn().mockResolvedValue({ usage: 10 }) }),
+    ).resolves.toBe('error')
+    await expect(
+      inspectStorageEstimate({ estimate: vi.fn().mockRejectedValue(new Error('blocked')) }),
     ).resolves.toBe('error')
   })
 })

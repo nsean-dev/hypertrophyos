@@ -14,8 +14,11 @@ import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { clearCachedExerciseImages } from '../../lib/offlineImages'
 import {
+  inspectStorageEstimate,
   inspectStoragePersistence,
   requestStoragePersistence,
+  STORAGE_WARNING_PERCENT,
+  type StorageEstimateStatus,
   type StoragePersistenceStatus,
 } from '../../ui/storagePersistence'
 import {
@@ -43,14 +46,18 @@ export default function Settings() {
   const [message, setMessage] = useState<string | null>(null)
   const [offlinePhotoMessage, setOfflinePhotoMessage] = useState<string | null>(null)
   const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | 'checking'>('checking')
+  const [storageEstimate, setStorageEstimate] = useState<StorageEstimateStatus | 'checking'>('checking')
   const [appUpdateReady, setAppUpdateReady] = useState(false)
   const [updatingApp, setUpdatingApp] = useState(false)
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
 
   useEffect(() => {
     let mounted = true
-    void inspectStoragePersistence().then((status) => {
-      if (mounted) setStorageStatus(status)
+    void Promise.all([inspectStoragePersistence(), inspectStorageEstimate()]).then(([status, estimate]) => {
+      if (mounted) {
+        setStorageStatus(status)
+        setStorageEstimate(estimate)
+      }
     })
     return () => {
       mounted = false
@@ -200,6 +207,12 @@ export default function Settings() {
   async function protectLocalData() {
     setStorageStatus('checking')
     setStorageStatus(await requestStoragePersistence())
+    void refreshStorageEstimate()
+  }
+
+  async function refreshStorageEstimate() {
+    setStorageEstimate('checking')
+    setStorageEstimate(await inspectStorageEstimate())
   }
 
   async function updateApp() {
@@ -383,8 +396,24 @@ export default function Settings() {
               ? 'Checking...'
               : storageStatus === 'persistent'
                 ? 'Check again'
-                : 'Protect local data'}
+              : 'Protect local data'}
           </button>
+          <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
+            <div aria-live="polite">
+              <p className="text-sm font-medium text-ink">Browser storage estimate</p>
+              <p className="mt-1 text-xs leading-5 text-muted-deep">
+                {storageEstimateMessage(storageEstimate)}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void refreshStorageEstimate()}
+              disabled={storageEstimate === 'checking'}
+              className="shrink-0 rounded-lg border border-ink/10 px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50"
+            >
+              {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -535,6 +564,33 @@ function storageStatusMessage(status: StoragePersistenceStatus | 'checking'): st
     case 'error':
       return 'The browser could not report storage protection. Keep JSON backups before clearing browser data or moving devices.'
   }
+}
+
+function storageEstimateMessage(status: StorageEstimateStatus | 'checking'): string {
+  if (status === 'checking') return 'Checking browser storage usage and quota.'
+  if (status === 'unsupported') {
+    return 'This browser does not expose an origin storage estimate. Keep JSON backups before clearing browser data or moving devices.'
+  }
+  if (status === 'error') {
+    return 'The browser could not report origin storage usage. Keep JSON backups before clearing browser data or moving devices.'
+  }
+  const message = `Using ${formatStorageBytes(status.usageBytes)} of ${formatStorageBytes(status.quotaBytes)} for this browser origin (${status.percentUsed}%).`
+  return status.percentUsed >= STORAGE_WARNING_PERCENT
+    ? `${message} Free space is getting low; export a JSON backup and clear optional exercise-photo cache if needed.`
+    : message
+}
+
+function formatStorageBytes(bytes: number): string {
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  const decimals = value >= 10 ? 1 : 2
+  return `${value.toFixed(decimals)} ${units[unitIndex]}`
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {

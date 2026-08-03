@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   clearOfflinePhotos: vi.fn<
     () => Promise<{ removed: number; unsupported: boolean }>
   >(),
+  inspectStorageEstimate: vi.fn(),
   inspectStoragePersistence: vi.fn(),
   requestStoragePersistence: vi.fn(),
   hasPendingServiceWorkerUpdate: vi.fn(),
@@ -52,8 +53,10 @@ vi.mock('../../ui/hooks', () => ({
 }))
 
 vi.mock('../../ui/storagePersistence', () => ({
+  inspectStorageEstimate: (...args: unknown[]) => mocks.inspectStorageEstimate(...args),
   inspectStoragePersistence: (...args: unknown[]) => mocks.inspectStoragePersistence(...args),
   requestStoragePersistence: (...args: unknown[]) => mocks.requestStoragePersistence(...args),
+  STORAGE_WARNING_PERCENT: 80,
 }))
 
 vi.mock('../../ui/serviceWorker', () => ({
@@ -100,6 +103,11 @@ describe('Settings backup controls', () => {
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
     mocks.clearOfflinePhotos.mockReset().mockResolvedValue({ removed: 0, unsupported: false })
+    mocks.inspectStorageEstimate.mockReset().mockResolvedValue({
+      usageBytes: 50_000_000,
+      quotaBytes: 100_000_000,
+      percentUsed: 50,
+    })
     mocks.inspectStoragePersistence.mockReset().mockResolvedValue('best-effort')
     mocks.requestStoragePersistence.mockReset().mockResolvedValue('persistent')
     mocks.hasPendingServiceWorkerUpdate.mockReset().mockResolvedValue(false)
@@ -183,6 +191,26 @@ describe('Settings backup controls', () => {
     expect(mocks.requestStoragePersistence).toHaveBeenCalledOnce()
     expect(await screen.findByText(/Persistent storage is enabled\./)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Check again' })).toBeVisible()
+  })
+
+  it('shows the origin storage estimate and refreshes a low-space warning', async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    expect(await screen.findByText(/Using 47.7 MB of 95.4 MB for this browser origin \(50%\)\./)).toBeVisible()
+
+    mocks.inspectStorageEstimate.mockResolvedValueOnce({
+      usageBytes: 850_000_000,
+      quotaBytes: 1_000_000_000,
+      percentUsed: 85,
+    })
+    await user.click(screen.getByRole('button', { name: 'Refresh' }))
+
+    expect(
+      await screen.findByText(
+        /Using 810.6 MB of 953.7 MB for this browser origin \(85%\)\. Free space is getting low/,
+      ),
+    ).toBeVisible()
   })
 
   it('offers the browser install prompt and confirms an accepted install', async () => {
