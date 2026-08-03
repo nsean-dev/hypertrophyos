@@ -20,6 +20,8 @@ import {
   listProgramSummaries,
   listTemplateSummaries,
   removeTemplateExercise,
+  resumeWorkout,
+  sortPausedWorkouts,
 } from '../../db/operations'
 import type { TemplateStartOptions } from '../../db/operations'
 import { formatProgramProgress } from '../../lib/programs'
@@ -50,10 +52,15 @@ export default function WorkoutHome() {
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
   const [startingOnDemand, setStartingOnDemand] = useState<string | null>(null)
+  const [resumingWorkout, setResumingWorkout] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
 
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
+  const paused = useLiveQuery(
+    () => db.workouts.where('status').equals('planned').toArray().then(sortPausedWorkouts),
+    [],
+  )
   const recent = useLiveQuery(
     () => db.workouts.where('status').equals('completed').reverse().limit(3).sortBy('completedAt'),
     [],
@@ -107,7 +114,18 @@ export default function WorkoutHome() {
     navigate(`/workout/${id}`)
   }
 
-
+  async function resumePausedWorkout(id: string) {
+    if (resumingWorkout || active?.length) return
+    setResumingWorkout(id)
+    try {
+      await resumeWorkout(id)
+      navigate(`/workout/${id}`)
+    } catch (err) {
+      reportError(err, 'Could not resume workout')
+    } finally {
+      setResumingWorkout(null)
+    }
+  }
 
   async function startFromTemplateWithOptions(id: string, options: TemplateStartOptions) {
     if (busyTemplate) return
@@ -213,6 +231,7 @@ export default function WorkoutHome() {
     }
   }
   const activeWorkout = active?.[0]
+  const pausedWorkouts = paused ?? []
   const onDemandWorkouts = listOnDemandWorkouts()
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
   const templateList = templates ?? []
@@ -384,6 +403,38 @@ export default function WorkoutHome() {
             </NavLink>
           </div>
         </div>
+      )}
+
+      {pausedWorkouts.length > 0 && (
+        <section className="rounded-card border border-ink/[0.08] bg-surface p-4">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="eyebrow text-muted">Paused workouts</p>
+            <p className="text-xs text-muted-deep">Saved locally</p>
+          </div>
+          <ul className="mt-3 flex flex-col gap-2">
+            {pausedWorkouts.map((workout) => (
+              <li
+                key={workout.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-ink/[0.07] bg-base-deep px-3 py-2.5"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-ink">{workout.name}</p>
+                  <p className="text-xs text-muted-deep">
+                    Paused {workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'session'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void resumePausedWorkout(workout.id)}
+                  disabled={activeWorkout != null || resumingWorkout != null}
+                  className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+                >
+                  {resumingWorkout === workout.id ? 'Resuming...' : 'Resume'}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       <OnDemandWorkoutSection

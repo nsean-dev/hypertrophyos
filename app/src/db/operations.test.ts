@@ -31,13 +31,15 @@ import {
   parseWorkoutTemplateExportJson,
   removeProgramDayFromList,
   removeTemplateExerciseFromList,
+  resumePausedWorkout,
+  sortPausedWorkouts,
 } from './operations'
 import { EXERCISES } from './content'
 import { DEFAULT_PLAN } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
-import type { WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
+import type { Workout, WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
 
 /** Deterministic id factory for asserting fresh-id behavior in pure builders. */
 function idGen(): (prefix: string) => string {
@@ -164,6 +166,41 @@ describe('buildImportRecords', () => {
     expect(s.note).toBe('set cue') // whitespace-only edges are removed at import
     expect(s.rir).toBeNull()
     expect(s.hitFailure).toBe(false)
+  })
+})
+
+describe('paused workout lifecycle', () => {
+  const paused: Workout = {
+    id: 'w-paused',
+    name: 'Evening session',
+    status: 'planned',
+    source: 'generated',
+    startedAt: 1234,
+    completedAt: null,
+    programId: 'prog-1',
+    programTemplateId: 'wt-1',
+    programCycleIndex: 2,
+    generationReasons: ['Recovery kept the session eligible.'],
+  }
+
+  it('resumes only planned workouts and preserves their source fields', () => {
+    expect(resumePausedWorkout(paused)).toEqual({
+      ...paused,
+      status: 'in_progress',
+    })
+  })
+
+  it('sorts paused sessions newest-first without mutating the input', () => {
+    const older = { ...paused, id: 'w-older', startedAt: 1000 }
+    const input = [older, paused]
+
+    expect(sortPausedWorkouts(input).map((workout) => workout.id)).toEqual(['w-paused', 'w-older'])
+    expect(input.map((workout) => workout.id)).toEqual(['w-older', 'w-paused'])
+  })
+
+  it('rejects an already active or completed workout', () => {
+    expect(() => resumePausedWorkout({ ...paused, status: 'in_progress' })).toThrow(/not paused/i)
+    expect(() => resumePausedWorkout({ ...paused, status: 'completed' })).toThrow(/not paused/i)
   })
 })
 

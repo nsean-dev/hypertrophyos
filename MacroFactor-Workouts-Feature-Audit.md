@@ -103,7 +103,9 @@ MacroFactor programs use cycles rather than a strict calendar. Missed workouts d
 
 HypertrophyOS target:
 - Model cycle index and day order separately from calendar date.
-- Let users pause/resume without losing their place.
+- Let users pause/resume without losing their place. HypertrophyOS uses `Workout.status = planned`
+  for a paused local session, keeps it visible on Workout Home, and restores `in_progress` only when
+  the user explicitly resumes it.
 - Allow calendar scheduling later, but do not make program logic depend on fixed dates.
 
 ### Program ending

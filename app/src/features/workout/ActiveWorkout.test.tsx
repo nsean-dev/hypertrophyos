@@ -252,6 +252,18 @@ describe('ActiveWorkout finish flow', () => {
     expect(confirmMock).not.toHaveBeenCalled()
   })
 
+  it('pauses the session and returns to Workout Home', async () => {
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+
+    await waitFor(() => {
+      expect(mocks.pauseWorkout).toHaveBeenCalledWith(workout.id)
+      expect(mocks.navigate).toHaveBeenCalledWith('/')
+    })
+  })
+
   it('reports a finish failure and keeps the finish action available', async () => {
     const error = new Error('storage unavailable')
     mocks.completeWorkout.mockRejectedValue(error)

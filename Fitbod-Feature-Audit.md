@@ -220,7 +220,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Exercise rating | In-workout feedback for recommendation quality | Built / Partial | Library detail, completed-workout cards, and standard/activity active cards persist 1–5 ratings plus more/less/exclude preferences; guided-strength prompt and richer explainability remain. |
 | Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
 | Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |
-| Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Partial | Active logging exists; flow polish needed. |
+| Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Built / Partial | Pausing preserves the local workout and its sets, paused sessions remain visible on Workout Home, and Resume returns them to the active flow; broader stop/backfill/report polish remains. |
 | Workout schedule | Weekly training goal/schedule and reminders | Partial | Workouts/week exists; add planned training days and reminders. |
 | Fitness goal | Muscle tone, bodybuilding, strength, powerlifting, general fitness, Olympic weightlifting | Partial | Current goals are simpler. Expand only where generator prescriptions change. |
 | Fitness discipline | Plan-level training discipline selector | Missing / Partial | Treat as a goal/programming dimension, not marketing copy. |

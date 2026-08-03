@@ -235,6 +235,30 @@ export async function pauseWorkout(workoutId: string): Promise<void> {
   })
 }
 
+/** Sort paused sessions newest-first without mutating the live query result. */
+export function sortPausedWorkouts(workouts: Workout[]): Workout[] {
+  return [...workouts].sort(
+    (a, b) => (b.startedAt ?? 0) - (a.startedAt ?? 0) || b.id.localeCompare(a.id),
+  )
+}
+
+/** Build the active record for a paused workout without changing its log or provenance. */
+export function resumePausedWorkout(workout: Workout): Workout {
+  if (workout.status !== 'planned') throw new Error('Workout is not paused.')
+  return {
+    ...workout,
+    status: 'in_progress',
+  }
+}
+
+/** Resume a paused workout in place; no child rows or logged sets are created. */
+export async function resumeWorkout(workoutId: string): Promise<void> {
+  const workout = await db.workouts.get(workoutId)
+  if (!workout) throw new Error('Workout not found.')
+  const resumed = resumePausedWorkout(workout)
+  await db.workouts.update(workoutId, { status: resumed.status, completedAt: resumed.completedAt })
+}
+
 export async function deleteWorkout(workoutId: string): Promise<void> {
   const wes = await db.workoutExercises.where({ workoutId }).toArray()
   const weIds = wes.map((w) => w.id)
