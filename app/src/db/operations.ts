@@ -2340,6 +2340,57 @@ export function buildProgramRecord(
   }
 }
 
+export interface ProgramSettingsPatch {
+  cycleCount?: number
+  workoutsPerWeek?: number
+  scheduleDays?: number[] | null
+  sessionDurationMin?: number
+  trainingSplit?: TrainingSplit
+  goal?: Goal
+}
+
+/** Normalize editable program cadence and goal fields without changing its templates or history. */
+export function applyProgramSettingsPatch(
+  source: Program,
+  patch: ProgramSettingsPatch,
+): Program {
+  const cycleCount = clamp(
+    Math.round(patch.cycleCount ?? source.cycleCount),
+    1,
+    52,
+  )
+  const workoutsPerWeek = clamp(
+    Math.round(patch.workoutsPerWeek ?? source.workoutsPerWeek),
+    1,
+    14,
+  )
+  const sessionDurationMin = clamp(
+    Math.round(patch.sessionDurationMin ?? source.sessionDurationMin),
+    10,
+    180,
+  )
+  const fallbackScheduleDays =
+    source.scheduleDays.length > 0 ? source.scheduleDays : DEFAULT_PLAN.scheduleDays
+  const scheduleDays =
+    'scheduleDays' in patch
+      ? uniqueWholeNumbers(patch.scheduleDays ?? null, 0, 6, 7, fallbackScheduleDays)
+      : [...fallbackScheduleDays]
+  const trainingSplit = patch.trainingSplit ?? source.trainingSplit
+  if (!SPLIT_VALUES.includes(trainingSplit)) throw new Error('Invalid program training split.')
+  const goal = patch.goal ?? source.goal
+  if (!GOAL_VALUES.includes(goal)) throw new Error('Invalid program goal.')
+  return {
+    ...source,
+    cycleCount,
+    currentCycleIndex: clamp(Math.round(source.currentCycleIndex), 0, cycleCount - 1),
+    workoutsPerWeek,
+    scheduleDays,
+    sessionDurationMin,
+    trainingSplit,
+    goal,
+  }
+}
+
 export function assertProgramCanBeActivated(program: Pick<Program, 'status'>): void {
   if (program.status === 'archived') throw new Error('Restore the program before activating it.')
   if (program.status === 'completed') {
@@ -2469,6 +2520,18 @@ export async function renameProgram(programId: string, name: string): Promise<vo
       name: name.trim() || 'Program',
       updatedAt: Date.now(),
     })
+  })
+}
+
+export async function updateProgramSettings(
+  programId: string,
+  patch: ProgramSettingsPatch,
+): Promise<void> {
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const now = Date.now()
+    await db.programs.put({ ...applyProgramSettingsPatch(program, patch), updatedAt: now })
   })
 }
 

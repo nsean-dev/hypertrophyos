@@ -154,6 +154,9 @@ HypertrophyOS target:
   workout slots and shown/used by standard and guided logging; the actual logged `ExerciseSet`
   type remains editable per row. Timed slots and warm-up prescriptions stay outside the default;
   both prescription scopes preserve each target row's structural identity and never rewrite logs.
+- Existing programs now expose editable cadence and goal snapshots: cycle count, frequency, training
+  days, session duration, split, and goal. The normalized update preserves completed status, clamps
+  an out-of-range cycle pointer, and leaves template days and logged history unchanged.
 
 ## Smart generation inputs
 

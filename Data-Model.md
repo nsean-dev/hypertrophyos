@@ -408,6 +408,13 @@ slot or every program-owned slot with the same exercise id. Cycle-specific overr
 future additive per-cycle template/override record. Existing workouts and logged sets remain
 historical source rows and are never rewritten by either scope.
 
+Program cadence fields (`cycle_count`, `workouts_per_week`, `schedule_days`, and
+`session_duration_min`) are editable source metadata after creation. Split and goal are also
+editable snapshots; changing the goal can change the default progression mode used when a future
+program workout starts, while explicit per-slot progression modes remain authoritative. Cadence
+edits do not create or reorder `WorkoutTemplate` rows, and editing a completed program does not
+implicitly restart it.
+
 Program lifecycle is source metadata, not workout history: completing a program leaves its prior
 workouts and logged sets intact. An explicit restart may reset a completed program's cycle/day
 pointer and make it active again without changing the program id, templates, or historical rows;

@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   replaceProgramTemplateExercise: vi.fn(),
   listReplacementCandidates: vi.fn(),
   updateProgramTemplateExercisePrescription: vi.fn(),
+  updateProgramSettings: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
 
@@ -71,6 +72,7 @@ vi.mock('../../db/operations', () => ({
   setProgramDeloadMode: (...args: unknown[]) => mocks.setProgramDeloadMode(...args),
   updateProgramTemplateExercisePrescription: (...args: unknown[]) =>
     mocks.updateProgramTemplateExercisePrescription(...args),
+  updateProgramSettings: (...args: unknown[]) => mocks.updateProgramSettings(...args),
 }))
 
 vi.mock('../../db/content', () => ({
@@ -201,6 +203,8 @@ describe('PlanScreen plan input edges', () => {
     ])
     mocks.updateProgramTemplateExercisePrescription.mockReset()
     mocks.updateProgramTemplateExercisePrescription.mockResolvedValue(undefined)
+    mocks.updateProgramSettings.mockReset()
+    mocks.updateProgramSettings.mockResolvedValue(undefined)
     vi.mocked(useLiveQuery).mockReset()
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
   })
@@ -559,6 +563,65 @@ describe('PlanScreen plan input edges', () => {
         roundRestSeconds: null,
         restSeconds: 150,
       }, 'all_program')
+    })
+  })
+
+  it('edits future program cadence and goal settings without changing program days', async () => {
+    const program: Program = {
+      id: 'prog-1',
+      name: 'Strength block',
+      notes: null,
+      status: 'library',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'upper_lower',
+      goal: 'strength',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 2 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Edit settings' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }), '6')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }), '5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Program session duration for Strength block' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Program session duration for Strength block' }), '60')
+    await user.click(screen.getByRole('button', { name: 'Program Strength block training day Sun' }))
+
+    await user.click(screen.getByRole('button', {
+      name: 'Program Strength block training split: Push / Pull / Legs',
+    }))
+    await user.click(screen.getByRole('button', {
+      name: 'Program Strength block goal: Endurance',
+    }))
+    await user.click(screen.getByRole('button', { name: 'Save settings' }))
+
+    await waitFor(() => {
+      expect(mocks.updateProgramSettings).toHaveBeenCalledWith('prog-1', {
+        cycleCount: 6,
+        workoutsPerWeek: 5,
+        scheduleDays: [1, 3, 5, 6, 0],
+        sessionDurationMin: 60,
+        trainingSplit: 'push_pull_legs',
+        goal: 'endurance',
+      })
     })
   })
 

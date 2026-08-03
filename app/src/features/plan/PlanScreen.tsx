@@ -30,6 +30,7 @@ import {
   setProgramDeloadMode,
   getTemplateExercises,
   replaceProgramTemplateExercise,
+  updateProgramSettings,
   updateProgramTemplateExercisePrescription,
 } from '../../db/operations'
 import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
@@ -43,13 +44,14 @@ import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
 import { TemplatePrescriptionForm } from '../../ui/TemplatePrescriptionForm'
-import type { TemplateSummary } from '../../db/operations'
+import type { ProgramSettingsPatch, TemplateSummary } from '../../db/operations'
 import type {
   Experience,
   FitnessDiscipline,
   Goal,
   LimitationTag,
   PlanConfig,
+  Program,
   ProgramDeloadMode,
   ProgramStatus,
   TrainingSplit,
@@ -94,20 +96,27 @@ function Segmented<T extends string>({
   value,
   options,
   onChange,
+  disabled = false,
+  ariaLabel,
 }: {
   value: T
   options: readonly { value: T; label: string }[]
   onChange: (v: T) => void
+  disabled?: boolean
+  ariaLabel?: string
 }) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
         <button
           key={o.value}
+          type="button"
           onClick={() => onChange(o.value)}
+          disabled={disabled}
+          aria-label={ariaLabel ? `${ariaLabel}: ${o.label}` : undefined}
           className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
             value === o.value ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-          }`}
+          } disabled:opacity-40`}
         >
           {o.label}
         </button>
@@ -175,6 +184,7 @@ export default function PlanScreen() {
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
   const [busyProgram, setBusyProgram] = useState<string | null>(null)
   const [expandedProgram, setExpandedProgram] = useState<string | null>(null)
+  const [editingProgramId, setEditingProgramId] = useState<string | null>(null)
   const [importingProgram, setImportingProgram] = useState(false)
   const [programMessage, setProgramMessage] = useState<string | null>(null)
   const [focusExerciseQuery, setFocusExerciseQuery] = useState('')
@@ -336,6 +346,21 @@ export default function PlanScreen() {
     }
   }
 
+  async function changeProgramSettings(id: string, patch: ProgramSettingsPatch) {
+    if (busyProgram) return
+    setBusyProgram(`settings:${id}`)
+    setProgramMessage(null)
+    try {
+      await updateProgramSettings(id, patch)
+      setEditingProgramId(null)
+      setProgramMessage('Program settings updated.')
+    } catch (err) {
+      reportError(err, 'Could not update program settings')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   async function copyProgram(id: string) {
     if (busyProgram) return
     setBusyProgram(`copy:${id}`)
@@ -491,6 +516,15 @@ export default function PlanScreen() {
                         >
                           {expandedProgram === program.id ? 'Done' : 'Days'}
                         </button>
+                        <button
+                          onClick={() =>
+                            setEditingProgramId(editingProgramId === program.id ? null : program.id)
+                          }
+                          disabled={busyProgram != null}
+                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                        >
+                          {editingProgramId === program.id ? 'Close settings' : 'Edit settings'}
+                        </button>
                         {program.status === 'completed' ? (
                           <button
                             onClick={() => {
@@ -571,6 +605,14 @@ export default function PlanScreen() {
                         </button>
                       </div>
                     </div>
+                    {editingProgramId === program.id && (
+                      <ProgramSettingsEditor
+                        program={program}
+                        disabled={busyProgram != null}
+                        onSave={(patch) => changeProgramSettings(program.id, patch)}
+                        onClose={() => setEditingProgramId(null)}
+                      />
+                    )}
                     {expandedProgram === program.id && <ProgramDayList programId={program.id} plan={plan} />}
                   </div>
                 )
@@ -1019,6 +1061,153 @@ export default function PlanScreen() {
           className="w-full resize-none rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
         />
       </Field>
+    </div>
+  )
+}
+
+function ProgramSettingsEditor({
+  program,
+  disabled,
+  onSave,
+  onClose,
+}: {
+  program: Program
+  disabled: boolean
+  onSave: (patch: ProgramSettingsPatch) => Promise<void>
+  onClose: () => void
+}) {
+  const [cycleCount, setCycleCount] = useState(program.cycleCount)
+  const [workoutsPerWeek, setWorkoutsPerWeek] = useState(program.workoutsPerWeek)
+  const [sessionDurationMin, setSessionDurationMin] = useState(program.sessionDurationMin)
+  const [scheduleDays, setScheduleDays] = useState<number[]>(program.scheduleDays)
+  const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(program.trainingSplit)
+  const [goal, setGoal] = useState<Goal>(program.goal)
+
+  function toggleScheduleDay(day: number) {
+    if (scheduleDays.includes(day)) {
+      if (scheduleDays.length <= 1) return
+      setScheduleDays(scheduleDays.filter((value) => value !== day))
+      return
+    }
+    setScheduleDays([...scheduleDays, day])
+  }
+
+  return (
+    <div className="mt-3 flex flex-col gap-3 rounded-lg border border-accent/20 bg-focus px-3 py-3">
+      <div>
+        <p className="text-sm font-semibold text-ink">Program settings</p>
+        <p className="mt-0.5 text-xs leading-5 text-muted-deep">
+          Change future cadence and goal defaults. Existing program days, workouts, and logged sets stay unchanged.
+        </p>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        <Field label="Cycles">
+          <input
+            aria-label={`Program cycles for ${program.name}`}
+            type="number"
+            min={1}
+            max={52}
+            value={cycleCount}
+            onChange={(e) => setCycleCount(Number(e.target.value))}
+            disabled={disabled}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink disabled:opacity-50"
+          />
+        </Field>
+        <Field label="Workouts / week">
+          <input
+            aria-label={`Program workouts per week for ${program.name}`}
+            type="number"
+            min={1}
+            max={14}
+            value={workoutsPerWeek}
+            onChange={(e) => setWorkoutsPerWeek(Number(e.target.value))}
+            disabled={disabled}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink disabled:opacity-50"
+          />
+        </Field>
+        <Field label="Session (min)">
+          <input
+            aria-label={`Program session duration for ${program.name}`}
+            type="number"
+            min={10}
+            max={180}
+            step={5}
+            value={sessionDurationMin}
+            onChange={(e) => setSessionDurationMin(Number(e.target.value))}
+            disabled={disabled}
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink disabled:opacity-50"
+          />
+        </Field>
+      </div>
+      <Field label="Training split">
+        <Segmented<TrainingSplit>
+          value={trainingSplit}
+          onChange={setTrainingSplit}
+          options={TRAINING_SPLIT_OPTIONS}
+          disabled={disabled}
+          ariaLabel={`Program ${program.name} training split`}
+        />
+      </Field>
+      <Field label="Goal">
+        <Segmented<Goal>
+          value={goal}
+          onChange={setGoal}
+          options={[
+            { value: 'build_muscle', label: 'Muscle' },
+            { value: 'strength', label: 'Strength' },
+            { value: 'endurance', label: 'Endurance' },
+            { value: 'general', label: 'General' },
+          ]}
+          disabled={disabled}
+          ariaLabel={`Program ${program.name} goal`}
+        />
+      </Field>
+      <Field label="Training days" hint={`${scheduleDays.length} selected`}>
+        <div className="grid grid-cols-7 gap-1.5">
+          {DAY_OPTIONS.map((day) => {
+            const selected = scheduleDays.includes(day.value)
+            return (
+              <button
+                key={day.value}
+                type="button"
+                aria-label={`Program ${program.name} training day ${day.label}`}
+                onClick={() => toggleScheduleDay(day.value)}
+                disabled={disabled || (selected && scheduleDays.length <= 1)}
+                className={`rounded-lg px-2 py-2 text-xs font-semibold disabled:opacity-40 ${
+                  selected ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
+                }`}
+              >
+                {day.label}
+              </button>
+            )
+          })}
+        </div>
+      </Field>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void onSave({
+            cycleCount,
+            workoutsPerWeek,
+            scheduleDays,
+            sessionDurationMin,
+            trainingSplit,
+            goal,
+          })}
+          disabled={disabled}
+          className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+        >
+          {disabled ? 'Saving...' : 'Save settings'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          disabled={disabled}
+          className="rounded-lg bg-surface-2 px-3 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-40"
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   )
 }

@@ -240,6 +240,26 @@ rewrite existing `Workout`, `WorkoutExercise`, or `ExerciseSet` rows. Current-cy
 cycle-specific overrides remain deferred until the model has an additive per-cycle template/override
 record.
 
+### Program cadence and goal edits
+
+The program editor may also update the existing program snapshot after creation. The supported
+fields are `cycleCount`, `workoutsPerWeek`, `scheduleDays`, `sessionDurationMin`, `trainingSplit`,
+and `goal`:
+
+- `cycleCount` is clamped to 1–52. If the current cycle pointer is outside the new range, it is
+  clamped to the final valid cycle. Editing a completed program does not silently restart it; the
+  existing explicit restart action remains required.
+- `workoutsPerWeek` is clamped to 1–14, `sessionDurationMin` to 10–180 minutes, and schedule days
+  are deduplicated to valid Sunday-through-Saturday values with at least one retained day. These
+  are cadence metadata and do not add, remove, or reorder template days.
+- `trainingSplit` and `goal` are validated against the existing generator-supported values. The
+  goal affects future program-start progression defaults when a slot has no explicit progression
+  mode; existing template prescriptions remain unchanged.
+
+`updateProgramSettings(programId, patch)` writes the normalized source program and its timestamp in
+one transaction. It never rewrites program-day templates, existing workouts, or logged sets, and it
+adds no schema, backup, or derived-record field.
+
 ## Operations
 
 First code slice should provide pure builders plus thin Dexie operations:
@@ -280,6 +300,10 @@ First code slice should provide pure builders plus thin Dexie operations:
   program/template/slot ids and resets its cycle/template pointer to the first day.
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
+- `updateProgramSettings(programId, patch)` validates and normalizes the program's cycle count,
+  frequency, schedule days, session duration, split, and goal; clamps the current cycle pointer when
+  needed; preserves completed status; updates the program timestamp; and never rewrites templates or
+  workout/log rows.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch, scope =
   'this_day')` updates the selected program-day slot's future-session sets, reps, kg load, optional
   rep bounds, progression mode, working-set type default, tempo notes, target RIR, duration, and
@@ -346,8 +370,8 @@ First program UI should stay utilitarian:
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with explicit selected-day
-  or all-matching-program-slot apply scope, and a ranked replacement picker for each program-day
-  exercise.
+  or all-matching-program-slot apply scope, a cadence/goal editor, and a ranked replacement picker
+  for each program-day exercise.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -403,6 +427,8 @@ Cover pure builders and backup normalization first:
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
   preserve/sanitize optional target RIR, apply the selected-day and all-matching-program-slot scopes,
   update all touched source timestamps, and leave workout/log rows untouched
+- program settings edits clamp/validate cadence and goal fields, preserve completed status, clamp an
+  out-of-range cycle pointer, and leave templates and workout/log rows untouched
 - program-day exercise replacement requires the supplied program link and a known different exercise,
   preserves structural and target fields, clears movement-specific advice, updates both source
   timestamps atomically, and leaves workout/log rows untouched

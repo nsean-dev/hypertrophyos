@@ -54,6 +54,7 @@ const {
   replaceProgramTemplateExercise,
   replaceTemplateExercise,
   replaceWorkoutExercise,
+  updateProgramSettings,
   updateProgramTemplateExercisePrescription,
 } = await import('./operations')
 
@@ -204,6 +205,35 @@ describe('replaceWorkoutExercise', () => {
       'Replacement exercise must differ from the current exercise.',
     )
     expect(mocks.db.workoutExercises.put).not.toHaveBeenCalled()
+  })
+
+  it('updates program settings atomically while preserving status and leaving templates untouched', async () => {
+    const completedProgram = { ...program, status: 'completed' as const, currentCycleIndex: 3 }
+    mocks.db.programs.get.mockResolvedValue(completedProgram)
+
+    await updateProgramSettings('prog-1', {
+      cycleCount: 1,
+      workoutsPerWeek: 0,
+      scheduleDays: [6, 6, 99],
+      sessionDurationMin: 999,
+      trainingSplit: 'push_pull_legs',
+      goal: 'endurance',
+    })
+
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...completedProgram,
+      cycleCount: 1,
+      currentCycleIndex: 0,
+      workoutsPerWeek: 1,
+      scheduleDays: [6],
+      sessionDurationMin: 180,
+      trainingSplit: 'push_pull_legs',
+      goal: 'endurance',
+      updatedAt: expect.any(Number),
+    })
+    expect(mocks.db.workoutTemplates.put).not.toHaveBeenCalled()
+    expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+    expect(mocks.db.templateExercises.bulkPut).not.toHaveBeenCalled()
   })
 
   it('builds a replacement as a pure, non-mutating operation', () => {

@@ -24,6 +24,7 @@ import {
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
   applyTemplateExercisePrescription,
+  applyProgramSettingsPatch,
   applyProgramTemplateExercisePrescriptionScope,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
@@ -440,6 +441,71 @@ describe('buildProgramRecord', () => {
       createdAt: 4000,
       updatedAt: 4000,
     })
+  })
+})
+
+describe('applyProgramSettingsPatch', () => {
+  it('normalizes editable cadence and goal fields without restarting the program', () => {
+    const source = buildProgramRecord(
+      {
+        name: 'Completed block',
+        status: 'completed',
+        cycleCount: 4,
+        currentCycleIndex: 3,
+        workoutsPerWeek: 4,
+        scheduleDays: [1, 3, 5, 6],
+        sessionDurationMin: 45,
+        trainingSplit: 'upper_lower',
+        goal: 'strength',
+      },
+      { now: 4000, makeId: idGen() },
+    )
+    const original = { ...source, scheduleDays: [...source.scheduleDays] }
+
+    const updated = applyProgramSettingsPatch(source, {
+      cycleCount: 0,
+      workoutsPerWeek: 20,
+      scheduleDays: [6, 6, 99],
+      sessionDurationMin: 181,
+      trainingSplit: 'push_pull_legs',
+      goal: 'endurance',
+    })
+
+    expect(updated).toEqual({
+      ...source,
+      cycleCount: 1,
+      currentCycleIndex: 0,
+      workoutsPerWeek: 14,
+      scheduleDays: [6],
+      sessionDurationMin: 180,
+      trainingSplit: 'push_pull_legs',
+      goal: 'endurance',
+    })
+    expect(source).toEqual(original)
+    expect(updated.status).toBe('completed')
+  })
+
+  it('retains a valid source schedule when the patch cannot provide one', () => {
+    const source = buildProgramRecord(
+      {
+        name: 'Program',
+        cycleCount: 2,
+        workoutsPerWeek: 3,
+        scheduleDays: [2, 4],
+        sessionDurationMin: 30,
+        trainingSplit: 'full_body',
+        goal: 'build_muscle',
+      },
+      { now: 4000, makeId: idGen() },
+    )
+
+    expect(applyProgramSettingsPatch(source, { scheduleDays: null }).scheduleDays).toEqual([2, 4])
+    expect(() => applyProgramSettingsPatch(source, { trainingSplit: 'invalid' as never })).toThrow(
+      /invalid program training split/i,
+    )
+    expect(() => applyProgramSettingsPatch(source, { goal: 'invalid' as never })).toThrow(
+      /invalid program goal/i,
+    )
   })
 })
 
