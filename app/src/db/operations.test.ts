@@ -18,6 +18,7 @@ import {
   buildExerciseFeedbackRecord,
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
+  applyTemplateExercisePrescription,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
   moveProgramDayInList,
@@ -1001,6 +1002,38 @@ describe('template exercise editing helpers', () => {
     expect(removed.map((item) => item.id)).toEqual(['te_a', 'te_c'])
     expect(removed.map((item) => item.orderIndex)).toEqual([0, 1])
     expect(() => removeTemplateExerciseFromList([te({ id: 'only' })], 'only')).toThrow(/at least one/i)
+  })
+
+  it('updates only future prescription fields and preserves the rest of the slot', () => {
+    const source = te({
+      isFocus: true,
+      supersetGroup: 2,
+      targetDurationS: 30,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    const updated = applyTemplateExercisePrescription(source, {
+      targetSets: 5,
+      targetReps: null,
+      targetWeightKg: 72.5,
+      restSeconds: 120,
+    })
+
+    expect(updated).toMatchObject({
+      id: source.id,
+      exerciseId: source.exerciseId,
+      orderIndex: source.orderIndex,
+      isFocus: true,
+      supersetGroup: 2,
+      targetSets: 5,
+      targetReps: null,
+      targetWeightKg: 72.5,
+      targetDurationS: 30,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+      restSeconds: 120,
+    })
+    expect(source.targetSets).toBe(3)
+    expect(source.targetReps).toBe(10)
   })
 })
 

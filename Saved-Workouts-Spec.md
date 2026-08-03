@@ -43,6 +43,10 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null   // kg internally, like WorkoutExercise
+  /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
+  targetDurationS?: number | null
+  /** Optional generated ramp-up plan; absent on legacy rows. */
+  warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
 }
 ```
@@ -120,6 +124,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   and compacts `orderIndex` values; boundary moves are no-ops except for order normalization.
 - `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and
   rejects deletion of the final exercise so saved workouts stay directly startable.
+- `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
+  sets, target reps, target weight (kg internally), and rest seconds for one saved slot in a single
+  local transaction; all other slot fields and all logged history remain unchanged.
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
   and deterministically sorted `data.templateExercises`.
@@ -154,7 +161,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
   `/workout/:id`. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
-  up/down/remove controls for existing exercise slots.
+  up/down/remove controls for existing exercise slots plus an explicit prescription form for target
+  sets, target reps, target weight (entered in kg), and rest seconds. Saving updates only the future
+  template plan; existing workouts and logs are never rewritten.
   Template import/export also lives here: the section stays visible with zero saved workouts so a
   fresh install can import one, per-row export downloads `hypertrophyos-template-<name>-<day>.json`,
   duplicate creates an independent local copy, and import accepts the portable template JSON file as
@@ -173,7 +182,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `buildDuplicatedTemplateRecords`: fresh template/slot ids, `<name> Copy`, compacted order, copied
   prescriptions, and reset source/program links.
 - Template exercise editing: move up/down preserves all prescription fields and compacts order;
-  remove compacts order and rejects deleting the final exercise.
+  remove compacts order and rejects deleting the final exercise. Prescription editing changes only
+  target sets/reps/weight/rest and preserves exercise identity, order, focus, grouping, timed
+  intervals, warm-ups, and other non-target fields.
 - Template export/import: portable template files normalize with backup-grade sanitation; malformed
   files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
   get fresh local ids, standalone provenance, and contiguous slot order.

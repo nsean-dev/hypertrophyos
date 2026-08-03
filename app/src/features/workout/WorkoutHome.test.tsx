@@ -6,8 +6,8 @@ import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import type { GymProfileSummary, ProgramSummary } from '../../db/operations'
-import type { PlanConfig, Workout } from '../../types'
+import type { GymProfileSummary, ProgramSummary, TemplateSummary } from '../../db/operations'
+import type { PlanConfig, TemplateExercise, Workout } from '../../types'
 import WorkoutHome from './WorkoutHome'
 
 const mocks = vi.hoisted(() => ({
@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   resumeWorkout: vi.fn(),
   applyGymProfile: vi.fn(),
+  updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
 
@@ -85,6 +86,7 @@ vi.mock('../../db/operations', () => ({
   renameTemplate: vi.fn(),
   resumeWorkout: (...args: unknown[]) => mocks.resumeWorkout(...args),
   sortPausedWorkouts: (workouts: Workout[]) => workouts,
+  updateTemplateExercisePrescription: (...args: unknown[]) => mocks.updateTemplateExercisePrescription(...args),
 }))
 
 vi.mock('../../lib/onDemandWorkouts', () => ({
@@ -231,6 +233,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.reportError.mockReset()
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
+    mocks.updateTemplateExercisePrescription.mockReset().mockResolvedValue(undefined)
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
     vi.mocked(useLiveQuery).mockReset()
     configureLiveQueries()
@@ -299,5 +302,63 @@ describe('WorkoutHome paused sessions', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('edits and saves a saved workout prescription without changing its exercise identity', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-upper',
+        name: 'Upper day',
+        notes: null,
+        source: 'from_workout',
+        sourceWorkoutId: 'w-old',
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 1,
+    }
+    const slot: TemplateExercise = {
+      id: 'te-bench',
+      templateId: 'wt-upper',
+      exerciseId: 'bench',
+      orderIndex: 0,
+      isFocus: true,
+      supersetGroup: null,
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 80,
+      targetDurationS: null,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+      restSeconds: 90,
+    }
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return [slot]
+      return []
+    }) as never)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Sets for bench' }), '5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Reps for bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Reps for bench' }), '10')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight for bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Weight for bench' }), '82.5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Rest for bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Rest for bench' }), '120')
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    expect(mocks.updateTemplateExercisePrescription).toHaveBeenCalledWith('te-bench', {
+      targetSets: 5,
+      targetReps: 10,
+      targetWeightKg: 82.5,
+      restSeconds: 120,
+    })
   })
 })

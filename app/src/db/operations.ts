@@ -1015,6 +1015,50 @@ export function removeTemplateExerciseFromList(
   return compactTemplateExerciseOrder(ordered.filter((te) => te.id !== templateExerciseId))
 }
 
+export interface TemplateExercisePrescriptionPatch {
+  targetSets?: number | null
+  targetReps?: number | null
+  targetWeightKg?: number | null
+  restSeconds?: number | null
+}
+
+function normalizeTemplatePrescriptionWhole(
+  value: number | null,
+  label: string,
+  minimum: number,
+): number | null {
+  if (value == null) return null
+  if (!Number.isFinite(value)) throw new Error(`${label} must be finite.`)
+  return Math.max(minimum, Math.round(value))
+}
+
+function normalizeTemplatePrescriptionWeight(value: number | null): number | null {
+  if (value == null) return null
+  if (!Number.isFinite(value)) throw new Error('targetWeightKg must be finite.')
+  return Math.max(0, value)
+}
+
+/** Apply only editable future-session prescription fields without mutating the template slot. */
+export function applyTemplateExercisePrescription(
+  source: TemplateExercise,
+  patch: TemplateExercisePrescriptionPatch,
+): TemplateExercise {
+  const next = { ...source }
+  if ('targetSets' in patch) {
+    next.targetSets = normalizeTemplatePrescriptionWhole(patch.targetSets ?? null, 'targetSets', 1)
+  }
+  if ('targetReps' in patch) {
+    next.targetReps = normalizeTemplatePrescriptionWhole(patch.targetReps ?? null, 'targetReps', 1)
+  }
+  if ('targetWeightKg' in patch) {
+    next.targetWeightKg = normalizeTemplatePrescriptionWeight(patch.targetWeightKg ?? null)
+  }
+  if ('restSeconds' in patch) {
+    next.restSeconds = normalizeTemplatePrescriptionWhole(patch.restSeconds ?? null, 'restSeconds', 0)
+  }
+  return next
+}
+
 export interface TemplateSummary {
   template: WorkoutTemplate
   exerciseCount: number
@@ -1323,6 +1367,23 @@ export async function removeTemplateExercise(templateExerciseId: string): Promis
     await db.templateExercises.delete(templateExerciseId)
     if (next.length > 0) await db.templateExercises.bulkPut(next)
     await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
+  })
+}
+
+/** Update a saved slot's future-session targets without rewriting any workout or logged set. */
+export async function updateTemplateExercisePrescription(
+  templateExerciseId: string,
+  patch: TemplateExercisePrescriptionPatch,
+): Promise<void> {
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    const row = await db.templateExercises.get(templateExerciseId)
+    if (!row) throw new Error('Template exercise not found.')
+    const template = await db.workoutTemplates.get(row.templateId)
+    if (!template) throw new Error('Saved workout not found.')
+    const updated = applyTemplateExercisePrescription(row, patch)
+    const now = Date.now()
+    await db.templateExercises.put(updated)
+    await db.workoutTemplates.put({ ...template, updatedAt: now })
   })
 }
 
