@@ -1,5 +1,21 @@
 import { describe, expect, it, vi } from 'vitest'
-import { requestStoragePersistence } from './storagePersistence'
+import { inspectStoragePersistence, requestStoragePersistence } from './storagePersistence'
+
+describe('inspectStoragePersistence', () => {
+  it('reads the current state without requesting persistence', async () => {
+    const persist = vi.fn().mockResolvedValue(true)
+    const manager = { persisted: vi.fn().mockResolvedValue(false), persist }
+
+    await expect(inspectStoragePersistence(manager)).resolves.toBe('best-effort')
+    expect(persist).not.toHaveBeenCalled()
+  })
+
+  it('reports persistent, unsupported, and error states', async () => {
+    await expect(inspectStoragePersistence({ persisted: vi.fn().mockResolvedValue(true) })).resolves.toBe('persistent')
+    await expect(inspectStoragePersistence(null)).resolves.toBe('unsupported')
+    await expect(inspectStoragePersistence({ persisted: vi.fn().mockRejectedValue(new Error('blocked')) })).resolves.toBe('error')
+  })
+})
 
 describe('requestStoragePersistence', () => {
   it('reports unsupported when the browser has no persistence API', async () => {

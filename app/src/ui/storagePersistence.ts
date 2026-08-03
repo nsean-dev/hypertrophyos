@@ -10,15 +10,28 @@ function browserStorage(): StorageManagerLike | null {
   return navigator.storage ?? null
 }
 
-/** Best-effort protection for the local IndexedDB source of truth. */
-export async function requestStoragePersistence(
+/** Read the browser's current persistence state without requesting permission. */
+export async function inspectStoragePersistence(
   manager: StorageManagerLike | null = browserStorage(),
 ): Promise<StoragePersistenceStatus> {
   if (typeof manager?.persisted !== 'function') return 'unsupported'
 
   try {
-    if (await manager.persisted()) return 'persistent'
-    if (typeof manager.persist !== 'function') return 'unsupported'
+    return (await manager.persisted()) ? 'persistent' : 'best-effort'
+  } catch {
+    return 'error'
+  }
+}
+
+/** Best-effort protection for the local IndexedDB source of truth. */
+export async function requestStoragePersistence(
+  manager: StorageManagerLike | null = browserStorage(),
+): Promise<StoragePersistenceStatus> {
+  const current = await inspectStoragePersistence(manager)
+  if (current !== 'best-effort') return current
+  if (typeof manager?.persist !== 'function') return 'unsupported'
+
+  try {
     return (await manager.persist()) ? 'persistent' : 'best-effort'
   } catch {
     return 'error'

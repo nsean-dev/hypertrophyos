@@ -13,6 +13,11 @@ import { EXERCISES } from '../../db/content'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { clearCachedExerciseImages } from '../../lib/offlineImages'
+import {
+  inspectStoragePersistence,
+  requestStoragePersistence,
+  type StoragePersistenceStatus,
+} from '../../ui/storagePersistence'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
 import { surface } from '../../ui/errors'
 import type { Units } from '../../types'
@@ -32,7 +37,18 @@ export default function Settings() {
   const [result, setResult] = useState<ImportResult | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [offlinePhotoMessage, setOfflinePhotoMessage] = useState<string | null>(null)
+  const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | 'checking'>('checking')
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
+
+  useEffect(() => {
+    let mounted = true
+    void inspectStoragePersistence().then((status) => {
+      if (mounted) setStorageStatus(status)
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
 
   function fail(context: string, err: unknown) {
     setResult(null)
@@ -159,6 +175,11 @@ export default function Settings() {
     } finally {
       setClearingOfflinePhotos(false)
     }
+  }
+
+  async function protectLocalData() {
+    setStorageStatus('checking')
+    setStorageStatus(await requestStoragePersistence())
   }
 
   return (
@@ -299,6 +320,24 @@ export default function Settings() {
           backups before clearing browser data or moving devices.
         </p>
         <PwaInstallControl />
+        <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
+          <div aria-live="polite">
+            <p className="text-sm font-medium text-ink">Local storage protection</p>
+            <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void protectLocalData()}
+            disabled={storageStatus === 'checking'}
+            className="self-start rounded-lg border border-ink/10 px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50"
+          >
+            {storageStatus === 'checking'
+              ? 'Checking...'
+              : storageStatus === 'persistent'
+                ? 'Check again'
+                : 'Protect local data'}
+          </button>
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">
@@ -433,6 +472,21 @@ function downloadText(filename: string, text: string, type: string) {
   a.download = filename
   a.click()
   URL.revokeObjectURL(url)
+}
+
+function storageStatusMessage(status: StoragePersistenceStatus | 'checking'): string {
+  switch (status) {
+    case 'checking':
+      return 'Checking whether this browser can protect local app data from eviction.'
+    case 'persistent':
+      return 'Persistent storage is enabled. Local data is less likely to be evicted, but keep JSON backups before moving or clearing this device.'
+    case 'best-effort':
+      return 'This browser is using best-effort storage. Keep JSON backups before clearing browser data or moving devices.'
+    case 'unsupported':
+      return 'This browser does not expose persistent-storage protection. Keep JSON backups before clearing browser data or moving devices.'
+    case 'error':
+      return 'The browser could not report storage protection. Keep JSON backups before clearing browser data or moving devices.'
+  }
 }
 
 function Row({ label, children }: { label: string; children: React.ReactNode }) {

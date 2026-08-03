@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   clearOfflinePhotos: vi.fn<
     () => Promise<{ removed: number; unsupported: boolean }>
   >(),
+  inspectStoragePersistence: vi.fn(),
+  requestStoragePersistence: vi.fn(),
   settings: {
     id: 'singleton',
     units: 'kg' as const,
@@ -45,6 +47,11 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../ui/hooks', () => ({
   useSettings: () => mocks.settings,
+}))
+
+vi.mock('../../ui/storagePersistence', () => ({
+  inspectStoragePersistence: (...args: unknown[]) => mocks.inspectStoragePersistence(...args),
+  requestStoragePersistence: (...args: unknown[]) => mocks.requestStoragePersistence(...args),
 }))
 
 const RESTORE_CONFIRMATION =
@@ -85,6 +92,8 @@ describe('Settings backup controls', () => {
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
     mocks.clearOfflinePhotos.mockReset().mockResolvedValue({ removed: 0, unsupported: false })
+    mocks.inspectStoragePersistence.mockReset().mockResolvedValue('best-effort')
+    mocks.requestStoragePersistence.mockReset().mockResolvedValue('persistent')
   })
 
   afterEach(() => {
@@ -152,6 +161,18 @@ describe('Settings backup controls', () => {
         /On iPhone or iPad, use Share then Add to Home Screen\. On Android, use your browser menu's Install or Add to Home Screen action when available\./,
       ),
     ).toBeVisible()
+  })
+
+  it('shows storage protection status and lets the user retry the browser request', async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    expect(await screen.findByText(/This browser is using best-effort storage\./)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Protect local data' }))
+
+    expect(mocks.requestStoragePersistence).toHaveBeenCalledOnce()
+    expect(await screen.findByText(/Persistent storage is enabled\./)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Check again' })).toBeVisible()
   })
 
   it('offers the browser install prompt and confirms an accepted install', async () => {
