@@ -248,7 +248,7 @@ Useful widgets:
 This remains a deciding factor.
 
 Outstanding work:
-- Enrich secondary muscles.
+- Keep the conservative secondary-muscle review ledger aligned if the source snapshot changes; the current 272 no-secondary rows have either a reviewed link or an explicit primary-only outcome.
 - Bundle or cache exercise images for offline use.
 - Fill missing instructions.
 - Fill missing mechanic and force metadata.

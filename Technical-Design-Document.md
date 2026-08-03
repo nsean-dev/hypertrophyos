@@ -135,7 +135,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 ## 6. Pre-build data tasks
 1. **Import** `exercises.json` → schema, applying raw→canonical muscle map and 1.0/0.5 weights.
 2. **Backfill equipment** on 77 exercises (else invisible to equipment-filtered generation). Implemented in `app/src/db/equipmentBackfill.ts` during content normalization.
-3. **Enrich secondaryMuscles** on 272 exercises (else recovery under-credits assisting muscles) — source: wger (track separately; CC-BY-SA attribution + share-alike).
+3. **Review secondaryMuscles** on the 272 source rows without secondaries (else recovery may under-credit assisting muscles) — runtime normalization now records 199 conservative app-authored links plus 73 reviewed primary-only outcomes; any future wger-derived enrichment must remain separately attributed under CC-BY-SA share-alike.
 4. **Add bodyweight load fractions** per bodyweight exercise (for recovery + strength signal). Initial transparent estimates now live in `app/src/lib/bodyweightLoad.ts`; tune from real logs over time.
 
 ---

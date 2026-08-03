@@ -38,16 +38,17 @@ Out of 875 rows:
 | force | 845 | 96.6% | push / pull / static; 30 are missing or null. |
 | equipment | 798 | 91.2% | 77 upstream blanks are covered by app-side backfill. |
 | mechanic | 788 | 90.1% | compound / isolation; 87 are missing. |
-| secondaryMuscles | 603 | 68.9% | 272 have no secondaries; this remains the biggest recovery-accuracy gap. |
+| secondaryMuscles | 603 | 68.9% | 272 have no source secondaries; runtime review records 199 links and 73 intentional no-link outcomes. |
 
 The source table intentionally reports the upstream snapshot rather than
 silently rewriting it. The normalized app view applies the existing equipment
 backfill plus a conservative content backfill in
 `app/src/db/contentBackfill.ts`: five original instruction sets, eight
-unambiguous force values, six mechanic values, and one hundred and ninety-nine reviewed
-secondary-muscle links. Null remains the honest result for cardio, stretching,
-and movements without one safe force or mechanic classification. Secondary-
-muscle enrichment remains the largest recovery-accuracy gap.
+unambiguous force values, six mechanic values, one hundred and ninety-nine reviewed
+secondary-muscle links, and a ledger of seventy-three reviewed rows that intentionally
+remain primary-only. Null remains the honest result for cardio, stretching, and
+movements without one safe force or mechanic classification. The bundled source remains
+unchanged throughout this normalization layer.
 
 ## Runtime content normalization
 
@@ -61,11 +62,12 @@ following app-authored fallbacks at normalization time:
 | Force | 8 | Fill only a single, unambiguous push, pull, or static direction. |
 | Mechanic | 6 | Fill only clearly compound strength or athletic movement patterns. |
 | Secondary muscles | 199 | Add only reviewed links with a clear movement-pattern rationale. |
+| Secondary no-link reviews | 73 | Record rows where an extra canonical target would be speculative. |
 
 This keeps source provenance auditable while making the runtime library useful
-for browsing and logging. It does not infer secondary muscles broadly: 73 of
-the 272 rows without source secondaries still require a separate, reviewed
-mapping pass.
+for browsing and logging. All 272 rows without source secondaries now have an explicit
+review outcome: 199 receive a conservative app-authored link and 73 remain primary-only
+because the movement instructions do not support a safe additional canonical target.
 
 ---
 
@@ -144,7 +146,7 @@ compound lower-body work.
 2. The app can import the attached sample workout export at 100/100 unique
    exercise-name coverage after aliases plus the two project-authored entries.
 3. Outstanding cleanup:
-   - Enrich secondary muscles on the remaining 73 of 272 rows.
+   - Keep the secondary-muscle review ledger aligned if the upstream source snapshot changes; do not force links onto the 73 primary-only rows without new evidence.
    - Validate the bundled exercise-photo catalog on real devices, including
      install quota, service-worker update, and eviction behavior.
    - Add exact photos for project-authored text-only entries when licensed

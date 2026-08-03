@@ -8,7 +8,10 @@ import {
   imageUrl,
 } from './content'
 import rawExercises from '../data/exercises.json'
-import { SECONDARY_MUSCLE_BACKFILL } from './contentBackfill'
+import {
+  SECONDARY_MUSCLE_BACKFILL,
+  SECONDARY_MUSCLE_NO_LINK_REVIEW,
+} from './contentBackfill'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
 
 describe('content / exercise matching', () => {
@@ -683,6 +686,29 @@ describe('content / exercise matching', () => {
 
     expect(sourceOverlaps).toEqual([])
     expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(199)
+  })
+
+  it('records every remaining source row as a reviewed no-link outcome', () => {
+    const sourceById = new Map(
+      (rawExercises as Array<{ id: string; secondaryMuscles?: string[] }>).map((exercise) => [
+        exercise.id,
+        exercise,
+      ]),
+    )
+    const positiveIds = new Set(Object.keys(SECONDARY_MUSCLE_BACKFILL))
+    const noLinkIds = [...SECONDARY_MUSCLE_NO_LINK_REVIEW]
+
+    expect(noLinkIds).toHaveLength(73)
+    expect(new Set(noLinkIds).size).toBe(noLinkIds.length)
+    expect(noLinkIds.filter((id) => positiveIds.has(id))).toEqual([])
+    expect(noLinkIds.filter((id) => !sourceById.has(id))).toEqual([])
+    expect(
+      noLinkIds.filter((id) => (sourceById.get(id)?.secondaryMuscles?.length ?? 0) > 0),
+    ).toEqual([])
+    expect(noLinkIds.filter((id) => getExercise(id) == null)).toEqual([])
+    expect(
+      noLinkIds.filter((id) => getExercise(id)?.muscles.some((muscle) => muscle.role === 'secondary')),
+    ).toEqual([])
   })
 
   it('matches exact dataset names', () => {

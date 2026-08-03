@@ -197,7 +197,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Area | Fitbod capability | HypertrophyOS status | Notes / desired HypertrophyOS shape |
 |---|---|---:|---|
 | Core navigation | Workout, Body, Targets, Log/Profile surfaces | Built | Current app follows the four-surface structure. Keep original visual language. |
-| Exercise library | Search, filter, detail pages, equipment and muscle metadata | Built | Content enrichment still needed: secondary muscles and offline images. Equipment gaps and bodyweight fractions now have app-side coverage. |
+| Exercise library | Search, filter, detail pages, equipment and muscle metadata | Built | The raw snapshot still has 272 rows without source secondaries; app normalization now records 199 conservative links and 73 reviewed primary-only outcomes, while offline-image validation remains. Equipment gaps and bodyweight fractions now have app-side coverage. |
 | Exercise media | Demonstration videos / how-to media | Excluded | Keep excluded for licensing and scope. Use text instructions and openly licensed static images only. |
 | Manual workouts | Create workout from scratch, add exercises, log sets | Built | Continue preserving kg internally and lb/kg display conversion. |
 | Generated workouts | Recovery-aware generated sessions from plan settings | Built | Generator exists; plan inputs need more Fitbod-parity controls. |
