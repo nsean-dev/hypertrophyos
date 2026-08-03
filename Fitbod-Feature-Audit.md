@@ -247,7 +247,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Exercise history | Per-exercise results and trends | Built | Add exercise percentiles later if source data/privacy model supports it. |
 | Workout history | Calendar, past workouts, volume, calories, records | Built | Add richer report/share flow. |
 | Achievements/rewards | Badges, milestones, streaks, Fitbod Rewards-like motivation | Built / Partial | Achievements exist. Fitbod Rewards specifically is not needed unless replacing with non-monetized local milestones. |
-| Explainability | Why this workout/exercise/weight was chosen | Built / Partial | Generated workouts persist deterministic session and exercise-selection reasons; progression reasons explain targets, while richer insights remain future work. |
+| Explainability | Why this workout/exercise/weight was chosen | Built / Partial | Generated workouts persist deterministic session and exercise-selection reasons; active standard, guided, and activity cards now expose the selection context, while separate progression reasons explain targets and richer insights remain future work. |
 | Coach chat | Chat-style training interpreter/analyst/coach | Missing | Watchlist only; build after explainable engines and local privacy posture are settled. |
 | Apple Health | Workouts, calories, body metrics sync | Missing | Requires native wrapper or user-mediated export/import. |
 | Apple Watch | Log sets, timer, heart rate | Missing | Requires native companion app. |

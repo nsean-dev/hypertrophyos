@@ -117,6 +117,7 @@ const workoutExercise: WorkoutExercise = {
   restSeconds: 90,
   progressionAction: 'increase_weight',
   progressionReasons: ['Complete all prescribed reps.', 'Add 2.5 kg next session.'],
+  selectionReasons: ['Primary mover for Chest.', 'Matches the current training split.'],
 }
 
 function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
@@ -202,6 +203,16 @@ describe('GuidedExerciseLogCard', () => {
     expect(previousSets).toHaveTextContent('7')
     expect(previousSets).toHaveTextContent('77.5 kg')
     expect(previousSets).toHaveTextContent('2')
+  })
+
+  it('shows why the generator selected the exercise', async () => {
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByText('Why this exercise?', { exact: true }))
+
+    expect(screen.getByText('Primary mover for Chest.')).toBeVisible()
+    expect(screen.getByText('Matches the current training split.')).toBeVisible()
   })
 
   it('hides completed warm-up rows without hiding working rows', async () => {

@@ -91,6 +91,7 @@ export default function GuidedExerciseLogCard({
   const hasWorkingSets = rows.some((s) => !s.isWarmup)
   const visibleRows = showWarmups ? rows : rows.filter((s) => !s.isWarmup)
   const progressionReasons = we.progressionReasons ?? []
+  const selectionReasons = we.selectionReasons ?? []
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
@@ -311,6 +312,17 @@ export default function GuidedExerciseLogCard({
               {progressionReasons.join(' ')}
             </p>
           </div>
+        )}
+
+        {selectionReasons.length > 0 && (
+          <details className="mt-3 rounded-lg bg-base-deep px-3 py-2">
+            <summary className="cursor-pointer text-xs font-semibold uppercase text-accent">
+              Why this exercise?
+            </summary>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-sm leading-5 text-muted-deep">
+              {selectionReasons.map((reason) => <li key={reason}>{reason}</li>)}
+            </ul>
+          </details>
         )}
 
         {isBarbell && plateWeight != null && plateWeight > 0 && (

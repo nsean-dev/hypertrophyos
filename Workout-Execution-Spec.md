@@ -85,6 +85,19 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   effort source record used by progression; target RIR never overwrites an entered result and is
   not stored on warm-up or timed/activity records.
 
+## Generator reason disclosures during logging
+
+- Active generated workouts show their persisted `Workout.generationReasons` in a collapsed
+  **Why this workout?** disclosure before logging begins.
+- Standard strength, guided strength, and activity cards show each slot's persisted
+  `WorkoutExercise.selectionReasons` in a collapsed **Why this exercise?** disclosure. Guided
+  logging uses the same disclosure so switching execution modes does not hide the generator's
+  selection context.
+- `progressionReasons` remain a separate visible recommendation because they explain the target
+  load/reps decision rather than the exercise-selection decision. These arrays are generated
+  context over existing workout rows; this surface adds no source record, derived cache, or
+  mutation.
+
 ## Previous performance during logging
 
 - The standard and guided strength cards show the latest completed session that contains the same
