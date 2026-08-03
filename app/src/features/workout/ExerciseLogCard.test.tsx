@@ -204,6 +204,28 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByRole('button', { name: '3 @ 60 kg' })).toBeEnabled()
   })
 
+  it('hides completed warm-up rows without hiding working rows', async () => {
+    const warmupSet = makeSet({ id: 'warmup-set', setIndex: 0, reps: 4, weightKg: 40, isWarmup: true })
+    const workingSet = makeSet({ id: 'working-set', setIndex: 1, reps: 11, weightKg: 82.5 })
+    vi.mocked(useLiveQuery)
+      .mockReset()
+      .mockReturnValue([warmupSet, workingSet])
+    const user = userEvent.setup()
+
+    renderCard()
+
+    expect(screen.getByDisplayValue('4')).toBeVisible()
+    expect(screen.getByDisplayValue('11')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Hide warm-ups' }))
+
+    expect(screen.queryByDisplayValue('4')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('11')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show warm-ups' })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Show warm-ups' }))
+    expect(screen.getByDisplayValue('4')).toBeVisible()
+  })
+
   it('shows the latest completed same-exercise performance separately from current rows', () => {
     mocks.usePreviousExercisePerformance.mockReturnValue({
       workoutId: 'previous-workout',

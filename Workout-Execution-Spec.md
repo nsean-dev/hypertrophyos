@@ -82,6 +82,18 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - When no eligible prior session exists, the panel is omitted so a first-time exercise remains
   uncluttered. **Copy Last** remains scoped to the current workout's most recent working set.
 
+## Warm-up row visibility during logging
+
+- Standard strength, guided strength, and activity cards show persisted warm-up rows by default.
+  Once a card contains at least one logged warm-up, it exposes a **Hide warm-ups** / **Show
+  warm-ups** toggle.
+- Hiding is transient UI state scoped to that card. It filters only the rendered row list; it does
+  not delete, rewrite, or reclassify any `ExerciseSet`, and showing the rows again restores their
+  existing rendered presentation and controls where applicable.
+- Working-set counts, rest behavior, completion summaries, history, analytics, backup, and
+  source-of-truth rules are unchanged. Warm-ups remain excluded from derived strength and volume
+  calculations, while non-warm-up activity rows remain the rows that count as logged work.
+
 ## Partial repetitions during logging
 
 - Rep-based standard and guided logging may record an optional non-negative integer

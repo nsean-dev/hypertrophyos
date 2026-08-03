@@ -12,6 +12,7 @@ import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import PreviousPerformance from './PreviousPerformance'
+import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
@@ -68,12 +69,14 @@ export default function GuidedExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
+  const [showWarmups, setShowWarmups] = useState(true)
 
   if (!exercise) return null
   const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
   const hasWarmups = rows.some((s) => s.isWarmup)
   const hasWorkingSets = rows.some((s) => !s.isWarmup)
+  const visibleRows = showWarmups ? rows : rows.filter((s) => !s.isWarmup)
   const progressionReasons = we.progressionReasons ?? []
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
@@ -280,31 +283,47 @@ export default function GuidedExerciseLogCard({
       {/* Previous performance */}
       {rows.length > 0 && (
         <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
-          <h3 className="mb-2 text-sm font-semibold text-ink">Previous Sets</h3>
-          <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
-            <span>Set</span>
-            <span>Reps</span>
-            <span>Weight</span>
-            <span>RIR</span>
-            <span>Load</span>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-ink">Previous Sets</h3>
+            {hasWarmups && (
+              <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
+            )}
           </div>
-          {rows.map((s, i) => (
-            <div key={s.id} className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 py-2 border-t border-ink/[0.07]">
-              <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
-                {s.isWarmup ? 'W' : i + 1}
-              </span>
-              <span className="text-sm text-ink">
-                {s.reps ?? '-'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
-              </span>
-              <span className="text-sm text-ink">
-                {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
-              </span>
-              <span className="text-sm text-ink">{s.rir ?? '-'}</span>
-              <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
-                {Math.round(effectiveLoad(s))}
-              </span>
-            </div>
-          ))}
+          {hasWarmups && (
+            <p className="mb-2 text-[11px] text-muted-deep">
+              {showWarmups ? 'Warm-up rows shown' : 'Warm-up rows hidden'}
+            </p>
+          )}
+          {visibleRows.length > 0 ? (
+            <>
+              <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 pb-2 text-xs uppercase text-muted-deep">
+                <span>Set</span>
+                <span>Reps</span>
+                <span>Weight</span>
+                <span>RIR</span>
+                <span>Load</span>
+              </div>
+              {visibleRows.map((s, i) => (
+                <div key={s.id} className="grid grid-cols-[auto_1fr_1fr_1fr_auto] items-center gap-3 py-2 border-t border-ink/[0.07]">
+                  <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
+                    {s.isWarmup ? 'W' : i + 1}
+                  </span>
+                  <span className="text-sm text-ink">
+                    {s.reps ?? '-'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
+                  </span>
+                  <span className="text-sm text-ink">
+                    {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
+                  </span>
+                  <span className="text-sm text-ink">{s.rir ?? '-'}</span>
+                  <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
+                    {Math.round(effectiveLoad(s))}
+                  </span>
+                </div>
+              ))}
+            </>
+          ) : (
+            <p className="text-xs text-muted-deep">Warm-up rows are hidden.</p>
+          )}
         </div>
       )}
 

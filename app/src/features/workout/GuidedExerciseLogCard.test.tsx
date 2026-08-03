@@ -191,11 +191,32 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByText('Increase load')).toBeVisible()
     expect(screen.getByText('Complete all prescribed reps. Add 2.5 kg next session.')).toBeVisible()
 
-    const previousSets = screen.getByRole('heading', { name: 'Previous Sets' }).parentElement
+    const previousSets = screen.getByRole('heading', { name: 'Previous Sets' }).parentElement?.parentElement
     expect(previousSets).not.toBeNull()
     expect(previousSets).toHaveTextContent('7')
     expect(previousSets).toHaveTextContent('77.5 kg')
     expect(previousSets).toHaveTextContent('2')
+  })
+
+  it('hides completed warm-up rows without hiding working rows', async () => {
+    setRows = [
+      makeSet({ id: 'warmup-set', setIndex: 0, reps: 6, weightKg: 40, isWarmup: true }),
+      makeSet({ id: 'working-set', setIndex: 1, reps: 12, weightKg: 82.5 }),
+    ]
+    const user = userEvent.setup()
+
+    renderCard()
+
+    expect(screen.getByText('6', { exact: true })).toBeVisible()
+    expect(screen.getByText('12', { exact: true })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Hide warm-ups' }))
+
+    expect(screen.queryByText('6', { exact: true })).not.toBeInTheDocument()
+    expect(screen.getByText('12', { exact: true })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show warm-ups' })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Show warm-ups' }))
+    expect(screen.getByText('6', { exact: true })).toBeVisible()
   })
 
   it('shows the latest completed same-exercise performance before quick logging', () => {

@@ -163,6 +163,27 @@ describe('ActivityLogCard', () => {
     })
   })
 
+  it('hides completed warm-up rows without hiding working rows', async () => {
+    setRows = [
+      makeSet({ id: 'warmup-set', setIndex: 0, durationS: 41, isWarmup: true }),
+      makeSet({ id: 'working-set', setIndex: 1, durationS: 73 }),
+    ]
+    const user = userEvent.setup()
+
+    renderCard()
+
+    expect(screen.getByDisplayValue('41')).toBeVisible()
+    expect(screen.getByDisplayValue('73')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Hide warm-ups' }))
+
+    expect(screen.queryByDisplayValue('41')).not.toBeInTheDocument()
+    expect(screen.getByDisplayValue('73')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show warm-ups' })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Show warm-ups' }))
+    expect(screen.getByDisplayValue('41')).toBeVisible()
+  })
+
   it('shows the compact feedback control during active activity logging', () => {
     renderCard()
 

@@ -15,6 +15,7 @@ import { parseNonNegative } from '../../lib/num'
 import { reportError, surface } from '../../ui/errors'
 import type { ExerciseSet, WorkoutExercise } from '../../types'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
+import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 
 interface ActivityLogCardProps {
   we: WorkoutExercise
@@ -69,6 +70,7 @@ export default function ActivityLogCard({
   const [resistance, setResistance] = useState('')
   const [note, setNote] = useState('')
   const [warmup, setWarmup] = useState(false)
+  const [showWarmups, setShowWarmups] = useState(true)
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerRemaining, setTimerRemaining] = useState(0)
   const [error, setError] = useState<string | null>(null)
@@ -92,6 +94,8 @@ export default function ActivityLogCard({
 
   if (!exercise || mode == null) return null
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
+  const hasWarmups = rows.some((set) => set.isWarmup)
+  const visibleRows = showWarmups ? rows : rows.filter((set) => !set.isWarmup)
   const plannedRounds =
     typeof we.targetSets === 'number' && Number.isFinite(we.targetSets) && we.targetSets > 0
       ? Math.round(we.targetSets)
@@ -249,22 +253,36 @@ export default function ActivityLogCard({
 
       {rows.length > 0 && (
         <div className="px-3 py-2">
-          <div
-            className={`grid items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep ${
-              isCardio
-                ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
-                : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
-            }`}
-          >
-            <span>Set</span>
-            <span>Duration (s)</span>
-            {isCardio && <><span>Distance (m)</span><span>Incline</span><span>Resistance</span></>}
-            <span></span>
-            <span className="col-span-full">Note</span>
-          </div>
-          {rows.map((set, index) => (
-            <ActivitySetRow key={set.id} mode={mode} index={index} set={set} />
-          ))}
+          {hasWarmups && (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-muted-deep">
+                {showWarmups ? 'Warm-up rows shown' : 'Warm-up rows hidden'}
+              </span>
+              <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
+            </div>
+          )}
+          {visibleRows.length > 0 ? (
+            <>
+              <div
+                className={`grid items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep ${
+                  isCardio
+                    ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
+                    : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
+                }`}
+              >
+                <span>Set</span>
+                <span>Duration (s)</span>
+                {isCardio && <><span>Distance (m)</span><span>Incline</span><span>Resistance</span></>}
+                <span></span>
+                <span className="col-span-full">Note</span>
+              </div>
+              {visibleRows.map((set, index) => (
+                <ActivitySetRow key={set.id} mode={mode} index={index} set={set} />
+              ))}
+            </>
+          ) : (
+            <p className="text-xs text-muted-deep">Warm-up rows are hidden.</p>
+          )}
         </div>
       )}
 

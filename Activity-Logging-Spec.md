@@ -64,8 +64,10 @@ Activity rows expose the same edit/delete behavior as rep rows. Updating an acti
 The standard and guided active-workout surfaces route cardio/stretching slots to the activity card.
 Guided navigation remains available through optional Previous/Next controls, while the existing
 quick rep card remains unchanged for strength exercises. The activity card shows the exercise
-link, category, current rows, Copy Last, timer controls, warm-up toggle, and a clear empty/error
-state for invalid activity entries.
+link, category, current rows, a transient Hide warm-ups/Show warm-ups toggle when completed
+warm-up rows exist, Copy Last, timer controls, warm-up toggle, and a clear empty/error state for
+invalid activity entries. Hiding affects only row rendering; the underlying activity rows remain
+editable, deletable, and included in the existing source-of-truth flow when shown again.
 
 ## Generator activity selection
 

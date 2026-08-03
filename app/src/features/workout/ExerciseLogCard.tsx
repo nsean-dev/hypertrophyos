@@ -18,6 +18,7 @@ import { reportError, surface } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
 import PreviousPerformance from './PreviousPerformance'
+import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
@@ -55,6 +56,7 @@ export default function ExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
+  const [showWarmups, setShowWarmups] = useState(true)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [replaceBusy, setReplaceBusy] = useState(false)
 
@@ -69,6 +71,7 @@ export default function ExerciseLogCard({
   const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
   const hasWarmups = rows.some((s) => s.isWarmup)
   const hasWorkingSets = rows.some((s) => !s.isWarmup)
+  const visibleRows = showWarmups ? rows : rows.filter((s) => !s.isWarmup)
   const progressionReasons = we.progressionReasons ?? []
   const selectionReasons = we.selectionReasons ?? []
 
@@ -314,21 +317,35 @@ export default function ExerciseLogCard({
 
       {rows.length > 0 && (
         <div className="px-3 py-2">
-          <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
-            <span>Set</span>
-            <span>Reps</span>
-            <span title="partial reps">Part</span>
-            <span>Weight ({units})</span>
-            <span>Mult</span>
-            <span>RIR</span>
-            <span title="failure">F</span>
-            <span title="warm-up">W</span>
-            <span></span>
-            <span className="col-span-full">Note</span>
-          </div>
-          {rows.map((s, i) => (
-            <SetRow key={s.id} index={i} set={s} units={units} />
-          ))}
+          {hasWarmups && (
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-[11px] text-muted-deep">
+                {showWarmups ? 'Warm-up rows shown' : 'Warm-up rows hidden'}
+              </span>
+              <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
+            </div>
+          )}
+          {visibleRows.length > 0 ? (
+            <>
+              <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+                <span>Set</span>
+                <span>Reps</span>
+                <span title="partial reps">Part</span>
+                <span>Weight ({units})</span>
+                <span>Mult</span>
+                <span>RIR</span>
+                <span title="failure">F</span>
+                <span title="warm-up">W</span>
+                <span></span>
+                <span className="col-span-full">Note</span>
+              </div>
+              {visibleRows.map((s, i) => (
+                <SetRow key={s.id} index={i} set={s} units={units} />
+              ))}
+            </>
+          ) : (
+            <p className="text-xs text-muted-deep">Warm-up rows are hidden.</p>
+          )}
         </div>
       )}
 
