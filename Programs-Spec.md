@@ -35,6 +35,24 @@ settings and the existing transparent workout generator:
 If a generated day has no eligible exercises after the normal plan/recovery/equipment guards, the
 operation rejects the entire program and leaves no partial source records.
 
+## Authored starter-program catalog
+
+The local catalog may also ship a small set of authored starter programs for users who want a
+multi-week plan without first creating saved workouts or configuring the generator. Each catalog
+entry contains a stable slug, description, cycle count, schedule, split/goal snapshot, ordered day
+names, and fixed positive sets/reps/rest prescriptions. Exercise names must resolve completely from
+the normalized bundled library before an entry is shown; an unresolved entry is hidden rather than
+creating a partial program.
+
+`createStarterProgram(slug)` materializes one selected entry as a fresh library `Program` with
+program-owned manual `WorkoutTemplate` days and `TemplateExercise` prescriptions. The result is
+fully editable, exportable, duplicable, and startable through the same program flow as any other
+local program. Each materialization creates only plan records: no `Workout` or `ExerciseSet` rows
+are created, and the logged set remains the source of truth. The program keeps `source = 'manual'`
+because the authored entry becomes an ordinary user-owned local plan after creation; repeated use
+creates an additive copy with fresh ids. This catalog is bundled content, not a network catalog,
+new database table, or backup-format change.
+
 ## First data model
 
 The first implementation should add the smallest source records needed for ordered program days:
@@ -128,6 +146,8 @@ First code slice should provide pure builders plus thin Dexie operations:
   order.
 - `createGeneratedProgram({ name, cycleCount })` generates the current plan's weekly block and
   persists it atomically as a library program without creating workouts or logged sets.
+- `createStarterProgram(slug)` resolves one complete authored catalog entry and persists its
+  program-owned manual days atomically without creating workouts or logged sets.
 - `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
   workouts, preserving the originals as reusable saved workouts.
 - `listProgramSummaries()` returns programs with day count and active marker.
@@ -232,6 +252,10 @@ Cover pure builders and backup normalization first:
 
 - program ids, template ids, and template-exercise ids are fresh and internally linked
 - program template order is contiguous
+- every starter-program catalog entry resolves all exercise names and uses positive fixed
+  sets/reps/rest prescriptions
+- starter-program creation produces fresh, linked program/template/slot records and zero workouts
+  or logged sets
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
   update the owning program timestamp, and leave workout/log rows untouched
 - program-day exercise replacement requires the supplied program link and a known different exercise,

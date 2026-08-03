@@ -1,0 +1,196 @@
+import { findExerciseByName } from '../db/content'
+import type { Goal, TrainingSplit } from '../types'
+
+export interface StarterProgramExerciseDefinition {
+  exerciseName: string
+  targetSets: number
+  targetReps: number
+  restSeconds: number
+}
+
+export interface StarterProgramDayDefinition {
+  name: string
+  exercises: readonly StarterProgramExerciseDefinition[]
+}
+
+export interface StarterProgramDefinition {
+  slug: string
+  name: string
+  description: string
+  cycleCount: number
+  workoutsPerWeek: number
+  scheduleDays: readonly number[]
+  sessionDurationMin: number
+  trainingSplit: TrainingSplit
+  goal: Goal
+  days: readonly StarterProgramDayDefinition[]
+}
+
+export interface ResolvedStarterProgramExercise extends StarterProgramExerciseDefinition {
+  exerciseId: string
+}
+
+export interface ResolvedStarterProgramDay extends Omit<StarterProgramDayDefinition, 'exercises'> {
+  exercises: readonly ResolvedStarterProgramExercise[]
+}
+
+export interface ResolvedStarterProgram extends Omit<StarterProgramDefinition, 'days'> {
+  days: readonly ResolvedStarterProgramDay[]
+}
+
+export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
+  {
+    slug: 'starter-full-body',
+    name: 'Starter Full Body',
+    description: 'A three-day foundation with repeatable full-body strength sessions.',
+    cycleCount: 4,
+    workoutsPerWeek: 3,
+    scheduleDays: [1, 3, 5],
+    sessionDurationMin: 40,
+    trainingSplit: 'full_body',
+    goal: 'build_muscle',
+    days: [
+      {
+        name: 'Full Body A',
+        exercises: [
+          { exerciseName: 'Bodyweight Squat', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Pushups', targetSets: 3, targetReps: 8, restSeconds: 75 },
+          { exerciseName: 'One-Arm Dumbbell Row', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Crunches', targetSets: 3, targetReps: 12, restSeconds: 45 },
+        ],
+      },
+      {
+        name: 'Full Body B',
+        exercises: [
+          { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
+          { exerciseName: 'Dumbbell Bench Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
+          { exerciseName: 'Wide-Grip Lat Pulldown', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Standing Dumbbell Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+        ],
+      },
+      {
+        name: 'Full Body C',
+        exercises: [
+          { exerciseName: 'Barbell Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
+          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 5, restSeconds: 120 },
+          { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Reverse Crunch', targetSets: 3, targetReps: 12, restSeconds: 45 },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'upper-lower-base',
+    name: 'Upper / Lower Base',
+    description: 'A four-day upper/lower split with stable compound and accessory work.',
+    cycleCount: 4,
+    workoutsPerWeek: 4,
+    scheduleDays: [1, 3, 5, 6],
+    sessionDurationMin: 45,
+    trainingSplit: 'upper_lower',
+    goal: 'build_muscle',
+    days: [
+      {
+        name: 'Upper A',
+        exercises: [
+          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 6, restSeconds: 120 },
+          { exerciseName: 'Pullups', targetSets: 3, targetReps: 5, restSeconds: 90 },
+          { exerciseName: 'Standing Dumbbell Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Dumbbell Bicep Curl', targetSets: 3, targetReps: 10, restSeconds: 60 },
+        ],
+      },
+      {
+        name: 'Lower A',
+        exercises: [
+          { exerciseName: 'Barbell Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
+          { exerciseName: 'Barbell Deadlift', targetSets: 3, targetReps: 5, restSeconds: 150 },
+          { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
+          { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+        ],
+      },
+      {
+        name: 'Upper B',
+        exercises: [
+          { exerciseName: 'Dumbbell Bench Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
+          { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Cable Shoulder Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Cable Rope Overhead Triceps Extension', targetSets: 3, targetReps: 12, restSeconds: 60 },
+        ],
+      },
+      {
+        name: 'Lower B',
+        exercises: [
+          { exerciseName: 'Barbell Full Squat', targetSets: 3, targetReps: 8, restSeconds: 120 },
+          { exerciseName: 'Stiff-Legged Barbell Deadlift', targetSets: 3, targetReps: 8, restSeconds: 120 },
+          { exerciseName: 'Dumbbell Rear Lunge', targetSets: 3, targetReps: 8, restSeconds: 75 },
+          { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+        ],
+      },
+    ],
+  },
+  {
+    slug: 'push-pull-legs-base',
+    name: 'Push / Pull / Legs Base',
+    description: 'A straightforward three-day split for a commercial-gym setup.',
+    cycleCount: 4,
+    workoutsPerWeek: 3,
+    scheduleDays: [1, 3, 5],
+    sessionDurationMin: 45,
+    trainingSplit: 'push_pull_legs',
+    goal: 'build_muscle',
+    days: [
+      {
+        name: 'Push',
+        exercises: [
+          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 6, restSeconds: 120 },
+          { exerciseName: 'Cable Shoulder Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Cable Seated Lateral Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+          { exerciseName: 'Cable Rope Overhead Triceps Extension', targetSets: 3, targetReps: 12, restSeconds: 60 },
+        ],
+      },
+      {
+        name: 'Pull',
+        exercises: [
+          { exerciseName: 'Pullups', targetSets: 3, targetReps: 5, restSeconds: 90 },
+          { exerciseName: 'Wide-Grip Lat Pulldown', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Dumbbell Bicep Curl', targetSets: 3, targetReps: 10, restSeconds: 60 },
+        ],
+      },
+      {
+        name: 'Legs',
+        exercises: [
+          { exerciseName: 'Barbell Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
+          { exerciseName: 'Stiff-Legged Barbell Deadlift', targetSets: 3, targetReps: 8, restSeconds: 120 },
+          { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
+          { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+        ],
+      },
+    ],
+  },
+]
+
+function resolveDefinition(definition: StarterProgramDefinition): ResolvedStarterProgram | null {
+  const days = definition.days.map((day) => {
+    const exercises = day.exercises.map((prescription) => {
+      const exercise = findExerciseByName(prescription.exerciseName)
+      return exercise ? { ...prescription, exerciseId: exercise.id } : null
+    })
+    if (exercises.some((exercise) => exercise == null)) return null
+    return { ...day, exercises: exercises as ResolvedStarterProgramExercise[] }
+  })
+  if (days.some((day) => day == null)) return null
+  return { ...definition, days: days as ResolvedStarterProgramDay[] }
+}
+
+export function listStarterPrograms(): ResolvedStarterProgram[] {
+  return STARTER_PROGRAMS.flatMap((definition) => {
+    const resolved = resolveDefinition(definition)
+    return resolved ? [resolved] : []
+  })
+}
+
+export function resolveStarterProgram(slug: string): ResolvedStarterProgram | undefined {
+  const definition = STARTER_PROGRAMS.find((candidate) => candidate.slug === slug.trim())
+  return definition ? (resolveDefinition(definition) ?? undefined) : undefined
+}

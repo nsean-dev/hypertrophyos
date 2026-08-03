@@ -55,6 +55,10 @@ import {
   type ResolvedOnDemandWorkout,
 } from '../lib/onDemandWorkouts'
 import {
+  resolveStarterProgram,
+  type ResolvedStarterProgram,
+} from '../lib/starterPrograms'
+import {
   buildGroupedWorkoutExercises,
   buildUngroupedWorkoutExercises,
 } from '../lib/workoutSections'
@@ -1044,6 +1048,69 @@ export function buildGeneratedProgramRecords(
   return { program, workoutTemplates, templateExercises }
 }
 
+export function buildStarterProgramRecords(
+  definition: ResolvedStarterProgram,
+  { gymProfileId = null }: { gymProfileId?: string | null } = {},
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  if (definition.days.length === 0) throw new Error('Starter program has no workout days.')
+  if (definition.days.some((day) => day.exercises.length === 0)) {
+    throw new Error('Starter program days must have at least one exercise.')
+  }
+
+  const program = buildProgramRecord(
+    {
+      name: definition.name,
+      notes: definition.description,
+      status: 'library',
+      source: 'manual',
+      cycleCount: definition.cycleCount,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: definition.workoutsPerWeek,
+      scheduleDays: [...definition.scheduleDays],
+      sessionDurationMin: definition.sessionDurationMin,
+      trainingSplit: definition.trainingSplit,
+      goal: definition.goal,
+      gymProfileId,
+      deloadMode: 'none',
+    },
+    { now, makeId },
+  )
+
+  const workoutTemplates = definition.days.map((day, programOrderIndex) => ({
+    id: makeId('wt'),
+    name: day.name.trim() || `Day ${programOrderIndex + 1}`,
+    notes: null,
+    source: 'manual' as TemplateSource,
+    sourceWorkoutId: null,
+    programId: program.id,
+    programOrderIndex,
+    createdAt: now,
+    updatedAt: now,
+  }))
+
+  const templateExercises = definition.days.flatMap((day, dayIndex) => {
+    const templateId = workoutTemplates[dayIndex].id
+    return day.exercises.map((exercise, orderIndex) => ({
+      id: makeId('te'),
+      templateId,
+      exerciseId: exercise.exerciseId,
+      orderIndex,
+      isFocus: orderIndex === 0,
+      supersetGroup: null,
+      targetSets: exercise.targetSets,
+      targetReps: exercise.targetReps,
+      targetWeightKg: null,
+      targetDurationS: null,
+      warmupSets: null,
+      restSeconds: exercise.restSeconds,
+    }))
+  })
+
+  return { program, workoutTemplates, templateExercises }
+}
+
 export function buildDuplicatedTemplateRecords(
   source: WorkoutTemplate,
   sourceExercises: TemplateExercise[],
@@ -1904,6 +1971,23 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
       deloadMode: 'none',
     },
     generatedWorkouts,
+  )
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    await db.programs.put(program)
+    await db.workoutTemplates.bulkPut(workoutTemplates)
+    await db.templateExercises.bulkPut(templateExercises)
+  })
+  return program.id
+}
+
+/** Materialize a bundled starter program as an ordinary editable local program. */
+export async function createStarterProgram(slug: string): Promise<string> {
+  const definition = resolveStarterProgram(slug)
+  if (!definition) throw new Error('Starter program is unavailable.')
+  const plan = await getPlanConfig()
+  const { program, workoutTemplates, templateExercises } = buildStarterProgramRecords(
+    definition,
+    { gymProfileId: plan.activeGymProfileId },
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
     await db.programs.put(program)

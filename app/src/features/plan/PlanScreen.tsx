@@ -7,6 +7,7 @@ import {
   applyGymProfile,
   archiveProgram,
   createGeneratedProgram,
+  createStarterProgram,
   createProgramFromTemplates,
   deleteProgramDay,
   deleteProgram,
@@ -33,6 +34,7 @@ import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
 import { listReplacementCandidates } from '../../engines/replacement'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { formatProgramProgress } from '../../lib/programs'
+import { listStarterPrograms } from '../../lib/starterPrograms'
 import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
@@ -981,6 +983,7 @@ function ProgramCreator({
   const [goal, setGoal] = useState<Goal>(plan.goal)
   const [scheduleDays, setScheduleDays] = useState<number[]>(plan.scheduleDays)
   const templateList = templates ?? []
+  const starterPrograms = listStarterPrograms()
   const selectedSet = new Set(selectedTemplateIds)
   const selectedIdsInList = templateList
     .filter(({ template }) => selectedSet.has(template.id))
@@ -1032,6 +1035,20 @@ function ProgramCreator({
       onCreated()
     } catch (err) {
       reportError(err, 'Could not generate program')
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  async function createStarter(slug: string) {
+    if (creating) return
+    setCreating(true)
+    try {
+      await createStarterProgram(slug)
+      setSelectedTemplateIds([])
+      onCreated()
+    } catch (err) {
+      reportError(err, 'Could not create starter program')
     } finally {
       setCreating(false)
     }
@@ -1156,6 +1173,36 @@ function ProgramCreator({
               </label>
             )
           })}
+        </div>
+      )}
+      {starterPrograms.length > 0 && (
+        <div className="rounded-lg border border-ink/10 bg-surface-2 px-3 py-2.5">
+          <p className="text-sm font-semibold text-ink">Starter programs</p>
+          <p className="mt-0.5 text-xs text-muted-deep">
+            Begin with a fixed, editable plan. Each starter is copied to your local program library.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {starterPrograms.map((starter) => (
+              <div key={starter.slug} className="rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2.5">
+                <p className="text-sm font-semibold text-ink">{starter.name}</p>
+                <p className="mt-0.5 text-xs text-muted-deep">
+                  {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} min
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-deep">{starter.description}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void createStarter(starter.slug)
+                  }}
+                  disabled={creating}
+                  aria-label={`Use starter: ${starter.name}`}
+                  className="mt-2 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+                >
+                  {creating ? 'Creating...' : 'Use starter'}
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
       <div className="rounded-lg border border-accent/20 bg-focus px-3 py-2.5">

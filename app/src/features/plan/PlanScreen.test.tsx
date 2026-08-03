@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     },
   },
   createGeneratedProgram: vi.fn(),
+  createStarterProgram: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
   replaceProgramTemplateExercise: vi.fn(),
@@ -42,6 +43,7 @@ vi.mock('../../db/operations', () => ({
   applyGymProfile: vi.fn(),
   archiveProgram: vi.fn(),
   createGeneratedProgram: (...args: unknown[]) => mocks.createGeneratedProgram(...args),
+  createStarterProgram: (...args: unknown[]) => mocks.createStarterProgram(...args),
   createProgramFromTemplates: vi.fn(),
   deleteGymProfile: vi.fn(),
   deleteProgram: vi.fn(),
@@ -85,6 +87,23 @@ vi.mock('../../engines/replacement', () => ({
 
 vi.mock('../../lib/programs', () => ({
   formatProgramProgress: vi.fn(() => '0% complete'),
+}))
+
+vi.mock('../../lib/starterPrograms', () => ({
+  listStarterPrograms: () => [
+    {
+      slug: 'starter-full-body',
+      name: 'Starter Full Body',
+      description: 'A starter plan.',
+      cycleCount: 4,
+      workoutsPerWeek: 3,
+      scheduleDays: [1, 3, 5],
+      sessionDurationMin: 40,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      days: [{ name: 'Full Body A', exercises: [] }],
+    },
+  ],
 }))
 
 vi.mock('../../lib/muscleMap', () => ({
@@ -161,6 +180,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
     mocks.createGeneratedProgram.mockReset()
     mocks.createGeneratedProgram.mockResolvedValue('program-id')
+    mocks.createStarterProgram.mockReset()
+    mocks.createStarterProgram.mockResolvedValue('starter-program-id')
     mocks.replaceProgramTemplateExercise.mockReset()
     mocks.replaceProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([
@@ -363,6 +384,18 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
 
     expect(mocks.createGeneratedProgram).toHaveBeenCalledWith({ name: 'My Program', cycleCount: 4 })
+  })
+
+  it('creates a bundled starter program through the existing local program flow', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Use starter: Starter Full Body' }))
+
+    await waitFor(() => {
+      expect(mocks.createStarterProgram).toHaveBeenCalledWith('starter-full-body')
+    })
   })
 
   it('edits the future prescription for a program day', async () => {

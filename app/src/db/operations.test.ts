@@ -7,6 +7,7 @@ import {
   buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
   buildGeneratedProgramRecords,
+  buildStarterProgramRecords,
   buildPastWorkoutRecord,
   buildReplacedTemplateExercise,
   buildGymProfileRecords,
@@ -41,6 +42,7 @@ import {
 import { EXERCISES } from './content'
 import { DEFAULT_PLAN } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
+import { listStarterPrograms } from '../lib/starterPrograms'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
@@ -661,6 +663,39 @@ describe('buildOnDemandWorkoutRecords', () => {
     expect(result.workoutExercises[0].targetReps).toBe(definition.exercises[0].targetReps)
     expect(result.workoutExercises[0].restSeconds).toBe(definition.exercises[0].restSeconds)
     expect(Object.keys(result)).toEqual(['workout', 'workoutExercises'])
+  })
+})
+
+describe('buildStarterProgramRecords', () => {
+  it('materializes editable program days with fresh links and no workout or log rows', () => {
+    const definition = listStarterPrograms()[0]
+    const result = buildStarterProgramRecords(
+      definition,
+      { gymProfileId: 'gp_home' },
+      { now: 8000, makeId: idGen() },
+    )
+
+    expect(result.program).toMatchObject({
+      id: 'prog_1',
+      name: definition.name,
+      status: 'library',
+      source: 'manual',
+      workoutsPerWeek: definition.workoutsPerWeek,
+      scheduleDays: definition.scheduleDays,
+      gymProfileId: 'gp_home',
+      createdAt: 8000,
+      updatedAt: 8000,
+    })
+    expect(result.workoutTemplates).toHaveLength(definition.days.length)
+    expect(result.workoutTemplates.map((template) => template.programOrderIndex)).toEqual(
+      definition.days.map((_, index) => index),
+    )
+    expect(result.workoutTemplates.every((template) => template.programId === 'prog_1')).toBe(true)
+    expect(result.templateExercises).toHaveLength(
+      definition.days.reduce((count, day) => count + day.exercises.length, 0),
+    )
+    expect(result.templateExercises.every((exercise) => exercise.targetWeightKg === null)).toBe(true)
+    expect(Object.keys(result)).toEqual(['program', 'workoutTemplates', 'templateExercises'])
   })
 })
 
