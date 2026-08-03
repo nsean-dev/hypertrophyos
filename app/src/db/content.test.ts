@@ -57,6 +57,8 @@ describe('content / exercise matching', () => {
 
   it('applies only conservative app-authored content fallbacks', () => {
     expect(getExercise('Band_Assisted_Pull-Up')?.force).toBe('pull')
+    expect(getExercise('Balance_Board')?.force).toBe('static')
+    expect(getExercise('Internal_Rotation_with_Band')?.force).toBe('pull')
     expect(getExercise('Push-Up_Wide')?.force).toBe('push')
     expect(getExercise('Lying_Prone_Quadriceps')?.force).toBe('static')
     expect(getExercise('Double_Kettlebell_Windmill')?.mechanic).toBe('compound')

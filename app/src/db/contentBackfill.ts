@@ -6,8 +6,12 @@ export type ExerciseForce = 'push' | 'pull' | 'static'
 
 /** Force direction is only filled where the movement has one unambiguous vector. */
 export const FORCE_BACKFILL: Record<string, ExerciseForce> = {
+  // Balance-board work is an isometric hold rather than a directional push or pull.
+  Balance_Board: 'static',
   'Band_Assisted_Pull-Up': 'pull',
   Incline_Inner_Biceps_Curl: 'pull',
+  // Match the bundled cable/internal-rotation and external-rotation rows' pull convention.
+  Internal_Rotation_with_Band: 'pull',
   Lying_Prone_Quadriceps: 'static',
   'Push-Up_Wide': 'push',
   Single_Dumbbell_Raise: 'push',
