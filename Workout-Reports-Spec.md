@@ -22,7 +22,9 @@ For a completed workout, the report presents:
 
 The existing exercise/set detail remains available below the report so users can inspect the exact
 logged rows, including optional partial-rep counts on rep-based sets. Warm-ups remain visible there
-but are not included in PR, volume, or target math.
+but are not included in PR, volume, or target math. When a slot carries persisted progression
+metadata, workout detail also shows its advisory action and reason text alongside the exercise
+rows; this explanation does not drive report calculations or replace the logged sets.
 
 For a planned or in-progress workout, the share summary contains the workout status, exercise order,
 target sets/reps or duration, optional rep bounds, target load, rest, target RIR, set-type default,

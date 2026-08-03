@@ -20,8 +20,17 @@ import { buildWorkoutCardSvg, WORKOUT_CARD_DIMENSIONS } from '../../lib/workoutC
 import { estimateCalories } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
+import type { WorkoutExercise } from '../../types'
 
 type CardFormat = 'svg' | 'png'
+
+const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
+  add_reps: 'Add reps',
+  increase_weight: 'Increase load',
+  hold: 'Hold',
+  deload: 'Deload',
+  blocked: 'Blocked',
+}
 
 function cardFileName(workoutName: string, format: CardFormat = 'svg'): string {
   const slug = workoutName
@@ -443,6 +452,18 @@ export default function WorkoutDetail() {
             >
               {exercise?.name ?? we.exerciseId}
             </Link>
+            {((we.progressionReasons ?? []).length > 0 || we.progressionAction != null) && (
+              <div className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
+                <p className="text-[11px] font-semibold uppercase text-accent">
+                  {we.progressionAction ? PROGRESSION_LABELS[we.progressionAction] : 'Recommendation'}
+                </p>
+                {(we.progressionReasons ?? []).length > 0 && (
+                  <p className="mt-0.5 text-xs leading-5 text-muted-deep">
+                    {(we.progressionReasons ?? []).join(' ')}
+                  </p>
+                )}
+              </div>
+            )}
             {(we.selectionReasons ?? []).length > 0 && (
               <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
                 <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">

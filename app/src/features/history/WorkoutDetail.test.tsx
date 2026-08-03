@@ -163,6 +163,12 @@ const ROW_WE: WorkoutExercise = {
   targetWeightKg: 50,
 }
 
+const COMPLETED_BENCH_WE: WorkoutExercise = {
+  ...BENCH_WE,
+  progressionAction: 'increase_weight',
+  progressionReasons: ['Recent sets met the top of the rep range at the current load.'],
+}
+
 const TREADMILL: Exercise = {
   ...BENCH,
   id: 'treadmill',
@@ -212,7 +218,7 @@ const COMPLETED_DATA = {
   workout: WORKOUT,
   blocks: [
     {
-      we: BENCH_WE,
+      we: COMPLETED_BENCH_WE,
       exercise: BENCH,
       sets: [
         exerciseSet('set-bench-warmup', BENCH_WE.id, 0, {
@@ -375,6 +381,8 @@ describe('WorkoutDetail', () => {
     expect(within(rowCard!).getByText('10 reps x 50 kg')).toBeVisible()
     expect(within(rowCard!).getByText('500 kg')).toBeVisible()
     await user.click(within(benchCard!).getByText('Why this exercise?', { exact: true }))
+    expect(within(benchCard!).getByText('Increase load')).toBeVisible()
+    expect(within(benchCard!).getByText('Recent sets met the top of the rep range at the current load.')).toBeVisible()
     expect(within(benchCard!).getByText('Primary mover for Chest.')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Edit Workout' }))

@@ -42,8 +42,9 @@ logged `ExerciseSet` source of truth.
 ## UI
 
 - Active workouts expose a compact **Why this workout?** disclosure when generation reasons exist.
-- Each standard/activity exercise card and completed workout detail expose **Why this exercise?**
-  reasons when selection metadata exists.
+- Each standard/activity exercise card exposes **Why this exercise?** reasons when selection metadata
+  exists; workout detail exposes those selection reasons plus the persisted progression action and
+  reason text when present.
 - The active guided-log implementation may show the session disclosure from the shared workout
   shell; guided-card-specific explanation polish remains compatible with its execution surface.
 
