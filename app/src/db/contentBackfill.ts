@@ -222,6 +222,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   '3_4_Sit-Up': ['adductors'],
   // This lat stretch explicitly uses the abdominal muscles to stabilize the torso.
   'Side-Lying_Floor_Stretch': ['abdominals'],
+  // This quad stretch explicitly lifts the buttocks during the spinal-extension position.
+  Looking_At_Ceiling: ['glutes'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.
