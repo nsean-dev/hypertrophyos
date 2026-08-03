@@ -165,6 +165,13 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // These lateral torso stretches explicitly incline the trunk while the abdominals remain primary.
   Seated_Overhead_Stretch: ['lower back'],
   Standing_Lateral_Stretch: ['lower back'],
+  // Unloaded oblique and cross-body crunches explicitly rotate or side-bend the trunk.
+  Alternate_Heel_Touchers: ['lower back'],
+  'Cross-Body_Crunch': ['lower back'],
+  Decline_Oblique_Crunch: ['lower back'],
+  Elbow_to_Knee: ['lower back'],
+  Oblique_Crunches: ['lower back'],
+  'Oblique_Crunches_-_On_The_Floor': ['lower back'],
   // Plank-supported core work follows the source convention that the shoulders stabilize the support position.
   Plank: ['shoulders'],
   Suspended_Reverse_Crunch: ['shoulders'],

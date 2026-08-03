@@ -613,6 +613,19 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 14, role: 'primary', weight: 1 },
       { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
+    for (const id of [
+      'Alternate_Heel_Touchers',
+      'Cross-Body_Crunch',
+      'Decline_Oblique_Crunch',
+      'Elbow_to_Knee',
+      'Oblique_Crunches',
+      'Oblique_Crunches_-_On_The_Floor',
+    ]) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 14, role: 'primary', weight: 1 },
+        { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
+      ])
+    }
   })
 
   it('keeps reviewed secondary backfills limited to source rows without secondaries', () => {
