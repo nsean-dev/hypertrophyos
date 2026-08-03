@@ -29,6 +29,7 @@ import type { GymProfileSummary, TemplateStartOptions } from '../../db/operation
 import { formatProgramProgress } from '../../lib/programs'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 import {
@@ -256,6 +257,7 @@ export default function WorkoutHome() {
   const gymProfileList: GymProfileSummary[] = gymProfiles ?? []
   const activeGymProfile = gymProfileList.find(({ profile }) => profile.id === plan.activeGymProfileId) ?? null
   const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
+  const scheduleContext = getWorkoutScheduleContext(activeProgram?.program ?? plan)
   const activeProgramDays = useLiveQuery(
     () => activeProgram ? listProgramDaySummaries(activeProgram.program.id) : Promise.resolve([]),
     [activeProgram?.program.id],
@@ -276,6 +278,27 @@ export default function WorkoutHome() {
         <p className="eyebrow text-accent">Today</p>
         <h1 className="mt-1 font-display text-4xl tracking-tight text-ink">Train</h1>
         <p className="mt-1 text-sm text-muted">Build a session and log your sets.</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Today's plan schedule">
+          <span
+            className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
+              scheduleContext.isTrainingDay
+                ? 'border-accent/30 bg-focus text-accent'
+                : 'border-ink/[0.08] bg-surface text-muted'
+            }`}
+          >
+            {scheduleContext.isTrainingDay
+              ? `Training day · ${scheduleContext.sessionDurationMin} min`
+              : scheduleContext.nextTrainingDayLabel
+                ? `Rest day · next ${scheduleContext.nextTrainingDayLabel}`
+                : 'Rest day · no days set'}
+          </span>
+          <NavLink
+            to="/plan"
+            className="text-xs font-semibold uppercase tracking-label text-accent"
+          >
+            Edit schedule
+          </NavLink>
+        </div>
       </div>
 
       {gymProfiles !== undefined && (

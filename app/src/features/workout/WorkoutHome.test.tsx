@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import type { GymProfileSummary } from '../../db/operations'
+import type { GymProfileSummary, ProgramSummary } from '../../db/operations'
 import type { PlanConfig, Workout } from '../../types'
 import WorkoutHome from './WorkoutHome'
 
@@ -46,8 +46,8 @@ const pausedWorkouts: Workout[] = [
 ]
 
 vi.mock('react-router', () => ({
-  NavLink: ({ children, ...props }: { children: ReactNode; [key: string]: unknown }) => (
-    <a {...props}>{children}</a>
+  NavLink: ({ children, to, ...props }: { children: ReactNode; to: string; [key: string]: unknown }) => (
+    <a {...props} href={to}>{children}</a>
   ),
   useNavigate: () => mocks.navigate,
 }))
@@ -193,9 +193,32 @@ const gymProfiles: GymProfileSummary[] = [
   },
 ]
 
-function configureLiveQueries() {
+const activeProgram: ProgramSummary = {
+  program: {
+    id: 'prog-strength',
+    name: 'Strength Block',
+    notes: null,
+    status: 'active',
+    source: 'manual',
+    cycleCount: 4,
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+    workoutsPerWeek: 3,
+    scheduleDays: [2],
+    sessionDurationMin: 60,
+    trainingSplit: 'full_body',
+    goal: 'strength',
+    gymProfileId: null,
+    deloadMode: 'none',
+    createdAt: 1,
+    updatedAt: 2,
+  },
+  dayCount: 1,
+}
+
+function configureLiveQueries(programs: ProgramSummary[] = []) {
   let callIndex = 0
-  const values = [[], pausedWorkouts, [], [], [], gymProfiles, []]
+  const values = [[], pausedWorkouts, [], [], programs, gymProfiles, []]
   vi.mocked(useLiveQuery).mockImplementation(() => values[callIndex++ % values.length] as never)
 }
 
@@ -242,5 +265,36 @@ describe('WorkoutHome paused sessions', () => {
       expect(mocks.applyGymProfile).toHaveBeenCalledWith('gp-commercial')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it('shows the local training-day status and plan link', () => {
+    const userNow = new Date(2026, 7, 2, 12)
+    vi.useFakeTimers()
+    vi.setSystemTime(userNow)
+    mocks.plan = makePlan({ scheduleDays: [0], sessionDurationMin: 45 })
+    try {
+      render(<WorkoutHome />)
+
+      expect(screen.getByText('Training day · 45 min')).toBeVisible()
+      expect(screen.getByRole('link', { name: 'Edit schedule' })).toHaveAttribute('href', '/plan')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('uses the active program schedule before the general plan schedule', () => {
+    const userNow = new Date(2026, 7, 2, 12)
+    vi.useFakeTimers()
+    vi.setSystemTime(userNow)
+    mocks.plan = makePlan({ scheduleDays: [0], sessionDurationMin: 45 })
+    configureLiveQueries([activeProgram])
+    try {
+      render(<WorkoutHome />)
+
+      expect(screen.getByText('Rest day · next Tuesday')).toBeVisible()
+      expect(screen.queryByText('Training day · 45 min')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

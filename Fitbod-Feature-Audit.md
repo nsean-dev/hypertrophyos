@@ -221,7 +221,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Reps in reserve / no-more-reps | Capture effort and failure proximity | Missing | Important for load progression and safety. Add to set/exercise completion. |
 | Max effort day / PR prompts | Prompt high-effort attempts when ready | Missing | Add conservatively from recovery, consistency, and recent performance. |
 | Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Built / Partial | Pausing preserves the local workout and its sets, paused sessions remain visible on Workout Home, and Resume returns them to the active flow; broader stop/backfill/report polish remains. |
-| Workout schedule | Weekly training goal/schedule and reminders | Partial | Workouts/week exists; add planned training days and reminders. |
+| Workout schedule | Weekly training goal/schedule and reminders | Built / Partial | Plan and Program schedules now surface today's training/rest status and session duration on Workout Home; browser reminders remain future work. |
 | Fitness goal | Muscle tone, bodybuilding, strength, powerlifting, general fitness, Olympic weightlifting | Partial | Current goals are simpler. Expand only where generator prescriptions change. |
 | Fitness discipline | Plan-level training discipline selector | Missing / Partial | Treat as a goal/programming dimension, not marketing copy. |
 | Experience | Beginner/intermediate/advanced | Built | Used by generator/recovery after support pass. |
