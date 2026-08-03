@@ -8,9 +8,10 @@ import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { effectiveLoad } from '../../lib/volume'
 import { reportError } from '../../ui/errors'
-import { usePlanConfig } from '../../ui/hooks'
+import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
+import PreviousPerformance from './PreviousPerformance'
 import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
@@ -53,6 +54,7 @@ export default function GuidedExerciseLogCard({
 }: GuidedExerciseLogCardProps) {
   const exercise = getExercise(we.exerciseId)
   const plan = usePlanConfig()
+  const previousPerformance = usePreviousExercisePerformance(we)
   const sets = useLiveQuery(
     () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
     [we.id],
@@ -272,6 +274,8 @@ export default function GuidedExerciseLogCard({
           </div>
         )}
       </div>
+
+      <PreviousPerformance performance={previousPerformance} units={units} />
 
       {/* Previous performance */}
       {rows.length > 0 && (

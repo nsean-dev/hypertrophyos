@@ -19,7 +19,12 @@ import {
   type WeeklyTargetSummary,
 } from '../engines/targets'
 import { computeAchievements, type Achievements } from '../engines/achievements'
-import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet } from '../types'
+import {
+  selectPreviousExercisePerformance,
+  type PreviousExerciseCandidate,
+  type PreviousExercisePerformance,
+} from '../lib/previousPerformance'
+import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet, WorkoutExercise } from '../types'
 
 const DAY_MS = 86_400_000
 
@@ -45,6 +50,36 @@ export function useSettings(): Settings {
 export function usePlanConfig(): PlanConfig {
   const plan = useLiveQuery(() => db.planConfig.get('singleton'), [])
   return plan ? { ...DEFAULT_PLAN, ...plan, id: 'singleton' } : DEFAULT_PLAN
+}
+
+/** Latest completed same-exercise performance, excluding the active workout itself. */
+export function usePreviousExercisePerformance(
+  workoutExercise: Pick<WorkoutExercise, 'id' | 'workoutId' | 'exerciseId'>,
+): PreviousExercisePerformance | null | undefined {
+  return useLiveQuery(async () => {
+    const relatedSlots = await db.workoutExercises
+      .where('exerciseId')
+      .equals(workoutExercise.exerciseId)
+      .toArray()
+    const candidatesByWorkout = new Map<string, PreviousExerciseCandidate>()
+
+    for (const slot of relatedSlots) {
+      if (slot.id === workoutExercise.id || slot.workoutId === workoutExercise.workoutId) continue
+      const workout = await db.workouts.get(slot.workoutId)
+      if (!workout || workout.status !== 'completed') continue
+      const sets = await db.exerciseSets.where('workoutExerciseId').equals(slot.id).sortBy('setIndex')
+      if (sets.length === 0) continue
+      const existing = candidatesByWorkout.get(workout.id)
+      if (existing) existing.sets.push(...sets)
+      else candidatesByWorkout.set(workout.id, { workout, sets: [...sets] })
+    }
+
+    const candidates = [...candidatesByWorkout.values()]
+    for (const candidate of candidates) {
+      candidate.sets.sort((a, b) => a.loggedAt - b.loggedAt || a.setIndex - b.setIndex)
+    }
+    return selectPreviousExercisePerformance(candidates, workoutExercise.workoutId)
+  }, [workoutExercise.exerciseId, workoutExercise.id, workoutExercise.workoutId])
 }
 
 /**

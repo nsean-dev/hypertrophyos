@@ -71,6 +71,17 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   effort source record used by progression; target RIR never overwrites an entered result and is
   not stored on warm-up or timed/activity records.
 
+## Previous performance during logging
+
+- The standard and guided strength cards show the latest completed session that contains the same
+  exercise, excluding the current workout and any planned/in-progress or empty session.
+- The panel is read-only and displays the prior workout name/date plus its exact logged sets,
+  including warm-up markers, reps, optional partial reps, display-converted weight, RIR, and
+  derived load. It is a convenience view over existing `Workout`, `WorkoutExercise`, and
+  `ExerciseSet` rows; it does not create a history cache or mutate source data.
+- When no eligible prior session exists, the panel is omitted so a first-time exercise remains
+  uncluttered. **Copy Last** remains scoped to the current workout's most recent working set.
+
 ## Partial repetitions during logging
 
 - Rep-based standard and guided logging may record an optional non-negative integer

@@ -15,8 +15,9 @@ import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { effectiveLoad } from '../../lib/volume'
 import { reportError, surface } from '../../ui/errors'
-import { usePlanConfig } from '../../ui/hooks'
+import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
+import PreviousPerformance from './PreviousPerformance'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
@@ -39,6 +40,7 @@ export default function ExerciseLogCard({
 }) {
   const exercise = getExercise(we.exerciseId)
   const plan = usePlanConfig()
+  const previousPerformance = usePreviousExercisePerformance(we)
   const sets = useLiveQuery(
     () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
     [we.id],
@@ -263,6 +265,8 @@ export default function ExerciseLogCard({
           </button>
         </div>
       </div>
+
+      <PreviousPerformance performance={previousPerformance} units={units} />
 
       {rows.length > 0 && (
         <p className="border-b border-ink/[0.07] px-3 py-1.5 text-[11px] text-muted-deep">

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   saveExerciseFeedback: vi.fn(),
   usePlanConfig: vi.fn(),
+  usePreviousExercisePerformance: vi.fn(),
 }))
 
 vi.mock('react-router', () => ({
@@ -48,6 +49,7 @@ vi.mock('../../ui/errors', () => ({
 
 vi.mock('../../ui/hooks', () => ({
   usePlanConfig: mocks.usePlanConfig,
+  usePreviousExercisePerformance: mocks.usePreviousExercisePerformance,
 }))
 
 const exercise: Exercise = {
@@ -161,6 +163,7 @@ describe('GuidedExerciseLogCard', () => {
     mocks.reportError.mockReset()
     mocks.saveExerciseFeedback.mockReset().mockResolvedValue(undefined)
     mocks.usePlanConfig.mockReset().mockReturnValue(plan)
+    mocks.usePreviousExercisePerformance.mockReset().mockReturnValue(undefined)
     vi.mocked(useLiveQuery).mockReset().mockImplementation(() => setRows)
   })
 
@@ -193,6 +196,23 @@ describe('GuidedExerciseLogCard', () => {
     expect(previousSets).toHaveTextContent('7')
     expect(previousSets).toHaveTextContent('77.5 kg')
     expect(previousSets).toHaveTextContent('2')
+  })
+
+  it('shows the latest completed same-exercise performance before quick logging', () => {
+    mocks.usePreviousExercisePerformance.mockReturnValue({
+      workoutId: 'previous-workout',
+      workoutName: 'Previous Pull',
+      date: Date.UTC(2026, 6, 20),
+      sets: [makeSet({ id: 'previous-set', workoutExerciseId: 'previous-we', reps: 9, weightKg: 77.5, rir: 2 })],
+    })
+
+    renderCard()
+
+    const previous = screen.getByRole('region', { name: 'Previous workout performance' })
+    expect(previous).toHaveTextContent('Previous Pull')
+    expect(previous).toHaveTextContent('9')
+    expect(previous).toHaveTextContent('77.5 kg')
+    expect(previous).toHaveTextContent('2')
   })
 
   it('quick logs the clicked reps and optional target weight, not stale input state', async () => {

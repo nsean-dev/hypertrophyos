@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   replaceWorkoutExercise: vi.fn(),
   listReplacementCandidates: vi.fn(),
   usePlanConfig: vi.fn(),
+  usePreviousExercisePerformance: vi.fn(),
   reportError: vi.fn(),
   surface: vi.fn(),
 }))
@@ -52,6 +53,7 @@ vi.mock('../../engines/replacement', () => ({
 
 vi.mock('../../ui/hooks', () => ({
   usePlanConfig: mocks.usePlanConfig,
+  usePreviousExercisePerformance: mocks.usePreviousExercisePerformance,
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -183,6 +185,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     mocks.replaceWorkoutExercise.mockReset().mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([replacementCandidate])
     mocks.usePlanConfig.mockReset().mockReturnValue(plan)
+    mocks.usePreviousExercisePerformance.mockReset().mockReturnValue(undefined)
     mocks.reportError.mockReset()
     mocks.surface.mockReset()
     onSetLogged.mockReset()
@@ -199,6 +202,24 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByText('Warm-ups')).toBeVisible()
     expect(screen.getByRole('button', { name: '5 @ 40 kg' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '3 @ 60 kg' })).toBeEnabled()
+  })
+
+  it('shows the latest completed same-exercise performance separately from current rows', () => {
+    mocks.usePreviousExercisePerformance.mockReturnValue({
+      workoutId: 'previous-workout',
+      workoutName: 'Previous Push',
+      date: Date.UTC(2026, 6, 20),
+      sets: [makeSet({ id: 'previous-set', workoutExerciseId: 'previous-we', reps: 10, weightKg: 75, rir: 1 })],
+    })
+
+    renderCard()
+
+    const previous = screen.getByRole('region', { name: 'Previous workout performance' })
+    expect(previous).toHaveTextContent('Last Workout')
+    expect(previous).toHaveTextContent('Previous Push')
+    expect(previous).toHaveTextContent('10')
+    expect(previous).toHaveTextContent('75 kg')
+    expect(previous).toHaveTextContent('1')
   })
 
   it('uses the persisted generated warm-up plan and logs its exact prescription', async () => {
