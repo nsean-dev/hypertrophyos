@@ -6,13 +6,16 @@ import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import type { Workout } from '../../types'
+import type { GymProfileSummary } from '../../db/operations'
+import type { PlanConfig, Workout } from '../../types'
 import WorkoutHome from './WorkoutHome'
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   reportError: vi.fn(),
   resumeWorkout: vi.fn(),
+  applyGymProfile: vi.fn(),
+  plan: undefined as PlanConfig | undefined,
 }))
 
 const pausedWorkouts: Workout[] = [
@@ -62,6 +65,7 @@ vi.mock('../../db/content', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
+  applyGymProfile: (...args: unknown[]) => mocks.applyGymProfile(...args),
   createWorkout: vi.fn(),
   createWorkoutFromOnDemand: vi.fn(),
   createWorkoutFromProgramNextDay: vi.fn(),
@@ -74,6 +78,7 @@ vi.mock('../../db/operations', () => ({
   importWorkoutTemplateJson: vi.fn(),
   listProgramDaySummaries: vi.fn(),
   listProgramSummaries: vi.fn(),
+  listGymProfileSummaries: vi.fn(),
   listTemplateSummaries: vi.fn(),
   moveTemplateExercise: vi.fn(),
   removeTemplateExercise: vi.fn(),
@@ -111,9 +116,86 @@ vi.mock('../../ui/widgets/OnDemandWorkoutSection', () => ({
   OnDemandWorkoutSection: () => null,
 }))
 
+vi.mock('../../ui/hooks', () => ({
+  usePlanConfig: () => mocks.plan,
+}))
+
+function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
+  return {
+    id: 'singleton',
+    workoutsPerWeek: 4,
+    scheduleDays: [1, 3, 5, 6],
+    sessionDurationMin: 45,
+    experience: 'intermediate',
+    trainingSplit: 'full_body',
+    goal: 'build_muscle',
+    exerciseVariability: 'balanced',
+    focusExercisesEnabled: true,
+    warmupSetsEnabled: true,
+    circuitsSupersetsEnabled: false,
+    timedIntervalsEnabled: false,
+    cardioEnabled: false,
+    stretchingEnabled: false,
+    activeGymProfileId: null,
+    equipment: [],
+    bodyweightOnly: false,
+    focusMuscleTargets: [],
+    deprioritizedMuscleGroupIds: [],
+    limitationNotes: null,
+    loadingIncrementKg: 2.5,
+    availableWeightsKg: [],
+    dumbbellWeightsKg: [],
+    kettlebellWeightsKg: [],
+    cableWeightsKg: [],
+    machineWeightsKg: [],
+    barWeightKg: 20,
+    availablePlatesKg: [],
+    ...overrides,
+  }
+}
+
+const gymProfiles: GymProfileSummary[] = [
+  {
+    profile: {
+      id: 'gp-home',
+      name: 'Home gym',
+      bodyweightOnly: false,
+      loadingIncrementKg: 2.5,
+      availableWeightsKg: [],
+      dumbbellWeightsKg: [],
+      kettlebellWeightsKg: [],
+      cableWeightsKg: [],
+      machineWeightsKg: [],
+      barWeightKg: 20,
+      availablePlatesKg: [20, 10],
+      createdAt: 1,
+      updatedAt: 2,
+    },
+    equipment: ['barbell', 'dumbbell'],
+  },
+  {
+    profile: {
+      id: 'gp-commercial',
+      name: 'Commercial gym',
+      bodyweightOnly: false,
+      loadingIncrementKg: 1.25,
+      availableWeightsKg: [],
+      dumbbellWeightsKg: [],
+      kettlebellWeightsKg: [],
+      cableWeightsKg: [],
+      machineWeightsKg: [],
+      barWeightKg: 20,
+      availablePlatesKg: [20, 10, 5],
+      createdAt: 3,
+      updatedAt: 4,
+    },
+    equipment: ['barbell', 'cable', 'machine'],
+  },
+]
+
 function configureLiveQueries() {
   let callIndex = 0
-  const values = [[], pausedWorkouts, [], [], [], []]
+  const values = [[], pausedWorkouts, [], [], [], gymProfiles, []]
   vi.mocked(useLiveQuery).mockImplementation(() => values[callIndex++ % values.length] as never)
 }
 
@@ -122,6 +204,8 @@ describe('WorkoutHome paused sessions', () => {
     mocks.navigate.mockReset()
     mocks.reportError.mockReset()
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
+    mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
+    mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
     vi.mocked(useLiveQuery).mockReset()
     configureLiveQueries()
   })
@@ -143,5 +227,20 @@ describe('WorkoutHome paused sessions', () => {
       expect(mocks.resumeWorkout).toHaveBeenCalledWith('paused-new')
       expect(mocks.navigate).toHaveBeenCalledWith('/workout/paused-new')
     })
+  })
+
+  it('shows the active profile and switches profiles without navigating', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    expect(screen.getByRole('button', { name: 'Home gym active' })).toBeVisible()
+    expect(screen.getByText('2 equipment · 2.5 kg step')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Use Commercial gym' }))
+
+    await waitFor(() => {
+      expect(mocks.applyGymProfile).toHaveBeenCalledWith('gp-commercial')
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 })

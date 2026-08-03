@@ -18,12 +18,14 @@ import {
   importWorkoutTemplateJson,
   listProgramDaySummaries,
   listProgramSummaries,
+  listGymProfileSummaries,
   listTemplateSummaries,
   removeTemplateExercise,
   resumeWorkout,
   sortPausedWorkouts,
+  applyGymProfile,
 } from '../../db/operations'
-import type { TemplateStartOptions } from '../../db/operations'
+import type { GymProfileSummary, TemplateStartOptions } from '../../db/operations'
 import { formatProgramProgress } from '../../lib/programs'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -38,9 +40,11 @@ import {
   ProgramAdherenceWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
+import { usePlanConfig } from '../../ui/hooks'
 
 export default function WorkoutHome() {
   const navigate = useNavigate()
+  const plan = usePlanConfig()
   const templateFileRef = useRef<HTMLInputElement>(null)
   const [generating, setGenerating] = useState(false)
   const [musclePickerOpen, setMusclePickerOpen] = useState(false)
@@ -53,6 +57,7 @@ export default function WorkoutHome() {
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
   const [startingOnDemand, setStartingOnDemand] = useState<string | null>(null)
   const [resumingWorkout, setResumingWorkout] = useState<string | null>(null)
+  const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
 
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
@@ -67,6 +72,7 @@ export default function WorkoutHome() {
   )
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
   const programs = useLiveQuery(() => listProgramSummaries(), [])
+  const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
 
   async function start() {
     let id: string
@@ -124,6 +130,18 @@ export default function WorkoutHome() {
       reportError(err, 'Could not resume workout')
     } finally {
       setResumingWorkout(null)
+    }
+  }
+
+  async function switchGymProfile(profileId: string) {
+    if (switchingProfile || plan.activeGymProfileId === profileId) return
+    setSwitchingProfile(profileId)
+    try {
+      await applyGymProfile(profileId)
+    } catch (err) {
+      reportError(err, 'Could not switch gym profile')
+    } finally {
+      setSwitchingProfile(null)
     }
   }
 
@@ -235,6 +253,8 @@ export default function WorkoutHome() {
   const onDemandWorkouts = listOnDemandWorkouts()
   const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
   const templateList = templates ?? []
+  const gymProfileList: GymProfileSummary[] = gymProfiles ?? []
+  const activeGymProfile = gymProfileList.find(({ profile }) => profile.id === plan.activeGymProfileId) ?? null
   const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
   const activeProgramDays = useLiveQuery(
     () => activeProgram ? listProgramDaySummaries(activeProgram.program.id) : Promise.resolve([]),
@@ -257,6 +277,61 @@ export default function WorkoutHome() {
         <h1 className="mt-1 font-display text-4xl tracking-tight text-ink">Train</h1>
         <p className="mt-1 text-sm text-muted">Build a session and log your sets.</p>
       </div>
+
+      {gymProfiles !== undefined && (
+        <section className="rounded-card border border-ink/[0.08] bg-surface p-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div className="min-w-0">
+              <p className="eyebrow text-accent">Gym profile</p>
+              <h2 className="mt-1 truncate font-display text-2xl text-ink">
+                {activeGymProfile?.profile.name ?? 'Inline plan settings'}
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                {activeGymProfile
+                  ? `${activeGymProfile.equipment.length} equipment · ${activeGymProfile.profile.loadingIncrementKg} kg step`
+                  : 'No saved profile is active. Workout generation uses the settings in My Plan.'}
+              </p>
+            </div>
+            <NavLink
+              to="/plan"
+              className="shrink-0 text-xs font-semibold uppercase tracking-label text-accent"
+            >
+              Edit plan
+            </NavLink>
+          </div>
+          {gymProfileList.length === 0 ? (
+            <NavLink
+              to="/plan"
+              className="mt-3 inline-flex rounded-lg border border-accent/30 bg-focus px-3 py-2 text-xs font-semibold text-accent"
+            >
+              Set up a gym profile
+            </NavLink>
+          ) : (
+            <div className="mt-3 flex flex-wrap gap-2">
+              {gymProfileList.map(({ profile }) => {
+                const active = plan.activeGymProfileId === profile.id
+                return (
+                  <button
+                    key={profile.id}
+                    type="button"
+                    aria-label={active ? `${profile.name} active` : `Use ${profile.name}`}
+                    aria-pressed={active}
+                    onClick={() => void switchGymProfile(profile.id)}
+                    disabled={active || switchingProfile != null}
+                    className={
+                      active
+                        ? 'rounded-lg border border-accent/40 bg-focus px-3 py-2 text-xs font-semibold text-accent disabled:opacity-100'
+                        : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2 text-xs font-semibold text-muted hover:border-accent/50 hover:text-ink disabled:opacity-50'
+                    }
+                  >
+                    {switchingProfile === profile.id ? 'Switching...' : active ? 'Active' : profile.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Dashboard Widgets */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

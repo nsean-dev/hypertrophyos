@@ -230,7 +230,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Focus areas | Prioritize body areas/muscles | Missing / Partial | Could merge with target-muscle and weekly target flows. |
 | Target muscles / pick muscles | Generate a workout around chosen muscles | Built / Partial | Workout Home now offers a today-only picker across the 14 canonical muscle groups; the shared generator keeps recovery and plan safeguards, while richer per-session duration/equipment overrides remain. |
 | Exercise diversity | More consistent vs more varied recommendations | Built / Partial | Generator has variability concept; UX should make it concrete. |
-| Gym profiles | Named locations and equipment sets | Built / Partial | Ensure profile switching is fast and visible on Workout tab. |
+| Gym profiles | Named locations and equipment sets | Built / Partial | Plan owns full profile editing; Workout Home now shows the active equipment context and offers fast switching, while richer location metadata remains out of scope. |
 | Equipment inventory | Available equipment and equipment weights | Partial | Need detailed weights for dumbbells/kettlebells/barbells/bands/machines. |
 | Bodyweight-only | Toggle bodyweight-only workouts | Built / Partial | Per-exercise bodyweight load fractions now feed recovery/strength; keep tuning as real logs accumulate. |
 | Cardio preferences | Add cardio to plan | Built / Partial | Plan toggle now adds one eligible cardio slot to generated workouts; richer cardio programming and UI controls remain. |
