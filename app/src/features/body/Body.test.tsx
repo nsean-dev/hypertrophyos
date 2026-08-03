@@ -48,9 +48,9 @@ function recoveryState(muscleGroupId: number, recoveredPct: number): MuscleRecov
   }
 }
 
-function renderBody({ withMuscleDetail = false }: { withMuscleDetail?: boolean } = {}) {
+function renderBody({ withMuscleDetail = false, initialEntry = '/body' }: { withMuscleDetail?: boolean; initialEntry?: string } = {}) {
   return render(
-    <MemoryRouter initialEntries={['/body']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <Routes>
         <Route path="/body" element={<Body />} />
         <Route
@@ -78,6 +78,14 @@ describe('Body recovery and muscle navigation', () => {
     renderBody()
 
     expect(screen.getByText('Loading recovery...')).toBeVisible()
+    expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
+  })
+
+  it('opens directly on the composition view when requested by the dashboard', () => {
+    renderBody({ initialEntry: '/body?view=composition' })
+
+    expect(screen.getByRole('button', { name: 'composition' })).toHaveClass('bg-accent')
+    expect(screen.getByText('Trends')).toBeVisible()
     expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
   })
 

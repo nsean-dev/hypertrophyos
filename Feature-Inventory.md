@@ -31,6 +31,7 @@ A floating **Start Workout** button appears across most tabs.
 - Generated sessions expose compact **Why this workout?** and **Why this exercise?** disclosures from the transparent selection/progression context.
 - Workout Home shows at most one derived **Controlled top set** prompt when a familiar lift has consistent recent performance and all of its primary muscles are recovered; it never creates or mutates a workout.
 - Large **Start Workout** call-to-action.
+- Workout Home dashboard widgets include a derived local body-composition card with the latest weight/body-fat values, short trend sparklines, and a link into the Body composition view.
 
 ### Exercise library / custom exercises
 - Browse/search/filter the bundled exercise library plus local custom exercises.

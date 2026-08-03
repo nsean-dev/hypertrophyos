@@ -241,7 +241,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Injuries / limitations | Avoid or modify movements around injuries | Built / Partial | `PlanConfig` now stores six known conservative movement-family tags. New generator recommendations and replacement candidates filter explicit matching markers and explain the active labels; the existing free-form note remains advisory. Pregnancy mode, medical assessment, and automatic modification remain future work. |
 | Body tab recovery | Muscle recovery percentage and body map | Built | Keep transparent model, not Fitbod's proprietary formula. |
 | Body tab strength | Overall and per-muscle strength, est-1RM trends | Built | Current strength engine and charts cover most core parity. |
-| Body composition | Weight/body fat/measurements tracking | Built | Body stores local weight, body-fat, and measurement snapshots with history and trends; platform sync remains a later P5 decision. |
+| Body composition | Weight/body fat/measurements tracking | Built | Body stores local weight, body-fat, and measurement snapshots with history and trends; Workout Home also surfaces the latest local weight/body-fat trend; platform sync remains a later P5 decision. |
 | Progress photos | Local photo storage/comparison | Built / Partial | Body stores, compares, deletes, and full-backup-restores local pose-tagged photos; upload/sync is intentionally excluded from the first local-first release. |
 | Weekly targets | Weekly set targets by muscle group | Built | Already follows primary=1 / secondary=0.5 weighting. |
 | Exercise history | Per-exercise results and trends | Built | Add exercise percentiles later if source data/privacy model supports it. |

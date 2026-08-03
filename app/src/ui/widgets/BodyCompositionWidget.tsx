@@ -1,0 +1,114 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
+import { db } from '../../db/db'
+import { summarizeBodyMetrics, type NumericBodyMetricTrend } from '../../lib/bodyMetricTrend'
+import { formatWeight } from '../../lib/units'
+import { useSettings } from '../hooks'
+import Sparkline from '../Sparkline'
+
+function formatDate(ms: number | null): string {
+  return ms == null
+    ? 'No snapshots yet'
+    : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+function formatDelta(latest: number | null, previous: number | null, suffix: string): string | null {
+  if (latest == null || previous == null) return null
+  const delta = Number((latest - previous).toFixed(1))
+  return `${delta > 0 ? '+' : ''}${delta}${suffix}`
+}
+
+function MetricTrend({
+  label,
+  trend,
+  formatValue,
+  suffix,
+  color,
+}: {
+  label: string
+  trend: NumericBodyMetricTrend
+  formatValue: (value: number) => string
+  suffix: string
+  color: string
+}) {
+  const delta = formatDelta(trend.latest, trend.previous, suffix)
+  return (
+    <div className="min-w-0 rounded-lg bg-base-deep p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-xs font-medium text-muted">{label}</p>
+        {delta && <span className="text-[11px] tabular-nums text-muted-deep">{delta}</span>}
+      </div>
+      <p className="mt-1 font-display text-2xl tabular-nums text-ink">
+        {trend.latest == null ? '-' : formatValue(trend.latest)}
+      </p>
+      {trend.series.length >= 2 ? (
+        <div className="mt-2 h-10" aria-label={`${label} trend`}>
+          <Sparkline values={trend.series} height={40} color={color} />
+        </div>
+      ) : (
+        <p className="mt-2 text-[11px] text-muted-deep">Add another snapshot for a trend.</p>
+      )}
+    </div>
+  )
+}
+
+export function BodyCompositionWidget() {
+  const metrics = useLiveQuery(
+    () => db.bodyMetrics.orderBy('loggedAt').reverse().toArray(),
+    [],
+  )
+  const settings = useSettings()
+
+  if (metrics === undefined) {
+    return (
+      <div className="rounded-card border border-ink/10 bg-surface p-4">
+        <p className="eyebrow text-muted">Body Composition</p>
+        <p className="mt-1 text-sm text-muted-deep">Loading body data...</p>
+      </div>
+    )
+  }
+
+  const summary = summarizeBodyMetrics(metrics)
+  const hasMetric = summary.bodyweightKg.latest != null || summary.bodyFatPct.latest != null
+
+  return (
+    <section className="rounded-card border border-ink/10 bg-surface p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow text-muted">Body Composition</p>
+          <p className="mt-1 text-xs text-muted-deep">Latest snapshot: {formatDate(summary.latestSnapshotAt)}</p>
+        </div>
+        <Link
+          to="/body?view=composition"
+          aria-label="Open body composition"
+          className="shrink-0 text-xs font-semibold uppercase tracking-label text-accent"
+        >
+          Open Body
+        </Link>
+      </div>
+
+      {!hasMetric ? (
+        <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
+          Add a body snapshot in Body to track weight and body-fat trends.
+        </p>
+      ) : (
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <MetricTrend
+            label="Weight"
+            trend={summary.bodyweightKg}
+            formatValue={(value) => formatWeight(value, settings.units, 1)}
+            suffix={` ${settings.units}`}
+            color="#86B0FF"
+          />
+          <MetricTrend
+            label="Body fat"
+            trend={summary.bodyFatPct}
+            formatValue={(value) => `${Number(value.toFixed(1))}%`}
+            suffix="%"
+            color="#5BD58A"
+          />
+        </div>
+      )}
+    </section>
+  )
+}

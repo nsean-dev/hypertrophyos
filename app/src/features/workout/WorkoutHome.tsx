@@ -44,6 +44,7 @@ import {
   RecentPRsWidget,
   ProgramAdherenceWidget,
   MaxEffortPromptWidget,
+  BodyCompositionWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { usePlanConfig } from '../../ui/hooks'
@@ -376,6 +377,7 @@ export default function WorkoutHome() {
         <RecentPRsWidget />
         <ProgramAdherenceWidget />
         <MaxEffortPromptWidget />
+        <BodyCompositionWidget />
       </div>
 
       {activeWorkout ? (

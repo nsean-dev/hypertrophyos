@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
@@ -761,7 +761,13 @@ function StrengthView() {
 }
 
 export default function Body() {
-  const [view, setView] = useState<BodyView>('recovery')
+  const [params] = useSearchParams()
+  const [view, setView] = useState<BodyView>(() => {
+    const requested = params.get('view')
+    return requested === 'strength' || requested === 'composition' || requested === 'photos'
+      ? requested
+      : 'recovery'
+  })
   return (
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
