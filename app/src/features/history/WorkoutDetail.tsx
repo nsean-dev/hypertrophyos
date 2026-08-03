@@ -183,6 +183,7 @@ export default function WorkoutDetail() {
             weightKg: set.weightKg,
             isWarmup: set.isWarmup,
             multiplier: set.multiplier,
+            partialReps: set.partialReps,
             rir: set.rir,
             hitFailure: set.hitFailure,
           })),
@@ -363,7 +364,7 @@ export default function WorkoutDetail() {
                   <span className="text-muted">
                     {s.durationS != null
                       ? `${formatActivityDuration(s.durationS)} timed`
-                      : `${s.reps ?? '-'} reps${
+                      : `${s.reps ?? '-'} reps${s.partialReps != null ? ` +${s.partialReps} partial` : ''}${
                           s.weightKg != null && s.weightKg > 0
                             ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
                             : ''

@@ -6,6 +6,7 @@ export interface WorkoutReportSet {
   weightKg: number | null
   isWarmup: boolean
   multiplier: number
+  partialReps?: number | null
   rir?: number | null
   hitFailure?: boolean | null
 }
@@ -28,6 +29,7 @@ export interface WorkoutReportInput {
 function setLabel(set: WorkoutReportSet, index: number, units: Units): string {
   const slot = set.isWarmup ? `W${index + 1}` : `${index + 1}`
   const reps = set.reps == null ? '-' : `${set.reps} reps`
+  const partialReps = set.partialReps != null ? ` +${set.partialReps} partial` : ''
   const weight =
     set.weightKg != null && set.weightKg > 0
       ? ` x ${Number(kgToDisplay(set.weightKg, units).toFixed(1))} ${units}`
@@ -37,7 +39,7 @@ function setLabel(set: WorkoutReportSet, index: number, units: Units): string {
     set.rir != null ? `RIR ${set.rir}` : '',
     set.hitFailure ? 'failure' : '',
   ].filter(Boolean)
-  return `${slot}. ${reps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`
+  return `${slot}. ${reps}${partialReps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`
 }
 
 export function buildWorkoutReport(input: WorkoutReportInput): string {

@@ -33,6 +33,7 @@ interface GuidedExerciseLogCardProps {
 
 interface SetDraft {
   reps: string | number
+  partialReps: string | number
   weight: string | number
   note: string
   multiplier: string
@@ -57,6 +58,7 @@ export default function GuidedExerciseLogCard({
     [we.id],
   )
   const [reps, setReps] = useState('')
+  const [partialReps, setPartialReps] = useState('')
   const [weight, setWeight] = useState('')
   const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
@@ -101,6 +103,7 @@ export default function GuidedExerciseLogCard({
   async function add(
     draft: SetDraft = {
       reps,
+      partialReps,
       weight,
       note,
       multiplier,
@@ -110,6 +113,7 @@ export default function GuidedExerciseLogCard({
     },
   ) {
     const r = parseNonNegative(String(draft.reps))
+    const partial = parseNonNegative(String(draft.partialReps))
     const wDisplay = parseNonNegative(String(draft.weight))
     const m = parseNonNegative(draft.multiplier)
     const rpeReserve = parseNonNegative(draft.rir)
@@ -121,6 +125,7 @@ export default function GuidedExerciseLogCard({
         weightKg,
         isWarmup: draft.isWarmup,
         multiplier: m ?? 1,
+        ...(partial == null ? {} : { partialReps: partial }),
         rir: draft.isWarmup ? null : rpeReserve,
         hitFailure: draft.hitFailure,
         note: cleanNote || null,
@@ -130,6 +135,7 @@ export default function GuidedExerciseLogCard({
       return
     }
     setReps('')
+    setPartialReps('')
     setWeight('')
     setNote('')
     setMultiplier('')
@@ -156,6 +162,7 @@ export default function GuidedExerciseLogCard({
   function prefillFromLast() {
     if (!lastWorking) return
     setReps(lastWorking.reps != null ? String(lastWorking.reps) : '')
+    setPartialReps(lastWorking.partialReps != null ? String(lastWorking.partialReps) : '')
     setWeight(
       lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
     )
@@ -168,6 +175,7 @@ export default function GuidedExerciseLogCard({
   function quickAdd(repsValue: number, weightValue?: number) {
     const quickDraft: SetDraft = {
       reps: String(repsValue),
+      partialReps,
       weight: weightValue === undefined ? '' : String(weightValue),
       note,
       multiplier,
@@ -281,7 +289,9 @@ export default function GuidedExerciseLogCard({
               <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
                 {s.isWarmup ? 'W' : i + 1}
               </span>
-              <span className="text-sm text-ink">{s.reps ?? '-'}</span>
+              <span className="text-sm text-ink">
+                {s.reps ?? '-'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
+              </span>
               <span className="text-sm text-ink">
                 {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
               </span>
@@ -325,7 +335,7 @@ export default function GuidedExerciseLogCard({
         </div>
 
         {/* Manual entry */}
-        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div>
             <label className="mb-1 block text-xs text-muted-deep">Reps</label>
             <input
@@ -333,6 +343,20 @@ export default function GuidedExerciseLogCard({
               onChange={(e) => setReps(e.target.value)}
               inputMode="numeric"
               placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+              className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs text-muted-deep">Partial reps</label>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={partialReps}
+              onChange={(e) => setPartialReps(e.target.value)}
+              inputMode="numeric"
+              placeholder="0"
+              aria-label="Partial reps"
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>

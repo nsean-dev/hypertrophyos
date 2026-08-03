@@ -193,7 +193,7 @@ describe('buildImportRecords', () => {
       session([
         {
           name: KNOWN,
-          rows: [row({ reps: -5, weightKg: NaN as unknown as number, multiplier: 0, note: '  set cue  ' })],
+          rows: [row({ reps: -5, weightKg: NaN as unknown as number, multiplier: 0, partialReps: 2.6, note: '  set cue  ' })],
         },
       ]),
     ])
@@ -202,6 +202,7 @@ describe('buildImportRecords', () => {
     expect(s.weightKg).toBeNull() // NaN -> null
     expect(s.multiplier).toBe(1) // 0 -> 1
     expect(s.note).toBe('set cue') // whitespace-only edges are removed at import
+    expect(s.partialReps).toBe(3) // partial reps are stored as a whole count
     expect(s.rir).toBeNull()
     expect(s.hitFailure).toBe(false)
   })
@@ -1710,10 +1711,15 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].roundRestSeconds).toBeNull()
     expect(backup.data.workoutExercises[0].warmupSets).toBeNull()
     expect(backup.data.exerciseSets[0].reps).toBeNull()
+    expect(backup.data.exerciseSets[0].partialReps).toBeNull() // absent on older backups
     expect(backup.data.exerciseSets[0].multiplier).toBe(1)
     expect(backup.data.exerciseSets[0].rir).toBe(10)
     expect(backup.data.exerciseSets[0].hitFailure).toBe(true)
     expect(backup.data.bodyMetrics[0].bodyFatPct).toBe(100)
+
+    const withPartial = backupFixture()
+    Object.assign(withPartial.data.exerciseSets[0], { partialReps: 2.6 })
+    expect(normalizeHypertrophyOSBackup(withPartial).data.exerciseSets[0].partialReps).toBe(3)
   })
 
   it('normalizes durable exercise feedback records', () => {

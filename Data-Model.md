@@ -277,12 +277,14 @@ An exercise slot within a workout, in order.
 | is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
 | note | text? | Note | |
 | multiplier | float | multiplier | per-side loading (e.g. dumbbells = 2.0) |
+| partial_reps | int? | partialReps | optional count of additional partial reps completed after the full `reps` count; non-negative; does not change current full-rep-derived volume/strength/recovery math |
 | rir | int? | | reps in reserve, 0–10; optional effort signal for progression |
 | hit_failure | bool | | true when the set reached failure / no more reps |
 | logged_at | datetime | Date | |
 | is_pr | bool | | derived flag |
 
 > **Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
+> `partial_reps` is preserved as an actual logging detail, but has no derived-metric weighting until a separate transparent rule is designed.
 
 `WarmupSetPrescription` is a planned, non-logged ramp-up entry with `reps` and optional `weight_kg`.
 It is copied with the workout slot and template prescription, but becomes an `ExerciseSet` only
@@ -406,8 +408,8 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 ## Import & export
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
-- **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
-- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays and `targetRir` are additive fields on the existing workout/template records; old backups default them to null, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+- **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps`; the parser continues to accept the older 11-column export for round-trip compatibility with data already created by the app.
+- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays and `targetRir` are additive fields on the existing workout/template records, and `partialReps` is an additive field on logged `ExerciseSet` records; old backups default missing values to null, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

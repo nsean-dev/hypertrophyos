@@ -217,10 +217,11 @@ MacroFactor supports:
 - set unchecking/editing after accidental logging.
 
 HypertrophyOS target:
-- Keep the existing optional `ExerciseSet.rir` and `hitFailure` fields; future `ExerciseSet`
-  expansion should be careful about:
+- Keep the existing optional `ExerciseSet.rir` and `hitFailure` fields. `ExerciseSet.partialReps`
+  now records an optional non-negative count of actual partial reps, remains editable and visible
+  in exports/reports, and is intentionally excluded from derived math until a transparent weighting
+  rule is specified. Future `ExerciseSet` expansion should be careful about:
   - `setType`,
-  - `partialReps`,
   - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
   - left/right side support for unilateral exercises.
 - Keep prescription-level `targetRir` separate from the actual logged `ExerciseSet` result.
@@ -409,7 +410,7 @@ P4 should now be ordered:
 3. Program editor: cycles, days, rest days, exercises, sets, rep ranges, RIR, rest, set types.
 4. Saved workouts as a simpler template surface.
 5. Guided active workout mode.
-6. RIR, partial reps, failure, myo/drop sets.
+6. Partial reps, RIR, failure, myo/drop sets.
 7. Update-program toggle for in-session structural edits.
 8. Dashboard/report polish.
 9. Progress photos and before/after comparison.

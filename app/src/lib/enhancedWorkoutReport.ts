@@ -85,6 +85,7 @@ export interface ExerciseSummary {
     weightKg: number | null
     isWarmup: boolean
     multiplier: number
+    partialReps?: number | null
     rir?: number | null
     hitFailure?: boolean | null
   }[]
@@ -188,6 +189,7 @@ export async function buildEnhancedWorkoutReport(
       weightKg: s.weightKg,
       isWarmup: s.isWarmup,
       multiplier: s.multiplier,
+      partialReps: s.partialReps,
       rir: s.rir,
       hitFailure: s.hitFailure,
     })),
@@ -518,6 +520,7 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
     exercise.sets.forEach((set, index) => {
       const slot = set.isWarmup ? `W${index + 1}` : `${index + 1}`
       const reps = set.reps == null ? '-' : `${set.reps} reps`
+      const partialReps = set.partialReps != null ? ` +${set.partialReps} partial` : ''
       const weight = set.weightKg != null && set.weightKg > 0
         ? ` x ${Number(kgToDisplay(set.weightKg, report.units).toFixed(1))} ${report.units}`
         : ''
@@ -526,7 +529,7 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
         set.rir != null ? `RIR ${set.rir}` : '',
         set.hitFailure ? 'failure' : '',
       ].filter(Boolean)
-      lines.push(`  ${slot}. ${reps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
+      lines.push(`  ${slot}. ${reps}${partialReps}${weight}${multiplier}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
     })
   }
 

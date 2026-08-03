@@ -10,7 +10,7 @@ const SAMPLE_ROWS = [
 export function buildSampleWorkoutCsv(loggedAt = Date.now()): string {
   const date = formatExportDate(loggedAt)
   const rows = SAMPLE_ROWS.map(({ exercise, reps, weightKg }) =>
-    [date, exercise, reps, weightKg, 0, 0, 0, 0, 'false', '', 1].join(','),
+    [date, exercise, reps, weightKg, 0, 0, 0, 0, 'false', '', 1, ''].join(','),
   )
   return [CSV_HEADER, ...rows].join('\n')
 }

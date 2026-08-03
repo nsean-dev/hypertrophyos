@@ -101,6 +101,8 @@ export interface ExerciseSet {
   isWarmup: boolean
   note: string | null
   multiplier: number
+  /** Optional count of additional partial reps after the full reps count. */
+  partialReps?: number | null
   rir: number | null
   hitFailure: boolean
   loggedAt: number

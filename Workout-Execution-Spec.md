@@ -66,6 +66,21 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   effort source record used by progression; target RIR never overwrites an entered result and is
   not stored on warm-up or timed/activity records.
 
+## Partial repetitions during logging
+
+- Rep-based standard and guided logging may record an optional non-negative integer
+  `ExerciseSet.partialReps` value for additional partial reps completed after the full `reps`
+  count. The full-rep field remains the count of completed full repetitions; a blank partial-rep
+  entry is stored as null.
+- Partial reps are actual-set source data: they remain editable on the active row and visible in
+  history and completed reports. Timed/activity records keep the field null because partial reps
+  do not apply to those logging modes.
+- JSON backup and the current CSV export preserve the field. CSV import remains backward-compatible
+  with the legacy 11-column export by defaulting the missing field to null.
+- Until a separately reviewed weighting rule exists, volume, recovery, strength, PR, target-progress,
+  and progression calculations continue to use full `reps` only. The app must not silently estimate
+  fractional full-rep equivalents from a partial count.
+
 ## Workout-tab behavior
 
 - The Workout tab keeps its existing single current `in_progress` affordance.

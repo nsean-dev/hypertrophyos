@@ -45,6 +45,7 @@ export default function ExerciseLogCard({
   )
   const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
   const [reps, setReps] = useState('')
+  const [partialReps, setPartialReps] = useState('')
   const [weight, setWeight] = useState('')
   const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
@@ -98,6 +99,7 @@ export default function ExerciseLogCard({
   async function add() {
     const r = parseNonNegative(reps)
     const wDisplay = parseNonNegative(weight)
+    const partial = parseNonNegative(partialReps)
     const m = parseNonNegative(multiplier)
     const rpeReserve = parseNonNegative(rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
@@ -108,6 +110,7 @@ export default function ExerciseLogCard({
         weightKg,
         isWarmup: warmup,
         multiplier: m ?? 1,
+        ...(partial == null ? {} : { partialReps: partial }),
         rir: warmup ? null : rpeReserve,
         hitFailure,
         note: cleanNote || null,
@@ -117,6 +120,7 @@ export default function ExerciseLogCard({
       return
     }
     setReps('')
+    setPartialReps('')
     setWeight('')
     setNote('')
     setMultiplier('')
@@ -155,6 +159,7 @@ export default function ExerciseLogCard({
   function prefillFromLast() {
     if (!lastWorking) return
     setReps(lastWorking.reps != null ? String(lastWorking.reps) : '')
+    setPartialReps(lastWorking.partialReps != null ? String(lastWorking.partialReps) : '')
     setWeight(
       lastWorking.weightKg != null ? String(Number(kgToDisplay(lastWorking.weightKg, units).toFixed(1))) : '',
     )
@@ -305,9 +310,10 @@ export default function ExerciseLogCard({
 
       {rows.length > 0 && (
         <div className="px-3 py-2">
-          <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+          <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
             <span>Set</span>
             <span>Reps</span>
+            <span title="partial reps">Part</span>
             <span>Weight ({units})</span>
             <span>Mult</span>
             <span>RIR</span>
@@ -322,7 +328,7 @@ export default function ExerciseLogCard({
         </div>
       )}
 
-      <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
+      <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
         <button
           onClick={prefillFromLast}
           disabled={!lastWorking}
@@ -336,6 +342,14 @@ export default function ExerciseLogCard({
           onChange={(e) => setReps(e.target.value)}
           inputMode="numeric"
           placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+          className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+        />
+        <input
+          value={partialReps}
+          onChange={(e) => setPartialReps(e.target.value)}
+          inputMode="numeric"
+          placeholder="0"
+          title="partial reps"
           className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
         />
         <input
@@ -408,7 +422,7 @@ function SetRow({
 }) {
   const load = effectiveLoad(set)
   return (
-    <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 py-1">
+    <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 py-1">
       <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
         {set.isWarmup ? 'W' : index + 1}
       </span>
@@ -416,6 +430,14 @@ function SetRow({
         defaultValue={set.reps ?? ''}
         onBlur={(e) => surface(updateSet(set.id, { reps: parseNonNegative(e.target.value) }), 'Could not save set')}
         inputMode="numeric"
+        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+      />
+      <input
+        defaultValue={set.partialReps ?? ''}
+        onBlur={(e) => surface(updateSet(set.id, { partialReps: parseNonNegative(e.target.value) }), 'Could not save set')}
+        inputMode="numeric"
+        placeholder="0"
+        title="partial reps"
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
       />
       <input

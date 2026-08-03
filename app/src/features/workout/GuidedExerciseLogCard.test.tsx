@@ -324,6 +324,27 @@ describe('GuidedExerciseLogCard', () => {
     })
   })
 
+  it('logs optional partial reps separately from full reps', async () => {
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.type(screen.getByRole('spinbutton', { name: 'Partial reps' }), '2')
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: null,
+        weightKg: null,
+        isWarmup: false,
+        multiplier: 1,
+        partialReps: 2,
+        rir: null,
+        hitFailure: false,
+        note: null,
+      })
+    })
+  })
+
   it('turns negative manual reps and weight into null values', async () => {
     const user = userEvent.setup()
     renderCard()

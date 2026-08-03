@@ -188,7 +188,7 @@ These are real Fitbod capabilities not captured in the reference screenshots. In
 
 The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Important updates from Fitbod's current help center:
 - **My Plan is broader than earlier notes:** fitness discipline, focus areas, injuries/limitations, pregnancy mode, cardio, stretching, timed intervals, equipment-weight inventories, schedule days, explicit focus exercises, and exercise diversity all need explicit roadmap coverage.
-- **Workout execution has more feedback loops:** in-workout exercise rating, reps-in-reserve / no-more-reps effort tracking, saved-workout adaptation options, guided workout mode, on-demand workouts, workout sharing, pause/stop/report flows, and richer notes.
+- **Workout execution has more feedback loops:** in-workout exercise rating, reps-in-reserve / no-more-reps effort tracking, optional full/partial-rep logging, saved-workout adaptation options, guided workout mode, on-demand workouts, workout sharing, pause/stop/report flows, and richer notes.
 - **Analytics is broader:** body composition, progress photos, workout reports, exercise percentiles, live heart-rate views, and "why this was recommended" explanations should be tracked as parity targets.
 - **Platform parity includes more surfaces:** Apple Health/Watch, iOS widgets, Live Activities, Android Health Connect, Wear OS, Strava, Fitbit, and Bluetooth heart-rate device support.
 - **Community changed:** Fitbod Clubs exists as a beta feature. If HypertrophyOS implements this, it should be optional, self-hosted, private by default, and easy to disable.

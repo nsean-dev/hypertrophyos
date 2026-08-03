@@ -1,5 +1,5 @@
 // Parse / serialize HypertrophyOS's portable workout CSV format. Columns:
-// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier
+// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps
 // Values in the real export carry leading spaces and dates look like
 // "2026-06-23 23:00:45 +0000". This parser is tolerant of both.
 
@@ -18,10 +18,12 @@ export interface ParsedSetRow {
   isWarmup: boolean
   note: string | null
   multiplier: number
+  /** Optional count of additional partial reps; absent on legacy 11-column rows. */
+  partialReps?: number | null
 }
 
 export const CSV_HEADER =
-  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier'
+  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps'
 
 /** Split a single CSV line into fields, honoring double-quoted fields. */
 function splitCsvLine(line: string): string[] {
@@ -135,6 +137,7 @@ export function parseWorkoutCsvWithStats(text: string): ParseStats {
       isWarmup: f[8].trim().toLowerCase() === 'true',
       note: unguardCsvField(f[9]).trim() === '' ? null : unguardCsvField(f[9]).trim(),
       multiplier: mult != null && mult > 0 ? mult : 1,
+      partialReps: f.length >= 12 ? nonNeg(f[11]) : null,
     })
   }
   return { rows, rowsSkipped }
@@ -210,6 +213,7 @@ export function toWorkoutCsv(rows: ParsedSetRow[]): string {
       r.isWarmup ? 'true' : 'false',
       csvField(r.note ?? ''),
       r.multiplier,
+      r.partialReps ?? '',
     ].join(','),
   )
   return [CSV_HEADER, ...body].join('\n')

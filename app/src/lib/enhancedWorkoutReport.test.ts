@@ -106,6 +106,7 @@ describe('enhancedWorkoutReport', () => {
         multiplier: 1,
         rir: 2,
         hitFailure: true,
+        partialReps: 2,
         loggedAt: Date.now(),
       },
     ]
@@ -151,6 +152,7 @@ describe('enhancedWorkoutReport', () => {
     expect(report).toHaveProperty('recoveryImpact')
     expect(report).toHaveProperty('nextSessionHints')
     expect(report).toHaveProperty('exercises')
+    expect(report.exercises[0].sets[1].partialReps).toBe(2)
   })
 
   it('should convert enhanced report to text', () => {
@@ -190,7 +192,7 @@ describe('enhancedWorkoutReport', () => {
           name: 'Bench Press',
           sets: [
             { reps: 8, weightKg: 60, isWarmup: true, multiplier: 1 },
-            { reps: 10, weightKg: 80, isWarmup: false, multiplier: 1, rir: 2, hitFailure: true },
+            { reps: 10, weightKg: 80, isWarmup: false, multiplier: 1, partialReps: 2, rir: 2, hitFailure: true },
           ],
         },
       ],
@@ -207,5 +209,6 @@ describe('enhancedWorkoutReport', () => {
     expect(text).toContain('Next Session Hints')
     expect(text).toContain('Exercise Details')
     expect(text).toContain('Bench Press')
+    expect(text).toContain('10 reps +2 partial')
   })
 })

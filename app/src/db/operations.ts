@@ -191,6 +191,7 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   if ('resistance' in out) out.resistance = sanitizeNonNegative(out.resistance)
   if ('incline' in out) out.incline = sanitizeFinite(out.incline)
   if ('multiplier' in out) out.multiplier = sanitizeMultiplier(out.multiplier)
+  if ('partialReps' in out) out.partialReps = sanitizeWholeNonNegative(out.partialReps)
   if ('rir' in out) out.rir = sanitizeRange(out.rir, 10)
   if ('hitFailure' in out) out.hitFailure = out.hitFailure === true
   if ('note' in out) out.note = sanitizeNote(out.note)
@@ -206,6 +207,11 @@ function validLoggedAt(v: number | null | undefined): number {
 function sanitizeRange(v: number | null | undefined, max: number): number | null {
   const n = sanitizeNonNegative(v)
   return n == null ? null : clamp(n, 0, max)
+}
+
+function sanitizeWholeNonNegative(v: number | null | undefined): number | null {
+  const n = sanitizeNonNegative(v)
+  return n == null ? null : Math.round(n)
 }
 
 function sanitizeTargetRir(v: number | null | undefined): number | null {
@@ -2648,6 +2654,7 @@ export async function logSet(
     isWarmup: clean.isWarmup ?? false,
     note: clean.note ?? null,
     multiplier: sanitizeMultiplier(data.multiplier),
+    partialReps: clean.partialReps ?? null,
     rir: clean.rir ?? null,
     hitFailure: clean.hitFailure ?? false,
     loggedAt: validLoggedAt(data.loggedAt),
@@ -3490,6 +3497,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     incline: nullableFiniteField(obj, 'incline', label),
     resistance: nullableFiniteField(obj, 'resistance', label),
     multiplier: finiteNumberField(obj, 'multiplier', label),
+    partialReps: nullableFiniteField(obj, 'partialReps', label),
     rir: nullableFiniteField(obj, 'rir', label),
   })
   return {
@@ -3505,6 +3513,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     isWarmup: boolField(obj, 'isWarmup', label),
     note: sanitizeNote(nullableStringField(obj, 'note', label)),
     multiplier: clean.multiplier ?? 1,
+    partialReps: clean.partialReps ?? null,
     rir: clean.rir ?? null,
     hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
     loggedAt: validLoggedAt(finiteNumberField(obj, 'loggedAt', label)),
@@ -4295,6 +4304,7 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
     isWarmup: r.isWarmup,
     note: sanitizeNote(r.note),
     multiplier: sanitizeMultiplier(r.multiplier),
+    partialReps: sanitizeWholeNonNegative(r.partialReps),
     rir: null,
     hitFailure: false,
     loggedAt: r.loggedAt,
@@ -4337,6 +4347,7 @@ export async function exportWorkoutsCsv(): Promise<string> {
       isWarmup: s.isWarmup,
       note: s.note,
       multiplier: s.multiplier,
+      partialReps: s.partialReps ?? null,
     })
   }
   return toWorkoutCsv(rows)

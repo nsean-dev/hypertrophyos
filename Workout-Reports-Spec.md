@@ -18,7 +18,8 @@ For a completed workout, the report presents:
 - next-session hints produced from the existing report helper.
 
 The existing exercise/set detail remains available below the report so users can inspect the exact
-logged rows. Warm-ups remain visible there but are not included in PR, volume, or target math.
+logged rows, including optional partial-rep counts on rep-based sets. Warm-ups remain visible there
+but are not included in PR, volume, or target math.
 
 ## Sharing
 
@@ -51,7 +52,8 @@ workout untouched and surface a short status message.
 
 ## Persistence and invariants
 
-- No new table, field, Dexie version, or backup version is needed.
+- No new table, Dexie version, or backup version is needed. The additive `ExerciseSet.partialReps`
+  field is preserved in JSON/CSV source data and does not change report-derived metrics.
 - Reports are rebuilt from logged sets and current derived engines whenever the completed workout
   detail is opened.
 - A report failure must not hide the basic workout detail or prevent local history access.

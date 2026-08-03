@@ -143,7 +143,7 @@ export default function ExerciseHistory() {
                     >
                       {x.durationS != null
                         ? `${formatActivityDuration(x.durationS)} timed`
-                        : `${x.reps ?? '-'}${
+                        : `${x.reps ?? '-'}${x.partialReps != null ? ` +${x.partialReps} partial` : ''}${
                             x.weightKg != null && x.weightKg > 0
                               ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
                               : ''
