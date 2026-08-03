@@ -515,6 +515,10 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Side_Leg_Raises')?.muscles).toEqual([
+      { muscleGroupId: 13, role: 'primary', weight: 1 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
     expect(getExercise('Side_Jackknife')?.muscles).toContainEqual({
       muscleGroupId: 2,
       role: 'secondary',

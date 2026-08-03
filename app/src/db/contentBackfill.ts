@@ -176,6 +176,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Groiners: ['shoulders'],
   // Hip abduction is driven by the gluteal complex as well as the abductors.
   Monster_Walk: ['glutes'],
+  // Side-leg abduction follows the same gluteal support pattern as the band walk.
+  Side_Leg_Raises: ['glutes'],
   // The shoulder supports the body while the side jackknife moves the trunk.
   Side_Jackknife: ['shoulders'],
   // A shrug named for the middle back still elevates the scapula through the traps.
