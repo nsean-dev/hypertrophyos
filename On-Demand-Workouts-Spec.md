@@ -37,6 +37,10 @@ The bundled catalog is intentionally equipment-light and currently includes:
 - Barbell Basics
 - Pull + Arms
 - Kettlebell Conditioning
+- Cable Push + Triceps
+- Barbell Lower Body
+- Dumbbell Lower + Pull
+- Bodyweight Core + Conditioning
 
 The catalog can grow through additional authored entries as long as each entry remains fully
 resolvable from the bundled library and keeps the same fixed-prescription contract. Entries are

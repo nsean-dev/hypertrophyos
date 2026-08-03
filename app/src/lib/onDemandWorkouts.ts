@@ -121,6 +121,54 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
       { exerciseName: 'Kettlebell Thruster', targetSets: 3, targetReps: 8, restSeconds: 90 },
     ],
   },
+  {
+    slug: 'cable-push-and-triceps',
+    name: 'Cable Push + Triceps',
+    description: 'A gym cable session for chest, shoulders, and direct triceps work.',
+    durationMin: 30,
+    exercises: [
+      { exerciseName: 'Cable Chest Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
+      { exerciseName: 'Cable Shoulder Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Cable Seated Lateral Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+      { exerciseName: 'Cable Rope Overhead Triceps Extension', targetSets: 3, targetReps: 12, restSeconds: 60 },
+    ],
+  },
+  {
+    slug: 'barbell-lower-body',
+    name: 'Barbell Lower Body',
+    description: 'A lower-body barbell session built around squat, hinge, lunge, and calf work.',
+    durationMin: 35,
+    exercises: [
+      { exerciseName: 'Barbell Full Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
+      { exerciseName: 'Stiff-Legged Barbell Deadlift', targetSets: 3, targetReps: 8, restSeconds: 120 },
+      { exerciseName: 'Barbell Walking Lunge', targetSets: 3, targetReps: 8, restSeconds: 90 },
+      { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+    ],
+  },
+  {
+    slug: 'dumbbell-lower-and-pull',
+    name: 'Dumbbell Lower + Pull',
+    description: 'A compact dumbbell session pairing lower-body work with a repeatable row.',
+    durationMin: 25,
+    exercises: [
+      { exerciseName: 'Dumbbell Squat', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Dumbbell Rear Lunge', targetSets: 3, targetReps: 8, restSeconds: 75 },
+      { exerciseName: 'Dumbbell Step Ups', targetSets: 3, targetReps: 8, restSeconds: 60 },
+      { exerciseName: 'One-Arm Dumbbell Row', targetSets: 3, targetReps: 10, restSeconds: 75 },
+    ],
+  },
+  {
+    slug: 'bodyweight-core-conditioning',
+    name: 'Bodyweight Core + Conditioning',
+    description: 'A no-equipment session combining trunk work, leg drive, and lower-body work.',
+    durationMin: 20,
+    exercises: [
+      { exerciseName: 'Air Bike', targetSets: 3, targetReps: 12, restSeconds: 45 },
+      { exerciseName: 'Crunches', targetSets: 3, targetReps: 12, restSeconds: 45 },
+      { exerciseName: 'Mountain Climbers', targetSets: 3, targetReps: 20, restSeconds: 45 },
+      { exerciseName: 'Bodyweight Walking Lunge', targetSets: 3, targetReps: 8, restSeconds: 60 },
+    ],
+  },
 ]
 
 function resolveDefinition(

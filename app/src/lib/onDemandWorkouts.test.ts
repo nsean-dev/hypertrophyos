@@ -16,6 +16,10 @@ describe('on-demand workout catalog', () => {
       'barbell-basics',
       'pull-and-arms',
       'kettlebell-conditioning',
+      'cable-push-and-triceps',
+      'barbell-lower-body',
+      'dumbbell-lower-and-pull',
+      'bodyweight-core-conditioning',
     ])
     expect(new Set(ON_DEMAND_WORKOUTS.map((workout) => workout.slug)).size).toBe(
       ON_DEMAND_WORKOUTS.length,
