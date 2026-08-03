@@ -106,6 +106,10 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Backward_Medicine_Ball_Throw: ['quadriceps', 'glutes'],
   // The overhead slam raises the ball overhead before reversing through shoulder extension into the slam.
   Overhead_Slam: ['shoulders'],
+  // Straight-arm pulldowns explicitly extend the shoulder while the lats drive the pull.
+  Cable_Incline_Pushdown: ['shoulders'],
+  'Rope_Straight-Arm_Pulldown': ['shoulders'],
+  'Straight-Arm_Pulldown': ['shoulders'],
   // Bar/straight-bar extensions follow the source convention that gripping the implement recruits forearms.
   Cable_Incline_Triceps_Extension: ['forearms'],
   Cable_Lying_Triceps_Extension: ['forearms'],

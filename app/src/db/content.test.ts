@@ -239,6 +239,17 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 4, role: 'primary', weight: 1 },
       { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
     ])
+    const straightArmPulldownVariants = [
+      'Cable_Incline_Pushdown',
+      'Rope_Straight-Arm_Pulldown',
+      'Straight-Arm_Pulldown',
+    ]
+    for (const id of straightArmPulldownVariants) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 4, role: 'primary', weight: 1 },
+        { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
+      ])
+    }
     const barTricepsExtensionVariants = [
       'Cable_Incline_Triceps_Extension',
       'Cable_Lying_Triceps_Extension',
