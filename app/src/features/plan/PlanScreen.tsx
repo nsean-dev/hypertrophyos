@@ -1,7 +1,7 @@
 import { useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
-import { MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
+import { db, MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
 import {
   addProgramDayFromTemplate,
   applyGymProfile,
@@ -25,9 +25,11 @@ import {
   savePlanAsGymProfile,
   setActiveProgram,
   getTemplateExercises,
+  replaceProgramTemplateExercise,
   updateProgramTemplateExercisePrescription,
 } from '../../db/operations'
 import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
+import { listReplacementCandidates } from '../../engines/replacement'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -505,7 +507,7 @@ export default function PlanScreen() {
                         </button>
                       </div>
                     </div>
-                    {expandedProgram === program.id && <ProgramDayList programId={program.id} />}
+                    {expandedProgram === program.id && <ProgramDayList programId={program.id} plan={plan} />}
                   </div>
                 )
               })}
@@ -1153,11 +1155,30 @@ function ProgramCreator({
 function ProgramDayEditor({
   programId,
   templateId,
+  plan,
 }: {
   programId: string
   templateId: string
+  plan: PlanConfig
 }) {
+  const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
+  const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
   const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
+  const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
+  const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
+
+  async function replaceSlot(id: string, replacementExerciseId: string) {
+    if (replacementBusy) return
+    setReplacementBusy(id)
+    try {
+      await replaceProgramTemplateExercise(programId, id, replacementExerciseId)
+      setReplacementSlot(null)
+    } catch (err) {
+      reportError(err, 'Could not replace program exercise')
+    } finally {
+      setReplacementBusy(null)
+    }
+  }
 
   if (exercises === undefined) {
     return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">Loading exercises...</p>
@@ -1169,18 +1190,66 @@ function ProgramDayEditor({
   return (
     <ul className="flex flex-col gap-2 border-t border-ink/[0.07] pt-2">
       {exercises.map((slot) => {
-        const exerciseName = getExercise(slot.exerciseId)?.name ?? slot.exerciseId
+        const exercise = getExercise(slot.exerciseId)
+        const exerciseName = exercise?.name ?? slot.exerciseId
+        const replacementCandidates = exercise
+          ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
+          : []
+        const disabled = replacementBusy != null
         return (
           <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
-            <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
+            <div className="flex items-start justify-between gap-2">
+              <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
+              <button
+                type="button"
+                onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
+                disabled={disabled}
+                aria-label={`Replace ${exerciseName}`}
+                className="shrink-0 rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
+              >
+                {replacementSlot === slot.id ? 'Close' : 'Replace'}
+              </button>
+            </div>
             <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg.</p>
             <TemplatePrescriptionForm
               key={`${slot.id}:${slot.exerciseId}`}
               slot={slot}
               exerciseName={exerciseName}
-              disabled={false}
+              disabled={disabled}
               onSave={(patch) => updateProgramTemplateExercisePrescription(programId, slot.id, patch)}
             />
+            {replacementSlot === slot.id && (
+              <div
+                className="mt-2 border-t border-ink/[0.07] pt-2"
+                aria-label={`Replace ${exerciseName}`}
+              >
+                <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
+                {replacementCandidates.length === 0 ? (
+                  <p className="mt-1 text-xs text-muted-deep">
+                    No eligible alternatives match this exercise and your current plan.
+                  </p>
+                ) : (
+                  <div className="mt-1.5 grid gap-1.5">
+                    {replacementCandidates.map((candidate) => (
+                      <button
+                        key={candidate.exercise.id}
+                        type="button"
+                        onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
+                        disabled={replacementBusy != null}
+                        className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                      >
+                        <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
+                        {candidate.reasons.length > 0 && (
+                          <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                            {candidate.reasons.slice(0, 2).join(' · ')}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </li>
         )
       })}
@@ -1188,7 +1257,7 @@ function ProgramDayEditor({
   )
 }
 
-function ProgramDayList({ programId }: { programId: string }) {
+function ProgramDayList({ programId, plan }: { programId: string; plan: PlanConfig }) {
   const [busyDay, setBusyDay] = useState<string | null>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const [expandedDayId, setExpandedDayId] = useState<string | null>(null)
@@ -1367,7 +1436,7 @@ function ProgramDayList({ programId }: { programId: string }) {
                   </div>
                 </div>
                 {expandedDayId === template.id && (
-                  <ProgramDayEditor programId={programId} templateId={template.id} />
+                  <ProgramDayEditor programId={programId} templateId={template.id} plan={plan} />
                 )}
               </li>
             )

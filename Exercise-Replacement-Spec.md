@@ -27,12 +27,18 @@ On success, the same slot id and `orderIndex`, focus flag, superset group, targe
 
 The standard active-workout card exposes `Replace` while the slot is unlogged. The picker shows ranked alternatives and reasons, reports an empty candidate pool honestly, and routes mutation failures through the existing error surface. Once a set is logged, the control is disabled with an explanation. Guided mode keeps its existing quick-log surface and can use the standard card when a user needs replacement controls.
 
+Structured program source replacement is a separate plan-editing surface defined in
+`Programs-Spec.md`. It uses the same ranker from the program-day editor and only changes
+future program sessions; it never relabels an already-created workout or logged set.
+
 ## Non-goals
 
 This session-level slice does not add custom exercises, mutate saved templates or structured program
-source records, infer a movement-pattern taxonomy beyond the existing dataset fields, or
-migrate/relabel logged history. Standalone saved-template replacement is a separate plan-editing
-contract in `Saved-Workouts-Spec.md` and reuses this ranker without changing this logged-set guard.
+source records from the active-workout surface, infer a movement-pattern taxonomy beyond the existing
+dataset fields, or migrate/relabel logged history. Standalone saved-template replacement and
+structured program-source replacement are separate plan-editing contracts in
+`Saved-Workouts-Spec.md` and `Programs-Spec.md`; both reuse this ranker without changing the
+logged-set guard.
 
 ## Verification
 

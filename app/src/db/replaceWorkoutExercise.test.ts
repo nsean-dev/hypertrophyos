@@ -47,6 +47,7 @@ vi.mock('./content', () => ({
 const {
   buildReplacedTemplateExercise,
   buildReplacedWorkoutExercise,
+  replaceProgramTemplateExercise,
   replaceTemplateExercise,
   replaceWorkoutExercise,
   updateProgramTemplateExercisePrescription,
@@ -271,12 +272,47 @@ describe('replaceWorkoutExercise', () => {
     expect(programTimestamp).toBe(templateTimestamp)
   })
 
+  it('replaces a program-day exercise and updates both source timestamps atomically', async () => {
+    const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+
+    await replaceProgramTemplateExercise(program.id, templateSlot.id, replacementExercise.id)
+
+    expect(mocks.db.templateExercises.put).toHaveBeenCalledWith({
+      ...templateSlot,
+      exerciseId: replacementExercise.id,
+      targetWeightKg: null,
+      targetDurationS: null,
+      warmupSets: null,
+    })
+    expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
+      ...programTemplate,
+      updatedAt: expect.any(Number),
+    })
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: expect.any(Number),
+    })
+    const templateTimestamp = mocks.db.workoutTemplates.put.mock.calls[0][0].updatedAt
+    const programTimestamp = mocks.db.programs.put.mock.calls[0][0].updatedAt
+    expect(programTimestamp).toBe(templateTimestamp)
+  })
+
   it('rejects a slot that is not owned by the supplied program without writing', async () => {
     await expect(
       updateProgramTemplateExercisePrescription(program.id, templateSlot.id, { targetSets: 5 }),
     ).rejects.toThrow('Template exercise does not belong to this program.')
     expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
     expect(mocks.db.programs.put).not.toHaveBeenCalled()
+  })
+
+  it('rejects an unknown program replacement before opening a transaction', async () => {
+    mocks.getExercise.mockReturnValue(undefined)
+
+    await expect(
+      replaceProgramTemplateExercise(program.id, templateSlot.id, 'missing'),
+    ).rejects.toThrow('Replacement exercise was not found.')
+    expect(mocks.db.transaction).not.toHaveBeenCalled()
   })
 
   it('builds a saved-template replacement as a pure, non-mutating operation', () => {

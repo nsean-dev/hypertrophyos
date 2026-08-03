@@ -123,6 +123,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   belongs to the supplied program, preserves its identity/order/focus/group and any non-target
   metadata, and updates the owning program timestamp in the same transaction. It must not rewrite
   workouts or logged sets.
+- `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
+  that the replacement is a known, different exercise and that the slot belongs to the supplied
+  program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
+  fields while clearing exercise-specific weight, timed-duration, and warm-up advice. It updates the
+  program day and owning program timestamps together and must not rewrite workouts or logged sets.
 - `moveProgramDay(programId, templateId, direction)` reorders the existing program-owned
   `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
   by identity when possible.
@@ -169,7 +174,8 @@ First program UI should stay utilitarian:
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
-  controls, and an inline editor for each day's future exercise prescriptions.
+  controls, an inline editor for each day's future exercise prescriptions, and a ranked replacement
+  picker for each program-day exercise.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -199,6 +205,9 @@ Cover pure builders and backup normalization first:
 - program template order is contiguous
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
   update the owning program timestamp, and leave workout/log rows untouched
+- program-day exercise replacement requires the supplied program link and a known different exercise,
+  preserves structural and target fields, clears movement-specific advice, updates both source
+  timestamps atomically, and leaves workout/log rows untouched
 - setting one active program demotes the previous active program
 - starting a program day creates a workout and workout exercises but zero sets
 - older backups restore with empty programs

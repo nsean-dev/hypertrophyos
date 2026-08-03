@@ -9,8 +9,15 @@ import type { PlanConfig, Program, TemplateExercise, WorkoutTemplate } from '../
 import PlanScreen from './PlanScreen'
 
 const mocks = vi.hoisted(() => ({
+  db: {
+    exerciseFeedback: {
+      toArray: vi.fn(),
+    },
+  },
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
+  replaceProgramTemplateExercise: vi.fn(),
+  listReplacementCandidates: vi.fn(),
   updateProgramTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
@@ -20,6 +27,7 @@ vi.mock('dexie-react-hooks', () => ({
 }))
 
 vi.mock('../../db/db', () => ({
+  db: mocks.db,
   MAX_FOCUS_EXERCISES: 3,
   updatePlanConfig: (...args: unknown[]) => mocks.updatePlanConfig(...args),
 }))
@@ -49,6 +57,8 @@ vi.mock('../../db/operations', () => ({
   renameProgram: vi.fn(),
   renameProgramDay: vi.fn(),
   restoreProgram: vi.fn(),
+  replaceProgramTemplateExercise: (...args: unknown[]) =>
+    mocks.replaceProgramTemplateExercise(...args),
   savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
   setActiveProgram: vi.fn(),
   updateProgramTemplateExercisePrescription: (...args: unknown[]) =>
@@ -65,6 +75,10 @@ vi.mock('../../db/content', () => ({
     { id: 'overhead', name: 'Barbell Overhead Press', category: 'strength' },
     { id: 'treadmill', name: 'Treadmill', category: 'cardio' },
   ],
+}))
+
+vi.mock('../../engines/replacement', () => ({
+  listReplacementCandidates: (...args: unknown[]) => mocks.listReplacementCandidates(...args),
 }))
 
 vi.mock('../../lib/programs', () => ({
@@ -143,6 +157,15 @@ describe('PlanScreen plan input edges', () => {
     mocks.updatePlanConfig.mockResolvedValue(undefined)
     mocks.savePlanAsGymProfile.mockReset()
     mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
+    mocks.replaceProgramTemplateExercise.mockReset()
+    mocks.replaceProgramTemplateExercise.mockResolvedValue(undefined)
+    mocks.listReplacementCandidates.mockReset().mockReturnValue([
+      {
+        exercise: { id: 'squat', name: 'Barbell Squat' },
+        score: 100,
+        reasons: ['Shares primary Chest'],
+      },
+    ])
     mocks.updateProgramTemplateExercisePrescription.mockReset()
     mocks.updateProgramTemplateExercisePrescription.mockResolvedValue(undefined)
     vi.mocked(useLiveQuery).mockReset()
@@ -373,6 +396,13 @@ describe('PlanScreen plan input edges', () => {
 
     await user.click(screen.getByRole('button', { name: 'Days' }))
     await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
+    const replacementPicker = screen.getByText('Choose a similar exercise').parentElement
+    if (!replacementPicker) throw new Error('Replacement picker was not rendered')
+    await user.click(within(replacementPicker).getByRole('button', { name: /Barbell Squat/ }))
+    await waitFor(() => {
+      expect(mocks.replaceProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1', 'squat')
+    })
     await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }), '5')
     await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }))
