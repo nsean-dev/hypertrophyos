@@ -435,6 +435,15 @@ prescriptions or any logged set. Older local rows and backups may omit it and no
 arrays. Updating the global `PlanConfig` or the stored program intent does not rebuild the stable
 program template block automatically.
 
+An explicit `regenerateGeneratedProgram` operation may replace that block only before the program has
+started: the program must be generated, non-archived, and free of program-owned workout rows and
+`ProgramCycleOverride` rows. It overlays the stored program cadence, split, goal, gym, emphasis, and
+focus-lift intent onto the current generator context, preserves the `Program` id and user-facing
+metadata, resets the pointer to cycle/day zero, and replaces only unstarted source templates and
+slots. Manual edits in that unstarted block are intentionally overwritten by this explicit action;
+existing workouts and logged sets are never rewritten. Versioned regeneration after history or
+cycle-specific edits remains deferred.
+
 Program lifecycle is source metadata, not workout history: completing a program leaves its prior
 workouts and logged sets intact. An explicit restart may reset a completed program's cycle/day
 pointer and make it active again without changing the program id, templates, or historical rows;

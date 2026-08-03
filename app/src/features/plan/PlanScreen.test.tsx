@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   createStarterProgram: vi.fn(),
   moveProgramTemplateExercise: vi.fn(),
   removeProgramTemplateExercise: vi.fn(),
+  regenerateGeneratedProgram: vi.fn(),
   restartCompletedProgram: vi.fn(),
   setProgramDeloadMode: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
@@ -74,6 +75,7 @@ vi.mock('../../db/operations', () => ({
   removeProgramTemplateExercise: (...args: unknown[]) => mocks.removeProgramTemplateExercise(...args),
   renameProgram: vi.fn(),
   renameProgramDay: vi.fn(),
+  regenerateGeneratedProgram: (...args: unknown[]) => mocks.regenerateGeneratedProgram(...args),
   restartCompletedProgram: (...args: unknown[]) => mocks.restartCompletedProgram(...args),
   restoreProgram: vi.fn(),
   replaceProgramTemplateExercise: (...args: unknown[]) =>
@@ -209,6 +211,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.moveProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.removeProgramTemplateExercise.mockReset()
     mocks.removeProgramTemplateExercise.mockResolvedValue(undefined)
+    mocks.regenerateGeneratedProgram.mockReset()
+    mocks.regenerateGeneratedProgram.mockResolvedValue(undefined)
     mocks.restartCompletedProgram.mockReset()
     mocks.restartCompletedProgram.mockResolvedValue(undefined)
     mocks.setProgramDeloadMode.mockReset()
@@ -477,6 +481,52 @@ describe('PlanScreen plan input edges', () => {
       deprioritizedMuscleGroupIds: [],
       focusExerciseIds: ['squat'],
     })
+  })
+
+  it('offers guarded regeneration for an unstarted generated program', async () => {
+    const program: Program = {
+      id: 'prog-generated',
+      name: 'Generated block',
+      notes: null,
+      status: 'library',
+      source: 'generated',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 4 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Regenerate' }))
+
+      await waitFor(() => {
+        expect(confirmMock).toHaveBeenCalledWith(
+          'Regenerate "Generated block" from its stored program intent? This replaces its current generated days and any manual edits. It is available only before a program workout starts; existing workouts and logged sets are never changed.',
+        )
+        expect(mocks.regenerateGeneratedProgram).toHaveBeenCalledWith('prog-generated')
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('creates a bundled starter program through the existing local program flow', async () => {

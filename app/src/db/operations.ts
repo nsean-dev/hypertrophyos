@@ -1151,29 +1151,22 @@ export function buildProgramRecordsFromTemplates(
   return { program, workoutTemplates, templateExercises }
 }
 
-/** Convert a generated weekly block into program source records without creating a workout/log. */
-export function buildGeneratedProgramRecords(
-  input: ProgramInput,
-  generatedWorkouts: GeneratedWorkout[],
-  { now = Date.now(), makeId = newId }: BuilderOptions = {},
-): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+function assertGeneratedProgramDays(generatedWorkouts: GeneratedWorkout[]): void {
   if (generatedWorkouts.length === 0) throw new Error('Generate at least one program day.')
   for (const [index, generated] of generatedWorkouts.entries()) {
     if (generated.exercises.length === 0) {
       throw new Error(`Generated program day ${index + 1} has no eligible exercises.`)
     }
   }
+}
 
-  const program = buildProgramRecord(
-    {
-      ...input,
-      status: 'library',
-      source: 'generated',
-      currentCycleIndex: 0,
-      currentTemplateIndex: 0,
-    },
-    { now, makeId },
-  )
+function buildGeneratedProgramDayRecords(
+  program: Program,
+  generatedWorkouts: GeneratedWorkout[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  assertGeneratedProgramDays(generatedWorkouts)
+
   const workoutTemplates = generatedWorkouts.map((generated, index) => {
     const notes = generated.notes.length > 0 ? generated.notes.join(' ') : null
     return {
@@ -1213,7 +1206,71 @@ export function buildGeneratedProgramRecords(
     }))
   })
 
-  return { program, workoutTemplates, templateExercises }
+  return { workoutTemplates, templateExercises }
+}
+
+/** Convert a generated weekly block into program source records without creating a workout/log. */
+export function buildGeneratedProgramRecords(
+  input: ProgramInput,
+  generatedWorkouts: GeneratedWorkout[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  const program = buildProgramRecord(
+    {
+      ...input,
+      status: 'library',
+      source: 'generated',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    },
+    { now, makeId },
+  )
+  return { program, ...buildGeneratedProgramDayRecords(program, generatedWorkouts, { now, makeId }) }
+}
+
+export function assertProgramCanBeRegenerated(
+  program: Pick<Program, 'source' | 'status'>,
+  state: { hasProgramWorkouts: boolean; hasCycleOverrides: boolean },
+): void {
+  if (program.source !== 'generated') {
+    throw new Error('Only generated programs can be regenerated.')
+  }
+  if (program.status === 'archived') {
+    throw new Error('Restore the generated program before regenerating it.')
+  }
+  if (program.status === 'completed') {
+    throw new Error('Restart or duplicate the completed program before regenerating it.')
+  }
+  if (state.hasProgramWorkouts) {
+    throw new Error('Regeneration is available only before a program workout is started.')
+  }
+  if (state.hasCycleOverrides) {
+    throw new Error('Clear current-cycle edits before regenerating the program.')
+  }
+}
+
+/** Rebuild a generated program's unstarted source block while preserving its program identity. */
+export function buildRegeneratedProgramRecords(
+  source: Program,
+  generatedWorkouts: GeneratedWorkout[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  if (source.source !== 'generated') throw new Error('Only generated programs can be regenerated.')
+  const emphasis = normalizeProgramEmphasis({
+    focusMuscleTargets: source.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: source.deprioritizedMuscleGroupIds,
+  })
+  const program: Program = {
+    ...source,
+    source: 'generated',
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+    focusMuscleTargets: emphasis.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: emphasis.deprioritizedMuscleGroupIds,
+    focusExerciseIds: normalizeProgramFocusExerciseIds(source.focusExerciseIds),
+    updatedAt: now,
+  }
+  return { program, ...buildGeneratedProgramDayRecords(program, generatedWorkouts, { now, makeId }) }
 }
 
 export function buildStarterProgramRecords(
@@ -3008,6 +3065,75 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
     await db.templateExercises.bulkPut(templateExercises)
   })
   return program.id
+}
+
+/** Regenerate an unstarted generated program from its stored intent and current live context. */
+export async function regenerateGeneratedProgram(programId: string): Promise<void> {
+  const cleanProgramId = programId.trim()
+  if (!cleanProgramId) throw new Error('Program id is required.')
+
+  const initialProgram = await db.programs.get(cleanProgramId)
+  if (!initialProgram) throw new Error('Program not found.')
+  const [initialWorkouts, initialOverrides] = await Promise.all([
+    db.workouts.toArray(),
+    db.programCycleOverrides.where('programId').equals(cleanProgramId).toArray(),
+  ])
+  assertProgramCanBeRegenerated(initialProgram, {
+    hasProgramWorkouts: initialWorkouts.some((workout) => workout.programId === cleanProgramId),
+    hasCycleOverrides: initialOverrides.length > 0,
+  })
+
+  const generatorInput = await getCurrentGeneratorInput()
+  const generationPlan = buildProgramGenerationPlan(generatorInput.plan, {
+    workoutsPerWeek: initialProgram.workoutsPerWeek,
+    scheduleDays: initialProgram.scheduleDays,
+    sessionDurationMin: initialProgram.sessionDurationMin,
+    trainingSplit: initialProgram.trainingSplit,
+    goal: initialProgram.goal,
+    gymProfileId: initialProgram.gymProfileId,
+    focusMuscleTargets: initialProgram.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: initialProgram.deprioritizedMuscleGroupIds,
+    focusExerciseIds: initialProgram.focusExerciseIds,
+  })
+  const generatedWorkouts = splitDaysForTrainingSplit(
+    generationPlan.trainingSplit,
+    generationPlan.workoutsPerWeek,
+  ).map((day) => generateWorkout({ ...generatorInput, plan: generationPlan, day }))
+  const built = buildRegeneratedProgramRecords(initialProgram, generatedWorkouts, { now: Date.now() })
+
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workouts,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+      const currentProgram = await db.programs.get(cleanProgramId)
+      if (!currentProgram) throw new Error('Program not found.')
+      if (currentProgram.updatedAt !== initialProgram.updatedAt) {
+        throw new Error('Program changed while it was being regenerated. Reload and try again.')
+      }
+      const currentWorkouts = await db.workouts.toArray()
+      const currentOverrides = await db.programCycleOverrides
+        .where('programId')
+        .equals(cleanProgramId)
+        .toArray()
+      assertProgramCanBeRegenerated(currentProgram, {
+        hasProgramWorkouts: currentWorkouts.some((workout) => workout.programId === cleanProgramId),
+        hasCycleOverrides: currentOverrides.length > 0,
+      })
+
+      const currentTemplates = await db.workoutTemplates.where('programId').equals(cleanProgramId).toArray()
+      for (const template of currentTemplates) {
+        await db.templateExercises.where({ templateId: template.id }).delete()
+      }
+      await db.workoutTemplates.where('programId').equals(cleanProgramId).delete()
+      await db.workoutTemplates.bulkPut(built.workoutTemplates)
+      await db.templateExercises.bulkPut(built.templateExercises)
+      await db.programs.put(built.program)
+    },
+  )
 }
 
 /** Materialize a bundled starter program as an ordinary editable local program. */

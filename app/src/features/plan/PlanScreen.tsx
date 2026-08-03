@@ -28,6 +28,7 @@ import {
   removeProgramTemplateExercise,
   renameProgramDay,
   renameProgram,
+  regenerateGeneratedProgram,
   restartCompletedProgram,
   restoreProgram,
   savePlanAsGymProfile,
@@ -372,6 +373,27 @@ export default function PlanScreen() {
     }
   }
 
+  async function regenerateProgramUi(id: string, name: string) {
+    if (
+      busyProgram ||
+      !confirm(
+        `Regenerate "${name}" from its stored program intent? This replaces its current generated days and any manual edits. It is available only before a program workout starts; existing workouts and logged sets are never changed.`,
+      )
+    ) {
+      return
+    }
+    setBusyProgram(`regenerate:${id}`)
+    setProgramMessage(null)
+    try {
+      await regenerateGeneratedProgram(id)
+      setProgramMessage('Program regenerated from its stored intent.')
+    } catch (err) {
+      reportError(err, 'Could not regenerate program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   async function copyProgram(id: string) {
     if (busyProgram) return
     setBusyProgram(`copy:${id}`)
@@ -541,6 +563,17 @@ export default function PlanScreen() {
                         >
                           {editingProgramId === program.id ? 'Close settings' : 'Edit settings'}
                         </button>
+                        {program.source === 'generated' && (
+                          <button
+                            onClick={() => {
+                              void regenerateProgramUi(program.id, program.name)
+                            }}
+                            disabled={busyProgram != null}
+                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                          >
+                            {busyProgram === `regenerate:${program.id}` ? 'Regenerating...' : 'Regenerate'}
+                          </button>
+                        )}
                         {program.status === 'completed' ? (
                           <button
                             onClick={() => {

@@ -8,6 +8,7 @@ import {
   buildDuplicatedTemplateRecords,
   buildEmptyProgramDayRecord,
   buildGeneratedProgramRecords,
+  buildRegeneratedProgramRecords,
   buildStarterProgramRecords,
   buildPastWorkoutRecord,
   buildProgramReplacementFromWorkout,
@@ -32,6 +33,7 @@ import {
   buildProgramCycleOverrideRecord,
   applyProgramSettingsPatch,
   applyProgramTemplateExercisePrescriptionScope,
+  assertProgramCanBeRegenerated,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
   recommendTemplateProgression,
@@ -1503,6 +1505,79 @@ describe('buildGeneratedProgramRecords', () => {
     expect(() => buildGeneratedProgramRecords(input, [generatedWorkout({ exercises: [] })])).toThrow(
       /no eligible exercises/i,
     )
+  })
+
+  it('rebuilds an existing generated program with the same program identity and reset pointer', () => {
+    const source = buildProgramRecord(
+      {
+        ...input,
+        name: 'Existing block',
+        status: 'active',
+        source: 'generated',
+        currentCycleIndex: 2,
+        currentTemplateIndex: 1,
+        focusExerciseIds: ['bench', 'squat'],
+      },
+      { now: 1000, makeId: idGen() },
+    )
+    const result = buildRegeneratedProgramRecords(
+      source,
+      [generatedWorkout({ name: 'Regenerated day' })],
+      { now: 9000, makeId: idGen() },
+    )
+
+    expect(result.program).toMatchObject({
+      id: source.id,
+      name: 'Existing block',
+      status: 'active',
+      source: 'generated',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      focusExerciseIds: ['bench', 'squat'],
+      createdAt: source.createdAt,
+      updatedAt: 9000,
+    })
+    expect(result.workoutTemplates).toMatchObject([
+      { id: 'wt_1', programId: source.id, source: 'generated', programOrderIndex: 0 },
+    ])
+    expect(result.templateExercises).toMatchObject([
+      { id: 'te_2', templateId: 'wt_1', exerciseId: EXERCISES[0].id },
+    ])
+  })
+})
+
+describe('assertProgramCanBeRegenerated', () => {
+  it('rejects non-generated, archived, completed, started, and overlaid programs', () => {
+    expect(() =>
+      assertProgramCanBeRegenerated({ source: 'manual', status: 'library' }, {
+        hasProgramWorkouts: false,
+        hasCycleOverrides: false,
+      }),
+    ).toThrow(/only generated/i)
+    expect(() =>
+      assertProgramCanBeRegenerated({ source: 'generated', status: 'archived' }, {
+        hasProgramWorkouts: false,
+        hasCycleOverrides: false,
+      }),
+    ).toThrow(/restore/i)
+    expect(() =>
+      assertProgramCanBeRegenerated({ source: 'generated', status: 'completed' }, {
+        hasProgramWorkouts: false,
+        hasCycleOverrides: false,
+      }),
+    ).toThrow(/restart or duplicate/i)
+    expect(() =>
+      assertProgramCanBeRegenerated({ source: 'generated', status: 'library' }, {
+        hasProgramWorkouts: true,
+        hasCycleOverrides: false,
+      }),
+    ).toThrow(/before a program workout/i)
+    expect(() =>
+      assertProgramCanBeRegenerated({ source: 'generated', status: 'library' }, {
+        hasProgramWorkouts: false,
+        hasCycleOverrides: true,
+      }),
+    ).toThrow(/current-cycle/i)
   })
 })
 
