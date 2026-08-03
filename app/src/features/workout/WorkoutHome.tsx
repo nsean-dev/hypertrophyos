@@ -34,6 +34,7 @@ import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
 import { listReplacementCandidates } from '../../engines/replacement'
+import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 import { TemplatePrescriptionForm } from '../../ui/TemplatePrescriptionForm'
@@ -82,6 +83,7 @@ export default function WorkoutHome() {
   const [resumingWorkout, setResumingWorkout] = useState<string | null>(null)
   const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
+  const [analyticsScope, setAnalyticsScope] = useState<DashboardAnalyticsScope>('all_workouts')
 
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
@@ -328,6 +330,9 @@ export default function WorkoutHome() {
           )
         ]
       : null
+  const analyticsProgramId = analyticsScope === 'active_program'
+    ? activeProgram?.program.id ?? null
+    : undefined
 
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
@@ -414,6 +419,46 @@ export default function WorkoutHome() {
       )}
 
       {/* Dashboard Widgets */}
+      {activeProgram && (
+        <section className="rounded-card border border-ink/[0.08] bg-surface p-4" aria-labelledby="dashboard-analytics-heading">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="eyebrow text-accent">Dashboard view</p>
+              <h2 id="dashboard-analytics-heading" className="mt-1 font-display text-2xl text-ink">
+                Analytics scope
+              </h2>
+              <p className="mt-1 text-sm text-muted">
+                Choose which logged sessions feed weekly targets, strength, and recent PR cards.
+              </p>
+            </div>
+            <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Dashboard analytics scope">
+              <button
+                type="button"
+                aria-pressed={analyticsScope === 'all_workouts'}
+                onClick={() => setAnalyticsScope('all_workouts')}
+                className={analyticsScope === 'all_workouts'
+                  ? 'rounded-lg border border-accent/40 bg-focus px-3 py-2 text-xs font-semibold text-accent'
+                  : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2 text-xs font-semibold text-muted hover:border-accent/50 hover:text-ink'}
+              >
+                All logged workouts
+              </button>
+              <button
+                type="button"
+                aria-pressed={analyticsScope === 'active_program'}
+                onClick={() => setAnalyticsScope('active_program')}
+                className={analyticsScope === 'active_program'
+                  ? 'rounded-lg border border-accent/40 bg-focus px-3 py-2 text-xs font-semibold text-accent'
+                  : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2 text-xs font-semibold text-muted hover:border-accent/50 hover:text-ink'}
+              >
+                Active program
+              </button>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted-deep">
+            Showing {analyticsScope === 'active_program' ? `${activeProgram.program.name} history` : 'history from every logged workout'}.
+          </p>
+        </section>
+      )}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <NextWorkoutWidget 
           onStartWorkout={(programId) => {
@@ -422,9 +467,9 @@ export default function WorkoutHome() {
           disabled={activeWorkout != null || startingProgram != null || startingOnDemand != null || generating}
         />
         <RecoveryStatusWidget />
-        <WeeklyTargetWidget />
-        <StrengthTrendWidget />
-        <RecentPRsWidget />
+        <WeeklyTargetWidget programId={analyticsProgramId} scope={analyticsScope} />
+        <StrengthTrendWidget programId={analyticsProgramId} scope={analyticsScope} />
+        <RecentPRsWidget programId={analyticsProgramId} scope={analyticsScope} />
         <ProgramAdherenceWidget />
         <MaxEffortPromptWidget />
         <BodyCompositionWidget />

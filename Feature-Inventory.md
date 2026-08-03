@@ -32,6 +32,7 @@ A floating **Start Workout** button appears across most tabs.
 - Workout Home shows at most one derived **Controlled top set** prompt when a familiar lift has consistent recent performance and all of its primary muscles are recovered; it never creates or mutates a workout.
 - Large **Start Workout** call-to-action.
 - Workout Home dashboard widgets include a derived local body-composition card with the latest weight/body-fat values, short trend sparklines, and a link into the Body composition view.
+- When an active Program exists, Workout Home exposes a transient **Analytics scope** toggle: **All logged workouts** or **Active program**. The selected scope feeds only the dashboard's weekly-target, strength-trend, and recent-PR cards; recovery, adherence, body composition, and the dedicated analytics tabs retain their existing scopes. No source rows are changed or added.
 
 ### Exercise library / custom exercises
 - Browse/search/filter the bundled exercise library plus local custom exercises.

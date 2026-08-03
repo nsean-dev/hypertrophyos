@@ -24,6 +24,7 @@ import {
   type PreviousExerciseCandidate,
   type PreviousExercisePerformance,
 } from '../lib/previousPerformance'
+import { selectAnalyticsSets } from '../lib/analyticsScope'
 import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet, WorkoutExercise } from '../types'
 
 const DAY_MS = 86_400_000
@@ -35,6 +36,28 @@ async function exerciseMapFor(sets: ExerciseSet[]): Promise<Map<string, string>>
   const map = new Map<string, string>()
   for (const we of wes) if (we) map.set(we.id, we.exerciseId)
   return map
+}
+
+/**
+ * Read logged sets for an analytics scope. An omitted program id means all logged sets; a null
+ * id means an explicitly selected but unavailable active program and returns an empty scope.
+ */
+export async function loadAnalyticsSets(
+  programId: string | null | undefined,
+  minLoggedAt?: number,
+): Promise<ExerciseSet[]> {
+  if (programId === null) return []
+
+  const sets = minLoggedAt == null
+    ? await db.exerciseSets.toArray()
+    : await db.exerciseSets.where('loggedAt').above(minLoggedAt).toArray()
+  if (programId === undefined) return sets
+
+  const [workouts, workoutExercises] = await Promise.all([
+    db.workouts.toArray(),
+    db.workoutExercises.toArray(),
+  ])
+  return selectAnalyticsSets(sets, workoutExercises, workouts, programId)
 }
 
 /**
@@ -102,56 +125,62 @@ export function useRecovery(): MuscleRecoveryState[] | undefined {
 }
 
 /** Reactive strength scores (est-1RM, per-muscle, overall). undefined while resolving. */
-export function useStrength(): StrengthScores | undefined {
+export function useStrength(programId?: string | null): StrengthScores | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {
     const now = Date.now()
-    const sets = await db.exerciseSets.where('loggedAt').above(now - STRENGTH_CONFIG.recencyWindowDays * DAY_MS).toArray()
+    const sets = await loadAnalyticsSets(programId, now - STRENGTH_CONFIG.recencyWindowDays * DAY_MS)
     const map = await exerciseMapFor(sets)
     return computeStrength(sets, map, { now, bodyweightKg: settings.bodyweightKg })
-  }, [settings.bodyweightKg])
+  }, [settings.bodyweightKg, programId])
 }
 
 /** Reactive weekly per-muscle set targets for the current week. undefined while resolving. */
-export function useWeeklyTargets():
+export function useWeeklyTargets(programId?: string | null):
   | { muscles: MuscleTargetProgress[]; overallPct: number }
   | undefined {
   const plan = usePlanConfig()
   return useLiveQuery(async () => {
     const { start, end } = weekBounds(Date.now())
-    const sets = await db.exerciseSets.where('loggedAt').above(start).toArray()
+    const sets = await loadAnalyticsSets(programId, start)
     const map = await exerciseMapFor(sets)
     return computeWeeklyTargets(sets, map, { weekStart: start, weekEnd: end, goal: plan.goal })
-  }, [plan.goal])
+  }, [plan.goal, programId])
 }
 
 /** Reactive recent weekly target summaries, newest first. undefined while resolving. */
-export function useWeeklyTargetHistory(weeks = 6): WeeklyTargetSummary[] | undefined {
+export function useWeeklyTargetHistory(
+  weeks = 6,
+  programId?: string | null,
+): WeeklyTargetSummary[] | undefined {
   const plan = usePlanConfig()
   return useLiveQuery(async () => {
     const { start } = weekBounds(Date.now())
     const oldestStart = start - Math.max(0, weeks - 1) * 7 * DAY_MS
-    const sets = await db.exerciseSets.where('loggedAt').above(oldestStart - 1).toArray()
+    const sets = await loadAnalyticsSets(programId, oldestStart - 1)
     const map = await exerciseMapFor(sets)
     return computeWeeklyTargetHistory(sets, map, {
       latestWeekStart: start,
       weeks,
       goal: plan.goal,
     })
-  }, [plan.goal, weeks])
+  }, [plan.goal, weeks, programId])
 }
 
 /** Reactive active-training-day overall-strength trend over the selected week window. */
-export function useStrengthSeries(weeks = 16): StrengthPoint[] | undefined {
+export function useStrengthSeries(
+  weeks = 16,
+  programId?: string | null,
+): StrengthPoint[] | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {
     const now = Date.now()
     // Each active-day point uses its own trailing recency window, so load that much extra.
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
-    const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
+    const sets = await loadAnalyticsSets(programId, now - backDays * DAY_MS)
     const map = await exerciseMapFor(sets)
     return computeStrengthSeries(sets, map, { now, bodyweightKg: settings.bodyweightKg, weeks })
-  }, [settings.bodyweightKg, weeks])
+  }, [settings.bodyweightKg, weeks, programId])
 }
 
 /** Reactive active-training-day score trend for one muscle group over `weeks`. */

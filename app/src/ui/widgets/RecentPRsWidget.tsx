@@ -2,18 +2,22 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import { findPRSetIds } from '../../engines/strength'
-import { useSettings } from '../hooks'
+import { loadAnalyticsSets, useSettings } from '../hooks'
+import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { MedalIcon } from '../icons'
 
-export function RecentPRsWidget() {
+interface RecentPRsWidgetProps {
+  programId?: string | null
+  scope?: DashboardAnalyticsScope
+}
+
+export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRsWidgetProps = {}) {
   const settings = useSettings()
+  const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
   
   const recentPRs = useLiveQuery(async () => {
     const now = Date.now()
-    const recentSets = await db.exerciseSets
-      .where('loggedAt')
-      .above(now - 30 * 24 * 60 * 60 * 1000) // Last 30 days
-      .toArray()
+    const recentSets = await loadAnalyticsSets(programId, now - 30 * 24 * 60 * 60 * 1000) // Last 30 days
 
     // Get exercise map for sets
     const workoutExerciseIds = [...new Set(recentSets.map(s => s.workoutExerciseId))]
@@ -77,7 +81,7 @@ export function RecentPRsWidget() {
     return Array.from(exercisePRs.values())
       .sort((a, b) => b.set.loggedAt - a.set.loggedAt)
       .slice(0, 3) // Top 3 most recent PRs
-  }, [settings.bodyweightKg])
+  }, [settings.bodyweightKg, programId])
 
   if (!recentPRs || recentPRs.length === 0) {
     return (
@@ -85,6 +89,7 @@ export function RecentPRsWidget() {
         <div className="flex items-center justify-between">
           <div>
             <p className="eyebrow text-muted">Recent PRs</p>
+            <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
             <p className="mt-1 text-sm text-muted-deep">No recent personal records</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
@@ -119,6 +124,7 @@ export function RecentPRsWidget() {
       <div className="flex items-center justify-between">
         <div className="min-w-0">
           <p className="eyebrow text-muted">Recent PRs</p>
+          <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
           <p className="mt-1 text-sm text-muted-deep">
             {recentPRs.length} personal record{recentPRs.length !== 1 ? 's' : ''} set
           </p>

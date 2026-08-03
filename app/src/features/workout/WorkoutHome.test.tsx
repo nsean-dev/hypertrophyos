@@ -118,9 +118,15 @@ vi.mock('../../ui/icons', () => ({
 vi.mock('../../ui/widgets', () => ({
   NextWorkoutWidget: () => null,
   RecoveryStatusWidget: () => null,
-  WeeklyTargetWidget: () => null,
-  StrengthTrendWidget: () => null,
-  RecentPRsWidget: () => null,
+  WeeklyTargetWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
+    <span data-testid="weekly-target-scope">{scope}:{programId ?? 'all'}</span>
+  ),
+  StrengthTrendWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
+    <span data-testid="strength-trend-scope">{scope}:{programId ?? 'all'}</span>
+  ),
+  RecentPRsWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
+    <span data-testid="recent-pr-scope">{scope}:{programId ?? 'all'}</span>
+  ),
   ProgramAdherenceWidget: () => null,
   MaxEffortPromptWidget: () => null,
   BodyCompositionWidget: () => null,
@@ -343,6 +349,26 @@ describe('WorkoutHome paused sessions', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('switches dashboard analytics between all workouts and the active program', async () => {
+    const user = userEvent.setup()
+    configureLiveQueries([activeProgram])
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByRole('button', { name: 'All logged workouts' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('all_workouts:all')
+    expect(screen.getByTestId('strength-trend-scope')).toHaveTextContent('all_workouts:all')
+    expect(screen.getByTestId('recent-pr-scope')).toHaveTextContent('all_workouts:all')
+
+    await user.click(screen.getByRole('button', { name: 'Active program' }))
+
+    expect(screen.getByRole('button', { name: 'Active program' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('active_program:prog-strength')
+    expect(screen.getByTestId('strength-trend-scope')).toHaveTextContent('active_program:prog-strength')
+    expect(screen.getByTestId('recent-pr-scope')).toHaveTextContent('active_program:prog-strength')
+    expect(screen.getByText('Showing Strength Block history.')).toBeVisible()
   })
 
   it('edits and saves a saved workout prescription without changing its exercise identity', async () => {

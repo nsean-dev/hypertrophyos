@@ -1,10 +1,17 @@
 import { useStrength, useStrengthSeries } from '../hooks'
 import { muscleName } from '../../lib/muscleMap'
+import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import Sparkline from '../Sparkline'
 
-export function StrengthTrendWidget() {
-  const strength = useStrength()
-  const strengthSeries = useStrengthSeries(8) // Last 8 weeks, one point per active day
+interface StrengthTrendWidgetProps {
+  programId?: string | null
+  scope?: DashboardAnalyticsScope
+}
+
+export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: StrengthTrendWidgetProps = {}) {
+  const strength = useStrength(programId)
+  const strengthSeries = useStrengthSeries(8, programId) // Last 8 weeks, one point per active day
+  const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
 
   if (!strength || !strengthSeries || strengthSeries.length === 0) {
     return (
@@ -12,6 +19,7 @@ export function StrengthTrendWidget() {
         <div className="flex items-center justify-between">
           <div>
             <p className="eyebrow text-muted">Strength Trend</p>
+            <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
             <p className="mt-1 text-sm text-muted-deep">Loading strength data...</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
@@ -73,7 +81,7 @@ export function StrengthTrendWidget() {
                 <span className="text-xs text-muted-deep">vs previous training day</span>
               </div>
               <p className="mt-1 text-xs text-muted-deep">
-                Overall strength score
+                Overall strength score · {scopeLabel}
               </p>
             </div>
           </div>

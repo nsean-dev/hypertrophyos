@@ -1,8 +1,15 @@
 import { useWeeklyTargets } from '../hooks'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 
-export function WeeklyTargetWidget() {
-  const weeklyTargets = useWeeklyTargets()
+interface WeeklyTargetWidgetProps {
+  programId?: string | null
+  scope?: DashboardAnalyticsScope
+}
+
+export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: WeeklyTargetWidgetProps = {}) {
+  const weeklyTargets = useWeeklyTargets(programId)
+  const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
 
   if (!weeklyTargets) {
     return (
@@ -10,6 +17,7 @@ export function WeeklyTargetWidget() {
         <div className="flex items-center justify-between">
           <div>
             <p className="eyebrow text-muted">Weekly Targets</p>
+            <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
             <p className="mt-1 text-sm text-muted-deep">Loading target data...</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
@@ -59,6 +67,7 @@ export function WeeklyTargetWidget() {
       <div className="flex items-center justify-between">
         <div className="min-w-0">
           <p className="eyebrow text-muted">Weekly Targets</p>
+          <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">
               <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
