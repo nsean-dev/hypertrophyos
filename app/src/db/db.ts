@@ -4,6 +4,7 @@ import Dexie, { type Table } from 'dexie'
 import { clamp } from '../lib/num'
 import { PLATE_CONFIG } from '../lib/plates'
 import { normalizeLimitationTags } from '../lib/limitations'
+import { normalizeMachineStationProfiles } from '../lib/machineStations'
 import type {
   Workout,
   WorkoutExercise,
@@ -160,6 +161,7 @@ export const DEFAULT_PLAN: PlanConfig = {
   cableWeightsKg: [],
   machineWeightsKg: [],
   bandResistanceKg: [],
+  machineStationProfiles: [],
   barWeightKg: PLATE_CONFIG.barKg,
   availablePlatesKg: PLATE_CONFIG.platesKg,
 }
@@ -479,6 +481,7 @@ function clampPlan(p: PlanConfig): PlanConfig {
     cableWeightsKg: clampAvailableWeights(p.cableWeightsKg),
     machineWeightsKg: clampAvailableWeights(p.machineWeightsKg),
     bandResistanceKg: clampAvailableWeights(p.bandResistanceKg),
+    machineStationProfiles: normalizeMachineStationProfiles(p.machineStationProfiles),
     barWeightKg: clampBarWeight(p.barWeightKg),
     availablePlatesKg: clampAvailablePlates(p.availablePlatesKg),
   }

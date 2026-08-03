@@ -816,6 +816,32 @@ describe('generator', () => {
     })
   })
 
+  it('uses a mapped machine station before the generic machine inventory', () => {
+    const machineExercise = EXERCISES.find((exercise) => exercise.equipment === 'machine')
+    expect(machineExercise).toBeDefined()
+
+    const loading = loadingConstraintsForExercise(
+      {
+        ...PLAN,
+        equipment: ['machine'],
+        machineWeightsKg: [20, 40],
+        machineStationProfiles: [{
+          id: 'station-row',
+          name: 'Row station',
+          exerciseIds: [machineExercise!.id],
+          availableWeightsKg: [7.5, 12.5, 17.5],
+          loadingIncrementKg: 1.25,
+        }],
+      },
+      machineExercise!,
+    )
+
+    expect(loading).toEqual({
+      incrementKg: 1.25,
+      availableWeightsKg: [7.5, 12.5, 17.5],
+    })
+  })
+
   it('respects the bodyweight-only filter', () => {
     const gen = generateWorkout(input({ day: 'push', plan: { ...PLAN, bodyweightOnly: true } }))
     for (const e of gen.exercises) {

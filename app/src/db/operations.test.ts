@@ -366,6 +366,13 @@ describe('gym profile records', () => {
         cableWeightsKg: [5, 2.5, 5],
         machineWeightsKg: [30, 40, 30],
         bandResistanceKg: [5, 5, -1, 1001, 7.1234],
+        machineStationProfiles: [{
+          id: 'station-leg-press',
+          name: ' Leg press ',
+          exerciseIds: ['machine-leg-press'],
+          availableWeightsKg: [10, 20, 10],
+          loadingIncrementKg: 1.25,
+        }],
         barWeightKg: 0.5,
         availablePlatesKg: [20, 20, -5, 101, 10.1234],
       },
@@ -383,6 +390,13 @@ describe('gym profile records', () => {
       cableWeightsKg: [2.5, 5],
       machineWeightsKg: [30, 40],
       bandResistanceKg: [5, 7.123],
+      machineStationProfiles: [{
+        id: 'station-leg-press',
+        name: 'Leg press',
+        exerciseIds: ['machine-leg-press'],
+        availableWeightsKg: [10, 20],
+        loadingIncrementKg: 1.25,
+      }],
       barWeightKg: 1,
       availablePlatesKg: [20, 10.123],
       createdAt: 3000,
@@ -2326,6 +2340,15 @@ describe('HypertrophyOS JSON backup', () => {
           cableWeightsKg: [2.5, 5, 5],
           machineWeightsKg: [30, 40, 30],
           bandResistanceKg: [5, 5, -1, 7.1234],
+          machineStationProfiles: [
+            {
+              id: 'station-row',
+              name: '  Row station ',
+              exerciseIds: ['machine-row', 'machine-row'],
+              availableWeightsKg: [7.5, 12.5, 7.5],
+              loadingIncrementKg: 1.25,
+            },
+          ],
           barWeightKg: 0.5,
           availablePlatesKg: [20, 20, -5, 101, 10.1234],
         },
@@ -2423,6 +2446,13 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.cableWeightsKg).toEqual([2.5, 5])
     expect(backup.data.planConfig.machineWeightsKg).toEqual([30, 40])
     expect(backup.data.planConfig.bandResistanceKg).toEqual([5, 7.123])
+    expect(backup.data.planConfig.machineStationProfiles).toEqual([{
+      id: 'station-row',
+      name: 'Row station',
+      exerciseIds: ['machine-row'],
+      availableWeightsKg: [7.5, 12.5],
+      loadingIncrementKg: 1.25,
+    }])
     expect(backup.data.planConfig.barWeightKg).toBe(1)
     expect(backup.data.planConfig.availablePlatesKg).toEqual([20, 10.123])
     expect(backup.data.workouts[0].programId).toBeNull()

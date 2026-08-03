@@ -272,6 +272,18 @@ export interface ProgressPhoto {
   createdAt: number
 }
 
+/** Optional named machine station metadata copied between PlanConfig and GymProfile. */
+export interface MachineStationProfile {
+  id: string
+  name: string
+  /** Normalized machine exercise ids served by this station. */
+  exerciseIds: string[]
+  /** Optional exact stack checkpoints, in kg. */
+  availableWeightsKg: number[]
+  /** Optional station-specific kg step; null uses the plan step. */
+  loadingIncrementKg: number | null
+}
+
 export interface GymProfile {
   id: string
   name: string
@@ -284,6 +296,8 @@ export interface GymProfile {
   machineWeightsKg: number[]
   /** Optional estimated resistance checkpoints for banded movements. */
   bandResistanceKg: number[]
+  /** Optional named machine stations with exercise-specific loading metadata. */
+  machineStationProfiles?: MachineStationProfile[]
   barWeightKg: number
   availablePlatesKg: number[]
   createdAt: number
@@ -388,6 +402,8 @@ export interface PlanConfig {
   machineWeightsKg: number[]
   /** Optional estimated resistance checkpoints; bands vary by stretch and angle. */
   bandResistanceKg: number[]
+  /** Optional named machine stations with exercise-specific loading metadata. */
+  machineStationProfiles?: MachineStationProfile[]
   /** Bar used by the plate calculator. */
   barWeightKg: number
   /** Available plate denominations per side, kg internally. */

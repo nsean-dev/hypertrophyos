@@ -197,6 +197,13 @@ const gymProfiles: GymProfileSummary[] = [
       cableWeightsKg: [],
       machineWeightsKg: [],
       bandResistanceKg: [],
+      machineStationProfiles: [{
+        id: 'station-row',
+        name: 'Row station',
+        exerciseIds: ['machine-row'],
+        availableWeightsKg: [10, 20],
+        loadingIncrementKg: 1.25,
+      }],
       barWeightKg: 20,
       availablePlatesKg: [20, 10],
       createdAt: 1,
@@ -294,7 +301,7 @@ describe('WorkoutHome paused sessions', () => {
     render(<WorkoutHome />)
 
     expect(screen.getByRole('button', { name: 'Home gym active' })).toBeVisible()
-    expect(screen.getByText('2 equipment · 2.5 kg step')).toBeVisible()
+    expect(screen.getByText('2 equipment · 1 machine stations · 2.5 kg step')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Use Commercial gym' }))
 

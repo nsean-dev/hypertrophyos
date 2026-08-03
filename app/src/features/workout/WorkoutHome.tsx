@@ -376,7 +376,7 @@ export default function WorkoutHome() {
               </h2>
               <p className="mt-1 text-sm text-muted">
                 {activeGymProfile
-                  ? `${activeGymProfile.equipment.length} equipment · ${activeGymProfile.profile.loadingIncrementKg} kg step`
+                  ? `${activeGymProfile.equipment.length} equipment · ${activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · ${activeGymProfile.profile.loadingIncrementKg} kg step`
                   : 'No saved profile is active. Workout generation uses the settings in My Plan.'}
               </p>
             </div>

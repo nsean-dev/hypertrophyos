@@ -136,6 +136,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | cable_weights_kg | float[] | optional exact cable-stack load inventory |
 | machine_weights_kg | float[] | optional exact machine load inventory |
 | band_resistance_kg | float[] | optional estimated resistance checkpoints for banded movements; bands vary by stretch and angle |
+| machine_station_profiles | array? | optional named machine stations; each maps machine exercise ids to exact stack checkpoints and an optional station increment; see `Machine-Inventory-Spec.md` |
 | bar_weight_kg | float | bar used by the plate calculator; copied from the active `GymProfile` or edited directly |
 | available_plates_kg | float[] | plate denominations available per side for barbell loading; copied from the active `GymProfile` or edited directly; also derives barbell progression/generator load steps when no exact load list overrides it |
 
@@ -168,6 +169,7 @@ included in full JSON backup/restore. Applying a profile copies its equipment/lo
 | cable_weights_kg | float[] | optional exact cable-stack load inventory |
 | machine_weights_kg | float[] | optional exact machine load inventory |
 | band_resistance_kg | float[] | optional estimated resistance checkpoints for banded movements; bands vary by stretch and angle |
+| machine_station_profiles | array? | optional named station records copied into `PlanConfig`; each maps machine exercise ids to exact stack checkpoints and an optional station increment |
 | bar_weight_kg | float | bar used by the plate calculator |
 | available_plates_kg | float[] | available plate denominations per side for barbell loading; used for plate breakdowns and barbell loading-step rounding |
 | created_at / updated_at | datetime | |
@@ -178,6 +180,16 @@ included in full JSON backup/restore. Applying a profile copies its equipment/lo
 | id | uuid PK | |
 | gym_profile_id | FK | |
 | equipment | text | dataset equipment label such as `barbell`, `dumbbell`, `machine` |
+
+`MachineStationProfile` is an additive nested value used by both `PlanConfig` and `GymProfile`:
+
+| Field | Type | Notes |
+|---|---|---|
+| id | string | local nested-record identity |
+| name | text | user-facing station name |
+| exercise_ids | string[] | normalized machine exercise ids served by the station; one exercise maps to at most one station after normalization |
+| available_weights_kg | float[] | optional exact stack checkpoints; falls back to generic machine/fallback inventories when empty |
+| loading_increment_kg | float? | optional station-specific kg step; null uses the plan step |
 
 ### BodyMetric
 Local body-composition snapshot. These records power the Body tab's weight/body-fat/measurement trends and can later sync with Apple Health / Android Health Connect. They are user-owned local data, exportable and deletable.
@@ -537,7 +549,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps` and `setType`; the parser continues to accept the older 11-column and 12-column exports for round-trip compatibility with data already created by the app.
-**Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, and `programRevision` are additive fields on the existing workout/template/program records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType` and `programRevision` values to null/zero and infer missing logged `setType` from their existing warm-up and duration fields, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+**Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, and `programRevision` are additive fields on the existing plan/profile/workout/template/program records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType`, `machineStationProfiles`, and `programRevision` values to empty/zero and infer missing logged `setType` from their existing warm-up and duration fields, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

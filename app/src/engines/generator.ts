@@ -6,6 +6,7 @@
 import { EXERCISES, getExercise } from '../db/content'
 import { muscleGroupById, muscleName } from '../lib/muscleMap'
 import { barbellLoadingIncrementKg } from '../lib/plates'
+import { machineStationForExercise } from '../lib/machineStations'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
 import { clamp } from '../lib/num'
 import { variabilityGenerationReason } from '../lib/variability'
@@ -361,6 +362,10 @@ function exactLoadsForExercise(plan: PlanConfig, ex: Exercise): number[] {
   if (ex.equipment === 'dumbbell' && plan.dumbbellWeightsKg.length > 0) return plan.dumbbellWeightsKg
   if (ex.equipment === 'kettlebells' && plan.kettlebellWeightsKg.length > 0) return plan.kettlebellWeightsKg
   if (ex.equipment === 'cable' && plan.cableWeightsKg.length > 0) return plan.cableWeightsKg
+  const machineStation = ex.equipment === 'machine'
+    ? machineStationForExercise(plan.machineStationProfiles, ex.id)
+    : null
+  if (machineStation?.availableWeightsKg.length) return machineStation.availableWeightsKg
   if (ex.equipment === 'machine' && plan.machineWeightsKg.length > 0) return plan.machineWeightsKg
   if (ex.equipment === 'bands' && plan.bandResistanceKg.length > 0) return plan.bandResistanceKg
   return plan.availableWeightsKg
@@ -368,10 +373,13 @@ function exactLoadsForExercise(plan: PlanConfig, ex: Exercise): number[] {
 
 export function loadingConstraintsForExercise(plan: PlanConfig, ex: Exercise): LoadingConstraints {
   const availableWeightsKg = exactLoadsForExercise(plan, ex)
+  const machineStation = ex.equipment === 'machine'
+    ? machineStationForExercise(plan.machineStationProfiles, ex.id)
+    : null
   return {
     incrementKg: ex.equipment === 'barbell'
       ? barbellLoadingIncrementKg(plan.availablePlatesKg)
-      : plan.loadingIncrementKg,
+      : machineStation?.loadingIncrementKg ?? plan.loadingIncrementKg,
     ...(availableWeightsKg.length > 0 ? { availableWeightsKg } : {}),
   }
 }

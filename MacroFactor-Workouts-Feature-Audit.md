@@ -307,7 +307,7 @@ HypertrophyOS target:
   without rewriting source rows. A persistent exercise-specific default is now stored with the
   existing exercise feedback record and applied to generated/newly added slots without an explicit
   target; richer warm-up hierarchy remains a future extension.
-- Extend equipment profiles with loadable bars, machine base weights, plate inventory, band-resistance checkpoints, and increments.
+- Extend equipment profiles with loadable bars, machine base weights, plate inventory, band-resistance checkpoints, increments, and named machine-station overrides.
 
 ## Gym profiles and exercise availability
 
@@ -321,7 +321,7 @@ MacroFactor gym profiles include:
 - disallow exercises despite available equipment.
 
 HypertrophyOS target:
-- Gym profiles need both equipment categories and concrete loading capabilities.
+- Gym profiles need both equipment categories and concrete loading capabilities, including optional named machine stations mapped to machine exercise ids.
 - Exercise recommendation should respect:
   - equipment availability,
   - explicit allow list,

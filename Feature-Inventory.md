@@ -197,7 +197,7 @@ Notable points:
 These are real Fitbod capabilities not captured in the reference screenshots. Including them here keeps the rebuild's feature target complete.
 
 The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Important updates from Fitbod's current help center:
-- **My Plan is broader than earlier notes:** fitness discipline, focus areas, injuries/limitations, pregnancy mode, cardio, stretching, timed intervals, equipment-weight inventories (including conservative band-resistance checkpoints), schedule days, explicit focus exercises, and exercise diversity all need explicit roadmap coverage.
+- **My Plan is broader than earlier notes:** fitness discipline, focus areas, injuries/limitations, pregnancy mode, cardio, stretching, timed intervals, equipment-weight inventories (including conservative band-resistance checkpoints and named per-machine station overrides), schedule days, explicit focus exercises, and exercise diversity all need explicit roadmap coverage.
 - **Workout execution has more feedback loops:** in-workout exercise rating, reps-in-reserve / no-more-reps effort tracking, optional full/partial-rep logging, typed set logging for normal/warm-up/back-off/timed/AMRAP rows, saved-workout adaptation options, guided workout mode, on-demand workouts, workout sharing, pause/stop/report flows, and richer notes.
 - **Analytics is broader:** body composition, progress photos, workout reports, exercise percentiles, live heart-rate views, and "why this was recommended" explanations should be tracked as parity targets.
 - **Platform parity includes more surfaces:** Apple Health/Watch, iOS widgets, Live Activities, Android Health Connect, Wear OS, Strava, Fitbit, and Bluetooth heart-rate device support.

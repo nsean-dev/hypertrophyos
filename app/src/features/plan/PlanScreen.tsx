@@ -43,6 +43,10 @@ import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
 import { listReplacementCandidates } from '../../engines/replacement'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import {
+  MAX_MACHINE_STATION_PROFILES,
+  normalizeMachineStationProfiles,
+} from '../../lib/machineStations'
+import {
   PROGRAM_DEPRIORITIZED_LIMIT,
   PROGRAM_FOCUS_POINT_LIMIT,
 } from '../../lib/programEmphasis'
@@ -67,6 +71,7 @@ import type {
   ProgramStatus,
   TrainingSplit,
   Variability,
+  MachineStationProfile,
 } from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
@@ -87,6 +92,9 @@ const STRENGTH_FOCUS_CATEGORIES = new Set([
 ])
 const FOCUS_EXERCISE_OPTIONS = EXERCISES
   .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
+  .sort((a, b) => a.name.localeCompare(b.name))
+const MACHINE_EXERCISE_OPTIONS = EXERCISES
+  .filter((exercise) => exercise.equipment === 'machine')
   .sort((a, b) => a.name.localeCompare(b.name))
 const MAX_VISIBLE_FOCUS_EXERCISES = 40
 const MAX_VISIBLE_PROGRAM_EXERCISES = 40
@@ -169,6 +177,164 @@ function WeightListField({
         placeholder={placeholder}
         className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
       />
+    </Field>
+  )
+}
+
+function MachineStationEditor({
+  value,
+  onChange,
+}: {
+  value: MachineStationProfile[]
+  onChange: (profiles: MachineStationProfile[]) => void
+}) {
+  const [exerciseQuery, setExerciseQuery] = useState('')
+  const profiles = normalizeMachineStationProfiles(value)
+  const query = exerciseQuery.trim().toLowerCase()
+  const visibleExercises = MACHINE_EXERCISE_OPTIONS.filter((exercise) =>
+    query === '' || exercise.name.toLowerCase().includes(query),
+  )
+
+  function update(next: unknown) {
+    onChange(normalizeMachineStationProfiles(next))
+  }
+
+  function addStation() {
+    const assigned = new Set(profiles.flatMap((profile) => profile.exerciseIds))
+    const firstAvailable = MACHINE_EXERCISE_OPTIONS.find((exercise) => !assigned.has(exercise.id))
+    if (!firstAvailable) return
+    update([
+      ...profiles,
+      {
+        id: `machine_station_${Date.now().toString(36)}_${profiles.length + 1}`,
+        name: firstAvailable.name,
+        exerciseIds: [firstAvailable.id],
+        availableWeightsKg: [],
+        loadingIncrementKg: null,
+      },
+    ])
+  }
+
+  function updateStation(id: string, patch: Partial<MachineStationProfile>) {
+    update(profiles.map((profile) => profile.id === id ? { ...profile, ...patch } : profile))
+  }
+
+  return (
+    <Field
+      label="Machine stations"
+      hint="Optional station-specific stack loads. Map each machine exercise once; unmapped exercises use the generic machine inventory."
+    >
+      <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs text-muted-deep">{profiles.length === 0 ? 'No named stations yet.' : `${profiles.length} named station${profiles.length === 1 ? '' : 's'}`}</p>
+          <button
+            type="button"
+            onClick={addStation}
+            disabled={MACHINE_EXERCISE_OPTIONS.length === 0 || profiles.length >= MAX_MACHINE_STATION_PROFILES}
+            className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
+          >
+            Add machine station
+          </button>
+        </div>
+        {profiles.length > 0 && (
+          <input
+            type="search"
+            value={exerciseQuery}
+            onChange={(event) => setExerciseQuery(event.target.value)}
+            placeholder="Filter machine exercises"
+            aria-label="Filter machine exercises"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          />
+        )}
+        {profiles.map((profile, index) => {
+          const stationExercises = MACHINE_EXERCISE_OPTIONS.filter((exercise) =>
+            profile.exerciseIds.includes(exercise.id) || query === '' || exercise.name.toLowerCase().includes(query),
+          )
+          return (
+            <div key={profile.id} className="rounded-lg border border-ink/[0.07] bg-surface-2 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-name-${profile.id}`}>
+                  Station {index + 1} name
+                </label>
+                <input
+                  id={`machine-station-name-${profile.id}`}
+                  defaultValue={profile.name}
+                  onBlur={(event) => updateStation(profile.id, { name: event.target.value })}
+                  aria-label={`Station ${index + 1} name`}
+                  className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => update(profiles.filter((item) => item.id !== profile.id))}
+                aria-label={`Remove ${profile.name}`}
+                className="mt-5 rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300"
+              >
+                Remove
+              </button>
+            </div>
+            <label className="mt-3 block text-xs font-semibold text-ink" htmlFor={`machine-station-exercises-${profile.id}`}>
+              Machine exercises
+            </label>
+            <select
+              id={`machine-station-exercises-${profile.id}`}
+              multiple
+              size={Math.min(6, Math.max(3, stationExercises.length))}
+              value={profile.exerciseIds}
+              onChange={(event) => updateStation(profile.id, {
+                exerciseIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value),
+              })}
+              aria-label={`Machine exercises for ${profile.name}`}
+              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-1 text-sm text-ink"
+            >
+              {stationExercises.map((exercise) => (
+                <option key={exercise.id} value={exercise.id}>{exercise.name}</option>
+              ))}
+            </select>
+            <p className="mt-1 text-[11px] leading-4 text-muted-deep">Hold Ctrl/Command to select more than one exercise. A mapped exercise is removed from any later station.</p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-loads-${profile.id}`}>
+                  Exact stack loads (kg)
+                </label>
+                <input
+                  id={`machine-station-loads-${profile.id}`}
+                  key={profile.availableWeightsKg.join(',')}
+                  defaultValue={profile.availableWeightsKg.join(', ')}
+                  onBlur={(event) => updateStation(profile.id, { availableWeightsKg: parseWeightList(event.target.value) })}
+                  placeholder="10, 20, 30, 40"
+                  className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-step-${profile.id}`}>
+                  Station loading step (kg)
+                </label>
+                <input
+                  id={`machine-station-step-${profile.id}`}
+                  type="number"
+                  min={0.25}
+                  max={50}
+                  step={0.25}
+                  key={profile.loadingIncrementKg == null ? 'none' : profile.loadingIncrementKg}
+                  defaultValue={profile.loadingIncrementKg ?? ''}
+                  onBlur={(event) => {
+                    const raw = event.target.value.trim()
+                    updateStation(profile.id, { loadingIncrementKg: raw === '' ? null : Number(raw) })
+                  }}
+                  placeholder="Use plan step"
+                  className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+                />
+              </div>
+            </div>
+            </div>
+          )
+        })}
+        {profiles.length > 0 && visibleExercises.length === 0 && (
+          <p className="text-xs text-muted-deep">No machine exercises match this filter.</p>
+        )}
+      </div>
     </Field>
   )
 }
@@ -887,6 +1053,9 @@ export default function PlanScreen() {
                           {' - '}
                           {profile.loadingIncrementKg} kg step
                           {loadLists > 0 ? ` - ${loadLists} load lists` : ''}
+                          {(profile.machineStationProfiles?.length ?? 0) > 0
+                            ? ` - ${profile.machineStationProfiles?.length} machine stations`
+                            : ''}
                           {' - '}
                           {profile.barWeightKg} kg bar
                           {profile.availablePlatesKg.length > 0 ? ` - ${profile.availablePlatesKg.length} plates` : ''}
@@ -1003,6 +1172,11 @@ export default function PlanScreen() {
           onSave={(weights) => save({ activeGymProfileId: null, bandResistanceKg: weights })}
         />
       </div>
+
+      <MachineStationEditor
+        value={plan.machineStationProfiles ?? []}
+        onChange={(machineStationProfiles) => save({ activeGymProfileId: null, machineStationProfiles })}
+      />
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bar weight" hint="Used by the plate calculator.">

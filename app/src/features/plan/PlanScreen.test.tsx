@@ -96,6 +96,7 @@ vi.mock('../../db/content', () => ({
     { id: 'squat', name: 'Barbell Squat', category: 'powerlifting' },
     { id: 'deadlift', name: 'Barbell Deadlift', category: 'strength' },
     { id: 'overhead', name: 'Barbell Overhead Press', category: 'strength' },
+    { id: 'machine-row', name: 'Machine Row', category: 'strength', equipment: 'machine' },
     { id: 'treadmill', name: 'Treadmill', category: 'cardio' },
   ],
 }))
@@ -412,6 +413,38 @@ describe('PlanScreen plan input edges', () => {
       activeGymProfileId: null,
       bandResistanceKg: [5, 5.556, 10, 20],
     })
+  })
+
+  it('adds and edits a named machine station without changing logged-plan fields', async () => {
+    const user = userEvent.setup()
+
+    const { rerender } = render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Add machine station' }))
+    const stationProfiles = mocks.updatePlanConfig.mock.calls[0]?.[0]?.machineStationProfiles
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith(expect.objectContaining({
+      activeGymProfileId: null,
+      machineStationProfiles: [expect.objectContaining({
+        name: 'Machine Row',
+        exerciseIds: ['machine-row'],
+        availableWeightsKg: [],
+        loadingIncrementKg: null,
+      })],
+    }))
+
+    mocks.plan = makePlan({ machineStationProfiles: stationProfiles })
+    rerender(<PlanScreen />)
+    mocks.updatePlanConfig.mockClear()
+    const loads = screen.getByLabelText('Exact stack loads (kg)')
+    await user.type(loads, '10, 20, 30')
+    await user.tab()
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith(expect.objectContaining({
+      activeGymProfileId: null,
+      machineStationProfiles: [expect.objectContaining({
+        availableWeightsKg: [10, 20, 30],
+      })],
+    }))
   })
 
   it('saves the current gym setup after a name is entered', async () => {
