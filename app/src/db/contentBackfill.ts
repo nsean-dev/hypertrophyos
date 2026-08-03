@@ -14,11 +14,14 @@ export const FORCE_BACKFILL: Record<string, ExerciseForce> = {
   Smith_Machine_Decline_Press: 'push',
 }
 
-/** Strength mechanics that can be classified from the movement pattern. */
+/** Mechanics that can be classified conservatively from the movement pattern. */
 export const MECHANIC_BACKFILL: Record<string, 'compound' | 'isolation'> = {
+  // These athletic drills coordinate multiple joints and muscle groups even though their source category is plyometrics.
+  Carioca_Quick_Step: 'compound',
   Double_Kettlebell_Windmill: 'compound',
   Kettlebell_Figure_8: 'compound',
   Reverse_Hyperextension: 'compound',
+  'Single-Cone_Sprint_Drill': 'compound',
 }
 
 /** Reviewed secondary labels for source rows whose movement pattern is clear. */

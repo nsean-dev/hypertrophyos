@@ -44,7 +44,7 @@ The source table intentionally reports the upstream snapshot rather than
 silently rewriting it. The normalized app view applies the existing equipment
 backfill plus a conservative content backfill in
 `app/src/db/contentBackfill.ts`: five original instruction sets, six
-unambiguous force values, three strength-mechanic values, and one hundred and sixteen reviewed
+unambiguous force values, five mechanic values, and one hundred and sixteen reviewed
 secondary-muscle links. Null remains the honest result for cardio, stretching,
 and movements without one safe force or mechanic classification. Secondary-
 muscle enrichment remains the largest recovery-accuracy gap.
@@ -59,7 +59,7 @@ following app-authored fallbacks at normalization time:
 | Equipment | 77 | Fill a missing label when the movement is clearly body-only. |
 | Instructions | 5 | Add short original instructions only where the source has none. |
 | Force | 6 | Fill only a single, unambiguous push, pull, or static direction. |
-| Mechanic | 3 | Fill only clearly compound strength movements. |
+| Mechanic | 5 | Fill only clearly compound strength or athletic movement patterns. |
 | Secondary muscles | 116 | Add only reviewed links with a clear movement-pattern rationale. |
 
 This keeps source provenance auditable while making the runtime library useful
