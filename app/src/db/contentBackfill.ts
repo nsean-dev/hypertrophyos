@@ -119,6 +119,16 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // Rope-overhead extensions keep the same forearm-stabilization demand on the cable handle.
   Cable_Rope_Overhead_Triceps_Extension: ['forearms'],
   Triceps_Overhead_Extension_with_Rope: ['forearms'],
+  // Remaining direct triceps extensions and presses use a grip or support handle throughout the elbow-extension pattern.
+  Band_Skull_Crusher: ['forearms'],
+  Body_Tricep_Press: ['forearms'],
+  Chain_Handle_Extension: ['forearms'],
+  Machine_Triceps_Extension: ['forearms'],
+  Seated_Triceps_Press: ['forearms'],
+  Sled_Overhead_Triceps_Extension: ['forearms'],
+  Speed_Band_Overhead_Triceps: ['forearms'],
+  Standing_Towel_Triceps_Extension: ['forearms'],
+  Tricep_Dumbbell_Kickback: ['forearms'],
   // Loaded side bends and torso twists follow the source convention that the lower back assists trunk control.
   Cable_Russian_Twists: ['lower back'],
   Dumbbell_Side_Bend: ['lower back'],

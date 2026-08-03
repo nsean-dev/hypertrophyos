@@ -284,6 +284,24 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const directTricepsPressVariants = [
+      'Band_Skull_Crusher',
+      'Body_Tricep_Press',
+      'Chain_Handle_Extension',
+      'Machine_Triceps_Extension',
+      'Seated_Triceps_Press',
+      'Sled_Overhead_Triceps_Extension',
+      'Speed_Band_Overhead_Triceps',
+      'Standing_Towel_Triceps_Extension',
+      'Tricep_Dumbbell_Kickback',
+    ]
+    for (const id of directTricepsPressVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 8,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     const loadedTrunkRotationVariants = [
       'Cable_Russian_Twists',
       'Dumbbell_Side_Bend',
