@@ -401,6 +401,22 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const reverseCrunchHipFlexionVariants = [
+      'Bent-Knee_Hip_Raise',
+      'Cable_Reverse_Crunch',
+      'Decline_Reverse_Crunch',
+      'Flat_Bench_Leg_Pull-In',
+      'Leg_Pull-In',
+      'Reverse_Crunch',
+      'Seated_Flat_Bench_Leg_Pull-In',
+      'Seated_Leg_Tucks',
+    ]
+    for (const id of reverseCrunchHipFlexionVariants) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 14, role: 'primary', weight: 1 },
+        { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+      ])
+    }
     const hipFlexorQuadStretchVariants = [
       'Intermediate_Hip_Flexor_and_Quad_Stretch',
       'Lying_Prone_Quadriceps',

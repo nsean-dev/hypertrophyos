@@ -200,6 +200,15 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'On-Your-Back_Quad_Stretch': ['adductors'],
   On_Your_Side_Quad_Stretch: ['adductors'],
   Standing_Hip_Flexors: ['adductors'],
+  // Reverse-crunch and leg-pull-in variants explicitly draw the knees or thighs toward the torso and/or raise the hips.
+  'Bent-Knee_Hip_Raise': ['adductors'],
+  Cable_Reverse_Crunch: ['adductors'],
+  Decline_Reverse_Crunch: ['adductors'],
+  'Flat_Bench_Leg_Pull-In': ['adductors'],
+  'Leg_Pull-In': ['adductors'],
+  Reverse_Crunch: ['adductors'],
+  'Seated_Flat_Bench_Leg_Pull-In': ['adductors'],
+  Seated_Leg_Tucks: ['adductors'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.
