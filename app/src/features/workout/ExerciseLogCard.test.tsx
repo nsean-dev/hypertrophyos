@@ -460,11 +460,11 @@ describe('ExerciseLogCard generated warm-ups', () => {
     vi.mocked(useLiveQuery).mockReturnValue([])
     const user = userEvent.setup()
 
-    renderCard({ targetRir: 2 })
+    renderCard({ targetRir: 2, minReps: 6, maxReps: 10 })
 
     const rirInput = screen.getByTitle('reps in reserve')
     expect(rirInput).toHaveValue('2')
-    expect(screen.getByText(/3 x 8 @ 80 kg · RIR 2/)).toBeVisible()
+    expect(screen.getByText(/3 x 8 · 6–10 reps @ 80 kg · RIR 2/)).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: '+' }))
 

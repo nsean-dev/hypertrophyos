@@ -165,11 +165,20 @@ guided loggers use it as the initial RIR entry for each new set, but never force
 The actual logged `ExerciseSet.rir` remains the source of truth and continues to drive the existing
 RIR-aware progression rules. Timed/activity slots clear or ignore `targetRir`.
 
+Rep-based program-day slots may also carry an optional paired `minReps` / `maxReps` range. Both
+bounds are whole numbers, `minReps` is at least 1, and `maxReps` cannot be below `minReps`. When
+present, the range overrides the active plan goal's default progression range for that slot;
+`targetReps` remains the current target within the range. The bounds are copied into the fresh
+`WorkoutExercise` and remain unchanged when a recommendation adjusts the current target. Timed or
+activity slots clear or ignore the bounds, and legacy slots without them retain goal-based ranges.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
 
 - Template exercises store the current prescription.
+- Template exercises may store a paired per-slot rep range that overrides the plan goal range for
+  progression.
 - At start time, the app may choose original template targets, latest logged targets, or current
   progression recommendations using `Progression-Rules-Spec.md`.
 - The program template is stable by default; changing a workout during execution does not mutate the
@@ -190,7 +199,6 @@ changed. Cycle-specific, day-wide, and whole-program scopes remain deferred.
 
 Deferred additive fields for richer programs:
 
-- per-template-exercise rep range (`minReps`, `maxReps`)
 - progression mode (`reps_first` / `weight_first`)
 - set type and tempo notes
 - scoped edits: this session, current cycle, all cycles for exercise, this day, whole program

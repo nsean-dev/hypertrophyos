@@ -415,11 +415,11 @@ describe('GuidedExerciseLogCard', () => {
 
   it('uses a target RIR as the guided working-set default and allows an override', async () => {
     const user = userEvent.setup()
-    renderCard({ we: { ...workoutExercise, targetRir: 2 } })
+    renderCard({ we: { ...workoutExercise, targetRir: 2, minReps: 6, maxReps: 10 } })
 
     const rirInput = screen.getByRole('spinbutton', { name: 'Reps in reserve' })
     expect(rirInput).toHaveValue(2)
-    expect(screen.getByText(/3 x 8 @ 80 kg · RIR 2/)).toBeVisible()
+    expect(screen.getByText(/3 x 8 · 6–10 reps @ 80 kg · RIR 2/)).toBeVisible()
 
     await user.clear(rirInput)
     await user.type(rirInput, '3')

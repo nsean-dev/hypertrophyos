@@ -96,9 +96,11 @@ export default function GuidedExerciseLogCard({
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
     we.targetWeightKg != null ? Number(kgToDisplay(we.targetWeightKg, units).toFixed(1)) : null
+  const repRangeLabel =
+    we.minReps != null && we.maxReps != null ? ` · ${we.minReps}–${we.maxReps} reps` : ''
   const prescription =
     we.targetSets != null && we.targetReps != null
-      ? `${we.targetSets} x ${we.targetReps}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}`
+      ? `${we.targetSets} x ${we.targetReps}${repRangeLabel}${targetWeightDisplay != null ? ` @ ${targetWeightDisplay} ${units}` : ''}${we.targetRir != null ? ` · RIR ${we.targetRir}` : ''}`
       : we.targetRir != null ? `Target RIR ${we.targetRir}` : null
 
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.

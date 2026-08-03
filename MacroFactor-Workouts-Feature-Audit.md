@@ -144,6 +144,9 @@ HypertrophyOS target:
 - The active replacement slice now defaults to this session only and offers an explicit "update
   program" decision after an unlogged structural substitution; cycle, day-wide, and full-program
   scopes remain deferred.
+- Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
+  pass those bounds into the explainable progression engine; current-cycle, all-cycle, day-wide,
+  and whole-program apply scopes remain deferred.
 
 ## Smart generation inputs
 

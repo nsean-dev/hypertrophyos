@@ -7,6 +7,8 @@ import type { TemplateExercise } from '../types'
 interface TemplatePrescriptionDraft {
   targetSets: string
   targetReps: string
+  minReps: string
+  maxReps: string
   targetRir: string
   targetWeightKg: string
   targetDurationS: string
@@ -20,6 +22,8 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
   return {
     targetSets: slot.targetSets == null ? '' : String(slot.targetSets),
     targetReps: isTimed || slot.targetReps == null ? '' : String(slot.targetReps),
+    minReps: isTimed || slot.minReps == null ? '' : String(slot.minReps),
+    maxReps: isTimed || slot.maxReps == null ? '' : String(slot.maxReps),
     targetRir: isTimed || slot.targetRir == null ? '' : String(slot.targetRir),
     targetWeightKg: isTimed || slot.targetWeightKg == null ? '' : String(slot.targetWeightKg),
     targetDurationS: slot.targetDurationS == null ? '' : String(slot.targetDurationS),
@@ -50,6 +54,15 @@ function parseTargetRirDraftValue(raw: string): number | null {
     throw new Error('Target RIR must be blank or a number from 0 through 10.')
   }
   return Math.round(value)
+}
+
+function parseRepBoundDraftValue(raw: string, label: string): number | null {
+  if (raw.trim() === '') return null
+  const value = parseFinite(raw)
+  if (value == null || value < 1 || !Number.isInteger(value)) {
+    throw new Error(`${label} must be blank or a whole number of at least 1.`)
+  }
+  return value
 }
 
 function parseRoundScheduleDraft(
@@ -97,7 +110,7 @@ export function TemplatePrescriptionForm({
       [field]: value,
       ...(field === 'targetDurationS'
         ? value.trim() !== ''
-          ? { targetReps: '', targetRir: '', targetWeightKg: '' }
+          ? { targetReps: '', minReps: '', maxReps: '', targetRir: '', targetWeightKg: '' }
           : { roundDurationsS: '', roundRestSeconds: '' }
         : {}),
     }))
@@ -115,6 +128,14 @@ export function TemplatePrescriptionForm({
           targetReps:
             targetDurationS == null
               ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
+              : null,
+          minReps:
+            targetDurationS == null
+              ? parseRepBoundDraftValue(draft.minReps, 'Minimum reps')
+              : null,
+          maxReps:
+            targetDurationS == null
+              ? parseRepBoundDraftValue(draft.maxReps, 'Maximum reps')
               : null,
           targetRir: targetDurationS == null ? parseTargetRirDraftValue(draft.targetRir) : null,
           targetWeightKg:
@@ -142,7 +163,7 @@ export function TemplatePrescriptionForm({
   }
 
   return (
-    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-8">
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-10">
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Sets
         <input
@@ -180,6 +201,34 @@ export function TemplatePrescriptionForm({
           disabled={draft.targetDurationS.trim() !== ''}
           aria-label={`Reps for ${exerciseName}`}
           onChange={(e) => change('targetReps', e.target.value)}
+          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+        Min reps
+        <input
+          type="number"
+          min={1}
+          step={1}
+          value={draft.minReps}
+          disabled={draft.targetDurationS.trim() !== ''}
+          aria-label={`Minimum reps for ${exerciseName}`}
+          onChange={(e) => change('minReps', e.target.value)}
+          placeholder="optional"
+          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+        />
+      </label>
+      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+        Max reps
+        <input
+          type="number"
+          min={1}
+          step={1}
+          value={draft.maxReps}
+          disabled={draft.targetDurationS.trim() !== ''}
+          aria-label={`Maximum reps for ${exerciseName}`}
+          onChange={(e) => change('maxReps', e.target.value)}
+          placeholder="optional"
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
@@ -253,7 +302,7 @@ export function TemplatePrescriptionForm({
         type="button"
         onClick={() => void save()}
         disabled={disabled || saving}
-        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-8"
+        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-10"
       >
         {saving ? 'Saving...' : 'Save prescription'}
       </button>

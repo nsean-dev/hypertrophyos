@@ -400,6 +400,8 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetSets: e.targetSets,
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
+    minReps: null,
+    maxReps: null,
     targetRir: null,
     targetDurationS: e.targetDurationS ?? null,
     roundDurationsS: null,
@@ -682,6 +684,8 @@ function templateExerciseFromWorkoutExercise(
     targetSets: we.targetSets,
     targetReps: we.targetReps,
     targetWeightKg: we.targetWeightKg,
+    minReps: we.targetDurationS == null ? we.minReps ?? null : null,
+    maxReps: we.targetDurationS == null ? we.maxReps ?? null : null,
     targetRir: we.targetRir ?? null,
     targetDurationS: we.targetDurationS ?? null,
     roundDurationsS: copyRoundSchedule(we.roundDurationsS),
@@ -775,6 +779,8 @@ export function buildWorkoutRecordsFromTemplate(
       targetSets: recommendation?.targetSets ?? te.targetSets,
       targetReps: recommendation?.targetReps ?? te.targetReps,
       targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
+      minReps: te.targetDurationS == null ? te.minReps ?? null : null,
+      maxReps: te.targetDurationS == null ? te.maxReps ?? null : null,
       targetRir: te.targetDurationS == null ? te.targetRir ?? null : null,
       targetDurationS: te.targetDurationS ?? null,
       roundDurationsS: copyRoundSchedule(te.roundDurationsS),
@@ -815,6 +821,8 @@ export function buildOnDemandWorkoutRecords(
     targetSets: exercise.targetSets,
     targetReps: exercise.targetReps,
     targetWeightKg: null,
+    minReps: null,
+    maxReps: null,
     targetRir: null,
     targetDurationS: exercise.targetDurationS ?? null,
     roundDurationsS: null,
@@ -1106,6 +1114,8 @@ export function buildGeneratedProgramRecords(
       targetSets: exercise.targetSets,
       targetReps: exercise.targetReps,
       targetWeightKg: exercise.targetWeightKg,
+      minReps: null,
+      maxReps: null,
       targetRir: null,
       targetDurationS: exercise.targetDurationS ?? null,
       roundDurationsS: null,
@@ -1175,6 +1185,8 @@ export function buildStarterProgramRecords(
       targetSets: exercise.targetSets,
       targetReps: exercise.targetReps,
       targetWeightKg: null,
+      minReps: null,
+      maxReps: null,
       targetRir: null,
       targetDurationS: null,
       roundDurationsS: null,
@@ -1257,6 +1269,8 @@ export interface TemplateExercisePrescriptionPatch {
   targetSets?: number | null
   targetReps?: number | null
   targetWeightKg?: number | null
+  minReps?: number | null
+  maxReps?: number | null
   targetRir?: number | null
   targetDurationS?: number | null
   roundDurationsS?: number[] | null
@@ -1278,6 +1292,27 @@ function normalizeTemplatePrescriptionWeight(value: number | null): number | nul
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error('targetWeightKg must be finite.')
   return Math.max(0, value)
+}
+
+function normalizeTemplateRepBound(value: number | null | undefined, label: string): number | null {
+  if (value == null) return null
+  if (!Number.isFinite(value)) throw new Error(`${label} must be finite.`)
+  return Math.max(1, Math.round(value))
+}
+
+function normalizeTemplateRepRange(
+  minReps: number | null | undefined,
+  maxReps: number | null | undefined,
+): { minReps: number | null; maxReps: number | null } {
+  const min = normalizeTemplateRepBound(minReps, 'minReps')
+  const max = normalizeTemplateRepBound(maxReps, 'maxReps')
+  if ((min == null) !== (max == null)) {
+    throw new Error('minReps and maxReps must be set together.')
+  }
+  if (min != null && max != null && max < min) {
+    throw new Error('maxReps must be greater than or equal to minReps.')
+  }
+  return { minReps: min, maxReps: max }
 }
 
 function normalizeTemplatePrescriptionRir(value: number | null): number | null {
@@ -1320,7 +1355,11 @@ function normalizeTemplateRoundSchedule(
 
 function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
-  if (next.targetDurationS != null) next.targetRir = null
+  if (next.targetDurationS != null) {
+    next.targetRir = null
+    next.minReps = null
+    next.maxReps = null
+  }
   if (next.targetDurationS == null || roundCount == null || roundCount < 1) {
     next.roundDurationsS = null
     next.roundRestSeconds = null
@@ -1339,8 +1378,11 @@ export function applyTemplateExercisePrescription(
   source: TemplateExercise,
   patch: TemplateExercisePrescriptionPatch,
 ): TemplateExercise {
+  const sourceRepRange = normalizeTemplateRepRange(source.minReps, source.maxReps)
   const next = {
     ...source,
+    minReps: sourceRepRange.minReps,
+    maxReps: sourceRepRange.maxReps,
     roundDurationsS: copyRoundSchedule(source.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(source.roundRestSeconds),
   }
@@ -1352,6 +1394,14 @@ export function applyTemplateExercisePrescription(
   }
   if ('targetWeightKg' in patch) {
     next.targetWeightKg = normalizeTemplatePrescriptionWeight(patch.targetWeightKg ?? null)
+  }
+  if ('minReps' in patch || 'maxReps' in patch) {
+    const repRange = normalizeTemplateRepRange(
+      'minReps' in patch ? patch.minReps : next.minReps,
+      'maxReps' in patch ? patch.maxReps : next.maxReps,
+    )
+    next.minReps = repRange.minReps
+    next.maxReps = repRange.maxReps
   }
   if ('targetRir' in patch) {
     next.targetRir = normalizeTemplatePrescriptionRir(patch.targetRir ?? null)
@@ -1596,12 +1646,30 @@ function highestLoggedWeight(performance: ProgressionSetPerformance[]): number |
 }
 
 /** Build explainable progression recommendations for template slots with recent working history. */
+function repRangeForTemplateExercise(
+  templateExercise: TemplateExercise,
+  plan: PlanConfig,
+): readonly [number, number] {
+  const min = templateExercise.minReps
+  const max = templateExercise.maxReps
+  if (
+    typeof min === 'number' &&
+    Number.isInteger(min) &&
+    min >= 1 &&
+    typeof max === 'number' &&
+    Number.isInteger(max) &&
+    max >= min
+  ) {
+    return [min, max]
+  }
+  return GENERATOR_CONFIG.repRanges[plan.goal]
+}
+
 export function recommendTemplateProgression(
   templateExercises: TemplateExercise[],
   plan: PlanConfig,
   performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
 ): Map<string, ProgressionRecommendation> {
-  const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
   const mode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
   const recommendations = new Map<string, ProgressionRecommendation>()
 
@@ -1616,6 +1684,7 @@ export function recommendTemplateProgression(
     if (workingSetCount === 0) continue
 
     const exercise = getExerciseContent(templateExercise.exerciseId)
+    const repRange = repRangeForTemplateExercise(templateExercise, plan)
     recommendations.set(
       templateExercise.id,
       recommendProgression({
@@ -2602,6 +2671,8 @@ export async function addExerciseToWorkout(
     targetSets: 3,
     targetReps: 10,
     targetWeightKg: null,
+    minReps: null,
+    maxReps: null,
     targetRir: null,
     targetDurationS: null,
     roundDurationsS: null,
@@ -3586,6 +3657,10 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const repRange = normalizeTemplateRepRange(
+    nullableWholeNumber(obj, 'minReps', label),
+    nullableWholeNumber(obj, 'maxReps', label),
+  )
   const targetRir = targetDurationS == null
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
@@ -3599,6 +3674,8 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    minReps: targetDurationS == null ? repRange.minReps : null,
+    maxReps: targetDurationS == null ? repRange.maxReps : null,
     targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
@@ -3874,6 +3951,10 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const repRange = normalizeTemplateRepRange(
+    nullableWholeNumber(obj, 'minReps', label),
+    nullableWholeNumber(obj, 'maxReps', label),
+  )
   const targetRir = targetDurationS == null
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
@@ -3887,6 +3968,8 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    minReps: targetDurationS == null ? repRange.minReps : null,
+    maxReps: targetDurationS == null ? repRange.maxReps : null,
     targetRir,
     targetDurationS,
     roundDurationsS: normalizeBackupRoundSchedule(
@@ -4383,6 +4466,8 @@ export function buildImportRecords(sessions: GroupedSession[]): {
         targetSets: null,
         targetReps: null,
         targetWeightKg: null,
+        minReps: null,
+        maxReps: null,
         targetDurationS: null,
         warmupSets: null,
         restSeconds: null,

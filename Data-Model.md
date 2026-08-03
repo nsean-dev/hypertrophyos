@@ -253,6 +253,7 @@ An exercise slot within a workout, in order.
 | is_focus | bool | the highlighted "Focus Exercise" |
 | superset_group | int? | same value = grouped as a superset/circuit |
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
+| min_reps / max_reps | int? | optional paired progression bounds for rep-based slots; `min_reps >= 1`, `max_reps >= min_reps`; null for timed/activity slots |
 | target_rir | int? | optional desired reps in reserve for each non-warm-up working set; 0–10; actual `ExerciseSet.rir` remains authoritative |
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; null when no starting duration is prescribed |
 | round_durations_s | float[]? | optional exact per-round timed targets; when present, length matches `target_sets` and values are positive seconds |
@@ -352,6 +353,7 @@ pure field copies.
 | is_focus | bool | |
 | superset_group | int? | |
 | target_sets / target_reps / target_weight_kg | num? | kg internally |
+| min_reps / max_reps | int? | optional paired progression bounds for rep-based slots; both are required when present and `max_reps >= min_reps` |
 | target_rir | int? | optional desired reps in reserve for each non-warm-up working set; copied into a workout slot; null for timed/activity slots |
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; copied into a workout slot when a template is instantiated |
 | round_durations_s | float[]? | optional exact per-round timed targets; copied into a workout slot when a template is instantiated |

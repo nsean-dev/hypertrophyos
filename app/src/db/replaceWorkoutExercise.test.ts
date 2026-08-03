@@ -264,6 +264,8 @@ describe('replaceWorkoutExercise', () => {
       targetSets: 5,
       targetReps: 6,
       targetWeightKg: 82.5,
+      minReps: null,
+      maxReps: null,
       targetRir: null,
       roundDurationsS: null,
       roundRestSeconds: null,

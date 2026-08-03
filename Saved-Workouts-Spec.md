@@ -182,7 +182,7 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   `/workout/:id`. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
   up/down/remove controls for existing exercise slots plus an explicit prescription form for target
-  sets, target reps, target weight (entered in kg), optional target duration, and rest seconds.
+  sets, target reps, optional minimum/maximum rep bounds, target weight (entered in kg), optional target duration, and rest seconds.
   A positive duration enables fixed timed rounds and sets the rep/load fields aside. Saving updates
   only the future template plan; existing workouts and logs are never rewritten. Each slot also has a ranked
   `Replace` picker using the current plan's equipment/experience/limitation rules and exercise

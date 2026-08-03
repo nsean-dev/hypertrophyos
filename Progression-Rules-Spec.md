@@ -91,6 +91,12 @@ prescriptions. Program-derived workout starts use this same adaptation path auto
 program's goal to select reps-first or weight-first mode. Duration-based activity slots are left
 unchanged because their logger is time/distance-based rather than rep/weight-based.
 
+When a template slot carries both optional `minReps` and `maxReps`, the caller passes that paired
+range to the engine for the slot instead of the active plan goal's default range. `targetReps`
+remains the current target inside the range; the recommendation may add reps up to `maxReps` or
+reset to `minReps` after a load increase. Timed/activity slots clear or ignore the bounds. Legacy
+templates without the pair continue to use the plan goal range.
+
 Program boundary deloads are applied after this normal recommendation. The scheduled program
 deload reduces working sets by one (minimum one) and lowers positive load targets by the configured
 10% deload amount, rounded down through the active loading constraints. It keeps the recommended
