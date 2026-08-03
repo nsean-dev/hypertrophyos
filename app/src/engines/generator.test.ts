@@ -158,6 +158,8 @@ describe('generator', () => {
     expect(restSecondsForExercise({ mechanic: 'isolation' }, 'intermediate')).toBe(75)
     expect(restSecondsForExercise({ mechanic: null }, 'intermediate')).toBe(90)
     expect(restSecondsForExercise({ mechanic: 'compound' }, 'advanced')).toBe(150)
+    expect(restSecondsForExercise({ mechanic: 'compound' }, 'advanced', undefined, 47.4)).toBe(47)
+    expect(restSecondsForExercise({ mechanic: 'compound' }, 'advanced', undefined, -1)).toBe(150)
 
     const generated = generateWorkout(input({ day: 'push' }))
     expect(generated.exercises.length).toBeGreaterThan(0)
@@ -488,6 +490,7 @@ describe('generator', () => {
       exerciseId: excludedId,
       rating: null,
       recommendation: 'exclude',
+      restSeconds: null,
       createdAt: 1,
       updatedAt: 1,
     }
@@ -505,6 +508,7 @@ describe('generator', () => {
       exerciseId: 'bench-press',
       rating: 5,
       recommendation: 'more',
+      restSeconds: null,
       createdAt: 1,
       updatedAt: 1,
     }
@@ -512,6 +516,29 @@ describe('generator', () => {
     const more = scoreExerciseFeedback(feedback, GENERATOR_CONFIG)
     expect(more).toBeGreaterThan(neutral)
     expect(more).toBe(GENERATOR_CONFIG.feedbackMoreBonus + GENERATOR_CONFIG.feedbackRatingWeight * 2)
+  })
+
+  it('applies an exercise-specific rest preference to generated slots', () => {
+    const baseline = generateWorkout(input({ day: 'push' }))
+    const preferredId = baseline.exercises[0].exerciseId
+    const feedback: ExerciseFeedback = {
+      id: `feedback:${preferredId}`,
+      exerciseId: preferredId,
+      rating: null,
+      recommendation: null,
+      restSeconds: 45,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+
+    const next = generateWorkout(
+      input({ day: 'push', exerciseFeedbackById: new Map([[preferredId, feedback]]) }),
+    )
+    const preferred = next.exercises.find((exercise) => exercise.exerciseId === preferredId)
+
+    expect(preferred).toBeDefined()
+    expect(preferred?.restSeconds).toBe(45)
+    expect(next.generationReasons.some((reason) => reason.includes('Exercise-specific rest preferences'))).toBe(true)
   })
 
   it('finds a compatible performed lift by primary muscle and movement pattern', () => {

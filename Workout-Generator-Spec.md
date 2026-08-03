@@ -141,6 +141,9 @@ For each muscle needing sets, pick exercises from the DB.
     is excluded, the best excluded candidate is retained so the generated session does not become
     incomplete.
   - A 3-star rating is neutral; ratings above or below 3 adjust the score through one config value.
+  - A non-null `ExerciseFeedback.restSeconds` value becomes the default rest target for generated
+    strength/activity slots for that exercise; explicit saved-workout, program, or on-demand slot
+    prescriptions remain authoritative.
 - **Focus exercises:** if enabled, selected `PlanConfig.focus_exercise_ids` receive the configured
   focus-ranking bonus when they are otherwise eligible. The first selected lift actually chosen is
   flagged `is_focus` and ordered first. If no selected lift survives the existing muscle, recovery,

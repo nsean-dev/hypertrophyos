@@ -49,10 +49,15 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   standard, guided, cardio, and timed-interval cards; clearing it restores the normal slot-first,
   settings-fallback resolution. Warm-ups never start the timer, and changing the override does not
   rewrite the current timer or any workout, template, backup, or logged-set row.
+- When a generated or newly manually added slot has no explicit saved/program/on-demand rest
+  prescription, its exercise-specific `ExerciseFeedback.restSeconds` preference is applied before
+  the generated movement profile or Settings fallback. Explicit slot prescriptions remain
+  authoritative, and changing the preference never rewrites existing workouts, templates, or logs.
 - Generated rep-based strength slots derive their `restSeconds` from the experience base and the
   centralized movement profile: compound `1.25×`, isolation `0.75×`, and other `1×`, rounded to
   15-second increments. Explicit rest values on saved, program, and on-demand slots are preserved;
-  this selection adds no persisted field.
+  an exercise-specific feedback preference may replace this generated default, using the existing
+  persisted `WorkoutExercise.restSeconds` field.
 - **Pause** stops the countdown without changing the displayed remaining time. **Resume** continues
   from that value; **Restart** resets the timer to the original prescription; and **Skip** dismisses
   the current rest period.

@@ -1726,16 +1726,20 @@ describe('HypertrophyOS JSON backup', () => {
     expect(normalizeExerciseFeedbackPatch({ rating: 8, recommendation: 'exclude' })).toEqual({
       rating: 5,
       recommendation: 'exclude',
+      restSeconds: null,
     })
     expect(normalizeExerciseFeedbackPatch({ rating: -2, recommendation: 'unknown' as never })).toEqual({
       rating: null,
       recommendation: null,
+      restSeconds: null,
     })
+    expect(normalizeExerciseFeedbackPatch({ restSeconds: 91.4 })).toMatchObject({ restSeconds: 91 })
+    expect(normalizeExerciseFeedbackPatch({ restSeconds: -1 })).toMatchObject({ restSeconds: null })
 
     expect(
       buildExerciseFeedbackRecord(
         '  bench-press  ',
-        { rating: 4.4, recommendation: 'more' },
+        { rating: 4.4, recommendation: 'more', restSeconds: 120.6 },
         { now: 2000 },
       ),
     ).toEqual({
@@ -1743,9 +1747,43 @@ describe('HypertrophyOS JSON backup', () => {
       exerciseId: 'bench-press',
       rating: 4,
       recommendation: 'more',
+      restSeconds: 121,
       createdAt: 2000,
       updatedAt: 2000,
     })
+  })
+
+  it('defaults missing feedback rest targets in older backups and bounds new ones', () => {
+    const legacy = backupFixture()
+    Object.assign(legacy.data, {
+      exerciseFeedback: [
+        {
+          id: 'legacy-feedback-id',
+          exerciseId: 'bench-press',
+          rating: 4,
+          recommendation: null,
+          createdAt: 1000,
+          updatedAt: 2000,
+        },
+      ],
+    })
+    expect(normalizeHypertrophyOSBackup(legacy).data.exerciseFeedback[0].restSeconds).toBeNull()
+
+    const current = backupFixture()
+    Object.assign(current.data, {
+      exerciseFeedback: [
+        {
+          id: 'current-feedback-id',
+          exerciseId: 'bench-press',
+          rating: null,
+          recommendation: null,
+          restSeconds: 120.6,
+          createdAt: 1000,
+          updatedAt: 2000,
+        },
+      ],
+    })
+    expect(normalizeHypertrophyOSBackup(current).data.exerciseFeedback[0].restSeconds).toBe(121)
   })
 
   it('normalizes and bounds generated warm-up prescriptions', () => {
@@ -1992,6 +2030,7 @@ describe('HypertrophyOS JSON backup', () => {
         exerciseId: EXERCISES[0].id,
         rating: 4,
         recommendation: 'more',
+        restSeconds: null,
         createdAt: 5000,
         updatedAt: 6000,
       },
@@ -2109,6 +2148,7 @@ describe('HypertrophyOS JSON backup', () => {
         exerciseId: EXERCISES[0].id,
         rating: 4,
         recommendation: 'more',
+        restSeconds: null,
         createdAt: 5000,
         updatedAt: 6000,
       },

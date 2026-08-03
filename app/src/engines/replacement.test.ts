@@ -105,6 +105,7 @@ describe('replacement engine', () => {
       exerciseId: 'dumbbell',
       rating: 5,
       recommendation: 'more',
+      restSeconds: null,
       createdAt: 1,
       updatedAt: 1,
     }

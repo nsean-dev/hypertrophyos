@@ -547,7 +547,7 @@ export async function generateAndCreateWorkout(
 // ---- Exercise feedback ----------------------------------------------------
 
 export type ExerciseFeedbackInput = Partial<
-  Pick<ExerciseFeedback, 'rating' | 'recommendation'>
+  Pick<ExerciseFeedback, 'rating' | 'recommendation' | 'restSeconds'>
 >
 
 function exerciseFeedbackId(exerciseId: string): string {
@@ -569,12 +569,19 @@ function sanitizeExerciseFeedbackRecommendation(
     : null
 }
 
+function sanitizeExerciseFeedbackRestSeconds(value: unknown): number | null {
+  if (value == null) return null
+  const seconds = typeof value === 'number' ? sanitizeNonNegative(value) : null
+  return seconds == null ? null : clamp(Math.round(seconds), 0, 3600)
+}
+
 export function normalizeExerciseFeedbackPatch(
   patch: ExerciseFeedbackInput,
 ): ExerciseFeedbackInput {
   return {
     rating: sanitizeExerciseFeedbackRating(patch.rating),
     recommendation: sanitizeExerciseFeedbackRecommendation(patch.recommendation),
+    restSeconds: sanitizeExerciseFeedbackRestSeconds(patch.restSeconds),
   }
 }
 
@@ -597,6 +604,7 @@ export function buildExerciseFeedbackRecord(
     exerciseId: cleanExerciseId,
     rating: sanitizeExerciseFeedbackRating(data.rating),
     recommendation: sanitizeExerciseFeedbackRecommendation(data.recommendation),
+    restSeconds: sanitizeExerciseFeedbackRestSeconds(data.restSeconds),
     createdAt: validLoggedAt(options.createdAt ?? now),
     updatedAt: now,
   }
@@ -631,10 +639,13 @@ export async function saveExerciseFeedback(
       recommendation: Object.prototype.hasOwnProperty.call(patch, 'recommendation')
         ? patch.recommendation
         : current?.recommendation,
+      restSeconds: Object.prototype.hasOwnProperty.call(patch, 'restSeconds')
+        ? patch.restSeconds
+        : current?.restSeconds,
     },
     { id, createdAt: current?.createdAt },
   )
-  if (record.rating == null && record.recommendation == null) {
+  if (record.rating == null && record.recommendation == null && record.restSeconds == null) {
     await db.exerciseFeedback.delete(id)
     return null
   }
@@ -2558,8 +2569,11 @@ export async function addExerciseToWorkout(
   workoutId: string,
   exerciseId: string,
 ): Promise<string> {
-  const count = await db.workoutExercises.where({ workoutId }).count()
-  const settings = await getSettings()
+  const [count, settings, feedback] = await Promise.all([
+    db.workoutExercises.where({ workoutId }).count(),
+    getSettings(),
+    getExerciseFeedback(exerciseId),
+  ])
   const id = newId('we')
   const we: WorkoutExercise = {
     id,
@@ -2576,7 +2590,7 @@ export async function addExerciseToWorkout(
     roundDurationsS: null,
     roundRestSeconds: null,
     warmupSets: null,
-    restSeconds: settings.defaultRestSeconds,
+    restSeconds: feedback?.restSeconds ?? settings.defaultRestSeconds,
     progressionAction: null,
     progressionReasons: [],
     selectionReasons: [],
@@ -3646,6 +3660,7 @@ function normalizeBackupGymEquipment(value: unknown, label: string): GymEquipmen
 function normalizeBackupExerciseFeedback(value: unknown, label: string): ExerciseFeedback {
   const obj = asRecord(value, label)
   const rating = nullableFiniteField(obj, 'rating', label)
+  const restSeconds = nullableFiniteField(obj, 'restSeconds', label)
   const recommendation =
     obj.recommendation == null
       ? null
@@ -3657,6 +3672,7 @@ function normalizeBackupExerciseFeedback(value: unknown, label: string): Exercis
     exerciseId,
     rating: sanitizeExerciseFeedbackRating(rating),
     recommendation,
+    restSeconds: sanitizeExerciseFeedbackRestSeconds(restSeconds),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
   }
@@ -4136,7 +4152,10 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.orderIndex - b.orderIndex ||
           a.id.localeCompare(b.id),
       ),
-      exerciseFeedback: exerciseFeedback.sort(
+      exerciseFeedback: exerciseFeedback.map((feedback) => ({
+        ...feedback,
+        restSeconds: feedback.restSeconds ?? null,
+      })).sort(
         (a, b) => a.updatedAt - b.updatedAt || a.exerciseId.localeCompare(b.exerciseId),
       ),
       customExercises: customExercises.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),

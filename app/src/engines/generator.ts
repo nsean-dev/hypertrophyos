@@ -264,7 +264,15 @@ export function restSecondsForExercise(
   exercise: Pick<Exercise, 'mechanic'> | null | undefined,
   experience: Experience,
   cfg: GeneratorConfig = GENERATOR_CONFIG,
+  preferredRestSeconds?: number | null,
 ): number {
+  if (
+    typeof preferredRestSeconds === 'number' &&
+    Number.isFinite(preferredRestSeconds) &&
+    preferredRestSeconds >= 0
+  ) {
+    return Math.round(preferredRestSeconds)
+  }
   const movement: RestMovement = exercise?.mechanic === 'compound'
     ? 'compound'
     : exercise?.mechanic === 'isolation'
@@ -1190,7 +1198,12 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetWeightKg: weightKg,
       targetDurationS: null,
       warmupSets: null,
-      restSeconds: restSecondsForExercise(c.ex, input.plan.experience, cfg),
+      restSeconds: restSecondsForExercise(
+        c.ex,
+        input.plan.experience,
+        cfg,
+        input.exerciseFeedbackById?.get(c.ex.id)?.restSeconds,
+      ),
       supersetGroup: null,
       selectionReasons: c.selectionReasons,
       ...(progressionAction ? { progressionAction } : {}),
@@ -1248,7 +1261,12 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetWeightKg: null,
       targetDurationS: null,
       warmupSets: null,
-      restSeconds: rest,
+      restSeconds: restSecondsForExercise(
+        exercise.exercise,
+        input.plan.experience,
+        cfg,
+        input.exerciseFeedbackById?.get(exercise.exercise.id)?.restSeconds,
+      ),
       supersetGroup: null,
       selectionReasons: exercise.selectionReasons,
     })),
@@ -1286,6 +1304,19 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     generationReasons.push(`Extra emphasis was given to ${targetBoosted.map((id) => muscleName(id)).join(', ')} from your weekly targets.`)
   }
   if (focusReason) generationReasons.push(focusReason)
+  const preferredRestExerciseNames = [...new Set(
+    built
+      .filter((exercise) => {
+        const preferred = input.exerciseFeedbackById?.get(exercise.exerciseId)?.restSeconds
+        return typeof preferred === 'number' && Number.isFinite(preferred) && preferred >= 0
+      })
+      .map((exercise) => getExercise(exercise.exerciseId)?.name ?? exercise.exerciseId),
+  )]
+  if (preferredRestExerciseNames.length > 0) {
+    generationReasons.push(
+      `Exercise-specific rest preferences were used as starting targets for ${preferredRestExerciseNames.join(', ')}.`,
+    )
+  }
   generationReasons.push(...activitySelection.reasons)
   generationReasons.push(...notes)
 

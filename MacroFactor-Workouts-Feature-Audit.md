@@ -276,8 +276,9 @@ HypertrophyOS target:
 - Rest resolution now has a transient session override above authored round/slot targets, the
   generated movement profile, and the Settings fallback. The override applies to subsequent
   non-warm-up sets across standard, guided, cardio, and timed-interval cards and can be cleared
-  without rewriting source rows. A persistent exercise-specific default and richer warm-up
-  hierarchy remain future extensions.
+  without rewriting source rows. A persistent exercise-specific default is now stored with the
+  existing exercise feedback record and applied to generated/newly added slots without an explicit
+  target; richer warm-up hierarchy remains a future extension.
 - Extend equipment profiles with loadable bars, machine base weights, plate inventory, and increments.
 
 ## Gym profiles and exercise availability

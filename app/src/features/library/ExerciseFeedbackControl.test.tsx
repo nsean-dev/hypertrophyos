@@ -31,6 +31,7 @@ const FEEDBACK: ExerciseFeedback = {
   exerciseId: 'bench-press',
   rating: 4,
   recommendation: 'more',
+  restSeconds: 105,
   createdAt: 1000,
   updatedAt: 2000,
 }
@@ -68,6 +69,7 @@ describe('ExerciseFeedbackControl', () => {
       'aria-pressed',
       'true',
     )
+    expect(screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' })).toHaveValue(105)
 
     await user.click(screen.getByRole('button', { name: '4 of 5' }))
     await user.click(screen.getByRole('button', { name: 'Recommend more' }))
@@ -76,5 +78,15 @@ describe('ExerciseFeedbackControl', () => {
     expect(mocks.saveExerciseFeedback).toHaveBeenNthCalledWith(2, 'bench-press', {
       recommendation: null,
     })
+  })
+
+  it('saves an exercise-specific rest default', async () => {
+    const user = userEvent.setup()
+    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+
+    await user.type(screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' }), '105')
+    await user.click(screen.getByRole('button', { name: 'Save rest default' }))
+
+    expect(mocks.saveExerciseFeedback).toHaveBeenCalledWith('bench-press', { restSeconds: 105 })
   })
 })

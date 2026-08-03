@@ -1,6 +1,6 @@
 # Exercise Feedback Spec
 
-*P4 local-first source records for exercise ratings and generator recommendation preferences.*
+*P4 local-first source records for exercise ratings, rest targets, and generator recommendation preferences.*
 
 ## Purpose
 
@@ -8,10 +8,11 @@ HypertrophyOS needs a durable feedback loop so a user's experience with an exerc
 future generated workouts. Feedback is user-owned source data, not a transient UI flag and not a
 replacement for the logged set source of truth.
 
-The first slice supports one current feedback record per exercise:
+The current slice supports one current feedback record per exercise:
 
 - a 1–5 exercise rating;
-- a recommendation preference: recommend more, recommend less, or exclude.
+- a recommendation preference: recommend more, recommend less, or exclude;
+- an optional exercise-specific rest target in seconds.
 
 The record is local, exportable, restorable, and independent of a particular workout. It remains
 valid when the exercise is viewed from the library, a completed workout, or a future replacement
@@ -28,10 +29,11 @@ updates the current record instead of accumulating duplicate preference rows.
 | `exerciseId` | string | normalized exercise id; preserved even if content is later unavailable |
 | `rating` | `1..5 \| null` | user's latest quality/usefulness rating |
 | `recommendation` | `more \| less \| exclude \| null` | generator preference |
+| `restSeconds` | `0..3600 \| null` | preferred rest target when no explicit slot prescription exists |
 | `createdAt` / `updatedAt` | epoch ms | local record timestamps |
 
-If both rating and recommendation are cleared, the record is deleted. Empty feedback therefore
-does not become a meaningless row in a backup.
+If rating, recommendation, and rest target are all cleared, the record is deleted. Empty feedback
+therefore does not become a meaningless row in a backup.
 
 ## Generator contract
 
@@ -45,10 +47,15 @@ behavior for pure callers and older integrations.
   generator uses the best excluded fallback rather than returning an incomplete session.
 - Ratings adjust the selection score around a neutral 3-star rating using a single generator
   config value.
+- A saved `restSeconds` preference is copied into newly generated strength or activity slots when
+  no explicit slot target exists. Explicit saved-workout, program, or on-demand slot prescriptions
+  remain authoritative; changing the preference never rewrites an existing workout, template, or
+  logged set.
 
-Feedback affects exercise selection only in this slice. It does not rewrite logged history,
-change recovery math, or silently mutate the user's plan. Future replacement and explainability
-surfaces should consume the same source record and scoring contract.
+Ratings and recommendation choices affect exercise selection in this slice; the rest target affects
+new slot defaults only. Feedback does not rewrite logged history, change recovery math, or silently
+mutate the user's plan. Future replacement and explainability surfaces should consume the same
+source record and scoring contract.
 
 All feedback weights live in `GENERATOR_CONFIG`; no selection magic numbers are embedded in the
 pipeline.
@@ -61,22 +68,24 @@ compact in workout surfaces):
 
 - five rating buttons;
 - `Recommend more`, `Neutral`, `Recommend less`, and `Exclude` choices;
+- on the full library detail surface, an optional exercise rest default in seconds;
 - an explicit saved status and non-blocking error handling.
 
 Controls are idempotent and can be toggled off. The exercise detail surface is the durable place
-to manage a preference; completed-workout, active standard/activity, and guided surfaces are
-in-session feedback prompts. The guided logger uses the same source record and compact control
+to manage a preference, including the persistent rest default; completed-workout, active
+standard/activity, and guided surfaces are in-session feedback prompts and may show the current
+rest default in compact form. The guided logger uses the same source record and compact control
 without changing the set/logging schema.
 
 ## Storage and backup
 
-- Dexie adds an `exerciseFeedback` table in the next schema version with indexes for `exerciseId`
-  and `updatedAt`.
+- Dexie stores `ExerciseFeedback` in the existing `exerciseFeedback` table with indexes for
+  `exerciseId` and `updatedAt`; adding `restSeconds` requires no schema version bump.
 - Legacy database migration copies the table when present and includes it in the user-data check.
-- Full JSON backup format v5 includes `exerciseFeedback` and restores older v1–v4 backups with an
-  empty feedback array.
-- Restore validates ratings, recommendation values, timestamps, and duplicate exercise keys before
-  replacing local records.
+- Full JSON backup format v7 includes `exerciseFeedback.restSeconds`; older rows/files missing the
+  additive field normalize it to `null`.
+- Restore validates ratings, recommendation values, rest targets, timestamps, and duplicate
+  exercise keys before replacing local records.
 
 ## Non-goals
 

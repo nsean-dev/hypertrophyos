@@ -195,7 +195,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 - **Community changed:** Fitbod Clubs exists as a beta feature. If HypertrophyOS implements this, it should be optional, self-hosted, private by default, and easy to disable.
 
 ### Workout execution add-ons
-- **Rest timer** — auto-starts after logging a set; tone/vibration alert; per-exercise recommended rest duration. (Chip seen in screenshots; full behavior confirmed.)
+- **Rest timer** — auto-starts after logging a set; tone/vibration alert; persistent exercise-specific rest defaults plus explicit per-slot prescriptions. (Chip seen in screenshots; full behavior confirmed.)
 - **Supersets & circuits** — group exercises to perform back-to-back. Generated two- or three-member non-competing groups are kept contiguous and rendered as alternating/round-based active-workout blocks; standard active mode also supports manual strength-slot grouping/ungrouping.
 - **Plate calculator** — shows which plates to load for a barbell target weight.
 - **Warm-up generation** — auto-added warm-up sets for heavy lifts.

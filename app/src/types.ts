@@ -240,12 +240,13 @@ export interface GymEquipment {
 
 export type ExerciseFeedbackRecommendation = 'more' | 'less' | 'exclude'
 
-/** Current user-owned rating and recommendation preference for one exercise. */
+/** Current user-owned rating, recommendation, and rest preference for one exercise. */
 export interface ExerciseFeedback {
   id: string
   exerciseId: string
   rating: number | null
   recommendation: ExerciseFeedbackRecommendation | null
+  restSeconds: number | null
   createdAt: number
   updatedAt: number
 }
