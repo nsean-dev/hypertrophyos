@@ -267,7 +267,11 @@ MacroFactor plate behavior:
 - It depends on selected bar, base equipment weight, available plates, equipment units, and gym profile.
 
 HypertrophyOS target:
-- Add rest and warm-up config hierarchy:
+- Generated rep-based strength slots now use a centralized movement-aware baseline: experience
+  supplies the base, compounds use `1.25×`, isolation work uses `0.75×`, and other movements use
+  `1×`, rounded to 15-second increments. Explicit exercise/template/program/on-demand rest
+  prescriptions remain authoritative, and the active session can still make a transient adjustment.
+- The broader rest and warm-up hierarchy remains a future extension:
   - global default,
   - movement type default,
   - exercise-specific override,

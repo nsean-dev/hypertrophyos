@@ -10,6 +10,7 @@ import {
   findRelatedLiftEst1RM,
   applyCircuitGroups,
   applyWarmupPrescriptions,
+  restSecondsForExercise,
   GENERATOR_CONFIG,
   type GeneratorInput,
   type GeneratedExercise,
@@ -113,6 +114,21 @@ function generatedExercise(exerciseId: string, overrides: Partial<GeneratedExerc
 }
 
 describe('generator', () => {
+  it('derives generated rest from experience and movement type', () => {
+    expect(restSecondsForExercise({ mechanic: 'compound' }, 'intermediate')).toBe(120)
+    expect(restSecondsForExercise({ mechanic: 'isolation' }, 'intermediate')).toBe(75)
+    expect(restSecondsForExercise({ mechanic: null }, 'intermediate')).toBe(90)
+    expect(restSecondsForExercise({ mechanic: 'compound' }, 'advanced')).toBe(150)
+
+    const generated = generateWorkout(input({ day: 'push' }))
+    expect(generated.exercises.length).toBeGreaterThan(0)
+    for (const slot of generated.exercises) {
+      expect(slot.restSeconds).toBe(
+        restSecondsForExercise(getExercise(slot.exerciseId), PLAN.experience),
+      )
+    }
+  })
+
   it.each([
     ['consistent', 'Exercise rotation preference: Repeat familiar lifts when eligible so progress is easier to compare.'],
     ['balanced', 'Exercise rotation preference: Balance familiar lifts with eligible new options.'],

@@ -107,6 +107,10 @@ export interface GeneratorConfig {
   utilization: number
   avgSetSeconds: number
   restSecondsByExperience: Record<Experience, number>
+  /** Multipliers applied to experience rest defaults for generated movement types. */
+  restSecondsByMovement: Record<RestMovement, number>
+  /** Rest targets are rounded to this many seconds for a predictable timer display. */
+  restGranularitySeconds: number
   /** Relative emphasis for incidental muscles on each split day; omitted ids default to 1.0. */
   splitPriorityByDay: Record<SplitDay, Readonly<Record<number, number>>>
   minSetsPerMuscle: number
@@ -150,10 +154,14 @@ export interface WarmupRamp {
   reps: number
 }
 
+export type RestMovement = 'compound' | 'isolation' | 'other'
+
 export const GENERATOR_CONFIG: GeneratorConfig = {
   utilization: 0.8,
   avgSetSeconds: 40,
   restSecondsByExperience: { beginner: 75, intermediate: 90, advanced: 120 },
+  restSecondsByMovement: { compound: 1.25, isolation: 0.75, other: 1 },
+  restGranularitySeconds: 15,
   splitPriorityByDay: {
     push: { 1: 1, 2: 1, 3: 1 },
     pull: { 4: 1, 7: 1, 6: 0.75, 8: 0.5, 5: 0.5 },
@@ -194,6 +202,23 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
     powerlifting: { compound: 20, isolation: -8, powerliftingMovement: 36, olympicMovement: 0 },
     olympic_weightlifting: { compound: 15, isolation: -8, powerliftingMovement: 0, olympicMovement: 46 },
   },
+}
+
+/** Resolve the default rest target for a generated exercise from the central rest profile. */
+export function restSecondsForExercise(
+  exercise: Pick<Exercise, 'mechanic'> | null | undefined,
+  experience: Experience,
+  cfg: GeneratorConfig = GENERATOR_CONFIG,
+): number {
+  const movement: RestMovement = exercise?.mechanic === 'compound'
+    ? 'compound'
+    : exercise?.mechanic === 'isolation'
+      ? 'isolation'
+      : 'other'
+  const base = cfg.restSecondsByExperience[experience]
+  const multiplier = cfg.restSecondsByMovement[movement]
+  const granularity = cfg.restGranularitySeconds
+  return Math.max(0, Math.round((base * multiplier) / granularity) * granularity)
 }
 
 export interface GeneratedExercise {
@@ -1110,7 +1135,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       targetWeightKg: weightKg,
       targetDurationS: null,
       warmupSets: null,
-      restSeconds: rest,
+      restSeconds: restSecondsForExercise(c.ex, input.plan.experience, cfg),
       supersetGroup: null,
       selectionReasons: c.selectionReasons,
       ...(progressionAction ? { progressionAction } : {}),

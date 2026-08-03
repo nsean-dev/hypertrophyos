@@ -44,6 +44,10 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 
 - Logging a non-warm-up set starts a local countdown from that exercise's finite, non-negative
   `restSeconds` prescription, falling back to the settings default when the prescription is absent.
+- Generated rep-based strength slots derive their `restSeconds` from the experience base and the
+  centralized movement profile: compound `1.25×`, isolation `0.75×`, and other `1×`, rounded to
+  15-second increments. Explicit rest values on saved, program, and on-demand slots are preserved;
+  this selection adds no persisted field.
 - **Pause** stops the countdown without changing the displayed remaining time. **Resume** continues
   from that value; **Restart** resets the timer to the original prescription; and **Skip** dismisses
   the current rest period.

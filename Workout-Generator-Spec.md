@@ -85,7 +85,10 @@ working_set_budget = floor( (duration_min × 60 × utilization) / time_per_set )
 ```
 - `utilization` ≈ 0.8 (accounts for setup/transitions).
 - Warm-up sets and rest between supersets/circuits are added after, then the budget is trimmed if the estimate overshoots `duration`.
-- `experience` nudges `rest_seconds` (advanced lifters rest longer on heavy compounds) and per-exercise rest comes from the rest-timer defaults.
+- `experience` supplies the base rest target. Generated rep-based strength slots then apply the
+  centralized movement profile: compounds use `1.25×`, isolation work uses `0.75×`, and unknown
+  movement types use `1×`; each result is rounded to the configured 15-second rest granularity.
+  Authored template/program/on-demand slots keep their explicit `rest_seconds` prescription.
 
 ---
 
@@ -228,7 +231,8 @@ The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace ex
 ---
 
 ## Parameters to tune (one config)
-- `utilization`, `time_per_set`, default `rest_seconds` by exercise type/experience
+- `utilization`, `time_per_set`, default `rest_seconds` by exercise type/experience, movement
+  multipliers, and rest granularity
 - per-muscle min/max sets per session
 - recovery thresholds (drop muscle below X% recovered)
 - progression step sizes and rep ranges per goal
