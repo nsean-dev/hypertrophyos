@@ -417,6 +417,19 @@ describe('content / exercise matching', () => {
         { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
       ])
     }
+    const abdominalLegRaiseVariants = [
+      'Flat_Bench_Lying_Leg_Raise',
+      'Jackknife_Sit-Up',
+      'Scissor_Kick',
+      'Toe_Touchers',
+      'Tuck_Crunch',
+    ]
+    for (const id of abdominalLegRaiseVariants) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 14, role: 'primary', weight: 1 },
+        { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+      ])
+    }
     const hipFlexorQuadStretchVariants = [
       'Intermediate_Hip_Flexor_and_Quad_Stretch',
       'Lying_Prone_Quadriceps',

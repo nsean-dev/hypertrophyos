@@ -209,6 +209,12 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Reverse_Crunch: ['adductors'],
   'Seated_Flat_Bench_Leg_Pull-In': ['adductors'],
   Seated_Leg_Tucks: ['adductors'],
+  // Direct abdominal leg-raise variants explicitly elevate or hold the legs while the trunk moves.
+  Flat_Bench_Lying_Leg_Raise: ['adductors'],
+  'Jackknife_Sit-Up': ['adductors'],
+  Scissor_Kick: ['adductors'],
+  Toe_Touchers: ['adductors'],
+  Tuck_Crunch: ['adductors'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.
