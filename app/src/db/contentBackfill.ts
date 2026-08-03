@@ -251,6 +251,12 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Intermediate_Groin_Stretch: ['adductors'],
   // The source title explicitly names the back as the additional stretch target.
   Groin_and_Back_Stretch: ['lower back'],
+  // Dynamic back stretching uses repeated overhead shoulder flexion with straight arms.
+  Dynamic_Back_Stretch: ['shoulders'],
+  // The leg swing is driven through the hip while the source labels hamstrings as primary.
+  Front_Leg_Raises: ['adductors'],
+  // This quad stretch explicitly extends the hip and draws the foot toward the glutes.
+  Quad_Stretch: ['glutes'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */

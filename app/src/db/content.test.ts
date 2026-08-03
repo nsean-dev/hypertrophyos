@@ -520,6 +520,18 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 13, role: 'primary', weight: 1 },
       { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Dynamic_Back_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 4, role: 'primary', weight: 1 },
+      { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Front_Leg_Raises')?.muscles).toEqual([
+      { muscleGroupId: 10, role: 'primary', weight: 1 },
+      { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Quad_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 9, role: 'primary', weight: 1 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
     expect(getExercise('Smith_Machine_Hip_Raise')?.muscles).toEqual([
       { muscleGroupId: 14, role: 'primary', weight: 1 },
       { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
