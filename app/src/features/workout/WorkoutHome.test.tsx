@@ -371,6 +371,8 @@ describe('WorkoutHome paused sessions', () => {
       targetReps: 10,
       targetWeightKg: 82.5,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       restSeconds: 120,
     })
   })
@@ -417,6 +419,8 @@ describe('WorkoutHome paused sessions', () => {
     await user.clear(screen.getByRole('spinbutton', { name: 'Sets for treadmill' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Sets for treadmill' }), '6')
     await user.type(screen.getByRole('spinbutton', { name: 'Duration for treadmill' }), '45')
+    await user.type(screen.getByRole('textbox', { name: 'Round durations for treadmill' }), '30, 45, 60, 45, 30, 30')
+    await user.type(screen.getByRole('textbox', { name: 'Round rest for treadmill' }), '15, 20, 25, 20, 15, 15')
     await user.click(screen.getByRole('button', { name: 'Save prescription' }))
 
     expect(mocks.updateTemplateExercisePrescription).toHaveBeenCalledWith('te-cardio', {
@@ -424,6 +428,8 @@ describe('WorkoutHome paused sessions', () => {
       targetReps: null,
       targetWeightKg: null,
       targetDurationS: 45,
+      roundDurationsS: [30, 45, 60, 45, 30, 30],
+      roundRestSeconds: [15, 20, 25, 20, 15, 15],
       restSeconds: 30,
     })
   })

@@ -9,6 +9,8 @@ interface TemplatePrescriptionDraft {
   targetReps: string
   targetWeightKg: string
   targetDurationS: string
+  roundDurationsS: string
+  roundRestSeconds: string
   restSeconds: string
 }
 
@@ -19,6 +21,8 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
     targetReps: isTimed || slot.targetReps == null ? '' : String(slot.targetReps),
     targetWeightKg: isTimed || slot.targetWeightKg == null ? '' : String(slot.targetWeightKg),
     targetDurationS: slot.targetDurationS == null ? '' : String(slot.targetDurationS),
+    roundDurationsS: slot.roundDurationsS?.join(', ') ?? '',
+    roundRestSeconds: slot.roundRestSeconds?.join(', ') ?? '',
     restSeconds: slot.restSeconds == null ? '' : String(slot.restSeconds),
   }
 }
@@ -35,6 +39,31 @@ function parseDurationDraftValue(raw: string): number | null {
   const value = parseFinite(raw)
   if (value == null || value <= 0) throw new Error('Duration must be blank or a positive number.')
   return Math.max(1, Math.round(value))
+}
+
+function parseRoundScheduleDraft(
+  raw: string,
+  label: string,
+  targetSets: number | null,
+  minimum: number,
+): number[] | null {
+  if (raw.trim() === '') return null
+  const roundCount = targetSets == null ? null : Math.round(targetSets)
+  if (roundCount == null || roundCount < 1) {
+    throw new Error(`Set a positive Sets value before entering ${label.toLowerCase()}.`)
+  }
+  const values = raw.split(',').map((part, index) => {
+    const value = parseFinite(part.trim())
+    if (value == null || value < minimum) {
+      const requirement = minimum === 0 ? 'a non-negative' : 'a positive'
+      throw new Error(`${label} ${index + 1} must be ${requirement} number.`)
+    }
+    return Math.max(minimum, Math.round(value))
+  })
+  if (values.length !== roundCount) {
+    throw new Error(`${label} must contain exactly ${roundCount} values.`)
+  }
+  return values
 }
 
 export function TemplatePrescriptionForm({
@@ -55,8 +84,10 @@ export function TemplatePrescriptionForm({
     setDraft((current) => ({
       ...current,
       [field]: value,
-      ...(field === 'targetDurationS' && value.trim() !== ''
-        ? { targetReps: '', targetWeightKg: '' }
+      ...(field === 'targetDurationS'
+        ? value.trim() !== ''
+          ? { targetReps: '', targetWeightKg: '' }
+          : { roundDurationsS: '', roundRestSeconds: '' }
         : {}),
     }))
   }
@@ -66,9 +97,10 @@ export function TemplatePrescriptionForm({
     setSaving(true)
     try {
       const targetDurationS = parseDurationDraftValue(draft.targetDurationS)
+      const targetSets = parsePrescriptionDraftValue(draft.targetSets, 'Sets')
       await surface(
         onSave({
-          targetSets: parsePrescriptionDraftValue(draft.targetSets, 'Sets'),
+          targetSets,
           targetReps:
             targetDurationS == null
               ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
@@ -78,6 +110,14 @@ export function TemplatePrescriptionForm({
               ? parsePrescriptionDraftValue(draft.targetWeightKg, 'Weight')
               : null,
           targetDurationS,
+          roundDurationsS:
+            targetDurationS == null
+              ? null
+              : parseRoundScheduleDraft(draft.roundDurationsS, 'Round durations', targetSets, 1),
+          roundRestSeconds:
+            targetDurationS == null
+              ? null
+              : parseRoundScheduleDraft(draft.roundRestSeconds, 'Round rest', targetSets, 0),
           restSeconds: parsePrescriptionDraftValue(draft.restSeconds, 'Rest'),
         }),
         'Could not save exercise prescription',
@@ -90,7 +130,7 @@ export function TemplatePrescriptionForm({
   }
 
   return (
-    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-7">
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Sets
         <input
@@ -154,11 +194,39 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
       </label>
+      {draft.targetDurationS.trim() !== '' && (
+        <>
+          <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+            Round durations (s)
+            <input
+              type="text"
+              inputMode="numeric"
+              value={draft.roundDurationsS}
+              aria-label={`Round durations for ${exerciseName}`}
+              onChange={(e) => change('roundDurationsS', e.target.value)}
+              placeholder="e.g. 30, 45, 60"
+              className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+            Round rest (s)
+            <input
+              type="text"
+              inputMode="numeric"
+              value={draft.roundRestSeconds}
+              aria-label={`Round rest for ${exerciseName}`}
+              onChange={(e) => change('roundRestSeconds', e.target.value)}
+              placeholder="e.g. 15, 20, 25"
+              className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+            />
+          </label>
+        </>
+      )}
       <button
         type="button"
         onClick={() => void save()}
         disabled={disabled || saving}
-        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-5"
+        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-7"
       >
         {saving ? 'Saving...' : 'Save prescription'}
       </button>

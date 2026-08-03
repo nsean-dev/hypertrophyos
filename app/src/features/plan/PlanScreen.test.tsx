@@ -487,6 +487,8 @@ describe('PlanScreen plan input edges', () => {
         targetReps: 6,
         targetWeightKg: 82.5,
         targetDurationS: null,
+        roundDurationsS: null,
+        roundRestSeconds: null,
         restSeconds: 150,
       })
     })
@@ -501,6 +503,8 @@ describe('PlanScreen plan input edges', () => {
         targetReps: null,
         targetWeightKg: null,
         targetDurationS: 45,
+        roundDurationsS: null,
+        roundRestSeconds: null,
         restSeconds: 150,
       })
     })

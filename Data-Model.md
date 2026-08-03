@@ -253,6 +253,8 @@ An exercise slot within a workout, in order.
 | superset_group | int? | same value = grouped as a superset/circuit |
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; null when no starting duration is prescribed |
+| round_durations_s | float[]? | optional exact per-round timed targets; when present, length matches `target_sets` and values are positive seconds |
+| round_rest_seconds | int[]? | optional exact per-round rest targets; when present, length matches `target_sets` and values are non-negative seconds |
 | warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan; null for normal/manual/activity and legacy rows |
 | rest_seconds | int? | for the rest timer |
 | progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable when no recommendation was applied |
@@ -321,6 +323,8 @@ pure field copies.
 | superset_group | int? | |
 | target_sets / target_reps / target_weight_kg | num? | kg internally |
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; copied into a workout slot when a template is instantiated |
+| round_durations_s | float[]? | optional exact per-round timed targets; copied into a workout slot when a template is instantiated |
+| round_rest_seconds | int[]? | optional exact per-round rest targets; copied into a workout slot when a template is instantiated |
 | warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan copied into a workout slot when a template is instantiated |
 | rest_seconds | int? | |
 
@@ -401,7 +405,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact `WorkoutExport.csv` columns, for round-trip compatibility with the data you already have.
-- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v6 files default missing newer arrays to empty); export always writes the current version.
+- **Full JSON backup (format v7):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, and `TemplateExercise` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays are additive fields on the existing workout/template records; old backups default them to null, so the current v7 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v7 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

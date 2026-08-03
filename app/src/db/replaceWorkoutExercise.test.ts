@@ -164,6 +164,8 @@ describe('replaceWorkoutExercise', () => {
       exerciseId: replacementExercise.id,
       targetWeightKg: null,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: null,
       progressionAction: null,
       progressionReasons: [],
@@ -202,6 +204,8 @@ describe('replaceWorkoutExercise', () => {
       exerciseId: replacementExercise.id,
       targetWeightKg: null,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: null,
       progressionAction: null,
       progressionReasons: [],
@@ -218,6 +222,8 @@ describe('replaceWorkoutExercise', () => {
       exerciseId: replacementExercise.id,
       targetWeightKg: null,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: null,
     })
     expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
@@ -257,6 +263,8 @@ describe('replaceWorkoutExercise', () => {
       targetSets: 5,
       targetReps: 6,
       targetWeightKg: 82.5,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       restSeconds: 150,
     })
     expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
@@ -283,6 +291,8 @@ describe('replaceWorkoutExercise', () => {
       exerciseId: replacementExercise.id,
       targetWeightKg: null,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: null,
     })
     expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
@@ -323,6 +333,8 @@ describe('replaceWorkoutExercise', () => {
       exerciseId: replacementExercise.id,
       targetWeightKg: null,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: null,
     })
     expect(templateSlot.exerciseId).toBe(currentExercise.id)

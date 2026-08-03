@@ -45,6 +45,10 @@ export interface TemplateExercise {
   targetWeightKg: number | null   // kg internally, like WorkoutExercise
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
+  /** Optional exact positive duration in seconds for each authored timed round. */
+  roundDurationsS?: number[] | null
+  /** Optional exact non-negative rest in seconds for each authored timed round. */
+  roundRestSeconds?: number[] | null
   /** Optional generated ramp-up plan; absent on legacy rows. */
   warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
@@ -125,11 +129,13 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and
   rejects deletion of the final exercise so saved workouts stay directly startable.
 - `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
-  sets, target reps, target weight (kg internally), target duration (seconds), and rest seconds for
-  one saved slot in a single local transaction; a positive target duration switches the slot to
-  timed logging, clears rep/load advice, and uses target sets as its fixed round count. Blank
-  duration returns the slot to rep-based prescription editing. All other slot fields and all logged
-  history remain unchanged.
+  sets, target reps, target weight (kg internally), target duration (seconds), per-round timed
+  durations/rest values, and rest seconds for one saved slot in a single local transaction; a
+  positive target duration switches the slot to timed logging, clears rep/load advice, and uses
+  target sets as its fixed round count. Optional comma-separated schedules must contain exactly one
+  value per round; blank schedules fall back to the base duration/rest values. Blank duration
+  returns the slot to rep-based prescription editing and clears any timed schedules. All other slot
+  fields and all logged history remain unchanged.
 - `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
   slot with a known exercise selected from the current eligible candidate list while preserving
   slot identity/order/focus/grouping, target sets/reps, and rest. It clears target weight,
@@ -163,6 +169,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - Restore adds both tables to the transaction list **and** the clear/bulkPut body (omitting the
   tx-list entry is a guaranteed Dexie "table not part of transaction" throw). `BackupRestoreResult`
   gains `templatesRestored` / `templateExercisesRestored`.
+- Per-round timed schedules are optional fields on existing template/workout rows. They remain
+  compatible with the current backup and portable template/program format versions: older files
+  omit the arrays and normalize them to null.
 
 ## UI
 

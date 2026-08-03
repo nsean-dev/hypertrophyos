@@ -78,5 +78,5 @@ the existing active-workout flow and can save the session as a reusable template
 The catalog does not add a new database table, backup version, program type, network catalog, or
 social/template marketplace. A timed entry may be a fixed multi-round activity preset over the
 existing logger. Users can now author fixed timed rounds through the existing saved-workout and
-program-day prescription editors; richer round-specific programming with different durations or
-rest values per round can be additive later.
+program-day prescription editors, including exact per-round duration/rest schedules; the bundled
+catalog remains fixed content rather than a user-authored interval marketplace.

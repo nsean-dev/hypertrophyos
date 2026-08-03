@@ -42,11 +42,15 @@ superset/circuit groups.
 Saved-workout and program-day prescription editors may author the same fixed timed contract over
 any eligible slot: a positive `targetDurationS` switches the slot to the duration logger, uses
 positive `targetSets` as the round count, and clears rep/load advice. Blank duration keeps the slot
-rep-based. Different durations or rest values per round remain outside this slice.
+rep-based. An authored timed slot may additionally provide comma-separated `roundDurationsS` and
+`roundRestSeconds` schedules; each supplied schedule must contain exactly one value per planned
+round. The active logger uses the next schedule entry after each successful round and falls back to
+the base target/rest value when that schedule is blank.
 
 ## Source-of-truth contract
 
-No new entity, field, Dexie version, or backup format is needed. `logSet` writes activity rows with
+No new entity, table, Dexie version, or backup version is needed. The optional schedule fields live
+on existing workout/template source records and old exports default them to null. `logSet` writes activity rows with
 `reps = null` and `weightKg = null`, preserving the existing `durationS`, `distanceM`, `incline`,
 and `resistance` fields. Existing sanitization rejects negative/non-finite values. Warm-up rows
 remain flagged and excluded from strength/volume math; non-warm-up activity rows still count as
@@ -97,7 +101,7 @@ and old template/program exports.
 ## Verification
 
 - Pure classifier and duration-format tests cover cardio, stretching, strength, and timer edge cases.
-- Activity-card tests cover cardio fields, timed logging, timer countdown, validation, editing, and
+- Activity-card tests cover cardio fields, timed logging, per-round target/rest carry-forward, timer countdown, validation, editing, and
   guided navigation props.
 - Generator tests prove toggle-driven activity selection, eligibility, budget reservation, and
   fallback notes. Generator tests also prove deterministic strength timed-interval conversion,

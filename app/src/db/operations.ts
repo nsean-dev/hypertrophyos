@@ -177,6 +177,10 @@ const EXERCISE_FEEDBACK_RECOMMENDATION_VALUES: ExerciseFeedbackRecommendation[] 
   'exclude',
 ]
 
+function copyRoundSchedule(values: number[] | null | undefined): number[] | null {
+  return values == null ? null : [...values]
+}
+
 /** Normalize the numeric fields of a set patch so NaN/Infinity/negatives never persist. */
 function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   const out: Partial<ExerciseSet> = { ...p }
@@ -383,6 +387,8 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetReps: e.targetReps,
     targetWeightKg: e.targetWeightKg,
     targetDurationS: e.targetDurationS ?? null,
+    roundDurationsS: null,
+    roundRestSeconds: null,
     warmupSets: e.warmupSets ?? null,
     restSeconds: e.restSeconds,
     progressionAction: e.progressionAction ?? null,
@@ -640,6 +646,8 @@ function templateExerciseFromWorkoutExercise(
     targetReps: we.targetReps,
     targetWeightKg: we.targetWeightKg,
     targetDurationS: we.targetDurationS ?? null,
+    roundDurationsS: copyRoundSchedule(we.roundDurationsS),
+    roundRestSeconds: copyRoundSchedule(we.roundRestSeconds),
     warmupSets: we.warmupSets ?? null,
     restSeconds: we.restSeconds,
   }
@@ -730,6 +738,8 @@ export function buildWorkoutRecordsFromTemplate(
       targetReps: recommendation?.targetReps ?? te.targetReps,
       targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
       targetDurationS: te.targetDurationS ?? null,
+      roundDurationsS: copyRoundSchedule(te.roundDurationsS),
+      roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
       warmupSets: te.warmupSets ?? null,
       restSeconds: te.restSeconds,
       progressionAction: recommendation?.action ?? null,
@@ -767,6 +777,8 @@ export function buildOnDemandWorkoutRecords(
     targetReps: exercise.targetReps,
     targetWeightKg: null,
     targetDurationS: exercise.targetDurationS ?? null,
+    roundDurationsS: null,
+    roundRestSeconds: null,
     warmupSets: null,
     restSeconds: exercise.restSeconds,
   }))
@@ -802,6 +814,8 @@ export function buildImportedTemplateRecords(
     id: makeId('te'),
     templateId,
     orderIndex: i,
+    roundDurationsS: copyRoundSchedule(te.roundDurationsS),
+    roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
   }))
   return { template, templateExercises }
 }
@@ -862,6 +876,8 @@ export function buildImportedProgramRecords(
       id: makeId('te'),
       templateId,
       orderIndex,
+      roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
+      roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
     }
   })
   return { program, workoutTemplates, templateExercises }
@@ -925,6 +941,8 @@ export function buildDuplicatedProgramRecords(
       id: makeId('te'),
       templateId,
       orderIndex,
+      roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
+      roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
     }
   })
   return { program, workoutTemplates, templateExercises }
@@ -990,6 +1008,8 @@ export function buildProgramRecordsFromTemplates(
         id: makeId('te'),
         templateId,
         orderIndex,
+        roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
+        roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
       })
     }
   }
@@ -1047,6 +1067,8 @@ export function buildGeneratedProgramRecords(
       targetReps: exercise.targetReps,
       targetWeightKg: exercise.targetWeightKg,
       targetDurationS: exercise.targetDurationS ?? null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: exercise.warmupSets ?? null,
       restSeconds: exercise.restSeconds,
     }))
@@ -1113,6 +1135,8 @@ export function buildStarterProgramRecords(
       targetReps: exercise.targetReps,
       targetWeightKg: null,
       targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
       warmupSets: null,
       restSeconds: exercise.restSeconds,
     }))
@@ -1146,6 +1170,8 @@ export function buildDuplicatedTemplateRecords(
     id: makeId('te'),
     templateId,
     orderIndex: i,
+    roundDurationsS: copyRoundSchedule(te.roundDurationsS),
+    roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
   }))
   return { template, templateExercises }
 }
@@ -1190,6 +1216,8 @@ export interface TemplateExercisePrescriptionPatch {
   targetReps?: number | null
   targetWeightKg?: number | null
   targetDurationS?: number | null
+  roundDurationsS?: number[] | null
+  roundRestSeconds?: number[] | null
   restSeconds?: number | null
 }
 
@@ -1217,12 +1245,55 @@ function normalizeTemplatePrescriptionDuration(value: number | null): number | n
   return Math.max(1, Math.round(value))
 }
 
+function normalizeTemplateRoundSchedule(
+  values: number[] | null | undefined,
+  label: string,
+  targetDurationS: number | null | undefined,
+  targetSets: number | null | undefined,
+  minimum: number,
+): number[] | null {
+  if (values == null || values.length === 0) return null
+  if (targetDurationS == null || !Number.isFinite(targetDurationS) || targetDurationS <= 0) {
+    throw new Error(`${label} requires a positive timed duration.`)
+  }
+  const roundCount = targetSets == null ? null : Math.round(targetSets)
+  if (roundCount == null || roundCount < 1 || values.length !== roundCount) {
+    throw new Error(`${label} must contain exactly ${roundCount ?? 'the target set count'} values.`)
+  }
+  return values.map((value, index) => {
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < minimum) {
+      const requirement = minimum === 0 ? 'a non-negative' : 'a positive'
+      throw new Error(`${label}[${index}] must be ${requirement} finite number.`)
+    }
+    return Math.max(minimum, Math.round(value))
+  })
+}
+
+function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
+  const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
+  if (next.targetDurationS == null || roundCount == null || roundCount < 1) {
+    next.roundDurationsS = null
+    next.roundRestSeconds = null
+    return
+  }
+  if (next.roundDurationsS != null && next.roundDurationsS.length !== roundCount) {
+    next.roundDurationsS = null
+  }
+  if (next.roundRestSeconds != null && next.roundRestSeconds.length !== roundCount) {
+    next.roundRestSeconds = null
+  }
+}
+
 /** Apply only editable future-session prescription fields without mutating the template slot. */
 export function applyTemplateExercisePrescription(
   source: TemplateExercise,
   patch: TemplateExercisePrescriptionPatch,
 ): TemplateExercise {
-  const next = { ...source }
+  const next = {
+    ...source,
+    roundDurationsS: copyRoundSchedule(source.roundDurationsS),
+    roundRestSeconds: copyRoundSchedule(source.roundRestSeconds),
+  }
   if ('targetSets' in patch) {
     next.targetSets = normalizeTemplatePrescriptionWhole(patch.targetSets ?? null, 'targetSets', 1)
   }
@@ -1239,9 +1310,28 @@ export function applyTemplateExercisePrescription(
       next.targetWeightKg = null
     }
   }
+  if ('roundDurationsS' in patch) {
+    next.roundDurationsS = normalizeTemplateRoundSchedule(
+      patch.roundDurationsS,
+      'roundDurationsS',
+      next.targetDurationS,
+      next.targetSets,
+      1,
+    )
+  }
+  if ('roundRestSeconds' in patch) {
+    next.roundRestSeconds = normalizeTemplateRoundSchedule(
+      patch.roundRestSeconds,
+      'roundRestSeconds',
+      next.targetDurationS,
+      next.targetSets,
+      0,
+    )
+  }
   if ('restSeconds' in patch) {
     next.restSeconds = normalizeTemplatePrescriptionWhole(patch.restSeconds ?? null, 'restSeconds', 0)
   }
+  clearIncompatibleTemplateRoundSchedules(next)
   return next
 }
 
@@ -1260,6 +1350,8 @@ export function buildReplacedTemplateExercise(
     exerciseId: cleanExerciseId,
     targetWeightKg: null,
     targetDurationS: null,
+    roundDurationsS: null,
+    roundRestSeconds: null,
     warmupSets: null,
   }
 }
@@ -2409,6 +2501,8 @@ export async function addExerciseToWorkout(
     targetReps: 10,
     targetWeightKg: null,
     targetDurationS: null,
+    roundDurationsS: null,
+    roundRestSeconds: null,
     warmupSets: null,
     restSeconds: settings.defaultRestSeconds,
     progressionAction: null,
@@ -2434,6 +2528,8 @@ export function buildReplacedWorkoutExercise(
     exerciseId: cleanExerciseId,
     targetWeightKg: null,
     targetDurationS: null,
+    roundDurationsS: null,
+    roundRestSeconds: null,
     warmupSets: null,
     progressionAction: null,
     progressionReasons: [],
@@ -3291,8 +3387,33 @@ function normalizeWarmupPrescriptions(
   return normalized.length > 0 ? normalized : null
 }
 
+function normalizeBackupRoundSchedule(
+  values: unknown[] | null,
+  label: string,
+  targetDurationS: number | null,
+  targetSets: number | null,
+  minimum: number,
+): number[] | null {
+  if (!values || values.length === 0) return null
+  const numericValues = values.map((value, index) => {
+    if (typeof value !== 'number') {
+      throw new Error(`${label}[${index}] must be a finite number.`)
+    }
+    return value
+  })
+  return normalizeTemplateRoundSchedule(
+    numericValues,
+    label,
+    targetDurationS,
+    targetSets,
+    minimum,
+  )
+}
+
 function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutExercise {
   const obj = asRecord(value, label)
+  const targetSets = nullableWholeNumber(obj, 'targetSets', label)
+  const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
   return {
     id: stringField(obj, 'id', label),
     workoutId: stringField(obj, 'workoutId', label),
@@ -3300,10 +3421,24 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     orderIndex: Math.max(0, Math.round(finiteNumberField(obj, 'orderIndex', label))),
     isFocus: boolField(obj, 'isFocus', label),
     supersetGroup: nullableWholeNumber(obj, 'supersetGroup', label),
-    targetSets: nullableWholeNumber(obj, 'targetSets', label),
+    targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
-    targetDurationS: sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label)),
+    targetDurationS,
+    roundDurationsS: normalizeBackupRoundSchedule(
+      optionalArrayField(obj, 'roundDurationsS', label),
+      `${label}.roundDurationsS`,
+      targetDurationS,
+      targetSets,
+      1,
+    ),
+    roundRestSeconds: normalizeBackupRoundSchedule(
+      optionalArrayField(obj, 'roundRestSeconds', label),
+      `${label}.roundRestSeconds`,
+      targetDurationS,
+      targetSets,
+      0,
+    ),
     warmupSets: normalizeWarmupPrescriptions(
       optionalArrayField(obj, 'warmupSets', label),
       `${label}.warmupSets`,
@@ -3557,6 +3692,8 @@ function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate
 // from_workout template restores consistently with its origin workout.
 function normalizeBackupTemplateExercise(value: unknown, label: string): TemplateExercise {
   const obj = asRecord(value, label)
+  const targetSets = nullableWholeNumber(obj, 'targetSets', label)
+  const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
   return {
     id: stringField(obj, 'id', label),
     templateId: stringField(obj, 'templateId', label),
@@ -3564,10 +3701,24 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     orderIndex: Math.max(0, Math.round(finiteNumberField(obj, 'orderIndex', label))),
     isFocus: boolField(obj, 'isFocus', label),
     supersetGroup: nullableWholeNumber(obj, 'supersetGroup', label),
-    targetSets: nullableWholeNumber(obj, 'targetSets', label),
+    targetSets,
     targetReps: nullableWholeNumber(obj, 'targetReps', label),
     targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
-    targetDurationS: sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label)),
+    targetDurationS,
+    roundDurationsS: normalizeBackupRoundSchedule(
+      optionalArrayField(obj, 'roundDurationsS', label),
+      `${label}.roundDurationsS`,
+      targetDurationS,
+      targetSets,
+      1,
+    ),
+    roundRestSeconds: normalizeBackupRoundSchedule(
+      optionalArrayField(obj, 'roundRestSeconds', label),
+      `${label}.roundRestSeconds`,
+      targetDurationS,
+      targetSets,
+      0,
+    ),
     warmupSets: normalizeWarmupPrescriptions(
       optionalArrayField(obj, 'warmupSets', label),
       `${label}.warmupSets`,

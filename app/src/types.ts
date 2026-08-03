@@ -72,6 +72,10 @@ export interface WorkoutExercise {
   targetWeightKg: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
+  /** Optional per-round timed targets; each value is a positive duration in seconds. */
+  roundDurationsS?: number[] | null
+  /** Optional per-round rest targets; each value is a non-negative number of seconds. */
+  roundRestSeconds?: number[] | null
   /** Optional generated ramp-up plan; absent on legacy rows. */
   warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
@@ -135,6 +139,10 @@ export interface TemplateExercise {
   targetWeightKg: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
   targetDurationS?: number | null
+  /** Optional per-round timed targets; each value is a positive duration in seconds. */
+  roundDurationsS?: number[] | null
+  /** Optional per-round rest targets; each value is a non-negative number of seconds. */
+  roundRestSeconds?: number[] | null
   /** Optional generated ramp-up plan; absent on legacy rows. */
   warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null

@@ -25,6 +25,25 @@ interface ActivityLogCardProps {
   isLast?: boolean
 }
 
+function durationForRound(we: WorkoutExercise, roundIndex: number): number | null {
+  const scheduled = we.roundDurationsS?.[roundIndex]
+  if (typeof scheduled === 'number' && Number.isFinite(scheduled) && scheduled > 0) {
+    return Math.max(1, Math.round(scheduled))
+  }
+  if (typeof we.targetDurationS === 'number' && Number.isFinite(we.targetDurationS) && we.targetDurationS > 0) {
+    return Math.max(1, Math.round(we.targetDurationS))
+  }
+  return null
+}
+
+function restForRound(we: WorkoutExercise, roundIndex: number): number | null {
+  const scheduled = we.roundRestSeconds?.[roundIndex]
+  if (typeof scheduled === 'number' && Number.isFinite(scheduled) && scheduled >= 0) {
+    return Math.max(0, Math.round(scheduled))
+  }
+  return we.restSeconds
+}
+
 export default function ActivityLogCard({
   we,
   onSetLogged,
@@ -39,8 +58,11 @@ export default function ActivityLogCard({
     () => db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex'),
     [we.id],
   )
+  const rows = sets ?? []
+  const loggedRounds = rows.filter((set) => !set.isWarmup).length
+  const setsLoaded = sets != null
   const [duration, setDuration] = useState(
-    we.targetDurationS != null ? String(we.targetDurationS) : '',
+    durationForRound(we, loggedRounds)?.toString() ?? '',
   )
   const [distance, setDistance] = useState('')
   const [incline, setIncline] = useState('')
@@ -63,14 +85,17 @@ export default function ActivityLogCard({
     return () => window.clearTimeout(timeout)
   }, [timerRemaining, timerRunning])
 
+  useEffect(() => {
+    if (!setsLoaded) return
+    setDuration(durationForRound(we, loggedRounds)?.toString() ?? '')
+  }, [loggedRounds, setsLoaded, we])
+
   if (!exercise || mode == null) return null
-  const rows = sets ?? []
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
   const plannedRounds =
     typeof we.targetSets === 'number' && Number.isFinite(we.targetSets) && we.targetSets > 0
       ? Math.round(we.targetSets)
       : null
-  const loggedRounds = rows.filter((set) => !set.isWarmup).length
   const remainingRounds = plannedRounds == null ? null : Math.max(0, plannedRounds - loggedRounds)
   const isCardio = mode === 'cardio'
   const isStrengthTimedInterval =
@@ -81,10 +106,12 @@ export default function ActivityLogCard({
     we.targetDurationS > 0
   const activityLabel = isCardio ? 'Cardio' : isStrengthTimedInterval ? 'Timed interval' : 'Timed'
   const selectionReasons = we.selectionReasons ?? []
-  const targetDurationValue =
-    typeof we.targetDurationS === 'number' && Number.isFinite(we.targetDurationS) && we.targetDurationS > 0
-      ? String(we.targetDurationS)
-      : ''
+  const nextTargetDurationS = durationForRound(we, loggedRounds)
+  const nextTargetDurationValue = nextTargetDurationS?.toString() ?? ''
+  const nextRestSeconds = restForRound(we, loggedRounds)
+  const roundDurationSchedule = we.roundDurationsS?.length
+    ? ` · schedule ${we.roundDurationsS.join(' / ')}s`
+    : ''
 
   function clearError() {
     if (error) setError(null)
@@ -136,14 +163,14 @@ export default function ActivityLogCard({
       reportError(err, 'Could not log activity')
       return
     }
-    setDuration(targetDurationValue)
+    setDuration(durationForRound(we, warmup ? loggedRounds : loggedRounds + 1)?.toString() ?? '')
     setDistance('')
     setIncline('')
     setResistance('')
     setNote('')
     setWarmup(false)
     resetTimer()
-    if (!warmup) onSetLogged(we.restSeconds)
+    if (!warmup) onSetLogged(restForRound(we, loggedRounds))
   }
 
   function prefillFromLast() {
@@ -188,7 +215,11 @@ export default function ActivityLogCard({
               </span>
             )}
             {isStrengthTimedInterval && (
-              <span className="text-accent/80"> · target {we.targetDurationS}s</span>
+              <span className="text-accent/80">
+                {' · target '}
+                {nextTargetDurationS}s{roundDurationSchedule}
+                {nextRestSeconds != null && ` · rest ${nextRestSeconds}s`}
+              </span>
             )}
           </p>
           {plannedRounds != null && (
@@ -249,7 +280,7 @@ export default function ActivityLogCard({
                 clearError()
               }}
               inputMode="numeric"
-              placeholder={targetDurationValue || 'e.g. 60'}
+              placeholder={nextTargetDurationValue || 'e.g. 60'}
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
             </label>

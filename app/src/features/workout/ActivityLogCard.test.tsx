@@ -270,6 +270,38 @@ describe('ActivityLogCard', () => {
     })
   })
 
+  it('carries authored duration and rest schedules across timed rounds', async () => {
+    mocks.getExercise.mockReturnValue(timedStrength)
+    const timedWorkoutExercise = {
+      ...workoutExercise,
+      exerciseId: timedStrength.id,
+      targetSets: 3,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45, 60],
+      roundRestSeconds: [15, 20, 25],
+    }
+    setRows = [makeSet({ id: 'round-1', durationS: 28 })]
+    const onSetLogged = vi.fn()
+    const user = userEvent.setup()
+    renderCard({ we: timedWorkoutExercise, onSetLogged })
+
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('45')
+    expect(screen.getByText(/target 45s/)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(
+        timedWorkoutExercise.id,
+        expect.objectContaining({ durationS: 45 }),
+      )
+      expect(onSetLogged).toHaveBeenCalledWith(20)
+      expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
+    })
+  })
+
   it('counts down, pauses, and resets the optional timer', () => {
     vi.useFakeTimers()
     renderCard()

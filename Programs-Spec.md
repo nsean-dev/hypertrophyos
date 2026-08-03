@@ -137,6 +137,12 @@ timed activities are unchanged. A program with one cycle treats that cycle as bo
 last boundary. Scheduled deloads affect only the newly instantiated `WorkoutExercise` rows; the
 program template and logged sets remain untouched.
 
+Timed program-day slots may also carry optional exact per-round duration and rest schedules. The
+arrays are copied into the fresh `WorkoutExercise` without mutating the program template; the active
+activity logger selects the schedule entry for the next un-warm-up round, while each logged
+`ExerciseSet.durationS` remains the authoritative actual duration. Blank schedules retain the base
+duration/rest behavior, and rep/weight progression remains excluded for timed slots.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:
