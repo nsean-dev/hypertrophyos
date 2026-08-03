@@ -403,6 +403,11 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Dead_Bug')?.muscles).toContainEqual({
+      muscleGroupId: 11,
+      role: 'secondary',
+      weight: 0.5,
+    })
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',

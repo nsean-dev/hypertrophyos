@@ -193,6 +193,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Hip_Flexion_with_Band: ['adductors'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
+  // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.
+  Dead_Bug: ['glutes'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */
