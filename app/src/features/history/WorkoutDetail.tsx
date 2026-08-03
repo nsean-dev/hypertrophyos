@@ -11,6 +11,7 @@ import { formatWeight, kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
 import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import {
+  buildPlannedWorkoutReport,
   buildEnhancedWorkoutReport,
   enhancedReportToText,
   type EnhancedWorkoutReport,
@@ -118,9 +119,35 @@ export default function WorkoutDetail() {
   const calories = estimateCalories(allSets, settings.bodyweightKg, durationMin)
 
   async function reportText(): Promise<string> {
-    const report = enhancedReport ?? (await buildEnhancedWorkoutReport(workout.id))
-    if (!report) throw new Error('Workout report is unavailable.')
-    return enhancedReportToText(report)
+    if (workout.completedAt != null) {
+      const report = enhancedReport ?? (await buildEnhancedWorkoutReport(workout.id))
+      if (!report) throw new Error('Workout report is unavailable.')
+      return enhancedReportToText(report)
+    }
+    return buildPlannedWorkoutReport({
+      workoutName: workout.name,
+      statusLabel: workout.status === 'in_progress'
+        ? 'In-progress workout'
+        : workout.startedAt != null
+          ? 'Paused workout'
+          : 'Planned workout',
+      units: settings.units,
+      exercises: blocks.map(({ we, exercise }) => ({
+        name: exercise?.name ?? we.exerciseId,
+        targetSets: we.targetSets,
+        targetReps: we.targetReps,
+        minReps: we.minReps,
+        maxReps: we.maxReps,
+        targetWeightKg: we.targetWeightKg,
+        targetDurationS: we.targetDurationS,
+        roundDurationsS: we.roundDurationsS,
+        restSeconds: we.restSeconds,
+        targetRir: we.targetRir,
+        setType: we.setType,
+        tempoNotes: we.tempoNotes,
+        isFocus: we.isFocus,
+      })),
+    })
   }
 
   async function copyReport() {
@@ -132,7 +159,7 @@ export default function WorkoutDetail() {
       await navigator.clipboard.writeText(await reportText())
       setCopyStatus('Copied')
     } catch (err) {
-      reportError(err, 'Could not generate enhanced report')
+      reportError(err, 'Could not prepare workout report')
       setCopyStatus('Copy failed')
     }
   }
@@ -251,7 +278,9 @@ export default function WorkoutDetail() {
         </p>
         <div className="mt-2 flex gap-4 text-xs text-muted">
           <span>{blocks.length} exercises</span>
-          <span>{formatWeight(volume, settings.units, 0)} volume</span>
+          {workout.completedAt != null
+            ? <span>{formatWeight(volume, settings.units, 0)} volume</span>
+            : <span>{workout.status === 'in_progress' ? 'In-progress prescription' : 'Planned prescription'}</span>}
           {calories > 0 && <span>{calories} kcal</span>}
         </div>
         {generationReasons.length > 0 && (
@@ -283,7 +312,7 @@ export default function WorkoutDetail() {
           </button>
           <button
             onClick={exportCard}
-            disabled={cardExporting || blocks.length === 0}
+            disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
           >
             {cardExporting ? 'Building Card...' : 'Export Card'}

@@ -2,9 +2,10 @@
 
 ## Purpose
 
-The completed-workout detail route is the local-first post-workout report. It should make the
-logged session useful immediately while keeping every value derived from the source-of-truth
-`Workout`, `WorkoutExercise`, and `ExerciseSet` rows.
+The workout detail route is the local-first report/share surface. A completed session gets a rich
+post-workout report, while a planned or in-progress session gets a lightweight prescription
+summary. Completed metrics remain derived from the source-of-truth `Workout`, `WorkoutExercise`,
+and `ExerciseSet` rows; planned sharing reads only the stored `WorkoutExercise` prescriptions.
 
 ## Report contract
 
@@ -23,21 +24,30 @@ The existing exercise/set detail remains available below the report so users can
 logged rows, including optional partial-rep counts on rep-based sets. Warm-ups remain visible there
 but are not included in PR, volume, or target math.
 
+For a planned or in-progress workout, the share summary contains the workout status, exercise order,
+target sets/reps or duration, optional rep bounds, target load, rest, target RIR, set-type default,
+and tempo cue. It does not claim completed volume, calories, PRs, recovery, or target progress. An
+in-progress session's partial logged rows remain visible in the local detail but do not replace its
+prescription summary.
+
 ## Sharing
 
-“Share Report” generates the existing enhanced plain-text report. It uses the browser Web Share API
-when available and falls back to the clipboard on browsers that do not expose it. “Copy Report”
-remains available as an explicit clipboard action. The payload contains workout/report information
-only; it does not include body metrics, plan settings, or backup data.
+“Share Report” generates the enhanced plain-text report for a completed workout and the
+prescription-only plain-text summary for a planned or in-progress workout. It uses the browser Web
+Share API when available and falls back to the clipboard on browsers that do not expose it. “Copy
+Report” remains available as an explicit clipboard action. Both payloads contain workout/report
+information only; they do not include body metrics, plan settings, or backup data.
 
 ### Workout card export
 
-“Export Card” builds a self-contained `image/svg+xml` card from the same derived report inputs and
-downloads it locally with a safe workout-based filename. The card contains the workout name/date,
-duration when known, exercise count, volume, calories when available, and a compact exercise/set
-summary. It includes report data only; no body metrics, plan settings, backup data, remote images,
-or external requests are introduced. Card generation is pure and best-effort: a download failure
-leaves the workout and report state untouched.
+“Export Card” builds a self-contained `image/svg+xml` card from the same derived completed-report
+inputs and downloads it locally with a safe workout-based filename. The card contains the workout
+name/date, duration when known, exercise count, volume, calories when available, and a compact
+exercise/set summary. It includes report data only; no body metrics, plan settings, backup data,
+remote images, or external requests are introduced. Card export is available after completion;
+planned/in-progress sessions use text sharing so they cannot present zero or partial logged metrics
+as a finished card. Card generation is pure and best-effort: a download failure leaves the workout
+and report state untouched.
 
 Sharing is best-effort and non-blocking: cancellation or unavailable browser APIs leave the local
 workout untouched and surface a short status message.
@@ -56,8 +66,9 @@ workout untouched and surface a short status message.
 
 - No new table, Dexie version, or backup version is needed. The additive `ExerciseSet.partialReps`
   field is preserved in JSON/CSV source data and does not change report-derived metrics.
-- Reports are rebuilt from logged sets and current derived engines whenever the completed workout
-  detail is opened.
+- Completed reports are rebuilt from logged sets and current derived engines whenever the completed
+  workout detail is opened. Planned/in-progress summaries are rebuilt from the stored prescription
+  rows and do not require the enhanced report engine.
 - Session-local metrics and PRs use only the selected workout. Weekly targets and recovery use the
   complete logged history available up to that workout's completion time, with the corresponding
   `WorkoutExercise` rows resolving exercise muscle involvement.
@@ -67,6 +78,8 @@ workout untouched and surface a short status message.
 
 - Render a completed report with PR, target, recovery, and next-session sections.
 - Generate and copy the enhanced text report.
+- Generate and copy a planned/in-progress prescription summary without invoking completed-report
+  derivations, including target bounds, rest, RIR, set type, tempo, and timed prescriptions.
 - Build an escaped, bounded SVG card and download it from the completed report.
 - Use Web Share when available and retain clipboard fallback behavior.
 - Offer the completed-report full-backup action, including dated download, success/failure status,

@@ -18,6 +18,7 @@ const routerMocks = vi.hoisted(() => ({
 
 const mocks = vi.hoisted(() => ({
   buildEnhancedWorkoutReport: vi.fn(),
+  buildPlannedWorkoutReport: vi.fn(),
   enhancedReportToText: vi.fn(),
   buildWorkoutCardSvg: vi.fn(),
   exportBackup: vi.fn(),
@@ -58,6 +59,7 @@ vi.mock('../../ui/hooks', () => ({
 
 vi.mock('../../lib/workoutReport', () => ({
   buildEnhancedWorkoutReport: mocks.buildEnhancedWorkoutReport,
+  buildPlannedWorkoutReport: mocks.buildPlannedWorkoutReport,
   enhancedReportToText: mocks.enhancedReportToText,
 }))
 
@@ -86,6 +88,15 @@ const WORKOUT: Workout = {
   programTemplateId: null,
   programCycleIndex: null,
   generationReasons: ['Built for Upper Day using the split and current recovery.'],
+}
+
+const PLANNED_WORKOUT: Workout = {
+  ...WORKOUT,
+  id: 'workout-planned',
+  name: 'Planned Upper A',
+  status: 'planned',
+  startedAt: null,
+  completedAt: null,
 }
 
 const BENCH: Exercise = {
@@ -125,6 +136,21 @@ const BENCH_WE: WorkoutExercise = {
   progressionAction: null,
   progressionReasons: [],
   selectionReasons: ['Primary mover for Chest.'],
+}
+
+const PLANNED_BENCH_WE: WorkoutExercise = {
+  ...BENCH_WE,
+  id: 'we-planned-bench',
+  workoutId: PLANNED_WORKOUT.id,
+  targetSets: 3,
+  targetReps: 10,
+  targetWeightKg: 60,
+  minReps: 8,
+  maxReps: 12,
+  targetRir: 2,
+  tempoNotes: '3-1-1',
+  setType: 'backoff',
+  isFocus: true,
 }
 
 const ROW_WE: WorkoutExercise = {
@@ -227,6 +253,11 @@ const ACTIVITY_DATA = {
   ],
 }
 
+const PLANNED_DATA = {
+  workout: PLANNED_WORKOUT,
+  blocks: [{ we: PLANNED_BENCH_WE, exercise: BENCH, sets: [] }],
+}
+
 const ENHANCED_REPORT = {
   workoutId: WORKOUT.id,
   workoutName: WORKOUT.name,
@@ -290,6 +321,7 @@ describe('WorkoutDetail', () => {
     vi.mocked(useSettings).mockReset().mockReturnValue(SETTINGS)
     vi.mocked(saveWorkoutAsTemplate).mockReset()
     mocks.buildEnhancedWorkoutReport.mockReset()
+    mocks.buildPlannedWorkoutReport.mockReset()
     mocks.enhancedReportToText.mockReset()
     mocks.buildWorkoutCardSvg.mockReset().mockReturnValue('<svg>card</svg>')
     mocks.exportBackup.mockReset()
@@ -363,12 +395,10 @@ describe('WorkoutDetail', () => {
     mocks.buildEnhancedWorkoutReport.mockResolvedValue(report)
     mocks.enhancedReportToText.mockReturnValue('formatted workout report')
     const user = userEvent.setup()
-    const navigatorWithClipboard = window.navigator
     Object.defineProperty(window.navigator, 'clipboard', {
       configurable: true,
       value: { writeText },
     })
-    vi.stubGlobal('navigator', navigatorWithClipboard)
 
     renderDetail()
     await user.click(screen.getByRole('button', { name: 'Copy Report' }))
@@ -377,6 +407,43 @@ describe('WorkoutDetail', () => {
     expect(mocks.enhancedReportToText).toHaveBeenCalledWith(report)
     expect(writeText).toHaveBeenCalledWith('formatted workout report')
     expect(screen.getByText('Copied')).toBeVisible()
+  })
+
+  it('shares planned prescriptions without invoking completed-report derivations', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(PLANNED_DATA)
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    mocks.buildPlannedWorkoutReport.mockReturnValue('planned prescription report')
+    const user = userEvent.setup()
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    vi.stubGlobal('navigator', window.navigator)
+
+    renderDetail()
+
+    expect(screen.getByText('Planned prescription')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Export Card' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Copy Report' }))
+
+    expect(mocks.buildEnhancedWorkoutReport).not.toHaveBeenCalled()
+    expect(mocks.buildPlannedWorkoutReport).toHaveBeenCalledWith(expect.objectContaining({
+      workoutName: PLANNED_WORKOUT.name,
+      statusLabel: 'Planned workout',
+      units: SETTINGS.units,
+      exercises: [expect.objectContaining({
+        name: BENCH.name,
+        targetSets: 3,
+        minReps: 8,
+        maxReps: 12,
+        targetRir: 2,
+        setType: 'backoff',
+        tempoNotes: '3-1-1',
+        isFocus: true,
+      })],
+    }))
+    expect(await screen.findByText('Copied')).toBeVisible()
+    expect(writeText).toHaveBeenCalledWith('planned prescription report')
   })
 
   it('renders the derived post-workout report sections', async () => {
