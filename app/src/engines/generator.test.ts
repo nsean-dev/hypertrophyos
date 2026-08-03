@@ -11,6 +11,7 @@ import {
   type GeneratorInput,
 } from './generator'
 import { EXERCISES, getExercise } from '../db/content'
+import { exerciseMatchesAnyLimitation } from '../lib/limitations'
 import type { ExerciseFeedback, MuscleRecoveryState, PlanConfig } from '../types'
 
 const PLAN: PlanConfig = {
@@ -34,6 +35,7 @@ const PLAN: PlanConfig = {
   bodyweightOnly: false,
   focusMuscleTargets: [],
   deprioritizedMuscleGroupIds: [],
+  limitationTags: [],
   limitationNotes: null,
   loadingIncrementKg: 2.5,
   availableWeightsKg: [],
@@ -121,6 +123,21 @@ describe('generator', () => {
     expect(gen.exercises.some((exercise) =>
       exercise.selectionReasons.some((reason) => reason.includes('Powerlifting discipline')),
     )).toBe(true)
+  })
+
+  it('filters limited movement families before ranking and explains the guard', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'push',
+        plan: { ...PLAN, limitationTags: ['avoid_horizontal_press'] },
+      }),
+    )
+
+    expect(gen.exercises.every((item) => {
+      const exercise = getExercise(item.exerciseId)
+      return exercise != null && !exerciseMatchesAnyLimitation(exercise, ['avoid_horizontal_press'])
+    })).toBe(true)
+    expect(gen.generationReasons).toContain('Movement limits applied: Horizontal pressing.')
   })
 
   it('setBudget: 45min intermediate -> 16 working sets', () => {

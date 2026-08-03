@@ -142,6 +142,7 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
     bodyweightOnly: false,
     focusMuscleTargets: [],
     deprioritizedMuscleGroupIds: [],
+    limitationTags: [],
     limitationNotes: null,
     loadingIncrementKg: 2.5,
     availableWeightsKg: [],

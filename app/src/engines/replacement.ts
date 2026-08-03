@@ -1,5 +1,6 @@
 import { EXERCISES } from '../db/content'
 import { muscleName } from '../lib/muscleMap'
+import { exerciseMatchesAnyLimitation } from '../lib/limitations'
 import { GENERATOR_CONFIG, scoreExerciseFeedback } from './generator'
 import type { Exercise, ExerciseFeedback, PlanConfig, Variability } from '../types'
 
@@ -66,6 +67,7 @@ function isEligible(candidate: Exercise, current: Exercise, plan: PlanConfig): b
   if (candidate.id === current.id) return false
   if (!sameCategoryFamily(current, candidate)) return false
   if (LEVEL_RANK[candidate.level] > EXPERIENCE_RANK[plan.experience] + 1) return false
+  if (exerciseMatchesAnyLimitation(candidate, plan.limitationTags)) return false
   if (plan.bodyweightOnly) return candidate.equipment === 'body only'
   if (
     plan.equipment.length > 0 &&

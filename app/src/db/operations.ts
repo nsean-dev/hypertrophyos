@@ -26,6 +26,7 @@ import {
   type GroupedSession,
 } from '../lib/csv'
 import { clamp, sanitizeFinite, sanitizeNonNegative, sanitizeMultiplier } from '../lib/num'
+import { normalizeLimitationTags } from '../lib/limitations'
 import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORY,
@@ -2696,6 +2697,9 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
       5,
       DEFAULT_PLAN.deprioritizedMuscleGroupIds,
     ).filter((id) => !focusIds.has(id)),
+    limitationTags: normalizeLimitationTags(
+      optionalArrayField(obj, 'limitationTags', 'backup.data.planConfig'),
+    ),
     limitationNotes: optionalNullableStringField(
       obj,
       'limitationNotes',

@@ -11,6 +11,7 @@ Exercise replacement is a session-level action for choosing a comparable movemen
 - exclude the current exercise;
 - stay in the same strength category family (`strength`, `powerlifting`, `olympic weightlifting`, or `strongman`), or the exact non-strength category;
 - respect the active experience level, equipment allow-list, and bodyweight-only setting;
+- not match any selected `PlanConfig.limitation_tags` movement family; see `Movement-Limitations-Spec.md`;
 - share at least one canonical muscle group with the current exercise, preferring primary-to-primary overlap;
 - use the current `ExerciseFeedback` records when available, including `exclude` as a ranking penalty rather than an absolute dead end when every alternative is excluded.
 
@@ -32,6 +33,6 @@ This slice does not add custom exercises, replace exercises inside saved templat
 
 ## Verification
 
-- Pure ranking tests cover muscle/category/equipment/experience/bodyweight filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
+- Pure ranking tests cover muscle/category/equipment/experience/bodyweight/limitation filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
 - Operation tests cover preservation/clearing behavior, unknown and same-exercise rejection, and the logged-set guard.
 - Card tests cover candidate display, successful replacement, and the disabled state after a set is logged.

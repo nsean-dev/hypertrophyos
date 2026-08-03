@@ -3,8 +3,9 @@ import { updatePlanConfig, updateSettings } from '../../db/db'
 import { EQUIPMENT } from '../../db/content'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
 import { displayToKg, kgToDisplay } from '../../lib/units'
+import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { parseNonNegative } from '../../lib/num'
-import type { Experience, FitnessDiscipline, Goal, TrainingSplit, Units } from '../../types'
+import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit, Units } from '../../types'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 const DAY_OPTIONS = [
@@ -63,6 +64,26 @@ function Field({
   )
 }
 
+function ChoiceField({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-sm font-medium text-ink">
+        {label}
+        {hint && <span className="ml-1 text-xs font-normal text-muted">{hint}</span>}
+      </span>
+      {children}
+    </div>
+  )
+}
+
 function NumberField({
   label,
   value,
@@ -99,6 +120,9 @@ export default function Onboarding() {
   const [step, setStep] = useState(0)
   const [goal, setGoal] = useState<Goal>(plan.goal)
   const [fitnessDiscipline, setFitnessDiscipline] = useState<FitnessDiscipline>(plan.fitnessDiscipline)
+  const [limitationTags, setLimitationTags] = useState<LimitationTag[]>(
+    normalizeLimitationTags(plan.limitationTags),
+  )
   const [experience, setExperience] = useState<Experience>(plan.experience)
   const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(plan.trainingSplit)
   const [workoutsPerWeek, setWorkoutsPerWeek] = useState(plan.workoutsPerWeek)
@@ -128,6 +152,14 @@ export default function Onboarding() {
     })
   }
 
+  function toggleLimitation(tag: LimitationTag) {
+    setLimitationTags((current) =>
+      normalizeLimitationTags(
+        current.includes(tag) ? current.filter((item) => item !== tag) : [...current, tag],
+      ),
+    )
+  }
+
   async function finish() {
     setSaving(true)
     setError(null)
@@ -136,6 +168,7 @@ export default function Onboarding() {
         updatePlanConfig({
           goal,
           fitnessDiscipline,
+          limitationTags,
           experience,
           trainingSplit,
           workoutsPerWeek,
@@ -212,6 +245,30 @@ export default function Onboarding() {
                 ]}
               />
             </Field>
+            <ChoiceField
+              label="Movement limitations"
+              hint="Optional filters for new recommendations and replacements."
+            >
+              <div className="flex flex-wrap gap-1.5">
+                {LIMITATION_OPTIONS.map((option) => {
+                  const on = limitationTags.includes(option.value)
+                  return (
+                    <button
+                      key={option.value}
+                      type="button"
+                      aria-pressed={on}
+                      title={option.detail}
+                      onClick={() => toggleLimitation(option.value)}
+                      className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                        on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  )
+                })}
+              </div>
+            </ChoiceField>
             <Field label="Training experience">
               <Segmented<Experience>
                 value={experience}

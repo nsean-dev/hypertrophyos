@@ -26,6 +26,7 @@ import {
   setActiveProgram,
 } from '../../db/operations'
 import { EQUIPMENT, EXERCISES } from '../../db/content'
+import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
@@ -35,6 +36,7 @@ import type {
   Experience,
   FitnessDiscipline,
   Goal,
+  LimitationTag,
   PlanConfig,
   ProgramStatus,
   TrainingSplit,
@@ -164,6 +166,7 @@ export default function PlanScreen() {
   const [programMessage, setProgramMessage] = useState<string | null>(null)
   const [focusExerciseQuery, setFocusExerciseQuery] = useState('')
   const focusPointsUsed = plan.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
+  const limitationTags = normalizeLimitationTags(plan.limitationTags)
   const focusPointsFor = (muscleGroupId: number) =>
     plan.focusMuscleTargets.find((item) => item.muscleGroupId === muscleGroupId)?.points ?? 0
   const programList = programs ?? []
@@ -221,6 +224,13 @@ export default function PlanScreen() {
     }
     if (plan.deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscleGroupId) > 0) return
     save({ deprioritizedMuscleGroupIds: [...plan.deprioritizedMuscleGroupIds, muscleGroupId] })
+  }
+
+  function toggleLimitation(tag: LimitationTag) {
+    const next = limitationTags.includes(tag)
+      ? limitationTags.filter((item) => item !== tag)
+      : [...limitationTags, tag]
+    save({ limitationTags: normalizeLimitationTags(next) })
   }
 
   function saveCurrentGymProfile() {
@@ -901,7 +911,35 @@ export default function PlanScreen() {
         </div>
       </Field>
 
-      <Field label="Injuries / limitations">
+      <Field
+        label="Movement limitations"
+        hint={`${limitationTags.length}/${LIMITATION_OPTIONS.length} selected`}
+      >
+        <div className="flex flex-wrap gap-1.5">
+          {LIMITATION_OPTIONS.map((option) => {
+            const on = limitationTags.includes(option.value)
+            return (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={on}
+                title={option.detail}
+                onClick={() => toggleLimitation(option.value)}
+                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
+                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
+                }`}
+              >
+                {option.label}
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-xs text-muted-deep">
+          New recommendations and replacements avoid selected movement families. Existing workouts are unchanged.
+        </p>
+      </Field>
+
+      <Field label="Injuries / limitations note" hint="Optional context for your own planning; it is not parsed as a safety rule.">
         <textarea
           key={plan.limitationNotes ?? ''}
           defaultValue={plan.limitationNotes ?? ''}

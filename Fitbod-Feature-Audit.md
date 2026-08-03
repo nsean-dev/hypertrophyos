@@ -236,7 +236,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Cardio preferences | Add cardio to plan | Built / Partial | Plan toggle now adds one eligible cardio slot to generated workouts; richer cardio programming and UI controls remain. |
 | Stretching / mobility | Dynamic, static, primers, soft tissue, warm-up routines | Built / Partial | Plan toggle now adds one eligible timed stretching slot; richer mobility sequencing remains. |
 | Pregnancy mode | Pregnancy-aware workout constraints | Missing | If built, make it cautious, transparent, and clearly not medical advice. |
-| Injuries / limitations | Avoid or modify movements around injuries | Missing | High-value safety feature. Needs careful UX and conservative generator constraints. |
+| Injuries / limitations | Avoid or modify movements around injuries | Built / Partial | `PlanConfig` now stores six known conservative movement-family tags. New generator recommendations and replacement candidates filter explicit matching markers and explain the active labels; the existing free-form note remains advisory. Pregnancy mode, medical assessment, and automatic modification remain future work. |
 | Body tab recovery | Muscle recovery percentage and body map | Built | Keep transparent model, not Fitbod's proprietary formula. |
 | Body tab strength | Overall and per-muscle strength, est-1RM trends | Built | Current strength engine and charts cover most core parity. |
 | Body composition | Weight/body fat/measurements tracking | Built | Body stores local weight, body-fat, and measurement snapshots with history and trends; platform sync remains a later P5 decision. |

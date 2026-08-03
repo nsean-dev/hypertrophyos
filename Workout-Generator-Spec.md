@@ -104,6 +104,7 @@ For each muscle needing sets, pick exercises from the DB.
 - `equipment_id ∈ active gym profile` (respect bodyweight-only toggle).
 - `category` allowed by config (strength always; stretching/cardio only if enabled).
 - `level ≤ experience + 1` (don't hand a beginner expert-only lifts).
+- Selected `PlanConfig.limitation_tags` must not match the exercise's explicit movement markers; see `Movement-Limitations-Spec.md`.
 - Muscle is `primary` for the exercise (prefer primary movers; secondaries are credited but not selected *for* that muscle).
 
 **Rank** the filtered pool:
@@ -138,6 +139,8 @@ use the same experience/equipment/bodyweight/variability/feedback constraints, r
 budget unit each, and are created with `target_sets = 1`, null rep/load targets, and no focus or
 superset group. The activity logger captures actual duration and metrics; the generator does not
 invent a target duration. See `Activity-Logging-Spec.md`.
+Movement limitations apply to activity candidates as well; if a selected tag removes every
+candidate, the activity slot is omitted and the normal no-eligible-candidate note is retained.
 
 ---
 

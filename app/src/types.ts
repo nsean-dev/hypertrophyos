@@ -243,6 +243,13 @@ export type FitnessDiscipline =
   | 'bodybuilding'
   | 'powerlifting'
   | 'olympic_weightlifting'
+export type LimitationTag =
+  | 'avoid_overhead'
+  | 'avoid_horizontal_press'
+  | 'avoid_knee_dominant'
+  | 'avoid_hip_hinge'
+  | 'avoid_spinal_flexion_rotation'
+  | 'avoid_impact'
 
 export interface PlanMuscleFocus {
   muscleGroupId: number
@@ -279,6 +286,8 @@ export interface PlanConfig {
   focusMuscleTargets: PlanMuscleFocus[]
   /** Canonical muscle-group ids capped separately from focus points. */
   deprioritizedMuscleGroupIds: number[]
+  /** Conservative movement-family filters applied to new recommendations and replacements. */
+  limitationTags: LimitationTag[]
   /** User-entered injury/limitation note for local planning context. */
   limitationNotes: string | null
   /** Generic loading step for progression/generator rounding. */

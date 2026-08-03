@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   plan: {
     goal: 'build_muscle' as const,
     fitnessDiscipline: 'general_fitness' as const,
+    limitationTags: [] as const,
     experience: 'intermediate' as const,
     trainingSplit: 'full_body' as const,
     workoutsPerWeek: 3,
@@ -70,6 +71,7 @@ describe('Onboarding equipment', () => {
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
       goal: 'build_muscle',
       fitnessDiscipline: 'general_fitness',
+      limitationTags: [],
       experience: 'intermediate',
       trainingSplit: 'full_body',
       workoutsPerWeek: 3,
@@ -105,6 +107,7 @@ describe('Onboarding equipment', () => {
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
       goal: 'build_muscle',
       fitnessDiscipline: 'general_fitness',
+      limitationTags: [],
       experience: 'intermediate',
       trainingSplit: 'full_body',
       workoutsPerWeek: 3,
@@ -118,5 +121,20 @@ describe('Onboarding equipment', () => {
       bodyweightKg: 80,
       onboardingCompletedAt: expect.any(Number),
     })
+  })
+
+  it('includes a selected movement limitation in the onboarding plan', async () => {
+    const user = userEvent.setup()
+
+    render(<Onboarding />)
+    await user.click(screen.getByRole('button', { name: 'Overhead work' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith(expect.objectContaining({
+      limitationTags: ['avoid_overhead'],
+    }))
   })
 })

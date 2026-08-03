@@ -43,6 +43,7 @@ const PLAN: PlanConfig = {
   bodyweightOnly: false,
   focusMuscleTargets: [],
   deprioritizedMuscleGroupIds: [],
+  limitationTags: [],
   limitationNotes: null,
   loadingIncrementKg: 2.5,
   availableWeightsKg: [],
@@ -57,7 +58,7 @@ const PLAN: PlanConfig = {
 const BEGINNER_PLAN = { ...PLAN, experience: 'beginner' as const }
 
 const candidates: Exercise[] = [
-  exercise({ id: 'same-bar', name: 'Same Bar', equipment: 'barbell' }),
+  exercise({ id: 'same-bar', name: 'Barbell Bench Press', equipment: 'barbell' }),
   exercise({ id: 'dumbbell', name: 'Dumbbell', equipment: 'dumbbell' }),
   exercise({ id: 'pull', name: 'Pull', muscles: [{ muscleGroupId: 4, role: 'primary', weight: 1 }] }),
   exercise({ id: 'advanced', name: 'Advanced', level: 'expert' }),
@@ -88,6 +89,14 @@ describe('replacement engine', () => {
 
     const bodyweightPlan = { ...BEGINNER_PLAN, bodyweightOnly: true }
     expect(listReplacementCandidates(exercise(), { plan: bodyweightPlan })).toEqual([])
+  })
+
+  it('filters movement-family limitations before ranking replacements', () => {
+    const limited = listReplacementCandidates(exercise(), {
+      plan: { ...BEGINNER_PLAN, limitationTags: ['avoid_horizontal_press'] },
+    })
+
+    expect(limited.map((candidate) => candidate.exercise.id)).toEqual(['dumbbell'])
   })
 
   it('honors feedback and falls back to excluded candidates only when necessary', () => {

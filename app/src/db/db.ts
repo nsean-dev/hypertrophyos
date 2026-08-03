@@ -3,6 +3,7 @@
 import Dexie, { type Table } from 'dexie'
 import { clamp } from '../lib/num'
 import { PLATE_CONFIG } from '../lib/plates'
+import { normalizeLimitationTags } from '../lib/limitations'
 import type {
   Workout,
   WorkoutExercise,
@@ -144,6 +145,7 @@ export const DEFAULT_PLAN: PlanConfig = {
   bodyweightOnly: false,
   focusMuscleTargets: [],
   deprioritizedMuscleGroupIds: [],
+  limitationTags: [],
   limitationNotes: null,
   loadingIncrementKg: 2.5,
   availableWeightsKg: [],
@@ -454,6 +456,7 @@ function clampPlan(p: PlanConfig): PlanConfig {
     focusMuscleTargets,
     deprioritizedMuscleGroupIds: uniqueWholeNumbers(p.deprioritizedMuscleGroupIds, 1, 14, 5)
       .filter((id) => !focusIds.has(id)),
+    limitationTags: normalizeLimitationTags(p.limitationTags),
     limitationNotes: clampNote(p.limitationNotes),
     loadingIncrementKg: clampLoadingIncrement(p.loadingIncrementKg),
     availableWeightsKg: clampAvailableWeights(p.availableWeightsKg),

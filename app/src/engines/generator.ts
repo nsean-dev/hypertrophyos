@@ -6,6 +6,7 @@
 import { EXERCISES, getExercise } from '../db/content'
 import { muscleGroupById, muscleName } from '../lib/muscleMap'
 import { barbellLoadingIncrementKg } from '../lib/plates'
+import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
 import { workingWeightFromEst1RM } from './strength'
 import {
   recommendProgression,
@@ -283,6 +284,7 @@ function isPrimaryFor(ex: Exercise, muscleId: number): boolean {
 
 function respectsPlanConstraints(ex: Exercise, plan: PlanConfig): boolean {
   if (LEVEL_RANK[ex.level] > EXP_RANK[plan.experience] + 1) return false
+  if (exerciseMatchesAnyLimitation(ex, plan.limitationTags)) return false
   if (plan.bodyweightOnly) return ex.equipment === 'body only'
   if (plan.equipment.length > 0 && ex.equipment != null && !plan.equipment.includes(ex.equipment)) {
     return false
@@ -993,6 +995,11 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     generationReasons.push(`Targets your selected muscles: ${customWorkoutName(selectedMuscleGroupIds).replace(/ Workout$/, '')}.`)
   } else {
     generationReasons.push(`Built for ${DAY_NAME[day]} using the split and current recovery.`)
+  }
+  if (input.plan.limitationTags.length > 0) {
+    generationReasons.push(
+      `Movement limits applied: ${input.plan.limitationTags.map(limitationLabel).join(', ')}.`,
+    )
   }
   const allocatedMuscles = candidates.filter((id) => sets.has(id))
   if (allocatedMuscles.length > 0) {

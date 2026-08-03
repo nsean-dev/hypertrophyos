@@ -103,6 +103,7 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
     bodyweightOnly: false,
     focusMuscleTargets: [],
     deprioritizedMuscleGroupIds: [],
+    limitationTags: [],
     limitationNotes: null,
     loadingIncrementKg: 2.5,
     availableWeightsKg: [],
@@ -168,6 +169,16 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Powerlifting' }))
 
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ fitnessDiscipline: 'powerlifting' })
+  })
+
+  it('persists a structured movement limitation', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Overhead work' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ limitationTags: ['avoid_overhead'] })
   })
 
   it.each([10, 180])(
