@@ -287,6 +287,12 @@ An exercise slot within a workout, in order.
 > **Effective load for a set** = `reps × weight_kg × multiplier` (working sets only).
 > `partial_reps` is preserved as an actual logging detail, but has no derived-metric weighting until a separate transparent rule is designed.
 
+The dashboard's current-week **Volume Mix** is an additional derived view, not a persisted field or
+replacement for the existing total-volume calculation. Loaded movements contribute external-load
+volume using the effective-load formula. Bodyweight movements split added load into external-load
+volume and a per-exercise bodyweight-proxy volume using the same conservative proxy table used by
+the recovery and strength engines; warm-ups and timed rows are excluded.
+
 `WarmupSetPrescription` is a planned, non-logged ramp-up entry with `reps` and optional `weight_kg`.
 It is copied with the workout slot and template prescription, but becomes an `ExerciseSet` only
 when the user actually logs the warm-up. This keeps the logged-set source-of-truth invariant

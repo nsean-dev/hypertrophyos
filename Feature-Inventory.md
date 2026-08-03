@@ -33,6 +33,7 @@ A floating **Start Workout** button appears across most tabs.
 - Large **Start Workout** call-to-action.
 - Workout Home dashboard widgets include a derived local body-composition card with the latest weight/body-fat values, short trend sparklines, and a link into the Body composition view.
 - When an active Program exists, Workout Home exposes a transient **Analytics scope** toggle: **All logged workouts** or **Active program**. The selected scope feeds only the dashboard's weekly-target, strength-trend, and recent-PR cards; recovery, adherence, body composition, and the dedicated analytics tabs retain their existing scopes. No source rows are changed or added.
+- The dashboard **Volume Mix** card shows current-week external-load volume versus the transparent bodyweight-proxy volume used for bodyweight movements. It follows the same analytics scope, excludes warm-ups and timed rows, labels the values as kg-reps (or lb-reps), and remains a derived view that does not replace existing total-volume, recovery, or target math.
 
 ### Exercise library / custom exercises
 - Browse/search/filter the bundled exercise library plus local custom exercises.

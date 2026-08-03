@@ -127,6 +127,9 @@ vi.mock('../../ui/widgets', () => ({
   RecentPRsWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
     <span data-testid="recent-pr-scope">{scope}:{programId ?? 'all'}</span>
   ),
+  VolumeMixWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
+    <span data-testid="volume-mix-scope">{scope}:{programId ?? 'all'}</span>
+  ),
   ProgramAdherenceWidget: () => null,
   MaxEffortPromptWidget: () => null,
   BodyCompositionWidget: () => null,
@@ -361,6 +364,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('all_workouts:all')
     expect(screen.getByTestId('strength-trend-scope')).toHaveTextContent('all_workouts:all')
     expect(screen.getByTestId('recent-pr-scope')).toHaveTextContent('all_workouts:all')
+    expect(screen.getByTestId('volume-mix-scope')).toHaveTextContent('all_workouts:all')
 
     await user.click(screen.getByRole('button', { name: 'Active program' }))
 
@@ -368,6 +372,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('active_program:prog-strength')
     expect(screen.getByTestId('strength-trend-scope')).toHaveTextContent('active_program:prog-strength')
     expect(screen.getByTestId('recent-pr-scope')).toHaveTextContent('active_program:prog-strength')
+    expect(screen.getByTestId('volume-mix-scope')).toHaveTextContent('active_program:prog-strength')
     expect(screen.getByText('Showing Strength Block history.')).toBeVisible()
   })
 

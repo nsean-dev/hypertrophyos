@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { effectiveLoad, totalVolumeKg, workingSetCount } from './volume'
+import {
+  effectiveLoad,
+  summarizeVolumeMix,
+  totalVolumeKg,
+  volumeMixForSet,
+  workingSetCount,
+} from './volume'
 import type { ExerciseSet } from '../types'
 
 function set(partial: Partial<ExerciseSet>): ExerciseSet {
@@ -47,5 +53,45 @@ describe('volume', () => {
     ]
     expect(totalVolumeKg(sets)).toBe(1140)
     expect(workingSetCount(sets)).toBe(2)
+  })
+
+  it('separates external load from the bodyweight proxy', () => {
+    expect(volumeMixForSet(set({ reps: 10, weightKg: null }), 'Pushups', 80)).toEqual({
+      externalLoadKg: 0,
+      bodyweightProxyKg: 520,
+      totalKg: 520,
+    })
+    expect(volumeMixForSet(set({ reps: 10, weightKg: 10, multiplier: 2 }), 'Pushups', 80)).toEqual({
+      externalLoadKg: 200,
+      bodyweightProxyKg: 520,
+      totalKg: 720,
+    })
+    expect(volumeMixForSet(set({ reps: 8, weightKg: 80 }), 'Barbell_Bench_Press_-_Medium_Grip', 80)).toEqual({
+      externalLoadKg: 640,
+      bodyweightProxyKg: 0,
+      totalKg: 640,
+    })
+  })
+
+  it('summarizes the scoped mix and excludes warm-ups and timed rows', () => {
+    const sets = [
+      set({ id: 'pushup', workoutExerciseId: 'bw', reps: 10, weightKg: null }),
+      set({ id: 'bench', workoutExerciseId: 'loaded', reps: 8, weightKg: 80 }),
+      set({ id: 'warmup', workoutExerciseId: 'loaded', isWarmup: true }),
+      set({ id: 'timed', workoutExerciseId: 'bw', reps: null, weightKg: null, durationS: 60 }),
+    ]
+    expect(summarizeVolumeMix(
+      sets,
+      new Map([
+        ['bw', 'Pushups'],
+        ['loaded', 'Barbell_Bench_Press_-_Medium_Grip'],
+      ]),
+      80,
+    )).toEqual({
+      externalLoadKg: 640,
+      bodyweightProxyKg: 520,
+      totalKg: 1160,
+      workingSets: 2,
+    })
   })
 })

@@ -47,6 +47,7 @@ import {
   ProgramAdherenceWidget,
   MaxEffortPromptWidget,
   BodyCompositionWidget,
+  VolumeMixWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { usePlanConfig } from '../../ui/hooks'
@@ -470,6 +471,7 @@ export default function WorkoutHome() {
         <WeeklyTargetWidget programId={analyticsProgramId} scope={analyticsScope} />
         <StrengthTrendWidget programId={analyticsProgramId} scope={analyticsScope} />
         <RecentPRsWidget programId={analyticsProgramId} scope={analyticsScope} />
+        <VolumeMixWidget programId={analyticsProgramId} scope={analyticsScope} />
         <ProgramAdherenceWidget />
         <MaxEffortPromptWidget />
         <BodyCompositionWidget />

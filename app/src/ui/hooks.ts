@@ -25,6 +25,7 @@ import {
   type PreviousExercisePerformance,
 } from '../lib/previousPerformance'
 import { selectAnalyticsSets } from '../lib/analyticsScope'
+import { summarizeVolumeMix, type VolumeMixSummary } from '../lib/volume'
 import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet, WorkoutExercise } from '../types'
 
 const DAY_MS = 86_400_000
@@ -146,6 +147,17 @@ export function useWeeklyTargets(programId?: string | null):
     const map = await exerciseMapFor(sets)
     return computeWeeklyTargets(sets, map, { weekStart: start, weekEnd: end, goal: plan.goal })
   }, [plan.goal, programId])
+}
+
+/** Reactive current-week external-load versus bodyweight-proxy volume for a dashboard scope. */
+export function useVolumeMix(programId?: string | null): VolumeMixSummary | undefined {
+  const settings = useSettings()
+  return useLiveQuery(async () => {
+    const { start } = weekBounds(Date.now())
+    const sets = await loadAnalyticsSets(programId, start)
+    const map = await exerciseMapFor(sets)
+    return summarizeVolumeMix(sets, map, settings.bodyweightKg)
+  }, [settings.bodyweightKg, programId])
 }
 
 /** Reactive recent weekly target summaries, newest first. undefined while resolving. */
