@@ -24,6 +24,8 @@ export const MECHANIC_BACKFILL: Record<string, 'compound' | 'isolation'> = {
   Carioca_Quick_Step: 'compound',
   Double_Kettlebell_Windmill: 'compound',
   Kettlebell_Figure_8: 'compound',
+  // The kneeling arm drill coordinates the hips, trunk, and arm swing as a running pattern.
+  Kneeling_Arm_Drill: 'compound',
   Reverse_Hyperextension: 'compound',
   'Single-Cone_Sprint_Drill': 'compound',
 }

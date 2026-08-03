@@ -63,6 +63,7 @@ describe('content / exercise matching', () => {
     expect(getExercise('Lying_Prone_Quadriceps')?.force).toBe('static')
     expect(getExercise('Double_Kettlebell_Windmill')?.mechanic).toBe('compound')
     expect(getExercise('Carioca_Quick_Step')?.mechanic).toBe('compound')
+    expect(getExercise('Kneeling_Arm_Drill')?.mechanic).toBe('compound')
     expect(getExercise('Single-Cone_Sprint_Drill')?.mechanic).toBe('compound')
     expect(getExercise('Reverse_Hyperextension')?.mechanic).toBe('compound')
 
