@@ -148,7 +148,7 @@ describe('Body recovery and muscle navigation', () => {
     expect(screen.getByText('Strength score over time')).toBeVisible()
     expect(screen.getByText('Not enough history in this range yet.')).toBeVisible()
     expect(
-      screen.getByText('Based on the est-1RM of your best Chest lift, normalized to bodyweight.'),
+      screen.getByText('Based on recent weighted lifts for Chest, normalized to bodyweight and faded over time.'),
     ).toBeVisible()
   })
 

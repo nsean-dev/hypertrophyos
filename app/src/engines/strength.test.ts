@@ -7,6 +7,7 @@ import {
   computeMuscleScoreSeries,
   computeExercise1RMSeries,
   findPRSetIds,
+  recencyWeight,
   STRENGTH_CONFIG,
 } from './strength'
 import { EXERCISES } from '../db/content'
@@ -96,6 +97,52 @@ describe('computeStrength', () => {
     const old = set({ loggedAt: NOW - 200 * 86_400_000 })
     const scores = computeStrength([old], map, { now: NOW, bodyweightKg: 85 })
     expect(scores.overall).toBe(0)
+  })
+
+  it('aggregates representative lifts by involvement and recency', () => {
+    const secondaryChest = EXERCISES.find(
+      (exercise) =>
+        exercise.id !== CHEST.id &&
+        exercise.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'secondary') &&
+        !exercise.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )!
+    expect(secondaryChest).toBeDefined()
+    const recent = set({
+      id: 'recent',
+      workoutExerciseId: 'we1',
+      reps: 5,
+      weightKg: 60,
+      loggedAt: NOW,
+    })
+    const older = set({
+      id: 'older',
+      workoutExerciseId: 'we2',
+      reps: 5,
+      weightKg: 100,
+      loggedAt: NOW - STRENGTH_CONFIG.recencyHalfLifeDays * 86_400_000,
+    })
+    const scores = computeStrength(
+      [recent, older],
+      new Map([
+        ['we1', CHEST.id],
+        ['we2', secondaryChest.id],
+      ]),
+      { now: NOW, bodyweightKg: 85 },
+    )
+    const chest = scores.perMuscle.find((score) => score.muscleGroupId === 1)!
+    const recentIndex = est1RM(60, 5, STRENGTH_CONFIG.repCap) / 85
+    const olderIndex = est1RM(100, 5, STRENGTH_CONFIG.repCap) / 85
+    const secondaryWeight = secondaryChest.muscles.find(
+      (muscle) => muscle.muscleGroupId === 1 && muscle.role === 'secondary',
+    )!.weight
+    const olderWeight = secondaryWeight * recencyWeight(
+      STRENGTH_CONFIG.recencyHalfLifeDays,
+      STRENGTH_CONFIG.recencyHalfLifeDays,
+    )
+    const expectedIndex = (recentIndex + olderIndex * olderWeight) / (1 + olderWeight)
+    const expected = Math.round((STRENGTH_CONFIG.scoreAnchor * expectedIndex) / STRENGTH_CONFIG.refRatio[1])
+    expect(chest.score).toBe(expected)
+    expect(recencyWeight(STRENGTH_CONFIG.recencyHalfLifeDays, STRENGTH_CONFIG.recencyHalfLifeDays)).toBeCloseTo(0.5)
   })
 })
 

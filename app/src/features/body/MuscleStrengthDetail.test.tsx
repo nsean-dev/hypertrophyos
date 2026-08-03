@@ -86,7 +86,7 @@ describe('MuscleStrengthDetail', () => {
     expect(screen.getByText('Strength score over time')).toBeVisible()
     expect(
       screen.getByText(
-        `Based on the est-1RM of your best ${selectedMuscle.name} lift, normalized to bodyweight.`,
+        `Based on recent weighted lifts for ${selectedMuscle.name}, normalized to bodyweight and faded over time.`,
       ),
     ).toBeVisible()
   })

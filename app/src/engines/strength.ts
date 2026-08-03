@@ -13,6 +13,8 @@ export interface StrengthConfig {
   repCap: number
   /** Only sets within this trailing window count toward the current score. */
   recencyWindowDays: number
+  /** Half-life for fading older representative-lift strength into the muscle score. */
+  recencyHalfLifeDays: number
   /** Proxy load fraction of bodyweight for unloaded exercises. */
   bodyweightFraction: number
   /** A strength-to-bodyweight ratio at this anchor reads ~this score. */
@@ -27,6 +29,7 @@ export interface StrengthConfig {
 export const STRENGTH_CONFIG: StrengthConfig = {
   repCap: 12,
   recencyWindowDays: 42,
+  recencyHalfLifeDays: 28,
   bodyweightFraction: 0.65,
   scoreAnchor: 90,
   scoreCap: 99,
@@ -54,6 +57,13 @@ export const STRENGTH_CONFIG: StrengthConfig = {
 }
 
 const DAY_MS = 86_400_000
+
+/** Recency contribution in [0,1], using the same transparent half-life idea as recovery. */
+export function recencyWeight(ageDays: number, halfLifeDays: number): number {
+  if (ageDays <= 0) return 1
+  if (halfLifeDays <= 0) return 0
+  return Math.exp((-Math.LN2 * ageDays) / halfLifeDays)
+}
 
 /** Epley estimated 1-rep-max (kg) with a low-rep guard; reps are capped. */
 export function est1RM(weightKg: number, reps: number, repCap: number): number {
@@ -106,35 +116,48 @@ export function computeStrength(
   const cut = opts.now - cfg.recencyWindowDays * DAY_MS
   const bw = opts.bodyweightKg
 
-  // Best recent est-1RM per exercise.
+  // Best recent est-1RM per exercise, retaining the set date so muscle scores can
+  // weight each representative lift by recency instead of treating the whole
+  // trailing window as equally current.
   const perExercise = new Map<string, number>()
+  const bestByExercise = new Map<string, { est1RM: number; loggedAt: number }>()
   for (const set of sets) {
-    if (set.loggedAt < cut) continue
+    if (set.loggedAt < cut || set.loggedAt > opts.now) continue
     const exId = exerciseIdByWe.get(set.workoutExerciseId)
     if (!exId) continue
     const e1 = setEst1RM(set, exId, bw, cfg)
     if (e1 <= 0) continue
-    if (e1 > (perExercise.get(exId) ?? 0)) perExercise.set(exId, e1)
+    const previous = bestByExercise.get(exId)
+    if (!previous || e1 > previous.est1RM || (e1 === previous.est1RM && set.loggedAt > previous.loggedAt)) {
+      bestByExercise.set(exId, { est1RM: e1, loggedAt: set.loggedAt })
+      perExercise.set(exId, e1)
+    }
   }
 
-  // Per-muscle score = best strength-to-bodyweight index among the muscle's primary
-  // lifts, normalized against the muscle's reference ratio and scaled.
-  const bestIndex = new Map<number, number>()
+  // Per-muscle score = involvement- and recency-weighted strength-to-bodyweight
+  // average across the user's representative lifts. Primary links contribute 1.0
+  // and secondary links contribute 0.5 through the normalized content contract.
+  const weightedIndex = new Map<number, { sum: number; weight: number }>()
   if (bw > 0) {
-    for (const [exId, e1] of perExercise) {
+    for (const [exId, best] of bestByExercise) {
       const ex = getExercise(exId)
       if (!ex) continue
-      const index = e1 / bw
+      const index = best.est1RM / bw
+      const ageDays = Math.max(0, (opts.now - best.loggedAt) / DAY_MS)
+      const recency = recencyWeight(ageDays, cfg.recencyHalfLifeDays)
       for (const m of ex.muscles) {
-        if (m.role !== 'primary') continue
-        if (index > (bestIndex.get(m.muscleGroupId) ?? 0)) bestIndex.set(m.muscleGroupId, index)
+        const contribution = weightedIndex.get(m.muscleGroupId) ?? { sum: 0, weight: 0 }
+        contribution.sum += index * m.weight * recency
+        contribution.weight += m.weight * recency
+        weightedIndex.set(m.muscleGroupId, contribution)
       }
     }
   }
 
   const perMuscle: MuscleScore[] = MUSCLE_GROUPS.map((g) => {
-    const idx = bestIndex.get(g.id)
-    if (idx == null) return { muscleGroupId: g.id, score: 0 }
+    const contribution = weightedIndex.get(g.id)
+    if (!contribution || contribution.weight <= 0) return { muscleGroupId: g.id, score: 0 }
+    const idx = contribution.sum / contribution.weight
     const ref = cfg.refRatio[g.id] ?? 1
     const score = Math.min(cfg.scoreCap, Math.round((cfg.scoreAnchor * idx) / ref))
     return { muscleGroupId: g.id, score }

@@ -34,7 +34,7 @@ export default function MuscleStrengthDetail() {
       <TrendChart title="Strength score over time" series={series} weeks={weeks} onWeeks={setWeeks} />
 
       <p className="text-center text-xs text-slate-600">
-        Based on the est-1RM of your best {group.name} lift, normalized to bodyweight.
+        Based on recent weighted lifts for {group.name}, normalized to bodyweight and faded over time.
       </p>
     </div>
   )
