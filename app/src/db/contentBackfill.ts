@@ -155,6 +155,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   'One-Arm_High-Pulley_Cable_Side_Bends': ['lower back'],
   Plate_Twist: ['lower back'],
   Seated_Barbell_Twist: ['lower back'],
+  // Loaded torso rotation holds the ball away from the body while the lower back stabilizes the trunk.
+  Torso_Rotation: ['lower back'],
   Weighted_Ball_Side_Bend: ['lower back'],
   // Loaded cable crunch and twist variants explicitly rotate or side-bend the trunk.
   Bosu_Ball_Cable_Crunch_With_Side_Bends: ['lower back'],

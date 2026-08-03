@@ -601,6 +601,10 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 14, role: 'primary', weight: 1 },
       { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Torso_Rotation')?.muscles).toEqual([
+      { muscleGroupId: 14, role: 'primary', weight: 1 },
+      { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
+    ])
   })
 
   it('keeps reviewed secondary backfills limited to source rows without secondaries', () => {
