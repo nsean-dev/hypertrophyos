@@ -401,6 +401,19 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const hipFlexorQuadStretchVariants = [
+      'Intermediate_Hip_Flexor_and_Quad_Stretch',
+      'Lying_Prone_Quadriceps',
+      'On-Your-Back_Quad_Stretch',
+      'On_Your_Side_Quad_Stretch',
+      'Standing_Hip_Flexors',
+    ]
+    for (const id of hipFlexorQuadStretchVariants) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 9, role: 'primary', weight: 1 },
+        { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+      ])
+    }
     expect(getExercise('Janda_Sit-Up')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',

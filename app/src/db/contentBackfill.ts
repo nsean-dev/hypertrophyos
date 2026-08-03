@@ -194,6 +194,12 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // Hip-isolation instructions explicitly move the hip despite the source quadriceps labels.
   Cable_Hip_Adduction: ['adductors'],
   Hip_Flexion_with_Band: ['adductors'],
+  // These quad-stretch rows explicitly name hip-flexor tension or a hip stretch alongside quadriceps.
+  Intermediate_Hip_Flexor_and_Quad_Stretch: ['adductors'],
+  Lying_Prone_Quadriceps: ['adductors'],
+  'On-Your-Back_Quad_Stretch': ['adductors'],
+  On_Your_Side_Quad_Stretch: ['adductors'],
+  Standing_Hip_Flexors: ['adductors'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.
