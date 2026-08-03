@@ -235,6 +235,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // Pelvic-lift core variants explicitly elevate the pelvis and glutes during the compound crunch.
   Bottoms_Up: ['glutes'],
   Cocoons: ['glutes'],
+  // This hip-raise instruction explicitly rotates the pelvis and elevates the hips.
+  Smith_Machine_Hip_Raise: ['adductors'],
   // This stretch-category row explicitly says to use the lower-back muscles for spinal extension.
   Lower_Back_Curl: ['lower back'],
   // The bridge and hip-extension rows explicitly recruit the glutes while the source labels another group as primary.

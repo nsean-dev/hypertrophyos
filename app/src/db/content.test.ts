@@ -516,6 +516,10 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 13, role: 'primary', weight: 1 },
       { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
+    expect(getExercise('Smith_Machine_Hip_Raise')?.muscles).toEqual([
+      { muscleGroupId: 14, role: 'primary', weight: 1 },
+      { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+    ])
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
