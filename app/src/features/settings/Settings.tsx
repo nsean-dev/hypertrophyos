@@ -124,6 +124,7 @@ export default function Settings() {
       setMessage(
         `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, ` +
           `${restored.programsRestored} programs, ${restored.templatesRestored} templates, ` +
+          `${restored.programCycleOverridesRestored} current-cycle overrides, ` +
           `${restored.customExercisesRestored} custom exercises, ` +
           `${restored.exerciseFeedbackRestored} exercise feedback records, ` +
           `${restored.gymProfilesRestored} gym profiles, ` +

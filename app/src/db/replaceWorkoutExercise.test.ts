@@ -24,6 +24,13 @@ const mocks = vi.hoisted(() => ({
       bulkPut: vi.fn(),
       where: vi.fn(),
     },
+    programCycleOverrides: {
+      where: vi.fn(),
+      delete: vi.fn(),
+      bulkDelete: vi.fn(),
+      put: vi.fn(),
+      bulkPut: vi.fn(),
+    },
     exerciseSets: {
       where: vi.fn(),
     },
@@ -156,6 +163,17 @@ describe('replaceWorkoutExercise', () => {
     mocks.db.templateExercises.put.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.bulkPut.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.where.mockReset()
+    mocks.db.programCycleOverrides.where.mockReset().mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        filter: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+        toArray: vi.fn().mockResolvedValue([]),
+      }),
+      filter: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
+    mocks.db.programCycleOverrides.delete.mockReset().mockResolvedValue(undefined)
+    mocks.db.programCycleOverrides.bulkDelete.mockReset().mockResolvedValue(undefined)
+    mocks.db.programCycleOverrides.put.mockReset().mockResolvedValue(undefined)
+    mocks.db.programCycleOverrides.bulkPut.mockReset().mockResolvedValue(undefined)
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
       count: vi.fn().mockResolvedValue(0),
     })
@@ -378,6 +396,36 @@ describe('replaceWorkoutExercise', () => {
       updatedAt: updatedTemplates[0].updatedAt,
     })
     expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+  })
+
+  it('stores a current-cycle overlay without mutating the base template', async () => {
+    const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
+    const currentSlot = { ...templateSlot, targetDurationS: null }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+    mocks.db.templateExercises.get.mockResolvedValue(currentSlot)
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      currentSlot.id,
+      { targetSets: 5, targetReps: 6, targetWeightKg: 82.5, restSeconds: 150 },
+      'current_cycle',
+    )
+
+    expect(mocks.db.programCycleOverrides.put).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'id',
+      programId: program.id,
+      cycleIndex: 0,
+      templateExerciseId: currentSlot.id,
+      targetSets: 5,
+      targetReps: 6,
+      targetWeightKg: 82.5,
+      restSeconds: 150,
+    }))
+    expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: expect.any(Number),
+    })
   })
 
   it('replaces a program-day exercise and updates both source timestamps atomically', async () => {

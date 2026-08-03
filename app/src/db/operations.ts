@@ -93,6 +93,7 @@ import type {
   Variability,
   WorkoutTemplate,
   TemplateExercise,
+  ProgramCycleOverride,
   TemplateSource,
   Program,
   ProgramStatus,
@@ -134,6 +135,7 @@ export interface HypertrophyOSBackup {
     programs: Program[]
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
+    programCycleOverrides: ProgramCycleOverride[]
     exerciseFeedback: ExerciseFeedback[]
     customExercises: Exercise[]
   }
@@ -150,6 +152,7 @@ export interface BackupRestoreResult {
   programsRestored: number
   templatesRestored: number
   templateExercisesRestored: number
+  programCycleOverridesRestored: number
   exerciseFeedbackRestored: number
   customExercisesRestored: number
 }
@@ -174,6 +177,7 @@ export interface HypertrophyOSProgramExport {
     program: Program
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
+    programCycleOverrides?: ProgramCycleOverride[]
   }
 }
 
@@ -898,7 +902,12 @@ export function buildImportedTemplateRecords(
 export function buildImportedProgramRecords(
   exported: HypertrophyOSProgramExport,
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
-): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+): {
+  program: Program
+  workoutTemplates: WorkoutTemplate[]
+  templateExercises: TemplateExercise[]
+  programCycleOverrides: ProgramCycleOverride[]
+} {
   const programId = makeId('prog')
   const program: Program = {
     ...exported.data.program,
@@ -935,6 +944,7 @@ export function buildImportedProgramRecords(
     }
   })
   const orderByTemplate = new Map<string, number>()
+  const templateExerciseIdBySource = new Map<string, string>()
   const orderedExercises = [...exported.data.templateExercises].sort(
     (a, b) =>
       (templateOrderBySource.get(a.templateId) ?? 0) - (templateOrderBySource.get(b.templateId) ?? 0) ||
@@ -946,16 +956,34 @@ export function buildImportedProgramRecords(
     if (!templateId) throw new Error(`Program exercise ${exercise.id} points to a missing template.`)
     const orderIndex = orderByTemplate.get(templateId) ?? 0
     orderByTemplate.set(templateId, orderIndex + 1)
+    const id = makeId('te')
+    templateExerciseIdBySource.set(exercise.id, id)
     return {
       ...exercise,
-      id: makeId('te'),
+      id,
       templateId,
       orderIndex,
       roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
     }
   })
-  return { program, workoutTemplates, templateExercises }
+  const programCycleOverrides = (exported.data.programCycleOverrides ?? []).map((override) => {
+    const templateExerciseId = templateExerciseIdBySource.get(override.templateExerciseId)
+    if (!templateExerciseId) {
+      throw new Error(`Program cycle override ${override.id} points to a missing template exercise.`)
+    }
+    return {
+      ...override,
+      id: makeId('pco'),
+      programId,
+      templateExerciseId,
+      roundDurationsS: copyRoundSchedule(override.roundDurationsS),
+      roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+  return { program, workoutTemplates, templateExercises, programCycleOverrides }
 }
 
 export function buildDuplicatedProgramRecords(
@@ -963,7 +991,13 @@ export function buildDuplicatedProgramRecords(
   sourceTemplates: WorkoutTemplate[],
   sourceExercises: TemplateExercise[],
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
-): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
+  sourceOverrides: ProgramCycleOverride[] = [],
+): {
+  program: Program
+  workoutTemplates: WorkoutTemplate[]
+  templateExercises: TemplateExercise[]
+  programCycleOverrides: ProgramCycleOverride[]
+} {
   const programId = makeId('prog')
   const program: Program = {
     ...source,
@@ -1000,6 +1034,7 @@ export function buildDuplicatedProgramRecords(
     }
   })
   const orderByTemplate = new Map<string, number>()
+  const templateExerciseIdBySource = new Map<string, string>()
   const orderedExercises = [...sourceExercises].sort(
     (a, b) =>
       (templateOrderBySource.get(a.templateId) ?? 0) - (templateOrderBySource.get(b.templateId) ?? 0) ||
@@ -1011,16 +1046,34 @@ export function buildDuplicatedProgramRecords(
     if (!templateId) throw new Error(`Program exercise ${exercise.id} points to a missing template.`)
     const orderIndex = orderByTemplate.get(templateId) ?? 0
     orderByTemplate.set(templateId, orderIndex + 1)
+    const id = makeId('te')
+    templateExerciseIdBySource.set(exercise.id, id)
     return {
       ...exercise,
-      id: makeId('te'),
+      id,
       templateId,
       orderIndex,
       roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
     }
   })
-  return { program, workoutTemplates, templateExercises }
+  const programCycleOverrides = sourceOverrides.map((override) => {
+    const templateExerciseId = templateExerciseIdBySource.get(override.templateExerciseId)
+    if (!templateExerciseId) {
+      throw new Error(`Program cycle override ${override.id} points to a missing template exercise.`)
+    }
+    return {
+      ...override,
+      id: makeId('pco'),
+      programId: programId,
+      templateExerciseId,
+      roundDurationsS: copyRoundSchedule(override.roundDurationsS),
+      roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+  return { program, workoutTemplates, templateExercises, programCycleOverrides }
 }
 
 export function buildProgramRecordsFromTemplates(
@@ -1312,7 +1365,7 @@ export interface TemplateExercisePrescriptionPatch {
   restSeconds?: number | null
 }
 
-export type ProgramPrescriptionScope = 'this_day' | 'all_program'
+export type ProgramPrescriptionScope = 'this_day' | 'all_program' | 'current_cycle'
 
 function normalizeTemplatePrescriptionWhole(
   value: number | null,
@@ -1429,6 +1482,127 @@ function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   }
   if (next.roundRestSeconds != null && next.roundRestSeconds.length !== roundCount) {
     next.roundRestSeconds = null
+  }
+}
+
+type ProgramCycleOverrideFields = Pick<
+  ProgramCycleOverride,
+  | 'targetSets'
+  | 'targetReps'
+  | 'targetWeightKg'
+  | 'setType'
+  | 'minReps'
+  | 'maxReps'
+  | 'progressionMode'
+  | 'tempoNotes'
+  | 'targetRir'
+  | 'targetDurationS'
+  | 'roundDurationsS'
+  | 'roundRestSeconds'
+  | 'restSeconds'
+>
+
+function programCycleOverrideFieldsFromTemplate(source: TemplateExercise): ProgramCycleOverrideFields {
+  return {
+    targetSets: source.targetSets ?? null,
+    targetReps: source.targetReps ?? null,
+    targetWeightKg: source.targetWeightKg ?? null,
+    setType: source.setType ?? null,
+    minReps: source.minReps ?? null,
+    maxReps: source.maxReps ?? null,
+    progressionMode: source.progressionMode ?? null,
+    tempoNotes: source.tempoNotes ?? null,
+    targetRir: source.targetRir ?? null,
+    targetDurationS: source.targetDurationS ?? null,
+    roundDurationsS: copyRoundSchedule(source.roundDurationsS),
+    roundRestSeconds: copyRoundSchedule(source.roundRestSeconds),
+    restSeconds: source.restSeconds ?? null,
+  }
+}
+
+function sameNumberArray(left: number[] | null, right: number[] | null): boolean {
+  return left === right || (
+    left != null &&
+    right != null &&
+    left.length === right.length &&
+    left.every((value, index) => value === right[index])
+  )
+}
+
+function sameProgramCycleOverrideFields(
+  left: ProgramCycleOverrideFields,
+  right: ProgramCycleOverrideFields,
+): boolean {
+  return (
+    left.targetSets === right.targetSets &&
+    left.targetReps === right.targetReps &&
+    left.targetWeightKg === right.targetWeightKg &&
+    left.setType === right.setType &&
+    left.minReps === right.minReps &&
+    left.maxReps === right.maxReps &&
+    left.progressionMode === right.progressionMode &&
+    left.tempoNotes === right.tempoNotes &&
+    left.targetRir === right.targetRir &&
+    left.targetDurationS === right.targetDurationS &&
+    sameNumberArray(left.roundDurationsS, right.roundDurationsS) &&
+    sameNumberArray(left.roundRestSeconds, right.roundRestSeconds) &&
+    left.restSeconds === right.restSeconds
+  )
+}
+
+/** Apply one cycle overlay without changing the source template or its identity fields. */
+export function applyProgramCycleOverride(
+  source: TemplateExercise,
+  override: ProgramCycleOverride,
+): TemplateExercise {
+  return {
+    ...source,
+    targetSets: override.targetSets,
+    targetReps: override.targetReps,
+    targetWeightKg: override.targetWeightKg,
+    setType: override.setType,
+    minReps: override.minReps,
+    maxReps: override.maxReps,
+    progressionMode: override.progressionMode,
+    tempoNotes: override.tempoNotes,
+    targetRir: override.targetRir,
+    targetDurationS: override.targetDurationS,
+    roundDurationsS: copyRoundSchedule(override.roundDurationsS),
+    roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+    restSeconds: override.restSeconds,
+  }
+}
+
+/** Merge all valid overlays for a cycle while preserving base template order and metadata. */
+export function applyProgramCycleOverrides(
+  sourceExercises: TemplateExercise[],
+  overrides: ProgramCycleOverride[],
+): TemplateExercise[] {
+  const overrideByTemplateExerciseId = new Map(
+    overrides.map((override) => [override.templateExerciseId, override]),
+  )
+  return sourceExercises.map((source) => {
+    const override = overrideByTemplateExerciseId.get(source.id)
+    return override ? applyProgramCycleOverride(source, override) : source
+  })
+}
+
+/** Materialize a normalized cycle overlay from an effective template prescription. */
+export function buildProgramCycleOverrideRecord(
+  programId: string,
+  cycleIndex: number,
+  templateExerciseId: string,
+  source: TemplateExercise,
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): ProgramCycleOverride {
+  return {
+    id: makeId('pco'),
+    programId,
+    cycleIndex: Math.max(0, Math.round(cycleIndex)),
+    templateExerciseId,
+    ...programCycleOverrideFieldsFromTemplate(source),
+    createdAt: now,
+    updatedAt: now,
   }
 }
 
@@ -1585,6 +1759,32 @@ export async function listTemplateSummaries(): Promise<TemplateSummary[]> {
 
 export async function getTemplateExercises(templateId: string): Promise<TemplateExercise[]> {
   return db.templateExercises.where('templateId').equals(templateId).sortBy('orderIndex')
+}
+
+/** Read a program day with the effective overlay for one zero-based cycle. */
+export async function getTemplateExercisesForProgramCycle(
+  programId: string,
+  templateId: string,
+  cycleIndex: number,
+): Promise<TemplateExercise[]> {
+  const program = await db.programs.get(programId)
+  if (!program) throw new Error('Program not found.')
+  const template = await db.workoutTemplates.get(templateId)
+  if (!template || template.programId !== programId) throw new Error('Program day not found.')
+  const safeCycleIndex = clamp(
+    Math.round(cycleIndex),
+    0,
+    clamp(Math.round(program.cycleCount), 1, 52) - 1,
+  )
+  const [sourceExercises, overrides] = await Promise.all([
+    getTemplateExercises(templateId),
+    db.programCycleOverrides
+      .where('programId')
+      .equals(programId)
+      .filter((override) => override.cycleIndex === safeCycleIndex)
+      .toArray(),
+  ])
+  return applyProgramCycleOverrides(sourceExercises, overrides)
 }
 
 /** Save a workout (active or past) as a reusable template. Throws on a missing or empty workout. */
@@ -1916,7 +2116,14 @@ export async function removeTemplateExercise(templateExerciseId: string): Promis
   const row = await db.templateExercises.get(templateExerciseId)
   if (!row) throw new Error('Template exercise not found.')
   const next = removeTemplateExerciseFromList(await getTemplateExercises(row.templateId), templateExerciseId)
-  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, db.programCycleOverrides, async () => {
+    const overrides = await db.programCycleOverrides
+      .toCollection()
+      .filter((override) => override.templateExerciseId === templateExerciseId)
+      .toArray()
+    if (overrides.length > 0) {
+      await db.programCycleOverrides.bulkDelete(overrides.map((override) => override.id))
+    }
     await db.templateExercises.delete(templateExerciseId)
     if (next.length > 0) await db.templateExercises.bulkPut(next)
     await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
@@ -1947,10 +2154,16 @@ export async function updateProgramTemplateExercisePrescription(
   patch: TemplateExercisePrescriptionPatch,
   scope: ProgramPrescriptionScope = 'this_day',
 ): Promise<void> {
-  if (scope !== 'this_day' && scope !== 'all_program') {
+  if (scope !== 'this_day' && scope !== 'all_program' && scope !== 'current_cycle') {
     throw new Error('Unknown program prescription scope.')
   }
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const row = await db.templateExercises.get(templateExerciseId)
@@ -1961,7 +2174,42 @@ export async function updateProgramTemplateExercisePrescription(
       throw new Error('Template exercise does not belong to this program.')
     }
     const now = Date.now()
-    if (scope === 'this_day') {
+    if (scope === 'current_cycle') {
+      const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
+      const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
+      const existing = (
+        await db.programCycleOverrides
+          .where('programId')
+          .equals(program.id)
+          .filter(
+            (override) =>
+              override.cycleIndex === cycleIndex &&
+              override.templateExerciseId === templateExerciseId,
+          )
+          .toArray()
+      )[0]
+      const effective = existing ? applyProgramCycleOverride(row, existing) : row
+      const updated = applyTemplateExercisePrescription(effective, patch)
+      if (sameProgramCycleOverrideFields(
+        programCycleOverrideFieldsFromTemplate(row),
+        programCycleOverrideFieldsFromTemplate(updated),
+      )) {
+        if (existing) await db.programCycleOverrides.delete(existing.id)
+      } else {
+        const next = buildProgramCycleOverrideRecord(
+          program.id,
+          cycleIndex,
+          templateExerciseId,
+          updated,
+          { now },
+        )
+        await db.programCycleOverrides.put({
+          ...next,
+          id: existing?.id ?? next.id,
+          createdAt: existing?.createdAt ?? next.createdAt,
+        })
+      }
+    } else if (scope === 'this_day') {
       const updated = applyProgramTemplateExercisePrescriptionScope(
         [row],
         templateExerciseId,
@@ -1992,7 +2240,8 @@ export async function updateProgramTemplateExercisePrescription(
       await db.workoutTemplates.bulkPut(touchedTemplates)
     }
     await db.programs.put({ ...program, updatedAt: now })
-  })
+    },
+  )
 }
 
 /** Replace a program-day slot for future sessions without rewriting workouts or logged sets. */
@@ -2006,7 +2255,13 @@ export async function replaceProgramTemplateExercise(
   const replacement = getExerciseContent(cleanExerciseId)
   if (!replacement) throw new Error('Replacement exercise was not found.')
 
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const row = await db.templateExercises.get(templateExerciseId)
@@ -2018,10 +2273,19 @@ export async function replaceProgramTemplateExercise(
     }
     const updated = buildReplacedTemplateExercise(row, replacement.id)
     const now = Date.now()
+    const overrides = await db.programCycleOverrides
+      .where('programId')
+      .equals(program.id)
+      .filter((override) => override.templateExerciseId === templateExerciseId)
+      .toArray()
     await db.templateExercises.put(updated)
+    if (overrides.length > 0) {
+      await db.programCycleOverrides.bulkDelete(overrides.map((override) => override.id))
+    }
     await db.workoutTemplates.put({ ...template, updatedAt: now })
     await db.programs.put({ ...program, updatedAt: now })
-  })
+    },
+  )
 }
 
 /** Replace a saved slot while preserving its structural prescription fields and local history. */
@@ -2087,24 +2351,39 @@ export async function exportProgramJson(programId: string): Promise<string> {
         a.orderIndex - b.orderIndex ||
         a.id.localeCompare(b.id),
     )
+  const programCycleOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray()).sort(
+    (a, b) =>
+      a.cycleIndex - b.cycleIndex ||
+      a.templateExerciseId.localeCompare(b.templateExerciseId) ||
+      a.id.localeCompare(b.id),
+  )
   const exported: HypertrophyOSProgramExport = {
     app: BACKUP_APP,
     kind: PROGRAM_EXPORT_KIND,
     version: PROGRAM_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { program, workoutTemplates, templateExercises },
+    data: { program, workoutTemplates, templateExercises, programCycleOverrides },
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }
 
 export async function importProgramJson(text: string): Promise<string> {
   const exported = parseProgramExportJson(text)
-  const { program, workoutTemplates, templateExercises } = buildImportedProgramRecords(exported)
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
-    await db.programs.put(program)
-    if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
-    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
-  })
+  const { program, workoutTemplates, templateExercises, programCycleOverrides } =
+    buildImportedProgramRecords(exported)
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+      await db.programs.put(program)
+      if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
+      if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+      if (programCycleOverrides.length > 0) await db.programCycleOverrides.bulkPut(programCycleOverrides)
+    },
+  )
   return program.id
 }
 
@@ -2116,17 +2395,30 @@ export async function duplicateProgram(programId: string): Promise<string> {
   const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
     templateIds.has(exercise.templateId),
   )
-  const { program, workoutTemplates, templateExercises } = buildDuplicatedProgramRecords(
+  const sourceOverrides = await db.programCycleOverrides.where('programId').equals(programId).toArray()
+  const built = buildDuplicatedProgramRecords(
     source,
     sourceTemplates,
     sourceExercises,
+    undefined,
+    sourceOverrides,
   )
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
-    await db.programs.put(program)
-    if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
-    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
-  })
-  return program.id
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+    await db.programs.put(built.program)
+    if (built.workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(built.workoutTemplates)
+    if (built.templateExercises.length > 0) await db.templateExercises.bulkPut(built.templateExercises)
+    if (built.programCycleOverrides.length > 0) {
+      await db.programCycleOverrides.bulkPut(built.programCycleOverrides)
+    }
+    },
+  )
+  return built.program.id
 }
 
 // ---- Structured programs ---------------------------------------------------
@@ -2527,11 +2819,22 @@ export async function updateProgramSettings(
   programId: string,
   patch: ProgramSettingsPatch,
 ): Promise<void> {
-  await db.transaction('rw', db.programs, async () => {
+  await db.transaction('rw', db.programs, db.programCycleOverrides, async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const now = Date.now()
-    await db.programs.put({ ...applyProgramSettingsPatch(program, patch), updatedAt: now })
+    const updated = applyProgramSettingsPatch(program, patch)
+    if (updated.cycleCount < program.cycleCount) {
+      const stale = await db.programCycleOverrides
+        .where('programId')
+        .equals(program.id)
+        .filter((override) => override.cycleIndex >= updated.cycleCount)
+        .toArray()
+      if (stale.length > 0) {
+        await db.programCycleOverrides.bulkDelete(stale.map((override) => override.id))
+      }
+    }
+    await db.programs.put({ ...updated, updatedAt: now })
   })
 }
 
@@ -2657,7 +2960,13 @@ export async function moveProgramDay(
 
 export async function duplicateProgramDay(programId: string, templateId: string): Promise<string> {
   let duplicatedTemplateId = ''
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const sourceTemplates = orderedProgramTemplates(
@@ -2667,21 +2976,52 @@ export async function duplicateProgramDay(programId: string, templateId: string)
       sourceTemplates[clamp(Math.round(program.currentTemplateIndex), 0, sourceTemplates.length - 1)]
         ?.id ?? null
     const now = Date.now()
+    const allTemplateExercises = await db.templateExercises.toArray()
+    const sourceExercises = orderedTemplateExercises(
+      allTemplateExercises.filter((exercise) => exercise.templateId === templateId),
+    )
     const built = buildDuplicatedProgramDayRecords(
       sourceTemplates,
-      await db.templateExercises.toArray(),
+      allTemplateExercises,
       templateId,
       { now },
     )
+    const sourceExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
+    const sourceOverrides = await db.programCycleOverrides
+      .where('programId')
+      .equals(program.id)
+      .filter((override) => sourceExerciseIds.has(override.templateExerciseId))
+      .toArray()
+    const duplicatedOverrides = sourceOverrides.map((override) => {
+      const sourceIndex = sourceExercises.findIndex(
+        (exercise) => exercise.id === override.templateExerciseId,
+      )
+      const duplicatedExercise = built.templateExercises[sourceIndex]
+      if (!duplicatedExercise) {
+        throw new Error(`Program cycle override ${override.id} points to a missing duplicated slot.`)
+      }
+      return {
+        ...override,
+        id: newId('pco'),
+        programId: program.id,
+        templateExerciseId: duplicatedExercise.id,
+        roundDurationsS: copyRoundSchedule(override.roundDurationsS),
+        roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+        createdAt: now,
+        updatedAt: now,
+      }
+    })
     const currentTemplateIndex =
       currentTemplateId == null
         ? program.currentTemplateIndex
         : Math.max(0, built.workoutTemplates.findIndex((template) => template.id === currentTemplateId))
     await db.workoutTemplates.bulkPut(built.workoutTemplates)
     if (built.templateExercises.length > 0) await db.templateExercises.bulkPut(built.templateExercises)
+    if (duplicatedOverrides.length > 0) await db.programCycleOverrides.bulkPut(duplicatedOverrides)
     await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
     duplicatedTemplateId = built.duplicatedTemplateId
-  })
+    },
+  )
   return duplicatedTemplateId
 }
 
@@ -2710,7 +3050,13 @@ export async function addProgramDayFromTemplate(programId: string, templateId: s
 }
 
 export async function deleteProgramDay(programId: string, templateId: string): Promise<void> {
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
     const sourceTemplates = orderedProgramTemplates(
@@ -2727,11 +3073,25 @@ export async function deleteProgramDay(programId: string, templateId: string): P
       currentTemplateId === templateId
         ? Math.min(sourceIndex, next.length - 1)
         : Math.max(0, next.findIndex((template) => template.id === currentTemplateId))
+    const removedExerciseIds = new Set(
+      (await db.templateExercises.where('templateId').equals(templateId).toArray()).map(
+        (exercise) => exercise.id,
+      ),
+    )
+    const overrides = await db.programCycleOverrides
+      .where('programId')
+      .equals(program.id)
+      .filter((override) => removedExerciseIds.has(override.templateExerciseId))
+      .toArray()
     await db.templateExercises.where({ templateId }).delete()
+    if (overrides.length > 0) {
+      await db.programCycleOverrides.bulkDelete(overrides.map((override) => override.id))
+    }
     await db.workoutTemplates.delete(templateId)
     if (next.length > 0) await db.workoutTemplates.bulkPut(next.map((template) => ({ ...template, updatedAt: now })))
     await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
-  })
+    },
+  )
 }
 
 export async function createWorkoutFromProgramNextDay(programId: string): Promise<string> {
@@ -2743,6 +3103,7 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       db.programs,
       db.workoutTemplates,
       db.templateExercises,
+      db.programCycleOverrides,
       db.workouts,
       db.workoutExercises,
       db.exerciseSets,
@@ -2765,7 +3126,13 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       const dayIndex = clamp(Math.round(program.currentTemplateIndex), 0, templates.length - 1)
       const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
       const template = templates[dayIndex]
-      const templateExercises = await getTemplateExercises(template.id)
+      const sourceTemplateExercises = await getTemplateExercises(template.id)
+      const cycleOverrides = await db.programCycleOverrides
+        .where('programId')
+        .equals(program.id)
+        .filter((override) => override.cycleIndex === cycleIndex)
+        .toArray()
+      const templateExercises = applyProgramCycleOverrides(sourceTemplateExercises, cycleOverrides)
       if (templateExercises.length === 0) throw new Error('Program day has no exercises.')
 
       const plan = await getPlanConfig()
@@ -2825,13 +3192,21 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
 export async function deleteProgram(programId: string): Promise<void> {
   const templates = await db.workoutTemplates.where('programId').equals(programId).toArray()
   const templateIds = templates.map((template) => template.id)
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
     for (const templateId of templateIds) {
       await db.templateExercises.where({ templateId }).delete()
     }
     await db.workoutTemplates.where('programId').equals(programId).delete()
+    await db.programCycleOverrides.where('programId').equals(programId).delete()
     await db.programs.delete(programId)
-  })
+    },
+  )
 }
 
 // ---- Exercise slots --------------------------------------------------------
@@ -2937,6 +3312,7 @@ export async function applyProgramReplacementFromWorkout(
       db.programs,
       db.workoutTemplates,
       db.templateExercises,
+      db.programCycleOverrides,
     ],
     async () => {
       const workoutExercise = await db.workoutExercises.get(workoutExerciseId)
@@ -2981,7 +3357,15 @@ export async function applyProgramReplacementFromWorkout(
         cleanOriginalExerciseId,
       )
       const now = Date.now()
+      const overrides = await db.programCycleOverrides
+        .where('programId')
+        .equals(program.id)
+        .filter((override) => override.templateExerciseId === source.id)
+        .toArray()
       await db.templateExercises.put(updated)
+      if (overrides.length > 0) {
+        await db.programCycleOverrides.bulkDelete(overrides.map((override) => override.id))
+      }
       await db.workoutTemplates.put({ ...template, updatedAt: now })
       await db.programs.put({ ...program, updatedAt: now })
     },
@@ -4224,6 +4608,63 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
   }
 }
 
+function normalizeBackupProgramCycleOverride(value: unknown, label: string): ProgramCycleOverride {
+  const obj = asRecord(value, label)
+  const targetSets = nullableWholeNumber(obj, 'targetSets', label)
+  const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const repRange = normalizeTemplateRepRange(
+    nullableWholeNumber(obj, 'minReps', label),
+    nullableWholeNumber(obj, 'maxReps', label),
+  )
+  const targetRir = targetDurationS == null
+    ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
+    : null
+  const setType = targetDurationS == null
+    ? normalizeWorkingSetType(obj.setType, `${label}.setType`)
+    : null
+  return {
+    id: stringField(obj, 'id', label),
+    programId: stringField(obj, 'programId', label),
+    cycleIndex: Math.max(0, Math.round(finiteNumberField(obj, 'cycleIndex', label))),
+    templateExerciseId: stringField(obj, 'templateExerciseId', label),
+    targetSets,
+    targetReps: nullableWholeNumber(obj, 'targetReps', label),
+    targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    setType,
+    minReps: targetDurationS == null ? repRange.minReps : null,
+    maxReps: targetDurationS == null ? repRange.maxReps : null,
+    progressionMode:
+      targetDurationS == null
+        ? obj.progressionMode == null
+          ? null
+          : oneOf(obj.progressionMode, PROGRESSION_MODE_VALUES, `${label}.progressionMode`)
+        : null,
+    tempoNotes:
+      targetDurationS == null
+        ? sanitizeNote(nullableStringField(obj, 'tempoNotes', label))
+        : null,
+    targetRir,
+    targetDurationS,
+    roundDurationsS: normalizeBackupRoundSchedule(
+      optionalArrayField(obj, 'roundDurationsS', label),
+      `${label}.roundDurationsS`,
+      targetDurationS,
+      targetSets,
+      1,
+    ),
+    roundRestSeconds: normalizeBackupRoundSchedule(
+      optionalArrayField(obj, 'roundRestSeconds', label),
+      `${label}.roundRestSeconds`,
+      targetDurationS,
+      targetSets,
+      0,
+    ),
+    restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
+    createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
+    updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
+  }
+}
+
 export function normalizeWorkoutTemplateExport(
   value: unknown,
 ): HypertrophyOSWorkoutTemplateExport {
@@ -4302,12 +4743,41 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
       throw new Error(`Program exercise ${te.id} points to a missing template.`)
     }
   }
+  const templateExerciseById = new Map(templateExercises.map((exercise) => [exercise.id, exercise]))
+  const rawOverrides = data.programCycleOverrides
+  const programCycleOverrides = rawOverrides == null
+    ? []
+    : Array.isArray(rawOverrides)
+      ? rawOverrides.map((item, index) =>
+        normalizeBackupProgramCycleOverride(item, `program export.data.programCycleOverrides[${index}]`),
+      )
+      : (() => {
+        throw new Error('program export.data.programCycleOverrides must be an array.')
+      })()
+  const cycleOverrideKeys = new Set<string>()
+  for (const override of programCycleOverrides) {
+    if (override.programId !== program.id) {
+      throw new Error(`Program cycle override ${override.id} points to a different program.`)
+    }
+    if (override.cycleIndex >= program.cycleCount) {
+      throw new Error(`Program cycle override ${override.id} points to an invalid cycle.`)
+    }
+    const templateExercise = templateExerciseById.get(override.templateExerciseId)
+    if (!templateExercise) {
+      throw new Error(`Program cycle override ${override.id} points to a missing template exercise.`)
+    }
+    const key = `${override.cycleIndex}:${override.templateExerciseId}`
+    if (cycleOverrideKeys.has(key)) {
+      throw new Error(`Program export has duplicate cycle override for ${key}.`)
+    }
+    cycleOverrideKeys.add(key)
+  }
   return {
     app: BACKUP_APP,
     kind: PROGRAM_EXPORT_KIND,
     version: PROGRAM_EXPORT_VERSION,
     exportedAt: validLoggedAt(finiteNumberField(file, 'exportedAt', 'program export')),
-    data: { program, workoutTemplates, templateExercises },
+    data: { program, workoutTemplates, templateExercises, programCycleOverrides },
   }
 }
 
@@ -4401,6 +4871,30 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
       throw new Error(`Backup template exercise ${te.id} points to a missing template.`)
     }
   }
+  const templateExerciseById = new Map(data.templateExercises.map((exercise) => [exercise.id, exercise]))
+  const cycleOverrideKeys = new Set<string>()
+  for (const override of data.programCycleOverrides) {
+    const program = data.programs.find((item) => item.id === override.programId)
+    if (!program) {
+      throw new Error(`Backup program cycle override ${override.id} points to a missing program.`)
+    }
+    if (override.cycleIndex < 0 || override.cycleIndex >= program.cycleCount) {
+      throw new Error(`Backup program cycle override ${override.id} points to an invalid cycle.`)
+    }
+    const templateExercise = templateExerciseById.get(override.templateExerciseId)
+    if (!templateExercise) {
+      throw new Error(`Backup program cycle override ${override.id} points to a missing template exercise.`)
+    }
+    const template = data.workoutTemplates.find((item) => item.id === templateExercise.templateId)
+    if (!template || template.programId !== program.id) {
+      throw new Error(`Backup program cycle override ${override.id} points outside its program.`)
+    }
+    const key = `${override.programId}:${override.cycleIndex}:${override.templateExerciseId}`
+    if (cycleOverrideKeys.has(key)) {
+      throw new Error(`Backup has duplicate program cycle override for ${key}.`)
+    }
+    cycleOverrideKeys.add(key)
+  }
 }
 
 export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBackup {
@@ -4446,6 +4940,9 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       templateExercises: Array.isArray(data.templateExercises)
         ? tableArray(data, 'templateExercises', normalizeBackupTemplateExercise)
         : [],
+      programCycleOverrides: Array.isArray(data.programCycleOverrides)
+        ? tableArray(data, 'programCycleOverrides', normalizeBackupProgramCycleOverride)
+        : [],
       exerciseFeedback: Array.isArray(data.exerciseFeedback)
         ? tableArray(data, 'exerciseFeedback', normalizeBackupExerciseFeedback)
         : [],
@@ -4481,6 +4978,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     programs,
     workoutTemplates,
     templateExercises,
+    programCycleOverrides,
     exerciseFeedback,
     customExercises,
   ] = await Promise.all([
@@ -4496,6 +4994,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.programs.toArray(),
     db.workoutTemplates.toArray(),
     db.templateExercises.toArray(),
+    db.programCycleOverrides.toArray(),
     db.exerciseFeedback.toArray(),
     db.customExercises.toArray(),
   ])
@@ -4558,6 +5057,13 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.orderIndex - b.orderIndex ||
           a.id.localeCompare(b.id),
       ),
+      programCycleOverrides: programCycleOverrides.sort(
+        (a, b) =>
+          a.programId.localeCompare(b.programId) ||
+          a.cycleIndex - b.cycleIndex ||
+          a.templateExerciseId.localeCompare(b.templateExerciseId) ||
+          a.id.localeCompare(b.id),
+      ),
       exerciseFeedback: exerciseFeedback.map((feedback) => ({
         ...feedback,
         restSeconds: feedback.restSeconds ?? null,
@@ -4585,6 +5091,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     programs,
     workoutTemplates,
     templateExercises,
+    programCycleOverrides,
     exerciseFeedback,
     customExercises,
   } = backup.data
@@ -4604,6 +5111,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.programs,
       db.workoutTemplates,
       db.templateExercises,
+      db.programCycleOverrides,
       db.exerciseFeedback,
       db.customExercises,
     ],
@@ -4617,6 +5125,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       await db.gymProfiles.clear()
       await db.programs.clear()
       await db.templateExercises.clear()
+      await db.programCycleOverrides.clear()
       await db.exerciseFeedback.clear()
       await db.customExercises.clear()
       await db.workoutTemplates.clear()
@@ -4634,6 +5143,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (programs.length > 0) await db.programs.bulkPut(programs)
       if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
       if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+      if (programCycleOverrides.length > 0) await db.programCycleOverrides.bulkPut(programCycleOverrides)
       if (exerciseFeedback.length > 0) await db.exerciseFeedback.bulkPut(exerciseFeedback)
       if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
     },
@@ -4652,6 +5162,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     programsRestored: programs.length,
     templatesRestored: workoutTemplates.length,
     templateExercisesRestored: templateExercises.length,
+    programCycleOverridesRestored: programCycleOverrides.length,
     exerciseFeedbackRestored: exerciseFeedback.length,
     customExercisesRestored: customExercises.length,
   }

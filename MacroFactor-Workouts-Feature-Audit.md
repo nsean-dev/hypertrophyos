@@ -103,6 +103,9 @@ MacroFactor programs use cycles rather than a strict calendar. Missed workouts d
 
 HypertrophyOS target:
 - Model cycle index and day order separately from calendar date.
+- Keep the shared day template as the fallback while allowing an additive current-cycle prescription
+  overlay for a selected slot; merge that overlay before progression so cycle edits do not rewrite
+  prior workouts or logged sets.
 - Let users pause/resume without losing their place. HypertrophyOS uses `Workout.status = planned`
   for a paused local session, keeps it visible on Workout Home, and restores `in_progress` only when
   the user explicitly resumes it.
@@ -147,8 +150,9 @@ HypertrophyOS target:
   replacement remains deferred.
 - Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
   pass those bounds into the explainable progression engine. Prescription edits now have explicit
-  `this_day` (selected slot) and `all_program` (all matching exercise slots across the shared
-  program template block) scopes; current-cycle-only and cycle-specific overrides remain deferred.
+  `this_day` (selected slot), `current_cycle` (an additive overlay for the program pointer's
+  cycle), and `all_program` (all matching exercise slots across the shared program template block)
+  scopes; cycle-specific structural overrides remain deferred.
 - Program-day editors now also support optional per-slot tempo notes and a working-set type default
   for rep-based work. The cue and `normal` / `backoff` / `amrap` default are copied into future
   workout slots and shown/used by standard and guided logging; the actual logged `ExerciseSet`
@@ -414,8 +418,8 @@ Do:
 - Editable cycles/days/rest days.
 - Stable program structure plus changing progression recommendations.
 - RIR targets and logged RIR.
-- Program target editing with explicit selected-day and all-matching-program-slot apply scopes;
-  cycle-specific overrides remain future work.
+- Program target editing with explicit selected-day, current-cycle-only, and all-matching-program-slot
+  apply scopes; cycle-specific structural overrides remain future work.
 - Temporary session edits versus update-program edits.
 - Equipment-aware weights and plate calculations.
 - Bodyweight contribution.

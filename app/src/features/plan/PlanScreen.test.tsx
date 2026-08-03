@@ -55,6 +55,7 @@ vi.mock('../../db/operations', () => ({
   duplicateProgramDay: vi.fn(),
   exportProgramJson: vi.fn(),
   getTemplateExercises: vi.fn(),
+  getTemplateExercisesForProgramCycle: vi.fn(),
   importProgramJson: vi.fn(),
   listGymProfileSummaries: vi.fn(),
   listProgramDaySummaries: vi.fn(),
@@ -563,6 +564,21 @@ describe('PlanScreen plan input edges', () => {
         roundRestSeconds: null,
         restSeconds: 150,
       }, 'all_program')
+    })
+
+    mocks.updateProgramTemplateExercisePrescription.mockClear()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Apply prescription for Barbell Bench Press' }),
+      'current_cycle',
+    )
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+    await waitFor(() => {
+      expect(mocks.updateProgramTemplateExercisePrescription).toHaveBeenCalledWith(
+        'prog-1',
+        'te-1',
+        expect.objectContaining({ targetDurationS: 45 }),
+        'current_cycle',
+      )
     })
   })
 

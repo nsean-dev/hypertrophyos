@@ -24,6 +24,9 @@ import {
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
   applyTemplateExercisePrescription,
+  applyProgramCycleOverride,
+  applyProgramCycleOverrides,
+  buildProgramCycleOverrideRecord,
   applyProgramSettingsPatch,
   applyProgramTemplateExercisePrescriptionScope,
   buildTemplateFromWorkout,
@@ -50,7 +53,13 @@ import { listStarterPrograms } from '../lib/starterPrograms'
 import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
-import type { Workout, WorkoutExercise, WorkoutTemplate, TemplateExercise } from '../types'
+import type {
+  Workout,
+  WorkoutExercise,
+  WorkoutTemplate,
+  TemplateExercise,
+  ProgramCycleOverride,
+} from '../types'
 
 /** Deterministic id factory for asserting fresh-id behavior in pure builders. */
 function idGen(): (prefix: string) => string {
@@ -506,6 +515,69 @@ describe('applyProgramSettingsPatch', () => {
     expect(() => applyProgramSettingsPatch(source, { goal: 'invalid' as never })).toThrow(
       /invalid program goal/i,
     )
+  })
+})
+
+describe('program cycle prescription overlays', () => {
+  it('materializes an effective overlay without changing the source slot', () => {
+    const source = te({
+      id: 'te_cycle',
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: 60,
+      minReps: 8,
+      maxReps: 12,
+      progressionMode: 'reps_first',
+      tempoNotes: 'controlled',
+      restSeconds: 90,
+    })
+    const override = buildProgramCycleOverrideRecord(
+      'prog_1',
+      2,
+      source.id,
+      { ...source, targetSets: 4, targetReps: 8, targetWeightKg: 65, restSeconds: 120 },
+      { now: 9000, makeId: idGen() },
+    )
+
+    expect(override).toMatchObject({
+      id: 'pco_1',
+      programId: 'prog_1',
+      cycleIndex: 2,
+      templateExerciseId: source.id,
+      targetSets: 4,
+      targetReps: 8,
+      targetWeightKg: 65,
+      restSeconds: 120,
+      createdAt: 9000,
+      updatedAt: 9000,
+    })
+    const merged = applyProgramCycleOverride(source, override)
+    expect(merged).toMatchObject({
+      id: source.id,
+      templateId: source.templateId,
+      exerciseId: source.exerciseId,
+      orderIndex: source.orderIndex,
+      targetSets: 4,
+      targetReps: 8,
+      targetWeightKg: 65,
+      restSeconds: 120,
+    })
+    expect(source.targetSets).toBe(3)
+    expect(source.targetWeightKg).toBe(60)
+  })
+
+  it('merges only matching overlay slots and preserves base order', () => {
+    const first = te({ id: 'te_first', orderIndex: 0 })
+    const second = te({ id: 'te_second', orderIndex: 1, targetSets: 5 })
+    const override: ProgramCycleOverride = {
+      ...buildProgramCycleOverrideRecord('prog_1', 0, first.id, { ...first, targetSets: 6 }),
+      id: 'pco_first',
+    }
+
+    expect(applyProgramCycleOverrides([first, second], [override])).toEqual([
+      expect.objectContaining({ id: first.id, targetSets: 6 }),
+      second,
+    ])
   })
 })
 
@@ -1815,6 +1887,29 @@ describe('Program JSON export/import', () => {
           te({ id: 'te_second', templateId: 'wt_second', orderIndex: 0, exerciseId: EXERCISES[1].id }),
           te({ id: 'te_first', templateId: 'wt_first', orderIndex: 0, exerciseId: EXERCISES[0].id }),
         ],
+        programCycleOverrides: [
+          {
+            id: 'pco_old',
+            programId: 'prog_old',
+            cycleIndex: 2,
+            templateExerciseId: 'te_first',
+            targetSets: 4,
+            targetReps: 8,
+            targetWeightKg: 65,
+            setType: null,
+            minReps: null,
+            maxReps: null,
+            progressionMode: null,
+            tempoNotes: null,
+            targetRir: null,
+            targetDurationS: null,
+            roundDurationsS: null,
+            roundRestSeconds: null,
+            restSeconds: 120,
+            createdAt: 3000,
+            updatedAt: 4000,
+          },
+        ],
       },
     }
   }
@@ -1825,6 +1920,7 @@ describe('Program JSON export/import', () => {
     expect(exported.data.program.name).toBe('Program')
     expect(exported.data.workoutTemplates).toHaveLength(2)
     expect(exported.data.templateExercises).toHaveLength(2)
+    expect(exported.data.programCycleOverrides).toHaveLength(1)
   })
 
   it('imports a portable program with fresh local ids and library status', () => {
@@ -1847,6 +1943,16 @@ describe('Program JSON export/import', () => {
     expect(result.workoutTemplates.map((template) => template.programOrderIndex)).toEqual([0, 1])
     expect(result.templateExercises.map((exercise) => exercise.id)).toEqual(['te_4', 'te_5'])
     expect(result.templateExercises.map((exercise) => exercise.templateId)).toEqual(['wt_2', 'wt_3'])
+    expect(result.programCycleOverrides).toMatchObject([
+      {
+        id: 'pco_6',
+        programId: 'prog_1',
+        cycleIndex: 2,
+        templateExerciseId: 'te_4',
+        targetSets: 4,
+        restSeconds: 120,
+      },
+    ])
   })
 
   it('rejects malformed portable program exports', () => {
@@ -2363,6 +2469,29 @@ describe('HypertrophyOS JSON backup', () => {
     ;(f.data.workouts as Record<string, unknown>[])[0].programId = 'prog_1'
     ;(f.data.workouts as Record<string, unknown>[])[0].programTemplateId = 'wt_1'
     ;(f.data.workouts as Record<string, unknown>[])[0].programCycleIndex = 2
+    f.data.programCycleOverrides = [
+      {
+        id: 'pco_1',
+        programId: 'prog_1',
+        cycleIndex: 2,
+        templateExerciseId: 'te_1',
+        targetSets: 4,
+        targetReps: 8,
+        targetWeightKg: 65,
+        setType: null,
+        minReps: null,
+        maxReps: null,
+        progressionMode: null,
+        tempoNotes: null,
+        targetRir: null,
+        targetDurationS: null,
+        roundDurationsS: null,
+        roundRestSeconds: null,
+        restSeconds: 120,
+        createdAt: 5000,
+        updatedAt: 6000,
+      },
+    ]
     return f
   }
 
@@ -2484,6 +2613,17 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutTemplates[0].programOrderIndex).toBe(0)
     expect(backup.data.workouts[0].source).toBe('program')
     expect(backup.data.workouts[0].programTemplateId).toBe('wt_1')
+    expect(backup.data.programCycleOverrides).toMatchObject([
+      {
+        id: 'pco_1',
+        programId: 'prog_1',
+        cycleIndex: 2,
+        templateExerciseId: 'te_1',
+        targetSets: 4,
+        targetWeightKg: 65,
+        restSeconds: 120,
+      },
+    ])
   })
 
   it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
@@ -2585,6 +2725,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.programs).toEqual([])
     expect(backup.data.workoutTemplates).toEqual([])
     expect(backup.data.templateExercises).toEqual([])
+    expect(backup.data.programCycleOverrides).toEqual([])
     expect(backup.data.exerciseFeedback).toEqual([])
     expect(backup.data.customExercises).toEqual([])
   })
@@ -2620,6 +2761,10 @@ describe('HypertrophyOS JSON backup', () => {
       id: 'prog_2',
     })
     expect(() => normalizeHypertrophyOSBackup(duplicateActive)).toThrow(/more than one active program/i)
+
+    const missingOverrideSlot = v4ProgramFixture()
+    ;(missingOverrideSlot.data.programCycleOverrides as Record<string, unknown>[])[0].templateExerciseId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(missingOverrideSlot)).toThrow(/missing template exercise/i)
   })
 
   it('rejects an orphan template exercise', () => {

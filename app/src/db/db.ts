@@ -18,6 +18,7 @@ import type {
   GymEquipment,
   WorkoutTemplate,
   TemplateExercise,
+  ProgramCycleOverride,
   Program,
   ExerciseFeedback,
   Exercise,
@@ -36,6 +37,7 @@ export class WorkoutDB extends Dexie {
   programs!: Table<Program, string>
   workoutTemplates!: Table<WorkoutTemplate, string>
   templateExercises!: Table<TemplateExercise, string>
+  programCycleOverrides!: Table<ProgramCycleOverride, string>
   exerciseFeedback!: Table<ExerciseFeedback, string>
   customExercises!: Table<Exercise, string>
 
@@ -77,6 +79,10 @@ export class WorkoutDB extends Dexie {
     // v9: user-owned custom exercises, kept separate from bundled content.
     this.version(9).stores({
       customExercises: 'id, name, category',
+    })
+    // v10: additive current-cycle prescription overlays for structured programs.
+    this.version(10).stores({
+      programCycleOverrides: 'id, programId, cycleIndex, [programId+cycleIndex], [programId+templateExerciseId]',
     })
   }
 }
@@ -175,6 +181,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     programs,
     workoutTemplates,
     templateExercises,
+    programCycleOverrides,
     exerciseFeedback,
     customExercises,
   ] = await Promise.all([
@@ -190,6 +197,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     target.programs.count(),
     target.workoutTemplates.count(),
     target.templateExercises.count(),
+    target.programCycleOverrides.count(),
     target.exerciseFeedback.count(),
     target.customExercises.count(),
   ])
@@ -206,6 +214,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
       programs +
       workoutTemplates +
       templateExercises +
+      programCycleOverrides +
       exerciseFeedback +
       customExercises >
     0
@@ -232,6 +241,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       programs,
       workoutTemplates,
       templateExercises,
+      programCycleOverrides,
       exerciseFeedback,
       customExercises,
     ] = await Promise.all([
@@ -247,6 +257,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       legacy.programs.toArray(),
       legacy.workoutTemplates.toArray(),
       legacy.templateExercises.toArray(),
+      legacy.programCycleOverrides.toArray(),
       legacy.exerciseFeedback.toArray(),
       legacy.customExercises.toArray(),
     ])
@@ -266,6 +277,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.programs,
         db.workoutTemplates,
         db.templateExercises,
+        db.programCycleOverrides,
         db.exerciseFeedback,
         db.customExercises,
       ],
@@ -290,6 +302,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         if (programs.length > 0) await db.programs.bulkPut(programs)
         if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
         if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+        if (programCycleOverrides.length > 0) await db.programCycleOverrides.bulkPut(programCycleOverrides)
         if (exerciseFeedback.length > 0) await db.exerciseFeedback.bulkPut(exerciseFeedback)
         if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
       },

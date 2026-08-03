@@ -28,7 +28,7 @@ import {
   savePlanAsGymProfile,
   setActiveProgram,
   setProgramDeloadMode,
-  getTemplateExercises,
+  getTemplateExercisesForProgramCycle,
   replaceProgramTemplateExercise,
   updateProgramSettings,
   updateProgramTemplateExercisePrescription,
@@ -613,7 +613,7 @@ export default function PlanScreen() {
                         onClose={() => setEditingProgramId(null)}
                       />
                     )}
-                    {expandedProgram === program.id && <ProgramDayList programId={program.id} plan={plan} />}
+                    {expandedProgram === program.id && <ProgramDayList program={program} plan={plan} />}
                   </div>
                 )
               })}
@@ -1498,17 +1498,21 @@ function ProgramCreator({
 }
 
 function ProgramDayEditor({
-  programId,
+  program,
   templateId,
   plan,
 }: {
-  programId: string
+  program: Program
   templateId: string
   plan: PlanConfig
 }) {
   const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
   const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
-  const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
+  const cycleIndex = Math.max(0, Math.min(Math.round(program.currentCycleIndex), Math.max(0, Math.round(program.cycleCount) - 1)))
+  const exercises = useLiveQuery(
+    () => getTemplateExercisesForProgramCycle(program.id, templateId, cycleIndex),
+    [program.id, templateId, cycleIndex],
+  )
   const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
   const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
 
@@ -1516,7 +1520,7 @@ function ProgramDayEditor({
     if (replacementBusy) return
     setReplacementBusy(id)
     try {
-      await replaceProgramTemplateExercise(programId, id, replacementExerciseId)
+      await replaceProgramTemplateExercise(program.id, id, replacementExerciseId)
       setReplacementSlot(null)
     } catch (err) {
       reportError(err, 'Could not replace program exercise')
@@ -1555,14 +1559,15 @@ function ProgramDayEditor({
                 {replacementSlot === slot.id ? 'Close' : 'Replace'}
               </button>
             </div>
-            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose whether to apply it to this exercise here or every matching program slot.</p>
+            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose this day, the current cycle only, or every matching program slot.</p>
             <TemplatePrescriptionForm
-              key={`${slot.id}:${slot.exerciseId}`}
+              key={`${slot.id}:${slot.exerciseId}:${cycleIndex}`}
               slot={slot}
               exerciseName={exerciseName}
               disabled={disabled}
               programScoped
-              onSave={(patch, scope) => updateProgramTemplateExercisePrescription(programId, slot.id, patch, scope)}
+              currentCycleIndex={cycleIndex}
+              onSave={(patch, scope) => updateProgramTemplateExercisePrescription(program.id, slot.id, patch, scope)}
             />
             {replacementSlot === slot.id && (
               <div
@@ -1603,7 +1608,8 @@ function ProgramDayEditor({
   )
 }
 
-function ProgramDayList({ programId, plan }: { programId: string; plan: PlanConfig }) {
+function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig }) {
+  const programId = program.id
   const [busyDay, setBusyDay] = useState<string | null>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
   const [expandedDayId, setExpandedDayId] = useState<string | null>(null)
@@ -1782,7 +1788,7 @@ function ProgramDayList({ programId, plan }: { programId: string; plan: PlanConf
                   </div>
                 </div>
                 {expandedDayId === template.id && (
-                  <ProgramDayEditor programId={programId} templateId={template.id} plan={plan} />
+                  <ProgramDayEditor program={program} templateId={template.id} plan={plan} />
                 )}
               </li>
             )

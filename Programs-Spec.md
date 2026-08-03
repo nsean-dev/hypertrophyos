@@ -97,8 +97,38 @@ Program days are existing `WorkoutTemplate` rows:
 
 This deliberately avoids a separate `ProgramDay` table for the first build. Rest days are implied by
 `scheduleDays` and the current template pointer. If later cycle-specific rest days, calendar dates,
-or per-cycle day overrides become necessary, add a `ProgramDay`/override table additively rather than
-rewriting templates.
+or richer per-cycle structure becomes necessary, add records additively rather than rewriting
+templates. The first current-cycle prescription slice uses this record:
+
+```ts
+export interface ProgramCycleOverride {
+  id: string
+  programId: string
+  cycleIndex: number
+  templateExerciseId: string
+  targetSets: number | null
+  targetReps: number | null
+  targetWeightKg: number | null
+  setType: 'normal' | 'backoff' | 'amrap' | null
+  minReps: number | null
+  maxReps: number | null
+  progressionMode: 'reps_first' | 'weight_first' | null
+  tempoNotes: string | null
+  targetRir: number | null
+  targetDurationS: number | null
+  roundDurationsS: number[] | null
+  roundRestSeconds: number[] | null
+  restSeconds: number | null
+  createdAt: number
+  updatedAt: number
+}
+```
+
+It materializes only editable prescription fields for one program-owned slot and zero-based cycle.
+The source template remains the fallback for every field not overridden, while the override itself
+is the effective prescription for that slot when the cycle starts. Redundant overlays equal to the
+base prescription are removed. The record is additive and portable through the full backup and
+program JSON formats; it never rewrites a workout or logged set.
 
 ## Program-derived workouts
 
@@ -223,10 +253,8 @@ separate source-edit scopes below.
 
 ### Program prescription apply scope
 
-Program-owned templates are one shared source block reused by every cycle. A future prescription
-edit therefore applies to that source block and affects every future cycle that uses it; it does
-not pretend to create a cycle-specific override. The inline program-day prescription editor offers
-an explicit scope:
+Program-owned templates are one shared source block reused by every cycle. The inline program-day
+prescription editor offers explicit scopes:
 
 - `this_day` updates the selected `TemplateExercise` slot only. Because the day template is shared
   across cycles, the edit affects that slot in every future use of the day.
@@ -234,11 +262,16 @@ an explicit scope:
   selected slot, across all ordered program days. Each matching row keeps its own id, template
   link, order, focus, superset grouping, and other non-prescription metadata; the same editable
   patch is normalized against each row's timed or rep-based compatibility rules.
+- `current_cycle` writes an additive `ProgramCycleOverride` for the selected slot at the program's
+  current cycle pointer. The editor reads the effective overlay so a second edit composes on top of
+  the current-cycle prescription. Starting that cycle merges the overlay before progression and
+  deload logic; the shared source template remains unchanged.
 
-Both scopes update only program source rows and the owning timestamps in one transaction. They never
-rewrite existing `Workout`, `WorkoutExercise`, or `ExerciseSet` rows. Current-cycle-only edits and
-cycle-specific overrides remain deferred until the model has an additive per-cycle template/override
-record.
+All scopes update only future source/override rows and the owning timestamps in one transaction.
+They never rewrite existing `Workout`, `WorkoutExercise`, or `ExerciseSet` rows. Existing
+`this_day` and `all_program` edits do not delete current-cycle overlays; a replacement clears
+overlays for the replaced slot because its template-exercise identity no longer represents the same
+movement.
 
 ### Program cadence and goal edits
 
@@ -293,9 +326,9 @@ First code slice should provide pure builders plus thin Dexie operations:
   workouts.
 - `restoreProgram(programId)` returns an archived program to library status.
 - `createWorkoutFromProgramNextDay(programId)` requires an active program, applies current
-  progression recommendations without mutating the source template, instantiates the current
-  template, stamps workout program provenance, then advances the program pointer only after creation
-  succeeds.
+  progression recommendations without mutating the source template, merges the current-cycle
+  overlays before progression/deload, instantiates the current template, stamps workout program
+  provenance, then advances the program pointer only after creation succeeds.
 - `duplicateProgram(programId)` creates an independent manual library copy with fresh
   program/template/slot ids and resets its cycle/template pointer to the first day.
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
@@ -308,11 +341,13 @@ First code slice should provide pure builders plus thin Dexie operations:
   'this_day')` updates the selected program-day slot's future-session sets, reps, kg load, optional
   rep bounds, progression mode, working-set type default, tempo notes, target RIR, duration, and
   rest values. `this_day` updates only that slot; `all_program` applies the same editable patch to
-  every program-owned slot with the selected exercise id. Both scopes verify program ownership,
-  preserve each row's identity/order/focus/group and any non-target metadata, and update the owning
-  program timestamp in the same transaction. A positive duration enables fixed timed rounds and
-  clears rep/load/set-type/progression/tempo/target-RIR advice; blank duration returns the slot to
-  rep-based editing. It must not rewrite workouts or logged sets.
+  every program-owned slot with the selected exercise id; `current_cycle` stores the effective
+  prescription for the selected slot at the program's current cycle pointer without mutating its
+  base template. All scopes verify program ownership, preserve row identity/order/focus/group and
+  any non-target metadata, and update the owning program timestamp in the same transaction. A
+  positive duration enables fixed timed rounds and clears rep/load/set-type/progression/tempo/
+  target-RIR advice; blank duration returns the slot to rep-based editing. It must not rewrite
+  workouts or logged sets.
 - `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
   that the replacement is a known, different exercise and that the slot belongs to the supplied
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
@@ -329,7 +364,8 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `addProgramDayFromTemplate(programId, templateId)` copies a standalone saved workout into the end
   of an existing program as a fresh program-owned day.
 - `duplicateProgramDay(programId, templateId)` inserts a fresh manual copy of the selected day after
-  the source day with copied `TemplateExercise` prescriptions and compacted day order.
+  the source day with copied `TemplateExercise` prescriptions, copied cycle overlays for the copied
+  slots, and compacted day order.
 - `deleteProgramDay(programId, templateId)` removes one program day and its slots, rejects deleting
   the final day, compacts day order, and preserves the current next-day template by identity when
   possible.
@@ -338,10 +374,10 @@ First code slice should provide pure builders plus thin Dexie operations:
 
 ## Backup and portable export
 
-Full JSON backup should include `programs` with deterministic ordering. Because `WorkoutTemplate`
-and `TemplateExercise` are already in backup v4, adding `Program` is an additive source-record
-expansion: old files restore with `programs: []`; export can remain v4 if restore defaults are
-membership-based and the exported shape is still accepted by current code.
+Full JSON backup should include `programs` and `programCycleOverrides` with deterministic ordering.
+The override array is additive to backup v7; older files restore with `programCycleOverrides: []`.
+Restore validates each override's program, cycle, template-day, and template-exercise links before
+replacing local source records.
 
 Portable program JSON should be separate from full-device backup:
 
@@ -354,13 +390,15 @@ Portable program JSON should be separate from full-device backup:
   "data": {
     "program": {},
     "workoutTemplates": [],
-    "templateExercises": []
+    "templateExercises": [],
+    "programCycleOverrides": []
   }
 }
 ```
 
-Import is additive and mints fresh local ids. Program/template links from the exporting device are
-rewritten to the new local ids.
+Import is additive and mints fresh local ids. Program/template/slot/override links from the
+exporting device are rewritten to the new local ids; old program files without the optional
+override array remain valid.
 
 ## UI scope
 
@@ -369,9 +407,9 @@ First program UI should stay utilitarian:
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
-  controls, an inline editor for each day's future exercise prescriptions with explicit selected-day
-  or all-matching-program-slot apply scope, a cadence/goal editor, and a ranked replacement picker
-  for each program-day exercise.
+  controls, an inline editor for each day's future exercise prescriptions with explicit selected-day,
+  current-cycle-only, or all-matching-program-slot apply scope, a cadence/goal editor, and a ranked
+  replacement picker for each program-day exercise.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -427,6 +465,9 @@ Cover pure builders and backup normalization first:
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
   preserve/sanitize optional target RIR, apply the selected-day and all-matching-program-slot scopes,
   update all touched source timestamps, and leave workout/log rows untouched
+- current-cycle prescription edits materialize an additive overlay, compose on a prior overlay,
+  remove redundant overlays, merge before progression/deload at workout start, and leave the base
+  template plus workout/log rows untouched
 - program settings edits clamp/validate cadence and goal fields, preserve completed status, clamp an
   out-of-range cycle pointer, and leave templates and workout/log rows untouched
 - program-day exercise replacement requires the supplied program link and a known different exercise,
@@ -443,6 +484,5 @@ Cover pure builders and backup normalization first:
 
 ## Non-goals
 
-Native widgets, account sync, social program marketplace, spreadsheet import, current-cycle-only or
-cycle-specific scoped edits, richer grouped set types (drop/myo/segments), and exercise-level
-override tables are later additive slices.
+Native widgets, account sync, social program marketplace, spreadsheet import, richer grouped set
+types (drop/myo/segments), and exercise-level override tables are later additive slices.

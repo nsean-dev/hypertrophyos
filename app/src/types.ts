@@ -177,6 +177,29 @@ export interface TemplateExercise {
   restSeconds: number | null
 }
 
+/** Effective future-session prescription for one program slot in one cycle. */
+export interface ProgramCycleOverride {
+  id: string
+  programId: string
+  cycleIndex: number
+  templateExerciseId: string
+  targetSets: number | null
+  targetReps: number | null
+  targetWeightKg: number | null
+  setType: Exclude<SetType, 'warmup' | 'timed'> | null
+  minReps: number | null
+  maxReps: number | null
+  progressionMode: ProgressionMode | null
+  tempoNotes: string | null
+  targetRir: number | null
+  targetDurationS: number | null
+  roundDurationsS: number[] | null
+  roundRestSeconds: number[] | null
+  restSeconds: number | null
+  createdAt: number
+  updatedAt: number
+}
+
 export type ProgramStatus = 'active' | 'library' | 'completed' | 'archived'
 export type ProgramSource = 'manual' | 'generated' | 'imported'
 export type ProgramDeloadMode = 'none' | 'first_cycle' | 'last_cycle'

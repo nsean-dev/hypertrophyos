@@ -121,12 +121,14 @@ export function TemplatePrescriptionForm({
   exerciseName,
   disabled,
   programScoped = false,
+  currentCycleIndex,
   onSave,
 }: {
   slot: TemplateExercise
   exerciseName: string
   disabled: boolean
   programScoped?: boolean
+  currentCycleIndex?: number
   onSave: (patch: TemplateExercisePrescriptionPatch, scope: ProgramPrescriptionScope) => Promise<void>
 }) {
   const [draft, setDraft] = useState(() => draftForTemplateExercise(slot))
@@ -392,6 +394,9 @@ export function TemplatePrescriptionForm({
             className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
           >
             <option value="this_day">This program day (selected exercise)</option>
+            {currentCycleIndex != null && (
+              <option value="current_cycle">Current cycle only (cycle {currentCycleIndex + 1})</option>
+            )}
             <option value="all_program">All matching exercise slots in this program</option>
           </select>
         </label>
