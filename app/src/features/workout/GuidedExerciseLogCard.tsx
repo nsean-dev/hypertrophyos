@@ -30,6 +30,15 @@ interface GuidedExerciseLogCardProps {
   isLast: boolean
 }
 
+interface SetDraft {
+  reps: string | number
+  weight: string | number
+  multiplier: string
+  rir: string
+  isWarmup: boolean
+  hitFailure: boolean
+}
+
 export default function GuidedExerciseLogCard({
   we,
   units,
@@ -77,20 +86,29 @@ export default function GuidedExerciseLogCard({
     we.targetWeightKg > 0
   const warmupTargetWeightKg = showWarmupSuggestions ? we.targetWeightKg : null
 
-  async function add(repsInput: string | number = reps, weightInput: string | number = weight) {
-    const r = parseNonNegative(String(repsInput))
-    const wDisplay = parseNonNegative(String(weightInput))
-    const m = parseNonNegative(multiplier)
-    const rpeReserve = parseNonNegative(rir)
+  async function add(
+    draft: SetDraft = {
+      reps,
+      weight,
+      multiplier,
+      rir,
+      isWarmup: warmup,
+      hitFailure,
+    },
+  ) {
+    const r = parseNonNegative(String(draft.reps))
+    const wDisplay = parseNonNegative(String(draft.weight))
+    const m = parseNonNegative(draft.multiplier)
+    const rpeReserve = parseNonNegative(draft.rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
     try {
       await logSet(we.id, {
         reps: r,
         weightKg,
-        isWarmup: warmup,
+        isWarmup: draft.isWarmup,
         multiplier: m ?? 1,
         rir: rpeReserve,
-        hitFailure,
+        hitFailure: draft.hitFailure,
       })
     } catch (err) {
       reportError(err, 'Could not log set')
@@ -101,7 +119,7 @@ export default function GuidedExerciseLogCard({
     setMultiplier('')
     setRir('')
     setHitFailure(false)
-    if (!warmup) onSetLogged(we.restSeconds)
+    if (!draft.isWarmup) onSetLogged(we.restSeconds)
   }
 
   async function addWarmupSet(percent: number, warmupReps: number) {
@@ -132,15 +150,23 @@ export default function GuidedExerciseLogCard({
   }
 
   function quickAdd(repsValue: number, weightValue?: number) {
+    const quickDraft: SetDraft = {
+      reps: String(repsValue),
+      weight: weightValue === undefined ? '' : String(weightValue),
+      multiplier,
+      rir,
+      isWarmup: warmup,
+      hitFailure,
+    }
     if (weightValue !== undefined) {
       setWeight(String(weightValue))
     }
     setReps(String(repsValue))
     // Auto-submit after a short delay
     setTimeout(() => {
-      // Use the values selected by the quick-log action instead of the state
-      // snapshot from before React applies the input updates.
-      void add(String(repsValue), weightValue === undefined ? '' : String(weightValue))
+      // Capture the complete draft at click time. React may render new input
+      // state before this delayed callback runs.
+      void add(quickDraft)
     }, 100)
   }
 

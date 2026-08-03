@@ -263,6 +263,29 @@ describe('GuidedExerciseLogCard', () => {
     expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
   })
 
+  it('forwards manual warm-up and effort fields without starting rest', async () => {
+    const onSetLogged = vi.fn()
+    setRows = [makeSet({ id: 'previous-set', rir: 2, hitFailure: true })]
+    const user = userEvent.setup()
+    renderCard({ onSetLogged })
+
+    await user.click(screen.getByRole('button', { name: 'Copy Last' }))
+    await user.click(screen.getByTitle('warm-up set'))
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+        reps: 8,
+        weightKg: 80,
+        isWarmup: true,
+        multiplier: 1,
+        rir: 2,
+        hitFailure: true,
+      })
+    })
+    expect(onSetLogged).not.toHaveBeenCalled()
+  })
+
   it('turns negative manual reps and weight into null values', async () => {
     const user = userEvent.setup()
     renderCard()
