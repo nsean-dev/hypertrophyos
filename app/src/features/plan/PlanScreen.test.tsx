@@ -266,6 +266,18 @@ describe('PlanScreen plan input edges', () => {
     })
   })
 
+  it('explains what the selected exercise variability setting does', () => {
+    mocks.plan = makePlan({ exerciseVariability: 'varied' })
+
+    render(<PlanScreen />)
+
+    expect(
+      screen.getByText(
+        'How much to rotate vs. repeat exercises. Favor eligible lifts not used recently when possible.',
+      ),
+    ).toBeVisible()
+  })
+
   it('searches and persists selected focus lifts, including deselection', async () => {
     const user = userEvent.setup()
     const view = render(<PlanScreen />)

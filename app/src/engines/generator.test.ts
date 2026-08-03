@@ -114,6 +114,16 @@ function generatedExercise(exerciseId: string, overrides: Partial<GeneratedExerc
 
 describe('generator', () => {
   it.each([
+    ['consistent', 'Exercise rotation preference: Repeat familiar lifts when eligible so progress is easier to compare.'],
+    ['balanced', 'Exercise rotation preference: Balance familiar lifts with eligible new options.'],
+    ['varied', 'Exercise rotation preference: Favor eligible lifts not used recently when possible.'],
+  ] as const)('explains the %s exercise-rotation preference', (variability, reason) => {
+    const gen = generateWorkout(input({ day: 'push', plan: { ...PLAN, exerciseVariability: variability } }))
+
+    expect(gen.generationReasons).toContain(reason)
+  })
+
+  it.each([
     ['full_body', 4, ['full', 'full', 'full', 'full']],
     ['upper_lower', 5, ['upper', 'lower', 'upper', 'lower', 'upper']],
     ['push_pull_legs', 7, ['push', 'pull', 'legs', 'push', 'pull', 'legs', 'push']],

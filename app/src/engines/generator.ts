@@ -7,6 +7,7 @@ import { EXERCISES, getExercise } from '../db/content'
 import { muscleGroupById, muscleName } from '../lib/muscleMap'
 import { barbellLoadingIncrementKg } from '../lib/plates'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
+import { variabilityGenerationReason } from '../lib/variability'
 import { workingWeightFromEst1RM } from './strength'
 import {
   recommendProgression,
@@ -1183,6 +1184,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   } else {
     generationReasons.push(`Built for ${DAY_NAME[day]} using the split and current recovery.`)
   }
+  generationReasons.push(variabilityGenerationReason(input.plan.exerciseVariability))
   if (input.plan.limitationTags.length > 0) {
     generationReasons.push(
       `Movement limits applied: ${input.plan.limitationTags.map(limitationLabel).join(', ')}.`,

@@ -33,6 +33,7 @@ import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
 import { listReplacementCandidates } from '../../engines/replacement'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { formatProgramProgress } from '../../lib/programs'
+import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
@@ -570,7 +571,10 @@ export default function PlanScreen() {
         />
       </Field>
 
-      <Field label="Exercise variability" hint="How much to rotate vs. repeat exercises.">
+      <Field
+        label="Exercise variability"
+        hint={`How much to rotate vs. repeat exercises. ${VARIABILITY_DESCRIPTIONS[plan.exerciseVariability]}`}
+      >
         <Segmented<Variability>
           value={plan.exerciseVariability}
           onChange={(v) => save({ exerciseVariability: v })}

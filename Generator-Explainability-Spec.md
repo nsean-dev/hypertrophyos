@@ -26,6 +26,9 @@ logged `ExerciseSet` source of truth.
   chose them.
 - Existing guard notes (for example, a severely fatigued muscle or ineligible activity) are
   preserved in `generationReasons`.
+- Every generated session states the selected exercise-rotation preference in
+  `generationReasons`: familiar-lift continuity, a balance of familiar and new options, or
+  eligible not-recently-used lifts when possible.
 - If a focus lift was selected, the session explains whether it came from the user's focus-lift
   list or from the top eligible compound fallback.
 - Exercise reasons identify the primary muscle, movement family/coverage, and relevant
