@@ -448,6 +448,7 @@ describe('PlanScreen plan input edges', () => {
       gymProfileId: null,
       focusMuscleTargets: [],
       deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: [],
     })
   })
 
@@ -457,6 +458,8 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Add program focus point to Chest' }))
+    await user.type(screen.getByRole('searchbox', { name: 'Search program focus exercises' }), 'squat')
+    await user.click(screen.getByRole('button', { name: 'Select Barbell Squat as program focus exercise' }))
     await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
 
     expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
@@ -472,6 +475,7 @@ describe('PlanScreen plan input edges', () => {
       gymProfileId: null,
       focusMuscleTargets: [{ muscleGroupId: 1, points: 1 }],
       deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: ['squat'],
     })
   })
 
@@ -486,6 +490,7 @@ describe('PlanScreen plan input edges', () => {
       expect(mocks.createStarterProgram).toHaveBeenCalledWith('starter-full-body', 'none', {
         focusMuscleTargets: [],
         deprioritizedMuscleGroupIds: [],
+        focusExerciseIds: [],
       })
     })
   })
@@ -507,6 +512,7 @@ describe('PlanScreen plan input edges', () => {
       gymProfileId: null,
       focusMuscleTargets: [],
       deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: [],
       deloadMode: 'none',
     })
   })
@@ -835,6 +841,14 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Edit settings' }))
+    const programFocusSearches = screen.getAllByRole('searchbox', {
+      name: 'Search program focus exercises',
+    })
+    await user.type(programFocusSearches[programFocusSearches.length - 1], 'deadlift')
+    const programFocusChoices = screen.getAllByRole('button', {
+      name: 'Select Barbell Deadlift as program focus exercise',
+    })
+    await user.click(programFocusChoices[programFocusChoices.length - 1])
     await user.clear(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }), '6')
     await user.clear(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }))
@@ -865,6 +879,7 @@ describe('PlanScreen plan input edges', () => {
         goal: 'endurance',
         focusMuscleTargets: [{ muscleGroupId: 1, points: 1 }],
         deprioritizedMuscleGroupIds: [],
+        focusExerciseIds: ['deadlift'],
       })
     })
   })

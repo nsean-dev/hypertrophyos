@@ -922,6 +922,7 @@ export function buildImportedProgramRecords(
     source: 'imported',
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
+    focusExerciseIds: normalizeProgramFocusExerciseIds(exported.data.program.focusExerciseIds),
     createdAt: now,
     updatedAt: now,
   }
@@ -1012,6 +1013,7 @@ export function buildDuplicatedProgramRecords(
     source: 'manual',
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
+    focusExerciseIds: normalizeProgramFocusExerciseIds(source.focusExerciseIds),
     createdAt: now,
     updatedAt: now,
   }
@@ -1221,11 +1223,13 @@ export function buildStarterProgramRecords(
     deloadMode = 'none',
     focusMuscleTargets,
     deprioritizedMuscleGroupIds,
+    focusExerciseIds,
   }: {
     gymProfileId?: string | null
     deloadMode?: ProgramDeloadMode
     focusMuscleTargets?: PlanMuscleFocus[] | null
     deprioritizedMuscleGroupIds?: number[] | null
+    focusExerciseIds?: string[] | null
   } = {},
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
 ): { program: Program; workoutTemplates: WorkoutTemplate[]; templateExercises: TemplateExercise[] } {
@@ -1250,6 +1254,7 @@ export function buildStarterProgramRecords(
       goal: definition.goal,
       focusMuscleTargets,
       deprioritizedMuscleGroupIds,
+      focusExerciseIds,
       gymProfileId,
       deloadMode,
     },
@@ -2532,6 +2537,7 @@ export interface ProgramInput {
   goal: Goal
   focusMuscleTargets?: PlanMuscleFocus[] | null
   deprioritizedMuscleGroupIds?: number[] | null
+  focusExerciseIds?: string[] | null
   gymProfileId?: string | null
   deloadMode?: ProgramDeloadMode
 }
@@ -2548,6 +2554,7 @@ export interface GeneratedProgramInput {
   gymProfileId?: string | null
   focusMuscleTargets?: PlanMuscleFocus[] | null
   deprioritizedMuscleGroupIds?: number[] | null
+  focusExerciseIds?: string[] | null
 }
 
 export interface ProgramFromTemplatesInput extends ProgramInput {
@@ -2577,12 +2584,17 @@ export function buildProgramGenerationPlan(
     | 'gymProfileId'
     | 'focusMuscleTargets'
     | 'deprioritizedMuscleGroupIds'
+    | 'focusExerciseIds'
   >,
 ): PlanConfig {
   const trainingSplit = input.trainingSplit ?? sourcePlan.trainingSplit
   if (!SPLIT_VALUES.includes(trainingSplit)) throw new Error('Invalid program training split.')
   const goal = input.goal ?? sourcePlan.goal
   if (!GOAL_VALUES.includes(goal)) throw new Error('Invalid program goal.')
+  const focusExerciseIds =
+    input.focusExerciseIds === undefined
+      ? normalizeProgramFocusExerciseIds(sourcePlan.focusExerciseIds)
+      : normalizeProgramFocusExerciseIds(input.focusExerciseIds)
   const configuredPlan: PlanConfig = {
     ...sourcePlan,
     workoutsPerWeek: clamp(Math.round(input.workoutsPerWeek ?? sourcePlan.workoutsPerWeek), 1, 14),
@@ -2599,6 +2611,9 @@ export function buildProgramGenerationPlan(
     goal,
     activeGymProfileId:
       input.gymProfileId === undefined ? sourcePlan.activeGymProfileId : input.gymProfileId,
+    focusExercisesEnabled:
+      input.focusExerciseIds === undefined ? sourcePlan.focusExercisesEnabled : focusExerciseIds.length > 0,
+    focusExerciseIds,
   }
   const emphasis = normalizeProgramEmphasis({
     focusMuscleTargets: input.focusMuscleTargets ?? configuredPlan.focusMuscleTargets,
@@ -2608,9 +2623,14 @@ export function buildProgramGenerationPlan(
   return applyProgramEmphasisToPlan(configuredPlan, emphasis)
 }
 
+export function normalizeProgramFocusExerciseIds(values: string[] | null | undefined): string[] {
+  return uniqueStringIds(values ?? null, MAX_FOCUS_EXERCISES, [])
+}
+
 function withNormalizedProgramEmphasis(program: Program): Program {
   return {
     ...program,
+    focusExerciseIds: normalizeProgramFocusExerciseIds(program.focusExerciseIds),
     ...normalizeProgramEmphasis({
       focusMuscleTargets: program.focusMuscleTargets,
       deprioritizedMuscleGroupIds: program.deprioritizedMuscleGroupIds,
@@ -2852,6 +2872,7 @@ export function buildProgramRecord(
     goal: input.goal,
     focusMuscleTargets: emphasis.focusMuscleTargets,
     deprioritizedMuscleGroupIds: emphasis.deprioritizedMuscleGroupIds,
+    focusExerciseIds: normalizeProgramFocusExerciseIds(input.focusExerciseIds),
     gymProfileId: sanitizeNote(input.gymProfileId),
     deloadMode: input.deloadMode ?? 'none',
     createdAt: now,
@@ -2868,6 +2889,7 @@ export interface ProgramSettingsPatch {
   goal?: Goal
   focusMuscleTargets?: PlanMuscleFocus[] | null
   deprioritizedMuscleGroupIds?: number[] | null
+  focusExerciseIds?: string[] | null
 }
 
 /** Normalize editable program cadence and goal fields without changing its templates or history. */
@@ -2917,6 +2939,10 @@ export function applyProgramSettingsPatch(
     sessionDurationMin,
     trainingSplit,
     goal,
+    focusExerciseIds:
+      'focusExerciseIds' in patch
+        ? normalizeProgramFocusExerciseIds(patch.focusExerciseIds)
+        : normalizeProgramFocusExerciseIds(source.focusExerciseIds),
     ...emphasis,
   }
 }
@@ -2970,6 +2996,7 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
       goal: generationPlan.goal,
       focusMuscleTargets: generationPlan.focusMuscleTargets,
       deprioritizedMuscleGroupIds: generationPlan.deprioritizedMuscleGroupIds,
+      focusExerciseIds: generationPlan.focusExerciseIds,
       gymProfileId: generationPlan.activeGymProfileId,
       deloadMode: input.deloadMode ?? 'none',
     },
@@ -2987,7 +3014,10 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
 export async function createStarterProgram(
   slug: string,
   deloadMode: ProgramDeloadMode = 'none',
-  emphasis: Pick<ProgramInput, 'focusMuscleTargets' | 'deprioritizedMuscleGroupIds'> = {},
+  emphasis: Pick<
+    ProgramInput,
+    'focusMuscleTargets' | 'deprioritizedMuscleGroupIds' | 'focusExerciseIds'
+  > = {},
 ): Promise<string> {
   const definition = resolveStarterProgram(slug)
   if (!definition) throw new Error('Starter program is unavailable.')
@@ -3000,6 +3030,8 @@ export async function createStarterProgram(
       focusMuscleTargets: emphasis.focusMuscleTargets ?? plan.focusMuscleTargets,
       deprioritizedMuscleGroupIds:
         emphasis.deprioritizedMuscleGroupIds ?? plan.deprioritizedMuscleGroupIds,
+      focusExerciseIds:
+        emphasis.focusExerciseIds ?? (plan.focusExercisesEnabled ? plan.focusExerciseIds : []),
     },
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
@@ -4854,6 +4886,11 @@ function normalizeBackupProgram(value: unknown, label: string): Program {
     goal: oneOf(obj.goal, GOAL_VALUES, `${label}.goal`),
     focusMuscleTargets: emphasis.focusMuscleTargets,
     deprioritizedMuscleGroupIds: emphasis.deprioritizedMuscleGroupIds,
+    focusExerciseIds: uniqueStringIds(
+      optionalStringArrayField(obj, 'focusExerciseIds', label),
+      MAX_FOCUS_EXERCISES,
+      [],
+    ),
     gymProfileId: optionalNullableStringField(obj, 'gymProfileId', label),
     deloadMode: obj.deloadMode == null ? 'none' : oneOf(obj.deloadMode, PROGRAM_DELOAD_VALUES, `${label}.deloadMode`),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),

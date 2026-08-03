@@ -223,6 +223,8 @@ export interface Program {
   focusMuscleTargets?: PlanMuscleFocus[]
   /** Optional creation snapshot of deprioritized muscles; legacy rows may omit it. */
   deprioritizedMuscleGroupIds?: number[]
+  /** Optional ordered creation/settings snapshot of up to three focus strength lifts. */
+  focusExerciseIds?: string[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
   createdAt: number

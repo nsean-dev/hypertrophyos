@@ -444,7 +444,7 @@ Do not:
 
 P4 should now be ordered:
 1. Program data model and local JSON import/export.
-2. Program creator wizard: goal, frequency, duration, gym, split, experience, deload, focus points, deprioritized muscles. Generated-program creation now applies the chosen muscle emphasis to a copied plan and snapshots it on the portable program record; program settings can now edit that intent after creation without rebuilding stable days or logs. Explicit regeneration remains a later slice.
+2. Program creator wizard: goal, frequency, duration, gym, split, experience, deload, focus lifts, focus points, deprioritized muscles. Generated-program creation now applies the chosen focus-lift and muscle emphasis to a copied plan and snapshots it on the portable program record; program settings can now edit that intent after creation without rebuilding stable days or logs. Explicit regeneration remains a later slice.
 3. Program editor: cycles, days, rest days, exercises, sets, rep ranges, RIR, rest, set types. The
    build-from-scratch path now creates an empty shell, appends blank days, adds known exercise
    slots, and supports moving/removing them before the existing prescription editor fills in the

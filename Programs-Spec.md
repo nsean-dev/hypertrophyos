@@ -69,7 +69,8 @@ Build-from-scratch is the manual authoring path for users who want the same stru
 model without selecting saved workouts or asking the generator for exercises:
 
 - `createProgramFromScratch(input)` creates a manual library `Program` shell with the selected
-  cadence, split, goal, gym snapshot, deload mode, and optional muscle-emphasis intent. It creates
+  cadence, split, goal, gym snapshot, deload mode, optional muscle-emphasis intent, and optional
+  focus-lift intent. It creates
   no workout, template-day, template-exercise, or logged-set rows.
 - `addProgramDay(programId, name)` creates an empty program-owned `WorkoutTemplate` at the end of
   the ordered day block. The temporary empty day is valid while authoring and uses `source =
@@ -104,6 +105,21 @@ history:
   not delete or rewrite `Workout`, `WorkoutExercise`, or `ExerciseSet` history, including history
   created from an earlier version of the day.
 
+### Program focus-lift intent
+
+Structured programs may carry an ordered `focusExerciseIds` snapshot for up to three known bundled
+strength exercises. The list is program-generation intent, not a claim about logged performance:
+
+- Program creation paths may copy the selected My Plan focus lifts into the new program. A generated
+  program uses the selected list while building its initial weekly block, with the existing generator
+  eligibility, equipment, recovery, and limitation guards still authoritative.
+- `updateProgramSettings` may replace or clear the list. The program editor exposes the same bounded
+  selection as My Plan, and portable/full JSON preserves it as an additive optional field; missing
+  legacy rows and backups normalize to an empty list.
+- Editing the list changes only the program metadata and future explicit generation intent. It does not
+  rebuild existing program days, change current-cycle overlays, mutate My Plan, or rewrite workouts or
+  logged sets. An explicit regeneration flow remains a later slice.
+
 ## First data model
 
 The first implementation should add the smallest source records needed for ordered program days:
@@ -129,6 +145,7 @@ export interface Program {
   goal: Goal
   focusMuscleTargets: PlanMuscleFocus[]
   deprioritizedMuscleGroupIds: number[]
+  focusExerciseIds?: string[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
   createdAt: number
@@ -371,9 +388,9 @@ First code slice should provide pure builders plus thin Dexie operations:
   order.
 - `createGeneratedProgram({ name, cycleCount, deloadMode? })` generates the current plan's weekly
   block and persists it atomically as a library program without creating workouts or logged sets.
-  Optional cadence/split/goal/gym fields plus `focusMuscleTargets` and
-  `deprioritizedMuscleGroupIds` are normalized, applied to a copied plan for generation, and stored
-  on the program.
+  Optional cadence/split/goal/gym fields plus `focusMuscleTargets`,
+  `deprioritizedMuscleGroupIds`, and `focusExerciseIds` are normalized, applied to a copied plan for
+  generation, and stored on the program.
 - `createStarterProgram(slug, deloadMode?)` resolves one complete authored catalog entry and
   persists its program-owned manual days atomically without creating workouts or logged sets.
 - `createProgramFromScratch(input)` creates an empty manual library program shell without day or
@@ -410,8 +427,8 @@ First code slice should provide pure builders plus thin Dexie operations:
   exercise prescriptions or historical workouts.
 - `updateProgramSettings(programId, patch)` validates and normalizes the program's cycle count,
   frequency, schedule days, session duration, split, goal, and optional focus/deprioritized muscle
-  intent; clamps the current cycle pointer when needed; preserves completed status; updates the
-  program timestamp; and never rewrites templates, overlays, or workout/log rows.
+  and focus-lift intent; clamps the current cycle pointer when needed; preserves completed status;
+  updates the program timestamp; and never rewrites templates, overlays, or workout/log rows.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch, scope =
   'this_day')` updates the selected program-day slot's future-session sets, reps, kg load, optional
   rep bounds, progression mode, working-set type default, tempo notes, target RIR, duration, and
@@ -480,9 +497,9 @@ override array remain valid.
 First program UI should stay utilitarian:
 
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
-- Program creation: generated programs can choose weighted focus muscles and up to five
-  deprioritized muscles without changing the global My Plan; the selected intent is visible in the
-  program snapshot and travels with program export.
+- Program creation: generated programs can choose weighted focus muscles, up to five deprioritized
+  muscles, and up to three focus lifts without changing the global My Plan; the selected intent is
+  visible in the program snapshot and travels with program export.
 - Program creation also offers a build-from-scratch shell. Its day editor can append blank days and
   known exercise slots before using the existing prescription editor to set sets, reps, load, RIR,
   rest, set type, tempo, and progression fields.
@@ -555,6 +572,9 @@ Cover pure builders and backup normalization first:
 - program emphasis normalizes to the five-point/five-muscle caps, removes focus/deprioritized
   conflicts, changes only a copied generation plan, and round-trips through portable/full JSON
   export without mutating the global plan
+- program focus-lift intent normalizes to at most three ordered unique ids, applies to generated
+  program creation without changing My Plan, and round-trips through portable/full JSON; editing
+  or clearing it changes only program metadata and leaves existing days, overlays, and logs intact
 - current-cycle prescription edits materialize an additive overlay, compose on a prior overlay,
   remove redundant overlays, merge before progression/deload at workout start, and leave the base
   template plus workout/log rows untouched

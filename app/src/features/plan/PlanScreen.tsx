@@ -1104,6 +1104,9 @@ function ProgramSettingsEditor({
   const [deprioritizedMuscleGroupIds, setDeprioritizedMuscleGroupIds] = useState<number[]>(() => [
     ...(program.deprioritizedMuscleGroupIds ?? []),
   ])
+  const [focusExerciseIds, setFocusExerciseIds] = useState<string[]>(() => [
+    ...(program.focusExerciseIds ?? []),
+  ])
 
   function toggleScheduleDay(day: number) {
     if (scheduleDays.includes(day)) {
@@ -1194,6 +1197,12 @@ function ProgramSettingsEditor({
           setDeprioritizedMuscleGroupIds(nextDeprioritized)
         }}
       />
+      <ProgramFocusExerciseFields
+        value={focusExerciseIds}
+        disabled={disabled}
+        description="Update this program's stored focus-lift intent. Existing program days, workouts, logged sets, and My Plan stay unchanged."
+        onChange={setFocusExerciseIds}
+      />
       <Field label="Training days" hint={`${scheduleDays.length} selected`}>
         <div className="grid grid-cols-7 gap-1.5">
           {DAY_OPTIONS.map((day) => {
@@ -1227,6 +1236,7 @@ function ProgramSettingsEditor({
             goal,
             focusMuscleTargets,
             deprioritizedMuscleGroupIds,
+            focusExerciseIds,
           })}
           disabled={disabled}
           className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
@@ -1377,6 +1387,85 @@ function ProgramEmphasisFields({
   )
 }
 
+function ProgramFocusExerciseFields({
+  value,
+  disabled,
+  description,
+  onChange,
+}: {
+  value: string[]
+  disabled: boolean
+  description: string
+  onChange: (next: string[]) => void
+}) {
+  const [query, setQuery] = useState('')
+  const selectedIds = new Set(value)
+  const normalizedQuery = query.trim().toLowerCase()
+  const visibleExercises = FOCUS_EXERCISE_OPTIONS
+    .filter((exercise) => selectedIds.has(exercise.id) || normalizedQuery === '' || exercise.name.toLowerCase().includes(normalizedQuery))
+    .sort((a, b) => {
+      const selectedDifference = Number(selectedIds.has(b.id)) - Number(selectedIds.has(a.id))
+      return selectedDifference !== 0 ? selectedDifference : a.name.localeCompare(b.name)
+    })
+    .slice(0, MAX_VISIBLE_FOCUS_EXERCISES)
+
+  function toggle(exerciseId: string) {
+    if (selectedIds.has(exerciseId)) {
+      onChange(value.filter((id) => id !== exerciseId))
+      return
+    }
+    if (value.length >= MAX_FOCUS_EXERCISES) return
+    onChange([...value, exerciseId])
+  }
+
+  return (
+    <Field
+      label="Program focus lifts"
+      hint={`${value.length}/${MAX_FOCUS_EXERCISES} selected`}
+    >
+      <p className="text-xs leading-5 text-muted-deep">{description}</p>
+      <input
+        type="search"
+        aria-label="Search program focus exercises"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+        placeholder="Search strength exercises"
+        disabled={disabled}
+        className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink disabled:opacity-50"
+      />
+      <div aria-label="Program focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
+        {visibleExercises.map((exercise) => {
+          const selected = selectedIds.has(exercise.id)
+          return (
+            <button
+              key={exercise.id}
+              type="button"
+              aria-pressed={selected}
+              aria-label={`${selected ? 'Remove' : 'Select'} ${exercise.name} as program focus exercise`}
+              disabled={disabled || (!selected && value.length >= MAX_FOCUS_EXERCISES)}
+              onClick={() => toggle(exercise.id)}
+              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
+                selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
+              }`}
+            >
+              <span className="min-w-0 truncate">{exercise.name}</span>
+              <span className="shrink-0 text-[10px] uppercase tracking-wide">
+                {selected ? 'Selected' : 'Select'}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {visibleExercises.length === 0 && (
+        <p className="mt-2 text-xs text-muted-deep">No strength exercises match that search.</p>
+      )}
+      {FOCUS_EXERCISE_OPTIONS.length > visibleExercises.length && normalizedQuery === '' && (
+        <p className="mt-2 text-xs text-muted-deep">Search to find another lift.</p>
+      )}
+    </Field>
+  )
+}
+
 function ProgramCreator({
   plan,
   templates,
@@ -1401,6 +1490,9 @@ function ProgramCreator({
   )
   const [deprioritizedMuscleGroupIds, setDeprioritizedMuscleGroupIds] = useState<number[]>([
     ...plan.deprioritizedMuscleGroupIds,
+  ])
+  const [focusExerciseIds, setFocusExerciseIds] = useState<string[]>([
+    ...(plan.focusExercisesEnabled ? plan.focusExerciseIds ?? [] : []),
   ])
   const templateList = templates ?? []
   const starterPrograms = listStarterPrograms()
@@ -1435,6 +1527,7 @@ function ProgramCreator({
         goal,
         focusMuscleTargets,
         deprioritizedMuscleGroupIds,
+        focusExerciseIds,
         gymProfileId: plan.activeGymProfileId,
         deloadMode,
         templateIds: selectedIdsInList,
@@ -1462,6 +1555,7 @@ function ProgramCreator({
         goal,
         focusMuscleTargets,
         deprioritizedMuscleGroupIds,
+        focusExerciseIds,
         gymProfileId: plan.activeGymProfileId,
         deloadMode,
       })
@@ -1490,6 +1584,7 @@ function ProgramCreator({
         gymProfileId: plan.activeGymProfileId,
         focusMuscleTargets,
         deprioritizedMuscleGroupIds,
+        focusExerciseIds,
       })
       setSelectedTemplateIds([])
       onCreated()
@@ -1507,6 +1602,7 @@ function ProgramCreator({
       await createStarterProgram(slug, deloadMode, {
         focusMuscleTargets,
         deprioritizedMuscleGroupIds,
+        focusExerciseIds,
       })
       setSelectedTemplateIds([])
       onCreated()
@@ -1571,6 +1667,12 @@ function ProgramCreator({
           setFocusMuscleTargets(nextFocus)
           setDeprioritizedMuscleGroupIds(nextDeprioritized)
         }}
+      />
+      <ProgramFocusExerciseFields
+        value={focusExerciseIds}
+        disabled={creating}
+        description="This ordered list is copied into the program's generation intent; it does not change My Plan."
+        onChange={setFocusExerciseIds}
       />
 
       <Field
@@ -2226,6 +2328,9 @@ function downloadText(filename: string, text: string, type: string) {
 }
 
 function programEmphasisSummary(program: Program): string | null {
+  const focusExercises = (program.focusExerciseIds ?? [])
+    .map((id) => getExercise(id)?.name ?? id)
+    .filter((name): name is string => name != null)
   const focus = (program.focusMuscleTargets ?? [])
     .map((target) => {
       const name = MUSCLE_GROUPS.find((muscle) => muscle.id === target.muscleGroupId)?.name
@@ -2236,6 +2341,7 @@ function programEmphasisSummary(program: Program): string | null {
     .map((id) => MUSCLE_GROUPS.find((muscle) => muscle.id === id)?.name ?? null)
     .filter((name): name is string => name != null)
   const parts: string[] = []
+  if (focusExercises.length > 0) parts.push(`Focus lifts: ${focusExercises.join(', ')}`)
   if (focus.length > 0) parts.push(`Focus: ${focus.join(', ')}`)
   if (deprioritized.length > 0) parts.push(`Lower priority: ${deprioritized.join(', ')}`)
   return parts.length > 0 ? parts.join(' · ') : null

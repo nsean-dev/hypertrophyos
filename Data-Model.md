@@ -398,6 +398,7 @@ workout; the logged sets from that workout remain the only performance source of
 | goal | enum | mirrors `PlanConfig.goal` |
 | focus_muscle_targets | array? | optional editable program-generation intent using canonical ids and a five-point total cap; legacy rows default to empty |
 | deprioritized_muscle_group_ids | int[]? | editable program-generation intent capped at five and mutually exclusive with focus targets; legacy rows default to empty |
+| focus_exercise_ids | string[]? | optional ordered program-generation focus-lift intent; normalized unique bundled strength-exercise ids, capped at three; legacy rows default to empty |
 | gym_profile_id | FK? | optional selected gym profile |
 | deload_mode | enum | none / first_cycle / last_cycle; applies a one-set, 10% load reduction to rep-based slots in the selected boundary cycle |
 | created_at / updated_at | datetime | |

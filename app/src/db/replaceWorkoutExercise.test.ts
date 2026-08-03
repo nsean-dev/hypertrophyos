@@ -46,6 +46,7 @@ vi.mock('./db', () => ({
   getPlanConfig: vi.fn(),
   updateSettings: vi.fn(),
   updatePlanConfig: vi.fn(),
+  MAX_FOCUS_EXERCISES: 3,
   DEFAULT_SETTINGS: {},
   DEFAULT_PLAN: {},
 }))
@@ -240,6 +241,7 @@ describe('replaceWorkoutExercise', () => {
       sessionDurationMin: 999,
       trainingSplit: 'push_pull_legs',
       goal: 'endurance',
+      focusExerciseIds: ['  bench  ', 'bench', 'squat'],
     })
 
     expect(mocks.db.programs.put).toHaveBeenCalledWith({
@@ -253,6 +255,7 @@ describe('replaceWorkoutExercise', () => {
       goal: 'endurance',
       focusMuscleTargets: [],
       deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: ['bench', 'squat'],
       updatedAt: expect.any(Number),
     })
     expect(mocks.db.workoutTemplates.put).not.toHaveBeenCalled()

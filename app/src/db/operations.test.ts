@@ -38,6 +38,7 @@ import {
   moveProgramDayInList,
   moveTemplateExerciseInList,
   normalizeBodyMetricPatch,
+  normalizeProgramFocusExerciseIds,
   normalizeHypertrophyOSBackup,
   normalizeProgramExport,
   normalizeWorkoutTemplateExport,
@@ -451,6 +452,7 @@ describe('buildProgramRecord', () => {
       goal: 'strength',
       focusMuscleTargets: [],
       deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: [],
       gymProfileId: 'gp_1',
       deloadMode: 'last_cycle',
       createdAt: 4000,
@@ -473,6 +475,7 @@ describe('buildProgramRecord', () => {
           { muscleGroupId: 1, points: 4 },
         ],
         deprioritizedMuscleGroupIds: [1, 4, 5, 6, 7, 8],
+        focusExerciseIds: ['  bench  ', 'bench', '', 'squat', 'deadlift', 'press'],
       },
       { now: 4000, makeId: idGen() },
     )
@@ -482,6 +485,18 @@ describe('buildProgramRecord', () => {
       { muscleGroupId: 9, points: 3 },
     ])
     expect(program.deprioritizedMuscleGroupIds).toEqual([4, 5, 6, 7, 8])
+    expect(program.focusExerciseIds).toEqual(['bench', 'squat', 'deadlift'])
+  })
+})
+
+describe('normalizeProgramFocusExerciseIds', () => {
+  it('trims, deduplicates, preserves order, and caps program focus lifts', () => {
+    expect(normalizeProgramFocusExerciseIds([' bench ', 'bench', '', 'squat', 'deadlift', 'press'])).toEqual([
+      'bench',
+      'squat',
+      'deadlift',
+    ])
+    expect(normalizeProgramFocusExerciseIds(null)).toEqual([])
   })
 })
 
@@ -502,6 +517,7 @@ describe('buildProgramGenerationPlan', () => {
       gymProfileId: null,
       focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
       deprioritizedMuscleGroupIds: [1, 2, 2, 99],
+      focusExerciseIds: ['  bench  ', 'bench', 'squat'],
     })
 
     expect(generated).toMatchObject({
@@ -513,6 +529,8 @@ describe('buildProgramGenerationPlan', () => {
       activeGymProfileId: null,
       focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
       deprioritizedMuscleGroupIds: [1, 2],
+      focusExercisesEnabled: true,
+      focusExerciseIds: ['bench', 'squat'],
     })
     expect(source).toMatchObject({
       workoutsPerWeek: DEFAULT_PLAN.workoutsPerWeek,
@@ -603,6 +621,7 @@ describe('applyProgramSettingsPatch', () => {
         goal: 'build_muscle',
         focusMuscleTargets: [{ muscleGroupId: 1, points: 2 }],
         deprioritizedMuscleGroupIds: [4],
+        focusExerciseIds: ['bench', 'squat'],
       },
       { now: 4000, makeId: idGen() },
     )
@@ -618,6 +637,7 @@ describe('applyProgramSettingsPatch', () => {
         { muscleGroupId: 1, points: 4 },
       ],
       deprioritizedMuscleGroupIds: [1, 2, 3, 4, 5, 6],
+      focusExerciseIds: ['  deadlift  ', 'deadlift', 'squat', 'bench', 'press'],
     })
 
     expect(updated.focusMuscleTargets).toEqual([
@@ -625,14 +645,17 @@ describe('applyProgramSettingsPatch', () => {
       { muscleGroupId: 9, points: 2 },
     ])
     expect(updated.deprioritizedMuscleGroupIds).toEqual([2, 3, 4, 5, 6])
+    expect(updated.focusExerciseIds).toEqual(['deadlift', 'squat', 'bench'])
     expect(source).toEqual(original)
 
     const cleared = applyProgramSettingsPatch(updated, {
       focusMuscleTargets: null,
       deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: null,
     })
     expect(cleared.focusMuscleTargets).toEqual([])
     expect(cleared.deprioritizedMuscleGroupIds).toEqual([])
+    expect(cleared.focusExerciseIds).toEqual([])
   })
 })
 
@@ -1031,7 +1054,11 @@ describe('buildStarterProgramRecords', () => {
     const definition = listStarterPrograms()[0]
     const result = buildStarterProgramRecords(
       definition,
-      { gymProfileId: 'gp_home', deloadMode: 'last_cycle' },
+      {
+        gymProfileId: 'gp_home',
+        deloadMode: 'last_cycle',
+        focusExerciseIds: ['bench', 'squat', 'deadlift', 'press'],
+      },
       { now: 8000, makeId: idGen() },
     )
 
@@ -1044,6 +1071,7 @@ describe('buildStarterProgramRecords', () => {
       scheduleDays: definition.scheduleDays,
       gymProfileId: 'gp_home',
       deloadMode: 'last_cycle',
+      focusExerciseIds: ['bench', 'squat', 'deadlift'],
       createdAt: 8000,
       updatedAt: 8000,
     })
@@ -2096,6 +2124,7 @@ describe('Program JSON export/import', () => {
     expect(exported.data.program.name).toBe('Program')
     expect(exported.data.program.focusMuscleTargets).toEqual([])
     expect(exported.data.program.deprioritizedMuscleGroupIds).toEqual([])
+    expect(exported.data.program.focusExerciseIds).toEqual([])
     expect(exported.data.workoutTemplates).toHaveLength(2)
     expect(exported.data.templateExercises).toHaveLength(2)
     expect(exported.data.programCycleOverrides).toHaveLength(1)
@@ -2146,6 +2175,7 @@ describe('Program JSON export/import', () => {
             { muscleGroupId: 1, points: 4 },
           ],
           deprioritizedMuscleGroupIds: [1, 4, 5, 6, 7, 8],
+          focusExerciseIds: ['  bench  ', 'bench', 'squat', 'deadlift', 'press'],
         },
       },
     }
@@ -2155,6 +2185,7 @@ describe('Program JSON export/import', () => {
       { muscleGroupId: 9, points: 3 },
     ])
     expect(exported.data.program.deprioritizedMuscleGroupIds).toEqual([4, 5, 6, 7, 8])
+    expect(exported.data.program.focusExerciseIds).toEqual(['bench', 'squat', 'deadlift'])
 
     const imported = buildImportedProgramRecords(exported, { now: 9000, makeId: idGen() })
     expect(imported.program.focusMuscleTargets).toEqual([
@@ -2162,6 +2193,7 @@ describe('Program JSON export/import', () => {
       { muscleGroupId: 9, points: 3 },
     ])
     expect(imported.program.deprioritizedMuscleGroupIds).toEqual([4, 5, 6, 7, 8])
+    expect(imported.program.focusExerciseIds).toEqual(['bench', 'squat', 'deadlift'])
   })
 
   it('rejects malformed portable program exports', () => {
@@ -2668,6 +2700,7 @@ describe('HypertrophyOS JSON backup', () => {
         goal: 'strength',
         focusMuscleTargets: [],
         deprioritizedMuscleGroupIds: [],
+        focusExerciseIds: [],
         gymProfileId: 'gp_1',
         deloadMode: 'last_cycle',
         createdAt: 3000,
@@ -2816,6 +2849,7 @@ describe('HypertrophyOS JSON backup', () => {
         goal: 'strength',
         focusMuscleTargets: [],
         deprioritizedMuscleGroupIds: [],
+        focusExerciseIds: [],
         gymProfileId: 'gp_1',
         deloadMode: 'last_cycle',
         createdAt: 3000,
