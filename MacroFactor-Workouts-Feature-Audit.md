@@ -354,6 +354,9 @@ HypertrophyOS target:
 - Keep Body/Targets/Log, but add a configurable dashboard later.
 - Add active-program vs all-workouts analytics.
 - Separate external-load volume from bodyweight-proxy volume.
+- Add a derived latest-logged-program-cycle vs previous-logged-cycle comparison using sessions,
+  working sets, full reps, and transparent total volume; the captured workout cycle index remains
+  authoritative instead of the advancing program pointer.
 - Add 3RM/10RM estimates if useful, after 1RM is stable.
 
 ## Body metrics and photos

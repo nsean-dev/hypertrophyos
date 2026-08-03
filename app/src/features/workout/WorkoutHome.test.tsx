@@ -133,6 +133,7 @@ vi.mock('../../ui/widgets', () => ({
   TopExercisesWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
     <span data-testid="top-exercises-scope">{scope}:{programId ?? 'all'}</span>
   ),
+  ProgramCycleComparisonWidget: () => null,
   ProgramAdherenceWidget: () => null,
   MaxEffortPromptWidget: () => null,
   BodyCompositionWidget: () => null,

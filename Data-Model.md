@@ -299,6 +299,13 @@ by the same total volume (including bodyweight-proxy volume), and displays worki
 counts. It excludes warm-ups, timed rows, and exercise links that cannot be resolved; it is not a
 persisted field or replacement for the source log or existing engine math.
 
+For an active structured program, the dashboard's **Cycle Comparison** is a derived view over the
+latest two cycle indexes that contain logged rep-based working sets. It reports distinct logged
+sessions, working sets, full reps, and total volume for each cycle, using the captured
+`Workout.programCycleIndex` rather than the program's current pointer. In-progress logged rows are
+included; warm-ups, timed rows, unresolved exercise links, and cycles without working sets are
+excluded. No cycle summary is persisted.
+
 `WarmupSetPrescription` is a planned, non-logged ramp-up entry with `reps` and optional `weight_kg`.
 It is copied with the workout slot and template prescription, but becomes an `ExerciseSet` only
 when the user actually logs the warm-up. This keeps the logged-set source-of-truth invariant

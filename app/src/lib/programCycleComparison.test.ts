@@ -1,0 +1,131 @@
+import { describe, expect, it } from 'vitest'
+import { summarizeProgramCycleComparison } from './programCycleComparison'
+import type { ExerciseSet, Workout, WorkoutExercise } from '../types'
+
+function workout(partial: Partial<Workout>): Workout {
+  return {
+    id: 'workout',
+    name: 'Program day',
+    status: 'completed',
+    source: 'program',
+    startedAt: 1,
+    completedAt: 2,
+    programId: 'program-1',
+    programTemplateId: 'template-1',
+    programCycleIndex: 0,
+    generationReasons: [],
+    ...partial,
+  }
+}
+
+function slot(partial: Partial<WorkoutExercise>): WorkoutExercise {
+  return {
+    id: 'slot',
+    workoutId: 'workout',
+    exerciseId: 'Barbell_Bench_Press_-_Medium_Grip',
+    orderIndex: 0,
+    isFocus: false,
+    supersetGroup: null,
+    targetSets: 3,
+    targetReps: 8,
+    targetWeightKg: 80,
+    restSeconds: 90,
+    progressionAction: null,
+    progressionReasons: [],
+    selectionReasons: [],
+    ...partial,
+  }
+}
+
+function set(partial: Partial<ExerciseSet>): ExerciseSet {
+  return {
+    id: 'set',
+    workoutExerciseId: 'slot',
+    setIndex: 0,
+    reps: 8,
+    weightKg: 80,
+    durationS: null,
+    distanceM: null,
+    incline: null,
+    resistance: null,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    rir: null,
+    hitFailure: false,
+    loggedAt: 0,
+    ...partial,
+  }
+}
+
+describe('program cycle comparison', () => {
+  it('uses the latest two cycles with logged work and includes active sessions', () => {
+    const result = summarizeProgramCycleComparison(
+      'program-1',
+      [
+        workout({ id: 'cycle-0', programCycleIndex: 0, status: 'completed' }),
+        workout({ id: 'cycle-1', programCycleIndex: 1, status: 'in_progress' }),
+        workout({ id: 'other-program', programId: 'program-2', programCycleIndex: 9 }),
+        workout({ id: 'planned', status: 'planned', programCycleIndex: 2 }),
+      ],
+      [
+        slot({ id: 'slot-0', workoutId: 'cycle-0' }),
+        slot({ id: 'slot-1', workoutId: 'cycle-1' }),
+        slot({ id: 'slot-1-bw', workoutId: 'cycle-1', exerciseId: 'Pushups' }),
+        slot({ id: 'slot-other', workoutId: 'other-program' }),
+        slot({ id: 'slot-planned', workoutId: 'planned' }),
+      ],
+      [
+        set({ id: 'c0-1', workoutExerciseId: 'slot-0' }),
+        set({ id: 'c0-warmup', workoutExerciseId: 'slot-0', isWarmup: true }),
+        set({ id: 'c0-timed', workoutExerciseId: 'slot-0', reps: null, weightKg: null, durationS: 60 }),
+        set({ id: 'c1-1', workoutExerciseId: 'slot-1', reps: 10, weightKg: 50 }),
+        set({ id: 'c1-2', workoutExerciseId: 'slot-1', reps: 10, weightKg: 50 }),
+        set({ id: 'c1-bw', workoutExerciseId: 'slot-1-bw', reps: 10, weightKg: null }),
+        set({ id: 'other', workoutExerciseId: 'slot-other', weightKg: 100 }),
+        set({ id: 'unknown', workoutExerciseId: 'unknown', weightKg: 200 }),
+      ],
+      80,
+    )
+
+    expect(result).toEqual({
+      latest: {
+        cycleIndex: 1,
+        workoutCount: 1,
+        workingSets: 3,
+        reps: 30,
+        volumeKg: 1520,
+      },
+      previous: {
+        cycleIndex: 0,
+        workoutCount: 1,
+        workingSets: 1,
+        reps: 8,
+        volumeKg: 640,
+      },
+    })
+  })
+
+  it('returns one latest cycle when no earlier cycle has logged work', () => {
+    expect(summarizeProgramCycleComparison(
+      'program-1',
+      [workout({ id: 'cycle-2', programCycleIndex: 2 })],
+      [slot({ id: 'slot-2', workoutId: 'cycle-2' })],
+      [set({ workoutExerciseId: 'slot-2' })],
+      80,
+    )).toEqual({
+      latest: {
+        cycleIndex: 2,
+        workoutCount: 1,
+        workingSets: 1,
+        reps: 8,
+        volumeKg: 640,
+      },
+      previous: null,
+    })
+  })
+
+  it('returns null when the selected program has no valid logged work', () => {
+    expect(summarizeProgramCycleComparison('program-1', [], [], [], 80)).toBeNull()
+  })
+})

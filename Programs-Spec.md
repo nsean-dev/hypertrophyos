@@ -315,6 +315,27 @@ persisted record:
   same in-progress grace as the existing achievements rules. This view is rebuildable
   from program metadata and logged workout rows and is excluded from backup/schema changes.
 
+### Program cycle comparison dashboard
+
+The Workout dashboard may also expose a derived cycle-comparison card for the active program:
+
+- It reads only `ExerciseSet` rows linked through `WorkoutExercise` to that program's workouts,
+  using the workout's captured `programCycleIndex`; rows with missing program provenance are ignored.
+- A working rep set is a non-warm-up row with a positive full `reps` value. Timed/activity rows,
+  warm-ups, and non-positive rows do not contribute to the comparison.
+- The **latest cycle** is the highest cycle index containing at least one working rep set. The
+  **previous cycle** is the greatest lower cycle index containing working rep sets. This deliberately
+  uses logged history rather than `Program.currentCycleIndex`, because the program pointer advances
+  when a session starts and can be ahead of the user's latest completed or active logged work.
+- Each cycle summary shows distinct logged sessions, working sets, full reps, and derived total
+  volume. Volume uses the existing effective-load formula plus the same conservative bodyweight
+  proxy used by the Volume Mix, recovery, and strength contracts.
+- Logged sets from both `in_progress` and `completed` program workouts count because the logged set
+  remains authoritative; planned workouts with no sets and unresolved links do not.
+- If only one logged cycle exists, the card shows that cycle and explains that another logged cycle
+  is required for comparison. The view is rebuildable and adds no source field, Dexie table, backup
+  field, or cached derived record.
+
 ## Tests
 
 Cover pure builders and backup normalization first:

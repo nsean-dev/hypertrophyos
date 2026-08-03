@@ -49,6 +49,7 @@ import {
   BodyCompositionWidget,
   VolumeMixWidget,
   TopExercisesWidget,
+  ProgramCycleComparisonWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { usePlanConfig } from '../../ui/hooks'
@@ -475,6 +476,7 @@ export default function WorkoutHome() {
         <VolumeMixWidget programId={analyticsProgramId} scope={analyticsScope} />
         <TopExercisesWidget programId={analyticsProgramId} scope={analyticsScope} />
         <ProgramAdherenceWidget />
+        <ProgramCycleComparisonWidget />
         <MaxEffortPromptWidget />
         <BodyCompositionWidget />
       </div>
