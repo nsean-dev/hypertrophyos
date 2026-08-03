@@ -200,6 +200,11 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Cocoons: ['glutes'],
   // This stretch-category row explicitly says to use the lower-back muscles for spinal extension.
   Lower_Back_Curl: ['lower back'],
+  // The bridge and hip-extension rows explicitly recruit the glutes while the source labels another group as primary.
+  Pelvic_Tilt_Into_Bridge: ['glutes'],
+  Rear_Leg_Raises: ['glutes'],
+  // This stretch explicitly raises the toes and names the calf as the additional target.
+  Standing_Hamstring_and_Calf_Stretch: ['calves'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */

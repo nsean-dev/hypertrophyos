@@ -421,6 +421,18 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Pelvic_Tilt_Into_Bridge')?.muscles).toEqual([
+      { muscleGroupId: 5, role: 'primary', weight: 1 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Rear_Leg_Raises')?.muscles).toEqual([
+      { muscleGroupId: 9, role: 'primary', weight: 1 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Standing_Hamstring_and_Calf_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 10, role: 'primary', weight: 1 },
+      { muscleGroupId: 12, role: 'secondary', weight: 0.5 },
+    ])
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
