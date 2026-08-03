@@ -7,6 +7,8 @@ import {
   hydrateCustomExercises,
   imageUrl,
 } from './content'
+import rawExercises from '../data/exercises.json'
+import { SECONDARY_MUSCLE_BACKFILL } from './contentBackfill'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
 
 describe('content / exercise matching', () => {
@@ -575,6 +577,20 @@ describe('content / exercise matching', () => {
       { muscleGroupId: 14, role: 'primary', weight: 1 },
       { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
     ])
+  })
+
+  it('keeps reviewed secondary backfills limited to source rows without secondaries', () => {
+    const sourceById = new Map(
+      (rawExercises as Array<{ id: string; secondaryMuscles?: string[] }>).map((exercise) => [
+        exercise.id,
+        exercise,
+      ]),
+    )
+    const sourceOverlaps = Object.keys(SECONDARY_MUSCLE_BACKFILL).filter(
+      (id) => (sourceById.get(id)?.secondaryMuscles?.length ?? 0) > 0,
+    )
+
+    expect(sourceOverlaps).toEqual([])
   })
 
   it('matches exact dataset names', () => {

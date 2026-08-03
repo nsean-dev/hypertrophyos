@@ -30,6 +30,7 @@ interface RawExercise {
 
 function buildMuscles(raw: RawExercise): ExerciseMuscle[] {
   const byId = new Map<number, ExerciseMuscle>()
+  const sourceSecondaryMuscles = raw.secondaryMuscles ?? []
   const add = (label: string, role: 'primary' | 'secondary', weight: number) => {
     const id = canonicalMuscleId(label)
     if (id == null) return
@@ -40,8 +41,10 @@ function buildMuscles(raw: RawExercise): ExerciseMuscle[] {
     }
   }
   for (const m of raw.primaryMuscles ?? []) add(m, 'primary', 1.0)
-  for (const m of raw.secondaryMuscles ?? []) add(m, 'secondary', 0.5)
-  for (const m of SECONDARY_MUSCLE_BACKFILL[raw.id] ?? []) add(m, 'secondary', 0.5)
+  for (const m of sourceSecondaryMuscles) add(m, 'secondary', 0.5)
+  if (sourceSecondaryMuscles.length === 0) {
+    for (const m of SECONDARY_MUSCLE_BACKFILL[raw.id] ?? []) add(m, 'secondary', 0.5)
+  }
   return [...byId.values()].sort((a, b) => b.weight - a.weight)
 }
 
