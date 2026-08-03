@@ -23,6 +23,7 @@ import {
   moveProgramDay,
   renameProgramDay,
   renameProgram,
+  restartCompletedProgram,
   restoreProgram,
   savePlanAsGymProfile,
   setActiveProgram,
@@ -286,6 +287,20 @@ export default function PlanScreen() {
     }
   }
 
+  async function restartProgramUi(id: string, name: string) {
+    if (busyProgram || !confirm(`Restart program "${name}" from cycle 1, day 1? Prior workout history will be kept.`)) return
+    setBusyProgram(`restart:${id}`)
+    setProgramMessage(null)
+    try {
+      await restartCompletedProgram(id)
+      setProgramMessage('Program restarted from cycle 1, day 1.')
+    } catch (err) {
+      reportError(err, 'Could not restart program')
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
   async function exportProgram(id: string, name: string) {
     if (busyProgram) return
     setBusyProgram(`export:${id}`)
@@ -475,15 +490,27 @@ export default function PlanScreen() {
                         >
                           {expandedProgram === program.id ? 'Done' : 'Days'}
                         </button>
-                        <button
-                          onClick={() => {
-                            void activateProgram(program.id)
-                          }}
-                          disabled={active || !canActivate || busyProgram != null}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
-                        >
-                          {active ? 'Active' : busyProgram === `use:${program.id}` ? 'Using...' : 'Use'}
-                        </button>
+                        {program.status === 'completed' ? (
+                          <button
+                            onClick={() => {
+                              void restartProgramUi(program.id, program.name)
+                            }}
+                            disabled={dayCount === 0 || busyProgram != null}
+                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                          >
+                            {busyProgram === `restart:${program.id}` ? 'Restarting...' : 'Restart'}
+                          </button>
+                        ) : (
+                          <button
+                            onClick={() => {
+                              void activateProgram(program.id)
+                            }}
+                            disabled={active || !canActivate || busyProgram != null}
+                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
+                          >
+                            {active ? 'Active' : busyProgram === `use:${program.id}` ? 'Using...' : 'Use'}
+                          </button>
+                        )}
                         <button
                           onClick={() => {
                             void exportProgram(program.id, program.name)

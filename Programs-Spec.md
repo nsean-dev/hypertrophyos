@@ -112,7 +112,18 @@ The first start operation requires an active program. After the workout and work
 are created successfully, the program pointer advances to the next ordered template day. The pointer
 wraps to day 0 on the next cycle after the final day in a cycle. After the final day of the final
 cycle is started, the program status becomes `completed` and the pointer remains on that completed
-day until a later reactivation/duplicate flow is added.
+day until the user restarts it or duplicates it.
+
+Restarting a completed program is an explicit lifecycle action, not a destructive reset:
+
+- `restartCompletedProgram(programId)` requires a completed program with at least one day.
+- It resets `currentCycleIndex` and `currentTemplateIndex` to zero, makes that program active, and
+  demotes any other active program to library status in one transaction.
+- It preserves the program templates, program id, and every historical `Workout`, `WorkoutExercise`,
+  and `ExerciseSet` row. New starts continue to use the same program provenance, so the logged set
+  remains the source of truth and progression can use the prior run's history.
+- A restart does not rewrite or delete historical logs; users who want an independent adherence
+  history can still use `duplicateProgram`.
 
 When a program day starts, the operation uses the current transparent progression recommendation
 for each slot that has recent working-set history. The program's saved goal selects the progression
@@ -190,7 +201,9 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `renameProgram(programId, name)` updates the local program name without touching its days or logs.
 - `setActiveProgram(programId)` makes one library program active and demotes the previous active
   program to library status without deleting logs; archived programs must be restored first and
-  completed programs should be duplicated before reuse.
+  completed programs use `restartCompletedProgram` or `duplicateProgram`.
+- `restartCompletedProgram(programId)` resets a completed program to its first cycle/day, makes it
+  active, and demotes any previous active program without changing templates or historical logs.
 - `setProgramDeloadMode(programId, deloadMode)` changes the future scheduled-deload boundary for
   an existing program without rewriting its templates or historical workouts.
 - `archiveProgram(programId)` marks a program archived without deleting program days or historical

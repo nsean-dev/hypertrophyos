@@ -2266,6 +2266,35 @@ export async function setActiveProgram(programId: string): Promise<void> {
   })
 }
 
+/** Restart a completed program from its first cycle/day without touching its history. */
+export async function restartCompletedProgram(programId: string): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
+    const target = await db.programs.get(programId)
+    if (!target) throw new Error('Program not found.')
+    if (target.status !== 'completed') {
+      throw new Error('Only completed programs can be restarted.')
+    }
+    const dayCount = await db.workoutTemplates.where('programId').equals(programId).count()
+    if (dayCount < 1) throw new Error('Program has no workout days.')
+
+    const now = Date.now()
+    const activePrograms = await db.programs.where('status').equals('active').toArray()
+    const demoted = activePrograms.map((program) => ({
+      ...program,
+      status: 'library' as ProgramStatus,
+      updatedAt: now,
+    }))
+    if (demoted.length > 0) await db.programs.bulkPut(demoted)
+    await db.programs.put({
+      ...target,
+      status: 'active',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      updatedAt: now,
+    })
+  })
+}
+
 export async function archiveProgram(programId: string): Promise<void> {
   await db.transaction('rw', db.programs, async () => {
     const program = await db.programs.get(programId)

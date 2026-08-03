@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   },
   createGeneratedProgram: vi.fn(),
   createStarterProgram: vi.fn(),
+  restartCompletedProgram: vi.fn(),
   setProgramDeloadMode: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
@@ -61,6 +62,7 @@ vi.mock('../../db/operations', () => ({
   moveProgramDay: vi.fn(),
   renameProgram: vi.fn(),
   renameProgramDay: vi.fn(),
+  restartCompletedProgram: (...args: unknown[]) => mocks.restartCompletedProgram(...args),
   restoreProgram: vi.fn(),
   replaceProgramTemplateExercise: (...args: unknown[]) =>
     mocks.replaceProgramTemplateExercise(...args),
@@ -184,6 +186,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.createGeneratedProgram.mockResolvedValue('program-id')
     mocks.createStarterProgram.mockReset()
     mocks.createStarterProgram.mockResolvedValue('starter-program-id')
+    mocks.restartCompletedProgram.mockReset()
+    mocks.restartCompletedProgram.mockResolvedValue(undefined)
     mocks.setProgramDeloadMode.mockReset()
     mocks.setProgramDeloadMode.mockResolvedValue(undefined)
     mocks.replaceProgramTemplateExercise.mockReset()
@@ -552,5 +556,51 @@ describe('PlanScreen plan input edges', () => {
     await waitFor(() => {
       expect(mocks.setProgramDeloadMode).toHaveBeenCalledWith('prog-1', 'last_cycle')
     })
+  })
+
+  it('restarts a completed program from its first day while preserving the existing program id', async () => {
+    const program: Program = {
+      id: 'prog-1',
+      name: 'Strength block',
+      notes: null,
+      status: 'completed',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 3,
+      currentTemplateIndex: 2,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'upper_lower',
+      goal: 'strength',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 3 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+
+      await user.click(screen.getByRole('button', { name: 'Restart' }))
+
+      await waitFor(() => {
+        expect(confirmMock).toHaveBeenCalledWith(
+          'Restart program "Strength block" from cycle 1, day 1? Prior workout history will be kept.',
+        )
+        expect(mocks.restartCompletedProgram).toHaveBeenCalledWith('prog-1')
+      })
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

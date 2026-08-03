@@ -163,6 +163,7 @@ These are the engines behind the screens — the hard, valuable parts of a rebui
 - **Strength scoring** — per-exercise Est. 1RM and aggregated per-muscle "mSTRENGTH" scores with historical series.
 - **Progression / periodization** — phase-based guidance ("Phase 2 of 4") and set/rep/weight prescription that adapts to logged performance.
 - **Set-target accounting** — weekly volume goals per muscle with primary/secondary weighting (1 / 0.5 sets).
+- **Program lifecycle** — active/library/completed/archived programs can be restarted from the first cycle/day without deleting their prior logs; duplicate remains available for an independent history.
 - **Logging & history** — set-level records, volume and calorie computation, PR detection, streaks, milestones, calendar.
 
 ---

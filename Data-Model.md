@@ -362,6 +362,11 @@ workout; the logged sets from that workout remain the only performance source of
 Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep
 `program_id = null`.
 
+Program lifecycle is source metadata, not workout history: completing a program leaves its prior
+workouts and logged sets intact. An explicit restart may reset a completed program's cycle/day
+pointer and make it active again without changing the program id, templates, or historical rows;
+duplicate the program when an independent history should be tracked.
+
 ---
 
 ## Derived / computed entities
