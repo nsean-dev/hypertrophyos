@@ -242,7 +242,7 @@ export default function ActiveWorkout() {
           >
             <span>
               <span className="block text-sm font-semibold text-ink">Superset editor</span>
-              <span className="block text-xs text-muted-deep">Group strength exercises for alternating sets.</span>
+              <span className="block text-xs text-muted-deep">Group strength exercises into a superset or circuit.</span>
             </span>
             <span className="text-xs font-medium text-muted">{supersetEditorOpen ? 'Close' : 'Edit'}</span>
           </button>
@@ -339,17 +339,21 @@ export default function ActiveWorkout() {
         ) : (
           workoutSections.map((section) => {
             if (section.supersetGroup == null) return renderExerciseCard(section.exercises[0])
+            const isCircuit = section.exercises.length > 2
+            const groupLabel = `${isCircuit ? 'Circuit' : 'Superset'} S${section.supersetGroup}`
             return (
               <section
                 key={`superset-${section.supersetGroup}`}
-                aria-label={`Superset S${section.supersetGroup}`}
+                aria-label={groupLabel}
                 className="rounded-card border border-accent/25 bg-accent/[0.04] p-2"
               >
                 <div className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
                   <p className="text-xs font-bold uppercase tracking-label text-accent">
-                    Superset S{section.supersetGroup}
+                    {groupLabel}
                   </p>
-                  <p className="text-[11px] text-muted-deep">Alternate one set of each</p>
+                  <p className="text-[11px] text-muted-deep">
+                    {isCircuit ? 'Complete one round in order' : 'Alternate one set of each'}
+                  </p>
                 </div>
                 <div className="flex flex-col gap-3">{section.exercises.map(renderExerciseCard)}</div>
               </section>

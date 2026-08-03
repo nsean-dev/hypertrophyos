@@ -64,6 +64,7 @@ const STRENGTH_CATEGORIES = new Set([
   'olympic weightlifting',
   'strongman',
 ])
+const MIN_CIRCUIT_MEMBERS = 2
 type ActivityCategory = 'cardio' | 'stretching'
 
 // Equipment quality tier: prefer standard gym lifts (barbell/dumbbell/machine) over
@@ -108,6 +109,8 @@ export interface GeneratorConfig {
   weightIncrementKg: number
   supersetRestMultiplier: number
   minSupersetRestSeconds: number
+  /** Maximum number of non-competing strength slots in one generated circuit/superset group. */
+  maxCircuitMembers: number
   /** Strength-set budget units reserved for each selected activity slot. */
   activityBudgetUnits: number
   focusPointMultiplier: number
@@ -146,6 +149,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   weightIncrementKg: 2.5,
   supersetRestMultiplier: 0.65,
   minSupersetRestSeconds: 30,
+  maxCircuitMembers: 3,
   activityBudgetUnits: 1,
   focusPointMultiplier: 0.25,
   focusExerciseBonus: 100,
@@ -853,7 +857,15 @@ function canSuperset(a: GeneratedExercise, b: GeneratedExercise): boolean {
   return true
 }
 
-function applySupersets(
+function canJoinCircuit(
+  members: readonly GeneratedExercise[],
+  candidate: GeneratedExercise,
+): boolean {
+  return members.every((member) => canSuperset(member, candidate))
+}
+
+/** Group compatible generated strength slots into deterministic two/three-member blocks. */
+export function applyCircuitGroups(
   exercises: GeneratedExercise[],
   baseRestSeconds: number,
   cfg: GeneratorConfig,
@@ -864,15 +876,23 @@ function applySupersets(
     Math.round(baseRestSeconds * cfg.supersetRestMultiplier),
   )
   const next = exercises.map((e) => ({ ...e }))
+  const maxMembers = Number.isFinite(cfg.maxCircuitMembers)
+    ? Math.max(MIN_CIRCUIT_MEMBERS, Math.floor(cfg.maxCircuitMembers))
+    : MIN_CIRCUIT_MEMBERS
 
   for (let i = 0; i < next.length; i += 1) {
     if (next[i].supersetGroup != null || next[i].isFocus) continue
-    const j = next.findIndex((candidate, idx) => idx > i && canSuperset(next[i], candidate))
-    if (j === -1) continue
-    next[i].supersetGroup = group
-    next[j].supersetGroup = group
-    next[i].restSeconds = restSeconds
-    next[j].restSeconds = restSeconds
+    const members: GeneratedExercise[] = [next[i]]
+    for (let j = i + 1; j < next.length && members.length < maxMembers; j += 1) {
+      const candidate = next[j]
+      if (candidate.supersetGroup != null || candidate.isFocus) continue
+      if (canJoinCircuit(members, candidate)) members.push(candidate)
+    }
+    if (members.length < MIN_CIRCUIT_MEMBERS) continue
+    for (const member of members) {
+      member.supersetGroup = group
+      member.restSeconds = restSeconds
+    }
     group += 1
   }
 
@@ -987,7 +1007,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   )
 
   if (input.plan.circuitsSupersetsEnabled) {
-    built = applySupersets(built, rest, cfg)
+    built = applyCircuitGroups(built, rest, cfg)
   }
 
   const generationReasons: string[] = []

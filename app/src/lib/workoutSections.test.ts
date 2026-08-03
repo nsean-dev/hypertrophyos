@@ -63,6 +63,18 @@ describe('buildWorkoutSections', () => {
     ])
   })
 
+  it('keeps a three-member circuit in one ordered execution section', () => {
+    const sections = buildWorkoutSections([
+      exercise('push', 0, 4),
+      exercise('legs', 1, 4),
+      exercise('core', 2, 4),
+    ])
+
+    expect(sections).toHaveLength(1)
+    expect(sections[0].supersetGroup).toBe(4)
+    expect(sections[0].exercises.map((item) => item.exerciseId)).toEqual(['push', 'legs', 'core'])
+  })
+
   it('groups selected slots at the first selected position and compacts order indices', () => {
     const rows = [
       exercise('first', 0, null),

@@ -23,7 +23,8 @@ operation so a finished timer cannot silently create a record.
 The plan's cardio/stretching/timed toggles are generator-selection controls. The generator creates
 at most one eligible cardio slot and one eligible stretching slot when those toggles are enabled;
 the logger then captures the user's actual duration and optional cardio metrics. Timed intervals
-for strength/bodyweight exercises and circuit scheduling are separate follow-ups.
+for strength/bodyweight exercises remain a separate follow-up; circuit scheduling uses the
+existing `supersetGroup` execution contract.
 
 ## Source-of-truth contract
 

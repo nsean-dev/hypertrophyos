@@ -100,7 +100,9 @@ HypertrophyOS implication:
 Fitbod supports both automatic grouping and manual grouping. Groups can be created in planned or in-progress workouts, reordered as sections, duplicated, unbundled, logged together, and in some cases normalized to use common weights.
 
 HypertrophyOS implication:
-- `superset_group` is not enough long term. We likely need a `WorkoutSection` or `ExerciseGroup` abstraction for circuits/supersets with type, order, rounds, and section actions.
+- The current local-first slice uses `superset_group` for contiguous two/three-member execution
+  blocks without adding schema. A future richer section model may still be needed for explicit
+  type, rounds, common-load normalization, and section actions.
 
 ### Custom exercises
 
@@ -202,8 +204,8 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Rest timer | Auto rest timer and per-exercise rest durations | Built / Partial | Timer exists. Per-exercise recommended rest and notification polish can improve. |
 | Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Engine support exists; execution UX can be expanded. |
-| Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator pairs non-competing exercises contiguously, active workout renders alternating blocks, and the standard view can now manually group/ungroup strength slots; variable-length circuits remain. |
-| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion and variable circuit scheduling remain. |
+| Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator groups two or three non-competing strength exercises contiguously, active workout renders alternating pair blocks or round-based circuit blocks, and the standard view can manually group/ungroup strength slots; common-load normalization remains out of scope. |
+| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots now have a countdown-backed duration logger; strength interval conversion remains. |
 | Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator adds one eligible cardio slot when enabled, while richer cardio programming remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Standard strength/activity cards and guided strength logging accept optional notes; Copy Last carries them forward, existing standard rows edit them, and completed detail/history render them. |
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards now offer deterministic, muscle/equipment-aware replacement before any set is logged; saved-template and broader movement-pattern replacement remain future extensions. |
@@ -291,10 +293,10 @@ Build the missing active-session features:
 - Exercise rating / recommend more / recommend less.
 - Safe session-only exercise replacement with similar-muscle alternatives.
 - Activity-aware cardio and timed/stretching logging over the existing local `ExerciseSet` fields.
-- First-class generated superset execution blocks plus standard-view manual grouping/ungrouping (variable circuits remain future work).
+- First-class generated superset/circuit execution blocks (two or three compatible members) plus standard-view manual grouping/ungrouping.
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
-- Strength timed-interval conversion and manual/variable circuit behavior.
+- Strength timed-interval conversion; manual grouping and generated variable circuit behavior are implemented over the existing execution fields.
 
 ### P4D - Body, reports, and progress
 

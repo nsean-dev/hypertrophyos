@@ -78,7 +78,7 @@ time_per_set ≈ avg_set_seconds + rest_seconds         (e.g. ~40s work + ~90s r
 working_set_budget = floor( (duration_min × 60 × utilization) / time_per_set )
 ```
 - `utilization` ≈ 0.8 (accounts for setup/transitions).
-- Warm-up sets and rest between supersets are added after, then the budget is trimmed if the estimate overshoots `duration`.
+- Warm-up sets and rest between supersets/circuits are added after, then the budget is trimmed if the estimate overshoots `duration`.
 - `experience` nudges `rest_seconds` (advanced lifters rest longer on heavy compounds) and per-exercise rest comes from the rest-timer defaults.
 
 ---
@@ -172,7 +172,7 @@ Compounds skew to the lower end of the range, isolations to the higher end.
 
 - **Warm-up sets** (if enabled): add 1–2 ramp-up sets before the first heavy compound for a muscle (e.g. ~50% then ~75% of working weight), flagged `is_warmup = true` so they're excluded from analytics/recovery.
 - **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
-- **Supersets / circuits** (if enabled): pair non-competing muscles (e.g. a push + a pull, or upper + lower) into a `superset_group`; keep each pair contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Active execution behavior is defined in `Superset-Execution-Spec.md`.
+- **Supersets / circuits** (if enabled): group two or three non-competing strength exercises (e.g. push + legs + core) into a `superset_group`; keep each group contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Candidate compatibility is checked across every existing group member, so shared canonical muscles, shared primary regions, focus lifts, and activity slots stay out. Active execution behavior is defined in `Superset-Execution-Spec.md`.
 - **Timed intervals** (if enabled): convert prescribed strength/bodyweight sets to duration-based
   targets for eligible exercises. Cardio/stretching activity slots use the activity logger's
   actual-duration entry instead; see `Activity-Logging-Spec.md`.

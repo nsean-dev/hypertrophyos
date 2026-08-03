@@ -7,8 +7,10 @@ import {
   scoreExerciseFeedback,
   fitnessDisciplineBonus,
   findRelatedLiftEst1RM,
+  applyCircuitGroups,
   GENERATOR_CONFIG,
   type GeneratorInput,
+  type GeneratedExercise,
 } from './generator'
 import { EXERCISES, getExercise } from '../db/content'
 import { exerciseMatchesAnyLimitation } from '../lib/limitations'
@@ -92,6 +94,20 @@ function compoundSecondarySetTotal(
     )
     return sum + (isCompoundSecondary ? item.targetSets * 0.5 : 0)
   }, 0)
+}
+
+function generatedExercise(exerciseId: string, overrides: Partial<GeneratedExercise> = {}): GeneratedExercise {
+  return {
+    exerciseId,
+    isFocus: false,
+    targetSets: 3,
+    targetReps: 8,
+    targetWeightKg: 50,
+    restSeconds: 90,
+    supersetGroup: null,
+    selectionReasons: [],
+    ...overrides,
+  }
 }
 
 describe('generator', () => {
@@ -676,6 +692,7 @@ describe('generator', () => {
           trainingSplit: 'full_body',
           circuitsSupersetsEnabled: true,
           cardioEnabled: true,
+          stretchingEnabled: true,
         },
       }),
     )
@@ -683,10 +700,16 @@ describe('generator', () => {
     expect(grouped.length).toBeGreaterThanOrEqual(2)
     expect(new Set(grouped.map((e) => e.supersetGroup)).size).toBeGreaterThanOrEqual(1)
     expect(grouped.every((e) => e.restSeconds < GENERATOR_CONFIG.restSecondsByExperience.intermediate)).toBe(true)
+    const generatedGroupSizes = [...new Set(grouped.map((exercise) => exercise.supersetGroup))]
+      .map((group) => grouped.filter((exercise) => exercise.supersetGroup === group).length)
+    expect(generatedGroupSizes.every((size) => size <= GENERATOR_CONFIG.maxCircuitMembers)).toBe(true)
     expect(gen.exercises.find((e) => e.isFocus)?.supersetGroup).toBeNull()
     const cardio = gen.exercises.find((item) => getExercise(item.exerciseId)?.category === 'cardio')
     expect(cardio).toBeDefined()
     expect(cardio?.supersetGroup).toBeNull()
+    const stretching = gen.exercises.find((item) => getExercise(item.exerciseId)?.category === 'stretching')
+    expect(stretching).toBeDefined()
+    expect(stretching?.supersetGroup).toBeNull()
 
     for (const group of new Set(grouped.map((e) => e.supersetGroup))) {
       const indexes = gen.exercises.flatMap((exercise, index) =>
@@ -694,5 +717,55 @@ describe('generator', () => {
       )
       expect(indexes[indexes.length - 1] - indexes[0] + 1).toBe(indexes.length)
     }
+  })
+
+  it('forms a deterministic three-member circuit without exceeding the configured bound', () => {
+    const source = [
+      generatedExercise('Barbell_Bench_Press_-_Medium_Grip'),
+      generatedExercise('Dumbbell_Bench_Press'),
+      generatedExercise('Lying_Leg_Curls'),
+      generatedExercise('Barbell_Full_Squat'),
+      generatedExercise('Crunches'),
+      generatedExercise('Dumbbell_Bicep_Curl'),
+    ]
+    const grouped = applyCircuitGroups(source, GENERATOR_CONFIG.restSecondsByExperience.intermediate, GENERATOR_CONFIG)
+    const firstGroup = grouped.filter((exercise) => exercise.supersetGroup === 1)
+    const reducedRest = Math.max(
+      GENERATOR_CONFIG.minSupersetRestSeconds,
+      Math.round(
+        GENERATOR_CONFIG.restSecondsByExperience.intermediate * GENERATOR_CONFIG.supersetRestMultiplier,
+      ),
+    )
+    const groupIds = [...new Set(
+      grouped.flatMap((exercise) => exercise.supersetGroup == null ? [] : [exercise.supersetGroup]),
+    )]
+
+    expect(firstGroup.map((exercise) => exercise.exerciseId)).toEqual([
+      'Barbell_Bench_Press_-_Medium_Grip',
+      'Lying_Leg_Curls',
+      'Crunches',
+    ])
+    expect(firstGroup.every((exercise) => exercise.restSeconds === reducedRest)).toBe(true)
+    expect(firstGroup).toHaveLength(GENERATOR_CONFIG.maxCircuitMembers)
+    expect(firstGroup.some((exercise) => exercise.exerciseId === 'Dumbbell_Bench_Press')).toBe(false)
+    expect(groupIds.map((group) => grouped.filter((exercise) => exercise.supersetGroup === group).length))
+      .toEqual(expect.arrayContaining([3]))
+    expect(groupIds.every((group) => grouped.filter((exercise) => exercise.supersetGroup === group).length <= GENERATOR_CONFIG.maxCircuitMembers))
+      .toBe(true)
+    const pairOnly = applyCircuitGroups(
+      source,
+      GENERATOR_CONFIG.restSecondsByExperience.intermediate,
+      { ...GENERATOR_CONFIG, maxCircuitMembers: 2 },
+    )
+    const pairGroupSizes = [...new Set(
+      pairOnly.flatMap((exercise) => exercise.supersetGroup == null ? [] : [exercise.supersetGroup]),
+    )].map((group) => pairOnly.filter((exercise) => exercise.supersetGroup === group).length)
+    expect(pairGroupSizes.every((size) => size <= 2)).toBe(true)
+    expect(pairGroupSizes).not.toContain(3)
+    expect(source.every((exercise) => exercise.supersetGroup == null)).toBe(true)
+    const indexes = grouped.flatMap((exercise, index) =>
+      exercise.supersetGroup === 1 ? [index] : [],
+    )
+    expect(indexes[indexes.length - 1] - indexes[0] + 1).toBe(indexes.length)
   })
 })

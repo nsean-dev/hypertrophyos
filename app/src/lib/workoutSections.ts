@@ -61,7 +61,7 @@ export function buildUngroupedWorkoutExercises(
  *
  * Valid superset groups are rendered once, at the position of their first member,
  * with all members in their original relative order. A lone group member remains
- * a standalone section because it cannot be executed as a pair.
+ * a standalone section because it cannot be executed as a group.
  */
 export function buildWorkoutSections(exercises: readonly WorkoutExercise[]): WorkoutSection[] {
   const membersByGroup = new Map<number, WorkoutExercise[]>()

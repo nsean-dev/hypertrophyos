@@ -322,6 +322,21 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Exercise: standalone')).toBeVisible()
   })
 
+  it('labels a three-member execution block as a circuit', () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, exerciseId: 'press-a', supersetGroup: 1, orderIndex: 0 },
+      { ...secondWorkoutExercise, exerciseId: 'legs-b', supersetGroup: 1, orderIndex: 1 },
+      { ...workoutExercise, id: 'workout-exercise-3', exerciseId: 'core-c', supersetGroup: 1, orderIndex: 2 },
+    ]
+
+    renderWorkout()
+
+    const block = screen.getByRole('region', { name: 'Circuit S1' })
+    expect(within(block).getByText('Circuit S1')).toBeVisible()
+    expect(within(block).getByText('Complete one round in order')).toBeVisible()
+    expect(within(block).getAllByText(/Exercise:/)).toHaveLength(3)
+  })
+
   it('groups selected strength slots and can ungroup an existing group', async () => {
     workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
     mocks.getExercise.mockImplementation((id: string) => ({

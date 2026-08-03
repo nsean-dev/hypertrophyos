@@ -194,7 +194,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 
 ### Workout execution add-ons
 - **Rest timer** — auto-starts after logging a set; tone/vibration alert; per-exercise recommended rest duration. (Chip seen in screenshots; full behavior confirmed.)
-- **Supersets & circuits** — group exercises to perform back-to-back. Generated pairs are kept contiguous and rendered as alternating active-workout blocks; standard active mode also supports manual strength-slot grouping/ungrouping, while variable circuits remain future work.
+- **Supersets & circuits** — group exercises to perform back-to-back. Generated two- or three-member non-competing groups are kept contiguous and rendered as alternating/round-based active-workout blocks; standard active mode also supports manual strength-slot grouping/ungrouping.
 - **Plate calculator** — shows which plates to load for a barbell target weight.
 - **Warm-up generation** — auto-added warm-up sets for heavy lifts.
 - **Focus exercises** — choose up to three cornerstone strength lifts in My Plan; eligible selected lifts are prioritized and one is marked as the generated workout focus.
