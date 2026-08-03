@@ -118,6 +118,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   program/template/slot ids and resets its cycle/template pointer to the first day.
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
+- `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch)` updates the
+  selected program-day slot's future-session sets, reps, kg load, and rest values, verifies the slot
+  belongs to the supplied program, preserves its identity/order/focus/group and any non-target
+  metadata, and updates the owning program timestamp in the same transaction. It must not rewrite
+  workouts or logged sets.
 - `moveProgramDay(programId, templateId, direction)` reorders the existing program-owned
   `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
   by identity when possible.
@@ -163,8 +168,8 @@ First program UI should stay utilitarian:
 
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
-- Program detail: ordered day list using template names, exercise counts, and move/duplicate/delete
-  controls.
+- Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
+  controls, and an inline editor for each day's future exercise prescriptions.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -192,6 +197,8 @@ Cover pure builders and backup normalization first:
 
 - program ids, template ids, and template-exercise ids are fresh and internally linked
 - program template order is contiguous
+- program-day prescription edits require the supplied program link, preserve non-target slot fields,
+  update the owning program timestamp, and leave workout/log rows untouched
 - setting one active program demotes the previous active program
 - starting a program day creates a workout and workout exercises but zero sets
 - older backups restore with empty programs

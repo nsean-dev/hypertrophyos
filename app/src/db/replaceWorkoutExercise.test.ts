@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Exercise, TemplateExercise, WorkoutExercise, WorkoutTemplate } from '../types'
+import type { Exercise, Program, TemplateExercise, WorkoutExercise, WorkoutTemplate } from '../types'
 
 const mocks = vi.hoisted(() => ({
   db: {
@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
       put: vi.fn(),
     },
     workoutTemplates: {
+      get: vi.fn(),
+      put: vi.fn(),
+    },
+    programs: {
       get: vi.fn(),
       put: vi.fn(),
     },
@@ -45,6 +49,7 @@ const {
   buildReplacedWorkoutExercise,
   replaceTemplateExercise,
   replaceWorkoutExercise,
+  updateProgramTemplateExercisePrescription,
 } = await import('./operations')
 
 const currentExercise: Exercise = {
@@ -109,6 +114,26 @@ const slot: WorkoutExercise = {
   selectionReasons: ['Primary mover for Chest.'],
 }
 
+const program: Program = {
+  id: 'prog-1',
+  name: 'Strength block',
+  notes: null,
+  status: 'library',
+  source: 'manual',
+  cycleCount: 4,
+  currentCycleIndex: 0,
+  currentTemplateIndex: 0,
+  workoutsPerWeek: 4,
+  scheduleDays: [1, 3, 5, 6],
+  sessionDurationMin: 45,
+  trainingSplit: 'upper_lower',
+  goal: 'strength',
+  gymProfileId: null,
+  deloadMode: 'none',
+  createdAt: 1,
+  updatedAt: 2,
+}
+
 describe('replaceWorkoutExercise', () => {
   beforeEach(() => {
     mocks.getExercise.mockReset().mockReturnValue(replacementExercise)
@@ -116,6 +141,8 @@ describe('replaceWorkoutExercise', () => {
     mocks.db.workoutExercises.put.mockReset().mockResolvedValue(undefined)
     mocks.db.workoutTemplates.get.mockReset().mockResolvedValue(template)
     mocks.db.workoutTemplates.put.mockReset().mockResolvedValue(undefined)
+    mocks.db.programs.get.mockReset().mockResolvedValue(program)
+    mocks.db.programs.put.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.get.mockReset().mockResolvedValue(templateSlot)
     mocks.db.templateExercises.put.mockReset().mockResolvedValue(undefined)
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
@@ -211,6 +238,45 @@ describe('replaceWorkoutExercise', () => {
       /program editor/i,
     )
     expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+  })
+
+  it('updates a program-day prescription and its owning timestamps atomically', async () => {
+    const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+
+    await updateProgramTemplateExercisePrescription(program.id, templateSlot.id, {
+      targetSets: 5,
+      targetReps: 6,
+      targetWeightKg: 82.5,
+      restSeconds: 150,
+    })
+
+    expect(mocks.db.templateExercises.put).toHaveBeenCalledWith({
+      ...templateSlot,
+      targetSets: 5,
+      targetReps: 6,
+      targetWeightKg: 82.5,
+      restSeconds: 150,
+    })
+    expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({
+      ...programTemplate,
+      updatedAt: expect.any(Number),
+    })
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: expect.any(Number),
+    })
+    const templateTimestamp = mocks.db.workoutTemplates.put.mock.calls[0][0].updatedAt
+    const programTimestamp = mocks.db.programs.put.mock.calls[0][0].updatedAt
+    expect(programTimestamp).toBe(templateTimestamp)
+  })
+
+  it('rejects a slot that is not owned by the supplied program without writing', async () => {
+    await expect(
+      updateProgramTemplateExercisePrescription(program.id, templateSlot.id, { targetSets: 5 }),
+    ).rejects.toThrow('Template exercise does not belong to this program.')
+    expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
+    expect(mocks.db.programs.put).not.toHaveBeenCalled()
   })
 
   it('builds a saved-template replacement as a pure, non-mutating operation', () => {

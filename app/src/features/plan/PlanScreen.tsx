@@ -24,13 +24,16 @@ import {
   restoreProgram,
   savePlanAsGymProfile,
   setActiveProgram,
+  getTemplateExercises,
+  updateProgramTemplateExercisePrescription,
 } from '../../db/operations'
-import { EQUIPMENT, EXERCISES } from '../../db/content'
+import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { formatProgramProgress } from '../../lib/programs'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
+import { TemplatePrescriptionForm } from '../../ui/TemplatePrescriptionForm'
 import type { TemplateSummary } from '../../db/operations'
 import type {
   Experience,
@@ -1147,9 +1150,48 @@ function ProgramCreator({
   )
 }
 
+function ProgramDayEditor({
+  programId,
+  templateId,
+}: {
+  programId: string
+  templateId: string
+}) {
+  const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
+
+  if (exercises === undefined) {
+    return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">Loading exercises...</p>
+  }
+  if (exercises.length === 0) {
+    return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">No exercises in this program day.</p>
+  }
+
+  return (
+    <ul className="flex flex-col gap-2 border-t border-ink/[0.07] pt-2">
+      {exercises.map((slot) => {
+        const exerciseName = getExercise(slot.exerciseId)?.name ?? slot.exerciseId
+        return (
+          <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
+            <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
+            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg.</p>
+            <TemplatePrescriptionForm
+              key={`${slot.id}:${slot.exerciseId}`}
+              slot={slot}
+              exerciseName={exerciseName}
+              disabled={false}
+              onSave={(patch) => updateProgramTemplateExercisePrescription(programId, slot.id, patch)}
+            />
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
 function ProgramDayList({ programId }: { programId: string }) {
   const [busyDay, setBusyDay] = useState<string | null>(null)
   const [selectedTemplateId, setSelectedTemplateId] = useState('')
+  const [expandedDayId, setExpandedDayId] = useState<string | null>(null)
   const days = useLiveQuery(() => listProgramDaySummaries(programId), [programId])
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
 
@@ -1252,17 +1294,25 @@ function ProgramDayList({ programId }: { programId: string }) {
             return (
               <li
                 key={template.id}
-                className="flex flex-col gap-2 rounded-lg bg-base-deep px-3 py-2 sm:flex-row sm:items-center"
+                className="flex flex-col gap-2 rounded-lg bg-base-deep px-3 py-2"
               >
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-ink">
-                    Day {index + 1}: {template.name}
-                  </p>
-                  <p className="text-xs text-muted-deep">
-                    {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1.5">
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-ink">
+                      Day {index + 1}: {template.name}
+                    </p>
+                    <p className="text-xs text-muted-deep">
+                      {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-1.5">
+                    <button
+                      onClick={() => setExpandedDayId((current) => current === template.id ? null : template.id)}
+                      disabled={disabled}
+                      className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+                    >
+                      {expandedDayId === template.id ? 'Close editor' : 'Edit exercises'}
+                    </button>
                   <button
                     onClick={() => {
                       void moveDay(template.id, -1)
@@ -1314,7 +1364,11 @@ function ProgramDayList({ programId }: { programId: string }) {
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
+                  </div>
                 </div>
+                {expandedDayId === template.id && (
+                  <ProgramDayEditor programId={programId} templateId={template.id} />
+                )}
               </li>
             )
           })}

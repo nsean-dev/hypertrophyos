@@ -1406,6 +1406,30 @@ export async function updateTemplateExercisePrescription(
   })
 }
 
+/** Update a program-day slot's future-session targets without rewriting workouts or logged sets. */
+export async function updateProgramTemplateExercisePrescription(
+  programId: string,
+  templateExerciseId: string,
+  patch: TemplateExercisePrescriptionPatch,
+): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    const row = await db.templateExercises.get(templateExerciseId)
+    if (!row) throw new Error('Template exercise not found.')
+    const template = await db.workoutTemplates.get(row.templateId)
+    if (!template) throw new Error('Program day not found.')
+    if (template.programId !== program.id) {
+      throw new Error('Template exercise does not belong to this program.')
+    }
+    const updated = applyTemplateExercisePrescription(row, patch)
+    const now = Date.now()
+    await db.templateExercises.put(updated)
+    await db.workoutTemplates.put({ ...template, updatedAt: now })
+    await db.programs.put({ ...program, updatedAt: now })
+  })
+}
+
 /** Replace a saved slot while preserving its structural prescription fields and local history. */
 export async function replaceTemplateExercise(
   templateExerciseId: string,

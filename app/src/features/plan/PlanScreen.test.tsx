@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
-import type { PlanConfig } from '../../types'
+import type { PlanConfig, Program, TemplateExercise, WorkoutTemplate } from '../../types'
 import PlanScreen from './PlanScreen'
 
 const mocks = vi.hoisted(() => ({
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
+  updateProgramTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
 
@@ -38,6 +39,7 @@ vi.mock('../../db/operations', () => ({
   duplicateProgram: vi.fn(),
   duplicateProgramDay: vi.fn(),
   exportProgramJson: vi.fn(),
+  getTemplateExercises: vi.fn(),
   importProgramJson: vi.fn(),
   listGymProfileSummaries: vi.fn(),
   listProgramDaySummaries: vi.fn(),
@@ -49,10 +51,13 @@ vi.mock('../../db/operations', () => ({
   restoreProgram: vi.fn(),
   savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
   setActiveProgram: vi.fn(),
+  updateProgramTemplateExercisePrescription: (...args: unknown[]) =>
+    mocks.updateProgramTemplateExercisePrescription(...args),
 }))
 
 vi.mock('../../db/content', () => ({
   EQUIPMENT: [],
+  getExercise: (id: string) => ({ id, name: id === 'bench' ? 'Barbell Bench Press' : id }),
   EXERCISES: [
     { id: 'bench', name: 'Barbell Bench Press', category: 'strength' },
     { id: 'squat', name: 'Barbell Squat', category: 'powerlifting' },
@@ -138,6 +143,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.updatePlanConfig.mockResolvedValue(undefined)
     mocks.savePlanAsGymProfile.mockReset()
     mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
+    mocks.updateProgramTemplateExercisePrescription.mockReset()
+    mocks.updateProgramTemplateExercisePrescription.mockResolvedValue(undefined)
     vi.mocked(useLiveQuery).mockReset()
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
   })
@@ -307,5 +314,82 @@ describe('PlanScreen plan input edges', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('edits the future prescription for a program day', async () => {
+    const program: Program = {
+      id: 'prog-1',
+      name: 'Strength block',
+      notes: null,
+      status: 'library',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      workoutsPerWeek: 4,
+      scheduleDays: [1, 3, 5, 6],
+      sessionDurationMin: 45,
+      trainingSplit: 'upper_lower',
+      goal: 'strength',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    const template: WorkoutTemplate = {
+      id: 'wt-1',
+      name: 'Upper day',
+      notes: null,
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: 0,
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    const slot: TemplateExercise = {
+      id: 'te-1',
+      templateId: template.id,
+      exerciseId: 'bench',
+      orderIndex: 0,
+      isFocus: true,
+      supersetGroup: null,
+      targetSets: 4,
+      targetReps: 8,
+      targetWeightKg: 80,
+      restSeconds: 120,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 1 }]
+      if (source.includes('listProgramDaySummaries')) return [{ template, exerciseCount: 1 }]
+      if (source.includes('getTemplateExercises')) return [slot]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }), '5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }), '6')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }), '82.5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Rest for Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Rest for Barbell Bench Press' }), '150')
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    await waitFor(() => {
+      expect(mocks.updateProgramTemplateExercisePrescription).toHaveBeenCalledWith('prog-1', 'te-1', {
+        targetSets: 5,
+        targetReps: 6,
+        targetWeightKg: 82.5,
+        restSeconds: 150,
+      })
+    })
   })
 })
