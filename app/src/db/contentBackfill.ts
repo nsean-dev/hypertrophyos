@@ -184,6 +184,9 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Seated_Band_Hamstring_Curl: ['calves'],
   Seated_Leg_Curl: ['calves'],
   Standing_Leg_Curl: ['calves'],
+  // Hip-isolation instructions explicitly move the hip despite the source quadriceps labels.
+  Cable_Hip_Adduction: ['adductors'],
+  Hip_Flexion_with_Band: ['adductors'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */

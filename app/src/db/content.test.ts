@@ -382,6 +382,14 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    const hipIsolationVariants = ['Cable_Hip_Adduction', 'Hip_Flexion_with_Band']
+    for (const id of hipIsolationVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 13,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
