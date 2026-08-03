@@ -125,8 +125,11 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and
   rejects deletion of the final exercise so saved workouts stay directly startable.
 - `updateTemplateExercisePrescription(templateExerciseId, patch)` — explicitly updates only target
-  sets, target reps, target weight (kg internally), and rest seconds for one saved slot in a single
-  local transaction; all other slot fields and all logged history remain unchanged.
+  sets, target reps, target weight (kg internally), target duration (seconds), and rest seconds for
+  one saved slot in a single local transaction; a positive target duration switches the slot to
+  timed logging, clears rep/load advice, and uses target sets as its fixed round count. Blank
+  duration returns the slot to rep-based prescription editing. All other slot fields and all logged
+  history remain unchanged.
 - `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
   slot with a known exercise selected from the current eligible candidate list while preserving
   slot identity/order/focus/grouping, target sets/reps, and rest. It clears target weight,
@@ -168,8 +171,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   `/workout/:id`. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
   up/down/remove controls for existing exercise slots plus an explicit prescription form for target
-  sets, target reps, target weight (entered in kg), and rest seconds. Saving updates only the future
-  template plan; existing workouts and logs are never rewritten. Each slot also has a ranked
+  sets, target reps, target weight (entered in kg), optional target duration, and rest seconds.
+  A positive duration enables fixed timed rounds and sets the rep/load fields aside. Saving updates
+  only the future template plan; existing workouts and logs are never rewritten. Each slot also has a ranked
   `Replace` picker using the current plan's equipment/experience/limitation rules and exercise
   feedback; replacement preserves the slot structure while clearing exercise-specific load advice.
   Template import/export also lives here: the section stays visible with zero saved workouts so a
@@ -191,8 +195,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   prescriptions, and reset source/program links.
 - Template exercise editing: move up/down preserves all prescription fields and compacts order;
   remove compacts order and rejects deleting the final exercise. Prescription editing changes only
-  target sets/reps/weight/rest and preserves exercise identity, order, focus, grouping, timed
-  intervals, warm-ups, and other non-target fields.
+  target sets/reps/weight/duration/rest; a positive duration creates fixed timed rounds and clears
+  rep/load advice, while blank duration returns to rep-based editing. Exercise identity, order,
+  focus, grouping, warm-ups, and other non-target fields remain unchanged.
 - Template exercise replacement: pure replacement preserves the slot id/order/focus/grouping,
   target sets/reps, and rest while clearing weight, timed duration, and warm-ups; the picker uses
   deterministic replacement ranking and the DB operation updates only the future template plan.

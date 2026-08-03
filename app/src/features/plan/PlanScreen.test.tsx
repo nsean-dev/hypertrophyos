@@ -486,6 +486,21 @@ describe('PlanScreen plan input edges', () => {
         targetSets: 5,
         targetReps: 6,
         targetWeightKg: 82.5,
+        targetDurationS: null,
+        restSeconds: 150,
+      })
+    })
+
+    mocks.updateProgramTemplateExercisePrescription.mockClear()
+    await user.type(screen.getByRole('spinbutton', { name: 'Duration for Barbell Bench Press' }), '45')
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    await waitFor(() => {
+      expect(mocks.updateProgramTemplateExercisePrescription).toHaveBeenCalledWith('prog-1', 'te-1', {
+        targetSets: 5,
+        targetReps: null,
+        targetWeightKg: null,
+        targetDurationS: 45,
         restSeconds: 150,
       })
     })

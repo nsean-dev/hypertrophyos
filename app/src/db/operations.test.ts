@@ -1261,6 +1261,30 @@ describe('template exercise editing helpers', () => {
     expect(source.targetReps).toBe(10)
   })
 
+  it('turns a template slot into fixed timed rounds and clears rep/load advice', () => {
+    const source = te({
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: 40,
+      targetDurationS: null,
+    })
+
+    const updated = applyTemplateExercisePrescription(source, {
+      targetSets: 6,
+      targetDurationS: 45,
+      targetReps: 12,
+      targetWeightKg: 50,
+    })
+
+    expect(updated).toMatchObject({
+      targetSets: 6,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 45,
+    })
+    expect(() => applyTemplateExercisePrescription(source, { targetDurationS: 0 })).toThrow(/positive/i)
+  })
+
   it('replaces a template exercise without transferring exercise-specific advice', () => {
     const source = te({
       isFocus: true,

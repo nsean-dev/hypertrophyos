@@ -205,7 +205,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Plate calculator | Barbell plate loading helper | Built | Recently added. Keep unit-aware and configurable. |
 | Warm-up sets | Automatic warm-up prescriptions | Built / Partial | Generated eligible compounds now carry explicit 1–2-step ramp prescriptions, and standard/guided logging can record each planned warm-up as an actual excluded-from-analytics set; richer per-exercise and notification polish remains. |
 | Supersets/circuits | Group exercises and run them back-to-back | Built / Partial | Generator groups two or three non-competing strength exercises contiguously, active workout renders alternating pair blocks or round-based circuit blocks, and the standard view can manually group/ungroup strength slots; common-load normalization remains out of scope. |
-| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots and one generated non-focus strength slot use the countdown-backed duration logger; the offline catalog now includes a fixed six-round cardio interval with round progress and target-duration carry-forward, while a user-authored interval editor and background notifications remain future work. |
+| Timed intervals | Timed exercise mode | Built / Partial | Cardio/stretching slots and one generated non-focus strength slot use the countdown-backed duration logger; the offline catalog includes a fixed six-round cardio interval with round progress and target-duration carry-forward, and saved/program prescription editors can author fixed timed rounds, while per-round variation and background notifications remain future work. |
 | Cardio logging | Duration, distance, incline, resistance | Built / Partial | Active workout cards now write and edit the existing duration/distance/incline/resistance fields; generator adds one eligible cardio slot when enabled, and the on-demand catalog includes a fixed-duration cardio starter, while richer cardio programming remains. |
 | Add set / notes | Add sets and free-form notes during logging | Built / Partial | Standard strength/activity cards and guided strength logging accept optional notes; Copy Last carries them forward, existing standard rows edit them, and completed detail/history render them. |
 | Exercise replacement | Replace with similar movement/equipment option | Built / Partial | Standard active-workout cards, standalone saved-workout editors, and structured program-day editors now offer deterministic, muscle/equipment-aware replacement before any future set is logged; broader movement-pattern replacement remains a future extension. |
@@ -296,7 +296,8 @@ Build the missing active-session features:
 - First-class generated superset/circuit execution blocks (two or three compatible members) plus standard-view manual grouping/ungrouping.
 - Reps-in-reserve, no-more-reps, failure/effort feedback.
 - Better pause, finish, report, and share flows.
-- Strength timed-interval conversion using the existing duration logger; richer multi-round timed programming remains.
+- Strength timed-interval conversion using the existing duration logger; fixed multi-round timed
+  authoring now reuses saved/program prescription editors, while round-specific variation remains.
 
 ### P4D - Body, reports, and progress
 

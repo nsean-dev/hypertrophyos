@@ -1189,6 +1189,7 @@ export interface TemplateExercisePrescriptionPatch {
   targetSets?: number | null
   targetReps?: number | null
   targetWeightKg?: number | null
+  targetDurationS?: number | null
   restSeconds?: number | null
 }
 
@@ -1208,6 +1209,14 @@ function normalizeTemplatePrescriptionWeight(value: number | null): number | nul
   return Math.max(0, value)
 }
 
+function normalizeTemplatePrescriptionDuration(value: number | null): number | null {
+  if (value == null) return null
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error('targetDurationS must be a positive finite number.')
+  }
+  return Math.max(1, Math.round(value))
+}
+
 /** Apply only editable future-session prescription fields without mutating the template slot. */
 export function applyTemplateExercisePrescription(
   source: TemplateExercise,
@@ -1222,6 +1231,13 @@ export function applyTemplateExercisePrescription(
   }
   if ('targetWeightKg' in patch) {
     next.targetWeightKg = normalizeTemplatePrescriptionWeight(patch.targetWeightKg ?? null)
+  }
+  if ('targetDurationS' in patch) {
+    next.targetDurationS = normalizeTemplatePrescriptionDuration(patch.targetDurationS ?? null)
+    if (next.targetDurationS != null) {
+      next.targetReps = null
+      next.targetWeightKg = null
+    }
   }
   if ('restSeconds' in patch) {
     next.restSeconds = normalizeTemplatePrescriptionWhole(patch.restSeconds ?? null, 'restSeconds', 0)

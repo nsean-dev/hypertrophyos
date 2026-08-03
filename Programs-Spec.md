@@ -194,10 +194,11 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
 - `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch)` updates the
-  selected program-day slot's future-session sets, reps, kg load, and rest values, verifies the slot
-  belongs to the supplied program, preserves its identity/order/focus/group and any non-target
-  metadata, and updates the owning program timestamp in the same transaction. It must not rewrite
-  workouts or logged sets.
+  selected program-day slot's future-session sets, reps, kg load, optional duration, and rest values,
+  verifies the slot belongs to the supplied program, preserves its identity/order/focus/group and
+  any non-target metadata, and updates the owning program timestamp in the same transaction. A
+  positive duration enables fixed timed rounds and clears rep/load advice; blank duration returns
+  the slot to rep-based editing. It must not rewrite workouts or logged sets.
 - `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
   that the replacement is a known, different exercise and that the slot belongs to the supplied
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural

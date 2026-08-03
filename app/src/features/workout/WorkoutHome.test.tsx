@@ -370,7 +370,61 @@ describe('WorkoutHome paused sessions', () => {
       targetSets: 5,
       targetReps: 10,
       targetWeightKg: 82.5,
+      targetDurationS: null,
       restSeconds: 120,
+    })
+  })
+
+  it('authors fixed timed rounds through a saved workout editor', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-cardio',
+        name: 'Cardio block',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 1,
+    }
+    const slot: TemplateExercise = {
+      id: 'te-cardio',
+      templateId: 'wt-cardio',
+      exerciseId: 'treadmill',
+      orderIndex: 0,
+      isFocus: true,
+      supersetGroup: null,
+      targetSets: 1,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: null,
+      warmupSets: null,
+      restSeconds: 30,
+    }
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return [slot]
+      return []
+    }) as never)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for treadmill' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Sets for treadmill' }), '6')
+    await user.type(screen.getByRole('spinbutton', { name: 'Duration for treadmill' }), '45')
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    expect(mocks.updateTemplateExercisePrescription).toHaveBeenCalledWith('te-cardio', {
+      targetSets: 6,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 45,
+      restSeconds: 30,
     })
   })
 

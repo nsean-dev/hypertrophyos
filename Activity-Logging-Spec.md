@@ -39,6 +39,11 @@ without retyping it. Circuit scheduling
 uses the existing `supersetGroup` execution contract, and converted timed slots stay outside
 superset/circuit groups.
 
+Saved-workout and program-day prescription editors may author the same fixed timed contract over
+any eligible slot: a positive `targetDurationS` switches the slot to the duration logger, uses
+positive `targetSets` as the round count, and clears rep/load advice. Blank duration keeps the slot
+rep-based. Different durations or rest values per round remain outside this slice.
+
 ## Source-of-truth contract
 
 No new entity, field, Dexie version, or backup format is needed. `logSet` writes activity rows with

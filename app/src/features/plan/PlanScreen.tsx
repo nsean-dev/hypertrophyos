@@ -1340,7 +1340,7 @@ function ProgramDayEditor({
                 {replacementSlot === slot.id ? 'Close' : 'Replace'}
               </button>
             </div>
-            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg.</p>
+            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; add a duration to use timed rounds.</p>
             <TemplatePrescriptionForm
               key={`${slot.id}:${slot.exerciseId}`}
               slot={slot}
