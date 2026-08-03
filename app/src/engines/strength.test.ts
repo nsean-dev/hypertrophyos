@@ -156,8 +156,8 @@ describe('computeStrengthSeries', () => {
 
   it('shows a real as-of trend and excludes future sets (not a flat "now" line)', () => {
     // Light bench 12 weeks ago, heavy bench now. Recency window is 42d, so the early
-    // weekly points see only the light set; if future sets leaked, they'd already read
-    // the heavy score and the series would be flat.
+    // active-day point sees only the light set; if future sets leaked, it would already
+    // read the heavy score and the series would be flat.
     const sets = [
       set({ id: 'light', reps: 5, weightKg: 60, loggedAt: NOW - 12 * WEEK }),
       set({ id: 'heavy', reps: 5, weightKg: 110, loggedAt: NOW }),
@@ -165,6 +165,25 @@ describe('computeStrengthSeries', () => {
     const series = computeStrengthSeries(sets, map, { now: NOW, bodyweightKg: 85, weeks: 16 })
     expect(series.length).toBeGreaterThanOrEqual(2)
     expect(series[series.length - 1].overall).toBeGreaterThan(series[0].overall)
+  })
+
+  it('emits one point per active local day and keeps same-day sets in one as-of snapshot', () => {
+    const sets = [
+      set({ id: 'old', weightKg: 60, loggedAt: NOW - 2 * 86_400_000 }),
+      set({ id: 'old-best', weightKg: 80, loggedAt: NOW - 2 * 86_400_000 + 1_000 }),
+      set({ id: 'today', weightKg: 90, loggedAt: NOW }),
+      set({ id: 'future', weightKg: 200, loggedAt: NOW + 86_400_000 }),
+    ]
+
+    const series = computeExercise1RMSeries(sets, map, CHEST.id, {
+      now: NOW,
+      bodyweightKg: 85,
+      weeks: 1,
+    })
+
+    expect(series).toHaveLength(2)
+    expect(series[0].value).toBeCloseTo(est1RM(80, 5, 12), 1)
+    expect(series[1].value).toBeCloseTo(est1RM(90, 5, 12), 1)
   })
 
   it('returns an empty series when there is no scored history', () => {

@@ -106,20 +106,20 @@ export function useWeeklyTargetHistory(weeks = 6): WeeklyTargetSummary[] | undef
   }, [plan.goal, weeks])
 }
 
-/** Reactive weekly overall-strength trend. undefined while resolving. */
+/** Reactive active-training-day overall-strength trend over the selected week window. */
 export function useStrengthSeries(weeks = 16): StrengthPoint[] | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {
     const now = Date.now()
-    // Each weekly point uses its own trailing recency window, so load that much extra.
+    // Each active-day point uses its own trailing recency window, so load that much extra.
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
     const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
     const map = await exerciseMapFor(sets)
     return computeStrengthSeries(sets, map, { now, bodyweightKg: settings.bodyweightKg, weeks })
-  }, [settings.bodyweightKg])
+  }, [settings.bodyweightKg, weeks])
 }
 
-/** Reactive weekly score trend for one muscle group over `weeks`. */
+/** Reactive active-training-day score trend for one muscle group over `weeks`. */
 export function useMuscleScoreSeries(muscleId: number, weeks: number): SeriesPoint[] | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {
@@ -131,7 +131,7 @@ export function useMuscleScoreSeries(muscleId: number, weeks: number): SeriesPoi
   }, [settings.bodyweightKg, muscleId, weeks])
 }
 
-/** Reactive weekly est-1RM trend for one exercise over `weeks`. */
+/** Reactive active-training-day est-1RM trend for one exercise over `weeks`. */
 export function useExercise1RMSeries(exerciseId: string | undefined, weeks: number): SeriesPoint[] | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {

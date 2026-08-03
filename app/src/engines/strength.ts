@@ -5,6 +5,7 @@
 // land on a comparable 0..~99 band, then the overall score weights muscles by region.
 import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
+import { localDayKey } from '../lib/date'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import type { ExerciseSet } from '../types'
 
@@ -225,12 +226,18 @@ interface SeriesOpts {
   config?: StrengthConfig
 }
 
+function endOfLocalDay(timestamp: number): number {
+  const date = new Date(timestamp)
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1).getTime() - 1
+}
+
 /**
- * Shared weekly as-of series. Each point recomputes scores over only its trailing
- * window [asOf - recency, asOf] (sorted once + binary search, not a full rescan per
- * week) — and the upper bound at asOf keeps sets logged *after* that week out, so the
- * trend reflects real history. `pick` extracts the value charted at each point; weeks
- * with no value (>0) are dropped.
+ * Shared active-day as-of series. Each point represents one local calendar day on
+ * which the user logged a set, and recomputes scores over only that day's trailing
+ * window [asOf - recency, asOf]. The sets are sorted once and searched with binary
+ * bounds, so historical points do not rescan the full input. The `weeks` option is
+ * the chart window, not the number of output points; days without a positive value
+ * for the requested scope are dropped.
  */
 function seriesWith(
   sets: ExerciseSet[],
@@ -240,12 +247,23 @@ function seriesWith(
 ): SeriesPoint[] {
   const cfg = opts.config ?? STRENGTH_CONFIG
   const weeks = opts.weeks ?? 16
+  const windowDays = Math.max(1, Math.round(weeks * 7))
   const recencyMs = cfg.recencyWindowDays * DAY_MS
   const sorted = [...sets].sort((a, b) => a.loggedAt - b.loggedAt)
   const times = sorted.map((s) => s.loggedAt)
+  const windowStartDate = new Date(opts.now)
+  windowStartDate.setHours(0, 0, 0, 0)
+  windowStartDate.setDate(windowStartDate.getDate() - (windowDays - 1))
+  const windowStart = windowStartDate.getTime()
+  const activeDays = new Map<string, number>()
+  for (const set of sorted) {
+    if (set.loggedAt < windowStart || set.loggedAt > opts.now) continue
+    const day = localDayKey(set.loggedAt)
+    activeDays.set(day, Math.min(opts.now, endOfLocalDay(set.loggedAt)))
+  }
+
   const out: SeriesPoint[] = []
-  for (let i = weeks - 1; i >= 0; i--) {
-    const asOf = opts.now - i * 7 * DAY_MS
+  for (const asOf of [...activeDays.values()].sort((a, b) => a - b)) {
     const lo = lowerBound(times, asOf - recencyMs)
     const hi = upperBound(times, asOf)
     if (hi <= lo) continue
@@ -260,7 +278,7 @@ function seriesWith(
   return out
 }
 
-/** Weekly time-series of the overall strength score. */
+/** Active-training-day time-series of the overall strength score. */
 export function computeStrengthSeries(
   sets: ExerciseSet[],
   exerciseIdByWe: Map<string, string>,
@@ -272,7 +290,7 @@ export function computeStrengthSeries(
   }))
 }
 
-/** Weekly time-series of one muscle group's score. */
+/** Active-training-day time-series of one muscle group's score. */
 export function computeMuscleScoreSeries(
   sets: ExerciseSet[],
   exerciseIdByWe: Map<string, string>,
@@ -287,7 +305,7 @@ export function computeMuscleScoreSeries(
   )
 }
 
-/** Weekly time-series of one exercise's best est-1RM (kg). */
+/** Active-training-day time-series of one exercise's best est-1RM (kg). */
 export function computeExercise1RMSeries(
   sets: ExerciseSet[],
   exerciseIdByWe: Map<string, string>,

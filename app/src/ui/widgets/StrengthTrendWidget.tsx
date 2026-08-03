@@ -4,7 +4,7 @@ import Sparkline from '../Sparkline'
 
 export function StrengthTrendWidget() {
   const strength = useStrength()
-  const strengthSeries = useStrengthSeries(8) // Last 8 weeks
+  const strengthSeries = useStrengthSeries(8) // Last 8 weeks, one point per active day
 
   if (!strength || !strengthSeries || strengthSeries.length === 0) {
     return (
@@ -70,7 +70,7 @@ export function StrengthTrendWidget() {
                 <span className={`text-sm font-medium ${getTrendColor(trend)}`}>
                   {trend > 0 ? '+' : ''}{Math.round(trend)} ({trend > 0 ? '+' : ''}{Math.round(trendPercent)}%)
                 </span>
-                <span className="text-xs text-muted-deep">vs last week</span>
+                <span className="text-xs text-muted-deep">vs previous training day</span>
               </div>
               <p className="mt-1 text-xs text-muted-deep">
                 Overall strength score

@@ -725,7 +725,7 @@ function StrengthView() {
       </div>
       {values.length >= 2 && (
         <div className="ol-card p-4">
-          <p className="eyebrow mb-2">Trend - last {values.length} weeks</p>
+          <p className="eyebrow mb-2">Trend - recent training days</p>
           <Sparkline values={values} />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
