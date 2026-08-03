@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, DEFAULT_PLAN } from '../db/db'
+import { getExercise } from '../db/content'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import {
   computeStrength,
@@ -25,6 +26,7 @@ import {
   type PreviousExercisePerformance,
 } from '../lib/previousPerformance'
 import { selectAnalyticsSets } from '../lib/analyticsScope'
+import { summarizeTopExercises, type TopExerciseSummary } from '../lib/exerciseInsights'
 import { summarizeVolumeMix, type VolumeMixSummary } from '../lib/volume'
 import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet, WorkoutExercise } from '../types'
 
@@ -157,6 +159,22 @@ export function useVolumeMix(programId?: string | null): VolumeMixSummary | unde
     const sets = await loadAnalyticsSets(programId, start)
     const map = await exerciseMapFor(sets)
     return summarizeVolumeMix(sets, map, settings.bodyweightKg)
+  }, [settings.bodyweightKg, programId])
+}
+
+/** Reactive current-week top exercises, ranked by derived volume for a dashboard scope. */
+export function useTopExercises(programId?: string | null): TopExerciseSummary[] | undefined {
+  const settings = useSettings()
+  return useLiveQuery(async () => {
+    const { start } = weekBounds(Date.now())
+    const sets = await loadAnalyticsSets(programId, start)
+    const exerciseIdByWe = await exerciseMapFor(sets)
+    const exerciseNameById = new Map<string, string>()
+    for (const exerciseId of new Set(exerciseIdByWe.values())) {
+      const exercise = getExercise(exerciseId)
+      if (exercise) exerciseNameById.set(exerciseId, exercise.name)
+    }
+    return summarizeTopExercises(sets, exerciseIdByWe, exerciseNameById, settings.bodyweightKg)
   }, [settings.bodyweightKg, programId])
 }
 

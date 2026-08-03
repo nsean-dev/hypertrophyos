@@ -293,6 +293,12 @@ volume using the effective-load formula. Bodyweight movements split added load i
 volume and a per-exercise bodyweight-proxy volume using the same conservative proxy table used by
 the recovery and strength engines; warm-ups and timed rows are excluded.
 
+The dashboard's current-week **Top Exercises** list is another derived view over the selected
+analytics scope. It groups logged working sets by normalized exercise, ranks up to three exercises
+by the same total volume (including bodyweight-proxy volume), and displays working-set/full-rep
+counts. It excludes warm-ups, timed rows, and exercise links that cannot be resolved; it is not a
+persisted field or replacement for the source log or existing engine math.
+
 `WarmupSetPrescription` is a planned, non-logged ramp-up entry with `reps` and optional `weight_kg`.
 It is copied with the workout slot and template prescription, but becomes an `ExerciseSet` only
 when the user actually logs the warm-up. This keeps the logged-set source-of-truth invariant
