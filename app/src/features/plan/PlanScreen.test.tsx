@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
     },
   },
   addProgramDay: vi.fn(),
+  addProgramRestDay: vi.fn(),
   addProgramTemplateExercise: vi.fn(),
   createGeneratedProgram: vi.fn(),
   createProgramFromScratch: vi.fn(),
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   regenerateGeneratedProgram: vi.fn(),
   restartCompletedProgram: vi.fn(),
   setProgramDeloadMode: vi.fn(),
+  setProgramDayRestStatus: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
   updatePlanConfig: vi.fn(),
   replaceProgramCycleExercise: vi.fn(),
@@ -51,6 +53,7 @@ vi.mock('../../ui/hooks', () => ({
 vi.mock('../../db/operations', () => ({
   addProgramDay: (...args: unknown[]) => mocks.addProgramDay(...args),
   addProgramDayFromTemplate: vi.fn(),
+  addProgramRestDay: (...args: unknown[]) => mocks.addProgramRestDay(...args),
   addProgramTemplateExercise: (...args: unknown[]) => mocks.addProgramTemplateExercise(...args),
   applyGymProfile: vi.fn(),
   archiveProgram: vi.fn(),
@@ -84,6 +87,7 @@ vi.mock('../../db/operations', () => ({
     mocks.replaceProgramTemplateExercise(...args),
   savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
   setActiveProgram: vi.fn(),
+  setProgramDayRestStatus: (...args: unknown[]) => mocks.setProgramDayRestStatus(...args),
   setProgramDeloadMode: (...args: unknown[]) => mocks.setProgramDeloadMode(...args),
   updateProgramTemplateExercisePrescription: (...args: unknown[]) =>
     mocks.updateProgramTemplateExercisePrescription(...args),
@@ -209,6 +213,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.createStarterProgram.mockResolvedValue('starter-program-id')
     mocks.addProgramDay.mockReset()
     mocks.addProgramDay.mockResolvedValue('day-id')
+    mocks.addProgramRestDay.mockReset()
+    mocks.addProgramRestDay.mockResolvedValue('rest-day-id')
     mocks.addProgramTemplateExercise.mockReset()
     mocks.addProgramTemplateExercise.mockResolvedValue('slot-id')
     mocks.moveProgramTemplateExercise.mockReset()
@@ -221,6 +227,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.restartCompletedProgram.mockResolvedValue(undefined)
     mocks.setProgramDeloadMode.mockReset()
     mocks.setProgramDeloadMode.mockResolvedValue(undefined)
+    mocks.setProgramDayRestStatus.mockReset()
+    mocks.setProgramDayRestStatus.mockResolvedValue(undefined)
     mocks.replaceProgramCycleExercise.mockReset()
     mocks.replaceProgramCycleExercise.mockResolvedValue(undefined)
     mocks.replaceProgramTemplateExercise.mockReset()
@@ -667,6 +675,8 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Days' }))
     await user.click(screen.getByRole('button', { name: 'Add blank day' }))
     expect(mocks.addProgramDay).toHaveBeenCalledWith('prog-1', '')
+    await user.click(screen.getByRole('button', { name: 'Add rest day' }))
+    expect(mocks.addProgramRestDay).toHaveBeenCalledWith('prog-1', 'Rest day')
     await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Exercise to add to Scratch block wt-1' }),

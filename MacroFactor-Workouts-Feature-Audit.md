@@ -153,6 +153,9 @@ HypertrophyOS target:
   day, and removing them. Movement preserves slot identity and cycle overlays; removal cleans the
   selected slot's overlays and can leave a temporary empty authoring day, while program starts
   continue to reject an empty day and historical workout/log rows remain untouched.
+- Program cycles now also support explicit empty rest slots. Workout Home labels the current rest
+  slot and advances it with an explicit skip operation; no workout or logged-set row is created and
+  the weekly calendar schedule remains separate from the ordered cycle block.
 - Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
   pass those bounds into the explainable progression engine. Prescription edits now have explicit
   `this_day` (selected slot), `current_cycle` (an additive overlay for the program pointer's

@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   getExercise: vi.fn(),
   listReplacementCandidates: vi.fn(),
   replaceTemplateExercise: vi.fn(),
+  skipProgramRestDay: vi.fn(),
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
 }))
@@ -92,6 +93,7 @@ vi.mock('../../db/operations', () => ({
   renameTemplate: vi.fn(),
   resumeWorkout: (...args: unknown[]) => mocks.resumeWorkout(...args),
   sortPausedWorkouts: (workouts: Workout[]) => workouts,
+  skipProgramRestDay: (...args: unknown[]) => mocks.skipProgramRestDay(...args),
   updateTemplateExercisePrescription: (...args: unknown[]) => mocks.updateTemplateExercisePrescription(...args),
 }))
 
@@ -271,6 +273,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.getExercise.mockReset().mockReturnValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([])
     mocks.replaceTemplateExercise.mockReset().mockResolvedValue(undefined)
+    mocks.skipProgramRestDay.mockReset().mockResolvedValue(undefined)
     mocks.updateTemplateExercisePrescription.mockReset().mockResolvedValue(undefined)
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
     vi.mocked(useLiveQuery).mockReset()
@@ -366,6 +369,31 @@ describe('WorkoutHome paused sessions', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('shows and skips the active program rest slot without starting a workout', async () => {
+    const values = [
+      [],
+      pausedWorkouts,
+      [],
+      [],
+      [activeProgram],
+      gymProfiles,
+      [{ template: { id: 'rest-1', name: 'Recovery day', isRestDay: true }, exerciseCount: 0 }],
+    ]
+    let callIndex = 0
+    vi.mocked(useLiveQuery).mockImplementation(() => values[callIndex++] as never)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByText('Next: Recovery day · rest day')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Skip rest day' }))
+
+    await waitFor(() => {
+      expect(mocks.skipProgramRestDay).toHaveBeenCalledWith('prog-strength')
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
   it('switches dashboard analytics between all workouts and the active program', async () => {

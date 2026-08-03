@@ -6,6 +6,7 @@ import { EQUIPMENT, getExercise } from '../../db/content'
 import {
   createWorkout,
   createWorkoutFromProgramNextDay,
+  skipProgramRestDay,
   createWorkoutFromOnDemand,
   generateAndCreateWorkout,
   createWorkoutFromTemplateWithOptions,
@@ -82,6 +83,7 @@ export default function WorkoutHome() {
   const [exportingTemplate, setExportingTemplate] = useState<string | null>(null)
   const [importingTemplate, setImportingTemplate] = useState(false)
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
+  const [skippingProgram, setSkippingProgram] = useState<string | null>(null)
   const [startingOnDemand, setStartingOnDemand] = useState<string | null>(null)
   const [resumingWorkout, setResumingWorkout] = useState<string | null>(null)
   const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
@@ -223,7 +225,7 @@ export default function WorkoutHome() {
   }
 
   async function startNextProgramWorkout(programId: string) {
-    if (startingProgram) return
+    if (startingProgram || skippingProgram) return
     setStartingProgram(programId)
     let workoutId: string
     try {
@@ -234,6 +236,18 @@ export default function WorkoutHome() {
       return
     }
     navigate(`/workout/${workoutId}`)
+  }
+
+  async function skipCurrentProgramRestDay(programId: string) {
+    if (startingProgram || skippingProgram) return
+    setSkippingProgram(programId)
+    try {
+      await skipProgramRestDay(programId)
+    } catch (err) {
+      reportError(err, 'Could not skip program rest day')
+    } finally {
+      setSkippingProgram(null)
+    }
   }
 
   async function startOnDemand(slug: string) {
@@ -467,7 +481,16 @@ export default function WorkoutHome() {
           onStartWorkout={(programId) => {
             void startNextProgramWorkout(programId)
           }}
-          disabled={activeWorkout != null || startingProgram != null || startingOnDemand != null || generating}
+          onSkipRestDay={(programId) => {
+            void skipCurrentProgramRestDay(programId)
+          }}
+          disabled={
+            activeWorkout != null ||
+            startingProgram != null ||
+            skippingProgram != null ||
+            startingOnDemand != null ||
+            generating
+          }
         />
         <RecoveryStatusWidget />
         <WeeklyTargetWidget programId={analyticsProgramId} scope={analyticsScope} />
@@ -502,7 +525,9 @@ export default function WorkoutHome() {
                   </h2>
                   {activeProgramDay && (
                     <p className="mt-1 truncate text-sm font-semibold text-ink">
-                      Next: {activeProgramDay.template.name}
+                      Next: {activeProgramDay.template.isRestDay === true
+                        ? `${activeProgramDay.template.name} · rest day`
+                        : activeProgramDay.template.name}
                     </p>
                   )}
                   <p className="mt-1 text-sm text-muted">
@@ -511,18 +536,27 @@ export default function WorkoutHome() {
                 </div>
                 <button
                   onClick={() => {
-                    void startNextProgramWorkout(activeProgram.program.id)
+                    if (activeProgramDay?.template.isRestDay === true) {
+                      void skipCurrentProgramRestDay(activeProgram.program.id)
+                    } else {
+                      void startNextProgramWorkout(activeProgram.program.id)
+                    }
                   }}
                   disabled={
                     startingProgram != null ||
+                    skippingProgram != null ||
                     startingOnDemand != null ||
                     generating ||
                     activeProgram.dayCount === 0
                   }
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-50"
                 >
-                  <PlayIcon className="h-4 w-4" />
-                  {startingProgram === activeProgram.program.id ? 'Starting...' : 'Start next'}
+                  {activeProgramDay?.template.isRestDay === true
+                    ? skippingProgram === activeProgram.program.id ? 'Skipping...' : 'Skip rest day'
+                    : <>
+                        <PlayIcon className="h-4 w-4" />
+                        {startingProgram === activeProgram.program.id ? 'Starting...' : 'Start next'}
+                      </>}
                 </button>
               </div>
             </section>
@@ -714,7 +748,7 @@ export default function WorkoutHome() {
         onStartWorkout={(slug) => {
           void startOnDemand(slug)
         }}
-        disabled={activeWorkout != null || startingProgram != null || generating}
+        disabled={activeWorkout != null || startingProgram != null || skippingProgram != null || generating}
         startingSlug={startingOnDemand}
       />
 

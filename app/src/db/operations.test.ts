@@ -7,6 +7,7 @@ import {
   buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
   buildEmptyProgramDayRecord,
+  buildRestProgramDayRecord,
   buildGeneratedProgramRecords,
   buildRegeneratedProgramRecords,
   buildStarterProgramRecords,
@@ -1046,6 +1047,12 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises).toHaveLength(1)
   })
 
+  it('never instantiates an explicit rest slot as a workout', () => {
+    expect(() => buildWorkoutRecordsFromTemplate(tpl({ isRestDay: true }), [])).toThrow(
+      /rest days do not create workouts/i,
+    )
+  })
+
   it('copies a current progression recommendation into the workout slot without changing the template', () => {
     const source = te({ id: 'te_progression', targetSets: 3, targetReps: 10, targetWeightKg: 60 })
     const recommendation = {
@@ -1761,6 +1768,20 @@ describe('build-from-scratch program helpers', () => {
     })
   })
 
+  it('builds an explicit rest slot with no exercise rows', () => {
+    const day = buildRestProgramDayRecord(' prog_x ', '  ', 2, { now: 5000, makeId: idGen() })
+
+    expect(day).toMatchObject({
+      id: 'wt_1',
+      name: 'Rest day',
+      programId: 'prog_x',
+      programOrderIndex: 2,
+      isRestDay: true,
+      createdAt: 5000,
+      updatedAt: 5000,
+    })
+  })
+
   it('builds a standard manual slot with fresh linkage and starter prescription', () => {
     const slot = buildProgramTemplateExerciseRecord(
       ' wt_x ',
@@ -2253,9 +2274,31 @@ describe('Program JSON export/import', () => {
     expect(exported.data.program.deprioritizedMuscleGroupIds).toEqual([])
     expect(exported.data.program.focusExerciseIds).toEqual([])
     expect(exported.data.workoutTemplates).toHaveLength(2)
+    expect(exported.data.workoutTemplates.every((template) => template.isRestDay === false)).toBe(true)
     expect(exported.data.templateExercises).toHaveLength(2)
     expect(exported.data.programCycleOverrides).toHaveLength(1)
     expect(exported.data.programCycleOverrides?.[0]?.exerciseId).toBeNull()
+  })
+
+  it('preserves valid rest slots and rejects exercise rows under them', () => {
+    const fixture = programExportFixture()
+    fixture.data.workoutTemplates = [
+      tpl({ id: 'wt_rest', name: 'Recovery', programId: 'prog_old', programOrderIndex: 0, isRestDay: true }),
+      tpl({ id: 'wt_training', name: 'Upper', programId: 'prog_old', programOrderIndex: 1 }),
+    ]
+    fixture.data.templateExercises = [
+      te({ id: 'te_training', templateId: 'wt_training', orderIndex: 0 }),
+    ]
+    fixture.data.programCycleOverrides = []
+    const exported = normalizeProgramExport(fixture)
+    expect(exported.data.workoutTemplates[0].isRestDay).toBe(true)
+    expect(exported.data.templateExercises).toHaveLength(1)
+
+    fixture.data.templateExercises = [
+      te({ id: 'te_rest', templateId: 'wt_rest', orderIndex: 0 }),
+      te({ id: 'te_training', templateId: 'wt_training', orderIndex: 0 }),
+    ]
+    expect(() => normalizeProgramExport(fixture)).toThrow(/rest day.*cannot contain exercises/i)
   })
 
   it('imports a portable program with fresh local ids and library status', () => {

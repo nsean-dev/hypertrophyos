@@ -79,15 +79,34 @@ model without selecting saved workouts or asking the generator for exercises:
   exercise and a day owned by the supplied program, then appends a fresh `TemplateExercise` slot.
   The starter prescription is three sets, ten reps, no load, and the current device default rest;
   all future fields remain editable through the normal program prescription editor.
+- `addProgramRestDay(programId, name)` appends an explicit program rest slot with
+  `WorkoutTemplate.isRestDay = true` and no `TemplateExercise` rows. `setProgramDayRestStatus` can
+  mark an empty authoring day as rest or return it to an empty training-day shell; a day with
+  exercises must be emptied before it can become a rest slot.
 - Adding, editing, or reordering source rows never creates or rewrites `Workout` or `ExerciseSet`
   records. A program day with no exercise remains unstartable and reports that requirement when a
   start is attempted; a shell with no days remains a library authoring state until the user adds a
   day.
 
+### Explicit rest-day slots
+
+Rest days are now represented additively in the existing ordered template block rather than by a
+new `ProgramDay` table. A rest slot has `isRestDay = true`, zero exercise prescriptions, and can be
+duplicated, moved, exported, imported, and deleted like any other program slot. Legacy templates
+without the optional field normalize to `false`; standalone saved workouts and generated/starter
+training days always normalize to `false`.
+
+When an active program pointer lands on a rest slot, Workout Home labels it as a rest day and offers
+`skipProgramRestDay(programId)`. The skip uses the same cycle/day pointer transition as a completed
+training day, creates no workout or sets, and can complete the final cycle if the rest slot is last.
+`createWorkoutFromProgramNextDay` rejects a rest slot instead of silently advancing it, preserving
+an explicit user-visible transition. Rest slots do not alter the program's weekly `scheduleDays`;
+they are ordered cycle slots until a richer calendar model is designed.
+
 This path reuses `Program`, `WorkoutTemplate`, and `TemplateExercise`; it adds no Dexie table or
 backup version. Empty program-owned templates are permitted only as an in-progress authoring
-state, while generated, starter, saved-workout, and imported program paths continue to require
-complete day prescriptions.
+state or an explicit rest slot, while generated, starter, saved-workout, and imported training-day
+paths continue to require complete day prescriptions.
 
 ### Program exercise structural editing
 
@@ -192,6 +211,7 @@ Program days are existing `WorkoutTemplate` rows:
 
 - `WorkoutTemplate.programId = program.id`
 - `WorkoutTemplate.programOrderIndex = 0..n-1`
+- `WorkoutTemplate.isRestDay = true` marks an explicit rest slot; missing/false means a training day
 - `TemplateExercise` rows remain the exercise prescriptions for that day
 - standalone saved workouts keep `programId = null`
 
@@ -205,10 +225,11 @@ editor can update the stored intent after creation for an explicit regeneration 
 starting an existing program continues to reuse its stable, editable template block; changing
 either the global plan or the stored program intent does not rewrite that block automatically.
 
-This deliberately avoids a separate `ProgramDay` table for the first build. Rest days are implied by
-`scheduleDays` and the current template pointer. If later cycle-specific rest days, calendar dates,
-or richer per-cycle structure becomes necessary, add records additively rather than rewriting
-templates. The current-cycle overlay uses this record:
+This deliberately avoids a separate `ProgramDay` table. The ordered `WorkoutTemplate` block now
+supports explicit rest slots additively through `isRestDay`; the program's weekly `scheduleDays`
+still describes the calendar cadence, while the pointer walks the ordered cycle slots. If later
+calendar dates or richer per-cycle structure becomes necessary, add records additively rather than
+rewriting templates. The current-cycle overlay uses this record:
 
 ```ts
 export interface ProgramCycleOverride {
@@ -264,6 +285,10 @@ are created successfully, the program pointer advances to the next ordered templ
 wraps to day 0 on the next cycle after the final day in a cycle. After the final day of the final
 cycle is started, the program status becomes `completed` and the pointer remains on that completed
 day until the user restarts it or duplicates it.
+
+If the current ordered template is an explicit rest slot, workout creation rejects it with an
+actionable skip message. `skipProgramRestDay` advances the same pointer without creating a workout;
+consecutive rest slots are skipped one at a time, and a final rest slot can complete the final cycle.
 
 Restarting a completed program is an explicit lifecycle action, not a destructive reset:
 
@@ -513,12 +538,17 @@ First code slice should provide pure builders plus thin Dexie operations:
   by identity when possible.
 - `addProgramDayFromTemplate(programId, templateId)` copies a standalone saved workout into the end
   of an existing program as a fresh program-owned day.
+- `addProgramRestDay(programId, name)` appends an explicit empty rest slot, and
+  `setProgramDayRestStatus(programId, templateId, isRestDay)` toggles only an empty day between
+  rest and training authoring states.
 - `duplicateProgramDay(programId, templateId)` inserts a fresh manual copy of the selected day after
   the source day with copied `TemplateExercise` prescriptions, copied cycle overlays for the copied
   slots, and compacted day order.
 - `deleteProgramDay(programId, templateId)` removes one program day and its slots, rejects deleting
   the final day, compacts day order, and preserves the current next-day template by identity when
   possible.
+- `skipProgramRestDay(programId)` requires the active pointer to be an explicit rest slot and
+  advances the cycle/day pointer without creating a workout or logged set.
 - `deleteProgram(programId)` deletes an unstarted program and all of its source revisions. It rejects
   programs with any historical or active workout provenance so backups cannot contain orphaned program
   or template links; archive is the non-destructive action for programs with history.
@@ -527,8 +557,9 @@ First code slice should provide pure builders plus thin Dexie operations:
 
 Full JSON backup should include `programs`, all program-owned template revisions, and
 `programCycleOverrides` with deterministic ordering. `Program.revision` and
-`WorkoutTemplate.programRevision` are additive fields in backup v8; missing values normalize to zero
-for program-owned rows and null for standalone templates. Missing
+`WorkoutTemplate.programRevision` and `WorkoutTemplate.isRestDay` are additive fields in backup v8;
+missing values normalize to zero/false for program-owned rows and null for standalone templates.
+Rest slots must have no `TemplateExercise` rows. Missing
 `ProgramCycleOverride.exerciseId` values normalize to null, preserving the prior
 prescription-only behavior. The override array is additive to backup v8; older files restore with
 `programCycleOverrides: []`.
@@ -554,7 +585,7 @@ Portable program JSON should be separate from full-device backup:
 
 Import is additive and mints fresh local ids. Program/template/slot/override links from the
 exporting device are rewritten to the new local ids; old program files without the optional
-override array remain valid.
+override array or `isRestDay` field remain valid, with missing rest flags treated as training days.
 
 ## UI scope
 
@@ -625,6 +656,8 @@ Cover pure builders and backup normalization first:
 - scratch-program creation leaves an empty library shell, blank-day creation appends an ordered
   empty manual template, and adding an exercise validates ownership/content and uses starter
   prescription defaults
+- explicit rest-day creation produces an empty flagged slot, toggling requires an empty day, rest
+  slots cannot be instantiated as workouts, and skipping advances the pointer without workout/log rows
 - program exercise movement preserves slot identity/order compaction and cycle overlays, while
   removal compacts the day, removes only the selected slot's overlays, allows a temporary empty
   authoring day, and leaves workout/log rows untouched
@@ -661,6 +694,8 @@ Cover pure builders and backup normalization first:
   match, while canceling leaves the program template untouched
 - setting one active program demotes the previous active program
 - starting a program day creates a workout and workout exercises but zero sets
+- starting a rest slot is rejected, while skipping it advances the pointer and can complete a final
+  cycle without creating a workout or logged set
 - older backups restore with empty programs
 - orphan program-owned templates or missing program links are rejected in backup restore
 - portable program import rewrites all ids and remains additive

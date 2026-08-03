@@ -6,10 +6,16 @@ import { PlayIcon } from '../icons'
 interface NextWorkoutWidgetProps {
   /** The active program id, so the parent can advance the program pointer atomically. */
   onStartWorkout?: (programId: string) => void
+  /** Advance an explicit rest slot without creating a workout. */
+  onSkipRestDay?: (programId: string) => void
   disabled?: boolean
 }
 
-export function NextWorkoutWidget({ onStartWorkout, disabled = false }: NextWorkoutWidgetProps) {
+export function NextWorkoutWidget({
+  onStartWorkout,
+  onSkipRestDay,
+  disabled = false,
+}: NextWorkoutWidgetProps) {
   const activeProgram = useLiveQuery(async () => {
     const programs = await db.programs.where('status').equals('active').toArray()
     return programs[0] || null
@@ -48,6 +54,8 @@ export function NextWorkoutWidget({ onStartWorkout, disabled = false }: NextWork
   const progressPercent = activeProgram.currentTemplateIndex >= 0 && activeProgramDays
     ? Math.round((activeProgram.currentTemplateIndex / activeProgramDays.length) * 100)
     : 0
+  const isRestDay = nextWorkoutDay.template.isRestDay === true
+  const actionAvailable = isRestDay ? onSkipRestDay != null : onStartWorkout != null
 
   return (
     <div className="rounded-card border border-accent/30 bg-focus p-4">
@@ -56,7 +64,9 @@ export function NextWorkoutWidget({ onStartWorkout, disabled = false }: NextWork
           <p className="eyebrow text-accent">Next Workout</p>
           <h3 className="mt-1 truncate font-display text-xl text-ink">{nextWorkoutDay.template.name}</h3>
           <p className="mt-1 text-sm text-muted">
-            {activeProgram.name} • Day {Math.floor(activeProgram.currentTemplateIndex) + 1} of {activeProgramDays?.length || 0}
+            {isRestDay
+              ? `${activeProgram.name} • Rest day`
+              : `${activeProgram.name} • Day ${Math.floor(activeProgram.currentTemplateIndex) + 1} of ${activeProgramDays?.length || 0}`}
           </p>
           <div className="mt-2 flex items-center gap-2">
             <div className="flex-1 h-2 rounded-full bg-ink/10 overflow-hidden">
@@ -68,17 +78,31 @@ export function NextWorkoutWidget({ onStartWorkout, disabled = false }: NextWork
             <span className="text-xs font-medium text-ink">{progressPercent}%</span>
           </div>
         </div>
-        <button
-          onClick={() => {
-            if (!disabled) onStartWorkout?.(activeProgram.id)
-          }}
-          disabled={disabled || !onStartWorkout}
-          className="h-12 w-12 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
-          aria-label={disabled ? 'Resume current workout first' : 'Start next workout'}
-          title={disabled ? 'Resume the current workout before starting the next program day.' : undefined}
-        >
-          <PlayIcon className="h-6 w-6 text-accent-ink" />
-        </button>
+        {isRestDay ? (
+          <button
+            onClick={() => {
+              if (!disabled) onSkipRestDay?.(activeProgram.id)
+            }}
+            disabled={disabled || !actionAvailable}
+            className="rounded-lg bg-accent px-3 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={disabled ? 'Resume current workout first' : 'Skip rest day'}
+            title={disabled ? 'Resume the current workout before advancing the program.' : undefined}
+          >
+            Skip rest day
+          </button>
+        ) : (
+          <button
+            onClick={() => {
+              if (!disabled) onStartWorkout?.(activeProgram.id)
+            }}
+            disabled={disabled || !actionAvailable}
+            className="h-12 w-12 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label={disabled ? 'Resume current workout first' : 'Start next workout'}
+            title={disabled ? 'Resume the current workout before starting the next program day.' : undefined}
+          >
+            <PlayIcon className="h-6 w-6 text-accent-ink" />
+          </button>
+        )}
       </div>
     </div>
   )

@@ -5,6 +5,7 @@ import { db, MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
 import {
   addProgramDay,
   addProgramDayFromTemplate,
+  addProgramRestDay,
   addProgramTemplateExercise,
   applyGymProfile,
   archiveProgram,
@@ -33,6 +34,7 @@ import {
   restoreProgram,
   savePlanAsGymProfile,
   setActiveProgram,
+  setProgramDayRestStatus,
   setProgramDeloadMode,
   getTemplateExercisesForProgramCycle,
   replaceProgramCycleExercise,
@@ -2065,10 +2067,12 @@ function ProgramDayEditor({
   program,
   templateId,
   plan,
+  isRestDay,
 }: {
   program: Program
   templateId: string
   plan: PlanConfig
+  isRestDay: boolean
 }) {
   const [replacementSlot, setReplacementSlot] = useState<string | null>(null)
   const [replacementScope, setReplacementScope] = useState<ProgramReplacementScope>('program')
@@ -2159,6 +2163,15 @@ function ProgramDayEditor({
 
   if (exercises === undefined) {
     return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">Loading exercises...</p>
+  }
+  if (isRestDay) {
+    return (
+      <div className="border-t border-ink/[0.07] pt-2">
+        <p className="rounded-lg bg-surface-2 px-3 py-2 text-xs text-muted-deep">
+          This slot is an explicit rest day. It creates no workout or logged sets. Mark it as a training day above before adding exercises.
+        </p>
+      </div>
+    )
   }
   return (
     <div className="border-t border-ink/[0.07] pt-2">
@@ -2413,6 +2426,30 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     }
   }
 
+  async function addRestDay() {
+    if (busyDay) return
+    setBusyDay('add-rest')
+    try {
+      await surface(addProgramRestDay(programId, newDayName || 'Rest day'), 'Could not add rest day')
+      setNewDayName('')
+    } finally {
+      setBusyDay(null)
+    }
+  }
+
+  async function toggleRestDay(templateId: string, isRestDay: boolean) {
+    if (busyDay) return
+    setBusyDay(`rest:${templateId}`)
+    try {
+      await surface(
+        setProgramDayRestStatus(programId, templateId, !isRestDay),
+        isRestDay ? 'Could not mark program day as training' : 'Could not mark program day as rest',
+      )
+    } finally {
+      setBusyDay(null)
+    }
+  }
+
   async function removeDay(templateId: string, name: string) {
     if (busyDay || !confirm(`Delete day "${name}" from this program?`)) return
     setBusyDay(`delete:${templateId}`)
@@ -2446,6 +2483,14 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
           className="min-h-9 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
         >
           {busyDay === 'add-blank' ? 'Adding...' : 'Add blank day'}
+        </button>
+        <button
+          type="button"
+          onClick={() => void addRestDay()}
+          disabled={busyDay != null}
+          className="min-h-9 rounded bg-surface-2 px-3 py-2 text-xs font-semibold text-muted hover:text-ink disabled:opacity-40"
+        >
+          {busyDay === 'add-rest' ? 'Adding...' : 'Add rest day'}
         </button>
       </div>
       {templates === undefined ? (
@@ -2492,7 +2537,9 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                       Day {index + 1}: {template.name}
                     </p>
                     <p className="text-xs text-muted-deep">
-                      {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+                      {template.isRestDay === true
+                        ? 'Explicit rest day · no workout created'
+                        : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}`}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5">
@@ -2501,8 +2548,22 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                       disabled={disabled}
                       className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
                     >
-                      {expandedDayId === template.id ? 'Close editor' : 'Edit exercises'}
+                      {expandedDayId === template.id
+                        ? 'Close editor'
+                        : template.isRestDay === true ? 'View rest day' : 'Edit exercises'}
                     </button>
+                    {(template.isRestDay === true || exerciseCount === 0) && (
+                      <button
+                        type="button"
+                        onClick={() => void toggleRestDay(template.id, template.isRestDay === true)}
+                        disabled={disabled}
+                        className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+                      >
+                        {busyDay === `rest:${template.id}`
+                          ? 'Saving...'
+                          : template.isRestDay === true ? 'Mark training day' : 'Mark rest day'}
+                      </button>
+                    )}
                   <button
                     onClick={() => {
                       void moveDay(template.id, -1)
@@ -2557,7 +2618,12 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                   </div>
                 </div>
                 {expandedDayId === template.id && (
-                  <ProgramDayEditor program={program} templateId={template.id} plan={plan} />
+                  <ProgramDayEditor
+                    program={program}
+                    templateId={template.id}
+                    plan={plan}
+                    isRestDay={template.isRestDay === true}
+                  />
                 )}
               </li>
             )

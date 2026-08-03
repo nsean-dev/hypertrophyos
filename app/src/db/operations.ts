@@ -781,6 +781,7 @@ export function buildTemplateFromWorkout(
     programId: null,
     programOrderIndex: null,
     programRevision: null,
+    isRestDay: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -808,6 +809,9 @@ export function buildWorkoutRecordsFromTemplate(
     progressionByTemplateExerciseId?: ReadonlyMap<string, ProgressionRecommendation>
   } = {},
 ): { workout: Workout; workoutExercises: WorkoutExercise[] } {
+  if (template.isRestDay === true) {
+    throw new Error('Rest days do not create workouts.')
+  }
   const {
     now = Date.now(),
     makeId = newId,
@@ -875,6 +879,7 @@ export function buildOnDemandWorkoutRecords(
     programId: null,
     programOrderIndex: null,
     programRevision: null,
+    isRestDay: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -921,6 +926,7 @@ export function buildImportedTemplateRecords(
     programId: null,
     programOrderIndex: null,
     programRevision: null,
+    isRestDay: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -981,6 +987,7 @@ export function buildImportedProgramRecords(
       programId,
       programOrderIndex: index,
       programRevision: programRevisionOf(program),
+      isRestDay: template.isRestDay === true,
       createdAt: now,
       updatedAt: now,
     }
@@ -1153,6 +1160,7 @@ export function buildProgramRecordsFromTemplates(
       programId: program.id,
       programOrderIndex: index,
       programRevision: programRevisionOf(program),
+      isRestDay: false,
       createdAt: now,
       updatedAt: now,
     }
@@ -1218,6 +1226,7 @@ function buildGeneratedProgramDayRecords(
       programId: program.id,
       programOrderIndex: index,
       programRevision: programRevisionOf(program),
+      isRestDay: false,
       createdAt: now,
       updatedAt: now,
     }
@@ -1372,6 +1381,7 @@ export function buildStarterProgramRecords(
     sourceWorkoutId: null,
     programId: program.id,
     programOrderIndex,
+    isRestDay: false,
     createdAt: now,
     updatedAt: now,
   }))
@@ -1419,6 +1429,7 @@ export function buildDuplicatedTemplateRecords(
     programId: null,
     programOrderIndex: null,
     programRevision: null,
+    isRestDay: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -2603,7 +2614,7 @@ export async function exportWorkoutTemplateJson(templateId: string): Promise<str
     kind: TEMPLATE_EXPORT_KIND,
     version: TEMPLATE_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { template, templateExercises },
+    data: { template: { ...template, isRestDay: false }, templateExercises },
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }
@@ -2625,6 +2636,7 @@ export async function exportProgramJson(programId: string): Promise<string> {
   const workoutTemplates = (await listCurrentProgramTemplates(program)).map((template) => ({
     ...template,
     programRevision: programRevisionOf(program),
+    isRestDay: template.isRestDay === true,
   }))
   const templateIds = new Set(workoutTemplates.map((template) => template.id))
   const templateExercises = (await db.templateExercises.toArray())
@@ -2942,6 +2954,7 @@ export function buildProgramDayRecordsFromTemplate(
     programId,
     programOrderIndex: Math.max(0, Math.round(programOrderIndex)),
     programRevision: normalizeProgramRevision(programRevision),
+    isRestDay: false,
     createdAt: now,
     updatedAt: now,
   }
@@ -2975,6 +2988,34 @@ export function buildEmptyProgramDayRecord(
     programId: cleanProgramId,
     programOrderIndex: safeOrderIndex,
     programRevision: normalizeProgramRevision(programRevision),
+    isRestDay: false,
+    createdAt: now,
+    updatedAt: now,
+  }
+}
+
+/** Build an explicit rest slot for the in-progress program authoring flow (pure — no slots). */
+export function buildRestProgramDayRecord(
+  programId: string,
+  name: string,
+  programOrderIndex: number,
+  { now = Date.now(), makeId = newId, programRevision = DEFAULT_PROGRAM_REVISION }: BuilderOptions = {},
+): WorkoutTemplate {
+  const cleanProgramId = programId.trim()
+  if (!cleanProgramId) throw new Error('Program id is required.')
+  const safeOrderIndex = Number.isFinite(programOrderIndex)
+    ? Math.max(0, Math.round(programOrderIndex))
+    : 0
+  return {
+    id: makeId('wt'),
+    name: name.trim() || 'Rest day',
+    notes: null,
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: cleanProgramId,
+    programOrderIndex: safeOrderIndex,
+    programRevision: normalizeProgramRevision(programRevision),
+    isRestDay: true,
     createdAt: now,
     updatedAt: now,
   }
@@ -3680,6 +3721,68 @@ export async function addProgramDay(programId: string, name: string): Promise<st
   return addedTemplateId
 }
 
+/** Append an explicit rest slot to an existing program; it never creates exercise rows. */
+export async function addProgramRestDay(programId: string, name: string): Promise<string> {
+  const cleanProgramId = programId.trim()
+  if (!cleanProgramId) throw new Error('Program id is required.')
+  let addedTemplateId = ''
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
+    const program = await db.programs.get(cleanProgramId)
+    if (!program) throw new Error('Program not found.')
+    const existing = await listCurrentProgramTemplates(program)
+    const now = Date.now()
+    const template = buildRestProgramDayRecord(program.id, name, existing.length, {
+      now,
+      programRevision: programRevisionOf(program),
+    })
+    await db.workoutTemplates.put(template)
+    await db.programs.put({ ...program, updatedAt: now })
+    addedTemplateId = template.id
+  })
+  return addedTemplateId
+}
+
+/** Toggle an empty program day between an explicit rest slot and a training slot. */
+export async function setProgramDayRestStatus(
+  programId: string,
+  templateId: string,
+  isRestDay: boolean,
+): Promise<void> {
+  await db.transaction(
+    'rw',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+      const program = await db.programs.get(programId)
+      if (!program) throw new Error('Program not found.')
+      const template = await db.workoutTemplates.get(templateId)
+      if (!template || !isCurrentProgramTemplate(program, template)) {
+        throw new Error('Program day not found.')
+      }
+      const existing = await db.templateExercises.where('templateId').equals(template.id).toArray()
+      if (isRestDay && existing.length > 0) {
+        throw new Error('Remove the exercises before marking this day as a rest day.')
+      }
+      const now = Date.now()
+      if (isRestDay) {
+        const exerciseIds = new Set(existing.map((exercise) => exercise.id))
+        const staleOverrides = await db.programCycleOverrides
+          .where('programId')
+          .equals(program.id)
+          .filter((override) => exerciseIds.has(override.templateExerciseId))
+          .toArray()
+        if (staleOverrides.length > 0) {
+          await db.programCycleOverrides.bulkDelete(staleOverrides.map((override) => override.id))
+        }
+      }
+      await db.workoutTemplates.put({ ...template, isRestDay, updatedAt: now })
+      await db.programs.put({ ...program, updatedAt: now })
+    },
+  )
+}
+
 /** Append a known exercise slot to a program-owned day with the standard starter prescription. */
 export async function addProgramTemplateExercise(
   programId: string,
@@ -3707,6 +3810,9 @@ export async function addProgramTemplateExercise(
       const template = await db.workoutTemplates.get(cleanTemplateId)
       if (!template || !isCurrentProgramTemplate(program, template)) {
         throw new Error('Program day not found.')
+      }
+      if (template.isRestDay === true) {
+        throw new Error('Mark this program day as a training day before adding exercises.')
       }
       const existing = await db.templateExercises.where('templateId').equals(template.id).toArray()
       const now = Date.now()
@@ -3795,6 +3901,9 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       const dayIndex = clamp(Math.round(program.currentTemplateIndex), 0, templates.length - 1)
       const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
       const template = templates[dayIndex]
+      if (template.isRestDay === true) {
+        throw new Error('Current program day is a rest day. Skip it before starting a workout.')
+      }
       const sourceTemplateExercises = await getTemplateExercises(template.id)
       const currentExerciseIds = new Set(sourceTemplateExercises.map((exercise) => exercise.id))
       const cycleOverrides = await db.programCycleOverrides
@@ -3858,6 +3967,23 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
     },
   )
   return workoutId
+}
+
+/** Advance an active program over its current explicit rest slot without creating a workout. */
+export async function skipProgramRestDay(programId: string): Promise<void> {
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    if (program.status !== 'active') throw new Error('Program must be active to skip its rest day.')
+    const templates = await listCurrentProgramTemplates(program)
+    if (templates.length === 0) throw new Error('Program has no workout days.')
+    const dayIndex = clamp(Math.round(program.currentTemplateIndex), 0, templates.length - 1)
+    if (templates[dayIndex]?.isRestDay !== true) {
+      throw new Error('Current program day is not a rest day.')
+    }
+    const pointer = advanceProgramPointer(program, templates.length)
+    await db.programs.put({ ...program, ...pointer, updatedAt: Date.now() })
+  })
 }
 
 export async function deleteProgram(programId: string): Promise<void> {
@@ -5260,6 +5386,7 @@ function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate
       programId == null
         ? null
         : normalizeProgramRevision(nullableWholeNumber(obj, 'programRevision', label)),
+    isRestDay: optionalBoolField(obj, 'isRestDay', label, false),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
   }
@@ -5466,6 +5593,10 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
     if (!templateIds.has(te.templateId)) {
       throw new Error(`Program exercise ${te.id} points to a missing template.`)
     }
+    const template = workoutTemplates.find((item) => item.id === te.templateId)
+    if (template?.isRestDay === true) {
+      throw new Error(`Program rest day ${template.id} cannot contain exercises.`)
+    }
   }
   const templateExerciseById = new Map(templateExercises.map((exercise) => [exercise.id, exercise]))
   const rawOverrides = data.programCycleOverrides
@@ -5593,6 +5724,10 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   for (const te of data.templateExercises) {
     if (!templateIds.has(te.templateId)) {
       throw new Error(`Backup template exercise ${te.id} points to a missing template.`)
+    }
+    const template = data.workoutTemplates.find((item) => item.id === te.templateId)
+    if (template?.isRestDay === true) {
+      throw new Error(`Backup rest day ${template.id} cannot contain exercises.`)
     }
   }
   const templateExerciseById = new Map(data.templateExercises.map((exercise) => [exercise.id, exercise]))
@@ -5788,6 +5923,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
         ...template,
         programRevision:
           template.programId == null ? null : normalizeProgramRevision(template.programRevision),
+        isRestDay: template.programId == null ? false : template.isRestDay === true,
       })).sort(
         (a, b) => a.updatedAt - b.updatedAt || a.id.localeCompare(b.id),
       ),

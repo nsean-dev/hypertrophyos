@@ -142,6 +142,8 @@ export interface WorkoutTemplate {
   programOrderIndex: number | null
   /** Owning Program source-plan revision; legacy program rows default to 0. */
   programRevision?: number | null
+  /** Program-only rest slot; standalone saved workouts and legacy rows default to false. */
+  isRestDay?: boolean
   createdAt: number
   updatedAt: number
 }

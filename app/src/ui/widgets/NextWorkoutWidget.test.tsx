@@ -66,6 +66,33 @@ describe('NextWorkoutWidget', () => {
     expect(onStartWorkout).toHaveBeenCalledWith('program-1')
   })
 
+  it('offers an explicit rest-day skip instead of starting a workout', () => {
+    const onStartWorkout = vi.fn()
+    const onSkipRestDay = vi.fn()
+    mocks.liveValues = [
+      {
+        id: 'program-1',
+        name: 'Strength Base',
+        currentTemplateIndex: 1,
+      },
+      [{ template: { id: 'template-1', name: 'Rest day', isRestDay: true } }],
+    ]
+
+    render(
+      <NextWorkoutWidget
+        onStartWorkout={onStartWorkout}
+        onSkipRestDay={onSkipRestDay}
+      />,
+    )
+
+    expect(screen.getByText('Strength Base • Rest day')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Skip rest day' }))
+
+    expect(onSkipRestDay).toHaveBeenCalledOnce()
+    expect(onSkipRestDay).toHaveBeenCalledWith('program-1')
+    expect(onStartWorkout).not.toHaveBeenCalled()
+  })
+
   it('disables the card while another workout is active', () => {
     const onStartWorkout = vi.fn()
     mocks.liveValues = [

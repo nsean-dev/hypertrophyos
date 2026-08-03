@@ -364,6 +364,7 @@ See `Saved-Workouts-Spec.md`.
 | program_id | text? | forward-compat: owning Program (null = standalone saved workout) |
 | program_order_index | int? | forward-compat: position within its Program |
 | program_revision | int? | owning Program source-plan revision; null for standalone rows; legacy program rows default to 0 |
+| is_rest_day | bool? | program-only explicit rest slot; standalone saved workouts and legacy rows default to false; rest slots have no `TemplateExercise` rows |
 | created_at / updated_at | datetime | |
 
 ### TemplateExercise
@@ -434,6 +435,13 @@ same prescription shape used by other program paths, with standard starter sets/
 device's default rest setting. Reordering changes only contiguous `order_index`; removing a slot
 also removes only its future cycle overlays. No workout or logged-set row is created or rewritten by
 authoring.
+
+An explicit program rest day is an additive `WorkoutTemplate` flag (`is_rest_day = true`) with zero
+`TemplateExercise` rows. It is a runnable program slot only in the sense that the active pointer may
+land on it: starting it is rejected, and the user advances the pointer with the rest-day skip
+operation. Marking a day as rest requires an empty day; unmarking it returns an empty training-day
+authoring shell. Skipping or editing a rest slot never creates or rewrites a `Workout` or
+`ExerciseSet`, and legacy rows without the flag normalize to a training day.
 
 The program owns one shared ordered template block across its cycles; prescription edits mutate
 those source templates, not individual cycle instances. The program editor can update one selected
@@ -551,7 +559,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
 - **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps` and `setType`; the parser continues to accept the older 11-column and 12-column exports for round-trip compatibility with data already created by the app.
-**Full JSON backup (format v8):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, `programRevision`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType`, `machineStationProfiles`, `programRevision`, and cycle-only `exerciseId` values to empty/zero/null and infer missing logged `setType` from their existing warm-up and duration fields, so the current v8 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v8 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+**Full JSON backup (format v8):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, and `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record; old backups default missing planned `setType`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null and infer missing logged `setType` from their existing warm-up and duration fields, so the current v8 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v8 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves
