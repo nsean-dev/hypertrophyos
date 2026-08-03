@@ -325,6 +325,18 @@ describe('content / exercise matching', () => {
         weight: 0.5,
       })
     }
+    const hangingSupportedCoreVariants = [
+      'Hanging_Leg_Raise',
+      'Hanging_Pike',
+      'Knee_Hip_Raise_On_Parallel_Bars',
+    ]
+    for (const id of hangingSupportedCoreVariants) {
+      expect(getExercise(id)?.muscles).toContainEqual({
+        muscleGroupId: 2,
+        role: 'secondary',
+        weight: 0.5,
+      })
+    }
     expect(getExercise('Monster_Walk')?.muscles).toContainEqual({
       muscleGroupId: 11,
       role: 'secondary',
