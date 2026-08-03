@@ -218,6 +218,10 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // Crossed ankle/knee glute-mobility rows explicitly place and draw the leg through the hip region.
   Ankle_On_The_Knee: ['adductors'],
   'Piriformis-SMR': ['adductors'],
+  // This sit-up instruction explicitly combines hip and spinal flexion with the abdominal primary.
+  '3_4_Sit-Up': ['adductors'],
+  // This lat stretch explicitly uses the abdominal muscles to stabilize the torso.
+  'Side-Lying_Floor_Stretch': ['abdominals'],
   // Janda sit-ups explicitly tighten the glutes and hamstrings during the abdominal ascent.
   'Janda_Sit-Up': ['glutes', 'hamstrings'],
   // Dead-bug setup explicitly squeezes the glutes while maintaining pelvic and lumbar position.

@@ -60,10 +60,10 @@ following app-authored fallbacks at normalization time:
 | Instructions | 5 | Add short original instructions only where the source has none. |
 | Force | 8 | Fill only a single, unambiguous push, pull, or static direction. |
 | Mechanic | 6 | Fill only clearly compound strength or athletic movement patterns. |
-| Secondary muscles | 165 | Add only reviewed links with a clear movement-pattern rationale. |
+| Secondary muscles | 167 | Add only reviewed links with a clear movement-pattern rationale. |
 
 This keeps source provenance auditable while making the runtime library useful
-for browsing and logging. It does not infer secondary muscles broadly: 110 of
+for browsing and logging. It does not infer secondary muscles broadly: 108 of
 the 272 rows without source secondaries still require a separate, reviewed
 mapping pass.
 
@@ -121,7 +121,7 @@ app-authored backfills; the raw source table above remains unchanged.
 | Hamstrings | 79 | 178.5 |
 | Triceps | 71 | 145.0 |
 | Glutes | 22 | 136.5 |
-| Abdominals | 93 | 121.0 |
+| Abdominals | 93 | 121.5 |
 | Calves | 28 | 122.0 |
 | Chest | 84 | 115.5 |
 | Upper Back | 72 | 107.0 |
@@ -129,7 +129,7 @@ app-authored backfills; the raw source table above remains unchanged.
 | Lower Back | 27 | 84.0 |
 | Forearms | 26 | 104.5 |
 | Traps | 23 | 72.0 |
-| Hips / Adductors | 21 | 54.5 |
+| Hips / Adductors | 21 | 55.0 |
 
 Every group has enough coverage to generate varied workouts. Glutes and calves
 are light as primary movers but are well represented as secondary muscles in
@@ -144,7 +144,7 @@ compound lower-body work.
 2. The app can import the attached sample workout export at 100/100 unique
    exercise-name coverage after aliases plus the two project-authored entries.
 3. Outstanding cleanup:
-   - Enrich secondary muscles on the remaining 110 of 272 rows.
+   - Enrich secondary muscles on the remaining 108 of 272 rows.
    - Validate the bundled exercise-photo catalog on real devices, including
      install quota, service-worker update, and eviction behavior.
    - Add exact photos for project-authored text-only entries when licensed

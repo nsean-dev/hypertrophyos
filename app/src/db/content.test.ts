@@ -437,6 +437,14 @@ describe('content / exercise matching', () => {
         { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
       ])
     }
+    expect(getExercise('3_4_Sit-Up')?.muscles).toEqual([
+      { muscleGroupId: 14, role: 'primary', weight: 1 },
+      { muscleGroupId: 13, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Side-Lying_Floor_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 4, role: 'primary', weight: 1 },
+      { muscleGroupId: 14, role: 'secondary', weight: 0.5 },
+    ])
     const hipFlexorQuadStretchVariants = [
       'Intermediate_Hip_Flexor_and_Quad_Stretch',
       'Lying_Prone_Quadriceps',
