@@ -2,9 +2,11 @@ import { findExerciseByName } from '../db/content'
 
 export interface OnDemandExerciseDefinition {
   exerciseName: string
-  targetSets: number
-  targetReps: number
+  targetSets: number | null
+  targetReps: number | null
   restSeconds: number
+  /** Optional fixed starting duration for authored cardio/stretching activity slots. */
+  targetDurationS?: number | null
 }
 
 export interface OnDemandWorkoutDefinition {
@@ -167,6 +169,78 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
       { exerciseName: 'Crunches', targetSets: 3, targetReps: 12, restSeconds: 45 },
       { exerciseName: 'Mountain Climbers', targetSets: 3, targetReps: 20, restSeconds: 45 },
       { exerciseName: 'Bodyweight Walking Lunge', targetSets: 3, targetReps: 8, restSeconds: 60 },
+    ],
+  },
+  {
+    slug: 'steady-cardio-starter',
+    name: 'Steady Cardio Starter',
+    description: 'A low-complexity cardio block using familiar gym machines and a fixed starting duration.',
+    durationMin: 25,
+    exercises: [
+      {
+        exerciseName: 'Bicycling, Stationary',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 300,
+        restSeconds: 30,
+      },
+      {
+        exerciseName: 'Elliptical Trainer',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 300,
+        restSeconds: 30,
+      },
+      {
+        exerciseName: 'Walking, Treadmill',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 300,
+        restSeconds: 30,
+      },
+      {
+        exerciseName: 'Stairmaster',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 300,
+        restSeconds: 30,
+      },
+    ],
+  },
+  {
+    slug: 'mobility-reset',
+    name: 'Mobility Reset',
+    description: 'A short, equipment-free stretching sequence with clear starting holds and the existing timed logger.',
+    durationMin: 10,
+    exercises: [
+      {
+        exerciseName: "Child's Pose",
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 45,
+        restSeconds: 15,
+      },
+      {
+        exerciseName: 'Shoulder Stretch',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 45,
+        restSeconds: 15,
+      },
+      {
+        exerciseName: 'Kneeling Hip Flexor',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 60,
+        restSeconds: 15,
+      },
+      {
+        exerciseName: 'Hamstring Stretch',
+        targetSets: 1,
+        targetReps: null,
+        targetDurationS: 60,
+        restSeconds: 15,
+      },
     ],
   },
 ]

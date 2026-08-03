@@ -43,4 +43,18 @@ describe('OnDemandWorkoutSection', () => {
     expect(screen.getAllByRole('button')).toHaveLength(2)
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
   })
+
+  it('labels authored timed activity sessions before they start', () => {
+    const workout = listOnDemandWorkouts().find((candidate) => candidate.slug === 'mobility-reset')
+    if (!workout) throw new Error('Expected the authored mobility preset.')
+
+    render(
+      <OnDemandWorkoutSection
+        workouts={[workout]}
+        onStartWorkout={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Timed activity · actual duration logged in session')).toBeVisible()
+  })
 })

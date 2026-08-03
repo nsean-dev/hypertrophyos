@@ -759,7 +759,7 @@ export function buildOnDemandWorkoutRecords(
     targetSets: exercise.targetSets,
     targetReps: exercise.targetReps,
     targetWeightKg: null,
-    targetDurationS: null,
+    targetDurationS: exercise.targetDurationS ?? null,
     warmupSets: null,
     restSeconds: exercise.restSeconds,
   }))

@@ -30,7 +30,9 @@ slot into a timed interval: it prefers a body-only exercise, otherwise keeps the
 non-focus strength slot in generated order. The converted slot has `targetSets` from the
 centralized generator config (default 1), `targetReps = null`, `targetWeightKg = null`, and a
 finite `targetDurationS` from that config; the user still logs the actual duration through
-`ExerciseSet.durationS`. Circuit scheduling
+`ExerciseSet.durationS`. Authored on-demand cardio or stretching presets may use the same optional
+`targetDurationS` field as a starting timer value; they likewise record only the user's actual
+duration in `ExerciseSet.durationS`. Circuit scheduling
 uses the existing `supersetGroup` execution contract, and converted timed slots stay outside
 superset/circuit groups.
 

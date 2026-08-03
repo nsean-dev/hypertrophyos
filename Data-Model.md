@@ -252,7 +252,7 @@ An exercise slot within a workout, in order.
 | is_focus | bool | the highlighted "Focus Exercise" |
 | superset_group | int? | same value = grouped as a superset/circuit |
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
-| target_duration_s | float? | optional generated strength timed-interval target; null for normal rep slots and activity rows |
+| target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; null when no starting duration is prescribed |
 | warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan; null for normal/manual/activity and legacy rows |
 | rest_seconds | int? | for the rest timer |
 | progression_action | enum? | add_reps / increase_weight / hold / deload / blocked; nullable for manual/template slots |
@@ -320,7 +320,7 @@ pure field copies.
 | is_focus | bool | |
 | superset_group | int? | |
 | target_sets / target_reps / target_weight_kg | num? | kg internally |
-| target_duration_s | float? | optional generated strength timed-interval target; copied into a workout slot when a template is instantiated |
+| target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; copied into a workout slot when a template is instantiated |
 | warmup_sets | WarmupSetPrescription[]? | optional generated ramp-up plan copied into a workout slot when a template is instantiated |
 | rest_seconds | int? | |
 

@@ -661,8 +661,25 @@ describe('buildOnDemandWorkoutRecords', () => {
     expect(result.workoutExercises[0].isFocus).toBe(true)
     expect(result.workoutExercises[0].targetSets).toBe(definition.exercises[0].targetSets)
     expect(result.workoutExercises[0].targetReps).toBe(definition.exercises[0].targetReps)
+    expect(result.workoutExercises[0].targetDurationS).toBeNull()
     expect(result.workoutExercises[0].restSeconds).toBe(definition.exercises[0].restSeconds)
     expect(Object.keys(result)).toEqual(['workout', 'workoutExercises'])
+  })
+
+  it('carries a timed activity preset into the existing activity logger contract', () => {
+    const definition = listOnDemandWorkouts().find((workout) => workout.slug === 'steady-cardio-starter')
+    if (!definition) throw new Error('Expected the authored cardio preset.')
+
+    const result = buildOnDemandWorkoutRecords(definition, { now: 7500, makeId: idGen() })
+
+    expect(result.workoutExercises[0]).toMatchObject({
+      targetSets: 1,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 300,
+      restSeconds: 30,
+    })
+    expect(result.workoutExercises.every((exercise) => exercise.targetDurationS === 300)).toBe(true)
   })
 })
 

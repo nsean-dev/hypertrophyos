@@ -11,7 +11,12 @@ surface on top of the existing workout logger, not a second logging model.
 - The catalog is bundled with the app and works offline. It never fetches a workout or exercise
   plan from a service.
 - Each entry has a stable slug, a display name, a short description, an approximate duration, and
-  ordered exercise prescriptions (`sets`, `reps`, and rest seconds).
+  ordered exercise prescriptions. Rep-based prescriptions use positive `targetSets`,
+  `targetReps`, and rest seconds. Timed activity prescriptions use `targetSets = 1`,
+  `targetReps = null`, a positive `targetDurationS`, and rest seconds.
+- Timed activity prescriptions reference cardio or stretching exercises and use the existing
+  duration logger. `targetDurationS` is only a starting value; the logged `ExerciseSet.durationS`
+  remains the source of truth for the user's actual activity.
 - Entries reference exercises by their bundled display name and resolve to the normalized exercise
   id at runtime. If a future content build removes an exercise, that entry is hidden rather than
   creating a broken workout slot.
@@ -41,6 +46,8 @@ The bundled catalog is intentionally equipment-light and currently includes:
 - Barbell Lower Body
 - Dumbbell Lower + Pull
 - Bodyweight Core + Conditioning
+- Steady Cardio Starter
+- Mobility Reset
 
 The catalog can grow through additional authored entries as long as each entry remains fully
 resolvable from the bundled library and keeps the same fixed-prescription contract. Entries are
@@ -58,7 +65,8 @@ the existing active-workout flow and can save the session as a reusable template
 
 ## Tests
 
-- Every shipped entry resolves all of its exercise references and has valid positive prescriptions.
+- Every shipped entry resolves all of its exercise references and has valid positive prescriptions;
+  timed entries additionally preserve the activity target contract.
 - Unknown slugs fail clearly; unavailable content does not produce partial sessions.
 - The pure record builder creates a template-sourced workout with ordered prescription rows and no
   sets.
@@ -66,6 +74,7 @@ the existing active-workout flow and can save the session as a reusable template
 
 ## Non-goals
 
-The first slice does not add a new database table, backup version, program type, network catalog,
-interval timer, or social/template marketplace. Those can be additive later if the local catalog
-needs richer authored programs.
+The catalog does not add a new database table, backup version, program type, network catalog,
+multi-round interval editor, or social/template marketplace. Each timed entry remains a fixed,
+single-duration activity slot over the existing logger; richer authored programs can be additive
+later.

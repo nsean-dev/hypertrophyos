@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { getExercise } from '../db/content'
 import {
   listOnDemandWorkouts,
   ON_DEMAND_WORKOUTS,
@@ -20,6 +21,8 @@ describe('on-demand workout catalog', () => {
       'barbell-lower-body',
       'dumbbell-lower-and-pull',
       'bodyweight-core-conditioning',
+      'steady-cardio-starter',
+      'mobility-reset',
     ])
     expect(new Set(ON_DEMAND_WORKOUTS.map((workout) => workout.slug)).size).toBe(
       ON_DEMAND_WORKOUTS.length,
@@ -35,10 +38,30 @@ describe('on-demand workout catalog', () => {
       expect(workout.exercises.length).toBeGreaterThan(0)
       for (const exercise of workout.exercises) {
         expect(exercise.exerciseId).toBeTruthy()
-        expect(exercise.targetSets).toBeGreaterThan(0)
-        expect(exercise.targetReps).toBeGreaterThan(0)
+        if (exercise.targetDurationS != null) {
+          expect(exercise.targetDurationS).toBeGreaterThan(0)
+          expect(exercise.targetSets).toBe(1)
+          expect(exercise.targetReps).toBeNull()
+        } else {
+          expect(exercise.targetSets).toBeGreaterThan(0)
+          expect(exercise.targetReps).toBeGreaterThan(0)
+        }
         expect(exercise.restSeconds).toBeGreaterThan(0)
       }
+    }
+  })
+
+  it('keeps timed cardio and stretching entries in the activity prescription shape', () => {
+    for (const [slug, category] of [
+      ['steady-cardio-starter', 'cardio'],
+      ['mobility-reset', 'stretching'],
+    ] as const) {
+      const workout = resolveOnDemandWorkout(slug)
+      expect(workout).toBeDefined()
+      expect(workout?.exercises.every((exercise) => exercise.targetDurationS != null)).toBe(true)
+      expect(workout?.exercises.every((exercise) => exercise.targetSets === 1)).toBe(true)
+      expect(workout?.exercises.every((exercise) => exercise.targetReps === null)).toBe(true)
+      expect(workout?.exercises.every((exercise) => getExercise(exercise.exerciseId)?.category === category)).toBe(true)
     }
   })
 

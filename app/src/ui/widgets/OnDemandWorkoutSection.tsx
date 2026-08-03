@@ -27,6 +27,7 @@ export function OnDemandWorkoutSection({
       <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
         {workouts.map((workout) => {
           const isStarting = startingSlug === workout.slug
+          const hasTimedActivity = workout.exercises.some((exercise) => exercise.targetDurationS != null)
           return (
             <li key={workout.slug} className="ol-card flex flex-col gap-3 p-3">
               <div className="min-w-0">
@@ -40,6 +41,9 @@ export function OnDemandWorkoutSection({
                 <p className="mt-2 text-xs leading-5 text-muted-deep">
                   {workout.exercises.map((exercise) => exercise.exerciseName).join(' · ')}
                 </p>
+                {hasTimedActivity && (
+                  <p className="mt-2 text-xs font-semibold text-accent">Timed activity · actual duration logged in session</p>
+                )}
               </div>
               <button
                 onClick={() => onStartWorkout(workout.slug)}
