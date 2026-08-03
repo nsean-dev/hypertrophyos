@@ -35,6 +35,13 @@ const workout: Workout = {
   generationReasons: ['Built for Upper Day using the split and current recovery.'],
 }
 
+const completedWorkout: Workout = {
+  ...workout,
+  status: 'completed',
+  startedAt: 2_000,
+  completedAt: 2_000,
+}
+
 const workoutExercise: WorkoutExercise = {
   id: 'workout-exercise-1',
   workoutId: workout.id,
@@ -262,6 +269,23 @@ describe('ActiveWorkout finish flow', () => {
       expect(mocks.pauseWorkout).toHaveBeenCalledWith(workout.id)
       expect(mocks.navigate).toHaveBeenCalledWith('/')
     })
+  })
+
+  it('keeps a completed backfill in history while offering a done-editing return', async () => {
+    workoutRow = completedWorkout
+    const user = userEvent.setup()
+
+    renderWorkout()
+
+    expect(screen.getByRole('button', { name: 'Done editing' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Done editing' }))
+
+    expect(mocks.completeWorkout).not.toHaveBeenCalled()
+    expect(mocks.pauseWorkout).not.toHaveBeenCalled()
+    expect(mocks.navigate).toHaveBeenCalledWith(`/log/${completedWorkout.id}`)
   })
 
   it('reports a finish failure and keeps the finish action available', async () => {

@@ -204,6 +204,34 @@ function sanitizeNote(v: string | null | undefined): string | null {
 
 // ---- Workout lifecycle -----------------------------------------------------
 
+/** Build an already-completed manual workout shell for a local past-session backfill. */
+export function buildPastWorkoutRecord(
+  name: string,
+  completedAt: number,
+  id = newId('w'),
+): Workout {
+  const timestamp = validLoggedAt(completedAt)
+  return {
+    id,
+    name: name.trim() || 'Past Workout',
+    status: 'completed',
+    source: 'manual',
+    startedAt: timestamp,
+    completedAt: timestamp,
+    programId: null,
+    programTemplateId: null,
+    programCycleIndex: null,
+    generationReasons: [],
+  }
+}
+
+/** Create a completed workout shell whose exercises and sets can be added through the logger. */
+export async function createPastWorkout(name: string, completedAt: number): Promise<string> {
+  const workout = buildPastWorkoutRecord(name, completedAt)
+  await db.workouts.put(workout)
+  return workout.id
+}
+
 export async function createWorkout(name: string): Promise<string> {
   const id = newId('w')
   const workout: Workout = {

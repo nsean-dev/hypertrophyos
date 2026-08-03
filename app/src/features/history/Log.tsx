@@ -1,12 +1,15 @@
+import { useState, type FormEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
+import { createPastWorkout } from '../../db/operations'
 import { useSettings, useAchievements } from '../../ui/hooks'
+import { reportError } from '../../ui/errors'
 import { effectiveLoad } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import { estimateCalories } from '../../engines/calories'
-import { localDayKey } from '../../lib/date'
+import { localDateInputToMs, localDateInputValue, localDayKey } from '../../lib/date'
 import { MedalIcon } from '../../ui/icons'
 import Calendar from './Calendar'
 
@@ -22,8 +25,14 @@ interface Summary {
 }
 
 export default function Log() {
+  const navigate = useNavigate()
   const settings = useSettings()
   const ach = useAchievements()
+  const [pastFormOpen, setPastFormOpen] = useState(false)
+  const [pastName, setPastName] = useState('Past Workout')
+  const [pastDate, setPastDate] = useState(() => localDateInputValue())
+  const [pastSaving, setPastSaving] = useState(false)
+  const [pastError, setPastError] = useState<string | null>(null)
   const summaries = useLiveQuery(async () => {
     // Three bulk reads + in-memory grouping, instead of ~2N+1 nested queries that
     // were observably slow at hundreds of workouts.
@@ -70,6 +79,27 @@ export default function Log() {
   const earnedBadges = (ach?.badges ?? []).filter((b) => b.earned)
   const workoutDays = new Set(list.map((s) => localDayKey(s.date)))
 
+  async function submitPastWorkout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (pastSaving) return
+    const completedAt = localDateInputToMs(pastDate)
+    if (completedAt == null) {
+      setPastError('Choose a valid workout date.')
+      return
+    }
+    setPastSaving(true)
+    setPastError(null)
+    try {
+      const id = await createPastWorkout(pastName, completedAt)
+      navigate(`/workout/${id}`)
+    } catch (err) {
+      reportError(err, 'Could not add past workout')
+      setPastError('Could not add past workout. Try again.')
+    } finally {
+      setPastSaving(false)
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       {ach && (
@@ -110,10 +140,67 @@ export default function Log() {
 
       <Calendar workoutDays={workoutDays} />
 
-      <div className="flex items-baseline justify-between">
+      <div className="flex items-baseline justify-between gap-3">
         <h1 className="font-display text-2xl tracking-tight text-ink">History</h1>
-        <span className="text-xs text-muted-deep">{list.length} workouts</span>
+        <div className="flex items-center gap-2">
+          <span className="text-xs text-muted-deep">{list.length} workouts</span>
+          <button
+            type="button"
+            aria-expanded={pastFormOpen}
+            aria-controls="past-workout-form"
+            onClick={() => {
+              setPastFormOpen((open) => !open)
+              setPastError(null)
+            }}
+            className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
+          >
+            {pastFormOpen ? 'Close' : '+ Add past workout'}
+          </button>
+        </div>
       </div>
+
+      {pastFormOpen && (
+        <form
+          id="past-workout-form"
+          onSubmit={(event) => void submitPastWorkout(event)}
+          className="rounded-card border border-accent/20 bg-focus p-4"
+        >
+          <h2 className="text-sm font-semibold text-ink">Add past workout</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-deep">
+            Create a dated session, then add exercises and log the sets in the usual workout editor.
+          </p>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+              Workout name
+              <input
+                value={pastName}
+                onChange={(event) => setPastName(event.target.value)}
+                className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-medium text-muted">
+              Workout date
+              <input
+                type="date"
+                value={pastDate}
+                max={localDateInputValue()}
+                onChange={(event) => setPastDate(event.target.value)}
+                className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+              />
+            </label>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="submit"
+              disabled={pastSaving}
+              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+            >
+              {pastSaving ? 'Creating...' : 'Create past workout'}
+            </button>
+            {pastError && <p role="alert" className="text-xs text-rose-400">{pastError}</p>}
+          </div>
+        </form>
+      )}
 
       {list.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">

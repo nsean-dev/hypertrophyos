@@ -338,6 +338,9 @@ describe('WorkoutDetail', () => {
     expect(within(rowCard!).getByText('500 kg')).toBeVisible()
     await user.click(within(benchCard!).getByText('Why this exercise?', { exact: true }))
     expect(within(benchCard!).getByText('Primary mover for Chest.')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Edit Workout' }))
+    expect(routerMocks.navigate).toHaveBeenCalledWith(`/workout/${WORKOUT.id}`)
   })
 
   it('renders duration and cardio metrics for activity sets', () => {

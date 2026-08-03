@@ -7,6 +7,7 @@ import {
   buildDuplicatedProgramDayRecords,
   buildDuplicatedTemplateRecords,
   buildGeneratedProgramRecords,
+  buildPastWorkoutRecord,
   buildReplacedTemplateExercise,
   buildGymProfileRecords,
   buildImportRecords,
@@ -233,6 +234,27 @@ describe('paused workout lifecycle', () => {
   it('rejects an already active or completed workout', () => {
     expect(() => resumePausedWorkout({ ...paused, status: 'in_progress' })).toThrow(/not paused/i)
     expect(() => resumePausedWorkout({ ...paused, status: 'completed' })).toThrow(/not paused/i)
+  })
+})
+
+describe('past workout backfill', () => {
+  it('builds a completed manual shell at the selected date', () => {
+    expect(buildPastWorkoutRecord('  Saturday Push  ', 1_754_236_800_000, 'w-past')).toEqual({
+      id: 'w-past',
+      name: 'Saturday Push',
+      status: 'completed',
+      source: 'manual',
+      startedAt: 1_754_236_800_000,
+      completedAt: 1_754_236_800_000,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
+      generationReasons: [],
+    })
+  })
+
+  it('uses a safe fallback name for an empty backfill name', () => {
+    expect(buildPastWorkoutRecord('   ', 1_754_236_800_000, 'w-past').name).toBe('Past Workout')
   })
 })
 

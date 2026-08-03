@@ -29,8 +29,27 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 This slice reuses the existing `Workout.status` enum. It adds no table, field, Dexie migration, or
 backup-version change. Existing backups already preserve `planned` status and all child records.
 
+## Backfilling a past workout
+
+History exposes an explicit **Add past workout** action for a workout that was completed outside the
+app. The form accepts a local workout name and calendar date, then creates one completed manual
+`Workout` with the selected date represented in its `startedAt` and `completedAt` fields. The
+operation creates no `WorkoutExercise` or `ExerciseSet` rows; the user adds exercises and logs the
+sets through the existing active-workout controls.
+
+The active-workout surface supports a completed edit mode for this flow. It keeps the workout's
+completed status and chosen date, allows the existing rename, exercise, set, notes, effort, feedback,
+superset, and template actions, and replaces Finish/Pause with a **Done editing** return to the
+completed report. It must not call `completeWorkout` or `pauseWorkout` for an already completed
+workout. Existing logged sets remain the source of truth, and the backfill adds no schema, backup,
+engine, or derived-state contract.
+
 ## Verification
 
 Pure lifecycle coverage proves that only a paused (`planned`) workout can be resumed and that its
-source fields are preserved. Workout Home coverage proves paused rows are visible, newest-first, and
-resume through the operation before navigation.
+source fields are preserved. Date-helper and operation coverage proves a backfill keeps a local
+calendar date, trims/falls back the name, and creates a completed manual shell. History coverage
+proves the form rejects invalid dates, creates the shell, and opens the logger; completed logger and
+detail coverage prove editing returns to the completed report without calling pause or completion.
+Workout Home coverage proves paused rows are visible, newest-first, and resume through the operation
+before navigation.

@@ -77,6 +77,7 @@ export default function ActiveWorkout() {
 
   if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
 
+  const isCompleted = workout.status === 'completed'
   const volume = totalVolumeKg(allSets ?? [])
   const generationReasons = workout.generationReasons ?? []
   const currentExercise = guidedMode ? executionExerciseList[guidedIndex] : undefined
@@ -388,21 +389,33 @@ export default function ActiveWorkout() {
       </div>
 
       <div className="mt-2 flex gap-2">
-        <button onClick={discard} className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted">
-          Discard
-        </button>
-        <button
-          onClick={pause}
-          className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted"
-        >
-          Pause
-        </button>
-        <button
-          onClick={finish}
-          className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
-        >
-          Finish Workout
-        </button>
+        {!isCompleted && (
+          <>
+            <button onClick={discard} className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted">
+              Discard
+            </button>
+            <button
+              onClick={pause}
+              className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted"
+            >
+              Pause
+            </button>
+            <button
+              onClick={finish}
+              className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
+            >
+              Finish Workout
+            </button>
+          </>
+        )}
+        {isCompleted && (
+          <button
+            onClick={() => navigate(`/log/${workout.id}`)}
+            className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
+          >
+            Done editing
+          </button>
+        )}
       </div>
 
       <RestTimer seconds={restSeconds ?? settings.defaultRestSeconds} startToken={restToken} />
