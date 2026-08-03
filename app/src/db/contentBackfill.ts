@@ -245,6 +245,8 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // These hamstring stretches explicitly name the calves or groin as additional targets.
   Hamstring_Stretch: ['calves'],
   Intermediate_Groin_Stretch: ['adductors'],
+  // The source title explicitly names the back as the additional stretch target.
+  Groin_and_Back_Stretch: ['lower back'],
 }
 
 /** Original HypertrophyOS instructions for the five source rows without any. */
