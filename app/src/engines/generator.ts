@@ -6,6 +6,7 @@
 import { EXERCISES, getExercise } from '../db/content'
 import { muscleGroupById, muscleName } from '../lib/muscleMap'
 import { barbellLoadingIncrementKg } from '../lib/plates'
+import { workingWeightFromEst1RM } from './strength'
 import {
   recommendProgression,
   type LoadingConstraints,
@@ -101,6 +102,8 @@ export interface GeneratorConfig {
   focusPointMultiplier: number
   /** Selection bonus for a user-selected cornerstone lift when focus is enabled. */
   focusExerciseBonus: number
+  /** Conservative first-load factor applied when seeding from a related lift's est-1RM. */
+  relatedLiftConservativeFactor: number
   deprioritizedMultiplier: number
   feedbackMoreBonus: number
   feedbackLessPenalty: number
@@ -125,6 +128,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   activityBudgetUnits: 1,
   focusPointMultiplier: 0.25,
   focusExerciseBonus: 100,
+  relatedLiftConservativeFactor: 0.85,
   deprioritizedMultiplier: 0.5,
   feedbackMoreBonus: 45,
   feedbackLessPenalty: 30,
@@ -170,6 +174,8 @@ export interface GeneratorInput {
   lastWeightByExercise: Map<string, number>
   /** Detailed recent performance by exercise, used before the last-weight fallback. */
   progressionByExercise?: Map<string, GeneratorProgressionHistory>
+  /** Current best recent est-1RM by exercise, used to seed exercises with no direct history. */
+  est1RMByExercise?: ReadonlyMap<string, number>
   /** Exercise ids used recently, for the variability preference. */
   recentExerciseIds: Set<string>
   /** Explicit split day (Swap/Pick); otherwise the freshest day is auto-picked. */
@@ -340,6 +346,55 @@ export function scoreExerciseFeedback(
   else if (feedback.recommendation === 'exclude') score -= cfg.feedbackExcludePenalty
   if (feedback.rating != null) score += (feedback.rating - 3) * cfg.feedbackRatingWeight
   return score
+}
+
+export interface RelatedLiftEstimate {
+  exercise: Exercise
+  est1RMKg: number
+}
+
+function primaryOverlap(target: Exercise, candidate: Exercise): number {
+  const targetPrimary = new Set(
+    target.muscles.filter((muscle) => muscle.role === 'primary').map((muscle) => muscle.muscleGroupId),
+  )
+  return candidate.muscles.filter(
+    (muscle) => muscle.role === 'primary' && targetPrimary.has(muscle.muscleGroupId),
+  ).length
+}
+
+function relatedLiftRank(target: Exercise, candidate: Exercise): [number, number, number, number] {
+  return [
+    primaryOverlap(target, candidate),
+    Number(target.mechanic != null && target.mechanic === candidate.mechanic),
+    Number(target.category === candidate.category),
+    Number(target.equipment != null && target.equipment === candidate.equipment),
+  ]
+}
+
+/** Find the strongest compatible performed lift for a target with no direct history. */
+export function findRelatedLiftEst1RM(
+  target: Exercise,
+  est1RMByExercise: ReadonlyMap<string, number> | undefined,
+): RelatedLiftEstimate | null {
+  if (!est1RMByExercise) return null
+  const candidates: RelatedLiftEstimate[] = []
+  for (const candidate of EXERCISES) {
+    if (candidate.id === target.id || !STRENGTH_CATEGORIES.has(candidate.category)) continue
+    const estimate = est1RMByExercise.get(candidate.id)
+    if (estimate == null || !Number.isFinite(estimate) || estimate <= 0) continue
+    if (primaryOverlap(target, candidate) === 0) continue
+    candidates.push({ exercise: candidate, est1RMKg: estimate })
+  }
+  candidates.sort((a, b) => {
+    const aRank = relatedLiftRank(target, a.exercise)
+    const bRank = relatedLiftRank(target, b.exercise)
+    for (let i = 0; i < aRank.length; i += 1) {
+      if (aRank[i] !== bRank[i]) return bRank[i] - aRank[i]
+    }
+    if (a.est1RMKg !== b.est1RMKg) return b.est1RMKg - a.est1RMKg
+    return a.exercise.id.localeCompare(b.exercise.id)
+  })
+  return candidates[0] ?? null
 }
 
 function rankExercise(
@@ -680,6 +735,20 @@ function prescribe(
     }
   }
   if (ex.equipment === 'body only') return { reps, weightKg: null }
+  const related = findRelatedLiftEst1RM(ex, input.est1RMByExercise)
+  if (related) {
+    const estimatedWeight = workingWeightFromEst1RM(
+      related.est1RMKg * cfg.relatedLiftConservativeFactor,
+      reps,
+    )
+    return {
+      reps,
+      weightKg: round(estimatedWeight, loading.incrementKg ?? input.plan.loadingIncrementKg),
+      progressionReasons: [
+        `No direct history; seeded from ${related.exercise.name} (${Math.round(related.est1RMKg * 10) / 10} kg est. 1RM) at a conservative ${Math.round(cfg.relatedLiftConservativeFactor * 100)}%.`,
+      ],
+    }
+  }
   const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
     (ex.mechanic === 'compound' ? 1 : 0.4)
   return { reps, weightKg: round(input.bodyweightKg * factor, loading.incrementKg ?? input.plan.loadingIncrementKg) }
@@ -781,7 +850,8 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       restSeconds: rest,
       supersetGroup: null,
       selectionReasons: c.selectionReasons,
-      ...(progressionAction ? { progressionAction, progressionReasons } : {}),
+      ...(progressionAction ? { progressionAction } : {}),
+      ...(progressionReasons && progressionReasons.length > 0 ? { progressionReasons } : {}),
     }
   })
 

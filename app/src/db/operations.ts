@@ -33,6 +33,7 @@ import {
   type CustomExerciseInput,
 } from '../lib/customExercise'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
+import { computeStrength, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../engines/targets'
 import {
   GENERATOR_CONFIG,
@@ -353,7 +354,8 @@ export async function generateAndCreateWorkout(
   ])
   const exerciseFeedbackById = new Map(feedbackRows.map((feedback) => [feedback.exerciseId, feedback]))
   const now = Date.now()
-  const cut = now - RECOVERY_CONFIG.capacityWindowDays * 86_400_000
+  const historyDays = Math.max(RECOVERY_CONFIG.capacityWindowDays, STRENGTH_CONFIG.recencyWindowDays)
+  const cut = now - historyDays * 86_400_000
   const sets = await db.exerciseSets.where('loggedAt').above(cut).toArray()
   const weIds = [...new Set(sets.map((s) => s.workoutExerciseId))]
   const wes = await db.workoutExercises.bulkGet(weIds)
@@ -365,6 +367,10 @@ export async function generateAndCreateWorkout(
     bodyweightKg: settings.bodyweightKg,
     experience: plan.experience,
   })
+  const est1RMByExercise = computeStrength(sets, exerciseIdByWe, {
+    now,
+    bodyweightKg: settings.bodyweightKg,
+  }).perExercise
 
   // Weekly-target deficit so the generator boosts muscles behind for the week.
   const { start, end } = weekBounds(now)
@@ -426,6 +432,7 @@ export async function generateAndCreateWorkout(
     bodyweightKg: settings.bodyweightKg,
     lastWeightByExercise,
     progressionByExercise,
+    est1RMByExercise,
     recentExerciseIds,
     exerciseFeedbackById,
     targetDeficit,

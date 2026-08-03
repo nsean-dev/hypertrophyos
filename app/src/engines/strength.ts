@@ -57,6 +57,7 @@ export const STRENGTH_CONFIG: StrengthConfig = {
 }
 
 const DAY_MS = 86_400_000
+export const EPLEY_REP_FACTOR = 30
 
 /** Recency contribution in [0,1], using the same transparent half-life idea as recovery. */
 export function recencyWeight(ageDays: number, halfLifeDays: number): number {
@@ -69,7 +70,13 @@ export function recencyWeight(ageDays: number, halfLifeDays: number): number {
 export function est1RM(weightKg: number, reps: number, repCap: number): number {
   if (weightKg <= 0 || reps <= 0) return 0
   const r = Math.min(reps, repCap)
-  return weightKg * (1 + r / 30)
+  return weightKg * (1 + r / EPLEY_REP_FACTOR)
+}
+
+/** Invert the Epley estimate for a target rep count when seeding a new lift. */
+export function workingWeightFromEst1RM(est1RMKg: number, reps: number): number {
+  if (!Number.isFinite(est1RMKg) || est1RMKg <= 0 || !Number.isFinite(reps) || reps <= 0) return 0
+  return est1RMKg / (1 + reps / EPLEY_REP_FACTOR)
 }
 
 /** est-1RM for a single working set, using a bodyweight proxy for unloaded lifts. */

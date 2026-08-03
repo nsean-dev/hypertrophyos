@@ -9,6 +9,7 @@ import {
   findPRSetIds,
   recencyWeight,
   STRENGTH_CONFIG,
+  workingWeightFromEst1RM,
 } from './strength'
 import { EXERCISES } from '../db/content'
 import type { ExerciseSet } from '../types'
@@ -48,6 +49,9 @@ describe('est1RM', () => {
   })
   it('caps reps so endurance sets do not inflate 1RM', () => {
     expect(est1RM(50, 30, 12)).toBe(est1RM(50, 12, 12))
+  })
+  it('inverts the Epley estimate for a target rep count', () => {
+    expect(workingWeightFromEst1RM(est1RM(80, 5, 12), 5)).toBeCloseTo(80, 5)
   })
 })
 

@@ -5,10 +5,11 @@ import {
   pickDay,
   allocateSets,
   scoreExerciseFeedback,
+  findRelatedLiftEst1RM,
   GENERATOR_CONFIG,
   type GeneratorInput,
 } from './generator'
-import { getExercise } from '../db/content'
+import { EXERCISES, getExercise } from '../db/content'
 import type { ExerciseFeedback, MuscleRecoveryState, PlanConfig } from '../types'
 
 const PLAN: PlanConfig = {
@@ -255,6 +256,60 @@ describe('generator', () => {
     const more = scoreExerciseFeedback(feedback, GENERATOR_CONFIG)
     expect(more).toBeGreaterThan(neutral)
     expect(more).toBe(GENERATOR_CONFIG.feedbackMoreBonus + GENERATOR_CONFIG.feedbackRatingWeight * 2)
+  })
+
+  it('finds a compatible performed lift by primary muscle and movement pattern', () => {
+    const target = getExercise('Incline_Dumbbell_Press')!
+    const related = findRelatedLiftEst1RM(
+      target,
+      new Map([
+        ['Barbell_Bench_Press_-_Medium_Grip', 100],
+        ['Barbell_Deadlift', 300],
+      ]),
+    )
+
+    expect(related?.exercise.id).toBe('Barbell_Bench_Press_-_Medium_Grip')
+    expect(related?.est1RMKg).toBe(100)
+  })
+
+  it('seeds a no-history load conservatively from a related est-1RM', () => {
+    const plan = { ...PLAN, equipment: ['barbell'] }
+    const baseline = generateWorkout(input({ day: 'push', plan }))
+    const target = baseline.exercises[0]
+    const targetExercise = getExercise(target.exerciseId)!
+    const relatedHistory = new Map(
+      EXERCISES
+        .filter(
+          (exercise) =>
+            exercise.id !== target.exerciseId &&
+            exercise.category === 'strength' &&
+            exercise.muscles.some(
+              (muscle) =>
+                muscle.role === 'primary' &&
+                targetExercise.muscles.some(
+                  (targetMuscle) =>
+                    targetMuscle.role === 'primary' && targetMuscle.muscleGroupId === muscle.muscleGroupId,
+                ),
+            ),
+        )
+        .map((exercise) => [exercise.id, 120] as const),
+    )
+    const related = findRelatedLiftEst1RM(targetExercise, relatedHistory)!
+    const seeded = generateWorkout(input({ day: 'push', plan, est1RMByExercise: relatedHistory }))
+    const seededTarget = seeded.exercises.find((exercise) => exercise.exerciseId === target.exerciseId)!
+    const reps = seededTarget.targetReps!
+    const expected = Math.max(
+      plan.loadingIncrementKg,
+      Math.round(
+        ((related.est1RMKg * GENERATOR_CONFIG.relatedLiftConservativeFactor) /
+          (1 + reps / 30)) /
+          plan.loadingIncrementKg,
+      ) * plan.loadingIncrementKg,
+    )
+
+    expect(seededTarget.targetWeightKg).toBe(expected)
+    expect(seededTarget.progressionReasons?.[0]).toContain(`No direct history; seeded from ${related.exercise.name}`)
+    expect(baseline.exercises[0].targetWeightKg).not.toBe(seededTarget.targetWeightKg)
   })
 
   it('applies progressive overload from the last working weight', () => {
