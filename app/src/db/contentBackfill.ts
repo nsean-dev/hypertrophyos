@@ -31,6 +31,7 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Flat_Bench_Cable_Flyes: ['shoulders'],
   'One-Arm_Flat_Bench_Dumbbell_Flye': ['shoulders'],
   'Single-Arm_Cable_Crossover': ['shoulders'],
+  Cable_Iron_Cross: ['shoulders'],
   // The forearm flexors assist the elbow-flexion demand of a high cable curl.
   High_Cable_Curls: ['forearms'],
   // Neutral-grip hammer curls increase brachioradialis/forearm contribution.

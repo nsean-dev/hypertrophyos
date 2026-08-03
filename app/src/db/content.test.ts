@@ -107,6 +107,11 @@ describe('content / exercise matching', () => {
       role: 'secondary',
       weight: 0.5,
     })
+    expect(getExercise('Cable_Iron_Cross')?.muscles).toContainEqual({
+      muscleGroupId: 2,
+      role: 'secondary',
+      weight: 0.5,
+    })
     expect(getExercise('High_Cable_Curls')?.muscles).toContainEqual({
       muscleGroupId: 8,
       role: 'secondary',
