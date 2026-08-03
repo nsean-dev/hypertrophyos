@@ -660,6 +660,14 @@ describe('content / exercise matching', () => {
         { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
       ])
     }
+    expect(getExercise('Leg-Up_Hamstring_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 10, role: 'primary', weight: 1 },
+      { muscleGroupId: 12, role: 'secondary', weight: 0.5 },
+    ])
+    expect(getExercise('Standing_Elevated_Quad_Stretch')?.muscles).toEqual([
+      { muscleGroupId: 9, role: 'primary', weight: 1 },
+      { muscleGroupId: 11, role: 'secondary', weight: 0.5 },
+    ])
   })
 
   it('keeps reviewed secondary backfills limited to source rows without secondaries', () => {
@@ -674,7 +682,7 @@ describe('content / exercise matching', () => {
     )
 
     expect(sourceOverlaps).toEqual([])
-    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(197)
+    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(199)
   })
 
   it('matches exact dataset names', () => {

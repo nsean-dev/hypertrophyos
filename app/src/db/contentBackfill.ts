@@ -274,10 +274,14 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   // The bridge and hip-extension rows explicitly recruit the glutes while the source labels another group as primary.
   Pelvic_Tilt_Into_Bridge: ['glutes'],
   Rear_Leg_Raises: ['glutes'],
+  // The elevated quad stretch keeps the working leg behind the body in hip extension, matching the glute co-target.
+  Standing_Elevated_Quad_Stretch: ['glutes'],
   // This stretch explicitly raises the toes and names the calf as the additional target.
   Standing_Hamstring_and_Calf_Stretch: ['calves'],
   // These hamstring stretches explicitly name the calves or groin as additional targets.
   Hamstring_Stretch: ['calves'],
+  // The lifted leg stays extended with the sole facing the ceiling, adding a clear calf stretch.
+  'Leg-Up_Hamstring_Stretch': ['calves'],
   Intermediate_Groin_Stretch: ['adductors'],
   // The source title explicitly names the back as the additional stretch target.
   Groin_and_Back_Stretch: ['lower back'],
