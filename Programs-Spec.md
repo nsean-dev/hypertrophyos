@@ -218,11 +218,27 @@ program provenance, the program/template link, the absence of logged sets, and t
 It uses the same replacement builder as plan editing, clears movement-specific prescription advice,
 and updates the program day and owning program timestamps in one transaction. It never rewrites the
 current `Workout` or any `ExerciseSet` rows. Canceling the prompt leaves only the session slot
-changed. Cycle-specific, day-wide, and whole-program scopes remain deferred.
+changed. Cycle-specific structural replacement remains deferred; prescription edits have the
+separate source-edit scopes below.
 
-Deferred additive fields for richer programs:
+### Program prescription apply scope
 
-- scoped edits: this session, current cycle, all cycles for exercise, this day, whole program
+Program-owned templates are one shared source block reused by every cycle. A future prescription
+edit therefore applies to that source block and affects every future cycle that uses it; it does
+not pretend to create a cycle-specific override. The inline program-day prescription editor offers
+an explicit scope:
+
+- `this_day` updates the selected `TemplateExercise` slot only. Because the day template is shared
+  across cycles, the edit affects that slot in every future use of the day.
+- `all_program` updates every program-owned `TemplateExercise` whose `exerciseId` matches the
+  selected slot, across all ordered program days. Each matching row keeps its own id, template
+  link, order, focus, superset grouping, and other non-prescription metadata; the same editable
+  patch is normalized against each row's timed or rep-based compatibility rules.
+
+Both scopes update only program source rows and the owning timestamps in one transaction. They never
+rewrite existing `Workout`, `WorkoutExercise`, or `ExerciseSet` rows. Current-cycle-only edits and
+cycle-specific overrides remain deferred until the model has an additive per-cycle template/override
+record.
 
 ## Operations
 
@@ -264,13 +280,15 @@ First code slice should provide pure builders plus thin Dexie operations:
   program/template/slot ids and resets its cycle/template pointer to the first day.
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
-- `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch)` updates the
-  selected program-day slot's future-session sets, reps, kg load, optional rep bounds, progression
-  mode, working-set type default, tempo notes, target RIR, duration, and rest values, verifies the
-  slot belongs to the supplied program, preserves its identity/order/focus/group and any non-target
-  metadata, and updates the owning program timestamp in the same transaction. A positive duration
-  enables fixed timed rounds and clears rep/load/set-type/progression/tempo/target-RIR advice; blank
-  duration returns the slot to rep-based editing. It must not rewrite workouts or logged sets.
+- `updateProgramTemplateExercisePrescription(programId, templateExerciseId, patch, scope =
+  'this_day')` updates the selected program-day slot's future-session sets, reps, kg load, optional
+  rep bounds, progression mode, working-set type default, tempo notes, target RIR, duration, and
+  rest values. `this_day` updates only that slot; `all_program` applies the same editable patch to
+  every program-owned slot with the selected exercise id. Both scopes verify program ownership,
+  preserve each row's identity/order/focus/group and any non-target metadata, and update the owning
+  program timestamp in the same transaction. A positive duration enables fixed timed rounds and
+  clears rep/load/set-type/progression/tempo/target-RIR advice; blank duration returns the slot to
+  rep-based editing. It must not rewrite workouts or logged sets.
 - `replaceProgramTemplateExercise(programId, templateExerciseId, replacementExerciseId)` validates
   that the replacement is a known, different exercise and that the slot belongs to the supplied
   program, then preserves slot identity/order/focus/group, target sets/reps/rest, and other structural
@@ -327,8 +345,9 @@ First program UI should stay utilitarian:
 - Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
 - Workout tab: "Next program workout" shows and starts the active program's current template.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
-  controls, an inline editor for each day's future exercise prescriptions, and a ranked replacement
-  picker for each program-day exercise.
+  controls, an inline editor for each day's future exercise prescriptions with explicit selected-day
+  or all-matching-program-slot apply scope, and a ranked replacement picker for each program-day
+  exercise.
 
 Do not build a social program marketplace in the local-first core.
 
@@ -382,8 +401,8 @@ Cover pure builders and backup normalization first:
 - starter-program creation produces fresh, linked program/template/slot records and zero workouts
   or logged sets
 - program-day prescription edits require the supplied program link, preserve non-target slot fields,
-  update the owning program timestamp, preserve/sanitize optional target RIR, and leave workout/log
-  rows untouched
+  preserve/sanitize optional target RIR, apply the selected-day and all-matching-program-slot scopes,
+  update all touched source timestamps, and leave workout/log rows untouched
 - program-day exercise replacement requires the supplied program link and a known different exercise,
   preserves structural and target fields, clears movement-specific advice, updates both source
   timestamps atomically, and leaves workout/log rows untouched
@@ -398,6 +417,6 @@ Cover pure builders and backup normalization first:
 
 ## Non-goals
 
-Native widgets, account sync, social program marketplace, spreadsheet import, cycle-specific scoped
-edits, richer grouped set types (drop/myo/segments), and exercise-level override tables are later
-additive slices.
+Native widgets, account sync, social program marketplace, spreadsheet import, current-cycle-only or
+cycle-specific scoped edits, richer grouped set types (drop/myo/segments), and exercise-level
+override tables are later additive slices.

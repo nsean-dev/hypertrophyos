@@ -532,10 +532,14 @@ describe('PlanScreen plan input edges', () => {
         roundDurationsS: null,
         roundRestSeconds: null,
         restSeconds: 150,
-      })
+      }, 'this_day')
     })
 
     mocks.updateProgramTemplateExercisePrescription.mockClear()
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Apply prescription for Barbell Bench Press' }),
+      'all_program',
+    )
     await user.type(screen.getByRole('spinbutton', { name: 'Duration for Barbell Bench Press' }), '45')
     await user.click(screen.getByRole('button', { name: 'Save prescription' }))
 
@@ -554,7 +558,7 @@ describe('PlanScreen plan input edges', () => {
         roundDurationsS: null,
         roundRestSeconds: null,
         restSeconds: 150,
-      })
+      }, 'all_program')
     })
   })
 

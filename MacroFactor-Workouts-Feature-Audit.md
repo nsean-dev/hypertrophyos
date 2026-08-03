@@ -143,16 +143,17 @@ HypertrophyOS target:
   - this day,
   - full program.
 - The active replacement slice now defaults to this session only and offers an explicit "update
-  program" decision after an unlogged structural substitution; cycle, day-wide, and full-program
-  scopes remain deferred.
+  program" decision after an unlogged structural substitution; cycle-specific structural
+  replacement remains deferred.
 - Program-day editors now support paired per-slot minimum/maximum rep bounds, and program starts
-  pass those bounds into the explainable progression engine; current-cycle, all-cycle, day-wide,
-  and whole-program apply scopes remain deferred.
+  pass those bounds into the explainable progression engine. Prescription edits now have explicit
+  `this_day` (selected slot) and `all_program` (all matching exercise slots across the shared
+  program template block) scopes; current-cycle-only and cycle-specific overrides remain deferred.
 - Program-day editors now also support optional per-slot tempo notes and a working-set type default
   for rep-based work. The cue and `normal` / `backoff` / `amrap` default are copied into future
   workout slots and shown/used by standard and guided logging; the actual logged `ExerciseSet`
-  type remains editable per row. Timed slots and warm-up prescriptions stay outside the default,
-  while scoped program edits remain deferred.
+  type remains editable per row. Timed slots and warm-up prescriptions stay outside the default;
+  both prescription scopes preserve each target row's structural identity and never rewrite logs.
 
 ## Smart generation inputs
 
@@ -410,7 +411,8 @@ Do:
 - Editable cycles/days/rest days.
 - Stable program structure plus changing progression recommendations.
 - RIR targets and logged RIR.
-- Program target editing with apply scopes.
+- Program target editing with explicit selected-day and all-matching-program-slot apply scopes;
+  cycle-specific overrides remain future work.
 - Temporary session edits versus update-program edits.
 - Equipment-aware weights and plate calculations.
 - Bodyweight contribution.

@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
     workoutTemplates: {
       get: vi.fn(),
       put: vi.fn(),
+      bulkPut: vi.fn(),
+      where: vi.fn(),
     },
     programs: {
       get: vi.fn(),
@@ -19,6 +21,8 @@ const mocks = vi.hoisted(() => ({
     templateExercises: {
       get: vi.fn(),
       put: vi.fn(),
+      bulkPut: vi.fn(),
+      where: vi.fn(),
     },
     exerciseSets: {
       where: vi.fn(),
@@ -143,10 +147,14 @@ describe('replaceWorkoutExercise', () => {
     mocks.db.workoutExercises.put.mockReset().mockResolvedValue(undefined)
     mocks.db.workoutTemplates.get.mockReset().mockResolvedValue(template)
     mocks.db.workoutTemplates.put.mockReset().mockResolvedValue(undefined)
+    mocks.db.workoutTemplates.bulkPut.mockReset().mockResolvedValue(undefined)
+    mocks.db.workoutTemplates.where.mockReset()
     mocks.db.programs.get.mockReset().mockResolvedValue(program)
     mocks.db.programs.put.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.get.mockReset().mockResolvedValue(templateSlot)
     mocks.db.templateExercises.put.mockReset().mockResolvedValue(undefined)
+    mocks.db.templateExercises.bulkPut.mockReset().mockResolvedValue(undefined)
+    mocks.db.templateExercises.where.mockReset()
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
       count: vi.fn().mockResolvedValue(0),
     })
@@ -288,6 +296,58 @@ describe('replaceWorkoutExercise', () => {
     const templateTimestamp = mocks.db.workoutTemplates.put.mock.calls[0][0].updatedAt
     const programTimestamp = mocks.db.programs.put.mock.calls[0][0].updatedAt
     expect(programTimestamp).toBe(templateTimestamp)
+  })
+
+  it('applies an all-program prescription to matching slots and touched day timestamps', async () => {
+    const programTemplate = { ...template, programId: program.id, programOrderIndex: 0 }
+    const secondProgramTemplate = {
+      ...template,
+      id: 'wt-2',
+      programId: program.id,
+      programOrderIndex: 1,
+    }
+    const matchingSlot = { ...templateSlot, id: 'te-2', templateId: secondProgramTemplate.id }
+    const unrelatedSlot = {
+      ...templateSlot,
+      id: 'te-3',
+      templateId: secondProgramTemplate.id,
+      exerciseId: replacementExercise.id,
+    }
+    mocks.db.workoutTemplates.get.mockResolvedValue(programTemplate)
+    mocks.db.workoutTemplates.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([programTemplate, secondProgramTemplate]),
+      }),
+    })
+    mocks.db.templateExercises.where.mockReturnValue({
+      anyOf: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([templateSlot, matchingSlot, unrelatedSlot]),
+      }),
+    })
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      templateSlot.id,
+      { targetSets: 5 },
+      'all_program',
+    )
+
+    const [updatedSlots] = mocks.db.templateExercises.bulkPut.mock.calls[0]
+    expect(updatedSlots).toHaveLength(2)
+    expect(updatedSlots).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: templateSlot.id, exerciseId: currentExercise.id, targetSets: 5 }),
+      expect.objectContaining({ id: matchingSlot.id, exerciseId: currentExercise.id, targetSets: 5 }),
+    ]))
+    const [updatedTemplates] = mocks.db.workoutTemplates.bulkPut.mock.calls[0]
+    expect(updatedTemplates).toEqual([
+      { ...programTemplate, updatedAt: expect.any(Number) },
+      { ...secondProgramTemplate, updatedAt: expect.any(Number) },
+    ])
+    expect(mocks.db.programs.put).toHaveBeenCalledWith({
+      ...program,
+      updatedAt: updatedTemplates[0].updatedAt,
+    })
+    expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
   })
 
   it('replaces a program-day exercise and updates both source timestamps atomically', async () => {

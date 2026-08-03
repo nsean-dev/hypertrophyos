@@ -1312,6 +1312,8 @@ export interface TemplateExercisePrescriptionPatch {
   restSeconds?: number | null
 }
 
+export type ProgramPrescriptionScope = 'this_day' | 'all_program'
+
 function normalizeTemplatePrescriptionWhole(
   value: number | null,
   label: string,
@@ -1502,6 +1504,27 @@ export function applyTemplateExercisePrescription(
   }
   clearIncompatibleTemplateRoundSchedules(next)
   return next
+}
+
+/** Apply a future prescription to the selected program slot or every matching program slot. */
+export function applyProgramTemplateExercisePrescriptionScope(
+  sourceExercises: TemplateExercise[],
+  selectedTemplateExerciseId: string,
+  patch: TemplateExercisePrescriptionPatch,
+  scope: ProgramPrescriptionScope = 'this_day',
+): TemplateExercise[] {
+  if (scope !== 'this_day' && scope !== 'all_program') {
+    throw new Error('Unknown program prescription scope.')
+  }
+  const selected = sourceExercises.find((templateExercise) => templateExercise.id === selectedTemplateExerciseId)
+  if (!selected) throw new Error('Template exercise not found.')
+  return sourceExercises.map((templateExercise) => {
+    const isTarget =
+      scope === 'all_program'
+        ? templateExercise.exerciseId === selected.exerciseId
+        : templateExercise.id === selectedTemplateExerciseId
+    return isTarget ? applyTemplateExercisePrescription(templateExercise, patch) : templateExercise
+  })
 }
 
 /** Build a template replacement without transferring exercise-specific load advice. */
@@ -1922,7 +1945,11 @@ export async function updateProgramTemplateExercisePrescription(
   programId: string,
   templateExerciseId: string,
   patch: TemplateExercisePrescriptionPatch,
+  scope: ProgramPrescriptionScope = 'this_day',
 ): Promise<void> {
+  if (scope !== 'this_day' && scope !== 'all_program') {
+    throw new Error('Unknown program prescription scope.')
+  }
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
     const program = await db.programs.get(programId)
     if (!program) throw new Error('Program not found.')
@@ -1933,10 +1960,37 @@ export async function updateProgramTemplateExercisePrescription(
     if (template.programId !== program.id) {
       throw new Error('Template exercise does not belong to this program.')
     }
-    const updated = applyTemplateExercisePrescription(row, patch)
     const now = Date.now()
-    await db.templateExercises.put(updated)
-    await db.workoutTemplates.put({ ...template, updatedAt: now })
+    if (scope === 'this_day') {
+      const updated = applyProgramTemplateExercisePrescriptionScope(
+        [row],
+        templateExerciseId,
+        patch,
+        scope,
+      )[0]
+      if (!updated) throw new Error('Template exercise not found.')
+      await db.templateExercises.put(updated)
+      await db.workoutTemplates.put({ ...template, updatedAt: now })
+    } else {
+      const programTemplates = await db.workoutTemplates.where('programId').equals(program.id).toArray()
+      const templateIds = programTemplates.map((programTemplate) => programTemplate.id)
+      const sourceExercises = await db.templateExercises.where('templateId').anyOf(templateIds).toArray()
+      const updatedExercises = applyProgramTemplateExercisePrescriptionScope(
+        sourceExercises,
+        templateExerciseId,
+        patch,
+        scope,
+      )
+      const changedExercises = updatedExercises.filter(
+        (updatedExercise, index) => updatedExercise !== sourceExercises[index],
+      )
+      await db.templateExercises.bulkPut(changedExercises)
+      const touchedTemplateIds = new Set(changedExercises.map((exercise) => exercise.templateId))
+      const touchedTemplates = programTemplates
+        .filter((programTemplate) => touchedTemplateIds.has(programTemplate.id))
+        .map((programTemplate) => ({ ...programTemplate, updatedAt: now }))
+      await db.workoutTemplates.bulkPut(touchedTemplates)
+    }
     await db.programs.put({ ...program, updatedAt: now })
   })
 }

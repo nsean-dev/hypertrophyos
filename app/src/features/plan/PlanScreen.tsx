@@ -1366,13 +1366,14 @@ function ProgramDayEditor({
                 {replacementSlot === slot.id ? 'Close' : 'Replace'}
               </button>
             </div>
-            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; add a duration to use timed rounds.</p>
+            <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose whether to apply it to this exercise here or every matching program slot.</p>
             <TemplatePrescriptionForm
               key={`${slot.id}:${slot.exerciseId}`}
               slot={slot}
               exerciseName={exerciseName}
               disabled={disabled}
-              onSave={(patch) => updateProgramTemplateExercisePrescription(programId, slot.id, patch)}
+              programScoped
+              onSave={(patch, scope) => updateProgramTemplateExercisePrescription(programId, slot.id, patch, scope)}
             />
             {replacementSlot === slot.id && (
               <div

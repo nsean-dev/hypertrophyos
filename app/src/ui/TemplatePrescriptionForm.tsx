@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import type { TemplateExercisePrescriptionPatch } from '../db/operations'
+import type {
+  ProgramPrescriptionScope,
+  TemplateExercisePrescriptionPatch,
+} from '../db/operations'
 import { parseFinite } from '../lib/num'
 import { SET_TYPE_LABELS, WORKING_SET_TYPE_VALUES, type WorkingSetType } from '../lib/setType'
 import { reportError, surface } from './errors'
@@ -117,14 +120,17 @@ export function TemplatePrescriptionForm({
   slot,
   exerciseName,
   disabled,
+  programScoped = false,
   onSave,
 }: {
   slot: TemplateExercise
   exerciseName: string
   disabled: boolean
-  onSave: (patch: TemplateExercisePrescriptionPatch) => Promise<void>
+  programScoped?: boolean
+  onSave: (patch: TemplateExercisePrescriptionPatch, scope: ProgramPrescriptionScope) => Promise<void>
 }) {
   const [draft, setDraft] = useState(() => draftForTemplateExercise(slot))
+  const [scope, setScope] = useState<ProgramPrescriptionScope>('this_day')
   const [saving, setSaving] = useState(false)
 
   function change(field: keyof TemplatePrescriptionDraft, value: string) {
@@ -188,7 +194,7 @@ export function TemplatePrescriptionForm({
               ? null
               : parseRoundScheduleDraft(draft.roundRestSeconds, 'Round rest', targetSets, 0),
           restSeconds: parsePrescriptionDraftValue(draft.restSeconds, 'Rest'),
-        }),
+        }, scope),
         'Could not save exercise prescription',
       )
     } catch (err) {
@@ -374,6 +380,21 @@ export function TemplatePrescriptionForm({
             />
           </label>
         </>
+      )}
+      {programScoped && (
+        <label className="col-span-2 flex flex-col gap-1 text-[11px] text-muted-deep sm:col-span-12">
+          Apply prescription to
+          <select
+            value={scope}
+            disabled={disabled || saving}
+            aria-label={`Apply prescription for ${exerciseName}`}
+            onChange={(e) => setScope(e.target.value as ProgramPrescriptionScope)}
+            className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+          >
+            <option value="this_day">This program day (selected exercise)</option>
+            <option value="all_program">All matching exercise slots in this program</option>
+          </select>
+        </label>
       )}
       <button
         type="button"

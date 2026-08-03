@@ -24,6 +24,7 @@ import {
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
   applyTemplateExercisePrescription,
+  applyProgramTemplateExercisePrescriptionScope,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
   recommendTemplateProgression,
@@ -1385,6 +1386,39 @@ describe('template exercise editing helpers', () => {
     })
     expect(source.targetSets).toBe(3)
     expect(source.targetReps).toBe(10)
+  })
+
+  it('applies program prescription scope to the selected slot or matching exercise slots', () => {
+    const source = [
+      te({ id: 'te_a', templateId: 'wt_a', exerciseId: 'bench', targetSets: 3 }),
+      te({ id: 'te_b', templateId: 'wt_b', exerciseId: 'bench', targetSets: 4 }),
+      te({ id: 'te_c', templateId: 'wt_a', exerciseId: 'squat', targetSets: 6 }),
+    ]
+
+    const dayOnly = applyProgramTemplateExercisePrescriptionScope(
+      source,
+      'te_a',
+      { targetSets: 5 },
+      'this_day',
+    )
+    expect(dayOnly.map((slot) => slot.targetSets)).toEqual([5, 4, 6])
+    expect(dayOnly[1]).toBe(source[1])
+    expect(dayOnly[2]).toBe(source[2])
+
+    const allProgram = applyProgramTemplateExercisePrescriptionScope(
+      source,
+      'te_a',
+      { targetSets: 5 },
+      'all_program',
+    )
+    expect(allProgram.map((slot) => slot.targetSets)).toEqual([5, 5, 6])
+    expect(allProgram.map((slot) => slot.id)).toEqual(['te_a', 'te_b', 'te_c'])
+    expect(allProgram[0]).not.toBe(source[0])
+    expect(allProgram[1]).not.toBe(source[1])
+    expect(allProgram[2]).toBe(source[2])
+    expect(() =>
+      applyProgramTemplateExercisePrescriptionScope(source, 'missing', { targetSets: 5 }),
+    ).toThrow(/not found/i)
   })
 
   it('turns a template slot into fixed timed rounds and clears rep/load advice', () => {

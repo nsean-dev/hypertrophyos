@@ -402,6 +402,12 @@ workout; the logged sets from that workout remain the only performance source of
 Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep
 `program_id = null`.
 
+The program owns one shared ordered template block across its cycles; prescription edits mutate
+those source templates, not individual cycle instances. The program editor can update one selected
+slot or every program-owned slot with the same exercise id. Cycle-specific overrides require a
+future additive per-cycle template/override record. Existing workouts and logged sets remain
+historical source rows and are never rewritten by either scope.
+
 Program lifecycle is source metadata, not workout history: completing a program leaves its prior
 workouts and logged sets intact. An explicit restart may reset a completed program's cycle/day
 pointer and make it active again without changing the program id, templates, or historical rows;
