@@ -638,6 +638,23 @@ describe('content / exercise matching', () => {
         { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
       ])
     }
+    for (const id of [
+      'Ab_Crunch_Machine',
+      'Crunch_-_Hands_Overhead',
+      'Crunch_-_Legs_On_Exercise_Ball',
+      'Crunches',
+      'Decline_Crunch',
+      'Exercise_Ball_Crunch',
+      'Frog_Sit-Ups',
+      'Sit-Up',
+      'Weighted_Crunches',
+      'Weighted_Sit-Ups_-_With_Bands',
+    ]) {
+      expect(getExercise(id)?.muscles).toEqual([
+        { muscleGroupId: 14, role: 'primary', weight: 1 },
+        { muscleGroupId: 5, role: 'secondary', weight: 0.5 },
+      ])
+    }
   })
 
   it('keeps reviewed secondary backfills limited to source rows without secondaries', () => {
@@ -652,7 +669,7 @@ describe('content / exercise matching', () => {
     )
 
     expect(sourceOverlaps).toEqual([])
-    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(186)
+    expect(Object.keys(SECONDARY_MUSCLE_BACKFILL)).toHaveLength(196)
   })
 
   it('matches exact dataset names', () => {

@@ -167,6 +167,17 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Cable_Seated_Crunch: ['lower back'],
   Rope_Crunch: ['lower back'],
   Standing_Rope_Crunch: ['lower back'],
+  // Direct crunch and sit-up variants repeatedly flex the trunk while the lower back stabilizes the movement.
+  Ab_Crunch_Machine: ['lower back'],
+  'Crunch_-_Hands_Overhead': ['lower back'],
+  'Crunch_-_Legs_On_Exercise_Ball': ['lower back'],
+  Crunches: ['lower back'],
+  Decline_Crunch: ['lower back'],
+  Exercise_Ball_Crunch: ['lower back'],
+  'Frog_Sit-Ups': ['lower back'],
+  'Sit-Up': ['lower back'],
+  Weighted_Crunches: ['lower back'],
+  'Weighted_Sit-Ups_-_With_Bands': ['lower back'],
   // These lateral torso stretches explicitly incline the trunk while the abdominals remain primary.
   Seated_Overhead_Stretch: ['lower back'],
   Standing_Lateral_Stretch: ['lower back'],
