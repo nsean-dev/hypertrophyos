@@ -6,6 +6,11 @@ const CARD_HEIGHT = 1350
 const MAX_EXERCISES = 8
 const MAX_TEXT_LENGTH = 44
 
+export const WORKOUT_CARD_DIMENSIONS = {
+  width: CARD_WIDTH,
+  height: CARD_HEIGHT,
+} as const
+
 function escapeXml(value: string): string {
   return value
     .replaceAll('&', '&amp;')

@@ -124,6 +124,7 @@ A floating **Start Workout** button appears across most tabs.
 ### Workout summary detail
 - Header with date/time, muscle illustrations, and stats: **Calories**, **Volume**, **Records** (PR trophy count).
 - Full exercise list with every logged set (reps × weight per set), focus-exercise labeling, and per-exercise overflow menus.
+- Completed reports can be copied/shared as text and downloaded as local SVG or PNG cards; planned and in-progress sessions share prescription-only text.
 
 ---
 

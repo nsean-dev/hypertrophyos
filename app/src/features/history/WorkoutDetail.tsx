@@ -16,18 +16,20 @@ import {
   enhancedReportToText,
   type EnhancedWorkoutReport,
 } from '../../lib/workoutReport'
-import { buildWorkoutCardSvg } from '../../lib/workoutCard'
+import { buildWorkoutCardSvg, WORKOUT_CARD_DIMENSIONS } from '../../lib/workoutCard'
 import { estimateCalories } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 
-function cardFileName(workoutName: string): string {
+type CardFormat = 'svg' | 'png'
+
+function cardFileName(workoutName: string, format: CardFormat = 'svg'): string {
   const slug = workoutName
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
-  return `${slug || 'workout'}-card.svg`
+  return `${slug || 'workout'}-card.${format}`
 }
 
 function downloadText(filename: string, text: string, type: string) {
@@ -43,6 +45,65 @@ function downloadText(filename: string, text: string, type: string) {
   URL.revokeObjectURL(url)
 }
 
+function downloadBlob(filename: string, blob: Blob) {
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.rel = 'noopener'
+  document.body.appendChild(anchor)
+  anchor.click()
+  anchor.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+
+function svgToPngBlob(svg: string): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    let sourceUrl: string | null = null
+    const releaseSource = () => {
+      if (sourceUrl != null && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(sourceUrl)
+        sourceUrl = null
+      }
+    }
+    const fail = (error: unknown) => {
+      releaseSource()
+      reject(error instanceof Error ? error : new Error(String(error)))
+    }
+
+    try {
+      if (typeof Image !== 'function') throw new Error('PNG export is unavailable in this browser.')
+      sourceUrl = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+      const image = new Image()
+      image.onload = () => {
+        try {
+          const canvas = document.createElement('canvas')
+          canvas.width = WORKOUT_CARD_DIMENSIONS.width
+          canvas.height = WORKOUT_CARD_DIMENSIONS.height
+          const context = canvas.getContext('2d')
+          if (!context) throw new Error('PNG export is unavailable in this browser.')
+          if (typeof canvas.toBlob !== 'function') throw new Error('PNG export is unavailable in this browser.')
+          context.drawImage(image, 0, 0)
+          canvas.toBlob((blob) => {
+            releaseSource()
+            if (blob == null) {
+              reject(new Error('The browser could not rasterize the workout card.'))
+            } else {
+              resolve(blob)
+            }
+          }, 'image/png')
+        } catch (error) {
+          fail(error)
+        }
+      }
+      image.onerror = () => fail(new Error('The browser could not load the workout card for PNG export.'))
+      image.src = sourceUrl
+    } catch (error) {
+      fail(error)
+    }
+  })
+}
+
 export default function WorkoutDetail() {
   const { workoutId } = useParams()
   const navigate = useNavigate()
@@ -51,6 +112,7 @@ export default function WorkoutDetail() {
   const [shareStatus, setShareStatus] = useState<string | null>(null)
   const [cardStatus, setCardStatus] = useState<string | null>(null)
   const [cardExporting, setCardExporting] = useState(false)
+  const [cardFormat, setCardFormat] = useState<CardFormat | null>(null)
   const [savingTemplate, setSavingTemplate] = useState(false)
   const [templateStatus, setTemplateStatus] = useState<string | null>(null)
   const [backupExporting, setBackupExporting] = useState(false)
@@ -189,9 +251,10 @@ export default function WorkoutDetail() {
     }
   }
 
-  async function exportCard() {
+  async function exportCard(format: CardFormat) {
     if (cardExporting) return
     setCardExporting(true)
+    setCardFormat(format)
     setCardStatus(null)
     try {
       if (typeof URL.createObjectURL !== 'function') {
@@ -217,21 +280,19 @@ export default function WorkoutDetail() {
           })),
         })),
       })
-      const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = cardFileName(workout.name)
-      anchor.rel = 'noopener'
-      document.body.appendChild(anchor)
-      anchor.click()
-      anchor.remove()
-      window.setTimeout(() => URL.revokeObjectURL(url), 0)
-      setCardStatus('Card downloaded')
+      if (format === 'png') {
+        downloadBlob(cardFileName(workout.name, 'png'), await svgToPngBlob(svg))
+        setCardStatus('PNG card downloaded')
+      } else {
+        downloadBlob(cardFileName(workout.name), new Blob([svg], { type: 'image/svg+xml' }))
+        setCardStatus('Card downloaded')
+      }
     } catch (err) {
-      reportError(err, 'Could not export workout card')
-      setCardStatus('Card export failed')
+      reportError(err, format === 'png' ? 'Could not export PNG workout card' : 'Could not export workout card')
+      setCardStatus(format === 'png' ? 'PNG card export failed' : 'Card export failed')
     } finally {
       setCardExporting(false)
+      setCardFormat(null)
     }
   }
 
@@ -311,11 +372,18 @@ export default function WorkoutDetail() {
             Share Report
           </button>
           <button
-            onClick={exportCard}
+            onClick={() => void exportCard('svg')}
             disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
           >
-            {cardExporting ? 'Building Card...' : 'Export Card'}
+            {cardExporting && cardFormat === 'svg' ? 'Building Card...' : 'Export Card'}
+          </button>
+          <button
+            onClick={() => void exportCard('png')}
+            disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}
+            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
+          >
+            {cardExporting && cardFormat === 'png' ? 'Building PNG...' : 'Export PNG'}
           </button>
           <button
             onClick={saveTemplate}

@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   exportBackup: vi.fn(),
   getExerciseFeedback: vi.fn(),
   saveExerciseFeedback: vi.fn(),
+  reportError: vi.fn(),
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -50,7 +51,7 @@ vi.mock('../../db/operations', () => ({
 }))
 
 vi.mock('../../ui/errors', () => ({
-  reportError: vi.fn(),
+  reportError: mocks.reportError,
 }))
 
 vi.mock('../../ui/hooks', () => ({
@@ -65,6 +66,7 @@ vi.mock('../../lib/workoutReport', () => ({
 
 vi.mock('../../lib/workoutCard', () => ({
   buildWorkoutCardSvg: mocks.buildWorkoutCardSvg,
+  WORKOUT_CARD_DIMENSIONS: { width: 1080, height: 1350 },
 }))
 
 const SETTINGS: Settings = {
@@ -327,6 +329,7 @@ describe('WorkoutDetail', () => {
     mocks.exportBackup.mockReset()
     mocks.getExerciseFeedback.mockReset()
     mocks.saveExerciseFeedback.mockReset()
+    mocks.reportError.mockReset()
   })
 
   afterEach(() => {
@@ -424,6 +427,7 @@ describe('WorkoutDetail', () => {
 
     expect(screen.getByText('Planned prescription')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Export Card' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export PNG' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Copy Report' }))
 
     expect(mocks.buildEnhancedWorkoutReport).not.toHaveBeenCalled()
@@ -541,6 +545,71 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('Card downloaded')).toBeVisible()
 
     click.mockRestore()
+  })
+
+  it('rasterizes and downloads a local PNG workout card', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const createObjectURL = vi.fn()
+      .mockReturnValueOnce('blob:workout-card-source')
+      .mockReturnValueOnce('blob:workout-card-png')
+    const revokeObjectURL = vi.fn()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+    const drawImage = vi.fn()
+    const originalGetContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext')
+    const originalToBlob = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'toBlob')
+    Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', {
+      configurable: true,
+      value: () => ({ drawImage } as unknown as CanvasRenderingContext2D),
+    })
+    Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', {
+      configurable: true,
+      value: (callback: BlobCallback) => callback(new Blob(['png'], { type: 'image/png' })),
+    })
+    class FakeImage {
+      onload: (() => void) | null = null
+      onerror: (() => void) | null = null
+
+      set src(_value: string) {
+        queueMicrotask(() => this.onload?.())
+      }
+    }
+    const originalImage = Object.getOwnPropertyDescriptor(window, 'Image')
+    Object.defineProperty(window, 'Image', { configurable: true, value: FakeImage })
+    vi.stubGlobal('Image', FakeImage)
+    const clickedDownload = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      clickedDownload(this.download)
+    })
+    const user = userEvent.setup()
+
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Export PNG' }))
+    expect(mocks.reportError).not.toHaveBeenCalled()
+    expect(await screen.findByText('PNG card downloaded')).toBeVisible()
+
+    expect(createObjectURL).toHaveBeenNthCalledWith(1, expect.any(Blob))
+    expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('image/svg+xml')
+    expect(createObjectURL).toHaveBeenNthCalledWith(2, expect.any(Blob))
+    expect((createObjectURL.mock.calls[1][0] as Blob).type).toBe('image/png')
+    expect(drawImage).toHaveBeenCalled()
+    expect(clickedDownload).toHaveBeenCalledWith('upper-body-a-card.png')
+
+    click.mockRestore()
+    if (originalGetContext) {
+      Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', originalGetContext)
+    } else {
+      Reflect.deleteProperty(HTMLCanvasElement.prototype, 'getContext')
+    }
+    if (originalToBlob) {
+      Object.defineProperty(HTMLCanvasElement.prototype, 'toBlob', originalToBlob)
+    } else {
+      Reflect.deleteProperty(HTMLCanvasElement.prototype, 'toBlob')
+    }
+    if (originalImage) {
+      Object.defineProperty(window, 'Image', originalImage)
+    } else {
+      Reflect.deleteProperty(window, 'Image')
+    }
   })
 
   it('offers a one-click full backup from the completed report', async () => {

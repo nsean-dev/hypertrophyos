@@ -41,13 +41,15 @@ information only; they do not include body metrics, plan settings, or backup dat
 ### Workout card export
 
 “Export Card” builds a self-contained `image/svg+xml` card from the same derived completed-report
-inputs and downloads it locally with a safe workout-based filename. The card contains the workout
-name/date, duration when known, exercise count, volume, calories when available, and a compact
-exercise/set summary. It includes report data only; no body metrics, plan settings, backup data,
-remote images, or external requests are introduced. Card export is available after completion;
-planned/in-progress sessions use text sharing so they cannot present zero or partial logged metrics
-as a finished card. Card generation is pure and best-effort: a download failure leaves the workout
-and report state untouched.
+inputs and downloads it locally with a safe workout-based filename. “Export PNG” rasterizes that
+same bounded SVG through the browser's canvas APIs and downloads an `image/png` copy for local
+sharing. Both cards contain the workout name/date, duration when known, exercise count, volume,
+calories when available, and a compact exercise/set summary. They include report data only; no body
+metrics, plan settings, backup data, remote images, or external requests are introduced. Card export
+is available after completion; planned/in-progress sessions use text sharing so they cannot present
+zero or partial logged metrics as a finished card. SVG remains available when PNG rasterization is
+unsupported or fails. Card generation is best-effort: a download failure leaves the workout and
+report state untouched.
 
 Sharing is best-effort and non-blocking: cancellation or unavailable browser APIs leave the local
 workout untouched and surface a short status message.
@@ -81,6 +83,8 @@ workout untouched and surface a short status message.
 - Generate and copy a planned/in-progress prescription summary without invoking completed-report
   derivations, including target bounds, rest, RIR, set type, tempo, and timed prescriptions.
 - Build an escaped, bounded SVG card and download it from the completed report.
+- Rasterize and download the same completed-report card as PNG without external requests, while
+  retaining SVG download when browser canvas/image APIs are unavailable.
 - Use Web Share when available and retain clipboard fallback behavior.
 - Offer the completed-report full-backup action, including dated download, success/failure status,
   retryability, and the Settings link.
