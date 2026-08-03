@@ -138,6 +138,22 @@ export async function buildEnhancedWorkoutReport(
     })
   }
 
+  // The selected workout owns the local detail and session metrics above. The derived target and
+  // recovery sections need the complete logged history, though, so a report for one workout does
+  // not erase the contribution of earlier sessions. Keep the history as-of the completed session
+  // so opening an older report cannot apply later workouts to its recovery state.
+  const [historyWorkoutExercises, historySets] = await Promise.all([
+    db.workoutExercises.toArray(),
+    db.exerciseSets.toArray(),
+  ])
+  const historyExerciseIdByWe = new Map<string, string>()
+  for (const we of historyWorkoutExercises) historyExerciseIdByWe.set(we.id, we.exerciseId)
+  for (const [workoutExerciseId, exerciseId] of exerciseIdByWe) {
+    historyExerciseIdByWe.set(workoutExerciseId, exerciseId)
+  }
+  const reportAt = workout.completedAt ?? Date.now()
+  const historySetsAtReport = historySets.filter((set) => set.loggedAt <= reportAt)
+
   // Get user settings
   const settings = await db.settings.get('singleton')
   const plan = await db.planConfig.get('singleton')
@@ -159,19 +175,19 @@ export async function buildEnhancedWorkoutReport(
 
   // 2. Compute muscle target progress for current week
   const muscleTargetProgress = await computeMuscleTargetProgress(
-    allSets,
-    exerciseIdByWe,
-    workout.completedAt ?? Date.now(),
+    historySetsAtReport,
+    historyExerciseIdByWe,
+    reportAt,
     goal
   )
 
   // 3. Compute recovery impact
   const recoveryImpact = await computeRecoveryImpact(
-    allSets,
-    exerciseIdByWe,
+    historySetsAtReport,
+    historyExerciseIdByWe,
     bodyweightKg,
     experience,
-    workout.completedAt ?? Date.now()
+    reportAt
   )
 
   // 4. Generate next-session hints

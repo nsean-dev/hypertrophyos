@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildEnhancedWorkoutReport, enhancedReportToText } from './enhancedWorkoutReport'
 import { db } from '../db/db'
+import { computeRecovery } from '../engines/recovery'
+import { computeWeeklyTargets } from '../engines/targets'
 
 // Mock the database module
 vi.mock('../db/db', () => ({
@@ -14,6 +16,7 @@ vi.mock('../db/db', () => ({
           sortBy: vi.fn(),
         })),
       })),
+      toArray: vi.fn(),
     },
     exerciseSets: {
       where: vi.fn(() => ({
@@ -21,6 +24,7 @@ vi.mock('../db/db', () => ({
           sortBy: vi.fn(),
         })),
       })),
+      toArray: vi.fn(),
     },
     settings: {
       get: vi.fn(),
@@ -133,6 +137,8 @@ describe('enhancedWorkoutReport', () => {
         sortBy: vi.fn(() => Promise.resolve(mockSets)),
       })),
     } as any)
+    vi.mocked(db.workoutExercises.toArray).mockResolvedValue(mockWorkoutExercises as any)
+    vi.mocked(db.exerciseSets.toArray).mockResolvedValue(mockSets as any)
     vi.mocked(db.settings.get).mockResolvedValue(mockSettings)
     vi.mocked(db.planConfig.get).mockResolvedValue(mockPlan)
 
@@ -153,6 +159,98 @@ describe('enhancedWorkoutReport', () => {
     expect(report).toHaveProperty('nextSessionHints')
     expect(report).toHaveProperty('exercises')
     expect(report.exercises[0].sets[1].partialReps).toBe(2)
+  })
+
+  it('uses complete logged history through the report time for derived sections', async () => {
+    const completedAt = Date.now()
+    const currentWorkoutExercises = [
+      {
+        id: 'current-we',
+        workoutId: 'current-workout',
+        exerciseId: 'bench-press',
+        orderIndex: 0,
+      },
+    ]
+    const priorWorkoutExercises = [
+      {
+        id: 'prior-we',
+        workoutId: 'prior-workout',
+        exerciseId: 'bench-press',
+        orderIndex: 0,
+      },
+    ]
+    const priorSet = {
+      id: 'prior-set',
+      workoutExerciseId: 'prior-we',
+      setIndex: 0,
+      reps: 8,
+      weightKg: 70,
+      isWarmup: false,
+      multiplier: 1,
+      loggedAt: completedAt - 2 * 86400000,
+    }
+    const currentSet = {
+      id: 'current-set',
+      workoutExerciseId: 'current-we',
+      setIndex: 0,
+      reps: 10,
+      weightKg: 80,
+      isWarmup: false,
+      multiplier: 1,
+      loggedAt: completedAt,
+    }
+    const laterSet = {
+      id: 'later-set',
+      workoutExerciseId: 'prior-we',
+      setIndex: 1,
+      reps: 10,
+      weightKg: 90,
+      isWarmup: false,
+      multiplier: 1,
+      loggedAt: completedAt + 86400000,
+    }
+
+    vi.mocked(computeWeeklyTargets).mockClear()
+    vi.mocked(computeRecovery).mockClear()
+    vi.mocked(db.workouts.get).mockResolvedValue({
+      id: 'current-workout',
+      name: 'Current Push',
+      completedAt,
+      startedAt: completedAt - 45 * 60000,
+    } as any)
+    vi.mocked(db.workoutExercises.where).mockReturnValue({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve(currentWorkoutExercises)),
+      })),
+    } as any)
+    vi.mocked(db.exerciseSets.where).mockReturnValue({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve([currentSet])),
+      })),
+    } as any)
+    vi.mocked(db.workoutExercises.toArray).mockResolvedValue([
+      ...currentWorkoutExercises,
+      ...priorWorkoutExercises,
+    ] as any)
+    vi.mocked(db.exerciseSets.toArray).mockResolvedValue([priorSet, currentSet, laterSet] as any)
+    vi.mocked(db.settings.get).mockResolvedValue({ bodyweightKg: 70, units: 'kg' } as any)
+    vi.mocked(db.planConfig.get).mockResolvedValue({
+      experience: 'intermediate',
+      goal: 'build_muscle',
+    } as any)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    const targetCall = vi.mocked(computeWeeklyTargets).mock.calls[0]
+    expect(targetCall[0]).toEqual(expect.arrayContaining([priorSet, currentSet]))
+    expect(targetCall[0]).not.toEqual(expect.arrayContaining([laterSet]))
+    expect(targetCall[1].get('prior-we')).toBe('bench-press')
+
+    const recoveryCall = vi.mocked(computeRecovery).mock.calls[0]
+    expect(recoveryCall[0]).toEqual(expect.arrayContaining([priorSet, currentSet]))
+    expect(recoveryCall[0]).not.toEqual(expect.arrayContaining([laterSet]))
+    expect(recoveryCall[1].get('prior-we')).toBe('bench-press')
+    expect(report.exercises).toHaveLength(1)
   })
 
   it('should convert enhanced report to text', () => {

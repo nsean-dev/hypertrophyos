@@ -12,9 +12,11 @@ For a completed workout, the report presents:
 
 - duration, completed exercise count, working-set volume, and estimated calories;
 - personal records detected by the existing strength engine;
-- weekly muscle-target progress using the canonical 14-group, primary/secondary weighted target
+- weekly muscle-target progress from all logged sets in the workout's calendar week through the
+  report's completion time, using the canonical 14-group, primary/secondary weighted target
   calculation;
-- recovery impact for the session, including overall recovery and the most fatigued/fresh muscles;
+- recovery impact for the session from all prior and session logged sets through completion,
+  including overall recovery and the most fatigued/fresh muscles;
 - next-session hints produced from the existing report helper.
 
 The existing exercise/set detail remains available below the report so users can inspect the exact
@@ -56,6 +58,9 @@ workout untouched and surface a short status message.
   field is preserved in JSON/CSV source data and does not change report-derived metrics.
 - Reports are rebuilt from logged sets and current derived engines whenever the completed workout
   detail is opened.
+- Session-local metrics and PRs use only the selected workout. Weekly targets and recovery use the
+  complete logged history available up to that workout's completion time, with the corresponding
+  `WorkoutExercise` rows resolving exercise muscle involvement.
 - A report failure must not hide the basic workout detail or prevent local history access.
 
 ## Tests
