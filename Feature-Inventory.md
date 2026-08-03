@@ -33,7 +33,7 @@ A floating **Start Workout** button appears across most tabs.
 - Large **Start Workout** call-to-action.
 
 ### Exercise library / custom exercises
-- Browse/search/filter the bundled exercise library plus local custom strength exercises.
+- Browse/search/filter the bundled exercise library plus local custom exercises.
 - **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
   one primary plus optional secondary canonical muscle groups.
 - Custom exercise detail supports editing and guarded deletion; custom records remain available

@@ -1,12 +1,15 @@
 import { muscleGroupById } from './muscleMap'
 import type { Exercise, ExerciseMuscle } from '../types'
 
-export const CUSTOM_EXERCISE_CATEGORY = 'strength'
+export const CUSTOM_EXERCISE_CATEGORIES = ['strength', 'cardio', 'stretching'] as const
+export type CustomExerciseCategory = typeof CUSTOM_EXERCISE_CATEGORIES[number]
+export const CUSTOM_EXERCISE_CATEGORY: CustomExerciseCategory = 'strength'
 export const CUSTOM_EXERCISE_ID_PREFIX = 'custom_'
 export const MAX_CUSTOM_SECONDARY_MUSCLES = 13
 
 export interface CustomExerciseInput {
   name: string
+  category?: CustomExerciseCategory
   force?: string | null
   level: Exercise['level']
   mechanic: Exercise['mechanic']
@@ -18,6 +21,10 @@ export interface CustomExerciseInput {
 
 const LEVELS = new Set<Exercise['level']>(['beginner', 'intermediate', 'expert'])
 const MECHANICS = new Set<NonNullable<Exercise['mechanic']>>(['compound', 'isolation'])
+
+export function isCustomExerciseCategory(value: unknown): value is CustomExerciseCategory {
+  return typeof value === 'string' && (CUSTOM_EXERCISE_CATEGORIES as readonly string[]).includes(value)
+}
 
 function cleanNullableText(value: string | null | undefined): string | null {
   return typeof value === 'string' ? value.trim() || null : null
@@ -49,6 +56,8 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
   if (!cleanId.startsWith(CUSTOM_EXERCISE_ID_PREFIX)) {
     throw new Error('Custom exercise ids must use the custom_ prefix.')
   }
+  const category = input.category ?? CUSTOM_EXERCISE_CATEGORY
+  if (!isCustomExerciseCategory(category)) throw new Error('Choose a valid custom exercise category.')
   if (!LEVELS.has(input.level)) throw new Error('Choose a valid exercise level.')
   if (input.mechanic != null && !MECHANICS.has(input.mechanic)) {
     throw new Error('Choose a valid exercise mechanic.')
@@ -61,7 +70,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
     level: input.level,
     mechanic: input.mechanic,
     equipment: cleanNullableText(input.equipment),
-    category: CUSTOM_EXERCISE_CATEGORY,
+    category,
     instructions: (input.instructions ?? [])
       .map((step) => step.trim())
       .filter((step) => step.length > 0),

@@ -73,4 +73,50 @@ describe('custom exercise generator integration', () => {
     expect(generated.exercises).toHaveLength(1)
     expect(generated.exercises[0].exerciseId).toBe(custom.id)
   })
+
+  it('does not auto-select custom cardio or stretching records', () => {
+    const customCardio = buildCustomExerciseRecord(
+      {
+        name: 'Custom Sled Walk',
+        category: 'cardio',
+        level: 'beginner',
+        mechanic: null,
+        equipment: 'custom-rig',
+        primaryMuscleGroupId: 13,
+      },
+      'custom_sled_walk',
+    )
+    const customStretching = buildCustomExerciseRecord(
+      {
+        name: 'Custom Hip Flow',
+        category: 'stretching',
+        level: 'beginner',
+        mechanic: null,
+        equipment: 'custom-rig',
+        primaryMuscleGroupId: 13,
+      },
+      'custom_hip_flow',
+    )
+    hydrateCustomExercises([customCardio, customStretching])
+
+    const generated = generateWorkout({
+      plan: {
+        ...plan,
+        trainingSplit: 'full_body',
+        equipment: ['custom-rig'],
+        cardioEnabled: true,
+        stretchingEnabled: true,
+      },
+      recovery,
+      bodyweightKg: 80,
+      lastWeightByExercise: new Map(),
+      recentExerciseIds: new Set(),
+      day: 'full',
+    })
+
+    expect(generated.exercises.some((item) => item.exerciseId === customCardio.id)).toBe(false)
+    expect(generated.exercises.some((item) => item.exerciseId === customStretching.id)).toBe(false)
+    expect(generated.notes.join(' ')).toMatch(/Cardio skipped.*no eligible exercise/i)
+    expect(generated.notes.join(' ')).toMatch(/Stretching skipped.*no eligible exercise/i)
+  })
 })

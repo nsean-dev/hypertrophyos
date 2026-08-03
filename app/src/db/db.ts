@@ -74,7 +74,7 @@ export class WorkoutDB extends Dexie {
     this.version(8).stores({
       exerciseFeedback: 'id, exerciseId, updatedAt',
     })
-    // v9: user-owned custom strength exercises, kept separate from bundled content.
+    // v9: user-owned custom exercises, kept separate from bundled content.
     this.version(9).stores({
       customExercises: 'id, name, category',
     })

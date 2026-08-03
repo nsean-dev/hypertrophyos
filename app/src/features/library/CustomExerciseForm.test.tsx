@@ -58,6 +58,23 @@ describe('CustomExerciseForm', () => {
     expect(onSaved).toHaveBeenCalledWith('custom_new')
   })
 
+  it('creates a custom cardio exercise for duration-based logging', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Incline Walk')
+    await user.selectOptions(screen.getByLabelText('Exercise category'), 'cardio')
+    expect(screen.getByText(/duration-based logging/i)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    expect(mocks.createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'Incline Walk',
+      category: 'cardio',
+    }))
+    expect(onSaved).toHaveBeenCalledWith('custom_new')
+  })
+
   it('updates an existing custom exercise without changing its id', async () => {
     const user = userEvent.setup()
     const onSaved = vi.fn()

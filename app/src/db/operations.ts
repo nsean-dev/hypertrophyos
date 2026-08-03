@@ -29,7 +29,7 @@ import { clamp, sanitizeFinite, sanitizeNonNegative, sanitizeMultiplier } from '
 import { normalizeLimitationTags } from '../lib/limitations'
 import {
   buildCustomExerciseRecord,
-  CUSTOM_EXERCISE_CATEGORY,
+  CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_ID_PREFIX,
   type CustomExerciseInput,
 } from '../lib/customExercise'
@@ -3264,9 +3264,7 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   if (!boolField(obj, 'isCustom', label) || stringField(obj, 'source', label) !== 'user') {
     throw new Error(`${label} must be a user custom exercise.`)
   }
-  if (obj.category !== CUSTOM_EXERCISE_CATEGORY) {
-    throw new Error(`${label}.category must be ${CUSTOM_EXERCISE_CATEGORY}.`)
-  }
+  const category = oneOf(obj.category, CUSTOM_EXERCISE_CATEGORIES, `${label}.category`)
   const rawImages = optionalStringArrayField(obj, 'images', label)
   if (rawImages.length > 0) throw new Error(`${label}.images must be empty for custom exercises.`)
   const rawMuscles = obj.muscles
@@ -3301,6 +3299,7 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   return buildCustomExerciseRecord(
     {
       name: stringField(obj, 'name', label),
+      category,
       force: optionalNullableStringField(obj, 'force', label),
       level: oneOf(obj.level, ['beginner', 'intermediate', 'expert'] as const, `${label}.level`),
       mechanic:

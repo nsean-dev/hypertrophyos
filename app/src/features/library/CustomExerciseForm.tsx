@@ -2,7 +2,13 @@ import { useState } from 'react'
 import { EQUIPMENT } from '../../db/content'
 import { createCustomExercise, updateCustomExercise } from '../../db/operations'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
-import type { CustomExerciseInput } from '../../lib/customExercise'
+import {
+  CUSTOM_EXERCISE_CATEGORIES,
+  CUSTOM_EXERCISE_CATEGORY,
+  isCustomExerciseCategory,
+  type CustomExerciseCategory,
+  type CustomExerciseInput,
+} from '../../lib/customExercise'
 import { reportError } from '../../ui/errors'
 import type { Exercise } from '../../types'
 
@@ -24,8 +30,17 @@ function secondaryMuscleIds(exercise: Exercise | undefined): Set<number> {
   )
 }
 
+const CATEGORY_LABELS: Record<CustomExerciseCategory, string> = {
+  strength: 'Strength',
+  cardio: 'Cardio',
+  stretching: 'Stretching',
+}
+
 export default function CustomExerciseForm({ initial, onSaved, onCancel }: CustomExerciseFormProps) {
   const [name, setName] = useState(initial?.name ?? '')
+  const [category, setCategory] = useState<CustomExerciseCategory>(() =>
+    isCustomExerciseCategory(initial?.category) ? initial.category : CUSTOM_EXERCISE_CATEGORY,
+  )
   const [force, setForce] = useState(initial?.force ?? '')
   const [level, setLevel] = useState<Exercise['level']>(initial?.level ?? 'beginner')
   const [mechanic, setMechanic] = useState<NonNullable<Exercise['mechanic']> | ''>(initial?.mechanic ?? '')
@@ -61,6 +76,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
     setError(null)
     const input: CustomExerciseInput = {
       name,
+      category,
       force: force || null,
       level,
       mechanic: mechanic || null,
@@ -91,7 +107,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           {initial ? 'Edit custom exercise' : 'Create custom exercise'}
         </h2>
         <p className="mt-1 text-xs text-muted-deep">
-          Custom exercises use the same canonical muscle and progression rules as the bundled library.
+          Custom exercises use the same canonical muscle and logging rules as the bundled library.
         </p>
       </div>
 
@@ -106,7 +122,20 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
         />
       </label>
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <label className="text-sm text-muted">
+          Category
+          <select
+            aria-label="Exercise category"
+            value={category}
+            onChange={(event) => setCategory(event.target.value as CustomExerciseCategory)}
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            {CUSTOM_EXERCISE_CATEGORIES.map((value) => (
+              <option key={value} value={value}>{CATEGORY_LABELS[value]}</option>
+            ))}
+          </select>
+        </label>
         <label className="text-sm text-muted">
           Primary muscle
           <select
@@ -135,6 +164,12 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           </datalist>
         </label>
       </div>
+
+      {category !== 'strength' && (
+        <p className="-mt-2 text-xs text-muted-deep">
+          This activity uses duration-based logging and stays available for manual workouts; the generator does not auto-recommend custom activities.
+        </p>
+      )}
 
       <fieldset>
         <legend className="text-sm text-muted">Secondary muscles</legend>

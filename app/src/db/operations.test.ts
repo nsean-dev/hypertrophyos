@@ -1920,6 +1920,16 @@ describe('HypertrophyOS JSON backup', () => {
     ])
   })
 
+  it('restores custom cardio categories without changing the backup version', () => {
+    const activity = v6CustomFixture()
+    ;(activity.data.customExercises as Record<string, unknown>[])[0].category = 'cardio'
+
+    const backup = normalizeHypertrophyOSBackup(activity)
+
+    expect(backup.version).toBe(7)
+    expect(backup.data.customExercises[0].category).toBe('cardio')
+  })
+
   it('defaults explainability arrays for older backups and preserves v7 reasons', () => {
     const older = normalizeHypertrophyOSBackup(v6CustomFixture())
     expect(older.data.workouts[0].generationReasons).toEqual([])

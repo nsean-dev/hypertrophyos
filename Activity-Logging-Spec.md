@@ -21,8 +21,10 @@ resets against the entered duration; logging still writes the value through the 
 operation so a finished timer cannot silently create a record.
 
 The plan's cardio/stretching/timed toggles are generator-selection controls. The generator creates
-at most one eligible cardio slot and one eligible stretching slot when those toggles are enabled;
-the logger then captures the user's actual duration and optional cardio metrics. When
+at most one eligible bundled cardio slot and one eligible bundled stretching slot when those
+toggles are enabled; the logger then captures the user's actual duration and optional cardio
+metrics. Custom cardio and stretching rows can still be added through the library/manual workout
+flow and route through the same activity card. When
 `timedIntervalsEnabled` is on, the generator also converts at most one non-focus strength-family
 slot into a timed interval: it prefers a body-only exercise, otherwise keeps the first eligible
 non-focus strength slot in generated order. The converted slot has `targetSets` from the
@@ -57,6 +59,8 @@ Activity selection is a pure extension of the generator's exercise-selection sta
 
 - `cardioEnabled` selects one `category = cardio` exercise when an eligible candidate exists.
 - `stretchingEnabled` selects one `category = stretching` exercise when an eligible candidate exists.
+- Automated activity candidates exclude `isCustom` rows. Custom cardio and stretching records
+  remain available for manual library selection and use the same activity logging contract.
 - Candidates respect experience, bodyweight-only mode, equipment restrictions, recent-use
   variability, and durable exercise feedback. Excluded candidates are used only when no preferred
   candidate remains, matching strength selection behavior.
@@ -73,10 +77,10 @@ Activity selection is a pure extension of the generator's exercise-selection sta
 
 ## Non-goals
 
-This slice does not add calorie model changes, heart-rate capture, custom activity types, or
-video/how-to media. It does not add a new logged-set field, Dexie table, or backup version;
-`targetDurationS` is an optional prescription field with a null default for legacy rows and old
-template/program exports.
+This slice does not add calorie model changes, heart-rate capture, new custom activity
+categories, or video/how-to media. It does not add a new logged-set field, Dexie table, or backup
+version; `targetDurationS` is an optional prescription field with a null default for legacy rows
+and old template/program exports.
 
 ## Verification
 

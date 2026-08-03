@@ -67,11 +67,13 @@ and `source = "user"`.
 ### CustomExercise (local source table)
 
 Custom rows reuse the normalized `Exercise` fields above so all existing workout slots and pure
-engines can resolve them synchronously after app startup hydration. The first custom-exercise
-slice creates strength records with one primary canonical muscle link (weight 1.0), optional
-secondary links (weight 0.5), editable metadata/instructions, and no images. Deletion is blocked
-once a workout slot or saved/program template references the id; editing leaves logged sets
-untouched and derived analytics use the current content mapping.
+engines can resolve them synchronously after app startup hydration. Custom records may use the
+strength, cardio, or stretching categories; strength records are generator candidates while
+custom activity records are manually selected and use the existing duration-based logger. Each
+record has one primary canonical muscle link (weight 1.0), optional secondary links (weight 0.5),
+editable metadata/instructions, and no images. Deletion is blocked once a workout slot or
+saved/program template references the id; editing leaves logged sets untouched and derived
+analytics use the current content mapping.
 
 ### ExerciseMuscle (join)
 Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.

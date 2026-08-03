@@ -35,6 +35,42 @@ describe('buildCustomExerciseRecord', () => {
     ])
   })
 
+  it('supports custom cardio and stretching categories while preserving the strength default', () => {
+    const cardio = buildCustomExerciseRecord(
+      {
+        name: 'Incline Walk',
+        category: 'cardio',
+        level: 'beginner',
+        mechanic: null,
+        primaryMuscleGroupId: 13,
+      },
+      'custom_incline_walk',
+    )
+    const stretching = buildCustomExerciseRecord(
+      {
+        name: 'Hip Flow',
+        category: 'stretching',
+        level: 'beginner',
+        mechanic: null,
+        primaryMuscleGroupId: 13,
+      },
+      'custom_hip_flow',
+    )
+    const legacy = buildCustomExerciseRecord(
+      {
+        name: 'Legacy Lift',
+        level: 'beginner',
+        mechanic: null,
+        primaryMuscleGroupId: 1,
+      },
+      'custom_legacy_lift',
+    )
+
+    expect(cardio.category).toBe('cardio')
+    expect(stretching.category).toBe('stretching')
+    expect(legacy.category).toBe('strength')
+  })
+
   it('requires a name, canonical primary muscle, and custom id prefix', () => {
     expect(() => buildCustomExerciseRecord({
       name: ' ',

@@ -332,7 +332,7 @@ function isEligible(ex: Exercise, plan: PlanConfig): boolean {
 }
 
 function isEligibleActivity(ex: Exercise, category: ActivityCategory, plan: PlanConfig): boolean {
-  return ex.category === category && respectsPlanConstraints(ex, plan)
+  return !ex.isCustom && ex.category === category && respectsPlanConstraints(ex, plan)
 }
 
 /** Pick the split day whose candidate muscles are most recovered on average. */
