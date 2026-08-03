@@ -108,6 +108,12 @@ For each muscle needing sets, pick exercises from the DB.
 
 **Rank** the filtered pool:
 - **Compound-first:** prefer `mechanic = compound` early (better time-efficiency, multi-muscle credit), isolation later.
+- **Fitness discipline:** apply the configured `fitness_discipline` movement bonus after the
+  compound/equipment/coverage baseline. `general_fitness` is neutral; `bodybuilding` favors
+  targeted isolation work; `powerlifting` favors compound work and bench/squat/deadlift
+  patterns; `olympic_weightlifting` favors compound work and clean/snatch/jerk patterns. These
+  are ranking preferences only: recovery, equipment, experience, feedback, and deduplication
+  filters still win, and `goal` continues to control rep ranges.
 - **Variability:** `exercise_variability` controls how much we rotate.
   - *Consistent* → favor exercises the user has done recently (progression continuity).
   - *Varied* → penalize recently-used exercises (novelty), pulling from the deduped pool.
@@ -199,6 +205,7 @@ The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace ex
 - per-muscle min/max sets per session
 - recovery thresholds (drop muscle below X% recovered)
 - progression step sizes and rep ranges per goal
+- fitness-discipline movement bonuses (compound/isolation and recognized lift patterns)
 - variability penalty/bonus weights
 - recommend-more / recommend-less / exclude / rating selection weights
 - warm-up ramp percentages

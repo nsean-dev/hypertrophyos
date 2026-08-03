@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   updateSettings: vi.fn(),
   plan: {
     goal: 'build_muscle' as const,
+    fitnessDiscipline: 'general_fitness' as const,
     experience: 'intermediate' as const,
     trainingSplit: 'full_body' as const,
     workoutsPerWeek: 3,
@@ -68,6 +69,7 @@ describe('Onboarding equipment', () => {
     expect(mocks.updatePlanConfig).toHaveBeenCalledOnce()
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
       goal: 'build_muscle',
+      fitnessDiscipline: 'general_fitness',
       experience: 'intermediate',
       trainingSplit: 'full_body',
       workoutsPerWeek: 3,
@@ -102,6 +104,7 @@ describe('Onboarding equipment', () => {
 
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
       goal: 'build_muscle',
+      fitnessDiscipline: 'general_fitness',
       experience: 'intermediate',
       trainingSplit: 'full_body',
       workoutsPerWeek: 3,

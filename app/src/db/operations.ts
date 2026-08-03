@@ -71,6 +71,7 @@ import type {
   Experience,
   TrainingSplit,
   Goal,
+  FitnessDiscipline,
   Variability,
   WorkoutTemplate,
   TemplateExercise,
@@ -2352,6 +2353,12 @@ const UNIT_VALUES: Units[] = ['kg', 'lb']
 const EXPERIENCE_VALUES: Experience[] = ['beginner', 'intermediate', 'advanced']
 const SPLIT_VALUES: TrainingSplit[] = ['full_body', 'upper_lower', 'push_pull_legs']
 const GOAL_VALUES: Goal[] = ['build_muscle', 'strength', 'endurance', 'general']
+const FITNESS_DISCIPLINE_VALUES: FitnessDiscipline[] = [
+  'general_fitness',
+  'bodybuilding',
+  'powerlifting',
+  'olympic_weightlifting',
+]
 const VARIABILITY_VALUES: Variability[] = ['consistent', 'balanced', 'varied']
 const PROGRESSION_ACTION_VALUES = [
   'add_reps',
@@ -2632,6 +2639,13 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
     experience: oneOf(obj.experience, EXPERIENCE_VALUES, 'backup.data.planConfig.experience'),
     trainingSplit: oneOf(obj.trainingSplit, SPLIT_VALUES, 'backup.data.planConfig.trainingSplit'),
     goal: oneOf(obj.goal, GOAL_VALUES, 'backup.data.planConfig.goal'),
+    fitnessDiscipline: obj.fitnessDiscipline == null
+      ? DEFAULT_PLAN.fitnessDiscipline
+      : oneOf(
+        obj.fitnessDiscipline,
+        FITNESS_DISCIPLINE_VALUES,
+        'backup.data.planConfig.fitnessDiscipline',
+      ),
     exerciseVariability: oneOf(
       obj.exerciseVariability,
       VARIABILITY_VALUES,

@@ -1187,6 +1187,7 @@ describe('HypertrophyOS JSON backup', () => {
           experience: 'intermediate',
           trainingSplit: 'push_pull_legs',
           goal: 'build_muscle',
+          fitnessDiscipline: 'powerlifting',
           exerciseVariability: 'balanced',
           focusExercisesEnabled: true,
           focusExerciseIds: ['  focus-a  ', 'focus-a', '', 'focus-b', 'focus-c', 'focus-d'],
@@ -1287,6 +1288,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.timedIntervalsEnabled).toBe(true)
     expect(backup.data.planConfig.cardioEnabled).toBe(true)
     expect(backup.data.planConfig.stretchingEnabled).toBe(false)
+    expect(backup.data.planConfig.fitnessDiscipline).toBe('powerlifting')
     expect(backup.data.planConfig.equipment).toEqual(['dumbbell'])
     expect(backup.data.planConfig.scheduleDays).toEqual([1, 5])
     expect(backup.data.planConfig.focusMuscleTargets).toEqual([
@@ -1375,6 +1377,7 @@ describe('HypertrophyOS JSON backup', () => {
     delete (fixture.data.planConfig as Record<string, unknown>).focusMuscleTargets
     delete (fixture.data.planConfig as Record<string, unknown>).focusExerciseIds
     delete (fixture.data.planConfig as Record<string, unknown>).deprioritizedMuscleGroupIds
+    delete (fixture.data.planConfig as Record<string, unknown>).fitnessDiscipline
     delete (fixture.data.planConfig as Record<string, unknown>).limitationNotes
     delete (fixture.data.planConfig as Record<string, unknown>).loadingIncrementKg
     delete (fixture.data.planConfig as Record<string, unknown>).availableWeightsKg
@@ -1394,6 +1397,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.planConfig.focusMuscleTargets).toEqual([])
     expect(backup.data.planConfig.focusExerciseIds).toEqual([])
     expect(backup.data.planConfig.deprioritizedMuscleGroupIds).toEqual([])
+    expect(backup.data.planConfig.fitnessDiscipline).toBe('general_fitness')
     expect(backup.data.planConfig.limitationNotes).toBeNull()
     expect(backup.data.planConfig.loadingIncrementKg).toBe(2.5)
     expect(backup.data.planConfig.availableWeightsKg).toEqual([])

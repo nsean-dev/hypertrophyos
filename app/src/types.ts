@@ -238,6 +238,11 @@ export interface MuscleRecoveryState {
 export type TrainingSplit = 'full_body' | 'upper_lower' | 'push_pull_legs'
 export type Goal = 'build_muscle' | 'strength' | 'endurance' | 'general'
 export type Variability = 'consistent' | 'balanced' | 'varied'
+export type FitnessDiscipline =
+  | 'general_fitness'
+  | 'bodybuilding'
+  | 'powerlifting'
+  | 'olympic_weightlifting'
 
 export interface PlanMuscleFocus {
   muscleGroupId: number
@@ -254,6 +259,8 @@ export interface PlanConfig {
   experience: Experience
   trainingSplit: TrainingSplit
   goal: Goal
+  /** Training discipline preset; specializes exercise selection without replacing goal rep ranges. */
+  fitnessDiscipline: FitnessDiscipline
   exerciseVariability: Variability
   focusExercisesEnabled: boolean
   /** Ordered bundled strength-lift ids; normalized to at most three values. */

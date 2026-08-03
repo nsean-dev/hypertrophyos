@@ -90,6 +90,7 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
     experience: 'intermediate',
     trainingSplit: 'full_body',
     goal: 'build_muscle',
+    fitnessDiscipline: 'general_fitness',
     exerciseVariability: 'balanced',
     focusExercisesEnabled: true,
     warmupSetsEnabled: true,
@@ -157,6 +158,16 @@ describe('PlanScreen plan input edges', () => {
     await user.click(mondayButtons[1])
 
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ scheduleDays: [1] })
+  })
+
+  it('persists the selected fitness discipline', async () => {
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Powerlifting' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ fitnessDiscipline: 'powerlifting' })
   })
 
   it.each([10, 180])(

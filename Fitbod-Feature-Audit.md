@@ -223,7 +223,7 @@ Status key: Built = present in the current web app; Partial = some foundation ex
 | Workout pause/stop controls | Pause, cancel, finish, backfill past sessions | Built / Partial | Pausing preserves the local workout and its sets, paused sessions remain visible on Workout Home, and Resume returns them to the active flow; broader stop/backfill/report polish remains. |
 | Workout schedule | Weekly training goal/schedule and reminders | Built / Partial | Plan and Program schedules now surface today's training/rest status and session duration on Workout Home; browser reminders remain future work. |
 | Fitness goal | Muscle tone, bodybuilding, strength, powerlifting, general fitness, Olympic weightlifting | Partial | Current goals are simpler. Expand only where generator prescriptions change. |
-| Fitness discipline | Plan-level training discipline selector | Missing / Partial | Treat as a goal/programming dimension, not marketing copy. |
+| Fitness discipline | Plan-level training discipline selector | Built / Partial | My Plan and onboarding persist general fitness, bodybuilding, powerlifting, or Olympic weightlifting; the pure generator applies transparent movement-ranking preferences while goal rep ranges remain independent. Richer discipline-specific programming remains future work. |
 | Experience | Beginner/intermediate/advanced | Built | Used by generator/recovery after support pass. |
 | Splits | PPL and other split choices | Built / Partial | Expand split catalog and expose tradeoffs. |
 | Focus exercises | Prioritize selected cornerstone lifts | Built / Partial | My Plan now stores up to three searchable strength-lift ids and the generator prioritizes an eligible selected lift; richer per-program focus scopes remain future work. |

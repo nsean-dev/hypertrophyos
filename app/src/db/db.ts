@@ -10,6 +10,7 @@ import type {
   Settings,
   PlanConfig,
   PlanMuscleFocus,
+  FitnessDiscipline,
   BodyMetric,
   ProgressPhoto,
   GymProfile,
@@ -129,6 +130,7 @@ export const DEFAULT_PLAN: PlanConfig = {
   experience: 'intermediate',
   trainingSplit: 'push_pull_legs',
   goal: 'build_muscle',
+  fitnessDiscipline: 'general_fitness',
   exerciseVariability: 'balanced',
   focusExercisesEnabled: true,
   focusExerciseIds: [],
@@ -313,6 +315,18 @@ function planBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
 
+function clampFitnessDiscipline(value: unknown): FitnessDiscipline {
+  if (
+    value === 'general_fitness' ||
+    value === 'bodybuilding' ||
+    value === 'powerlifting' ||
+    value === 'olympic_weightlifting'
+  ) {
+    return value
+  }
+  return DEFAULT_PLAN.fitnessDiscipline
+}
+
 function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -423,6 +437,7 @@ function clampPlan(p: PlanConfig): PlanConfig {
     workoutsPerWeek: clamp(Math.round(p.workoutsPerWeek), 1, 14),
     scheduleDays: uniqueWholeNumbers(p.scheduleDays, 0, 6, 7, DEFAULT_PLAN.scheduleDays),
     sessionDurationMin: clamp(Math.round(p.sessionDurationMin), 10, 180),
+    fitnessDiscipline: clampFitnessDiscipline(p.fitnessDiscipline),
     focusExercisesEnabled: planBool(p.focusExercisesEnabled, DEFAULT_PLAN.focusExercisesEnabled),
     focusExerciseIds: clampFocusExerciseIds(p.focusExerciseIds),
     warmupSetsEnabled: planBool(p.warmupSetsEnabled, DEFAULT_PLAN.warmupSetsEnabled),

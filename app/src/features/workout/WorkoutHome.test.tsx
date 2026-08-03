@@ -129,6 +129,7 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
     experience: 'intermediate',
     trainingSplit: 'full_body',
     goal: 'build_muscle',
+    fitnessDiscipline: 'general_fitness',
     exerciseVariability: 'balanced',
     focusExercisesEnabled: true,
     warmupSetsEnabled: true,

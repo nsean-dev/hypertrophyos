@@ -5,6 +5,7 @@ import {
   pickDay,
   allocateSets,
   scoreExerciseFeedback,
+  fitnessDisciplineBonus,
   findRelatedLiftEst1RM,
   GENERATOR_CONFIG,
   type GeneratorInput,
@@ -20,6 +21,7 @@ const PLAN: PlanConfig = {
   experience: 'intermediate',
   trainingSplit: 'push_pull_legs',
   goal: 'build_muscle',
+  fitnessDiscipline: 'general_fitness',
   exerciseVariability: 'balanced',
   focusExercisesEnabled: true,
   warmupSetsEnabled: true,
@@ -91,6 +93,36 @@ function compoundSecondarySetTotal(
 }
 
 describe('generator', () => {
+  it('applies transparent movement preferences for each fitness discipline', () => {
+    const isolation = EXERCISES.find((exercise) => exercise.name === 'Dumbbell Bicep Curl')
+    const powerlifting = EXERCISES.find((exercise) => exercise.name === 'Barbell Bench Press - Medium Grip')
+    const olympic = EXERCISES.find((exercise) => exercise.name === 'Clean and Jerk')
+    if (!isolation || !powerlifting || !olympic) throw new Error('discipline fixture exercise is missing')
+
+    expect(fitnessDisciplineBonus(isolation, 'bodybuilding', GENERATOR_CONFIG)).toBeGreaterThan(
+      fitnessDisciplineBonus(isolation, 'general_fitness', GENERATOR_CONFIG),
+    )
+    expect(fitnessDisciplineBonus(powerlifting, 'powerlifting', GENERATOR_CONFIG)).toBeGreaterThan(
+      fitnessDisciplineBonus(powerlifting, 'general_fitness', GENERATOR_CONFIG),
+    )
+    expect(fitnessDisciplineBonus(olympic, 'olympic_weightlifting', GENERATOR_CONFIG)).toBeGreaterThan(
+      fitnessDisciplineBonus(olympic, 'general_fitness', GENERATOR_CONFIG),
+    )
+  })
+
+  it('explains discipline-supported selections in generated workout reasons', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'push',
+        plan: { ...PLAN, fitnessDiscipline: 'powerlifting' },
+      }),
+    )
+
+    expect(gen.exercises.some((exercise) =>
+      exercise.selectionReasons.some((reason) => reason.includes('Powerlifting discipline')),
+    )).toBe(true)
+  })
+
   it('setBudget: 45min intermediate -> 16 working sets', () => {
     expect(setBudget(PLAN, GENERATOR_CONFIG)).toBe(16) // floor(45*60*0.8 / (40+90))
   })

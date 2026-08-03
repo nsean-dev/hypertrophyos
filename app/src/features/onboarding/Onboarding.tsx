@@ -4,7 +4,7 @@ import { EQUIPMENT } from '../../db/content'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
-import type { Experience, Goal, TrainingSplit, Units } from '../../types'
+import type { Experience, FitnessDiscipline, Goal, TrainingSplit, Units } from '../../types'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 const DAY_OPTIONS = [
@@ -43,10 +43,21 @@ function Segmented<T extends string>({
   )
 }
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string
+  hint?: string
+  children: React.ReactNode
+}) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-ink">{label}</span>
+      <span className="text-sm font-medium text-ink">
+        {label}
+        {hint && <span className="ml-1 text-xs font-normal text-muted">{hint}</span>}
+      </span>
       {children}
     </label>
   )
@@ -87,6 +98,7 @@ export default function Onboarding() {
   const plan = usePlanConfig()
   const [step, setStep] = useState(0)
   const [goal, setGoal] = useState<Goal>(plan.goal)
+  const [fitnessDiscipline, setFitnessDiscipline] = useState<FitnessDiscipline>(plan.fitnessDiscipline)
   const [experience, setExperience] = useState<Experience>(plan.experience)
   const [trainingSplit, setTrainingSplit] = useState<TrainingSplit>(plan.trainingSplit)
   const [workoutsPerWeek, setWorkoutsPerWeek] = useState(plan.workoutsPerWeek)
@@ -123,6 +135,7 @@ export default function Onboarding() {
       await Promise.all([
         updatePlanConfig({
           goal,
+          fitnessDiscipline,
           experience,
           trainingSplit,
           workoutsPerWeek,
@@ -181,6 +194,21 @@ export default function Onboarding() {
                   { value: 'strength', label: 'Strength' },
                   { value: 'endurance', label: 'Endurance' },
                   { value: 'general', label: 'General' },
+                ]}
+              />
+            </Field>
+            <Field
+              label="Fitness discipline"
+              hint="Specializes exercise selection; your primary goal still sets rep targets."
+            >
+              <Segmented<FitnessDiscipline>
+                value={fitnessDiscipline}
+                onChange={setFitnessDiscipline}
+                options={[
+                  { value: 'general_fitness', label: 'General' },
+                  { value: 'bodybuilding', label: 'Bodybuilding' },
+                  { value: 'powerlifting', label: 'Powerlifting' },
+                  { value: 'olympic_weightlifting', label: 'Olympic' },
                 ]}
               />
             </Field>

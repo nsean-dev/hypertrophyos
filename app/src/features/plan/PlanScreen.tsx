@@ -31,7 +31,15 @@ import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
 import type { TemplateSummary } from '../../db/operations'
-import type { Experience, Goal, PlanConfig, ProgramStatus, TrainingSplit, Variability } from '../../types'
+import type {
+  Experience,
+  FitnessDiscipline,
+  Goal,
+  PlanConfig,
+  ProgramStatus,
+  TrainingSplit,
+  Variability,
+} from '../../types'
 
 const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
 const DAY_OPTIONS = [
@@ -514,6 +522,22 @@ export default function PlanScreen() {
             { value: 'strength', label: 'Strength' },
             { value: 'endurance', label: 'Endurance' },
             { value: 'general', label: 'General' },
+          ]}
+        />
+      </Field>
+
+      <Field
+        label="Fitness discipline"
+        hint="Specializes exercise selection; your goal still controls rep targets."
+      >
+        <Segmented<FitnessDiscipline>
+          value={plan.fitnessDiscipline}
+          onChange={(v) => save({ fitnessDiscipline: v })}
+          options={[
+            { value: 'general_fitness', label: 'General' },
+            { value: 'bodybuilding', label: 'Bodybuilding' },
+            { value: 'powerlifting', label: 'Powerlifting' },
+            { value: 'olympic_weightlifting', label: 'Olympic' },
           ]}
         />
       </Field>

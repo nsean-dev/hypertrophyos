@@ -12,6 +12,7 @@ const plan: PlanConfig = {
   experience: 'intermediate',
   trainingSplit: 'push_pull_legs',
   goal: 'build_muscle',
+  fitnessDiscipline: 'general_fitness',
   exerciseVariability: 'balanced',
   focusExercisesEnabled: false,
   focusExerciseIds: [],

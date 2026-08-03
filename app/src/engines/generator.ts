@@ -24,6 +24,7 @@ import type {
   TrainingSplit,
   Variability,
   ExerciseFeedback,
+  FitnessDiscipline,
 } from '../types'
 
 export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
@@ -81,6 +82,13 @@ const EQUIPMENT_TIER: Record<string, number> = {
   other: 6,
 }
 
+interface DisciplineRankBonuses {
+  compound: number
+  isolation: number
+  powerliftingMovement: number
+  olympicMovement: number
+}
+
 export interface GeneratorConfig {
   utilization: number
   avgSetSeconds: number
@@ -111,6 +119,8 @@ export interface GeneratorConfig {
   feedbackLessPenalty: number
   feedbackExcludePenalty: number
   feedbackRatingWeight: number
+  /** Movement-selection bias for the plan's fitness discipline. */
+  disciplineRankBonuses: Record<FitnessDiscipline, DisciplineRankBonuses>
 }
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
@@ -144,6 +154,12 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   feedbackLessPenalty: 30,
   feedbackExcludePenalty: 100,
   feedbackRatingWeight: 8,
+  disciplineRankBonuses: {
+    general_fitness: { compound: 0, isolation: 0, powerliftingMovement: 0, olympicMovement: 0 },
+    bodybuilding: { compound: -12, isolation: 32, powerliftingMovement: 0, olympicMovement: 0 },
+    powerlifting: { compound: 20, isolation: -8, powerliftingMovement: 36, olympicMovement: 0 },
+    olympic_weightlifting: { compound: 15, isolation: -8, powerliftingMovement: 0, olympicMovement: 46 },
+  },
 }
 
 export interface GeneratedExercise {
@@ -376,6 +392,42 @@ function primaryOverlap(target: Exercise, candidate: Exercise): number {
   ).length
 }
 
+function isPowerliftingMovement(ex: Exercise): boolean {
+  return ex.category === 'powerlifting' || /\b(bench press|squat|deadlift)\b/i.test(ex.name)
+}
+
+function isOlympicMovement(ex: Exercise): boolean {
+  return ex.category === 'olympic weightlifting' || /\b(clean|snatch|jerk)\b/i.test(ex.name)
+}
+
+/** Score the discipline-specific movement preference without changing goal rep ranges. */
+export function fitnessDisciplineBonus(
+  ex: Exercise,
+  discipline: FitnessDiscipline,
+  cfg: GeneratorConfig,
+): number {
+  const bonuses = cfg.disciplineRankBonuses[discipline]
+  let score = 0
+  if (ex.mechanic === 'compound') score += bonuses.compound
+  else if (ex.mechanic === 'isolation') score += bonuses.isolation
+  if (isPowerliftingMovement(ex)) score += bonuses.powerliftingMovement
+  if (isOlympicMovement(ex)) score += bonuses.olympicMovement
+  return score
+}
+
+function fitnessDisciplineReason(ex: Exercise, discipline: FitnessDiscipline): string | null {
+  if (discipline === 'bodybuilding' && ex.mechanic === 'isolation') {
+    return 'Bodybuilding discipline favored targeted isolation work.'
+  }
+  if (discipline === 'powerlifting' && isPowerliftingMovement(ex)) {
+    return 'Powerlifting discipline favored a competition lift pattern.'
+  }
+  if (discipline === 'olympic_weightlifting' && isOlympicMovement(ex)) {
+    return 'Olympic weightlifting discipline favored a clean, snatch, or jerk pattern.'
+  }
+  return null
+}
+
 function relatedLiftRank(target: Exercise, candidate: Exercise): [number, number, number, number] {
   return [
     primaryOverlap(target, candidate),
@@ -416,12 +468,14 @@ function rankExercise(
   recent: Set<string>,
   variability: Variability,
   feedbackById: ReadonlyMap<string, ExerciseFeedback> | undefined,
+  discipline: FitnessDiscipline,
   cfg: GeneratorConfig,
   focusOrder?: ReadonlyMap<string, number>,
 ): number {
   let score = ex.mechanic === 'compound' ? 60 : 0
   score += EQUIPMENT_TIER[ex.equipment ?? ''] ?? 12 // standard equipment beats odd/other
   score += Math.min(ex.muscles.length, 4) * 5 // prefer broader, more complete movements
+  score += fitnessDisciplineBonus(ex, discipline, cfg)
   const usedRecently = recent.has(ex.id)
   if (variability === 'consistent') score += usedRecently ? 25 : 0
   else if (variability === 'varied') score += usedRecently ? 0 : 25
@@ -450,6 +504,9 @@ function selectionReasonsFor(
       .map((muscle) => muscleName(muscle.muscleGroupId))
     if (primaryNames.length > 0) reasons.push(`Primary movement for ${primaryNames.join(' and ')}.`)
   }
+
+  const disciplineReason = fitnessDisciplineReason(ex, input.plan.fitnessDiscipline)
+  if (disciplineReason) reasons.push(disciplineReason)
 
   if (ex.mechanic === 'compound') {
     reasons.push('Compound movement supports time-efficient coverage.')
@@ -525,6 +582,7 @@ function selectExercises(
         input.recentExerciseIds,
         input.plan.exerciseVariability,
         input.exerciseFeedbackById,
+        input.plan.fitnessDiscipline,
         cfg,
         focusOrder,
       ) - rankExercise(
@@ -532,6 +590,7 @@ function selectExercises(
         input.recentExerciseIds,
         input.plan.exerciseVariability,
         input.exerciseFeedbackById,
+        input.plan.fitnessDiscipline,
         cfg,
         focusOrder,
       )
@@ -685,12 +744,14 @@ function selectActivityExercises(input: GeneratorInput, cfg: GeneratorConfig): A
         input.recentExerciseIds,
         input.plan.exerciseVariability,
         input.exerciseFeedbackById,
+        input.plan.fitnessDiscipline,
         cfg,
       ) - rankExercise(
         a,
         input.recentExerciseIds,
         input.plan.exerciseVariability,
         input.exerciseFeedbackById,
+        input.plan.fitnessDiscipline,
         cfg,
       )
       return d !== 0 ? d : a.id.localeCompare(b.id)

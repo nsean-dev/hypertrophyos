@@ -120,6 +120,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | cardio_enabled / stretching_enabled | bool | |
 | active_gym_profile_id | FK? | selected `GymProfile`; generator still reads the copied plan fields below |
 | goal | enum | build_muscle / strength / endurance / general |
+| fitness_discipline | enum | general_fitness / bodybuilding / powerlifting / olympic_weightlifting; specializes movement selection while `goal` retains rep-range meaning |
 | focus_muscle_targets | array | canonical muscle id + point count; total points capped at 5 |
 | focus_exercise_ids | string[] | ordered unique bundled strength exercise ids; max 3; empty preserves generator fallback |
 | deprioritized_muscle_group_ids | int[] | canonical muscle ids; capped at 5 and mutually exclusive with focus |
