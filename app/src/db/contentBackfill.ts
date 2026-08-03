@@ -156,6 +156,10 @@ export const SECONDARY_MUSCLE_BACKFILL: Record<string, string[]> = {
   Plate_Twist: ['lower back'],
   Seated_Barbell_Twist: ['lower back'],
   Weighted_Ball_Side_Bend: ['lower back'],
+  // Loaded cable crunch and twist variants explicitly rotate or side-bend the trunk.
+  Bosu_Ball_Cable_Crunch_With_Side_Bends: ['lower back'],
+  Cable_Judo_Flip: ['lower back'],
+  Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists: ['lower back'],
   // Plank-supported core work follows the source convention that the shoulders stabilize the support position.
   Plank: ['shoulders'],
   Suspended_Reverse_Crunch: ['shoulders'],

@@ -338,8 +338,11 @@ describe('content / exercise matching', () => {
       })
     }
     const loadedTrunkRotationVariants = [
+      'Bosu_Ball_Cable_Crunch_With_Side_Bends',
+      'Cable_Judo_Flip',
       'Cable_Russian_Twists',
       'Dumbbell_Side_Bend',
+      'Kneeling_Cable_Crunch_With_Alternating_Oblique_Twists',
       'One-Arm_High-Pulley_Cable_Side_Bends',
       'Plate_Twist',
       'Seated_Barbell_Twist',
