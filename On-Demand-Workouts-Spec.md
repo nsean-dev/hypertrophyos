@@ -25,18 +25,26 @@ surface on top of the existing workout logger, not a second logging model.
 - The start action is disabled while another workout is in progress or another workout-start
   mutation is running.
 
-## Initial catalog
+## Bundled catalog
 
-The first catalog is intentionally small and equipment-light:
+The bundled catalog is intentionally equipment-light and currently includes:
 
 - Bodyweight Foundation
 - Minimal Upper Body
 - Lower Body + Core
 - Dumbbell Foundation
+- Full-Body Dumbbell
+- Barbell Basics
+- Pull + Arms
+- Kettlebell Conditioning
+
+The catalog can grow through additional authored entries as long as each entry remains fully
+resolvable from the bundled library and keeps the same fixed-prescription contract. Entries are
+not personalized recommendations; the recovery-aware generator remains the transparent
+personalized path.
 
 The entries are authored data, not claims that the app is prescribing a medical or individualized
-training plan. Generator recommendations and progression still remain the transparent personalized
-path.
+training plan.
 
 ## UI
 

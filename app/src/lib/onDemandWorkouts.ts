@@ -73,6 +73,54 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
       { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
     ],
   },
+  {
+    slug: 'full-body-dumbbell',
+    name: 'Full-Body Dumbbell',
+    description: 'A balanced dumbbell session for the major upper- and lower-body patterns.',
+    durationMin: 30,
+    exercises: [
+      { exerciseName: 'Dumbbell Bench Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
+      { exerciseName: 'One-Arm Dumbbell Row', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Dumbbell Shoulder Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
+    ],
+  },
+  {
+    slug: 'barbell-basics',
+    name: 'Barbell Basics',
+    description: 'A simple barbell session built around squat, press, pull, and hinge patterns.',
+    durationMin: 35,
+    exercises: [
+      { exerciseName: 'Barbell Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
+      { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 5, restSeconds: 120 },
+      { exerciseName: 'Barbell Deadlift', targetSets: 3, targetReps: 5, restSeconds: 150 },
+      { exerciseName: 'Barbell Curl', targetSets: 3, targetReps: 10, restSeconds: 75 },
+    ],
+  },
+  {
+    slug: 'pull-and-arms',
+    name: 'Pull + Arms',
+    description: 'A gym-friendly back and biceps session with clear, repeatable prescriptions.',
+    durationMin: 25,
+    exercises: [
+      { exerciseName: 'Pullups', targetSets: 3, targetReps: 5, restSeconds: 90 },
+      { exerciseName: 'Wide-Grip Lat Pulldown', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Dumbbell Bicep Curl', targetSets: 3, targetReps: 10, restSeconds: 60 },
+    ],
+  },
+  {
+    slug: 'kettlebell-conditioning',
+    name: 'Kettlebell Conditioning',
+    description: 'A compact kettlebell session combining swings, squats, and full-body power.',
+    durationMin: 25,
+    exercises: [
+      { exerciseName: 'One-Arm Kettlebell Swings', targetSets: 3, targetReps: 10, restSeconds: 60 },
+      { exerciseName: 'Front Squats With Two Kettlebells', targetSets: 3, targetReps: 8, restSeconds: 90 },
+      { exerciseName: 'Kettlebell Figure 8', targetSets: 3, targetReps: 12, restSeconds: 60 },
+      { exerciseName: 'Kettlebell Thruster', targetSets: 3, targetReps: 8, restSeconds: 90 },
+    ],
+  },
 ]
 
 function resolveDefinition(

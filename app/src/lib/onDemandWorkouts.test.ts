@@ -6,6 +6,22 @@ import {
 } from './onDemandWorkouts'
 
 describe('on-demand workout catalog', () => {
+  it('keeps the authored slugs stable and unique', () => {
+    expect(ON_DEMAND_WORKOUTS.map((workout) => workout.slug)).toEqual([
+      'bodyweight-foundation',
+      'minimal-upper-body',
+      'lower-body-core',
+      'dumbbell-foundation',
+      'full-body-dumbbell',
+      'barbell-basics',
+      'pull-and-arms',
+      'kettlebell-conditioning',
+    ])
+    expect(new Set(ON_DEMAND_WORKOUTS.map((workout) => workout.slug)).size).toBe(
+      ON_DEMAND_WORKOUTS.length,
+    )
+  })
+
   it('resolves every bundled exercise reference without partial sessions', () => {
     const workouts = listOnDemandWorkouts()
 
