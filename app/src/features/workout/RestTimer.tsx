@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+} from '../../lib/browserNotifications'
 
 function beep() {
   try {
@@ -57,6 +62,8 @@ export default function RestTimer({
   const [running, setRunning] = useState(false)
   const [paused, setPaused] = useState(false)
   const [done, setDone] = useState(false)
+  const [notificationPermission, setNotificationPermission] = useState(getBrowserNotificationPermission)
+  const [requestingAlerts, setRequestingAlerts] = useState(false)
   const remainingRef = useRef(0)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -82,6 +89,10 @@ export default function RestTimer({
         setPaused(false)
         setDone(true)
         completionFeedback()
+        void showBrowserNotification('Rest complete!', {
+          body: 'Your rest period is complete. Start your next round when ready.',
+          tag: 'hypertrophyos-rest-complete',
+        })
       }
     }, 1000)
     return () => {
@@ -91,6 +102,13 @@ export default function RestTimer({
 
   if (!running && !done && remaining === 0) {
     return null
+  }
+
+  async function enableBrowserAlerts() {
+    if (requestingAlerts) return
+    setRequestingAlerts(true)
+    setNotificationPermission(await requestBrowserNotificationPermission())
+    setRequestingAlerts(false)
   }
 
   return (
@@ -110,6 +128,21 @@ export default function RestTimer({
         {done ? 'Rest complete!' : paused ? 'Rest paused' : 'Resting'}
       </span>
       <div className="flex items-center gap-3">
+        {notificationPermission === 'default' && (
+          <button
+            type="button"
+            onClick={() => void enableBrowserAlerts()}
+            disabled={requestingAlerts}
+            className="rounded-md bg-surface-2 px-2 py-1 text-xs disabled:opacity-50"
+          >
+            {requestingAlerts ? 'Enabling alerts...' : 'Enable browser alerts'}
+          </button>
+        )}
+        {notificationPermission === 'granted' && (
+          <span className="text-[11px] text-muted-deep" aria-label="Browser alerts enabled">
+            Alerts on
+          </span>
+        )}
         <span className="font-mono text-lg tabular-nums" aria-label={`${fmt(remaining)} remaining`}>
           {fmt(remaining)}
         </span>

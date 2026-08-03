@@ -48,9 +48,12 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   from that value; **Restart** resets the timer to the original prescription; and **Skip** dismisses
   the current rest period.
 - Reaching zero keeps a visible **Rest complete!** state until the user starts or skips the next
-  rest period. Completion uses best-effort audio and device vibration when available, and exposes a
-  live status label for assistive technology. These signals must never block logging or workout
-  progress.
+  rest period. Completion uses best-effort audio, device vibration, and an optional browser alert
+  when the user has explicitly granted browser notification permission. The alert prefers the
+  installed service worker's notification surface and falls back to the page notification API;
+  permission belongs to the browser and is never copied into app data. Reliable delivery after the
+  page is terminated or a future scheduled reminder is not promised. These signals must never block
+  logging or workout progress.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 

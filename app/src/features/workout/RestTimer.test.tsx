@@ -86,6 +86,40 @@ describe('RestTimer', () => {
     expect(vibrate).toHaveBeenCalledWith([120, 80, 120])
   })
 
+  it('lets the user enable a browser alert and notifies when rest completes', async () => {
+    const NotificationMock = vi.fn(function () {}) as unknown as typeof Notification
+    Object.defineProperty(NotificationMock, 'permission', {
+      configurable: true,
+      value: 'default',
+      writable: true,
+    })
+    NotificationMock.requestPermission = vi.fn(async () => {
+      Object.defineProperty(NotificationMock, 'permission', {
+        configurable: true,
+        value: 'granted',
+        writable: true,
+      })
+      return 'granted' as NotificationPermission
+    })
+    vi.stubGlobal('Notification', NotificationMock)
+
+    render(<RestTimer seconds={1} startToken={1} />)
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Enable browser alerts' }))
+    })
+    expect(screen.getByLabelText('Browser alerts enabled')).toBeVisible()
+
+    act(() => {
+      vi.advanceTimersByTime(1_000)
+    })
+
+    expect(NotificationMock).toHaveBeenCalledWith('Rest complete!', {
+      body: 'Your rest period is complete. Start your next round when ready.',
+      tag: 'hypertrophyos-rest-complete',
+    })
+  })
+
   it('pauses without losing the remaining time and resumes to completion', () => {
     const audio = stubAudioContext()
     render(<RestTimer seconds={5} startToken={1} />)
