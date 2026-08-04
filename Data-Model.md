@@ -66,6 +66,7 @@ and `source = "user"`.
 | aliases | text[]? | custom-only alternate names used by Library search and CSV name matching |
 | bodyweight_load_fraction | float? | custom-only override for bodyweight proxy work, `0..1.25`; absent/null uses the shared exercise or generic fallback |
 | tracking_metric | enum? | custom strength-only primary logger cue: `reps` / `weight`; absent defaults to `reps`, and both set fields remain available |
+| laterality | enum? | custom strength-only logging mode: `bilateral` / `unilateral`; absent defaults to `bilateral` |
 | is_custom | bool | true for user-created exercises |
 | source | text | "free-exercise-db" / "hypertrophyos" / "user" / "wger" (license tracking) |
 
@@ -85,6 +86,11 @@ alternate names only; they never replace the canonical `Exercise.id` used by sou
 An optional custom `note` is a display cue and does not become a per-set note or derived input.
 An optional custom strength `tracking_metric` chooses whether the active logger emphasizes reps or
 weight first; it does not remove either field from `ExerciseSet` or change derived calculations.
+An optional custom strength `laterality` chooses whether the active logger requires a left/right
+side for each newly logged row. It is a logging cue only: `bilateral` (or an absent value on a
+legacy row) leaves `ExerciseSet.side` null, while `unilateral` records one `left` or `right` side
+per atomic row. Left and right rows are intentionally separate source records until a future
+grouped-segment model is needed; laterality does not change derived calculations.
 
 ### ExerciseMuscle (join)
 Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.
@@ -304,7 +310,8 @@ An exercise slot within a workout, in order.
 | distance_m | float? | Distance(m) | cardio |
 | incline | float? | Incline | machine/treadmill |
 | resistance | float? | Resistance | machine |
-| set_type | enum? | setType | additive logged-set label: `normal`, `warmup`, `backoff`, `timed`, or `amrap`; absent on legacy rows; drop/myo and left/right records remain deferred until a grouped set model exists |
+| set_type | enum? | setType | additive logged-set label: `normal`, `warmup`, `backoff`, `timed`, or `amrap`; absent on legacy rows; drop/myo grouped records remain deferred |
+| side | enum? | side | additive per-row side for unilateral custom strength logging: `left` / `right`; null/absent for bilateral or legacy rows; one side is one atomic logged record |
 | is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
 | note | text? | Note | |
 | multiplier | float | multiplier | per-side loading (e.g. dumbbells = 2.0) |
@@ -322,6 +329,9 @@ An exercise slot within a workout, in order.
 > `warmup` is synchronized to `is_warmup = true`; and `timed` remains governed by the existing duration/activity
 > rules. Legacy rows without `set_type` infer `warmup` from `is_warmup`, `timed` from a positive duration, and
 > `normal` otherwise.
+> `side` is descriptive logging metadata only. A unilateral exercise records each side as its own
+> atomic row; bilateral and legacy rows leave it null/absent. It does not multiply, pair, or otherwise
+> alter volume, recovery, strength, target, or progression math.
 
 The dashboard's current-week **Volume Mix** is an additional derived view, not a persisted field or
 replacement for the existing total-volume calculation. Loaded movements contribute external-load
@@ -568,8 +578,8 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 ## Import & export
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
-- **Export:** `ExerciseSet` joined up to exercise name → the exact current `WorkoutExport.csv` columns, including optional `partialReps` and `setType`; the parser continues to accept the older 11-column and 12-column exports for round-trip compatibility with data already created by the app.
-**Full JSON backup (format v8):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` is an additive table/array, `partialReps` and logged `setType` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, and strength-only `trackingMetric` are additive content fields; old backups default missing planned `setType`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null and infer missing logged `setType` from their existing warm-up and duration fields, while legacy custom rows default the tracking cue to reps, so the current v8 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v8 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+- **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for round-trip compatibility with data already created by the app.
+**Full JSON backup (format v8):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` is an additive table/array, `partialReps`, logged `setType`, and logged `side` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, strength-only `trackingMetric`, and strength-only `laterality` are additive content fields; old backups default missing planned `setType`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null, infer missing logged `setType` from their existing warm-up and duration fields, and treat missing custom laterality or logged side as bilateral/null, while legacy custom rows default the tracking cue to reps, so the current v8 format remains backward-compatible. Restore replaces local user-owned records on the device; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v8 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

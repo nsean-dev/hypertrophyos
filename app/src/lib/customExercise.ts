@@ -1,12 +1,14 @@
 import { muscleGroupById } from './muscleMap'
 import { normalizeBodyweightLoadFraction } from './bodyweightLoad'
-import type { CustomExerciseTrackingMetric, Exercise, ExerciseMuscle } from '../types'
+import type { CustomExerciseTrackingMetric, Exercise, ExerciseLaterality, ExerciseMuscle } from '../types'
 
 export const CUSTOM_EXERCISE_CATEGORIES = ['strength', 'cardio', 'stretching'] as const
 export type CustomExerciseCategory = typeof CUSTOM_EXERCISE_CATEGORIES[number]
 export const CUSTOM_EXERCISE_CATEGORY: CustomExerciseCategory = 'strength'
 export const CUSTOM_EXERCISE_TRACKING_METRICS = ['reps', 'weight'] as const
 export const CUSTOM_EXERCISE_DEFAULT_TRACKING_METRIC: CustomExerciseTrackingMetric = 'reps'
+export const CUSTOM_EXERCISE_LATERALITIES = ['bilateral', 'unilateral'] as const
+export const CUSTOM_EXERCISE_DEFAULT_LATERALITY: ExerciseLaterality = 'bilateral'
 export const CUSTOM_EXERCISE_ID_PREFIX = 'custom_'
 export const MAX_CUSTOM_SECONDARY_MUSCLES = 13
 
@@ -21,6 +23,7 @@ export interface CustomExerciseInput {
   equipment?: string | null
   bodyweightLoadFraction?: number | null
   trackingMetric?: CustomExerciseTrackingMetric | null
+  laterality?: ExerciseLaterality | null
   instructions?: readonly string[]
   primaryMuscleGroupId: number
   secondaryMuscleGroupIds?: readonly number[]
@@ -100,6 +103,15 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
   if (category !== 'strength' && input.trackingMetric != null) {
     throw new Error('Tracking metric is only available for custom strength exercises.')
   }
+  if (
+    input.laterality != null &&
+    !(CUSTOM_EXERCISE_LATERALITIES as readonly string[]).includes(input.laterality)
+  ) {
+    throw new Error('Choose a valid custom exercise laterality.')
+  }
+  if (category !== 'strength' && input.laterality != null) {
+    throw new Error('Laterality is only available for custom strength exercises.')
+  }
   const aliases = normalizeCustomExerciseAliases(input.aliases, name)
   const note = cleanNullableText(input.note)
   const bodyweightLoadFraction = normalizeBodyweightLoadFraction(input.bodyweightLoadFraction)
@@ -122,6 +134,9 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
     ...(input.bodyweightLoadFraction !== undefined ? { bodyweightLoadFraction } : {}),
     ...(category === 'strength' && input.trackingMetric != null
       ? { trackingMetric: input.trackingMetric }
+      : {}),
+    ...(category === 'strength' && input.laterality != null
+      ? { laterality: input.laterality }
       : {}),
     isCustom: true,
     source: 'user',

@@ -312,6 +312,32 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByText('Reps')).toBeVisible()
   })
 
+  it('logs the selected side for a unilateral custom strength exercise', async () => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-unilateral-press',
+      isCustom: true,
+      laterality: 'unilateral' as const,
+    }
+    mocks.getExercise.mockReturnValue(customExercise)
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard({ exerciseId: customExercise.id })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new set' }), 'right')
+    await user.clear(screen.getByPlaceholderText('8'))
+    await user.type(screen.getByPlaceholderText('8'), '10')
+    await user.clear(screen.getByPlaceholderText('80'))
+    await user.type(screen.getByPlaceholderText('80'), '85')
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 10,
+      weightKg: 85,
+      side: 'right',
+    })))
+  })
+
   it('shows why the generator selected the exercise', async () => {
     const user = userEvent.setup()
     renderCard()

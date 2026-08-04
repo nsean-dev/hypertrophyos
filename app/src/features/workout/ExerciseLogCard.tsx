@@ -28,7 +28,7 @@ import PlateBreakdown from './PlateBreakdown'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
-import type { SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import type { ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -60,6 +60,7 @@ export default function ExerciseLogCard({
   const [reps, setReps] = useState('')
   const [partialReps, setPartialReps] = useState('')
   const [weight, setWeight] = useState('')
+  const [side, setSide] = useState<ExerciseSetSide | ''>('')
   const [note, setNote] = useState('')
   const [multiplier, setMultiplier] = useState('')
   const targetRirDefault = we.targetRir == null ? '' : String(we.targetRir)
@@ -89,6 +90,7 @@ export default function ExerciseLogCard({
   const selectionReasons = we.selectionReasons ?? []
   const trackingMetric = exercise.trackingMetric === 'weight' ? 'weight' : 'reps'
   const trackingMetricLabel = trackingMetric === 'weight' ? `Weight (${units})` : 'Reps'
+  const isUnilateral = exercise.isCustom && exercise.category === 'strength' && exercise.laterality === 'unilateral'
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
@@ -140,6 +142,10 @@ export default function ExerciseLogCard({
     const rpeReserve = parseNonNegative(rir)
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
     const cleanNote = note.trim()
+    if (isUnilateral && !side) {
+      reportError(new Error('Choose Left or Right before logging a unilateral set.'), 'Could not log set')
+      return
+    }
     try {
       await logSet(we.id, {
         reps: r,
@@ -151,6 +157,7 @@ export default function ExerciseLogCard({
         rir: warmup ? null : rpeReserve,
         hitFailure,
         note: cleanNote || null,
+        ...(isUnilateral ? { side: side || null } : {}),
       })
     } catch (err) {
       reportError(err, 'Could not log set')
@@ -167,6 +174,10 @@ export default function ExerciseLogCard({
   }
 
   async function addWarmupSet(warmup: WarmupSetPrescription) {
+    if (isUnilateral && !side) {
+      reportError(new Error('Choose Left or Right before logging a unilateral warm-up.'), 'Could not log warm-up')
+      return
+    }
     try {
       await logSet(we.id, {
         reps: warmup.reps,
@@ -175,6 +186,7 @@ export default function ExerciseLogCard({
         multiplier: 1,
         rir: null,
         hitFailure: false,
+        ...(isUnilateral ? { side: side || null } : {}),
       })
     } catch (err) {
       reportError(err, 'Could not log warm-up')
@@ -216,6 +228,7 @@ export default function ExerciseLogCard({
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
+    setSide(isUnilateral ? lastWorking.side ?? '' : '')
     const lastType = effectiveSetType(lastWorking)
     setWorkingSetType(lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
   }
@@ -254,6 +267,9 @@ export default function ExerciseLogCard({
           </p>
           {exercise.isCustom && exercise.category === 'strength' && (
             <p className="mt-1 text-[11px] text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
+          )}
+          {isUnilateral && (
+            <p className="mt-1 text-[11px] text-accent/90">Unilateral: choose Left or Right for each set</p>
           )}
           {exercise.note && (
             <p className="mt-1 text-xs leading-5 text-accent/90">
@@ -295,7 +311,9 @@ export default function ExerciseLogCard({
                 <button
                   key={`${warmup.reps}-${warmup.weightKg ?? 'bodyweight'}-${index}`}
                   onClick={() => addWarmupSet(warmup)}
-                  className="rounded bg-surface-2 px-2 py-1 text-muted hover:text-ink"
+                  disabled={isUnilateral && !side}
+                  title={isUnilateral && !side ? 'Choose a side before logging a unilateral warm-up' : undefined}
+                  className="rounded bg-surface-2 px-2 py-1 text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {warmup.reps} @ {warmup.weightKg == null
                     ? 'bodyweight'
@@ -381,8 +399,11 @@ export default function ExerciseLogCard({
           )}
           {visibleRows.length > 0 ? (
             <>
-              <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
+              <div className={`${isUnilateral
+                ? 'grid grid-cols-[2rem_4.5rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'
+                : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'} items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep`}>
                 <span>Set</span>
+                {isUnilateral && <span>Side</span>}
                 <span>{trackingMetric === 'reps' ? 'Reps · primary' : 'Reps'}</span>
                 <span title="partial reps">Part</span>
                 <span>{trackingMetric === 'weight' ? `Weight (${units}) · primary` : `Weight (${units})`}</span>
@@ -395,7 +416,7 @@ export default function ExerciseLogCard({
                 <span className="col-span-full">Note</span>
               </div>
               {visibleRows.map((s, i) => (
-                <SetRow key={s.id} index={i} set={s} units={units} />
+                <SetRow key={s.id} index={i} set={s} units={units} unilateral={isUnilateral} />
               ))}
             </>
           ) : (
@@ -404,7 +425,9 @@ export default function ExerciseLogCard({
         </div>
       )}
 
-      <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem] items-center gap-2 border-t border-ink/[0.07] px-3 py-2">
+      <div className={`${isUnilateral
+        ? 'grid grid-cols-[2rem_4.5rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem'
+        : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem'} items-center gap-2 border-t border-ink/[0.07] px-3 py-2`}>
         <button
           onClick={prefillFromLast}
           disabled={!lastWorking}
@@ -413,6 +436,18 @@ export default function ExerciseLogCard({
         >
           Copy
         </button>
+        {isUnilateral && (
+          <select
+            aria-label="Side for new set"
+            value={side}
+            onChange={(e) => setSide(e.target.value as ExerciseSetSide | '')}
+            className="w-full rounded-md border border-ink/10 bg-base-deep px-1 py-1.5 text-xs text-ink"
+          >
+            <option value="">Choose side</option>
+            <option value="left">Left</option>
+            <option value="right">Right</option>
+          </select>
+        )}
         <input
           value={reps}
           onChange={(e) => setReps(e.target.value)}
@@ -504,18 +539,34 @@ function SetRow({
   index,
   set,
   units,
+  unilateral,
 }: {
   index: number
   set: import('../../types').ExerciseSet
   units: Units
+  unilateral: boolean
 }) {
   const load = effectiveLoad(set)
   const setType = effectiveSetType(set)
   return (
-    <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem] items-center gap-2 py-1">
+    <div className={`${unilateral
+      ? 'grid grid-cols-[2rem_4.5rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'
+      : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'} items-center gap-2 py-1`}>
       <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
         {set.isWarmup ? 'W' : index + 1}
       </span>
+      {unilateral && (
+        <select
+          defaultValue={set.side ?? ''}
+          onChange={(e) => surface(updateSet(set.id, { side: e.target.value === '' ? null : e.target.value as ExerciseSetSide }), 'Could not save set')}
+          aria-label={`Side for set ${index + 1}`}
+          className="w-full rounded-md border border-transparent bg-base-deep px-1 py-1 text-xs text-ink focus:border-ink/10"
+        >
+          <option value="">—</option>
+          <option value="left">Left</option>
+          <option value="right">Right</option>
+        </select>
+      )}
       <input
         defaultValue={set.reps ?? ''}
         onBlur={(e) => surface(updateSet(set.id, { reps: parseNonNegative(e.target.value) }), 'Could not save set')}

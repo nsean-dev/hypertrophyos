@@ -7,6 +7,8 @@ import {
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_CATEGORY,
   CUSTOM_EXERCISE_DEFAULT_TRACKING_METRIC,
+  CUSTOM_EXERCISE_DEFAULT_LATERALITY,
+  CUSTOM_EXERCISE_LATERALITIES,
   isCustomExerciseCategory,
   type CustomExerciseCategory,
   type CustomExerciseInput,
@@ -56,6 +58,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
   const [equipment, setEquipment] = useState(initial?.equipment ?? '')
   const [bodyweightPercent, setBodyweightPercent] = useState(bodyweightContributionPercent(initial))
   const [trackingMetric, setTrackingMetric] = useState(initial?.trackingMetric ?? CUSTOM_EXERCISE_DEFAULT_TRACKING_METRIC)
+  const [laterality, setLaterality] = useState(initial?.laterality ?? CUSTOM_EXERCISE_DEFAULT_LATERALITY)
   const [primaryId, setPrimaryId] = useState(primaryMuscleId(initial))
   const [secondaryIds, setSecondaryIds] = useState<Set<number>>(() => secondaryMuscleIds(initial))
   const [instructions, setInstructions] = useState(initial?.instructions.join('\n') ?? '')
@@ -101,6 +104,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
         })()
         : undefined,
       trackingMetric: category === 'strength' ? trackingMetric : undefined,
+      laterality: category === 'strength' ? laterality : undefined,
       instructions: instructions.split(/\r?\n/),
       primaryMuscleGroupId: primaryId,
       secondaryMuscleGroupIds: [...secondaryIds],
@@ -201,7 +205,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
       </div>
 
       {category === 'strength' && (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           <label className="text-sm text-muted">
             Primary tracking metric
             <select
@@ -215,6 +219,24 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
             </select>
             <span className="mt-1 block text-xs text-muted-deep">
               Sets keep both reps and load available; this chooses the primary cue in the logger.
+            </span>
+          </label>
+          <label className="text-sm text-muted">
+            Laterality
+            <select
+              aria-label="Exercise laterality"
+              value={laterality}
+              onChange={(event) => setLaterality(event.target.value as NonNullable<Exercise['laterality']>)}
+              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            >
+              {CUSTOM_EXERCISE_LATERALITIES.map((value) => (
+                <option key={value} value={value}>
+                  {value === 'bilateral' ? 'Bilateral' : 'Unilateral'}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs text-muted-deep">
+              Unilateral rows ask for Left or Right on each logged set.
             </span>
           </label>
           <label className="text-sm text-muted">

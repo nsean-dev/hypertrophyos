@@ -99,7 +99,7 @@ export default function ExerciseDetail() {
           {exercise.equipment ?? 'no equipment'} - {exercise.level} -{' '}
           {exercise.mechanic ?? 'n/a'} - {exercise.category}
           {exercise.isCustom && exercise.category === 'strength' && (
-            <> - tracks {exercise.trackingMetric === 'weight' ? 'weight' : 'reps'} first</>
+            <> - tracks {exercise.trackingMetric === 'weight' ? 'weight' : 'reps'} first - {exercise.laterality === 'unilateral' ? 'unilateral' : 'bilateral'}</>
           )}
         </p>
       </div>

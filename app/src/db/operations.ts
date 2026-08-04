@@ -37,10 +37,12 @@ import {
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
 import { normalizeBodyweightLoadFraction } from '../lib/bodyweightLoad'
+import { normalizeExerciseSetSide, EXERCISE_SET_SIDES } from '../lib/laterality'
 import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_ID_PREFIX,
+  CUSTOM_EXERCISE_LATERALITIES,
   CUSTOM_EXERCISE_TRACKING_METRICS,
   type CustomExerciseInput,
 } from '../lib/customExercise'
@@ -217,6 +219,7 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   if ('incline' in out) out.incline = sanitizeFinite(out.incline)
   if ('multiplier' in out) out.multiplier = sanitizeMultiplier(out.multiplier)
   if ('partialReps' in out) out.partialReps = sanitizeWholeNonNegative(out.partialReps)
+  if ('side' in out) out.side = normalizeExerciseSetSide(out.side)
   if ('rir' in out) out.rir = sanitizeRange(out.rir, 10)
   if ('hitFailure' in out) out.hitFailure = out.hitFailure === true
   if ('note' in out) out.note = sanitizeNote(out.note)
@@ -4261,6 +4264,7 @@ export async function logSet(
     incline: clean.incline ?? null,
     resistance: clean.resistance ?? null,
     setType,
+    side: clean.side ?? null,
     isWarmup: setType === 'warmup',
     note: clean.note ?? null,
     multiplier: sanitizeMultiplier(data.multiplier),
@@ -5137,6 +5141,12 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
 function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
   const obj = asRecord(value, label)
   const isWarmup = boolField(obj, 'isWarmup', label)
+  const hasSide = Object.prototype.hasOwnProperty.call(obj, 'side')
+  const side = hasSide
+    ? obj.side == null
+      ? null
+      : oneOf(obj.side, EXERCISE_SET_SIDES, `${label}.side`)
+    : undefined
   const clean = sanitizeSetFields({
     reps: nullableFiniteField(obj, 'reps', label),
     weightKg: nullableFiniteField(obj, 'weightKg', label),
@@ -5146,6 +5156,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     resistance: nullableFiniteField(obj, 'resistance', label),
     multiplier: finiteNumberField(obj, 'multiplier', label),
     partialReps: nullableFiniteField(obj, 'partialReps', label),
+    ...(hasSide ? { side } : {}),
     rir: nullableFiniteField(obj, 'rir', label),
     setType: normalizeSetType(obj.setType, `${label}.setType`),
   })
@@ -5164,6 +5175,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     incline: clean.incline ?? null,
     resistance: clean.resistance ?? null,
     setType,
+    ...(hasSide ? { side: clean.side ?? null } : {}),
     isWarmup: setType === 'warmup',
     note: sanitizeNote(nullableStringField(obj, 'note', label)),
     multiplier: clean.multiplier ?? 1,
@@ -5322,6 +5334,11 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   const trackingMetric = Object.prototype.hasOwnProperty.call(obj, 'trackingMetric')
     ? oneOf(obj.trackingMetric, CUSTOM_EXERCISE_TRACKING_METRICS, `${label}.trackingMetric`)
     : undefined
+  const laterality = Object.prototype.hasOwnProperty.call(obj, 'laterality')
+    ? obj.laterality == null
+      ? null
+      : oneOf(obj.laterality, CUSTOM_EXERCISE_LATERALITIES, `${label}.laterality`)
+    : undefined
   return buildCustomExerciseRecord(
     {
       name: stringField(obj, 'name', label),
@@ -5339,6 +5356,7 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
       equipment: optionalNullableStringField(obj, 'equipment', label),
       bodyweightLoadFraction,
       trackingMetric,
+      laterality,
       instructions: optionalStringArrayField(obj, 'instructions', label),
       primaryMuscleGroupId,
       secondaryMuscleGroupIds,
@@ -6216,6 +6234,7 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
     note: sanitizeNote(r.note),
     multiplier: sanitizeMultiplier(r.multiplier),
     partialReps: sanitizeWholeNonNegative(r.partialReps),
+    side: normalizeExerciseSetSide(r.side),
     rir: null,
     hitFailure: false,
     loggedAt: r.loggedAt,
@@ -6260,6 +6279,7 @@ export async function exportWorkoutsCsv(): Promise<string> {
       multiplier: s.multiplier,
       partialReps: s.partialReps ?? null,
       setType: effectiveSetType(s),
+      side: s.side ?? null,
     })
   }
   return toWorkoutCsv(rows)

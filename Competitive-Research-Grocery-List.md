@@ -183,7 +183,8 @@ Potential fields:
 Current implementation covers the one-row categories `normal`, `warmup`, `backoff`, `timed`, and
 `AMRAP` as additive `ExerciseSet.setType` metadata. Program/template slots can additionally store
 one working-set default (`normal`, `backoff`, or `amrap`) for future sessions. Drop/myo records and
-left/right logging remain deferred until the atomic model is extended with grouped segments.
+left/right logging is now supported for custom unilateral strength exercises as separate atomic
+rows; grouped left/right segments remain deferred until the atomic model needs paired records.
 - Partial reps.
 - Side-specific fields only if needed; do not complicate the common case.
 - Per-set and per-exercise notes.

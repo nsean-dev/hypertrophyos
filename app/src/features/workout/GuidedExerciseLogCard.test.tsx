@@ -216,6 +216,33 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByText('Matches the current training split.')).toBeVisible()
   })
 
+  it('logs the selected side for a unilateral custom strength exercise', async () => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-unilateral-press',
+      isCustom: true,
+      laterality: 'unilateral' as const,
+    }
+    mocks.getExercise.mockReturnValue(customExercise)
+    const user = userEvent.setup()
+
+    renderCard({ we: { ...workoutExercise, exerciseId: customExercise.id } })
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new set' }), 'left')
+    const reps = screen.getByPlaceholderText('8')
+    const weight = screen.getByPlaceholderText('80')
+    await user.clear(reps)
+    await user.type(reps, '9')
+    await user.clear(weight)
+    await user.type(weight, '82.5')
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 9,
+      weightKg: 82.5,
+      side: 'left',
+    })))
+  })
+
   it('hides completed warm-up rows without hiding working rows', async () => {
     setRows = [
       makeSet({ id: 'warmup-set', setIndex: 0, reps: 6, weightKg: 40, isWarmup: true }),

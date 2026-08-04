@@ -43,7 +43,8 @@ A floating **Start Workout** button appears across most tabs.
   one primary plus optional secondary canonical muscle groups. Strength custom exercises may also
   set an optional bodyweight contribution percentage for transparent recovery, volume, and
   strength derivations, a Reps-or-Weight primary tracking cue for the active logger, alternate
-  names for Library search and CSV matching, and an exercise-level note shown while logging.
+  names for Library search and CSV matching, an exercise-level note shown while logging, and
+  bilateral/unilateral laterality for per-set left/right logging.
 - Custom exercise detail supports editing and guarded deletion; custom records remain available
   to manual selection, generation, history, and analytics.
 
@@ -191,7 +192,9 @@ Notable points:
   additive `ExerciseSet.setType` metadata distinguishes normal, warm-up, back-off, timed, and AMRAP
   rows without changing the existing derived contracts. Saved/program exercise slots can also carry
   a single normal/back-off/AMRAP working-set default that initializes future logging; the actual
-  logged row remains authoritative. Drop/myo and unilateral child-set modeling remain deferred.
+  logged row remains authoritative. Drop/myo grouped child-set modeling remains deferred; a
+  unilateral custom strength row can now carry an additive `side` value (`left` or `right`) without
+  changing the atomic source-record contract.
 - `multiplier` likely accounts for per-side or bilateral loading (e.g. dumbbells × 2).
 - `Note` allows free-text per set.
 

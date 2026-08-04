@@ -21,6 +21,10 @@ Each custom record uses the existing `Exercise` content shape and is stored in t
 - Strength records may include an optional `trackingMetric` of `reps` or `weight`. It defaults to
   `reps` when absent and only chooses the primary cue shown by the active logger; both reps and
   load remain available on each `ExerciseSet` for normal history and derived analytics.
+- Strength records may include an optional `laterality` of `bilateral` or `unilateral`. It defaults
+  to `bilateral` when absent. Unilateral logging requires a `left` or `right` value on each newly
+  logged `ExerciseSet`; the two sides remain separate atomic rows and the metadata does not change
+  derived calculations.
 - `aliases` is an optional list of trimmed, case-insensitively unique alternate names. The
   canonical name is never duplicated as an alias; aliases are used by Library search and CSV
   exercise-name matching, and create/update operations reject aliases that resolve to another
@@ -59,6 +63,11 @@ The form also exposes a strength-only primary tracking metric (Reps or Weight). 
 cue rather than a second source record: the active logger continues to accept both values so
 existing volume, recovery, strength, and history derivations remain unchanged.
 
+Strength custom exercises also expose a bilateral/unilateral laterality setting. The standard and
+guided loggers show a side selector for unilateral rows, carry the side through Copy Last and row
+editing, and keep bilateral/legacy rows side-neutral. Warm-ups can carry the selected side too;
+left and right are not implicitly paired or multiplied.
+
 Custom exercises are included in library search/filtering, CSV name matching, manual workout
 selection, replacement, recovery/target/strength calculations, and strength generation when
 their metadata satisfies the existing plan constraints. Custom cardio and stretching rows are
@@ -71,9 +80,10 @@ recommended.
 Full JSON backup format is currently v8 and includes `data.customExercises`. Restore accepts
 versions 1 through 8; v1–v5 backups normalize the missing array to `[]`, while v6–v8 custom
 rows accept the same strength/cardio/stretching categories. The optional `aliases`, `note`,
-`bodyweightLoadFraction`, and `trackingMetric` fields are additive, so older custom rows use an
-empty alias list, no exercise note, the shared bodyweight fallback, and `reps` as the tracking
-cue. Restore replaces the local custom library
+`bodyweightLoadFraction`, `trackingMetric`, and `laterality` fields are additive, so older custom
+rows use an empty alias list, no exercise note, the shared bodyweight fallback, `reps` as the
+tracking cue, and bilateral logging. Logged `side` is also additive; older backup rows restore
+with a null/absent side. Restore replaces the local custom library
 atomically with the rest of the device-owned source records, then hydrates the synchronous
 content index used by pure engines. Restore also rejects canonical or alternate names that
 collide with bundled exercises or another custom row in the same backup.

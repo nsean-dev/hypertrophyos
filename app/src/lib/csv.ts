@@ -1,11 +1,12 @@
 // Parse / serialize HypertrophyOS's portable workout CSV format. Columns:
-// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType
+// Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType,side
 // Values in the real export carry leading spaces and dates look like
 // "2026-06-23 23:00:45 +0000". This parser is tolerant of both.
 
 import { parseFinite, parseNonNegative } from './num'
+import { normalizeExerciseSetSide } from './laterality'
 import { effectiveSetType, parseSetType } from './setType'
-import type { SetType } from '../types'
+import type { ExerciseSetSide, SetType } from '../types'
 
 export interface ParsedSetRow {
   date: string // raw date string from the file
@@ -24,10 +25,12 @@ export interface ParsedSetRow {
   partialReps?: number | null
   /** Optional logged-set category; absent on legacy 11/12-column rows. */
   setType?: SetType | null
+  /** Optional per-row side; absent on legacy 11/12/13-column rows. */
+  side?: ExerciseSetSide | null
 }
 
 export const CSV_HEADER =
-  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType'
+  'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType,side'
 
 /** Split a single CSV line into fields, honoring double-quoted fields. */
 function splitCsvLine(line: string): string[] {
@@ -147,6 +150,7 @@ export function parseWorkoutCsvWithStats(text: string): ParseStats {
       multiplier: mult != null && mult > 0 ? mult : 1,
       partialReps: f.length >= 12 ? nonNeg(f[11]) : null,
       setType,
+      side: f.length >= 14 ? normalizeExerciseSetSide(f[13].trim().toLowerCase()) : null,
     })
   }
   return { rows, rowsSkipped }
@@ -224,6 +228,7 @@ export function toWorkoutCsv(rows: ParsedSetRow[]): string {
       r.multiplier,
       r.partialReps ?? '',
       effectiveSetType(r),
+      r.side ?? '',
     ].join(','),
   )
   return [CSV_HEADER, ...body].join('\n')

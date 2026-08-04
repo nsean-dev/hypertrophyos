@@ -22,6 +22,10 @@ export interface ExerciseMuscle {
 
 /** Primary logging cue for a custom strength exercise; both reps and load remain loggable. */
 export type CustomExerciseTrackingMetric = 'reps' | 'weight'
+/** Logging mode for a custom strength exercise; absent content defaults to bilateral. */
+export type ExerciseLaterality = 'bilateral' | 'unilateral'
+/** Optional side attached to one atomic logged row for a unilateral exercise. */
+export type ExerciseSetSide = 'left' | 'right'
 
 /** A library exercise, normalized from exercises.json. */
 export interface Exercise {
@@ -43,6 +47,8 @@ export interface Exercise {
   bodyweightLoadFraction?: number | null
   /** Optional custom primary cue for the active strength logger; legacy rows default to reps. */
   trackingMetric?: CustomExerciseTrackingMetric
+  /** Optional custom strength logging mode; legacy rows default to bilateral. */
+  laterality?: ExerciseLaterality
   isCustom: boolean
   source: string
 }
@@ -123,6 +129,8 @@ export interface ExerciseSet {
   resistance: number | null
   /** Optional logged-set category; legacy rows infer it from isWarmup/durationS. */
   setType?: SetType | null
+  /** Optional per-row side for custom unilateral strength exercises; legacy/bilateral rows are null. */
+  side?: ExerciseSetSide | null
   isWarmup: boolean
   note: string | null
   multiplier: number

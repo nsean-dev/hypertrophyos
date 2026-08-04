@@ -256,9 +256,11 @@ HypertrophyOS target:
   `backoff`, `timed`, and `amrap`; rep-based program/template slots may now carry a single working-set
   default (`normal`, `backoff`, or `amrap`) that initializes future logging without replacing the
   logged source row. Set types do not change current derived math beyond the synchronized warm-up
-  marker. Future `ExerciseSet` expansion should be careful about:
+  marker. `ExerciseSet.side` now carries an optional `left` / `right` value for custom unilateral
+  strength exercises; each side is a separate atomic row, so common bilateral logging stays fast
+  and current derived math remains unchanged. Future `ExerciseSet` expansion should be careful about:
   - grouped child entries for drop/myo sets, or a normalized `SetSegment` model,
-  - left/right side support for unilateral exercises.
+  - paired left/right grouping if later product research shows it is needed.
 - Keep prescription-level `targetRir` separate from the actual logged `ExerciseSet` result.
 - Keep simple set entry fast. Advanced set types should not burden normal logging.
 
@@ -370,7 +372,9 @@ HypertrophyOS target:
   the detail page and active logging cards, while per-set notes remain source data on `ExerciseSet`.
 - Implemented P4 slice: custom strength exercises can choose Reps or Weight as an additive primary
   tracking cue; the active logger still accepts both values and keeps derived math unchanged.
-- Laterality and richer custom movement fields remain future work. Exercise exclusion is already
+- Implemented P4 slice: custom strength exercises can choose bilateral or unilateral laterality;
+  standard and guided logging persist an optional per-row `left` / `right` side, while bilateral
+  and legacy rows remain side-neutral. Exercise exclusion is already
   available through the durable Exercise Feedback control and generator eligibility path.
 
 ## Dashboard and analytics
@@ -480,6 +484,6 @@ P4 should now be ordered:
 - Should drop/myo set types be represented as child `SetSegment` records or encoded inside `ExerciseSet`? The current atomic `setType` field covers one-row categories only; prefer normalized child records if drop/myo logging needs multiple weight/reps entries under one set.
 - Should focus points live on `Program`, `PlanConfig`, or a separate `MusclePriority` table? Prefer a reusable table keyed by owner type.
 - Should session edits always ask whether to update the program, or only when structure changes? MacroFactor only surfaces the decision after structural changes; that is the less noisy path.
-- Bodyweight contribution, tracking metric, aliases, and exercise notes are editable for custom
-  exercises. Laterality and richer custom movement fields remain separate parity work; durable
-  exercise exclusion is covered by Exercise Feedback rather than duplicated custom metadata.
+- Bodyweight contribution, tracking metric, aliases, exercise notes, and laterality are editable
+  for custom exercises. Richer custom movement fields remain separate parity work; durable exercise
+  exclusion is covered by Exercise Feedback rather than duplicated custom metadata.

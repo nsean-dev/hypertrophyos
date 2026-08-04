@@ -125,6 +125,7 @@ describe('ExerciseDetail', () => {
       id: 'custom-press',
       isCustom: true,
       trackingMetric: 'weight' as const,
+      laterality: 'unilateral' as const,
     }
     routerMocks.params = { exerciseId: customExercise.id }
     mocks.getExercise.mockReturnValue(customExercise)
@@ -132,6 +133,7 @@ describe('ExerciseDetail', () => {
     renderDetail()
 
     expect(screen.getByText(/tracks weight first/i)).toBeVisible()
+    expect(screen.getByText(/unilateral/i)).toBeVisible()
   })
 
   it('saves the exercise photos offline and confirms success', async () => {

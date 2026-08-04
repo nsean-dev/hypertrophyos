@@ -62,6 +62,16 @@ describe('csv', () => {
     expect(parseWorkoutCsv(toWorkoutCsv(rows)).map((row) => row.setType)).toEqual(['backoff', 'amrap'])
   })
 
+  it('parses and round-trips the additive unilateral side column while keeping older exports valid', () => {
+    const csv = `Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType,side
+2026-06-23 23:00:45 +0000,Single Arm Press, 8,20,0,0,0,0,false,, 1, 0, normal, right`
+    const rows = parseWorkoutCsv(csv)
+    expect(rows[0].side).toBe('right')
+    expect(parseWorkoutCsv(toWorkoutCsv(rows))[0].side).toBe('right')
+    expect(parseWorkoutCsv(SAMPLE)[0].side).toBeNull()
+    expect(toWorkoutCsv(rows).split('\n')[0]).toContain(',side')
+  })
+
   it('parses exported timezone dates', () => {
     const ms = parseExportDate('2026-06-23 23:00:45 +0000')
     expect(ms).not.toBeNull()

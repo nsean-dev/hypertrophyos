@@ -29,6 +29,7 @@ describe('buildCustomExerciseRecord', () => {
         name: '  Landmine Press  ',
         note: '  Keep the handle close to the body.  ',
         trackingMetric: 'weight',
+        laterality: 'unilateral',
         force: ' push ',
         level: 'intermediate',
         mechanic: 'compound',
@@ -45,6 +46,7 @@ describe('buildCustomExerciseRecord', () => {
       name: 'Landmine Press',
       note: 'Keep the handle close to the body.',
       trackingMetric: 'weight',
+      laterality: 'unilateral',
       force: 'push',
       equipment: 'landmine',
       category: 'strength',
@@ -95,6 +97,7 @@ describe('buildCustomExerciseRecord', () => {
     expect(stretching.category).toBe('stretching')
     expect(legacy.category).toBe('strength')
     expect(legacy.trackingMetric).toBeUndefined()
+    expect(legacy.laterality).toBeUndefined()
     expect(() => buildCustomExerciseRecord(
       {
         name: 'Timed Lift',
@@ -106,6 +109,17 @@ describe('buildCustomExerciseRecord', () => {
       },
       'custom_timed_lift',
     )).toThrow(/only available for custom strength/i)
+    expect(() => buildCustomExerciseRecord(
+      {
+        name: 'Timed Lift',
+        category: 'cardio',
+        laterality: 'unilateral',
+        level: 'beginner',
+        mechanic: null,
+        primaryMuscleGroupId: 13,
+      },
+      'custom_timed_lift_laterality',
+    )).toThrow(/laterality.*only available for custom strength/i)
   })
 
   it('preserves an optional bodyweight contribution override and rejects unsafe fractions', () => {

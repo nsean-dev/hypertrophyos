@@ -173,9 +173,21 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   warm-up prescriptions remain separate. Backoff and AMRAP labels remain visible in completed
   workout and exercise history, and in generated text reports.
 - JSON backup and the current CSV export preserve the field. CSV import remains compatible with the
-  legacy 11-column and 12-column exports by inferring the missing value. Drop sets and myo/rest-pause
-  sets remain deferred because their multiple load/repetition segments need a normalized child
-  `SetSegment`-style model; left/right unilateral logging is likewise deferred.
+  legacy 11-column, 12-column, and 13-column exports by inferring the missing value. Drop sets and
+  myo/rest-pause sets remain deferred because their multiple load/repetition segments need a
+  normalized child `SetSegment`-style model.
+
+## Unilateral custom strength logging
+
+- A custom strength exercise may declare `laterality = unilateral`; absent laterality remains the
+  bilateral default. Standard and guided logging then require a `left` or `right` side on each new
+  row, including warm-ups, while bilateral and legacy exercises remain side-neutral.
+- `ExerciseSet.side` is additive source metadata. Each side is its own atomic logged row, so the
+  current logged-set source of truth and all derived volume, recovery, strength, target, and
+  progression math remain unchanged. Copy Last and active-row editing carry or correct the side.
+- JSON backup and the current CSV export preserve the field as an additive value/trailing column;
+  older backup rows and 11/12/13-column CSV rows restore with a null/absent side. Paired side
+  segments remain outside this slice and can use a future grouped model if needed.
 
 ## Workout-tab behavior
 

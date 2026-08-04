@@ -230,6 +230,18 @@ describe('buildImportRecords', () => {
     expect(s.rir).toBeNull()
     expect(s.hitFailure).toBe(false)
   })
+
+  it('preserves a valid unilateral side through imported atomic rows and drops unsupported values', () => {
+    const right = buildImportRecords([
+      session([{ name: KNOWN, rows: [row({ side: 'right' })] }]),
+    ])
+    expect(right.exerciseSets[0].side).toBe('right')
+
+    const invalid = buildImportRecords([
+      session([{ name: KNOWN, rows: [row({ side: 'middle' as never })] }]),
+    ])
+    expect(invalid.exerciseSets[0].side).toBeNull()
+  })
 })
 
 describe('paused workout lifecycle', () => {
@@ -3225,6 +3237,28 @@ describe('HypertrophyOS JSON backup', () => {
     const invalid = v6CustomFixture()
     ;(invalid.data.customExercises as Record<string, unknown>[])[0].trackingMetric = 'duration'
     expect(() => normalizeHypertrophyOSBackup(invalid)).toThrow(/trackingMetric/i)
+  })
+
+  it('preserves additive custom laterality and logged side without changing backup version', () => {
+    const fixture = v6CustomFixture()
+    ;(fixture.data.customExercises as Record<string, unknown>[])[0].laterality = 'unilateral'
+    ;(fixture.data.exerciseSets as Record<string, unknown>[])[0].side = 'left'
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.version).toBe(8)
+    expect(backup.data.customExercises[0].laterality).toBe('unilateral')
+    expect(backup.data.exerciseSets[0].side).toBe('left')
+    expect(normalizeHypertrophyOSBackup(v6CustomFixture()).data.exerciseSets[0])
+      .not.toHaveProperty('side')
+
+    const invalidLaterality = v6CustomFixture()
+    ;(invalidLaterality.data.customExercises as Record<string, unknown>[])[0].laterality = 'alternating'
+    expect(() => normalizeHypertrophyOSBackup(invalidLaterality)).toThrow(/laterality/i)
+
+    const invalidSide = v6CustomFixture()
+    ;(invalidSide.data.exerciseSets as Record<string, unknown>[])[0].side = 'middle'
+    expect(() => normalizeHypertrophyOSBackup(invalidSide)).toThrow(/side/i)
   })
 
   it('restores custom cardio categories without changing the backup version', () => {

@@ -23,6 +23,7 @@ const custom: Exercise = {
   equipment: 'dumbbell',
   note: 'Keep the elbows under the handles.',
   trackingMetric: 'weight',
+  laterality: 'unilateral',
   category: 'strength',
   instructions: ['Brace.'],
   images: [],
@@ -53,6 +54,7 @@ describe('CustomExerciseForm', () => {
     await user.type(screen.getByLabelText('Exercise note'), 'Keep the handle close')
     await user.type(screen.getByLabelText('Alternate names'), 'Landmine Press Alt\nPress From a Landmine')
     await user.selectOptions(screen.getByLabelText('Primary tracking metric'), 'weight')
+    await user.selectOptions(screen.getByLabelText('Exercise laterality'), 'unilateral')
     await user.click(screen.getByRole('button', { name: 'Create exercise' }))
 
     expect(mocks.createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({
@@ -63,6 +65,7 @@ describe('CustomExerciseForm', () => {
       note: 'Keep the handle close',
       aliases: ['Landmine Press Alt', 'Press From a Landmine'],
       trackingMetric: 'weight',
+      laterality: 'unilateral',
     }))
     expect(onSaved).toHaveBeenCalledWith('custom_new')
   })
@@ -109,6 +112,7 @@ describe('CustomExerciseForm', () => {
     expect(screen.getByLabelText('Exercise note')).toHaveValue('Keep the elbows under the handles.')
     expect(screen.getByLabelText('Alternate names')).toHaveValue('Old Press Name')
     expect(screen.getByLabelText('Primary tracking metric')).toHaveValue('weight')
+    expect(screen.getByLabelText('Exercise laterality')).toHaveValue('unilateral')
     await user.click(screen.getByRole('button', { name: 'Save changes' }))
 
     expect(mocks.updateCustomExercise).toHaveBeenCalledWith('custom_press', expect.objectContaining({
