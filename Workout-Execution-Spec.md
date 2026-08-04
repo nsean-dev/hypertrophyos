@@ -121,6 +121,18 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   source-of-truth rules are unchanged. Warm-ups remain excluded from derived strength and volume
   calculations, while non-warm-up activity rows remain the rows that count as logged work.
 
+## Authored warm-up plans
+
+- Saved-workout and program exercise prescriptions may carry up to four ordered warm-up ramps. Each
+  ramp has positive reps and an optional non-negative kg load; the active standard and guided cards
+  offer each ramp as an explicit action rather than auto-logging it.
+- Logging a ramp creates the existing atomic `ExerciseSet` with `isWarmup = true`, `setType =
+  warmup`, and no RIR. Unperformed ramps never become source rows. Warm-up plans are copied into a
+  newly started future workout, remain outside derived strength/volume/recovery/target math, and
+  can be edited without rewriting any existing workout or logged set.
+- A positive timed/activity prescription clears or ignores authored warm-ups. Current-cycle program
+  overlays may override the source plan; legacy overlays without the additive field inherit it.
+
 ## Guided logged-set correction
 
 - Guided **Previous Sets** rows expose an edit action for reps, partial reps, display weight,

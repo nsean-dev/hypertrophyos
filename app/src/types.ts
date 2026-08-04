@@ -107,7 +107,7 @@ export interface WorkoutExercise {
   roundDurationsS?: number[] | null
   /** Optional per-round rest targets; each value is a non-negative number of seconds. */
   roundRestSeconds?: number[] | null
-  /** Optional generated ramp-up plan; absent on legacy rows. */
+  /** Optional generated or authored ramp-up plan; up to four entries; absent on legacy rows. */
   warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
   progressionAction: ProgressionAction | null
@@ -195,7 +195,7 @@ export interface TemplateExercise {
   roundDurationsS?: number[] | null
   /** Optional per-round rest targets; each value is a non-negative number of seconds. */
   roundRestSeconds?: number[] | null
-  /** Optional generated ramp-up plan; absent on legacy rows. */
+  /** Optional generated or authored ramp-up plan; up to four entries; absent on legacy rows. */
   warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
 }
@@ -220,6 +220,8 @@ export interface ProgramCycleOverride {
   targetDurationS: number | null
   roundDurationsS: number[] | null
   roundRestSeconds: number[] | null
+  /** Optional cycle-specific generated or authored ramp-up plan; legacy overlays omit it. */
+  warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
   createdAt: number
   updatedAt: number

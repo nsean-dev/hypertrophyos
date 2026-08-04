@@ -992,6 +992,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 slot={slot}
                 exerciseName={exerciseName}
                 disabled={disabled}
+                supportsWarmup={exercise?.category == null || exercise.category === 'strength'}
                 onSave={(patch) => updateTemplateExercisePrescription(slot.id, patch)}
               />
               {replacementSlot === slot.id && (

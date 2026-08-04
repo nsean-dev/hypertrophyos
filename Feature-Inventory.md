@@ -215,7 +215,8 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 - **Rest timer** — auto-starts after logging a set; tone/vibration alert; persistent exercise-specific rest defaults plus explicit per-slot prescriptions. (Chip seen in screenshots; full behavior confirmed.)
 - **Supersets & circuits** — group exercises to perform back-to-back. Generated two- or three-member non-competing groups are kept contiguous and rendered as alternating/round-based active-workout blocks; standard active mode also supports manual strength-slot grouping/ungrouping.
 - **Plate calculator** — shows which plates to load for a barbell target weight.
-- **Warm-up generation** — auto-added warm-up sets for heavy lifts.
+- **Warm-up generation** — auto-added warm-up sets for heavy lifts, plus editable up-to-four-ramp
+  plans on saved/program exercise prescriptions.
 - **Focus exercises** — choose up to three cornerstone strength lifts in My Plan; eligible selected lifts are prioritized and one is marked as the generated workout focus.
 - **Mobility / stretching modules** — dynamic stretching, static stretching, primers, and soft-tissue/warm-up routines toggled per session.
 - **Exercise replacement / substitution** — swap an exercise for one hitting similar muscles when equipment/time is limited (the "Replace" action); program-derived sessions keep the swap session-only by default, program editors can update the shared future source or only the current cycle, and all paths preserve logged history.

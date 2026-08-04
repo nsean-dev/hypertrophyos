@@ -483,6 +483,7 @@ describe('WorkoutHome paused sessions', () => {
       targetDurationS: null,
       roundDurationsS: null,
       roundRestSeconds: null,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
       restSeconds: 120,
     })
   })
@@ -546,6 +547,7 @@ describe('WorkoutHome paused sessions', () => {
       targetDurationS: 45,
       roundDurationsS: [30, 45, 60, 45, 30, 30],
       roundRestSeconds: [15, 20, 25, 20, 15, 15],
+      warmupSets: null,
       restSeconds: 30,
     })
   })

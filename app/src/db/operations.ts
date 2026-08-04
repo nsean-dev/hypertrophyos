@@ -208,6 +208,12 @@ function copyRoundSchedule(values: number[] | null | undefined): number[] | null
   return values == null ? null : [...values]
 }
 
+function copyWarmupPrescriptions(
+  values: WarmupSetPrescription[] | null | undefined,
+): WarmupSetPrescription[] | null {
+  return values == null ? null : values.map((value) => ({ ...value }))
+}
+
 /** Normalize the numeric fields of a set patch so NaN/Infinity/negatives never persist. */
 function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   const out: Partial<ExerciseSet> = { ...p }
@@ -449,7 +455,7 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     targetDurationS: e.targetDurationS ?? null,
     roundDurationsS: null,
     roundRestSeconds: null,
-    warmupSets: e.warmupSets ?? null,
+    warmupSets: e.targetDurationS == null ? copyWarmupPrescriptions(e.warmupSets) : null,
     restSeconds: e.restSeconds,
     progressionAction: e.progressionAction ?? null,
     progressionReasons: e.progressionReasons ?? [],
@@ -765,7 +771,7 @@ function templateExerciseFromWorkoutExercise(
     targetDurationS: we.targetDurationS ?? null,
     roundDurationsS: copyRoundSchedule(we.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(we.roundRestSeconds),
-    warmupSets: we.warmupSets ?? null,
+    warmupSets: we.targetDurationS == null ? copyWarmupPrescriptions(we.warmupSets) : null,
     restSeconds: we.restSeconds,
   }
 }
@@ -868,7 +874,7 @@ export function buildWorkoutRecordsFromTemplate(
       targetDurationS: te.targetDurationS ?? null,
       roundDurationsS: copyRoundSchedule(te.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
-      warmupSets: te.warmupSets ?? null,
+      warmupSets: te.targetDurationS == null ? copyWarmupPrescriptions(te.warmupSets) : null,
       restSeconds: te.restSeconds,
       progressionAction: recommendation?.action ?? null,
       progressionReasons: recommendation?.reasons ?? [],
@@ -953,6 +959,7 @@ export function buildImportedTemplateRecords(
     orderIndex: i,
     roundDurationsS: copyRoundSchedule(te.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
+    warmupSets: te.targetDurationS == null ? copyWarmupPrescriptions(te.warmupSets) : null,
   }))
   return { template, templateExercises }
 }
@@ -1027,6 +1034,7 @@ export function buildImportedProgramRecords(
       orderIndex,
       roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
+      warmupSets: exercise.targetDurationS == null ? copyWarmupPrescriptions(exercise.warmupSets) : null,
     }
   })
   const programCycleOverrides = (exported.data.programCycleOverrides ?? []).map((override) => {
@@ -1041,6 +1049,13 @@ export function buildImportedProgramRecords(
       templateExerciseId,
       roundDurationsS: copyRoundSchedule(override.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+      ...(Object.prototype.hasOwnProperty.call(override, 'warmupSets')
+        ? {
+          warmupSets: override.targetDurationS == null
+            ? copyWarmupPrescriptions(override.warmupSets)
+            : null,
+        }
+        : {}),
       createdAt: now,
       updatedAt: now,
     }
@@ -1120,6 +1135,7 @@ export function buildDuplicatedProgramRecords(
       orderIndex,
       roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
+      warmupSets: exercise.targetDurationS == null ? copyWarmupPrescriptions(exercise.warmupSets) : null,
     }
   })
   const programCycleOverrides = sourceOverrides.map((override) => {
@@ -1134,6 +1150,13 @@ export function buildDuplicatedProgramRecords(
       templateExerciseId,
       roundDurationsS: copyRoundSchedule(override.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+      ...(Object.prototype.hasOwnProperty.call(override, 'warmupSets')
+        ? {
+          warmupSets: override.targetDurationS == null
+            ? copyWarmupPrescriptions(override.warmupSets)
+            : null,
+        }
+        : {}),
       createdAt: now,
       updatedAt: now,
     }
@@ -1204,6 +1227,7 @@ export function buildProgramRecordsFromTemplates(
         templateId,
         orderIndex,
         roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
+        warmupSets: exercise.targetDurationS == null ? copyWarmupPrescriptions(exercise.warmupSets) : null,
         roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
       })
     }
@@ -1264,7 +1288,7 @@ function buildGeneratedProgramDayRecords(
       targetDurationS: exercise.targetDurationS ?? null,
       roundDurationsS: null,
       roundRestSeconds: null,
-      warmupSets: exercise.warmupSets ?? null,
+      warmupSets: exercise.targetDurationS == null ? copyWarmupPrescriptions(exercise.warmupSets) : null,
       restSeconds: exercise.restSeconds,
     }))
   })
@@ -1456,6 +1480,7 @@ export function buildDuplicatedTemplateRecords(
     orderIndex: i,
     roundDurationsS: copyRoundSchedule(te.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
+    warmupSets: te.targetDurationS == null ? copyWarmupPrescriptions(te.warmupSets) : null,
   }))
   return { template, templateExercises }
 }
@@ -1520,6 +1545,7 @@ export interface TemplateExercisePrescriptionPatch {
   targetDurationS?: number | null
   roundDurationsS?: number[] | null
   roundRestSeconds?: number[] | null
+  warmupSets?: WarmupSetPrescription[] | null
   restSeconds?: number | null
 }
 
@@ -1629,6 +1655,7 @@ function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
     next.targetRir = null
     next.minReps = null
     next.maxReps = null
+    next.warmupSets = null
   }
   if (next.targetDurationS == null || roundCount == null || roundCount < 1) {
     next.roundDurationsS = null
@@ -1658,6 +1685,7 @@ type ProgramCycleOverrideFields = Pick<
   | 'targetDurationS'
   | 'roundDurationsS'
   | 'roundRestSeconds'
+  | 'warmupSets'
   | 'restSeconds'
 >
 
@@ -1679,6 +1707,7 @@ function programCycleOverrideFieldsFromTemplate(
     targetDurationS: source.targetDurationS ?? null,
     roundDurationsS: copyRoundSchedule(source.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(source.roundRestSeconds),
+    warmupSets: source.targetDurationS == null ? copyWarmupPrescriptions(source.warmupSets) : null,
     restSeconds: source.restSeconds ?? null,
   }
 }
@@ -1689,6 +1718,21 @@ function sameNumberArray(left: number[] | null, right: number[] | null): boolean
     right != null &&
     left.length === right.length &&
     left.every((value, index) => value === right[index])
+  )
+}
+
+function sameWarmupPrescriptions(
+  left: WarmupSetPrescription[] | null | undefined,
+  right: WarmupSetPrescription[] | null | undefined,
+): boolean {
+  return left === right || (
+    left != null &&
+    right != null &&
+    left.length === right.length &&
+    left.every((value, index) =>
+      value.reps === right[index]?.reps &&
+      value.weightKg === right[index]?.weightKg
+    )
   )
 }
 
@@ -1710,6 +1754,7 @@ function sameProgramCycleOverrideFields(
     left.targetDurationS === right.targetDurationS &&
     sameNumberArray(left.roundDurationsS, right.roundDurationsS) &&
     sameNumberArray(left.roundRestSeconds, right.roundRestSeconds) &&
+    sameWarmupPrescriptions(left.warmupSets, right.warmupSets) &&
     left.restSeconds === right.restSeconds
   )
 }
@@ -1734,6 +1779,12 @@ export function applyProgramCycleOverride(
     targetDurationS: override.targetDurationS,
     roundDurationsS: copyRoundSchedule(override.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+    warmupSets:
+      override.targetDurationS == null
+        ? 'warmupSets' in override && override.warmupSets !== undefined
+          ? copyWarmupPrescriptions(override.warmupSets)
+          : copyWarmupPrescriptions(source.warmupSets)
+        : null,
     restSeconds: override.restSeconds,
   }
 }
@@ -1783,6 +1834,7 @@ export function applyTemplateExercisePrescription(
     maxReps: sourceRepRange.maxReps,
     roundDurationsS: copyRoundSchedule(source.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(source.roundRestSeconds),
+    warmupSets: copyWarmupPrescriptions(source.warmupSets),
   }
   if ('targetSets' in patch) {
     next.targetSets = normalizeTemplatePrescriptionWhole(patch.targetSets ?? null, 'targetSets', 1)
@@ -1836,6 +1888,12 @@ export function applyTemplateExercisePrescription(
       next.targetDurationS,
       next.targetSets,
       0,
+    )
+  }
+  if ('warmupSets' in patch) {
+    next.warmupSets = normalizeWarmupPrescriptions(
+      patch.warmupSets,
+      'warmupSets',
     )
   }
   if ('restSeconds' in patch) {
@@ -3670,6 +3728,13 @@ export async function duplicateProgramDay(programId: string, templateId: string)
         templateExerciseId: duplicatedExercise.id,
         roundDurationsS: copyRoundSchedule(override.roundDurationsS),
         roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
+        ...(Object.prototype.hasOwnProperty.call(override, 'warmupSets')
+          ? {
+            warmupSets: override.targetDurationS == null
+              ? copyWarmupPrescriptions(override.warmupSets)
+              : null,
+          }
+          : {}),
         createdAt: now,
         updatedAt: now,
       }
@@ -5033,11 +5098,11 @@ function nullableWholeNumber(
 
 /** Normalize an optional generated ramp plan without creating any logged sets. */
 function normalizeWarmupPrescriptions(
-  values: unknown[] | null,
+  values: unknown[] | null | undefined,
   label: string,
 ): WarmupSetPrescription[] | null {
   if (!values || values.length === 0) return null
-  const normalized = values.slice(0, 2).map((value, index) => {
+  const normalized = values.slice(0, 4).map((value, index) => {
     const itemLabel = `${label}[${index}]`
     const item = asRecord(value, itemLabel)
     return {
@@ -5124,10 +5189,12 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
       targetSets,
       0,
     ),
-    warmupSets: normalizeWarmupPrescriptions(
-      optionalArrayField(obj, 'warmupSets', label),
-      `${label}.warmupSets`,
-    ),
+    warmupSets: targetDurationS == null
+      ? normalizeWarmupPrescriptions(
+        optionalArrayField(obj, 'warmupSets', label),
+        `${label}.warmupSets`,
+      )
+      : null,
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
     progressionAction:
       obj.progressionAction == null
@@ -5487,10 +5554,12 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
       targetSets,
       0,
     ),
-    warmupSets: normalizeWarmupPrescriptions(
-      optionalArrayField(obj, 'warmupSets', label),
-      `${label}.warmupSets`,
-    ),
+    warmupSets: targetDurationS == null
+      ? normalizeWarmupPrescriptions(
+        optionalArrayField(obj, 'warmupSets', label),
+        `${label}.warmupSets`,
+      )
+      : null,
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
   }
 }
@@ -5547,6 +5616,16 @@ function normalizeBackupProgramCycleOverride(value: unknown, label: string): Pro
       targetSets,
       0,
     ),
+    ...(Object.prototype.hasOwnProperty.call(obj, 'warmupSets')
+      ? {
+        warmupSets: targetDurationS == null
+          ? normalizeWarmupPrescriptions(
+            optionalArrayField(obj, 'warmupSets', label),
+            `${label}.warmupSets`,
+          )
+          : null,
+      }
+      : {}),
     restSeconds: nullableWholeNumber(obj, 'restSeconds', label),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),

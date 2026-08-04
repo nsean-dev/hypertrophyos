@@ -53,7 +53,7 @@ export interface TemplateExercise {
   roundDurationsS?: number[] | null
   /** Optional exact non-negative rest in seconds for each authored timed round. */
   roundRestSeconds?: number[] | null
-  /** Optional generated ramp-up plan; absent on legacy rows. */
+  /** Optional generated or authored ramp-up plan; absent on legacy rows. */
   warmupSets?: WarmupSetPrescription[] | null
   restSeconds: number | null
 }
@@ -141,7 +141,11 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   switches the slot to timed logging, clears rep/load/set-type/progression-mode/tempo/target-RIR
   advice, and uses target sets as its fixed round count. Optional comma-separated schedules must
   contain exactly one value per round; blank schedules fall back to the base duration/rest values.
-  Blank duration returns the slot to rep-based prescription editing and clears any timed schedules.
+  An optional warm-up plan accepts up to four ramp rows, each with positive reps and an optional
+  non-negative kg load; blank rows are removed and the plan is copied into future workouts without
+  creating logged sets. A positive target duration clears the warm-up plan along with rep/load
+  advice, because timed/activity slots do not use strength warm-ups. Blank duration returns the slot
+  to rep-based prescription editing and clears any timed schedules.
   All other slot fields and all logged history remain unchanged.
 - `replaceTemplateExercise(templateExerciseId, replacementExerciseId)` — replaces an unlogged saved
   slot with a known exercise selected from the current eligible candidate list while preserving
@@ -178,7 +182,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   gains `templatesRestored` / `templateExercisesRestored`.
 - Per-round timed schedules are optional fields on existing template/workout rows. They remain
   compatible with the current backup and portable template/program format versions: older files
-  omit the arrays and normalize them to null.
+  omit the arrays and normalize them to null. Authored `warmupSets` arrays are additive in the same
+  way, so older files omit them and restore/import normalizes the absence to no authored plan.
 
 ## UI
 
@@ -212,8 +217,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - Template exercise editing: move up/down preserves all prescription fields and compacts order;
   remove compacts order and rejects deleting the final exercise. Prescription editing changes only
   target sets/reps/weight/duration/rest; a positive duration creates fixed timed rounds and clears
-  rep/load advice, while blank duration returns to rep-based editing. Exercise identity, order,
-  focus, grouping, warm-ups, and other non-target fields remain unchanged.
+  rep/load advice and warm-ups, while blank duration returns to rep-based editing. Authored warm-up
+  plans round-trip through save/start and portable template export/import. Exercise identity, order,
+  focus, grouping, and other non-target fields remain unchanged.
 - Template exercise replacement: pure replacement preserves the slot id/order/focus/grouping,
   target sets/reps, and rest while clearing weight, timed duration, and warm-ups; the picker uses
   deterministic replacement ranking and the DB operation updates only the future template plan.

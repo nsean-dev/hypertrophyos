@@ -345,6 +345,7 @@ describe('replaceWorkoutExercise', () => {
       targetRir: null,
       roundDurationsS: null,
       roundRestSeconds: null,
+      warmupSets: null,
       restSeconds: 150,
     })
     expect(mocks.db.workoutTemplates.put).toHaveBeenCalledWith({

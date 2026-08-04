@@ -364,6 +364,15 @@ default, and generated warm-up prescriptions remain separate from this field. Th
 default for a slot, not a per-set pattern; mixed normal/back-off/AMRAP schedules and grouped drop/
 myo segments remain deferred until a normalized set-segment model exists.
 
+Rep-based program-day slots may also carry an optional authored `warmupSets` plan with up to four
+ordered ramps. Each ramp stores positive reps and an optional non-negative kg load; the plan is a
+prescription only and becomes an `ExerciseSet` with `isWarmup = true` only when the user explicitly
+logs that ramp. Generated slots keep the centralized 50%/75% defaults unless the user edits the
+source plan. The plan is copied into newly started workouts, remains outside recovery/volume/
+strength/target math, and is preserved by saved/program JSON and full backup. A current-cycle
+overlay can override the shared plan, while an older overlay without `warmupSets` inherits the
+source slot. Timed/activity slots clear or ignore the plan.
+
 ## Progression and targets
 
 The first program version reuses the existing transparent progression engine:

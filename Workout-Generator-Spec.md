@@ -210,7 +210,10 @@ Compounds skew to the lower end of the range, isolations to the higher end.
   not logged sets: the active logger offers each ramp for explicit user logging with
   `is_warmup = true`, so unperformed warm-ups never enter the source-of-truth log or analytics.
   Manual and legacy slots retain the existing fallback quick-warm-up suggestions when the plan
-  toggle is enabled.
+  toggle is enabled. Saved/template/program slots may instead carry an authored ordered plan of up
+  to four ramps; that plan is copied into the future `WorkoutExercise` and takes precedence over
+  the quick fallback without mutating logged history. Timed/activity slots do not receive strength
+  warm-ups.
 - **Ordering:** focus exercise first → heavy compounds → accessories → isolation → core/stretching last. Fatigue-sensitive lifts go before the muscles they share get pre-exhausted.
 - **Supersets / circuits** (if enabled): group two or three non-competing strength exercises (e.g. push + legs + core) into a `superset_group`; keep each group contiguous in generated order, shorten inter-set rest accordingly, and recompute time budget. Candidate compatibility is checked across every existing group member, so shared canonical muscles, shared primary regions, focus lifts, and activity slots stay out. Active execution behavior is defined in `Superset-Execution-Spec.md`.
 - **Timed intervals** (if enabled): convert at most one eligible non-focus strength/bodyweight

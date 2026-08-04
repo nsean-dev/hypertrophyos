@@ -6,7 +6,7 @@ import type {
 import { parseFinite } from '../lib/num'
 import { SET_TYPE_LABELS, WORKING_SET_TYPE_VALUES, type WorkingSetType } from '../lib/setType'
 import { reportError, surface } from './errors'
-import type { ProgressionMode, TemplateExercise } from '../types'
+import type { ProgressionMode, TemplateExercise, WarmupSetPrescription } from '../types'
 
 interface TemplatePrescriptionDraft {
   targetSets: string
@@ -21,10 +21,16 @@ interface TemplatePrescriptionDraft {
   targetDurationS: string
   roundDurationsS: string
   roundRestSeconds: string
+  warmupSets: WarmupDraft[]
   restSeconds: string
 }
 
-function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionDraft {
+interface WarmupDraft {
+  reps: string
+  weightKg: string
+}
+
+function draftForTemplateExercise(slot: TemplateExercise, supportsWarmup: boolean): TemplatePrescriptionDraft {
   const isTimed = slot.targetDurationS != null
   return {
     targetSets: slot.targetSets == null ? '' : String(slot.targetSets),
@@ -39,6 +45,12 @@ function draftForTemplateExercise(slot: TemplateExercise): TemplatePrescriptionD
     targetDurationS: slot.targetDurationS == null ? '' : String(slot.targetDurationS),
     roundDurationsS: slot.roundDurationsS?.join(', ') ?? '',
     roundRestSeconds: slot.roundRestSeconds?.join(', ') ?? '',
+    warmupSets: supportsWarmup
+      ? (slot.warmupSets ?? []).map((warmup) => ({
+        reps: String(warmup.reps),
+        weightKg: warmup.weightKg == null ? '' : String(warmup.weightKg),
+      }))
+      : [],
     restSeconds: slot.restSeconds == null ? '' : String(slot.restSeconds),
   }
 }
@@ -91,6 +103,19 @@ function parseWorkingSetTypeDraftValue(raw: string): WorkingSetType | null {
   return raw as WorkingSetType
 }
 
+function parseWarmupDrafts(rows: WarmupDraft[]): WarmupSetPrescription[] | null {
+  if (rows.length === 0) return null
+  if (rows.length > 4) throw new Error('Warm-up plans can contain at most four ramps.')
+  return rows.map((row, index) => {
+    const reps = parseFinite(row.reps)
+    if (reps == null || reps < 1 || !Number.isInteger(reps)) {
+      throw new Error('Warm-up ' + (index + 1) + ' reps must be a whole number of at least 1.')
+    }
+    const weightKg = parsePrescriptionDraftValue(row.weightKg, 'Warm-up ' + (index + 1) + ' weight')
+    return { reps, weightKg }
+  })
+}
+
 function parseRoundScheduleDraft(
   raw: string,
   label: string,
@@ -120,6 +145,7 @@ export function TemplatePrescriptionForm({
   slot,
   exerciseName,
   disabled,
+  supportsWarmup = true,
   programScoped = false,
   currentCycleIndex,
   onSave,
@@ -127,11 +153,12 @@ export function TemplatePrescriptionForm({
   slot: TemplateExercise
   exerciseName: string
   disabled: boolean
+  supportsWarmup?: boolean
   programScoped?: boolean
   currentCycleIndex?: number
   onSave: (patch: TemplateExercisePrescriptionPatch, scope: ProgramPrescriptionScope) => Promise<void>
 }) {
-  const [draft, setDraft] = useState(() => draftForTemplateExercise(slot))
+  const [draft, setDraft] = useState(() => draftForTemplateExercise(slot, supportsWarmup))
   const [scope, setScope] = useState<ProgramPrescriptionScope>('this_day')
   const [saving, setSaving] = useState(false)
 
@@ -150,6 +177,7 @@ export function TemplatePrescriptionForm({
             tempoNotes: '',
             targetRir: '',
             targetWeightKg: '',
+            warmupSets: [],
           }
           : { roundDurationsS: '', roundRestSeconds: '' }
         : {}),
@@ -195,6 +223,7 @@ export function TemplatePrescriptionForm({
             targetDurationS == null
               ? null
               : parseRoundScheduleDraft(draft.roundRestSeconds, 'Round rest', targetSets, 0),
+          warmupSets: supportsWarmup && targetDurationS == null ? parseWarmupDrafts(draft.warmupSets) : null,
           restSeconds: parsePrescriptionDraftValue(draft.restSeconds, 'Rest'),
         }, scope),
         'Could not save exercise prescription',
@@ -343,6 +372,85 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
       </label>
+      {supportsWarmup && draft.targetDurationS.trim() === '' && (
+        <div className="col-span-2 rounded border border-ink/10 bg-base-deep p-2 sm:col-span-12">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold text-muted-deep">Warm-up plan</p>
+              <p className="text-[10px] text-muted-deep">Optional ramps · kg internally</p>
+            </div>
+            <button
+              type="button"
+              disabled={disabled || saving || draft.warmupSets.length >= 4}
+              aria-label={draft.warmupSets.length >= 4 ? 'Warm-up plan is full' : 'Add warm-up ramp for ' + exerciseName}
+              onClick={() => setDraft((current) => ({
+                ...current,
+                warmupSets: [...current.warmupSets, { reps: '5', weightKg: '' }],
+              }))}
+              className="rounded bg-surface-2 px-2 py-1 text-[11px] font-medium text-muted hover:text-ink disabled:opacity-40"
+            >
+              Add ramp
+            </button>
+          </div>
+          {draft.warmupSets.length === 0 ? (
+            <p className="mt-1 text-[10px] text-muted-deep">No authored ramps; generated or quick warm-ups remain unchanged.</p>
+          ) : (
+            <div className="mt-2 flex flex-col gap-1.5">
+              {draft.warmupSets.map((warmup, index) => (
+                <div key={index} className="flex flex-wrap items-end gap-2">
+                  <label className="flex min-w-24 flex-1 flex-col gap-1 text-[10px] text-muted-deep">
+                    Ramp {index + 1} reps
+                    <input
+                      type="number"
+                      min={1}
+                      step={1}
+                      value={warmup.reps}
+                      aria-label={'Warm-up ' + (index + 1) + ' reps for ' + exerciseName}
+                      onChange={(e) => setDraft((current) => ({
+                        ...current,
+                        warmupSets: current.warmupSets.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, reps: e.target.value } : item,
+                        ),
+                      }))}
+                      className="w-full rounded border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
+                    />
+                  </label>
+                  <label className="flex min-w-28 flex-1 flex-col gap-1 text-[10px] text-muted-deep">
+                    Load (kg)
+                    <input
+                      type="number"
+                      min={0}
+                      step={0.25}
+                      value={warmup.weightKg}
+                      aria-label={'Warm-up ' + (index + 1) + ' weight for ' + exerciseName}
+                      onChange={(e) => setDraft((current) => ({
+                        ...current,
+                        warmupSets: current.warmupSets.map((item, itemIndex) =>
+                          itemIndex === index ? { ...item, weightKg: e.target.value } : item,
+                        ),
+                      }))}
+                      placeholder="bodyweight"
+                      className="w-full rounded border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    aria-label={'Remove warm-up ' + (index + 1) + ' for ' + exerciseName}
+                    disabled={disabled || saving}
+                    onClick={() => setDraft((current) => ({
+                      ...current,
+                      warmupSets: current.warmupSets.filter((_, itemIndex) => itemIndex !== index),
+                    }))}
+                    className="rounded bg-surface-2 px-2 py-1.5 text-[11px] text-muted hover:text-rose-300 disabled:opacity-40"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
         Rest (s)
         <input

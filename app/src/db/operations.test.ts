@@ -806,6 +806,31 @@ describe('program cycle prescription overlays', () => {
       second,
     ])
   })
+
+  it('carries cycle-specific warm-up plans and inherits source plans for legacy overlays', () => {
+    const source = te({
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+    const cyclePlan = { ...source, warmupSets: [{ reps: 3, weightKg: 60 }] }
+    const override = buildProgramCycleOverrideRecord('prog_1', 0, source.id, cyclePlan)
+
+    expect(override.warmupSets).toEqual([{ reps: 3, weightKg: 60 }])
+    expect(applyProgramCycleOverride(source, override).warmupSets).toEqual([
+      { reps: 3, weightKg: 60 },
+    ])
+
+    const legacyOverride: ProgramCycleOverride = { ...override }
+    delete legacyOverride.warmupSets
+    expect(applyProgramCycleOverride(source, legacyOverride).warmupSets).toEqual([
+      { reps: 5, weightKg: 40 },
+    ])
+
+    const legacyTimedOverride: ProgramCycleOverride = {
+      ...legacyOverride,
+      targetDurationS: 30,
+    }
+    expect(applyProgramCycleOverride(source, legacyTimedOverride).warmupSets).toBeNull()
+  })
 })
 
 describe('assertProgramCanBeActivated', () => {
@@ -928,7 +953,7 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[0].tempoNotes).toBeNull()
     expect(templateExercises[0].targetRir).toBe(2)
     expect(templateExercises[0].targetDurationS).toBe(30)
-    expect(templateExercises[0].warmupSets).toEqual([{ reps: 5, weightKg: 40 }])
+    expect(templateExercises[0].warmupSets).toBeNull()
     expect(templateExercises[0].restSeconds).toBe(120)
     expect(templateExercises[0].id).toBe('te_2') // fresh ids, minted after the template id
     expect(templateExercises[1].id).toBe('te_3')
@@ -1020,7 +1045,7 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises[1].tempoNotes).toBeNull()
     expect(result.workoutExercises[1].roundDurationsS).toEqual([30, 45])
     expect(result.workoutExercises[1].roundRestSeconds).toEqual([60, 90])
-    expect(result.workoutExercises[1].warmupSets).toEqual([{ reps: 5, weightKg: 50 }])
+    expect(result.workoutExercises[1].warmupSets).toBeNull()
     expect(result.workoutExercises.every((w) => w.workoutId === 'w_1')).toBe(true)
     expect(result.workoutExercises.every((w) => w.progressionAction == null)).toBe(true)
     expect(result.workoutExercises.every((w) => w.progressionReasons.length === 0)).toBe(true)
@@ -1587,7 +1612,7 @@ describe('buildGeneratedProgramRecords', () => {
     ])
     expect(result.templateExercises[1]).toMatchObject({
       targetDurationS: 30,
-      warmupSets: [{ reps: 5, weightKg: 20 }],
+      warmupSets: null,
     })
   })
 
@@ -1885,11 +1910,37 @@ describe('template exercise editing helpers', () => {
       targetReps: null,
       targetWeightKg: 72.5,
       targetDurationS: 30,
-      warmupSets: [{ reps: 5, weightKg: 40 }],
+      warmupSets: null,
       restSeconds: 120,
     })
     expect(source.targetSets).toBe(3)
     expect(source.targetReps).toBe(10)
+  })
+
+  it('normalizes authored ramps, caps them at four, and clears them for timed slots', () => {
+    const source = te({
+      targetDurationS: null,
+      warmupSets: [{ reps: 3, weightKg: 20 }],
+    })
+
+    const authored = applyTemplateExercisePrescription(source, {
+      warmupSets: [
+        { reps: 4.4, weightKg: -5 },
+        { reps: 3, weightKg: 20 },
+        { reps: 2, weightKg: 30 },
+        { reps: 1, weightKg: null },
+        { reps: 1, weightKg: 40 },
+      ],
+    })
+
+    expect(authored.warmupSets).toEqual([
+      { reps: 4, weightKg: null },
+      { reps: 3, weightKg: 20 },
+      { reps: 2, weightKg: 30 },
+      { reps: 1, weightKg: null },
+    ])
+    expect(source.warmupSets).toEqual([{ reps: 3, weightKg: 20 }])
+    expect(applyTemplateExercisePrescription(authored, { targetDurationS: 30 }).warmupSets).toBeNull()
   })
 
   it('applies program prescription scope to the selected slot or matching exercise slots', () => {
@@ -2700,7 +2751,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(normalizeHypertrophyOSBackup(current).data.exerciseFeedback[0].restSeconds).toBe(121)
   })
 
-  it('normalizes and bounds generated warm-up prescriptions', () => {
+  it('normalizes and bounds generated or authored warm-up prescriptions', () => {
     const fixture = backupFixture()
     const row = fixture.data.workoutExercises[0] as Record<string, unknown>
     row.warmupSets = [
@@ -2714,6 +2765,7 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.workoutExercises[0].warmupSets).toEqual([
       { reps: 4, weightKg: null },
       { reps: 2, weightKg: 30 },
+      { reps: 1, weightKg: 40 },
     ])
   })
 

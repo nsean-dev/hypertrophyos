@@ -2282,6 +2282,7 @@ function ProgramDayEditor({
                   slot={slot}
                   exerciseName={exerciseName}
                   disabled={disabled}
+                  supportsWarmup={exercise?.category == null || exercise.category === 'strength'}
                   programScoped
                   currentCycleIndex={cycleIndex}
                   onSave={(patch, scope) => updateProgramTemplateExercisePrescription(program.id, slot.id, patch, scope)}
