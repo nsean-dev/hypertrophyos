@@ -3183,6 +3183,20 @@ describe('HypertrophyOS JSON backup', () => {
     expect(() => normalizeHypertrophyOSBackup(duplicateAlias)).toThrow(/duplicate custom exercise alias/i)
   })
 
+  it('preserves an optional custom exercise note without changing the backup version', () => {
+    const fixture = v6CustomFixture()
+    ;(fixture.data.customExercises as Record<string, unknown>[])[0].note = '  Keep the handle close.  '
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.version).toBe(8)
+    expect(backup.data.customExercises[0].note).toBe('Keep the handle close.')
+
+    const blank = v6CustomFixture()
+    ;(blank.data.customExercises as Record<string, unknown>[])[0].note = '   '
+    expect(normalizeHypertrophyOSBackup(blank).data.customExercises[0]).not.toHaveProperty('note')
+  })
+
   it('preserves a custom bodyweight override without changing the backup version', () => {
     const fixture = v6CustomFixture()
     ;(fixture.data.customExercises as Record<string, unknown>[])[0].bodyweightLoadFraction = 0.8

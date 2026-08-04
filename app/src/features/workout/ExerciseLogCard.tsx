@@ -250,6 +250,11 @@ export default function ExerciseLogCard({
             {exercise.equipment ?? 'bodyweight'}
             {prescription && <span className="text-accent/80"> - {prescription}</span>}
           </p>
+          {exercise.note && (
+            <p className="mt-1 text-xs leading-5 text-accent/90">
+              <span className="font-semibold">Exercise note:</span> {exercise.note}
+            </p>
+          )}
           {progressionReasons.length > 0 && (
             <div className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
               <p className="text-[11px] font-semibold uppercase text-accent">

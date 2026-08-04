@@ -366,7 +366,9 @@ HypertrophyOS target:
   the setting feeds recovery, volume, and strength derivations for unloaded rows.
 - Implemented P4 slice: custom exercises can also store normalized alternate names used by Library
   search and CSV matching, with collisions rejected so the canonical exercise id remains stable.
-- Add laterality, tracking metric, exercise note, and do-not-recommend controls.
+- Implemented P4 slice: custom exercises can store a trimmed exercise-level note that appears on
+  the detail page and active logging cards, while per-set notes remain source data on `ExerciseSet`.
+- Add laterality, tracking metric, and do-not-recommend controls.
 
 ## Dashboard and analytics
 

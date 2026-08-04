@@ -70,6 +70,7 @@ const exercise: Exercise = {
   level: 'intermediate',
   mechanic: 'compound',
   equipment: 'dumbbell',
+  note: 'Keep the bar path steady.',
   category: 'strength',
   instructions: [],
   images: [],
@@ -288,6 +289,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
   it('shows the compact feedback control during active strength logging', () => {
     renderCard()
 
+    expect(screen.getByText('Keep the bar path steady.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
     expect(screen.getByRole('button', { name: '5 of 5' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Recommend more' })).toBeVisible()

@@ -124,6 +124,13 @@ export default function ExerciseDetail() {
         </div>
       )}
 
+      {exercise.note && (
+        <div className="rounded-lg border border-accent/20 bg-accent/5 p-3">
+          <p className="text-[11px] font-semibold uppercase tracking-label text-accent">Exercise note</p>
+          <p className="mt-1 text-sm leading-5 text-muted">{exercise.note}</p>
+        </div>
+      )}
+
       <MuscleTags muscles={exercise.muscles} />
 
       <ExerciseFeedbackControl exerciseId={exercise.id} />

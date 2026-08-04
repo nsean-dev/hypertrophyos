@@ -237,6 +237,11 @@ export default function ActivityLogCard({
               </span>
             )}
           </p>
+          {exercise.note && (
+            <p className="mt-1 text-xs leading-5 text-accent/90">
+              <span className="font-semibold">Exercise note:</span> {exercise.note}
+            </p>
+          )}
           {plannedRounds != null && (
             <p className="mt-1 text-[11px] text-muted-deep" aria-live="polite">
               {loggedRounds} of {plannedRounds} {plannedRounds === 1 ? 'round' : 'rounds'} logged ·{' '}

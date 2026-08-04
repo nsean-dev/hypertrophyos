@@ -10,6 +10,7 @@ export const MAX_CUSTOM_SECONDARY_MUSCLES = 13
 
 export interface CustomExerciseInput {
   name: string
+  note?: string | null
   aliases?: readonly string[] | null
   category?: CustomExerciseCategory
   force?: string | null
@@ -88,6 +89,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
     throw new Error('Choose a valid exercise mechanic.')
   }
   const aliases = normalizeCustomExerciseAliases(input.aliases, name)
+  const note = cleanNullableText(input.note)
   const bodyweightLoadFraction = normalizeBodyweightLoadFraction(input.bodyweightLoadFraction)
 
   return {
@@ -103,6 +105,7 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
       .filter((step) => step.length > 0),
     images: [],
     muscles: canonicalMuscles(input),
+    ...(note ? { note } : {}),
     ...(aliases.length > 0 ? { aliases } : {}),
     ...(input.bodyweightLoadFraction !== undefined ? { bodyweightLoadFraction } : {}),
     isCustom: true,

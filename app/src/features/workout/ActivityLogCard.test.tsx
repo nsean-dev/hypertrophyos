@@ -55,6 +55,7 @@ const cardio: Exercise = {
   level: 'beginner',
   mechanic: null,
   equipment: 'machine',
+  note: 'Keep an even pace.',
   category: 'cardio',
   instructions: [],
   images: [],
@@ -187,6 +188,7 @@ describe('ActivityLogCard', () => {
   it('shows the compact feedback control during active activity logging', () => {
     renderCard()
 
+    expect(screen.getByText('Keep an even pace.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Exclude' })).toBeVisible()
   })

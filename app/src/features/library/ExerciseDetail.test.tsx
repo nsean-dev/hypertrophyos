@@ -103,12 +103,15 @@ describe('ExerciseDetail', () => {
   })
 
   it('renders exercise metadata, muscles, image alts, and instructions in order', () => {
+    const notedExercise = { ...exercise, note: 'Keep the elbows under the handles.' }
+    mocks.getExercise.mockReturnValue(notedExercise)
     renderDetail()
 
-    expect(screen.getByRole('heading', { name: exercise.name })).toBeVisible()
+    expect(screen.getByRole('heading', { name: notedExercise.name })).toBeVisible()
     expect(screen.getByText('dumbbell - intermediate - compound - strength')).toBeVisible()
     expect(screen.getByText('Chest', { exact: true })).toBeVisible()
     expect(screen.getByText('Triceps', { exact: true })).toBeVisible()
+    expect(screen.getByText(notedExercise.note)).toBeVisible()
     expect(screen.getByRole('img', { name: `${exercise.name} start` })).toBeVisible()
     expect(screen.getByRole('img', { name: `${exercise.name} end` })).toBeVisible()
 

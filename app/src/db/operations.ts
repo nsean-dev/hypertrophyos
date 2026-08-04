@@ -5321,6 +5321,9 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   return buildCustomExerciseRecord(
     {
       name: stringField(obj, 'name', label),
+      ...(Object.prototype.hasOwnProperty.call(obj, 'note')
+        ? { note: optionalNullableStringField(obj, 'note', label) }
+        : {}),
       aliases: optionalStringArrayField(obj, 'aliases', label),
       category,
       force: optionalNullableStringField(obj, 'force', label),

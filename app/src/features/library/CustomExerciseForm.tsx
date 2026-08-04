@@ -44,6 +44,7 @@ const CATEGORY_LABELS: Record<CustomExerciseCategory, string> = {
 
 export default function CustomExerciseForm({ initial, onSaved, onCancel }: CustomExerciseFormProps) {
   const [name, setName] = useState(initial?.name ?? '')
+  const [exerciseNote, setExerciseNote] = useState(initial?.note ?? '')
   const [aliases, setAliases] = useState(initial?.aliases?.join('\n') ?? '')
   const [category, setCategory] = useState<CustomExerciseCategory>(() =>
     isCustomExerciseCategory(initial?.category) ? initial.category : CUSTOM_EXERCISE_CATEGORY,
@@ -84,6 +85,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
     setError(null)
     const input: CustomExerciseInput = {
       name,
+      note: exerciseNote || null,
       aliases: aliases.split(/\r?\n/),
       category,
       force: force || null,
@@ -135,6 +137,21 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           autoFocus
           className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
         />
+      </label>
+
+      <label className="text-sm text-muted">
+        Exercise note (optional)
+        <textarea
+          aria-label="Exercise note"
+          value={exerciseNote}
+          onChange={(event) => setExerciseNote(event.target.value)}
+          rows={2}
+          placeholder="A cue or setup detail to remember while logging"
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+        />
+        <span className="mt-1 block text-xs text-muted-deep">
+          Shown on the exercise detail and active logging cards; per-set notes stay attached to logged sets.
+        </span>
       </label>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">

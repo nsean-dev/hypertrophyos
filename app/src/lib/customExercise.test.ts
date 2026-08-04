@@ -27,6 +27,7 @@ describe('buildCustomExerciseRecord', () => {
     const exercise = buildCustomExerciseRecord(
       {
         name: '  Landmine Press  ',
+        note: '  Keep the handle close to the body.  ',
         force: ' push ',
         level: 'intermediate',
         mechanic: 'compound',
@@ -41,6 +42,7 @@ describe('buildCustomExerciseRecord', () => {
     expect(exercise).toMatchObject({
       id: 'custom_landmine_press',
       name: 'Landmine Press',
+      note: 'Keep the handle close to the body.',
       force: 'push',
       equipment: 'landmine',
       category: 'strength',

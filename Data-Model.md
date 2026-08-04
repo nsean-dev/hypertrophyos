@@ -62,6 +62,7 @@ and `source = "user"`.
 | equipment_id | FK? | nullable — **77 to backfill** |
 | category | enum | strength / stretching / plyometrics / cardio / etc. |
 | instructions | text[] | ordered steps |
+| note | text? | custom-only exercise-level cue; distinct from logged-set notes |
 | aliases | text[]? | custom-only alternate names used by Library search and CSV name matching |
 | bodyweight_load_fraction | float? | custom-only override for bodyweight proxy work, `0..1.25`; absent/null uses the shared exercise or generic fallback |
 | is_custom | bool | true for user-created exercises |
@@ -80,6 +81,7 @@ analytics use the current content mapping. Strength custom rows may provide an o
 `bodyweight_load_fraction`; recovery, volume, and strength use it only for bodyweight/unloaded
 rows, while absent/null values preserve the shared fallback. Optional aliases are normalized
 alternate names only; they never replace the canonical `Exercise.id` used by source records.
+An optional custom `note` is a display cue and does not become a per-set note or derived input.
 
 ### ExerciseMuscle (join)
 Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weighted links.
