@@ -98,6 +98,9 @@ export default function ExerciseDetail() {
         <p className="mt-0.5 text-xs capitalize text-muted-deep">
           {exercise.equipment ?? 'no equipment'} - {exercise.level} -{' '}
           {exercise.mechanic ?? 'n/a'} - {exercise.category}
+          {exercise.isCustom && exercise.category === 'strength' && (
+            <> - tracks {exercise.trackingMetric === 'weight' ? 'weight' : 'reps'} first</>
+          )}
         </p>
       </div>
 

@@ -368,7 +368,10 @@ HypertrophyOS target:
   search and CSV matching, with collisions rejected so the canonical exercise id remains stable.
 - Implemented P4 slice: custom exercises can store a trimmed exercise-level note that appears on
   the detail page and active logging cards, while per-set notes remain source data on `ExerciseSet`.
-- Add laterality, tracking metric, and do-not-recommend controls.
+- Implemented P4 slice: custom strength exercises can choose Reps or Weight as an additive primary
+  tracking cue; the active logger still accepts both values and keeps derived math unchanged.
+- Laterality and richer custom movement fields remain future work. Exercise exclusion is already
+  available through the durable Exercise Feedback control and generator eligibility path.
 
 ## Dashboard and analytics
 
@@ -477,5 +480,6 @@ P4 should now be ordered:
 - Should drop/myo set types be represented as child `SetSegment` records or encoded inside `ExerciseSet`? The current atomic `setType` field covers one-row categories only; prefer normalized child records if drop/myo logging needs multiple weight/reps entries under one set.
 - Should focus points live on `Program`, `PlanConfig`, or a separate `MusclePriority` table? Prefer a reusable table keyed by owner type.
 - Should session edits always ask whether to update the program, or only when structure changes? MacroFactor only surfaces the decision after structural changes; that is the less noisy path.
-- Bodyweight contribution is editable for custom strength exercises. Laterality, tracking metric,
-  aliases, exercise notes, and do-not-recommend controls remain separate parity work.
+- Bodyweight contribution, tracking metric, aliases, and exercise notes are editable for custom
+  exercises. Laterality and richer custom movement fields remain separate parity work; durable
+  exercise exclusion is covered by Exercise Feedback rather than duplicated custom metadata.

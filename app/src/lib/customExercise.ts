@@ -1,10 +1,12 @@
 import { muscleGroupById } from './muscleMap'
 import { normalizeBodyweightLoadFraction } from './bodyweightLoad'
-import type { Exercise, ExerciseMuscle } from '../types'
+import type { CustomExerciseTrackingMetric, Exercise, ExerciseMuscle } from '../types'
 
 export const CUSTOM_EXERCISE_CATEGORIES = ['strength', 'cardio', 'stretching'] as const
 export type CustomExerciseCategory = typeof CUSTOM_EXERCISE_CATEGORIES[number]
 export const CUSTOM_EXERCISE_CATEGORY: CustomExerciseCategory = 'strength'
+export const CUSTOM_EXERCISE_TRACKING_METRICS = ['reps', 'weight'] as const
+export const CUSTOM_EXERCISE_DEFAULT_TRACKING_METRIC: CustomExerciseTrackingMetric = 'reps'
 export const CUSTOM_EXERCISE_ID_PREFIX = 'custom_'
 export const MAX_CUSTOM_SECONDARY_MUSCLES = 13
 
@@ -18,6 +20,7 @@ export interface CustomExerciseInput {
   mechanic: Exercise['mechanic']
   equipment?: string | null
   bodyweightLoadFraction?: number | null
+  trackingMetric?: CustomExerciseTrackingMetric | null
   instructions?: readonly string[]
   primaryMuscleGroupId: number
   secondaryMuscleGroupIds?: readonly number[]
@@ -88,6 +91,15 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
   if (input.mechanic != null && !MECHANICS.has(input.mechanic)) {
     throw new Error('Choose a valid exercise mechanic.')
   }
+  if (
+    input.trackingMetric != null &&
+    !(CUSTOM_EXERCISE_TRACKING_METRICS as readonly string[]).includes(input.trackingMetric)
+  ) {
+    throw new Error('Choose a valid custom exercise tracking metric.')
+  }
+  if (category !== 'strength' && input.trackingMetric != null) {
+    throw new Error('Tracking metric is only available for custom strength exercises.')
+  }
   const aliases = normalizeCustomExerciseAliases(input.aliases, name)
   const note = cleanNullableText(input.note)
   const bodyweightLoadFraction = normalizeBodyweightLoadFraction(input.bodyweightLoadFraction)
@@ -108,6 +120,9 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
     ...(note ? { note } : {}),
     ...(aliases.length > 0 ? { aliases } : {}),
     ...(input.bodyweightLoadFraction !== undefined ? { bodyweightLoadFraction } : {}),
+    ...(category === 'strength' && input.trackingMetric != null
+      ? { trackingMetric: input.trackingMetric }
+      : {}),
     isCustom: true,
     source: 'user',
   }

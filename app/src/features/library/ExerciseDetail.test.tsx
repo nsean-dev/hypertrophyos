@@ -119,6 +119,21 @@ describe('ExerciseDetail', () => {
     expect(within(instructions).getAllByRole('listitem').map((item) => item.textContent)).toEqual(exercise.instructions)
   })
 
+  it('shows the primary tracking cue for a custom strength exercise', () => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-press',
+      isCustom: true,
+      trackingMetric: 'weight' as const,
+    }
+    routerMocks.params = { exerciseId: customExercise.id }
+    mocks.getExercise.mockReturnValue(customExercise)
+
+    renderDetail()
+
+    expect(screen.getByText(/tracks weight first/i)).toBeVisible()
+  })
+
   it('saves the exercise photos offline and confirms success', async () => {
     const user = userEvent.setup()
     renderDetail()

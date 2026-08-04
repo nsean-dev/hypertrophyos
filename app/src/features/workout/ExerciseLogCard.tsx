@@ -87,6 +87,8 @@ export default function ExerciseLogCard({
   const visibleRows = showWarmups ? rows : rows.filter((s) => !s.isWarmup)
   const progressionReasons = we.progressionReasons ?? []
   const selectionReasons = we.selectionReasons ?? []
+  const trackingMetric = exercise.trackingMetric === 'weight' ? 'weight' : 'reps'
+  const trackingMetricLabel = trackingMetric === 'weight' ? `Weight (${units})` : 'Reps'
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
   const targetWeightDisplay =
@@ -250,6 +252,9 @@ export default function ExerciseLogCard({
             {exercise.equipment ?? 'bodyweight'}
             {prescription && <span className="text-accent/80"> - {prescription}</span>}
           </p>
+          {exercise.isCustom && exercise.category === 'strength' && (
+            <p className="mt-1 text-[11px] text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
+          )}
           {exercise.note && (
             <p className="mt-1 text-xs leading-5 text-accent/90">
               <span className="font-semibold">Exercise note:</span> {exercise.note}
@@ -378,9 +383,9 @@ export default function ExerciseLogCard({
             <>
               <div className="grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem] items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep">
                 <span>Set</span>
-                <span>Reps</span>
+                <span>{trackingMetric === 'reps' ? 'Reps · primary' : 'Reps'}</span>
                 <span title="partial reps">Part</span>
-                <span>Weight ({units})</span>
+                <span>{trackingMetric === 'weight' ? `Weight (${units}) · primary` : `Weight (${units})`}</span>
                 <span>Mult</span>
                 <span>RIR</span>
                 <span title="failure">F</span>

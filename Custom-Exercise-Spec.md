@@ -18,6 +18,9 @@ Each custom record uses the existing `Exercise` content shape and is stored in t
 - `equipment`, `level`, `mechanic`, `force`, and text instructions are editable metadata.
 - `note` is an optional trimmed, user-authored exercise-level cue shown on the custom detail
   page and active logging cards; it is separate from ordered technique instructions and set notes.
+- Strength records may include an optional `trackingMetric` of `reps` or `weight`. It defaults to
+  `reps` when absent and only chooses the primary cue shown by the active logger; both reps and
+  load remain available on each `ExerciseSet` for normal history and derived analytics.
 - `aliases` is an optional list of trimmed, case-insensitively unique alternate names. The
   canonical name is never duplicated as an alias; aliases are used by Library search and CSV
   exercise-name matching, and create/update operations reject aliases that resolve to another
@@ -52,6 +55,10 @@ Strength custom exercises also expose an optional bodyweight contribution percen
 blank preserves the shared fallback behavior; the persisted value is a kg-independent fraction so
 the same setting works for any current bodyweight metric and unit display.
 
+The form also exposes a strength-only primary tracking metric (Reps or Weight). This is a logging
+cue rather than a second source record: the active logger continues to accept both values so
+existing volume, recovery, strength, and history derivations remain unchanged.
+
 Custom exercises are included in library search/filtering, CSV name matching, manual workout
 selection, replacement, recovery/target/strength calculations, and strength generation when
 their metadata satisfies the existing plan constraints. Custom cardio and stretching rows are
@@ -63,9 +70,10 @@ recommended.
 
 Full JSON backup format is currently v8 and includes `data.customExercises`. Restore accepts
 versions 1 through 8; v1–v5 backups normalize the missing array to `[]`, while v6–v8 custom
-rows accept the same strength/cardio/stretching categories. The optional `aliases`, `note`, and
-`bodyweightLoadFraction` fields are additive, so older custom rows use an empty alias list, no
-exercise note, and the shared bodyweight fallback. Restore replaces the local custom library
+rows accept the same strength/cardio/stretching categories. The optional `aliases`, `note`,
+`bodyweightLoadFraction`, and `trackingMetric` fields are additive, so older custom rows use an
+empty alias list, no exercise note, the shared bodyweight fallback, and `reps` as the tracking
+cue. Restore replaces the local custom library
 atomically with the rest of the device-owned source records, then hydrates the synchronous
 content index used by pure engines. Restore also rejects canonical or alternate names that
 collide with bundled exercises or another custom row in the same backup.

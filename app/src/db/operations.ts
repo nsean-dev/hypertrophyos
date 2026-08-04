@@ -41,6 +41,7 @@ import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_ID_PREFIX,
+  CUSTOM_EXERCISE_TRACKING_METRICS,
   type CustomExerciseInput,
 } from '../lib/customExercise'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
@@ -5318,6 +5319,9 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   const bodyweightLoadFraction = Object.prototype.hasOwnProperty.call(obj, 'bodyweightLoadFraction')
     ? normalizeBodyweightLoadFraction(nullableFiniteField(obj, 'bodyweightLoadFraction', label))
     : undefined
+  const trackingMetric = Object.prototype.hasOwnProperty.call(obj, 'trackingMetric')
+    ? oneOf(obj.trackingMetric, CUSTOM_EXERCISE_TRACKING_METRICS, `${label}.trackingMetric`)
+    : undefined
   return buildCustomExerciseRecord(
     {
       name: stringField(obj, 'name', label),
@@ -5334,6 +5338,7 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
           : oneOf(obj.mechanic, ['compound', 'isolation'] as const, `${label}.mechanic`),
       equipment: optionalNullableStringField(obj, 'equipment', label),
       bodyweightLoadFraction,
+      trackingMetric,
       instructions: optionalStringArrayField(obj, 'instructions', label),
       primaryMuscleGroupId,
       secondaryMuscleGroupIds,

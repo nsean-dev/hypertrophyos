@@ -28,6 +28,7 @@ describe('buildCustomExerciseRecord', () => {
       {
         name: '  Landmine Press  ',
         note: '  Keep the handle close to the body.  ',
+        trackingMetric: 'weight',
         force: ' push ',
         level: 'intermediate',
         mechanic: 'compound',
@@ -43,6 +44,7 @@ describe('buildCustomExerciseRecord', () => {
       id: 'custom_landmine_press',
       name: 'Landmine Press',
       note: 'Keep the handle close to the body.',
+      trackingMetric: 'weight',
       force: 'push',
       equipment: 'landmine',
       category: 'strength',
@@ -92,6 +94,18 @@ describe('buildCustomExerciseRecord', () => {
     expect(cardio.category).toBe('cardio')
     expect(stretching.category).toBe('stretching')
     expect(legacy.category).toBe('strength')
+    expect(legacy.trackingMetric).toBeUndefined()
+    expect(() => buildCustomExerciseRecord(
+      {
+        name: 'Timed Lift',
+        category: 'cardio',
+        trackingMetric: 'reps',
+        level: 'beginner',
+        mechanic: null,
+        primaryMuscleGroupId: 13,
+      },
+      'custom_timed_lift',
+    )).toThrow(/only available for custom strength/i)
   })
 
   it('preserves an optional bodyweight contribution override and rejects unsafe fractions', () => {

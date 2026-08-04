@@ -3211,6 +3211,22 @@ describe('HypertrophyOS JSON backup', () => {
     expect(() => normalizeHypertrophyOSBackup(invalid)).toThrow(/between 0 and 1\.25/i)
   })
 
+  it('preserves the additive custom strength tracking metric and defaults legacy rows to reps', () => {
+    const fixture = v6CustomFixture()
+    ;(fixture.data.customExercises as Record<string, unknown>[])[0].trackingMetric = 'weight'
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.version).toBe(8)
+    expect(backup.data.customExercises[0].trackingMetric).toBe('weight')
+    expect(normalizeHypertrophyOSBackup(v6CustomFixture()).data.customExercises[0])
+      .not.toHaveProperty('trackingMetric')
+
+    const invalid = v6CustomFixture()
+    ;(invalid.data.customExercises as Record<string, unknown>[])[0].trackingMetric = 'duration'
+    expect(() => normalizeHypertrophyOSBackup(invalid)).toThrow(/trackingMetric/i)
+  })
+
   it('restores custom cardio categories without changing the backup version', () => {
     const activity = v6CustomFixture()
     ;(activity.data.customExercises as Record<string, unknown>[])[0].category = 'cardio'

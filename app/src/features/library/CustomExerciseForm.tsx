@@ -6,6 +6,7 @@ import { parseNonNegative } from '../../lib/num'
 import {
   CUSTOM_EXERCISE_CATEGORIES,
   CUSTOM_EXERCISE_CATEGORY,
+  CUSTOM_EXERCISE_DEFAULT_TRACKING_METRIC,
   isCustomExerciseCategory,
   type CustomExerciseCategory,
   type CustomExerciseInput,
@@ -54,6 +55,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
   const [mechanic, setMechanic] = useState<NonNullable<Exercise['mechanic']> | ''>(initial?.mechanic ?? '')
   const [equipment, setEquipment] = useState(initial?.equipment ?? '')
   const [bodyweightPercent, setBodyweightPercent] = useState(bodyweightContributionPercent(initial))
+  const [trackingMetric, setTrackingMetric] = useState(initial?.trackingMetric ?? CUSTOM_EXERCISE_DEFAULT_TRACKING_METRIC)
   const [primaryId, setPrimaryId] = useState(primaryMuscleId(initial))
   const [secondaryIds, setSecondaryIds] = useState<Set<number>>(() => secondaryMuscleIds(initial))
   const [instructions, setInstructions] = useState(initial?.instructions.join('\n') ?? '')
@@ -98,6 +100,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           return percent == null ? null : percent / 100
         })()
         : undefined,
+      trackingMetric: category === 'strength' ? trackingMetric : undefined,
       instructions: instructions.split(/\r?\n/),
       primaryMuscleGroupId: primaryId,
       secondaryMuscleGroupIds: [...secondaryIds],
@@ -198,24 +201,41 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
       </div>
 
       {category === 'strength' && (
-        <label className="text-sm text-muted">
-          Bodyweight contribution (%)
-          <input
-            aria-label="Bodyweight contribution (%)"
-            type="number"
-            min="0"
-            max="125"
-            step="0.5"
-            inputMode="decimal"
-            value={bodyweightPercent}
-            onChange={(event) => setBodyweightPercent(event.target.value)}
-            placeholder="Default"
-            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
-          />
-          <span className="mt-1 block text-xs text-muted-deep">
-            Optional. Used for unloaded/body-only strength exercises; blank keeps the shared estimate.
-          </span>
-        </label>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-sm text-muted">
+            Primary tracking metric
+            <select
+              aria-label="Primary tracking metric"
+              value={trackingMetric}
+              onChange={(event) => setTrackingMetric(event.target.value as NonNullable<Exercise['trackingMetric']>)}
+              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            >
+              <option value="reps">Reps</option>
+              <option value="weight">Weight</option>
+            </select>
+            <span className="mt-1 block text-xs text-muted-deep">
+              Sets keep both reps and load available; this chooses the primary cue in the logger.
+            </span>
+          </label>
+          <label className="text-sm text-muted">
+            Bodyweight contribution (%)
+            <input
+              aria-label="Bodyweight contribution (%)"
+              type="number"
+              min="0"
+              max="125"
+              step="0.5"
+              inputMode="decimal"
+              value={bodyweightPercent}
+              onChange={(event) => setBodyweightPercent(event.target.value)}
+              placeholder="Default"
+              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+            />
+            <span className="mt-1 block text-xs text-muted-deep">
+              Optional. Used for unloaded/body-only strength exercises; blank keeps the shared estimate.
+            </span>
+          </label>
+        </div>
       )}
 
       {category !== 'strength' && (

@@ -20,6 +20,9 @@ export interface ExerciseMuscle {
   weight: number
 }
 
+/** Primary logging cue for a custom strength exercise; both reps and load remain loggable. */
+export type CustomExerciseTrackingMetric = 'reps' | 'weight'
+
 /** A library exercise, normalized from exercises.json. */
 export interface Exercise {
   id: string
@@ -38,6 +41,8 @@ export interface Exercise {
   aliases?: string[]
   /** Optional custom override for the share of bodyweight treated as working load. */
   bodyweightLoadFraction?: number | null
+  /** Optional custom primary cue for the active strength logger; legacy rows default to reps. */
+  trackingMetric?: CustomExerciseTrackingMetric
   isCustom: boolean
   source: string
 }

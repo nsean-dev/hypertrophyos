@@ -295,6 +295,23 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByRole('button', { name: 'Recommend more' })).toBeVisible()
   })
 
+  it('shows a custom strength exercise primary tracking metric in the logger', () => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-press',
+      isCustom: true,
+      trackingMetric: 'weight' as const,
+    }
+    mocks.getExercise.mockReturnValue(customExercise)
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet()])
+
+    renderCard({ exerciseId: customExercise.id })
+
+    expect(screen.getByText('Primary tracking metric: Weight (kg)')).toBeVisible()
+    expect(screen.getByText('Weight (kg) · primary')).toBeVisible()
+    expect(screen.getByText('Reps')).toBeVisible()
+  })
+
   it('shows why the generator selected the exercise', async () => {
     const user = userEvent.setup()
     renderCard()
