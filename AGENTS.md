@@ -101,3 +101,7 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 ## How Cowork ↔ Codex stay in sync
 
 Both tools edit this one folder. Design changes (Cowork) show up as edited root `.md` docs; build progress (Codex) shows up as code under `app/` + `PROGRESS.md` updates. **Git history is the shared timeline** — commit often so either side can see what changed.
+
+## Imported Claude Cowork project instructions
+
+Objective is to build the most capable fitness app using only freely accessible tools and materials.
