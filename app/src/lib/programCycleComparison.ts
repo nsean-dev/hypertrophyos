@@ -1,5 +1,6 @@
 import { getExercise } from '../db/content'
 import type { ExerciseSet, Workout, WorkoutExercise } from '../types'
+import { isWorkoutVisibleAt } from './historyTime'
 import { volumeMixForSet } from './volume'
 
 export interface ProgramCycleSummary {
@@ -22,7 +23,8 @@ function isWorkingRepSet(set: ExerciseSet): set is ExerciseSet & { reps: number 
 /**
  * Compare the latest two program cycles that actually contain logged rep work. The program
  * pointer is intentionally not an input: it advances when a session starts, while logged rows
- * are the authoritative evidence of cycle progress.
+ * are the authoritative evidence of cycle progress. Workout and set rows are evaluated as of
+ * the supplied timestamp so future-dated source rows remain local without changing the card.
  */
 export function summarizeProgramCycleComparison(
   programId: string,
@@ -30,11 +32,13 @@ export function summarizeProgramCycleComparison(
   workoutExercises: WorkoutExercise[],
   sets: ExerciseSet[],
   bodyweightKg: number,
+  asOf = Date.now(),
 ): ProgramCycleComparison | null {
   const programWorkouts = new Map<string, Workout>()
   for (const workout of workouts) {
     if (workout.programId !== programId || workout.programCycleIndex == null) continue
     if (!Number.isInteger(workout.programCycleIndex) || workout.programCycleIndex < 0) continue
+    if (!isWorkoutVisibleAt(workout, asOf)) continue
     programWorkouts.set(workout.id, workout)
   }
 
@@ -45,6 +49,7 @@ export function summarizeProgramCycleComparison(
 
   const cycles = new Map<number, { workoutIds: Set<string>; workingSets: number; reps: number; volumeKg: number }>()
   for (const set of sets) {
+    if (set.loggedAt > asOf) continue
     if (!isWorkingRepSet(set)) continue
     const slot = slotById.get(set.workoutExerciseId)
     if (!slot || !getExercise(slot.exerciseId)) continue

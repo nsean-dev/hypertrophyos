@@ -48,7 +48,14 @@ export function ProgramCycleComparisonWidget() {
       db.workoutExercises.toArray(),
       loadAnalyticsSets(activeProgram.id),
     ])
-    return summarizeProgramCycleComparison(activeProgram.id, workouts, workoutExercises, sets, settings.bodyweightKg)
+    return summarizeProgramCycleComparison(
+      activeProgram.id,
+      workouts,
+      workoutExercises,
+      sets,
+      settings.bodyweightKg,
+      Date.now(),
+    )
   }, [activeProgram?.id, settings.bodyweightKg])
 
   if (activeProgram === undefined || comparison === undefined) {

@@ -381,7 +381,9 @@ latest two cycle indexes that contain logged rep-based working sets. It reports 
 sessions, working sets, full reps, and total volume for each cycle, using the captured
 `Workout.programCycleIndex` rather than the program's current pointer. In-progress logged rows are
 included; warm-ups, timed rows, unresolved exercise links, and cycles without working sets are
-excluded. No cycle summary is persisted.
+excluded. The dashboard evaluates linked workout timestamps and `ExerciseSet.logged_at` through
+the widget's current timestamp, so future-dated source rows remain local but cannot change the
+comparison before they occur; exact-boundary rows remain eligible. No cycle summary is persisted.
 
 Exercise History's detail metrics are another derived view over all logged sets for the selected
 exercise. A valid history set is non-warmup with positive full `reps`; timed rows, zero/negative-rep

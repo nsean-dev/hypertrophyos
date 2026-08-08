@@ -125,6 +125,39 @@ describe('program cycle comparison', () => {
     })
   })
 
+  it('ignores future workout and set rows while keeping the exact boundary', () => {
+    const asOf = 100
+    const result = summarizeProgramCycleComparison(
+      'program-1',
+      [
+        workout({ id: 'visible', programCycleIndex: 0, startedAt: 1, completedAt: asOf }),
+        workout({ id: 'future-workout', programCycleIndex: 2, startedAt: asOf + 1, completedAt: asOf + 2 }),
+      ],
+      [
+        slot({ id: 'visible-slot', workoutId: 'visible' }),
+        slot({ id: 'future-slot', workoutId: 'future-workout' }),
+      ],
+      [
+        set({ id: 'boundary', workoutExerciseId: 'visible-slot', loggedAt: asOf }),
+        set({ id: 'future-set', workoutExerciseId: 'visible-slot', loggedAt: asOf + 1 }),
+        set({ id: 'future-workout-set', workoutExerciseId: 'future-slot', loggedAt: asOf }),
+      ],
+      80,
+      asOf,
+    )
+
+    expect(result).toEqual({
+      latest: {
+        cycleIndex: 0,
+        workoutCount: 1,
+        workingSets: 1,
+        reps: 8,
+        volumeKg: 640,
+      },
+      previous: null,
+    })
+  })
+
   it('returns null when the selected program has no valid logged work', () => {
     expect(summarizeProgramCycleComparison('program-1', [], [], [], 80)).toBeNull()
   })

@@ -657,6 +657,9 @@ The Workout dashboard may also expose a derived cycle-comparison card for the ac
   proxy used by the Volume Mix, recovery, and strength contracts.
 - Logged sets from both `in_progress` and `completed` program workouts count because the logged set
   remains authoritative; planned workouts with no sets and unresolved links do not.
+- The card evaluates linked workout timestamps and `ExerciseSet.logged_at` through its current
+  timestamp. Future-dated source rows remain local but cannot affect the comparison before they
+  occur; exact-boundary rows remain eligible.
 - If only one logged cycle exists, the card shows that cycle and explains that another logged cycle
   is required for comparison. The view is rebuildable and adds no source field, Dexie table, backup
   field, or cached derived record.
