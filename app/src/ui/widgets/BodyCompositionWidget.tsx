@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { summarizeBodyMetrics, type NumericBodyMetricTrend } from '../../lib/bodyMetricTrend'
+import { filterRowsAt } from '../../lib/historyTime'
 import { formatWeight } from '../../lib/units'
 import { useSettings } from '../hooks'
 import Sparkline from '../Sparkline'
@@ -68,7 +69,7 @@ export function BodyCompositionWidget() {
     )
   }
 
-  const summary = summarizeBodyMetrics(metrics)
+  const summary = summarizeBodyMetrics(filterRowsAt(metrics, Date.now()))
   const hasMetric = summary.bodyweightKg.latest != null || summary.bodyFatPct.latest != null
 
   return (

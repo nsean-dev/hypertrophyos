@@ -47,7 +47,10 @@ describe('BodyCompositionWidget', () => {
     mocks.settings.units = 'kg'
   })
 
-  afterEach(() => cleanup())
+  afterEach(() => {
+    vi.restoreAllMocks()
+    cleanup()
+  })
 
   it('shows the local composition trend and links to the Body composition view', () => {
     mocks.liveValues = [[
@@ -83,5 +86,25 @@ describe('BodyCompositionWidget', () => {
 
     expect(screen.getByText('Add a body snapshot in Body to track weight and body-fat trends.')).toBeVisible()
     expect(screen.queryByText('0 kg')).toBeNull()
+  })
+
+  it('does not promote a future snapshot into the current trend', () => {
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(10)
+    mocks.liveValues = [[
+      metric('future', 11, 99, 30),
+      metric('current', 10, 83, 20),
+    ]]
+
+    render(
+      <MemoryRouter>
+        <BodyCompositionWidget />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('83 kg')).toBeVisible()
+    expect(screen.getByText('20%')).toBeVisible()
+    expect(screen.queryByText('99 kg')).toBeNull()
+    expect(screen.queryByText('30%')).toBeNull()
+    nowSpy.mockRestore()
   })
 })

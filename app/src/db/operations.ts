@@ -38,6 +38,7 @@ import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
 import { normalizeBodyweightLoadFraction } from '../lib/bodyweightLoad'
 import { normalizeExerciseSetSide, EXERCISE_SET_SIDES } from '../lib/laterality'
+import { filterRowsAt } from '../lib/historyTime'
 import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORIES,
@@ -4392,12 +4393,19 @@ export function buildBodyMetricRecord(
   }
 }
 
+export function latestBodyweightMetricAt(
+  metrics: readonly BodyMetric[],
+  asOf: number,
+): BodyMetric | undefined {
+  return filterRowsAt(metrics, asOf).find((metric) => metric.bodyweightKg != null && metric.bodyweightKg > 0)
+}
+
 async function syncBodyweightSettingFromLatestMetric(): Promise<void> {
-  const latest = await db.bodyMetrics
+  const metrics = await db.bodyMetrics
     .orderBy('loggedAt')
     .reverse()
-    .filter((m) => m.bodyweightKg != null && m.bodyweightKg > 0)
-    .first()
+    .toArray()
+  const latest = latestBodyweightMetricAt(metrics, Date.now())
   if (latest?.bodyweightKg != null) await updateSettings({ bodyweightKg: latest.bodyweightKg })
 }
 
@@ -4418,12 +4426,13 @@ export async function deleteBodyMetric(id: string): Promise<void> {
   await syncBodyweightSettingFromLatestMetric()
 }
 
-export async function listBodyMetrics(): Promise<BodyMetric[]> {
-  return db.bodyMetrics.orderBy('loggedAt').reverse().toArray()
+export async function listBodyMetrics(asOf = Date.now()): Promise<BodyMetric[]> {
+  const metrics = await db.bodyMetrics.orderBy('loggedAt').reverse().toArray()
+  return filterRowsAt(metrics, asOf)
 }
 
-export async function latestBodyMetric(): Promise<BodyMetric | undefined> {
-  return db.bodyMetrics.orderBy('loggedAt').reverse().first()
+export async function latestBodyMetric(asOf = Date.now()): Promise<BodyMetric | undefined> {
+  return (await listBodyMetrics(asOf))[0]
 }
 
 // ---- Progress photos -------------------------------------------------------

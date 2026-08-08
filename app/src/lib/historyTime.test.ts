@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterSetsAt, isWorkoutVisibleAt } from './historyTime'
+import { filterRowsAt, filterSetsAt, isWorkoutVisibleAt } from './historyTime'
 
 describe('history time boundaries', () => {
   it('includes missing and exact-boundary workout timestamps', () => {
@@ -15,5 +15,14 @@ describe('history time boundaries', () => {
   it('filters future set rows while retaining the exact boundary', () => {
     const sets = [{ id: 'past', loggedAt: 9 }, { id: 'boundary', loggedAt: 10 }, { id: 'future', loggedAt: 11 }]
     expect(filterSetsAt(sets, 10)).toEqual(sets.slice(0, 2))
+  })
+
+  it('applies the same inclusive boundary to other timestamped source rows', () => {
+    const snapshots = [
+      { id: 'past', loggedAt: 9, bodyweightKg: 80 },
+      { id: 'boundary', loggedAt: 10, bodyweightKg: 81 },
+      { id: 'future', loggedAt: 11, bodyweightKg: 99 },
+    ]
+    expect(filterRowsAt(snapshots, 10)).toEqual(snapshots.slice(0, 2))
   })
 })

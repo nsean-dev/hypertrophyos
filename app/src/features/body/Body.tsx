@@ -15,7 +15,7 @@ import {
 import { FRESH_THRESHOLD } from '../../engines/recovery'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { localDayKey } from '../../lib/date'
-import { isWorkoutVisibleAt } from '../../lib/historyTime'
+import { filterRowsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
 import { surface, reportError } from '../../ui/errors'
@@ -214,16 +214,18 @@ function BodyMetricInputField({
 }
 
 function BodyCompositionView() {
-  const metrics = useLiveQuery(() => db.bodyMetrics.orderBy('loggedAt').reverse().toArray(), [])
+  const metricRows = useLiveQuery(() => db.bodyMetrics.orderBy('loggedAt').reverse().toArray(), [])
   const settings = useLiveQuery(() => db.settings.get('singleton'), [])
   const units = settings?.units ?? 'kg'
   const [form, setForm] = useState<BodyMetricFormState>(() => emptyBodyMetricForm())
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
-  if (metrics === undefined) {
+  if (metricRows === undefined) {
     return <div className="p-6 text-center text-sm text-muted-deep">Loading body composition...</div>
   }
+
+  const metrics = filterRowsAt(metricRows, Date.now())
 
   const [latestWeightKg, previousWeightKg] = latestPair(metrics, 'bodyweightKg')
   const [latestBodyFat, previousBodyFat] = latestPair(metrics, 'bodyFatPct')

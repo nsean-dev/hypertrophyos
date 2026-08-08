@@ -41,6 +41,7 @@ import {
   recommendTemplateProgression,
   moveProgramDayInList,
   moveTemplateExerciseInList,
+  latestBodyweightMetricAt,
   normalizeBodyMetricPatch,
   normalizeProgramFocusExerciseIds,
   normalizeHypertrophyOSBackup,
@@ -332,6 +333,16 @@ describe('body metric records', () => {
       thighCm: null,
       note: null,
     })
+  })
+
+  it('selects the latest usable bodyweight only through the evaluation boundary', () => {
+    const metrics = [
+      buildBodyMetricRecord({ loggedAt: 11, bodyweightKg: 99 }, 'future'),
+      buildBodyMetricRecord({ loggedAt: 10, bodyweightKg: 83 }, 'boundary'),
+      buildBodyMetricRecord({ loggedAt: 9, bodyweightKg: null }, 'blank'),
+    ]
+
+    expect(latestBodyweightMetricAt(metrics, 10)).toEqual(metrics[1])
   })
 })
 

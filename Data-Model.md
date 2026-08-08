@@ -217,7 +217,7 @@ Local body-composition snapshot. These records power the Body tab's weight/body-
 | Field | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| logged_at | datetime | |
+| logged_at | datetime | snapshot date; current composition views and bodyweight-setting sync use only rows at or before the evaluation time |
 | bodyweight_kg | float? | kg internally; latest non-null value may update `Settings.bodyweightKg` for recovery/strength calculations |
 | body_fat_pct | float? | 0-100 |
 | chest_cm | float? | optional measurement |
@@ -226,6 +226,10 @@ Local body-composition snapshot. These records power the Body tab's weight/body-
 | arm_cm | float? | optional measurement |
 | thigh_cm | float? | optional measurement |
 | note | text? | optional local note |
+
+Body composition is evaluated as history, not as a forecast: future-dated imported or manually entered
+snapshots remain local source data and exportable, but do not become the latest snapshot, trend point,
+or synced bodyweight until their `logged_at` timestamp arrives. Exact-boundary snapshots remain visible.
 
 ### ProgressPhoto
 Local progress photo record. Photos are private on-device source data for the Body tab; they do not
