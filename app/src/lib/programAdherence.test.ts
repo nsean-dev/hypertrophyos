@@ -80,4 +80,21 @@ describe('computeProgramAdherence', () => {
       scheduledLastFourWeeks: 12,
     })
   })
+
+  it('does not treat a future completed workout as the latest session', () => {
+    const result = computeProgramAdherence(
+      PROGRAM,
+      [
+        workout('past', NOW - 3 * 86_400_000),
+        workout('future', NOW + 5 * 86_400_000),
+      ],
+      { now: NOW },
+    )
+
+    expect(result).toMatchObject({
+      completedLastFourWeeks: 1,
+      thisWeekDone: 0,
+      daysSinceLastWorkout: 3,
+    })
+  })
 })

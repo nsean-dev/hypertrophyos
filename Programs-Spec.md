@@ -636,6 +636,9 @@ persisted record:
   and a Sunday-based week aligned with `scheduleDays`; the current week receives the
   same in-progress grace as the existing achievements rules. This view is rebuildable
   from program metadata and logged workout rows and is excluded from backup/schema changes.
+  All adherence fields, including the latest-workout summary, evaluate completed rows as of
+  the widget's current timestamp; future-dated completed or started rows remain local source
+  data but cannot appear as completed history before their timestamps arrive.
 
 ### Program cycle comparison dashboard
 

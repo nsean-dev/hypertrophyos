@@ -1,5 +1,6 @@
 import type { Program, Workout } from '../types'
 import { localDayKey } from './date'
+import { isWorkoutVisibleAt } from './historyTime'
 
 const DAY_MS = 86_400_000
 const DAYS_PER_WEEK = 7
@@ -47,9 +48,19 @@ function calendarDaysBetween(laterMs: number, earlierMs: number): number {
   return Math.max(0, Math.round((startOfLocalDay(laterMs) - startOfLocalDay(earlierMs)) / DAY_MS))
 }
 
-function completedProgramWorkouts(program: Pick<Program, 'id'>, workouts: Workout[]): Workout[] {
+function completedProgramWorkouts(
+  program: Pick<Program, 'id'>,
+  workouts: Workout[],
+  asOf: number,
+): Workout[] {
   return workouts
-    .filter((workout) => workout.status === 'completed' && workout.completedAt != null && workout.programId === program.id)
+    .filter(
+      (workout) =>
+        workout.status === 'completed' &&
+        workout.completedAt != null &&
+        workout.programId === program.id &&
+        isWorkoutVisibleAt(workout, asOf),
+    )
     .sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
 }
 
@@ -80,7 +91,7 @@ export function computeProgramAdherence(
   const scheduledDays = new Set(
     program.scheduleDays.filter((day) => Number.isInteger(day) && day >= 0 && day < DAYS_PER_WEEK),
   )
-  const completed = completedProgramWorkouts(program, workouts)
+  const completed = completedProgramWorkouts(program, workouts, opts.now)
   const currentWeekStart = startOfLocalWeekSunday(opts.now)
   const windowStart = addLocalDays(currentWeekStart, -(ADHERENCE_WEEKS - 1) * DAYS_PER_WEEK)
   const completedLastFourWeeks = completed.filter(
