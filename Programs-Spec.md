@@ -438,7 +438,7 @@ movement.
 
 The program editor may also update the existing program snapshot after creation. The supported
 fields are `cycleCount`, `workoutsPerWeek`, `scheduleDays`, `sessionDurationMin`, `trainingSplit`,
-`goal`, `focusMuscleTargets`, and `deprioritizedMuscleGroupIds`:
+`goal`, `focusMuscleTargets`, `deprioritizedMuscleGroupIds`, and `focusExerciseIds`:
 
 - `cycleCount` is clamped to 1–52. If the current cycle pointer is outside the new range, it is
   clamped to the final valid cycle. Editing a completed program does not silently restart it; the
@@ -450,7 +450,8 @@ fields are `cycleCount`, `workoutsPerWeek`, `scheduleDays`, `sessionDurationMin`
   goal affects future program-start progression defaults when a slot has no explicit progression
   mode; existing template prescriptions remain unchanged.
 - `focusMuscleTargets` and `deprioritizedMuscleGroupIds` use the same five-point/five-muscle
-  normalization and conflict rules as program creation. An omitted field keeps its current value;
+  normalization and conflict rules as program creation. `focusExerciseIds` is normalized to at most
+  three ordered unique ids. For all three intent fields, an omitted field keeps its current value;
   an explicit null or empty array clears that part of the intent. These edits update the stored
   program snapshot and export without changing My Plan, the existing template block, current-cycle
   overlays, existing workouts, or logged sets. An explicit regeneration action can apply the updated
