@@ -5,6 +5,17 @@
 ---
 
 ## Completed
+- **Design/code sync — isolate remaining schema/persistence wording drift (2026-08-08):**
+  re-audited the clean primary against `Data-Model.md`, `Dataset-Profile.md`, the three engine
+  specs, local-first scope, and the logged-set invariant. Runtime schema, kg-internal units,
+  canonical 14-group taxonomy, recovery/generator/strength calculations, out-of-scope boundaries,
+  and rebuildable derived paths match the implementation. Two design-only mismatches remain for
+  confirmation: `Data-Model.md` lists display `units` under `PlanConfig` even though the source
+  record is `Settings`, and `Strength-Scoring-Spec.md`/the TDD summary describe persisted
+  `StrengthScore` time-series and `ExerciseSet.is_pr` flags while the shipped app derives those
+  views from logged sets on demand. Proposed reconciliation is documentation-only; no runtime
+  schema or persistence change was applied. The primary remains clean and consolidated while this
+  design decision is pending.
 - **Design/code sync — use normalized muscle-link weights in generator credit (2026-08-08):**
   reviewed the current schema, canonical taxonomy, recovery/generator/strength boundaries,
   local-first scope, and logged-set source-of-truth invariant against their companion specs. The
