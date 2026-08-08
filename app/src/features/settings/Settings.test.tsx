@@ -132,9 +132,13 @@ describe('Settings backup controls', () => {
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
 
     let clickedAnchor: HTMLAnchorElement | undefined
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-      clickedAnchor = this
+    const createElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName, options) => {
+      const element = createElement(tagName, options)
+      if (tagName.toLowerCase() === 'a') clickedAnchor = element as HTMLAnchorElement
+      return element
     })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
 
     const user = userEvent.setup()
     render(<Settings />)
