@@ -73,11 +73,12 @@ vi.mock('../engines/calories', () => ({
 describe('enhancedWorkoutReport', () => {
   it('should build an enhanced workout report', async () => {
     // Mock workout data
+    const completedAt = Date.now()
     const mockWorkout = {
       id: 'test-workout',
       name: 'Push Day',
-      completedAt: Date.now(),
-      startedAt: Date.now() - 45 * 60000,
+      completedAt,
+      startedAt: completedAt - 45 * 60000,
     }
 
     const mockWorkoutExercises = [
@@ -98,7 +99,7 @@ describe('enhancedWorkoutReport', () => {
         weightKg: 60,
         isWarmup: true,
         multiplier: 1,
-        loggedAt: Date.now(),
+        loggedAt: completedAt,
       },
       {
         id: 'set2',
@@ -111,7 +112,7 @@ describe('enhancedWorkoutReport', () => {
         rir: 2,
         hitFailure: true,
         partialReps: 2,
-        loggedAt: Date.now(),
+        loggedAt: completedAt,
       },
     ]
 
@@ -209,6 +210,12 @@ describe('enhancedWorkoutReport', () => {
       multiplier: 1,
       loggedAt: completedAt + 86400000,
     }
+    const laterCurrentSet = {
+      ...currentSet,
+      id: 'later-current-set',
+      setIndex: 1,
+      loggedAt: completedAt + 86400000,
+    }
 
     vi.mocked(computeWeeklyTargets).mockClear()
     vi.mocked(computeRecovery).mockClear()
@@ -225,7 +232,7 @@ describe('enhancedWorkoutReport', () => {
     } as any)
     vi.mocked(db.exerciseSets.where).mockReturnValue({
       equals: vi.fn(() => ({
-        sortBy: vi.fn(() => Promise.resolve([currentSet])),
+        sortBy: vi.fn(() => Promise.resolve([currentSet, laterCurrentSet])),
       })),
     } as any)
     vi.mocked(db.workoutExercises.toArray).mockResolvedValue([
@@ -251,6 +258,8 @@ describe('enhancedWorkoutReport', () => {
     expect(recoveryCall[0]).not.toEqual(expect.arrayContaining([laterSet]))
     expect(recoveryCall[1].get('prior-we')).toBe('bench-press')
     expect(report.exercises).toHaveLength(1)
+    expect(report.exercises[0].sets).toHaveLength(1)
+    expect(report.exercises[0].sets[0].reps).toBe(currentSet.reps)
   })
 
   it('should convert enhanced report to text', () => {

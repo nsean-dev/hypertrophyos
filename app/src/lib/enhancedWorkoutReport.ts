@@ -8,6 +8,7 @@ import { computeWeeklyTargets } from '../engines/targets'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { muscleName } from './muscleMap'
 import { effectiveSetType, SET_TYPE_LABELS } from './setType'
+import { filterSetsAt, workoutReportAsOf } from './historyTime'
 import type { Units, ExerciseSet, WorkoutExercise } from '../types'
 
 export interface EnhancedWorkoutReport {
@@ -110,6 +111,7 @@ export async function buildEnhancedWorkoutReport(
   if (!workout) {
     throw new Error(`Workout ${workoutId} not found`)
   }
+  const reportAt = workoutReportAsOf(workout, Date.now())
 
   // Fetch workout exercises and sets
   const workoutExercises = await db.workoutExercises
@@ -126,10 +128,11 @@ export async function buildEnhancedWorkoutReport(
   }> = []
 
   for (const we of workoutExercises) {
-    const sets = await db.exerciseSets
+    const queriedSets = await db.exerciseSets
       .where('workoutExerciseId')
       .equals(we.id)
       .sortBy('setIndex')
+    const sets = filterSetsAt(queriedSets, reportAt)
     
     allSets.push(...sets)
     exerciseIdByWe.set(we.id, we.exerciseId)
@@ -153,8 +156,7 @@ export async function buildEnhancedWorkoutReport(
   for (const [workoutExerciseId, exerciseId] of exerciseIdByWe) {
     historyExerciseIdByWe.set(workoutExerciseId, exerciseId)
   }
-  const reportAt = workout.completedAt ?? Date.now()
-  const historySetsAtReport = historySets.filter((set) => set.loggedAt <= reportAt)
+  const historySetsAtReport = filterSetsAt(historySets, reportAt)
 
   // Get user settings
   const settings = await db.settings.get('singleton')

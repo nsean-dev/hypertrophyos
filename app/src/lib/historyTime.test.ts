@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { filterRowsAt, filterSetsAt, filterTimestampedAt, isWorkoutVisibleAt } from './historyTime'
+import {
+  filterRowsAt,
+  filterSetsAt,
+  filterTimestampedAt,
+  isWorkoutVisibleAt,
+  workoutReportAsOf,
+} from './historyTime'
 
 describe('history time boundaries', () => {
   it('includes missing and exact-boundary workout timestamps', () => {
@@ -33,5 +39,10 @@ describe('history time boundaries', () => {
       { id: 'future', takenAt: 11 },
     ]
     expect(filterTimestampedAt(photos, (photo) => photo.takenAt, 10)).toEqual(photos.slice(0, 2))
+  })
+
+  it('uses a completed workout timestamp as the report boundary and now for live rows', () => {
+    expect(workoutReportAsOf({ completedAt: 10 }, 20)).toBe(10)
+    expect(workoutReportAsOf({ completedAt: null }, 20)).toBe(20)
   })
 })

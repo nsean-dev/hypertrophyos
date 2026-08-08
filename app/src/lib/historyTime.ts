@@ -26,3 +26,11 @@ export function filterRowsAt<T extends { loggedAt: number }>(rows: readonly T[],
 export function filterSetsAt<T extends Pick<ExerciseSet, 'loggedAt'>>(sets: readonly T[], asOf: number): T[] {
   return filterRowsAt(sets, asOf)
 }
+
+/** Completed workout reports use their completion time; live rows evaluate against the current time. */
+export function workoutReportAsOf(
+  workout: Pick<Workout, 'completedAt'>,
+  now: number,
+): number {
+  return workout.completedAt ?? now
+}

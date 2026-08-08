@@ -10,6 +10,7 @@ import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
 import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
+import { filterSetsAt, workoutReportAsOf } from '../../lib/historyTime'
 import {
   buildPlannedWorkoutReport,
   buildEnhancedWorkoutReport,
@@ -134,10 +135,12 @@ export default function WorkoutDetail() {
     if (!workoutId) return null
     const workout = await db.workouts.get(workoutId)
     if (!workout) return null
+    const reportAt = workoutReportAsOf(workout, Date.now())
     const wes = await db.workoutExercises.where('workoutId').equals(workoutId).sortBy('orderIndex')
     const blocks = []
     for (const we of wes) {
-      const sets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
+      const queriedSets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
+      const sets = filterSetsAt(queriedSets, reportAt)
       blocks.push({ we, exercise: getExercise(we.exerciseId), sets })
     }
     return { workout, blocks }
