@@ -53,7 +53,7 @@ export async function loadAnalyticsSets(
 
   const sets = minLoggedAt == null
     ? await db.exerciseSets.toArray()
-    : await db.exerciseSets.where('loggedAt').above(minLoggedAt).toArray()
+    : await db.exerciseSets.where('loggedAt').aboveOrEqual(minLoggedAt).toArray()
   if (programId === undefined) return sets
 
   const [workouts, workoutExercises] = await Promise.all([
@@ -117,7 +117,7 @@ export function useRecovery(): MuscleRecoveryState[] | undefined {
   const plan = usePlanConfig()
   return useLiveQuery(async () => {
     const now = Date.now()
-    const sets = await db.exerciseSets.where('loggedAt').above(now - RECOVERY_CONFIG.capacityWindowDays * DAY_MS).toArray()
+    const sets = await db.exerciseSets.where('loggedAt').aboveOrEqual(now - RECOVERY_CONFIG.capacityWindowDays * DAY_MS).toArray()
     const map = await exerciseMapFor(sets)
     return computeRecovery(sets, map, {
       now,
@@ -187,7 +187,7 @@ export function useWeeklyTargetHistory(
   return useLiveQuery(async () => {
     const { start } = weekBounds(Date.now())
     const oldestStart = start - Math.max(0, weeks - 1) * 7 * DAY_MS
-    const sets = await loadAnalyticsSets(programId, oldestStart - 1)
+    const sets = await loadAnalyticsSets(programId, oldestStart)
     const map = await exerciseMapFor(sets)
     return computeWeeklyTargetHistory(sets, map, {
       latestWeekStart: start,
@@ -219,7 +219,7 @@ export function useMuscleScoreSeries(muscleId: number, weeks: number): SeriesPoi
   return useLiveQuery(async () => {
     const now = Date.now()
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
-    const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
+    const sets = await db.exerciseSets.where('loggedAt').aboveOrEqual(now - backDays * DAY_MS).toArray()
     const map = await exerciseMapFor(sets)
     return computeMuscleScoreSeries(sets, map, muscleId, { now, bodyweightKg: settings.bodyweightKg, weeks })
   }, [settings.bodyweightKg, muscleId, weeks])
@@ -232,7 +232,7 @@ export function useExercise1RMSeries(exerciseId: string | undefined, weeks: numb
     if (!exerciseId) return []
     const now = Date.now()
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
-    const sets = await db.exerciseSets.where('loggedAt').above(now - backDays * DAY_MS).toArray()
+    const sets = await db.exerciseSets.where('loggedAt').aboveOrEqual(now - backDays * DAY_MS).toArray()
     const map = await exerciseMapFor(sets)
     return computeExercise1RMSeries(sets, map, exerciseId, { now, bodyweightKg: settings.bodyweightKg, weeks })
   }, [settings.bodyweightKg, exerciseId, weeks])

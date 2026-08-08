@@ -195,7 +195,7 @@ describe('regenerateGeneratedProgram', () => {
     mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
     mocks.db.exerciseFeedback.toArray.mockReset().mockResolvedValue([])
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
-      above: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+      aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
     })
     mocks.db.workoutExercises.bulkGet.mockReset().mockResolvedValue([])
     mocks.db.programCycleOverrides.where.mockReset().mockReturnValue({
