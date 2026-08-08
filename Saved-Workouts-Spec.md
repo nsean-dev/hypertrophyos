@@ -158,8 +158,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
   and deterministically sorted `data.templateExercises`.
-- `importWorkoutTemplateJson(text) -> templateId` parses/normalizes that file, builds fresh local
-  records with `buildImportedTemplateRecords`, and inserts the new template + slots in one tx.
+- `importWorkoutTemplateJson(text) -> templateId` parses/normalizes that file, rejects duplicate
+  source slot ids before remapping, builds fresh local records with `buildImportedTemplateRecords`,
+  and inserts the new template + slots in one tx.
 
 ## Backup / restore (`operations.ts`) — template addition in version 2, backward compatible
 

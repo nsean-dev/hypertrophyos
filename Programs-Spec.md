@@ -600,6 +600,8 @@ Portable program JSON should be separate from full-device backup:
 Import is additive and mints fresh local ids. Program/template/slot/override links from the
 exporting device are rewritten to the new local ids; old program files without the optional
 override array or `isRestDay` field remain valid, with missing rest flags treated as training days.
+The portable parser rejects duplicate source ids for program templates, template exercises, and
+cycle overrides before remapping, because those ids are the link keys used during import.
 
 ## UI scope
 

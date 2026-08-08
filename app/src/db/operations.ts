@@ -5689,6 +5689,7 @@ export function normalizeWorkoutTemplateExport(
   const templateExercises = rawExercises.map((item, index) =>
     normalizeBackupTemplateExercise(item, `template export.data.templateExercises[${index}]`),
   )
+  ensureUniqueBackupIds(templateExercises, 'template exercise')
   for (const te of templateExercises) {
     if (te.templateId !== template.id) {
       throw new Error(`Template export exercise ${te.id} points to a different template.`)
@@ -5728,6 +5729,7 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
   const workoutTemplates = rawTemplates.map((item, index) =>
     normalizeBackupTemplate(item, `program export.data.workoutTemplates[${index}]`),
   )
+  ensureUniqueBackupIds(workoutTemplates, 'program template')
   const templateIds = new Set(workoutTemplates.map((template) => template.id))
   for (const template of workoutTemplates) {
     if (template.programId !== program.id) {
@@ -5747,6 +5749,7 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
   const templateExercises = rawExercises.map((item, index) =>
     normalizeBackupTemplateExercise(item, `program export.data.templateExercises[${index}]`),
   )
+  ensureUniqueBackupIds(templateExercises, 'program template exercise')
   for (const te of templateExercises) {
     if (!templateIds.has(te.templateId)) {
       throw new Error(`Program exercise ${te.id} points to a missing template.`)
@@ -5767,6 +5770,7 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
       : (() => {
         throw new Error('program export.data.programCycleOverrides must be an array.')
       })()
+  ensureUniqueBackupIds(programCycleOverrides, 'program cycle override')
   const cycleOverrideKeys = new Set<string>()
   for (const override of programCycleOverrides) {
     if (override.programId !== program.id) {

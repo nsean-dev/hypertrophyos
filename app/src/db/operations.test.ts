@@ -2331,6 +2331,13 @@ describe('Workout template JSON export/import', () => {
     expect(() => normalizeWorkoutTemplateExport(fixture)).toThrow(/different template/i)
   })
 
+  it('rejects duplicate portable template exercise ids before import remapping', () => {
+    const fixture = templateExportFixture()
+    fixture.data.templateExercises.push({ ...fixture.data.templateExercises[0] })
+
+    expect(() => normalizeWorkoutTemplateExport(fixture)).toThrow(/duplicate template exercise/i)
+  })
+
   it('reports wrong files and invalid JSON clearly', () => {
     const wrongKind = templateExportFixture()
     wrongKind.kind = 'backup'
@@ -2523,6 +2530,22 @@ describe('Program JSON export/import', () => {
     expect(() => normalizeProgramExport(wrongVersion)).toThrow(/unsupported.*program version/i)
 
     expect(() => parseProgramExportJson('{nope')).toThrow(/not valid JSON/i)
+  })
+
+  it('rejects duplicate portable program source ids before import remapping', () => {
+    const duplicateTemplate = programExportFixture()
+    duplicateTemplate.data.workoutTemplates.push({ ...duplicateTemplate.data.workoutTemplates[0] })
+    expect(() => normalizeProgramExport(duplicateTemplate)).toThrow(/duplicate program template/i)
+
+    const duplicateExercise = programExportFixture()
+    duplicateExercise.data.templateExercises.push({ ...duplicateExercise.data.templateExercises[0] })
+    expect(() => normalizeProgramExport(duplicateExercise)).toThrow(/duplicate program template exercise/i)
+
+    const duplicateOverride = programExportFixture()
+    duplicateOverride.data.programCycleOverrides.push({
+      ...duplicateOverride.data.programCycleOverrides[0],
+    })
+    expect(() => normalizeProgramExport(duplicateOverride)).toThrow(/duplicate program cycle override/i)
   })
 })
 
