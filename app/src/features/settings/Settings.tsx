@@ -28,12 +28,13 @@ import {
 } from '../../ui/serviceWorker'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
 import { surface } from '../../ui/errors'
+import {
+  getPwaInstallState,
+  promptPwaInstall,
+  subscribePwaInstall,
+  type PwaInstallState,
+} from '../../ui/pwaInstall'
 import type { Units } from '../../types'
-
-type PwaInstallEvent = Event & {
-  prompt: () => Promise<void>
-  userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform?: string }>
-}
 
 export default function Settings() {
   const settings = useSettings()
@@ -473,58 +474,30 @@ export default function Settings() {
 }
 
 function PwaInstallControl() {
-  const [installEvent, setInstallEvent] = useState<PwaInstallEvent | null>(null)
-  const [installed, setInstalled] = useState(false)
+  const [installState, setInstallState] = useState<PwaInstallState>(() => getPwaInstallState())
   const [installing, setInstalling] = useState(false)
 
   useEffect(() => {
-    const standalone =
-      window.matchMedia?.('(display-mode: standalone)')?.matches === true ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true
-    if (standalone) setInstalled(true)
-
-    function onBeforeInstallPrompt(event: Event) {
-      const candidate = event as Partial<PwaInstallEvent>
-      if (typeof candidate.prompt !== 'function' || candidate.userChoice == null) return
-      event.preventDefault()
-      setInstallEvent(candidate as PwaInstallEvent)
-    }
-
-    function onAppInstalled() {
-      setInstalled(true)
-      setInstallEvent(null)
-    }
-
-    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-    window.addEventListener('appinstalled', onAppInstalled)
-    return () => {
-      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
-      window.removeEventListener('appinstalled', onAppInstalled)
-    }
+    return subscribePwaInstall(setInstallState)
   }, [])
 
   async function install() {
-    if (!installEvent || installing) return
+    if (!installState.installEvent || installing) return
     setInstalling(true)
     try {
-      await installEvent.prompt()
-      const choice = await installEvent.userChoice
-      if (choice.outcome === 'accepted') setInstalled(true)
-    } catch {
-      // The browser owns the install dialog; dismissals or unavailable prompts are not app errors.
+      await promptPwaInstall()
     } finally {
-      setInstallEvent(null)
       setInstalling(false)
     }
   }
 
-  if (installed) {
+  if (installState.installed) {
     return <p className="text-xs text-success">Installed for app-style launch on this device.</p>
   }
 
   return (
     <div className="flex flex-col gap-2">
-      {installEvent && (
+      {installState.installEvent && (
         <button
           type="button"
           onClick={() => void install()}

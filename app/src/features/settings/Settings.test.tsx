@@ -5,6 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupRestoreResult, ImportResult } from '../../db/operations'
+import { initializePwaInstall } from '../../ui/pwaInstall'
 import Settings from './Settings'
 
 const mocks = vi.hoisted(() => ({
@@ -218,7 +219,7 @@ describe('Settings backup controls', () => {
     ).toBeVisible()
   })
 
-  it('offers the browser install prompt and confirms an accepted install', async () => {
+  it('retains a browser install prompt that arrives before Settings is opened', async () => {
     const prompt = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
     const installEvent = Object.assign(new Event('beforeinstallprompt'), {
       prompt,
@@ -226,8 +227,9 @@ describe('Settings backup controls', () => {
     })
     const user = userEvent.setup()
 
-    render(<Settings />)
+    initializePwaInstall()
     window.dispatchEvent(installEvent)
+    render(<Settings />)
 
     await user.click(await screen.findByRole('button', { name: 'Install app' }))
 
