@@ -281,6 +281,10 @@ snapshot to existing workouts. Calories and volume are derived from the logged `
 rows and are not persisted on `Workout`. Achievement totals, weekly progress, and streaks count
 completed sessions only through the evaluation time; future-dated completed rows remain local
 source data but do not represent completed history yet.
+The current dashboard analytics loader applies the same as-of-now boundary to logged sets:
+future-dated rows remain local source data but are excluded from current weekly target history,
+Volume Mix, Top Exercises, Recent PRs, and Cycle Comparison until their `logged_at` time arrives.
+Historical workout reports use the selected report's completion time as their boundary.
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.

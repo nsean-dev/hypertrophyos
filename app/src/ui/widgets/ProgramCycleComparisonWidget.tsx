@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { summarizeProgramCycleComparison, type ProgramCycleSummary } from '../../lib/programCycleComparison'
 import { kgToDisplay } from '../../lib/units'
-import { useSettings } from '../hooks'
+import { loadAnalyticsSets, useSettings } from '../hooks'
 
 function formatVolume(valueKg: number, units: 'kg' | 'lb'): string {
   return `${Math.round(kgToDisplay(valueKg, units)).toLocaleString()} ${units}-reps`
@@ -46,7 +46,7 @@ export function ProgramCycleComparisonWidget() {
     const [workouts, workoutExercises, sets] = await Promise.all([
       db.workouts.toArray(),
       db.workoutExercises.toArray(),
-      db.exerciseSets.toArray(),
+      loadAnalyticsSets(activeProgram.id),
     ])
     return summarizeProgramCycleComparison(activeProgram.id, workouts, workoutExercises, sets, settings.bodyweightKg)
   }, [activeProgram?.id, settings.bodyweightKg])

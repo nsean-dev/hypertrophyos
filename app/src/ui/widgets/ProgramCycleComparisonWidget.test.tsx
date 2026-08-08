@@ -8,6 +8,7 @@ import { ProgramCycleComparisonWidget } from './ProgramCycleComparisonWidget'
 const mocks = vi.hoisted(() => ({
   liveValues: [] as unknown[],
   useLiveQuery: vi.fn(),
+  loadAnalyticsSets: vi.fn(),
   useSettings: vi.fn(),
 }))
 
@@ -25,6 +26,7 @@ vi.mock('../../db/db', () => ({
 }))
 
 vi.mock('../hooks', () => ({
+  loadAnalyticsSets: (...args: unknown[]) => mocks.loadAnalyticsSets(...args),
   useSettings: () => mocks.useSettings(),
 }))
 
@@ -32,6 +34,7 @@ describe('ProgramCycleComparisonWidget', () => {
   beforeEach(() => {
     mocks.liveValues = []
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValues.shift())
+    mocks.loadAnalyticsSets.mockReset().mockResolvedValue([])
     mocks.useSettings.mockReset().mockReturnValue({ units: 'kg', bodyweightKg: 80 })
   })
 

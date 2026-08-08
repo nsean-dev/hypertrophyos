@@ -51,9 +51,11 @@ export async function loadAnalyticsSets(
 ): Promise<ExerciseSet[]> {
   if (programId === null) return []
 
-  const sets = minLoggedAt == null
+  const now = Date.now()
+  const queriedSets = minLoggedAt == null
     ? await db.exerciseSets.toArray()
     : await db.exerciseSets.where('loggedAt').aboveOrEqual(minLoggedAt).toArray()
+  const sets = queriedSets.filter((set) => set.loggedAt <= now)
   if (programId === undefined) return sets
 
   const [workouts, workoutExercises] = await Promise.all([

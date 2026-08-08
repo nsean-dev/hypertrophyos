@@ -87,4 +87,22 @@ describe('loadAnalyticsSets', () => {
     await expect(loadAnalyticsSets('program-1', boundary)).resolves.toEqual([inProgram])
     expect(aboveOrEqual).toHaveBeenCalledWith(boundary)
   })
+
+  it('excludes future-dated rows from the as-of-now analytics scope', async () => {
+    const now = 3_000
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const currentSet = set('current', 'we-1', now)
+    const futureSet = set('future', 'we-1', now + 1)
+    mocks.db.exerciseSets.toArray.mockResolvedValue([currentSet, futureSet])
+
+    try {
+      await expect(loadAnalyticsSets(undefined)).resolves.toEqual([currentSet])
+
+      mocks.db.workouts.toArray.mockResolvedValue([{ id: 'workout-1', programId: 'program-1' }])
+      mocks.db.workoutExercises.toArray.mockResolvedValue([{ id: 'we-1', workoutId: 'workout-1' }])
+      await expect(loadAnalyticsSets('program-1')).resolves.toEqual([currentSet])
+    } finally {
+      clock.mockRestore()
+    }
+  })
 })
