@@ -66,6 +66,35 @@ describe('RestTimer', () => {
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
   })
 
+  it('catches up from a wall-clock deadline after timer callbacks are delayed', () => {
+    stubAudioContext()
+    render(<RestTimer seconds={5} startToken={1} />)
+
+    act(() => {
+      vi.setSystemTime(Date.now() + 5_000)
+      vi.advanceTimersByTime(1_000)
+    })
+
+    expect(screen.getByText('Rest complete!')).toBeVisible()
+    expect(screen.getByText('0:00')).toBeVisible()
+  })
+
+  it('does not restart or change the original restart prescription when seconds changes', () => {
+    const view = render(<RestTimer seconds={30} startToken={1} />)
+
+    act(() => {
+      vi.advanceTimersByTime(1_000)
+    })
+    expect(screen.getByText('0:29')).toBeVisible()
+
+    view.rerender(<RestTimer seconds={90} startToken={1} />)
+    expect(screen.getByText('0:29')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
+    expect(screen.getByText('0:30')).toBeVisible()
+  })
+
   it('adjusts running and paused time without changing the restart prescription', () => {
     render(<RestTimer seconds={30} startToken={1} />)
 

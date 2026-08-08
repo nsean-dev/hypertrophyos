@@ -67,38 +67,71 @@ export default function RestTimer({
   const [notificationPermission, setNotificationPermission] = useState(getBrowserNotificationPermission)
   const [requestingAlerts, setRequestingAlerts] = useState(false)
   const remainingRef = useRef(0)
+  const secondsRef = useRef(seconds)
+  const prescriptionSecondsRef = useRef(0)
+  const deadlineRef = useRef<number | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
-  // Auto-start when a new set is logged.
-  useEffect(() => {
-    if (startToken === 0) return
-    const initial = normalizeSeconds(seconds)
+  // Keep the latest prescription available for the next start token without allowing
+  // an unrelated rest-setting change to restart the current transient timer.
+  secondsRef.current = seconds
+
+  function remainingFromClock(): number {
+    const deadline = deadlineRef.current
+    if (deadline == null) return remainingRef.current
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+  }
+
+  function startCountdown(duration: number) {
+    const initial = normalizeSeconds(duration)
+    prescriptionSecondsRef.current = initial
     remainingRef.current = initial
+    deadlineRef.current = Date.now() + initial * 1000
     setRemaining(initial)
     setRunning(true)
     setPaused(false)
     setDone(false)
-  }, [startToken, seconds])
+  }
+
+  function restartCountdown() {
+    startCountdown(prescriptionSecondsRef.current)
+  }
+
+  function completeCountdown() {
+    deadlineRef.current = null
+    remainingRef.current = 0
+    setRemaining(0)
+    setRunning(false)
+    setPaused(false)
+    setDone(true)
+    completionFeedback()
+    void showBrowserNotification('Rest complete!', {
+      body: 'Your rest period is complete. Start your next round when ready.',
+      tag: 'hypertrophyos-rest-complete',
+    })
+  }
+
+  // Auto-start when a new set is logged.
+  useEffect(() => {
+    if (startToken === 0) return
+    startCountdown(secondsRef.current)
+  }, [startToken])
 
   useEffect(() => {
     if (!running) return
     intervalRef.current = setInterval(() => {
-      const next = remainingRef.current <= 1 ? 0 : remainingRef.current - 1
+      const next = remainingFromClock()
       remainingRef.current = next
       setRemaining(next)
       if (next === 0) {
-        setRunning(false)
-        setPaused(false)
-        setDone(true)
-        completionFeedback()
-        void showBrowserNotification('Rest complete!', {
-          body: 'Your rest period is complete. Start your next round when ready.',
-          tag: 'hypertrophyos-rest-complete',
-        })
+        completeCountdown()
       }
     }, 1000)
     return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current)
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
     }
   }, [running])
 
@@ -114,9 +147,10 @@ export default function RestTimer({
   }
 
   function adjustRemaining(delta: number) {
-    const next = Math.max(0, remainingRef.current + delta)
+    const next = Math.max(0, remainingFromClock() + delta)
     remainingRef.current = next
     setRemaining(next)
+    deadlineRef.current = running ? Date.now() + next * 1000 : null
   }
 
   return (
@@ -179,12 +213,7 @@ export default function RestTimer({
           <button
             type="button"
             onClick={() => {
-              const initial = normalizeSeconds(seconds)
-              remainingRef.current = initial
-              setRemaining(initial)
-              setRunning(true)
-              setPaused(false)
-              setDone(false)
+              restartCountdown()
             }}
             className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink"
           >
@@ -196,9 +225,18 @@ export default function RestTimer({
               type="button"
               onClick={() => {
                 if (running) {
+                  const next = remainingFromClock()
+                  remainingRef.current = next
+                  setRemaining(next)
+                  if (next === 0) {
+                    completeCountdown()
+                    return
+                  }
+                  deadlineRef.current = null
                   setRunning(false)
                   setPaused(true)
                 } else {
+                  deadlineRef.current = Date.now() + remainingRef.current * 1000
                   setRunning(true)
                   setPaused(false)
                 }
@@ -211,12 +249,7 @@ export default function RestTimer({
               <button
                 type="button"
                 onClick={() => {
-                  const initial = normalizeSeconds(seconds)
-                  remainingRef.current = initial
-                  setRemaining(initial)
-                  setRunning(true)
-                  setPaused(false)
-                  setDone(false)
+                  restartCountdown()
                 }}
                 className="rounded-md bg-surface-2 px-2 py-1 text-xs"
               >
@@ -228,6 +261,7 @@ export default function RestTimer({
               onClick={() => {
                 setRunning(false)
                 setPaused(false)
+                deadlineRef.current = null
                 remainingRef.current = 0
                 setRemaining(0)
               }}

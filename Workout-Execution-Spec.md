@@ -70,9 +70,10 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   rest period. Completion uses best-effort audio, device vibration, and an optional browser alert
   when the user has explicitly granted browser notification permission. The alert prefers the
   installed service worker's notification surface and falls back to the page notification API;
-  permission belongs to the browser and is never copied into app data. Reliable delivery after the
-  page is terminated or a future scheduled reminder is not promised. These signals must never block
-  logging or workout progress.
+  permission belongs to the browser and is never copied into app data. The countdown is anchored to
+  a wall-clock deadline so a throttled/background tab catches up on its next available callback;
+  reliable delivery after the page is terminated or a future scheduled reminder is not promised.
+  These signals must never block logging or workout progress.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 
@@ -244,8 +245,10 @@ calendar date, trims/falls back the name, and creates a completed manual shell. 
 proves the form rejects invalid dates, creates the shell, and opens the logger; completed logger and
 detail coverage prove editing returns to the completed report without calling pause or completion.
 Workout Home coverage proves paused rows are visible, newest-first, and resume through the operation
-before navigation. Rest-timer coverage proves auto-start, pause/resume retention, restart/skip
-semantics, completion feedback, accessible status, and finite non-negative countdown formatting.
+before navigation. Rest-timer coverage proves auto-start, wall-clock catch-up after delayed
+callbacks, pause/resume retention, restart/skip semantics, preservation of the current timer when
+the incoming rest prescription changes, completion feedback, accessible status, and finite
+non-negative countdown formatting.
 Active-workout coverage proves finish confirmation, working-set/exercise counts, warm-up exclusion,
 empty-session warning, keep-editing behavior, double-tap guarding, and retry after a completion
 failure. It also proves discard confirmation, all-row counting including warm-ups, cancellation,
