@@ -281,6 +281,11 @@ A single session (planned or completed).
 | program_cycle_index | int? | cycle when the program workout was started |
 | generation_reasons | text[] | deterministic user-facing reasons captured by the live generator; empty for non-generated plans |
 
+Program provenance is source-scoped: a workout with `source = program` carries both
+`program_id` and `program_template_id`, while non-program sources keep the program provenance
+fields null. `program_cycle_index` remains nullable for legacy compatibility, although current
+program starts write it together with the two links.
+
 Workout schedule context is a derived projection from `PlanConfig.schedule_days` or the active
 `Program.schedule_days`, using local browser calendar time; the app does not persist a
 `scheduled_for`/"today" field. `Program.gym_profile_id` remains program source context, while

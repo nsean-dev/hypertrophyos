@@ -5856,6 +5856,15 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
     }
   }
   for (const workout of data.workouts) {
+    const hasProgramProvenance =
+      workout.programId != null || workout.programTemplateId != null || workout.programCycleIndex != null
+    if (workout.source === 'program') {
+      if (workout.programId == null || workout.programTemplateId == null) {
+        throw new Error(`Backup program workout ${workout.id} is missing program provenance.`)
+      }
+    } else if (hasProgramProvenance) {
+      throw new Error(`Backup non-program workout ${workout.id} has program provenance.`)
+    }
     if (workout.programId != null && !programIds.has(workout.programId)) {
       throw new Error(`Backup workout ${workout.id} points to a missing program.`)
     }

@@ -3495,6 +3495,14 @@ describe('HypertrophyOS JSON backup', () => {
     const missingOverrideSlot = v4ProgramFixture()
     ;(missingOverrideSlot.data.programCycleOverrides as Record<string, unknown>[])[0].templateExerciseId = 'missing'
     expect(() => normalizeHypertrophyOSBackup(missingOverrideSlot)).toThrow(/missing template exercise/i)
+
+    const nonProgramWithLinks = v4ProgramFixture()
+    ;(nonProgramWithLinks.data.workouts as Record<string, unknown>[])[0].source = 'generated'
+    expect(() => normalizeHypertrophyOSBackup(nonProgramWithLinks)).toThrow(/non-program.*provenance/i)
+
+    const programWithoutDayLink = v4ProgramFixture()
+    ;(programWithoutDayLink.data.workouts as Record<string, unknown>[])[0].programTemplateId = null
+    expect(() => normalizeHypertrophyOSBackup(programWithoutDayLink)).toThrow(/missing program provenance/i)
   })
 
   it('rejects an orphan template exercise', () => {
