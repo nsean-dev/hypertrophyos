@@ -38,7 +38,8 @@ Vite will print the local preview URL.
   use the equivalent rule for Caddy, Nginx, GitHub Pages, or another host.
 - Keep `sw.js` uncached or short-cached so offline updates roll out promptly. When a new
   worker is waiting, Settings exposes an explicit update action; activation reloads after
-  the new worker takes control and does not clear IndexedDB or backups.
+  the new worker takes control, reconciles removed shell entries, and does not clear
+  IndexedDB or backups.
 - The service worker returns a clear 503 response if a device goes offline before
   the app shell has ever been cached; it cannot make a first-ever offline visit
   work without a prior online load.

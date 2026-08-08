@@ -18,6 +18,18 @@ const APP_SHELL = [
   ...EXERCISE_IMAGE_SHELL,
 ]
 
+async function removeStaleShellEntries() {
+  const cache = await caches.open(SHELL_CACHE)
+  const expectedShellUrls = new Set(APP_SHELL.map((path) => new URL(path, self.location.origin).href))
+  const cachedRequests = await cache.keys()
+
+  await Promise.all(
+    cachedRequests
+      .filter((request) => !expectedShellUrls.has(request.url))
+      .map((request) => cache.delete(request)),
+  )
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches
@@ -42,6 +54,7 @@ self.addEventListener('activate', (event) => {
             .map((key) => caches.delete(key)),
         ),
       )
+      .then(removeStaleShellEntries)
       .then(() => self.clients.claim()),
   )
 })

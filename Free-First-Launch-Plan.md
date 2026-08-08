@@ -48,7 +48,7 @@ Build tasks before public PWA launch:
   the durable backup/restore surface.
 - Settings explains that workouts, plans, settings, custom exercises, and body data stay in the current browser/device until optional account sync exists.
 - Test iOS Safari install, Android Chrome install, offline launch, workout logging, and reload persistence.
-- The complete 873-row upstream exercise-photo catalog is now bundled and precached for offline use; Exercise Detail and Library retain optional runtime photo preparation, and Settings can clear optional runtime cache copies. Real-device install, quota, update, and eviction validation remain launch follow-up work.
+- The complete 873-row upstream exercise-photo catalog is now bundled and precached for offline use; service-worker updates reconcile the shell cache so removed shell/image entries do not accumulate across versions. Exercise Detail and Library retain optional runtime photo preparation, and Settings can clear optional runtime cache copies. Real-device install, quota, update, and eviction validation remain launch follow-up work.
 
 Exit criteria:
 

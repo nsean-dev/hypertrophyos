@@ -63,6 +63,13 @@ assert(
   'service worker navigation fallback must always return a response',
 )
 assert(serviceWorker.includes('if (!response.ok) return response'), 'service worker must not cache failed responses')
+assert(
+  serviceWorker.includes('removeStaleShellEntries') &&
+    serviceWorker.includes('const expectedShellUrls') &&
+    serviceWorker.includes('cache.keys()') &&
+    serviceWorker.includes('cache.delete(request)'),
+  'service worker updates must remove shell entries no longer shipped',
+)
 const sourceExercises = JSON.parse(readFileSync(join(appRoot, 'src/data/exercises.json'), 'utf8'))
 const expectedExerciseImages = [
   ...new Set(sourceExercises.flatMap((exercise) => exercise.images ?? [])),
