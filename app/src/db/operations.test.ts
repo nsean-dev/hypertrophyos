@@ -1098,6 +1098,12 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(Object.keys(result)).toEqual(['workout', 'workoutExercises'])
   })
 
+  it('rejects an empty template before creating an invalid workout shell', () => {
+    expect(() => buildWorkoutRecordsFromTemplate(tpl(), [], { now: 5000, makeId: idGen() })).toThrow(
+      /at least one exercise/i,
+    )
+  })
+
   it('preserves an unknown/deleted exerciseId verbatim (id is the source of truth)', () => {
     const result = buildWorkoutRecordsFromTemplate(
       tpl(),

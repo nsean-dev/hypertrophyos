@@ -420,6 +420,37 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByText('Showing Strength Block history.')).toBeVisible()
   })
 
+  it('keeps an empty saved workout visible without offering a broken start', () => {
+    const emptyTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-empty',
+        name: 'Imported empty workout',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 0,
+    }
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      if (String(query).includes('listTemplateSummaries')) return [emptyTemplate]
+      return []
+    }) as never)
+
+    render(<WorkoutHome />)
+
+    const row = screen.getByText('Imported empty workout').closest('li')
+    if (!row) throw new Error('Empty saved-workout row was not rendered')
+    const startButton = within(row).getByRole('button', { name: /No exercises/ })
+    expect(startButton).toBeDisabled()
+    expect(startButton).toHaveAttribute('title', 'Add an exercise before starting this saved workout.')
+    expect(within(row).getByRole('button', { name: 'Edit' })).toBeVisible()
+    expect(within(row).getByRole('button', { name: 'Export' })).toBeVisible()
+  })
+
   it('edits and saves a saved workout prescription without changing its exercise identity', async () => {
     const savedTemplate: TemplateSummary = {
       template: {

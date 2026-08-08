@@ -833,6 +833,10 @@ export function buildWorkoutRecordsFromTemplate(
   if (template.isRestDay === true) {
     throw new Error('Rest days do not create workouts.')
   }
+  const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
+  if (ordered.length === 0) {
+    throw new Error('A workout template needs at least one exercise.')
+  }
   const {
     now = Date.now(),
     makeId = newId,
@@ -854,7 +858,6 @@ export function buildWorkoutRecordsFromTemplate(
     programCycleIndex,
     generationReasons: [],
   }
-  const ordered = [...templateExercises].sort((a, b) => a.orderIndex - b.orderIndex)
   const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => {
     const recommendation = options.progressionByTemplateExerciseId?.get(te.id)
     return {

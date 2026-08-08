@@ -791,15 +791,19 @@ export default function WorkoutHome() {
               <li key={template.id} className="ol-card p-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <button
+                    type="button"
                     onClick={() => startFromTemplateWithOptions(template.id, templateOptions[template.id] || {})}
-                    disabled={busyTemplate != null}
+                    disabled={busyTemplate != null || exerciseCount === 0}
+                    title={exerciseCount === 0 ? 'Add an exercise before starting this saved workout.' : undefined}
                     className="min-w-0 flex-1 text-left disabled:opacity-60"
                   >
                     <p className="truncate text-sm font-medium text-ink">{template.name}</p>
                     <p className="text-xs text-muted-deep">
                       {busyTemplate === template.id
                         ? 'Starting...'
-                        : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
+                        : exerciseCount === 0
+                          ? 'No exercises — cannot start'
+                          : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
                     </p>
                   </button>
                   <div className="flex shrink-0 flex-wrap gap-3">

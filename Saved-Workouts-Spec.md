@@ -96,8 +96,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `buildWorkoutRecordsFromTemplate(template, templateExercises, { now?, makeId? })
   → { workout, workoutExercises }` — workout is `status: 'in_progress'`, `source: 'template'`,
   `startedAt: now`, `completedAt: null`; workoutExercises copy prescription, contiguous order, fresh
-  `we` ids. **Creates zero `ExerciseSet` rows.** An unknown/deleted `exerciseId` is preserved verbatim
-  (the id is the source of truth; the UI falls back to the raw id like `WorkoutDetail`).
+  `we` ids. It rejects an empty `templateExercises` list before creating a workout shell.
+  **Creates zero `ExerciseSet` rows.** An unknown/deleted `exerciseId` is preserved verbatim (the id
+  is the source of truth; the UI falls back to the raw id like `WorkoutDetail`).
 - `buildImportedTemplateRecords(exported, { now?, makeId? }) -> { template, templateExercises }`
   takes a validated portable template export, mints fresh local `wt`/`te` ids, resets stale
   `sourceWorkoutId` / `programId` / `programOrderIndex`, coerces `source: 'manual'`, preserves the
@@ -111,10 +112,11 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `saveWorkoutAsTemplate(workoutId, name?) → templateId` — reads workout + ordered wes; **throws on a
   missing workout or 0 exercises**; default name = `workout.name`; `source: 'from_workout'`;
   `sourceWorkoutId = workout.id`; one tx put + bulkPut.
-- `createWorkoutFromTemplate(templateId) → workoutId` — reads template + exercises; one tx put workout
-  + bulkPut wes (no `exerciseSets` table — matches `createGeneratedWorkout`).
+- `createWorkoutFromTemplate(templateId) → workoutId` — reads template + exercises, rejects an empty
+  saved workout, and then performs one tx put workout + bulkPut wes (no `exerciseSets` table — matches
+  `createGeneratedWorkout`).
 - `createWorkoutFromTemplateWithOptions(templateId, options) → workoutId` — creates the same fresh
-  workout while optionally adapting its copied prescriptions. `original_template` keeps the saved
+  non-empty workout while optionally adapting its copied prescriptions. `original_template` keeps the saved
   targets, `latest_logged` uses the latest non-warm-up logged weight per exercise, and
   `current_recommendation` runs the pure progression engine against the latest logged exercise
   session using the active plan's rep range and equipment loading constraints. The template rows are
@@ -189,7 +191,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 - **WorkoutHome**: a "Saved workouts" section backed by `useLiveQuery(() => listTemplateSummaries())`
   (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
-  `/workout/:id`. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
+  `/workout/:id`; zero-exercise legacy/imported rows remain visible for recovery actions but their
+  launch control is disabled with an explanation. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
   up/down/remove controls for existing exercise slots plus an explicit prescription form for target
   sets, target reps, optional minimum/maximum rep bounds, target weight (entered in kg), optional target duration, and rest seconds.
@@ -211,7 +214,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `buildTemplateFromWorkout`: copies prescription fields, contiguous order, fresh `wt`/`te` ids,
   correct `templateId`, `sourceWorkoutId`, nulls for program fields; **empty `wes` → 0 exercises**.
 - `buildWorkoutRecordsFromTemplate`: `in_progress` + `source: 'template'`, copied prescription, fresh
-  links, **zero ExerciseSet rows**; unknown `exerciseId` preserved verbatim.
+  links, rejects empty templates, and creates **zero ExerciseSet rows**; unknown `exerciseId` preserved
+  verbatim.
 - `buildDuplicatedTemplateRecords`: fresh template/slot ids, `<name> Copy`, compacted order, copied
   prescriptions, and reset source/program links.
 - Template exercise editing: move up/down preserves all prescription fields and compacts order;
