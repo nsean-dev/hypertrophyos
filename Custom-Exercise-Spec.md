@@ -70,10 +70,11 @@ left and right are not implicitly paired or multiplied.
 
 Custom exercises are included in library search/filtering, CSV name matching, manual workout
 selection, replacement, recovery/target/strength calculations, and strength generation when
-their metadata satisfies the existing plan constraints. Custom cardio and stretching rows are
-manually selectable and log through the existing activity card; the generator intentionally
-keeps automated activity slots on bundled candidates so custom activities are never silently
-recommended.
+their metadata satisfies the existing plan constraints. Custom strength rows can also be chosen
+as Plan/program focus lifts, and custom machine rows can be mapped to named machine stations; both
+selectors read the hydrated local library. Custom cardio and stretching rows are manually
+selectable and log through the existing activity card; the generator intentionally keeps automated
+activity slots on bundled candidates so custom activities are never silently recommended.
 
 ## Backup and migration
 

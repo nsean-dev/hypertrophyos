@@ -16,7 +16,8 @@ Each `MachineStationProfile` contains:
 
 - `id` — local nested-record identity;
 - `name` — a user-facing station name such as `Leg press` or `Cable row station`;
-- `exerciseIds` — one or more normalized machine exercise ids served by that station;
+- `exerciseIds` — one or more normalized bundled or hydrated custom machine exercise ids served by
+  that station;
 - `availableWeightsKg` — optional exact stack checkpoints, in kg;
 - `loadingIncrementKg` — optional station-specific kg step, or `null` to use the plan step.
 
@@ -41,7 +42,9 @@ categories.
 ## UI and persistence
 
 My Plan exposes optional named machine stations, machine-exercise mapping, exact stack checkpoints,
-and a station increment. The Workout tab reports the count of configured stations in the active
+and a station increment. The machine selector includes the current bundled and hydrated custom
+content library, so a custom machine exercise created or restored after the screen module loads is
+available on the next render. The Workout tab reports the count of configured stations in the active
 profile context. Editing inline plan station data clears the active profile link, matching other
 direct equipment edits; switching profiles changes only `PlanConfig`.
 

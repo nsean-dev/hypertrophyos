@@ -34,6 +34,14 @@ const mocks = vi.hoisted(() => ({
   updateProgramTemplateExercisePrescription: vi.fn(),
   updateProgramSettings: vi.fn(),
   plan: undefined as PlanConfig | undefined,
+  exercises: [
+    { id: 'bench', name: 'Barbell Bench Press', category: 'strength' },
+    { id: 'squat', name: 'Barbell Squat', category: 'powerlifting' },
+    { id: 'deadlift', name: 'Barbell Deadlift', category: 'strength' },
+    { id: 'overhead', name: 'Barbell Overhead Press', category: 'strength' },
+    { id: 'machine-row', name: 'Machine Row', category: 'strength', equipment: 'machine' },
+    { id: 'treadmill', name: 'Treadmill', category: 'cardio' },
+  ],
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -97,14 +105,7 @@ vi.mock('../../db/operations', () => ({
 vi.mock('../../db/content', () => ({
   EQUIPMENT: [],
   getExercise: (id: string) => ({ id, name: id === 'bench' ? 'Barbell Bench Press' : id }),
-  EXERCISES: [
-    { id: 'bench', name: 'Barbell Bench Press', category: 'strength' },
-    { id: 'squat', name: 'Barbell Squat', category: 'powerlifting' },
-    { id: 'deadlift', name: 'Barbell Deadlift', category: 'strength' },
-    { id: 'overhead', name: 'Barbell Overhead Press', category: 'strength' },
-    { id: 'machine-row', name: 'Machine Row', category: 'strength', equipment: 'machine' },
-    { id: 'treadmill', name: 'Treadmill', category: 'cardio' },
-  ],
+  EXERCISES: mocks.exercises,
 }))
 
 vi.mock('../../engines/replacement', () => ({
@@ -390,6 +391,40 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     expect(screen.getByRole('button', { name: 'Select Barbell Overhead Press as focus exercise' })).toBeDisabled()
+  })
+
+  it('refreshes focus and machine choices after a custom exercise is hydrated', async () => {
+    const customExercise = {
+      id: 'custom_machine_press',
+      name: 'Personal Machine Press',
+      category: 'strength',
+      equipment: 'machine',
+    }
+    mocks.plan = makePlan({
+      machineStationProfiles: [{
+        id: 'custom-station',
+        name: 'Custom station',
+        exerciseIds: [customExercise.id],
+        availableWeightsKg: [],
+        loadingIncrementKg: null,
+      }],
+    })
+    const view = render(<PlanScreen />)
+
+    expect(screen.queryByRole('option', { name: customExercise.name })).not.toBeInTheDocument()
+
+    try {
+      mocks.exercises.push(customExercise)
+      view.rerender(<PlanScreen />)
+
+      const user = userEvent.setup()
+      await user.type(screen.getByRole('searchbox', { name: 'Search focus exercises' }), 'personal machine')
+
+      expect(screen.getByRole('button', { name: `Select ${customExercise.name} as focus exercise` })).toBeVisible()
+      expect(screen.getByRole('option', { name: customExercise.name })).toBeInTheDocument()
+    } finally {
+      mocks.exercises.pop()
+    }
   })
 
   it('normalizes fallback loads only when the field is blurred', async () => {

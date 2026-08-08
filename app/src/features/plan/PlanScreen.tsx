@@ -93,12 +93,17 @@ const STRENGTH_FOCUS_CATEGORIES = new Set([
   'olympic weightlifting',
   'strongman',
 ])
-const FOCUS_EXERCISE_OPTIONS = EXERCISES
-  .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
-  .sort((a, b) => a.name.localeCompare(b.name))
-const MACHINE_EXERCISE_OPTIONS = EXERCISES
-  .filter((exercise) => exercise.equipment === 'machine')
-  .sort((a, b) => a.name.localeCompare(b.name))
+function listFocusExerciseOptions() {
+  return EXERCISES
+    .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+function listMachineExerciseOptions() {
+  return EXERCISES
+    .filter((exercise) => exercise.equipment === 'machine')
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
 const MAX_VISIBLE_FOCUS_EXERCISES = 40
 const MAX_VISIBLE_PROGRAM_EXERCISES = 40
 type ProgramReplacementScope = 'program' | 'current_cycle'
@@ -194,8 +199,9 @@ function MachineStationEditor({
 }) {
   const [exerciseQuery, setExerciseQuery] = useState('')
   const profiles = normalizeMachineStationProfiles(value)
+  const machineExerciseOptions = listMachineExerciseOptions()
   const query = exerciseQuery.trim().toLowerCase()
-  const visibleExercises = MACHINE_EXERCISE_OPTIONS.filter((exercise) =>
+  const visibleExercises = machineExerciseOptions.filter((exercise) =>
     query === '' || exercise.name.toLowerCase().includes(query),
   )
 
@@ -205,7 +211,7 @@ function MachineStationEditor({
 
   function addStation() {
     const assigned = new Set(profiles.flatMap((profile) => profile.exerciseIds))
-    const firstAvailable = MACHINE_EXERCISE_OPTIONS.find((exercise) => !assigned.has(exercise.id))
+    const firstAvailable = machineExerciseOptions.find((exercise) => !assigned.has(exercise.id))
     if (!firstAvailable) return
     update([
       ...profiles,
@@ -234,7 +240,7 @@ function MachineStationEditor({
           <button
             type="button"
             onClick={addStation}
-            disabled={MACHINE_EXERCISE_OPTIONS.length === 0 || profiles.length >= MAX_MACHINE_STATION_PROFILES}
+            disabled={machineExerciseOptions.length === 0 || profiles.length >= MAX_MACHINE_STATION_PROFILES}
             className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
           >
             Add machine station
@@ -251,7 +257,7 @@ function MachineStationEditor({
           />
         )}
         {profiles.map((profile, index) => {
-          const stationExercises = MACHINE_EXERCISE_OPTIONS.filter((exercise) =>
+          const stationExercises = machineExerciseOptions.filter((exercise) =>
             profile.exerciseIds.includes(exercise.id) || query === '' || exercise.name.toLowerCase().includes(query),
           )
           return (
@@ -378,7 +384,8 @@ export default function PlanScreen() {
   const focusExerciseIds = plan.focusExerciseIds ?? []
   const selectedFocusIds = new Set(focusExerciseIds)
   const focusQuery = focusExerciseQuery.trim().toLowerCase()
-  const visibleFocusExercises = FOCUS_EXERCISE_OPTIONS
+  const focusExerciseOptions = listFocusExerciseOptions()
+  const visibleFocusExercises = focusExerciseOptions
     .filter((exercise) =>
       selectedFocusIds.has(exercise.id) ||
       focusQuery === '' ||
@@ -1012,7 +1019,7 @@ export default function PlanScreen() {
         {visibleFocusExercises.length === 0 && (
           <p className="mt-2 text-xs text-muted-deep">No strength exercises match that search.</p>
         )}
-        {FOCUS_EXERCISE_OPTIONS.length > visibleFocusExercises.length && focusQuery === '' && (
+        {focusExerciseOptions.length > visibleFocusExercises.length && focusQuery === '' && (
           <p className="mt-2 text-xs text-muted-deep">Search to find another lift.</p>
         )}
       </Field>
@@ -1625,7 +1632,8 @@ function ProgramFocusExerciseFields({
   const [query, setQuery] = useState('')
   const selectedIds = new Set(value)
   const normalizedQuery = query.trim().toLowerCase()
-  const visibleExercises = FOCUS_EXERCISE_OPTIONS
+  const focusExerciseOptions = listFocusExerciseOptions()
+  const visibleExercises = focusExerciseOptions
     .filter((exercise) => selectedIds.has(exercise.id) || normalizedQuery === '' || exercise.name.toLowerCase().includes(normalizedQuery))
     .sort((a, b) => {
       const selectedDifference = Number(selectedIds.has(b.id)) - Number(selectedIds.has(a.id))
@@ -1683,7 +1691,7 @@ function ProgramFocusExerciseFields({
       {visibleExercises.length === 0 && (
         <p className="mt-2 text-xs text-muted-deep">No strength exercises match that search.</p>
       )}
-      {FOCUS_EXERCISE_OPTIONS.length > visibleExercises.length && normalizedQuery === '' && (
+      {focusExerciseOptions.length > visibleExercises.length && normalizedQuery === '' && (
         <p className="mt-2 text-xs text-muted-deep">Search to find another lift.</p>
       )}
     </Field>

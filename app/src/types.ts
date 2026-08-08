@@ -396,7 +396,7 @@ export interface PlanConfig {
   fitnessDiscipline: FitnessDiscipline
   exerciseVariability: Variability
   focusExercisesEnabled: boolean
-  /** Ordered bundled strength-lift ids; normalized to at most three values. */
+  /** Ordered normalized strength-lift ids, including hydrated custom rows; capped at three. */
   focusExerciseIds?: string[]
   warmupSetsEnabled: boolean
   circuitsSupersetsEnabled: boolean
