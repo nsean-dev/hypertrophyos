@@ -5,6 +5,16 @@
 ---
 
 ## Completed
+- **Design/code sync — include hydrated custom rows in replacement (2026-08-08):** reconciled
+  `Exercise-Replacement-Spec.md` with the shipped normalized content model. The pure replacement
+  ranker already consumes the live `EXERCISES` view, so bundled and hydrated local custom rows use
+  the same category, experience, equipment, bodyweight, limitation, and muscle-overlap rules;
+  the spec no longer describes replacement as bundled-only or treats custom CRUD as part of this
+  slice. Marked the behavior with an explicit custom-candidate ranking regression. No runtime,
+  schema, backup, logged-set, or derived-engine contract changed. Verification: focused replacement
+  suite (5/5), full `npm --prefix app run test -- --run` (846/846 across 102 files), lint,
+  production build including `check:public-build`, and `git diff --check` passed. The build retains
+  the known large generated-chunk warning.
 - **P4 — Preserve custom-exercise source links through deletion and refresh transient equipment choices (2026-08-08):** closed two local-content lifecycle gaps found during primary review. Custom exercise deletion now checks workout/template slots, current-cycle replacements, Plan/program focus intent, and Plan/GymProfile machine-station mappings inside one read/write transaction before removing the row; a pure reference helper and regression matrix cover every source-link class. Workout Home's one-session equipment picker now reads the live in-memory equipment list each render, so a new custom equipment label is available without a module reload. Updated `Custom-Exercise-Spec.md` and `Data-Model.md`; no backup version, logged-set, or derived-engine contract changed.
 - **P4 — Keep hydrated custom exercises visible in plan selectors (2026-08-08):** reconciled the
   focus-lift and machine-station contracts with the custom-exercise library. Plan and structured

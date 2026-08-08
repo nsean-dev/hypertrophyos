@@ -6,7 +6,7 @@ Exercise replacement is a session-level action for choosing a comparable movemen
 
 ## Contract
 
-`listReplacementCandidates(current, input)` is a pure ranking function. It returns deterministic candidates from the bundled exercise library and never writes user data. Candidates must:
+`listReplacementCandidates(current, input)` is a pure ranking function. It returns deterministic candidates from the current normalized exercise library — bundled rows plus hydrated local custom rows — and never writes user data. Custom rows use the same eligibility and ranking rules as bundled rows; they are available once custom-content hydration has completed. Candidates must:
 
 - exclude the current exercise;
 - stay in the same strength category family (`strength`, `powerlifting`, `olympic weightlifting`, or `strongman`), or the exact non-strength category;
@@ -19,7 +19,7 @@ Ranking is transparent and stable. The configured weights prefer primary-muscle 
 
 ## Mutation guard
 
-`replaceWorkoutExercise(workoutExerciseId, replacementExerciseId)` runs in a read/write Dexie transaction. It verifies that the slot exists, the replacement is a known library exercise and differs from the current exercise, and that the slot has no `ExerciseSet` rows. If any set exists, the operation rejects without changing the slot. This prevents a completed history from being silently attributed to another movement.
+`replaceWorkoutExercise(workoutExerciseId, replacementExerciseId)` runs in a read/write Dexie transaction. It verifies that the slot exists, the replacement is a known normalized library exercise (bundled or hydrated custom) and differs from the current exercise, and that the slot has no `ExerciseSet` rows. If any set exists, the operation rejects without changing the slot. This prevents a completed history from being silently attributed to another movement.
 
 On success, the same slot id and `orderIndex`, focus flag, superset group, target sets/reps, and rest duration are preserved. `targetWeightKg`, `targetDurationS`, `warmupSets`, `progressionAction`, and `progressionReasons` are cleared because those values describe the exercise being replaced and must not be transferred as if they were a load or execution prescription for the new movement.
 
@@ -42,9 +42,10 @@ replacement, but it never relabels an already-created workout or logged set.
 
 ## Non-goals
 
-This session-level slice does not add custom exercises, mutate standalone saved templates from the
-active-workout surface, infer a movement-pattern taxonomy beyond the existing dataset fields, or
-migrate/relabel logged history. Its optional structured-program update is limited to the exact
+This session-level slice does not define custom-exercise CRUD; it consumes already-hydrated custom
+rows through the same ranker. It does not mutate standalone saved templates from the active-workout
+surface, infer a movement-pattern taxonomy beyond the existing dataset fields, or migrate/relabel
+logged history. Its optional structured-program update is limited to the exact
 unlogged source slot for the current program day; broader scoped edits remain deferred. Standalone
 saved-template replacement and structured program-source replacement are separate plan-editing contracts in
 `Saved-Workouts-Spec.md` and `Programs-Spec.md`; both reuse this ranker without changing the
@@ -52,7 +53,7 @@ logged-set guard.
 
 ## Verification
 
-- Pure ranking tests cover muscle/category/equipment/experience/bodyweight/limitation filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
+- Pure ranking tests cover bundled and hydrated-custom candidates, muscle/category/equipment/experience/bodyweight/limitation filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
 - Operation tests cover preservation/clearing behavior, unknown and same-exercise rejection, and the logged-set guard.
 - Card tests cover candidate display, successful replacement, session-only program scope, explicit
   future-program approval, and the disabled state after a set is logged.

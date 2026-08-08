@@ -60,7 +60,13 @@ const BEGINNER_PLAN = { ...PLAN, experience: 'beginner' as const }
 
 const candidates: Exercise[] = [
   exercise({ id: 'same-bar', name: 'Barbell Bench Press', equipment: 'barbell' }),
-  exercise({ id: 'dumbbell', name: 'Dumbbell', equipment: 'dumbbell' }),
+  exercise({
+    id: 'dumbbell',
+    name: 'Dumbbell',
+    equipment: 'dumbbell',
+    isCustom: true,
+    source: 'user',
+  }),
   exercise({ id: 'pull', name: 'Pull', muscles: [{ muscleGroupId: 4, role: 'primary', weight: 1 }] }),
   exercise({ id: 'advanced', name: 'Advanced', level: 'expert' }),
   exercise({ id: 'cardio', name: 'Cardio', category: 'cardio' }),
@@ -71,10 +77,11 @@ vi.mock('../db/content', () => ({ EXERCISES: candidates }))
 const { listReplacementCandidates } = await import('./replacement')
 
 describe('replacement engine', () => {
-  it('filters to comparable category, experience, and shared-muscle candidates', () => {
+  it('includes hydrated custom content while filtering comparable candidates', () => {
     const result = listReplacementCandidates(exercise(), { plan: BEGINNER_PLAN })
 
     expect(result.map((candidate) => candidate.exercise.id)).toEqual(['same-bar', 'dumbbell'])
+    expect(result.find((candidate) => candidate.exercise.id === 'dumbbell')?.exercise.isCustom).toBe(true)
     expect(result[0].reasons).toEqual(
       expect.arrayContaining(['Shares primary Chest', 'Shares Triceps', 'Same compound movement']),
     )
