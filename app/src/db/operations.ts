@@ -2059,30 +2059,35 @@ export async function createWorkoutFromOnDemand(slug: string): Promise<string> {
 }
 
 /** Get the most recent non‑warmup logged weight (kg) for an exercise. */
-async function getLatestLoggedWeight(exerciseId: string): Promise<number | null> {
-  const sets = await db.exerciseSets.toArray()
-  const workoutExercises = await db.workoutExercises.toArray()
-  
-  // Map workoutExerciseId → exerciseId
-  const exerciseIdByWe = new Map<string, string>()
-  for (const we of workoutExercises) {
-    exerciseIdByWe.set(we.id, we.exerciseId)
-  }
-  
+export function latestLoggedWeightAt(
+  sets: readonly ExerciseSet[],
+  workoutExercises: readonly Pick<WorkoutExercise, 'id' | 'exerciseId'>[],
+  exerciseId: string,
+  asOf: number,
+): number | null {
+  const exerciseIdByWe = new Map(workoutExercises.map((workoutExercise) => [workoutExercise.id, workoutExercise.exerciseId]))
   let latestWeight: number | null = null
   let latestTime = 0
-  
-  for (const set of sets) {
+
+  for (const set of filterRowsAt(sets, asOf)) {
     if (set.isWarmup || set.weightKg == null || set.weightKg <= 0) continue
-    
+
     const exId = exerciseIdByWe.get(set.workoutExerciseId)
     if (exId === exerciseId && set.loggedAt && set.loggedAt > latestTime) {
       latestWeight = set.weightKg
       latestTime = set.loggedAt
     }
   }
-  
+
   return latestWeight
+}
+
+async function getLatestLoggedWeight(exerciseId: string, asOf = Date.now()): Promise<number | null> {
+  const [sets, workoutExercises] = await Promise.all([
+    db.exerciseSets.toArray(),
+    db.workoutExercises.toArray(),
+  ])
+  return latestLoggedWeightAt(sets, workoutExercises, exerciseId, asOf)
 }
 
 /**
@@ -2090,22 +2095,21 @@ async function getLatestLoggedWeight(exerciseId: string): Promise<number | null>
  * when it contains at least one usable working set, but warm-ups and effort fields are preserved so
  * the pure progression engine can apply its normal filtering and RIR/failure rules.
  */
-async function getLatestProgressionPerformanceByExercise(
+export function latestProgressionPerformanceByExerciseAt(
+  workoutExercises: readonly Pick<WorkoutExercise, 'id' | 'exerciseId'>[],
+  sets: readonly ExerciseSet[],
   exerciseIds: ReadonlySet<string>,
-): Promise<Map<string, ProgressionSetPerformance[]>> {
+  asOf: number,
+): Map<string, ProgressionSetPerformance[]> {
   if (exerciseIds.size === 0) return new Map()
 
-  const [workoutExercises, sets] = await Promise.all([
-    db.workoutExercises.toArray(),
-    db.exerciseSets.toArray(),
-  ])
   const exerciseByWorkoutExercise = new Map(
     workoutExercises
       .filter((workoutExercise) => exerciseIds.has(workoutExercise.exerciseId))
       .map((workoutExercise) => [workoutExercise.id, workoutExercise.exerciseId]),
   )
   const setsByWorkoutExercise = new Map<string, ExerciseSet[]>()
-  for (const set of sets) {
+  for (const set of filterRowsAt(sets, asOf)) {
     if (!exerciseByWorkoutExercise.has(set.workoutExerciseId)) continue
     const existing = setsByWorkoutExercise.get(set.workoutExerciseId)
     if (existing) existing.push(set)
@@ -2149,6 +2153,19 @@ async function getLatestProgressionPerformanceByExercise(
         })),
     ]),
   )
+}
+
+async function getLatestProgressionPerformanceByExercise(
+  exerciseIds: ReadonlySet<string>,
+  asOf = Date.now(),
+): Promise<Map<string, ProgressionSetPerformance[]>> {
+  if (exerciseIds.size === 0) return new Map()
+
+  const [workoutExercises, sets] = await Promise.all([
+    db.workoutExercises.toArray(),
+    db.exerciseSets.toArray(),
+  ])
+  return latestProgressionPerformanceByExerciseAt(workoutExercises, sets, exerciseIds, asOf)
 }
 
 function highestLoggedWeight(performance: ProgressionSetPerformance[]): number | null {
@@ -2267,6 +2284,7 @@ export async function createWorkoutFromTemplateWithOptions(
   if (options.regenerate) return generateAndCreateWorkout()
 
   const tes = await getTemplateExercises(templateId)
+  const asOf = Date.now()
   
   // Apply weight adaptation if requested
   let adaptedExercises = tes
@@ -2277,7 +2295,7 @@ export async function createWorkoutFromTemplateWithOptions(
       adaptedExercises = []
       for (const te of tes) {
         let targetWeightKg = te.targetWeightKg
-        const latestWeight = await getLatestLoggedWeight(te.exerciseId)
+        const latestWeight = await getLatestLoggedWeight(te.exerciseId, asOf)
         if (latestWeight !== null) {
           targetWeightKg = latestWeight
         }
@@ -2288,6 +2306,7 @@ export async function createWorkoutFromTemplateWithOptions(
       const plan = await getPlanConfig()
       const performanceByExercise = await getLatestProgressionPerformanceByExercise(
         new Set(tes.map((te) => te.exerciseId)),
+        asOf,
       )
       progressionByTemplateExerciseId = recommendTemplateProgression(tes, plan, performanceByExercise)
     }
@@ -3997,8 +4016,10 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
 
       const plan = await getPlanConfig()
       const progressionPlan = { ...plan, goal: program.goal }
+      const asOf = Date.now()
       const performanceByExercise = await getLatestProgressionPerformanceByExercise(
         new Set(templateExercises.map((templateExercise) => templateExercise.exerciseId)),
+        asOf,
       )
       const recommendations = recommendTemplateProgression(
         templateExercises,

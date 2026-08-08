@@ -86,7 +86,9 @@ back to its conservative last-weight step.
 
 Saved workout templates can use the same engine at start time through an explicit
 `current_recommendation` adaptation mode. The operation selects the latest logged session for each
-template exercise, keeps the saved template unchanged, and copies the recommendation into the new
+template exercise as of one evaluation timestamp. Rows with `logged_at` after that timestamp remain
+local source data and are excluded until their time arrives; an exact-boundary row remains eligible.
+The operation keeps the saved template unchanged and copies the recommendation into the new
 workout's exercise slots. Exercises without usable recent working-set history keep their saved
 prescriptions. Program-derived workout starts use this same adaptation path automatically, using the
 program's goal to select a default reps-first or weight-first mode, unless the slot carries an

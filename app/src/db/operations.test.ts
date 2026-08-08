@@ -27,6 +27,8 @@ import {
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
   filterProgressPhotosAt,
+  latestLoggedWeightAt,
+  latestProgressionPerformanceByExerciseAt,
   buildExerciseFeedbackRecord,
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
@@ -66,12 +68,34 @@ import type { GroupedSession, ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
 import type {
+  ExerciseSet,
   Workout,
   WorkoutExercise,
   WorkoutTemplate,
   TemplateExercise,
   ProgramCycleOverride,
 } from '../types'
+
+function loggedSet(p: Partial<ExerciseSet> = {}): ExerciseSet {
+  return {
+    id: 'set_x',
+    workoutExerciseId: 'we_x',
+    setIndex: 0,
+    reps: 8,
+    weightKg: 60,
+    durationS: null,
+    distanceM: null,
+    incline: null,
+    resistance: null,
+    isWarmup: false,
+    note: null,
+    multiplier: 1,
+    rir: null,
+    hitFailure: false,
+    loggedAt: 1,
+    ...p,
+  }
+}
 
 /** Deterministic id factory for asserting fresh-id behavior in pure builders. */
 function idGen(): (prefix: string) => string {
@@ -1287,6 +1311,30 @@ describe('adaptTemplateExercisesWithProgression', () => {
     )
 
     expect(adapted).toEqual([source])
+  })
+})
+
+describe('progression history time boundaries', () => {
+  it('keeps future logged sets out of latest weight and session performance selection', () => {
+    const exerciseId = EXERCISES[0].id
+    const workoutExercises: Pick<WorkoutExercise, 'id' | 'exerciseId'>[] = [
+      { id: 'we-old', exerciseId },
+      { id: 'we-future', exerciseId },
+    ]
+    const sets = [
+      loggedSet({ id: 'old', workoutExerciseId: 'we-old', loggedAt: 10, weightKg: 80 }),
+      loggedSet({ id: 'future', workoutExerciseId: 'we-future', loggedAt: 11, reps: 12, weightKg: 120 }),
+    ]
+
+    expect(latestLoggedWeightAt(sets, workoutExercises, exerciseId, 10)).toBe(80)
+    expect(latestProgressionPerformanceByExerciseAt(
+      workoutExercises,
+      sets,
+      new Set([exerciseId]),
+      10,
+    ).get(exerciseId)).toEqual([
+      { reps: 8, weightKg: 80, isWarmup: false, rir: null, hitFailure: false },
+    ])
   })
 })
 

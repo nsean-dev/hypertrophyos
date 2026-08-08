@@ -304,11 +304,13 @@ Restarting a completed program is an explicit lifecycle action, not a destructiv
 When a program day starts, the operation uses the current transparent progression recommendation
 for each slot that has recent working-set history. The program's saved goal selects the progression
 mode (`strength` uses weight-first; other goals use reps-first), while the current loading settings
-provide equipment rounding. Slots without usable history keep their saved targets, and duration-based
-activity slots are excluded from rep/weight progression. The recommendation target, action, and
-reason are copied to the new `WorkoutExercise`; the program-owned `TemplateExercise` is never
-mutated. This keeps progression explainable and rebuildable from logged sets while allowing the
-program block to remain a stable source plan.
+provide equipment rounding. The operation evaluates logged history as of one current timestamp:
+future-dated `ExerciseSet` rows remain local source data but cannot change the new workout until their
+`loggedAt` time arrives, while an exact-boundary row remains eligible. Slots without usable history
+keep their saved targets, and duration-based activity slots are excluded from rep/weight progression.
+The recommendation target, action, and reason are copied to the new `WorkoutExercise`; the
+program-owned `TemplateExercise` is never mutated. This keeps progression explainable and rebuildable
+from logged sets while allowing the program block to remain a stable source plan.
 
 `Program.deloadMode` makes one boundary cycle a transparent scheduled deload:
 

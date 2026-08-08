@@ -295,6 +295,8 @@ Volume Mix, Top Exercises, Recent PRs, and Cycle Comparison until their `logged_
 Historical workout reports use the selected report's completion time as their boundary.
 History-facing workout lists, exercise-history sessions, and last-workout summaries apply the same
 boundary to workout timestamps and logged set rows.
+Saved-template and program-start progression reads apply the same boundary to `ExerciseSet.logged_at`;
+future rows remain local source data but cannot change a newly instantiated prescription early.
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
