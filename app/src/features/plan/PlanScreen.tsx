@@ -367,6 +367,10 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 export default function PlanScreen() {
   const programFileRef = useRef<HTMLInputElement>(null)
   const plan = usePlanConfig()
+  // The selector options come from the mutable synchronous content view. Keep this live query as
+  // an invalidation signal so create/restore/edit/delete operations in another live surface cause
+  // an already-mounted Plan/program editor to render against the refreshed custom rows.
+  const customExercises = useLiveQuery(() => db.customExercises.toArray(), [])
   const programs = useLiveQuery(() => listProgramSummaries(), [])
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
@@ -376,6 +380,7 @@ export default function PlanScreen() {
   const [importingProgram, setImportingProgram] = useState(false)
   const [programMessage, setProgramMessage] = useState<string | null>(null)
   const [focusExerciseQuery, setFocusExerciseQuery] = useState('')
+  void customExercises
   const focusPointsUsed = plan.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
   const limitationTags = normalizeLimitationTags(plan.limitationTags)
   const focusPointsFor = (muscleGroupId: number) =>

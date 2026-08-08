@@ -427,6 +427,20 @@ describe('PlanScreen plan input edges', () => {
     }
   })
 
+  it('subscribes mounted selectors to custom-library changes', () => {
+    const liveQuerySources: string[] = []
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      liveQuerySources.push(String(query))
+      return undefined
+    })
+
+    render(<PlanScreen />)
+
+    expect(liveQuerySources).toEqual(expect.arrayContaining([
+      expect.stringContaining('customExercises'),
+    ]))
+  })
+
   it('normalizes fallback loads only when the field is blurred', async () => {
     const user = userEvent.setup()
 

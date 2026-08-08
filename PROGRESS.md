@@ -5,6 +5,16 @@
 ---
 
 ## Completed
+- **P4 — Refresh mounted plan selectors after custom-library changes (2026-08-08):** closed a
+  live-content invalidation gap in the Plan surface. Focus-lift, machine-station, and program-day
+  selectors already read the hydrated synchronous exercise view, but the mounted screen did not
+  subscribe to the `customExercises` source table; a custom row restored or edited in another live
+  surface could therefore wait until navigation before appearing. Plan now keeps that table as a
+  reactive invalidation signal without creating a second content source or changing any plan,
+  program, workout, or logged-set records. Added a PlanScreen regression for the subscription.
+  Verification: focused PlanScreen suite (29/29), full `npm --prefix app run test -- --run`
+  (848/848 across 102 files), lint, production build including `check:public-build`, and
+  `git diff --check` passed. The build retains the known large generated-chunk warning.
 - **P4 — Wall-clock activity countdown (2026-08-08):** aligned the optional cardio/timed-round
   countdown with the already-hardened rest timer. Activity timers now derive remaining seconds from
   a wall-clock deadline, so delayed background-tab callbacks catch up instead of decrementing only
