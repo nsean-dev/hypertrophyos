@@ -22,8 +22,8 @@ Exercise ──< ExerciseMuscle >── MuscleGroup
 Exercise ──< ExerciseImage
 Exercise ──< ExerciseFeedback
 CustomExercise (local source records; same content shape as Exercise)
-PlanConfig (singleton per user) ──< PlanEquipment >── Equipment
-GymProfile ──< GymEquipment >── Equipment
+PlanConfig (singleton per user; inline equipment labels)
+GymProfile ──< GymEquipment >── equipment labels
 Program ──< WorkoutTemplate ──< TemplateExercise
 Program ──< ProgramCycleOverride >── TemplateExercise
 Workout ──< WorkoutExercise ──< ExerciseSet
@@ -110,6 +110,10 @@ Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weig
 | path | text | relative path; resolve to bundled/remote URL. **No video field — out of scope.** |
 
 ### Equipment
+Equipment is a logical vocabulary of normalized dataset labels rather than a user-owned table in
+the current local-first implementation. `PlanConfig.equipment` and `GymEquipment.equipment` store
+the normalized string labels directly; there is no standalone Dexie `Equipment` table.
+
 | Field | Type | Notes |
 |---|---|---|
 | id | int PK | |
@@ -129,7 +133,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | schedule_days | int[] | Sunday = 0 through Saturday = 6 |
 | session_duration_min | int | 15–90 |
 | experience | enum | beginner / intermediate / advanced |
-| training_split | enum | full_body / push_pull_legs / upper_lower / custom |
+| training_split | enum | full_body / push_pull_legs / upper_lower; one-off Pick Muscles sessions are transient and do not persist a custom split |
 | exercise_variability | enum | consistent ↔ varied |
 | focus_exercises_enabled | bool | |
 | warmup_sets_enabled | bool | |
@@ -261,16 +265,20 @@ A single session (planned or completed).
 |---|---|---|
 | id | uuid PK | |
 | name | text | "Pull Day", "Push Day", custom |
-| scheduled_for / started_at / completed_at | datetime? | |
+| started_at / completed_at | datetime? | |
 | status | enum | planned / in_progress / completed; `planned` is also the paused local-session state |
 | source | enum | generated / manual / template / program / import |
 | program_id | FK? | program provenance for program-derived workouts |
 | program_template_id | FK? | template day used to create the workout |
 | program_cycle_index | int? | cycle when the program workout was started |
 | generation_reasons | text[] | deterministic user-facing reasons captured by the live generator; empty for non-generated plans |
-| gym_profile_id | FK? | where it was done |
-| est_calories | int? | derived/cached |
-| total_volume_kg | float? | derived/cached (Σ effective-rep-credit×weight×multiplier of working sets) |
+
+Workout schedule context is a derived projection from `PlanConfig.schedule_days` or the active
+`Program.schedule_days`, using local browser calendar time; the app does not persist a
+`scheduled_for`/"today" field. `Program.gym_profile_id` remains program source context, while
+switching a gym profile changes only future plan/generator inputs and does not add a profile
+snapshot to existing workouts. Calories and volume are derived from the logged `ExerciseSet`
+rows and are not persisted on `Workout`.
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
