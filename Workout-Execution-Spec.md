@@ -102,6 +102,9 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 
 - The standard and guided strength cards show the latest completed session that contains the same
   exercise, excluding the current workout and any planned/in-progress or empty session.
+- Previous performance is evaluated as of the current time: future-dated completed/started
+  sessions and future-dated set rows remain local source data but are omitted until their
+  timestamps arrive. A set exactly at the evaluation boundary remains eligible.
 - The panel is read-only and displays the prior workout name/date plus its exact logged sets,
   including warm-up markers, reps, optional partial reps, display-converted weight, RIR, and
   derived load. It is a convenience view over existing `Workout`, `WorkoutExercise`, and

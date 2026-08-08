@@ -76,4 +76,26 @@ describe('selectPreviousExercisePerformance', () => {
 
     expect(selectPreviousExercisePerformance([legacy], 'current')?.date).toBe(42)
   })
+
+  it('excludes future sessions and rows at an explicit as-of boundary', () => {
+    const asOf = 10
+    const current = {
+      workout: { ...baseWorkout, id: 'as-of', completedAt: asOf },
+      sets: [
+        { ...set, id: 'as-of-set', loggedAt: asOf },
+        { ...set, id: 'future-row', loggedAt: asOf + 1 },
+      ],
+    }
+    const future = {
+      workout: { ...baseWorkout, id: 'future', completedAt: asOf + 1 },
+      sets: [{ ...set, id: 'future-session-set', loggedAt: asOf + 1 }],
+    }
+
+    expect(selectPreviousExercisePerformance([future, current], 'active', asOf)).toEqual({
+      workoutId: 'as-of',
+      workoutName: 'Workout',
+      date: asOf,
+      sets: [current.sets[0]],
+    })
+  })
 })

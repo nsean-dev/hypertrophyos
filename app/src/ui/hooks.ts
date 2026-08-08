@@ -85,6 +85,7 @@ export function usePreviousExercisePerformance(
   workoutExercise: Pick<WorkoutExercise, 'id' | 'workoutId' | 'exerciseId'>,
 ): PreviousExercisePerformance | null | undefined {
   return useLiveQuery(async () => {
+    const now = Date.now()
     const relatedSlots = await db.workoutExercises
       .where('exerciseId')
       .equals(workoutExercise.exerciseId)
@@ -106,7 +107,7 @@ export function usePreviousExercisePerformance(
     for (const candidate of candidates) {
       candidate.sets.sort((a, b) => a.loggedAt - b.loggedAt || a.setIndex - b.setIndex)
     }
-    return selectPreviousExercisePerformance(candidates, workoutExercise.workoutId)
+    return selectPreviousExercisePerformance(candidates, workoutExercise.workoutId, now)
   }, [workoutExercise.exerciseId, workoutExercise.id, workoutExercise.workoutId])
 }
 

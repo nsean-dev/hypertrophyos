@@ -18,23 +18,40 @@ function sessionDate(candidate: PreviousExerciseCandidate): number {
   return candidate.sets.reduce((latest, set) => Math.max(latest, set.loggedAt), 0)
 }
 
-/** Select the latest completed same-exercise session without treating the current workout as history. */
+function workoutIsVisibleAt(workout: Workout, asOf: number | undefined): boolean {
+  if (asOf == null) return true
+  return (workout.startedAt == null || workout.startedAt <= asOf) &&
+    (workout.completedAt == null || workout.completedAt <= asOf)
+}
+
+/** Select the latest completed same-exercise session as of an optional evaluation time. */
 export function selectPreviousExercisePerformance(
   candidates: PreviousExerciseCandidate[],
   currentWorkoutId: string,
+  asOf?: number,
 ): PreviousExercisePerformance | null {
   const eligible = candidates
     .filter((candidate) => (
       candidate.workout.id !== currentWorkoutId &&
       candidate.workout.status === 'completed' &&
-      candidate.sets.length > 0
+      workoutIsVisibleAt(candidate.workout, asOf)
     ))
-    .map((candidate) => ({
-      workoutId: candidate.workout.id,
-      workoutName: candidate.workout.name,
-      date: sessionDate(candidate),
-      sets: candidate.sets,
-    }))
+    .map((candidate) => {
+      const sets = asOf == null
+        ? candidate.sets
+        : candidate.sets.filter((set) => set.loggedAt <= asOf)
+      const asOfCandidate = { ...candidate, sets }
+      return {
+        workoutId: candidate.workout.id,
+        workoutName: candidate.workout.name,
+        date: sessionDate(asOfCandidate),
+        sets,
+      }
+    })
+    .filter((candidate) => (
+      candidate.sets.length > 0 &&
+      (asOf == null || candidate.date <= asOf)
+    ))
     .sort((a, b) => b.date - a.date)
 
   return eligible[0] ?? null
