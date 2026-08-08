@@ -4,6 +4,7 @@ import type { Workout } from '../types'
 
 const DAY = 86_400_000
 const WEEK = 7 * DAY
+const HOUR = 3_600_000
 // A Wednesday, so "this week" has room before/after.
 const NOW = new Date('2026-06-24T12:00:00').getTime()
 
@@ -28,6 +29,16 @@ describe('computeAchievements', () => {
       now: NOW,
     })
     expect(a.totalWorkouts).toBe(2)
+  })
+
+  it('ignores completed workouts dated after the evaluation time', () => {
+    const a = computeAchievements([w(NOW), w(NOW + HOUR)], {
+      workoutsPerWeek: 4,
+      now: NOW,
+    })
+
+    expect(a.totalWorkouts).toBe(1)
+    expect(a.thisWeek).toEqual({ done: 1, goal: 4 })
   })
 
   it('tracks this-week progress toward the goal', () => {

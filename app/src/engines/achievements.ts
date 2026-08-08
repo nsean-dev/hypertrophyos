@@ -34,7 +34,9 @@ export function computeAchievements(
   workouts: Workout[],
   opts: { workoutsPerWeek: number; now: number; prCount?: number },
 ): Achievements {
-  const completed = workouts.filter((w) => w.status === 'completed' && w.completedAt != null)
+  const completed = workouts.filter(
+    (w) => w.status === 'completed' && w.completedAt != null && w.completedAt <= opts.now,
+  )
   const total = completed.length
 
   const perWeek = new Map<number, number>()

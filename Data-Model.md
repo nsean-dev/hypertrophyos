@@ -278,7 +278,9 @@ Workout schedule context is a derived projection from `PlanConfig.schedule_days`
 `scheduled_for`/"today" field. `Program.gym_profile_id` remains program source context, while
 switching a gym profile changes only future plan/generator inputs and does not add a profile
 snapshot to existing workouts. Calories and volume are derived from the logged `ExerciseSet`
-rows and are not persisted on `Workout`.
+rows and are not persisted on `Workout`. Achievement totals, weekly progress, and streaks count
+completed sessions only through the evaluation time; future-dated completed rows remain local
+source data but do not represent completed history yet.
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
