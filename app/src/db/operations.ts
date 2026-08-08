@@ -36,6 +36,7 @@ import {
 } from '../lib/setType'
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
+import { customExerciseHasReferences } from '../lib/customExerciseReferences'
 import { normalizeBodyweightLoadFraction } from '../lib/bodyweightLoad'
 import { normalizeExerciseSetSide, EXERCISE_SET_SIDES } from '../lib/laterality'
 import { filterRowsAt, filterTimestampedAt } from '../lib/historyTime'
@@ -406,19 +407,43 @@ export async function updateCustomExercise(id: string, input: CustomExerciseInpu
 }
 
 export async function deleteCustomExercise(id: string): Promise<void> {
-  const existing = await db.customExercises.get(id)
-  if (!existing) throw new Error('Custom exercise not found.')
-  const [workoutUseCount, templateExercises] = await Promise.all([
-    db.workoutExercises.where('exerciseId').equals(id).count(),
-    db.templateExercises.toArray(),
-  ])
-  if (workoutUseCount > 0 || templateExercises.some((exercise) => exercise.exerciseId === id)) {
-    throw new Error('This custom exercise is used by a workout or saved program and cannot be deleted.')
-  }
-  await db.transaction('rw', db.customExercises, db.exerciseFeedback, async () => {
-    await db.customExercises.delete(id)
-    await db.exerciseFeedback.delete(exerciseFeedbackId(id))
-  })
+  await db.transaction(
+    'rw',
+    [
+      db.customExercises,
+      db.exerciseFeedback,
+      db.workoutExercises,
+      db.templateExercises,
+      db.programCycleOverrides,
+      db.planConfig,
+      db.gymProfiles,
+      db.programs,
+    ],
+    async () => {
+      const existing = await db.customExercises.get(id)
+      if (!existing) throw new Error('Custom exercise not found.')
+      const [workoutUseCount, templateExercises, programCycleOverrides, planConfig, gymProfiles, programs] = await Promise.all([
+        db.workoutExercises.where('exerciseId').equals(id).count(),
+        db.templateExercises.toArray(),
+        db.programCycleOverrides.toArray(),
+        db.planConfig.get('singleton'),
+        db.gymProfiles.toArray(),
+        db.programs.toArray(),
+      ])
+      if (customExerciseHasReferences(id, {
+        workoutUseCount,
+        templateExercises,
+        programCycleOverrides,
+        planConfig,
+        gymProfiles,
+        programs,
+      })) {
+        throw new Error('This custom exercise is still referenced by a workout, program, plan setting, or machine station and cannot be deleted.')
+      }
+      await db.customExercises.delete(id)
+      await db.exerciseFeedback.delete(exerciseFeedbackId(id))
+    },
+  )
   removeCustomExerciseContent(id)
 }
 

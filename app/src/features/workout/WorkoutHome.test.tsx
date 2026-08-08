@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   skipProgramRestDay: vi.fn(),
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
+  equipment: ['barbell', 'dumbbell'],
 }))
 
 const pausedWorkouts: Workout[] = [
@@ -67,7 +68,7 @@ vi.mock('../../db/db', () => ({
 }))
 
 vi.mock('../../db/content', () => ({
-  EQUIPMENT: ['barbell', 'dumbbell'],
+  EQUIPMENT: mocks.equipment,
   getExercise: (...args: unknown[]) => mocks.getExercise(...args),
 }))
 
@@ -338,6 +339,27 @@ describe('WorkoutHome paused sessions', () => {
       })
     })
     expect(mocks.navigate).toHaveBeenCalledWith('/workout/generated-workout')
+  })
+
+  it('refreshes transient equipment choices after a new custom label is hydrated', async () => {
+    const user = userEvent.setup()
+    const view = render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Custom session equipment mode' }),
+      'custom',
+    )
+    expect(screen.queryByRole('button', { name: 'Select lever machine for this session' })).not.toBeInTheDocument()
+
+    try {
+      mocks.equipment.push('lever machine')
+      view.rerender(<WorkoutHome />)
+
+      expect(screen.getByRole('button', { name: 'Select lever machine for this session' })).toBeVisible()
+    } finally {
+      mocks.equipment.pop()
+    }
   })
 
   it('shows the local training-day status and plan link', () => {

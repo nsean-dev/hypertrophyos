@@ -45,7 +45,8 @@ secondary groups; the operation layer revalidates ids and weights before writing
 
 The Exercise Library provides a Create Custom Exercise form and labels custom rows. A custom
 exercise detail page supports editing all metadata and deleting the record when it is unused.
-Deletion is rejected when any workout slot or saved/program template references the id, because
+Deletion is rejected when any workout slot, saved/program template, current-cycle replacement,
+Plan or program focus intent, or Plan/GymProfile machine-station mapping references the id, because
 removing the content would make historical or planned records unreadable. Editing does not
 rewrite logged sets; recovery, target, strength, and report calculations intentionally derive
 from the current exercise metadata, and the UI keeps the operation local and explicit.

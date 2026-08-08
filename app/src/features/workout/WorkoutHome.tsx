@@ -58,7 +58,10 @@ import { usePlanConfig } from '../../ui/hooks'
 import type { PlanConfig } from '../../types'
 
 type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
-const SESSION_EQUIPMENT_OPTIONS = EQUIPMENT.filter((equipment) => equipment !== 'body only')
+
+function listSessionEquipmentOptions() {
+  return EQUIPMENT.filter((equipment) => equipment !== 'body only')
+}
 
 function parseSessionDuration(raw: string): number | undefined | null {
   if (raw.trim() === '') return undefined
@@ -90,6 +93,7 @@ export default function WorkoutHome() {
   const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
   const [analyticsScope, setAnalyticsScope] = useState<DashboardAnalyticsScope>('all_workouts')
+  const sessionEquipmentOptions = listSessionEquipmentOptions()
 
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
   const active = useLiveQuery(() => db.workouts.where('status').equals('in_progress').toArray(), [])
@@ -673,7 +677,7 @@ export default function WorkoutHome() {
                 <div className="mt-3 rounded-lg border border-ink/[0.08] bg-base-deep p-3">
                   <p className="text-xs text-muted-deep">Choose one or more equipment types for this workout only.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Custom session equipment choices">
-                    {SESSION_EQUIPMENT_OPTIONS.map((equipment) => {
+                    {sessionEquipmentOptions.map((equipment) => {
                       const selected = sessionEquipment.includes(equipment)
                       return (
                         <button

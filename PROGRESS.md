@@ -5,6 +5,7 @@
 ---
 
 ## Completed
+- **P4 — Preserve custom-exercise source links through deletion and refresh transient equipment choices (2026-08-08):** closed two local-content lifecycle gaps found during primary review. Custom exercise deletion now checks workout/template slots, current-cycle replacements, Plan/program focus intent, and Plan/GymProfile machine-station mappings inside one read/write transaction before removing the row; a pure reference helper and regression matrix cover every source-link class. Workout Home's one-session equipment picker now reads the live in-memory equipment list each render, so a new custom equipment label is available without a module reload. Updated `Custom-Exercise-Spec.md` and `Data-Model.md`; no backup version, logged-set, or derived-engine contract changed.
 - **P4 — Keep hydrated custom exercises visible in plan selectors (2026-08-08):** reconciled the
   focus-lift and machine-station contracts with the custom-exercise library. Plan and structured
   program focus selectors, plus machine-station mapping, now derive options from the current

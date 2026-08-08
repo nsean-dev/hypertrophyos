@@ -77,8 +77,9 @@ engines can resolve them synchronously after app startup hydration. Custom recor
 strength, cardio, or stretching categories; strength records are generator candidates while
 custom activity records are manually selected and use the existing duration-based logger. Each
 record has one primary canonical muscle link (weight 1.0), optional secondary links (weight 0.5),
-editable metadata/instructions, and no images. Deletion is blocked once a workout slot or
-saved/program template references the id; editing leaves logged sets untouched and derived
+editable metadata/instructions, and no images. Deletion is blocked while any workout/template
+slot, current-cycle replacement, Plan or program focus intent, or Plan/GymProfile machine-station
+mapping references the id; editing leaves logged sets untouched and derived
 analytics use the current content mapping. Strength custom rows may provide an optional
 `bodyweight_load_fraction`; recovery, volume, and strength use it only for bodyweight/unloaded
 rows, while absent/null values preserve the shared fallback. Optional aliases are normalized
@@ -145,7 +146,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | goal | enum | build_muscle / strength / endurance / general |
 | fitness_discipline | enum | general_fitness / bodybuilding / powerlifting / olympic_weightlifting; specializes movement selection while `goal` retains rep-range meaning |
 | focus_muscle_targets | array | canonical muscle id + point count; total points capped at 5 |
-| focus_exercise_ids | string[] | ordered unique bundled strength exercise ids; max 3; empty preserves generator fallback |
+| focus_exercise_ids | string[] | ordered unique normalized strength exercise ids, including hydrated custom rows; max 3; empty preserves generator fallback |
 | deprioritized_muscle_group_ids | int[] | canonical muscle ids; capped at 5 and mutually exclusive with focus |
 | limitation_tags | enum[] | conservative movement-family filters; known tags only, ordered and unique; see `Movement-Limitations-Spec.md` |
 | limitation_notes | text? | local injuries/limitations planning note |
@@ -156,7 +157,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | cable_weights_kg | float[] | optional exact cable-stack load inventory |
 | machine_weights_kg | float[] | optional exact machine load inventory |
 | band_resistance_kg | float[] | optional estimated resistance checkpoints for banded movements; bands vary by stretch and angle |
-| machine_station_profiles | array? | optional named machine stations; each maps machine exercise ids to exact stack checkpoints and an optional station increment; see `Machine-Inventory-Spec.md` |
+| machine_station_profiles | array? | optional named machine stations; each maps bundled or hydrated custom machine exercise ids to exact stack checkpoints and an optional station increment; see `Machine-Inventory-Spec.md` |
 | bar_weight_kg | float | bar used by the plate calculator; copied from the active `GymProfile` or edited directly |
 | available_plates_kg | float[] | plate denominations available per side for barbell loading; copied from the active `GymProfile` or edited directly; also derives barbell progression/generator load steps when no exact load list overrides it |
 
@@ -475,7 +476,7 @@ workout; the logged sets from that workout remain the only performance source of
 | goal | enum | mirrors `PlanConfig.goal` |
 | focus_muscle_targets | array? | optional editable program-generation intent using canonical ids and a five-point total cap; legacy rows default to empty |
 | deprioritized_muscle_group_ids | int[]? | editable program-generation intent capped at five and mutually exclusive with focus targets; legacy rows default to empty |
-| focus_exercise_ids | string[]? | optional ordered program-generation focus-lift intent; normalized unique bundled strength-exercise ids, capped at three; legacy rows default to empty |
+| focus_exercise_ids | string[]? | optional ordered program-generation focus-lift intent; normalized unique strength-exercise ids, including hydrated custom rows, capped at three; legacy rows default to empty |
 | gym_profile_id | FK? | optional selected gym profile |
 | deload_mode | enum | none / first_cycle / last_cycle; applies a one-set, 10% load reduction to rep-based slots in the selected boundary cycle |
 | created_at / updated_at | datetime | |
