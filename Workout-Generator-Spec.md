@@ -26,6 +26,13 @@ PlanConfig + GymProfile equipment + MuscleRecoveryState + Exercise DB + recent h
 
 Each stage is a pure function of its inputs — easy to test in isolation.
 
+### History time boundary
+
+History is evaluated as of the generator's `now` value. Any logged set with `loggedAt > now`
+is ignored before history is used for recovery, strength, weekly-target context, recent-exercise
+variability, last-weight fallback, or detailed progression. This keeps imported or clock-skewed
+future rows from changing a workout recommendation before that time has actually arrived.
+
 ---
 
 ## Stage 1 — Today's muscle emphasis

@@ -1,7 +1,7 @@
 // @vitest-environment node
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { GeneratedWorkout } from '../engines/generator'
+import type { GeneratedWorkout, GeneratorInput } from '../engines/generator'
 import type { Program, Workout, WorkoutTemplate } from '../types'
 
 const mocks = vi.hoisted(() => ({
@@ -294,5 +294,54 @@ describe('regenerateGeneratedProgram', () => {
       expect.objectContaining({ programRevision: 1 }),
     ])
     expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({ revision: 1 }))
+  })
+
+  it('ignores future-dated history when rebuilding generator input', async () => {
+    const now = 1_700_000_000_000
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const currentSet = {
+      id: 'current-set',
+      workoutExerciseId: 'we-history',
+      setIndex: 0,
+      reps: 8,
+      weightKg: 50,
+      durationS: null,
+      distanceM: null,
+      incline: null,
+      resistance: null,
+      isWarmup: false,
+      note: null,
+      multiplier: 1,
+      rir: 2,
+      hitFailure: false,
+      loggedAt: now - 3_600_000,
+    }
+    const futureSet = { ...currentSet, id: 'future-set', weightKg: 99, loggedAt: now + 3_600_000 }
+    mocks.db.exerciseSets.where.mockReturnValue({
+      aboveOrEqual: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([currentSet, futureSet]),
+      }),
+    })
+    mocks.db.workoutExercises.bulkGet.mockResolvedValue([{
+      id: 'we-history',
+      exerciseId: 'bench',
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 50,
+    }])
+
+    try {
+      await regenerateGeneratedProgram(program.id)
+    } finally {
+      dateNow.mockRestore()
+    }
+
+    expect(mocks.computeRecovery.mock.calls[0]?.[0]).toEqual([currentSet])
+    expect(mocks.computeStrength.mock.calls[0]?.[0]).toEqual([currentSet])
+    expect(mocks.computeWeeklyTargets.mock.calls[0]?.[0]).toEqual([currentSet])
+    const generatorInput = mocks.generateWorkout.mock.calls[0]?.[0] as GeneratorInput
+    expect(generatorInput.lastWeightByExercise.get('bench')).toBe(50)
+    expect(generatorInput.recentExerciseIds.has('bench')).toBe(true)
+    expect(generatorInput.progressionByExercise?.get('bench')?.performance).toEqual([currentSet])
   })
 })

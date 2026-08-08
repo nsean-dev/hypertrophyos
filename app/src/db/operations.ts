@@ -492,7 +492,8 @@ async function getCurrentGeneratorInput(): Promise<CurrentGeneratorInput> {
   const now = Date.now()
   const historyDays = Math.max(RECOVERY_CONFIG.capacityWindowDays, STRENGTH_CONFIG.recencyWindowDays)
   const cut = now - historyDays * 86_400_000
-  const sets = await db.exerciseSets.where('loggedAt').aboveOrEqual(cut).toArray()
+  const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cut).toArray())
+    .filter((set) => set.loggedAt <= now)
   const weIds = [...new Set(sets.map((s) => s.workoutExerciseId))]
   const wes = await db.workoutExercises.bulkGet(weIds)
   const exerciseIdByWe = new Map<string, string>()
