@@ -10,6 +10,7 @@ import { effectiveLoad } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import { estimateCalories } from '../../engines/calories'
 import { localDateInputToMs, localDateInputValue, localDayKey } from '../../lib/date'
+import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { MedalIcon } from '../../ui/icons'
 import Calendar from './Calendar'
 
@@ -34,13 +35,16 @@ export default function Log() {
   const [pastSaving, setPastSaving] = useState(false)
   const [pastError, setPastError] = useState<string | null>(null)
   const summaries = useLiveQuery(async () => {
+    const now = Date.now()
     // Three bulk reads + in-memory grouping, instead of ~2N+1 nested queries that
     // were observably slow at hundreds of workouts.
-    const [workouts, allWes, allSets] = await Promise.all([
+    const [queriedWorkouts, allWes, queriedSets] = await Promise.all([
       db.workouts.where('status').equals('completed').toArray(),
       db.workoutExercises.toArray(),
       db.exerciseSets.toArray(),
     ])
+    const workouts = queriedWorkouts.filter((workout) => isWorkoutVisibleAt(workout, now))
+    const allSets = filterSetsAt(queriedSets, now)
     const wesByWorkout = new Map<string, typeof allWes>()
     for (const we of allWes) {
       const arr = wesByWorkout.get(we.workoutId)

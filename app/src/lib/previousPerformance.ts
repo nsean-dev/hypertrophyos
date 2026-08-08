@@ -1,4 +1,5 @@
 import type { ExerciseSet, Workout } from '../types'
+import { filterSetsAt, isWorkoutVisibleAt } from './historyTime'
 
 export interface PreviousExerciseCandidate {
   workout: Workout
@@ -18,12 +19,6 @@ function sessionDate(candidate: PreviousExerciseCandidate): number {
   return candidate.sets.reduce((latest, set) => Math.max(latest, set.loggedAt), 0)
 }
 
-function workoutIsVisibleAt(workout: Workout, asOf: number | undefined): boolean {
-  if (asOf == null) return true
-  return (workout.startedAt == null || workout.startedAt <= asOf) &&
-    (workout.completedAt == null || workout.completedAt <= asOf)
-}
-
 /** Select the latest completed same-exercise session as of an optional evaluation time. */
 export function selectPreviousExercisePerformance(
   candidates: PreviousExerciseCandidate[],
@@ -34,12 +29,12 @@ export function selectPreviousExercisePerformance(
     .filter((candidate) => (
       candidate.workout.id !== currentWorkoutId &&
       candidate.workout.status === 'completed' &&
-      workoutIsVisibleAt(candidate.workout, asOf)
+      (asOf == null || isWorkoutVisibleAt(candidate.workout, asOf))
     ))
     .map((candidate) => {
       const sets = asOf == null
         ? candidate.sets
-        : candidate.sets.filter((set) => set.loggedAt <= asOf)
+        : filterSetsAt(candidate.sets, asOf)
       const asOfCandidate = { ...candidate, sets }
       return {
         workoutId: candidate.workout.id,

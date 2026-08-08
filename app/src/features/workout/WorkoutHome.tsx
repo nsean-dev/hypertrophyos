@@ -30,6 +30,7 @@ import {
 } from '../../db/operations'
 import type { GenerateWorkoutOptions, GymProfileSummary, TemplateStartOptions } from '../../db/operations'
 import { parseNonNegative } from '../../lib/num'
+import { isWorkoutVisibleAt } from '../../lib/historyTime'
 import { formatProgramProgress } from '../../lib/programs'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -97,7 +98,14 @@ export default function WorkoutHome() {
     [],
   )
   const recent = useLiveQuery(
-    () => db.workouts.where('status').equals('completed').reverse().limit(3).sortBy('completedAt'),
+    async () => {
+      const now = Date.now()
+      const workouts = await db.workouts.where('status').equals('completed').toArray()
+      return workouts
+        .filter((workout) => isWorkoutVisibleAt(workout, now))
+        .sort((a, b) => (b.completedAt ?? b.startedAt ?? 0) - (a.completedAt ?? a.startedAt ?? 0))
+        .slice(0, 3)
+    },
     [],
   )
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
@@ -328,7 +336,9 @@ export default function WorkoutHome() {
   const activeWorkout = active?.[0]
   const pausedWorkouts = paused ?? []
   const onDemandWorkouts = listOnDemandWorkouts()
-  const recentSorted = (recent ?? []).sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0))
+  const recentSorted = (recent ?? []).sort(
+    (a, b) => (b.completedAt ?? b.startedAt ?? 0) - (a.completedAt ?? a.startedAt ?? 0),
+  )
   const templateList = templates ?? []
   const gymProfileList: GymProfileSummary[] = gymProfiles ?? []
   const activeGymProfile = gymProfileList.find(({ profile }) => profile.id === plan.activeGymProfileId) ?? null

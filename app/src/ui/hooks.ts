@@ -26,6 +26,7 @@ import {
   type PreviousExercisePerformance,
 } from '../lib/previousPerformance'
 import { selectAnalyticsSets } from '../lib/analyticsScope'
+import { filterSetsAt } from '../lib/historyTime'
 import { summarizeTopExercises, type TopExerciseSummary } from '../lib/exerciseInsights'
 import { summarizeVolumeMix, type VolumeMixSummary } from '../lib/volume'
 import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet, WorkoutExercise } from '../types'
@@ -55,7 +56,7 @@ export async function loadAnalyticsSets(
   const queriedSets = minLoggedAt == null
     ? await db.exerciseSets.toArray()
     : await db.exerciseSets.where('loggedAt').aboveOrEqual(minLoggedAt).toArray()
-  const sets = queriedSets.filter((set) => set.loggedAt <= now)
+  const sets = filterSetsAt(queriedSets, now)
   if (programId === undefined) return sets
 
   const [workouts, workoutExercises] = await Promise.all([

@@ -6,6 +6,7 @@ import { getExercise } from '../../db/content'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
+import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
 import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../../engines/strength'
@@ -32,12 +33,15 @@ export default function ExerciseHistory() {
 
   const sessions = useLiveQuery(async () => {
     if (!exerciseId) return []
+    const now = Date.now()
     const wes = await db.workoutExercises.where('exerciseId').equals(exerciseId).toArray()
     const out: Session[] = []
     for (const we of wes) {
-      const sets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
+      const queriedSets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
+      const sets = filterSetsAt(queriedSets, now)
       if (sets.length === 0) continue
       const workout = await db.workouts.get(we.workoutId)
+      if (workout && !isWorkoutVisibleAt(workout, now)) continue
       out.push({
         date: workout?.completedAt ?? workout?.startedAt ?? sets[0].loggedAt,
         workoutName: workout?.name ?? 'Workout',

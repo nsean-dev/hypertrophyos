@@ -15,6 +15,7 @@ import {
 import { FRESH_THRESHOLD } from '../../engines/recovery'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { localDayKey } from '../../lib/date'
+import { isWorkoutVisibleAt } from '../../lib/historyTime'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
 import { surface, reportError } from '../../ui/errors'
@@ -665,7 +666,11 @@ function RegionGroups({ render }: { render: (id: number, name: string) => React.
 
 function RecoveryView() {
   const recovery = useRecovery()
-  const completed = useLiveQuery(() => db.workouts.where('status').equals('completed').toArray(), [])
+  const completed = useLiveQuery(async () => {
+    const now = Date.now()
+    const workouts = await db.workouts.where('status').equals('completed').toArray()
+    return workouts.filter((workout) => isWorkoutVisibleAt(workout, now))
+  }, [])
   if (recovery === undefined) {
     return <div className="p-6 text-center text-sm text-muted-deep">Loading recovery...</div>
   }
