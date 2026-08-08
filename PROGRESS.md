@@ -5,6 +5,18 @@
 ---
 
 ## Completed
+- **Design/code sync — use normalized muscle-link weights in generator credit (2026-08-08):**
+  reviewed the current schema, canonical taxonomy, recovery/generator/strength boundaries,
+  local-first scope, and logged-set source-of-truth invariant against their companion specs. The
+  primary implementation matched those contracts except for one generator compound-credit path
+  that hard-coded secondary credit at `0.5`; it now consumes the normalized
+  `ExerciseMuscle.weight`, keeping the generator aligned with the same source content used by
+  recovery, targets, and strength. Updated the regression helper to derive credit from the link
+  weight. The sync also identified a design-layer decision still pending: `Strength-Scoring-Spec.md`
+  and the Technical Design summary describe persisted strength time-series/PR flags, while the
+  current implementation intentionally derives those views from logged sets on demand. No design
+  edit was applied without confirmation. Verification: focused generator suite (52/52) passed;
+  full gates and the final primary commit follow.
 - **P4 — Reject dangling custom metadata links on full backup restore (2026-08-08):** closed a
   restore-integrity gap found during primary review. Full-backup validation now rejects missing
   `custom_*` references in PlanConfig focus lifts, PlanConfig machine-station mappings, Program

@@ -97,10 +97,12 @@ function compoundSecondarySetTotal(
 ): number {
   return gen.exercises.reduce((sum, item) => {
     const exercise = getExercise(item.exerciseId)
-    const isCompoundSecondary = exercise?.mechanic === 'compound' && exercise.muscles.some(
-      (muscle) => muscle.muscleGroupId === muscleGroupId && muscle.role === 'secondary',
-    )
-    return sum + (isCompoundSecondary ? item.targetSets * 0.5 : 0)
+    const secondary = exercise?.mechanic === 'compound'
+      ? exercise.muscles.find(
+        (muscle) => muscle.muscleGroupId === muscleGroupId && muscle.role === 'secondary',
+      )
+      : undefined
+    return sum + (secondary ? item.targetSets * secondary.weight : 0)
   }, 0)
 }
 

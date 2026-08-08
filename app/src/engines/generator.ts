@@ -799,7 +799,7 @@ function selectExercises(
     if (ex.mechanic === 'compound') {
       for (const m of ex.muscles) {
         if (m.role !== 'secondary' || !stimulusNeed.has(m.muscleGroupId)) continue
-        const credit = exSets * 0.5
+        const credit = exSets * m.weight
         secondaryCreditByMuscle.set(
           m.muscleGroupId,
           (secondaryCreditByMuscle.get(m.muscleGroupId) ?? 0) + credit,
