@@ -66,7 +66,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 ├─────────────────────────────────────────────┤
 │ Engines:  Recovery │ Generator │ Strength    │  ← pure functions over the data layer
 ├─────────────────────────────────────────────┤
-│ Data layer:  local DB (SQLite/Core Data)     │  ← log is source of truth; derived data cached
+│ Data layer:  local DB (Dexie/IndexedDB)     │  ← log is source of truth; derived data cached
 ├─────────────────────────────────────────────┤
 │ Content:  exercises.json import + images     │
 └─────────────────────────────────────────────┘

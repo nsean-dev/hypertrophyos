@@ -174,9 +174,10 @@ Deleting a program with any workout provenance is refused because removing the `
 ids would orphan historical source links. The UI directs the user to archive the program instead;
 unstarted programs can still be deleted normally. Archiving never removes source rows or history.
 
-## First data model
+## Implemented source data model
 
-The first implementation should add the smallest source records needed for ordered program days:
+The current implementation stores the smallest source records needed for ordered program days,
+with additive revision and generation-intent fields preserved for legacy rows and backups:
 
 ```ts
 export type ProgramStatus = 'active' | 'library' | 'completed' | 'archived'
@@ -202,6 +203,7 @@ export interface Program {
   focusExerciseIds?: string[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
+  revision?: number
   createdAt: number
   updatedAt: number
 }
@@ -270,8 +272,8 @@ rewrites a workout or logged set.
 ## Program-derived workouts
 
 Starting a program day creates a fresh in-progress workout from that day's template. The workout
-creation must still create zero `ExerciseSet` rows. The code phase should add nullable provenance
-fields to `Workout`:
+creation still creates zero `ExerciseSet` rows. The current implementation stores these nullable
+provenance fields on `Workout`:
 
 - `programId`
 - `programTemplateId`

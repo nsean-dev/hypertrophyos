@@ -626,13 +626,21 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 ---
 
-## Open design decisions (deliberately deferred)
-1. **Recovery model math** — fatigue accumulation + decay curve per muscle.
-2. **Est. 1RM and rep-max tuning** — the current implementation uses Epley for working sets and derives 3RM/10RM projections from it; alternate formulas can be compared later if useful.
-3. **Muscle "strength score"** — how per-exercise 1RMs roll up to a per-muscle and overall number (Fitbod's is proprietary; ours must be our own and documented).
-4. **Generator algorithm** — selection given plan config + recovery + variability.
+## Implemented engine contracts
+The original Phase 2/3 intelligence placeholders are now implemented as pure, unit-tested
+functions over the logged-set source of truth:
 
-These are the remaining "intelligence" pieces from the MVP roadmap (Phase 2/3); the schema above gives them everything they need to read and write.
+1. **Recovery model math** — fatigue accumulation, muscle-specific decay, and capacity are
+   defined in `Recovery-Model-Spec.md` and implemented in `app/src/engines/recovery.ts`.
+2. **Est. 1RM and rep-max projections** — working-set Epley values and the derived 3RM/10RM
+   projections are defined in `Strength-Scoring-Spec.md` and implemented in the strength engine
+   and Exercise History helpers.
+3. **Muscle strength scores** — per-exercise values roll up through the canonical 14-group
+   involvement weights into per-muscle and overall scores as defined in
+   `Strength-Scoring-Spec.md`.
+4. **Workout generator** — plan, recovery, weekly-target, variability, selection, prescription,
+   and assembly stages are defined in `Workout-Generator-Spec.md` and implemented in
+   `app/src/engines/generator.ts`.
 
-## Suggested next step
-Pick one of the deferred engines to design — I'd start with the **recovery model**, since the generator and the body map both depend on it, and it's the single feature that most defines the app. I can write a detailed spec for it (inputs, formula, decay, worked example) next.
+The formulas and tunable values remain deliberately adjustable as real logged data accumulates;
+that is calibration work, not an unimplemented engine or a missing source schema.

@@ -252,7 +252,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 
 ---
 
-## Suggested next steps
+## Original planning checklist (historical)
 
 1. **Product spec** — turn this inventory into a written spec with screen flows and acceptance criteria.
 2. **MVP prioritization** — decide which systems are v1 (logging, history, manual workouts) vs later (recovery model, auto-generation, strength scoring).
