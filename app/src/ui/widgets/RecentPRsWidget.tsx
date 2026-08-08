@@ -1,10 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { findPRSetIds } from '../../engines/strength'
+import { findRecentPersonalRecords } from '../../lib/recentPRs'
 import { loadAnalyticsSets, useSettings } from '../hooks'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { MedalIcon } from '../icons'
+
+const RECENT_PR_WINDOW_DAYS = 30
 
 interface RecentPRsWidgetProps {
   programId?: string | null
@@ -17,70 +19,24 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
   
   const recentPRs = useLiveQuery(async () => {
     const now = Date.now()
-    const recentSets = await loadAnalyticsSets(programId, now - 30 * 24 * 60 * 60 * 1000) // Last 30 days
+    const minLoggedAt = now - RECENT_PR_WINDOW_DAYS * 24 * 60 * 60 * 1000
+    // Load the complete selected scope so PR detection can compare against the all-time running
+    // record. The 30-day window is only for which already-validated records we display.
+    const sets = await loadAnalyticsSets(programId)
 
     // Get exercise map for sets
-    const workoutExerciseIds = [...new Set(recentSets.map(s => s.workoutExerciseId))]
+    const workoutExerciseIds = [...new Set(sets.map(s => s.workoutExerciseId))]
     const workoutExercises = await db.workoutExercises.bulkGet(workoutExerciseIds)
     const exerciseMap = new Map<string, string>()
     for (const we of workoutExercises) {
       if (we) exerciseMap.set(we.id, we.exerciseId)
     }
-
-    // Find PR sets - group by exercise and call findPRSetIds for each
-    const prSetIds = new Set<string>()
-    
-    // Group sets by exerciseId
-    const setsByExercise = new Map<string, typeof recentSets>()
-    for (const set of recentSets) {
-      const exerciseId = exerciseMap.get(set.workoutExerciseId)
-      if (!exerciseId) continue
-      if (!setsByExercise.has(exerciseId)) {
-        setsByExercise.set(exerciseId, [])
-      }
-      setsByExercise.get(exerciseId)!.push(set)
-    }
-    
-    // Find PRs for each exercise
-    for (const [exerciseId, exerciseSets] of setsByExercise) {
-      const exercisePRs = findPRSetIds(
-        exerciseSets,
-        exerciseId,
-        settings.bodyweightKg
-        // cfg uses default STRENGTH_CONFIG
-      )
-      exercisePRs.forEach(id => prSetIds.add(id))
-    }
-
-    // Get PR sets with their exercise info
-    const prSets = recentSets.filter(s => prSetIds.has(s.id))
-    
-    // Group by exercise and get the most recent PR for each
-    const exercisePRs = new Map<string, { set: typeof prSets[0], est1RM: number, exerciseName: string }>()
-    
-    for (const set of prSets) {
-      const exerciseId = exerciseMap.get(set.workoutExerciseId)
-      if (!exerciseId) continue
-      
-      const exercise = getExercise(exerciseId)
-      if (!exercise) continue
-      
-      // Calculate est1RM for this set
-      const weight = set.weightKg || 0
-      const reps = set.reps || 0
-      const multiplier = set.multiplier || 1
-      const est1RM = weight * multiplier * (1 + Math.min(reps, 12) / 30)
-      
-      const existing = exercisePRs.get(exerciseId)
-      if (!existing || set.loggedAt > existing.set.loggedAt) {
-        exercisePRs.set(exerciseId, { set, est1RM, exerciseName: exercise.name })
-      }
-    }
-    
-    // Convert to array and sort by recency
-    return Array.from(exercisePRs.values())
-      .sort((a, b) => b.set.loggedAt - a.set.loggedAt)
-      .slice(0, 3) // Top 3 most recent PRs
+    const records = findRecentPersonalRecords(sets, exerciseMap, settings.bodyweightKg, minLoggedAt)
+    return records.flatMap((record) => {
+      const exercise = getExercise(record.exerciseId)
+      if (!exercise) return []
+      return [{ set: record.set, est1RM: record.est1RMKg, exerciseName: exercise.name }]
+    })
   }, [settings.bodyweightKg, programId])
 
   if (!recentPRs || recentPRs.length === 0) {
@@ -119,6 +75,9 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
     return `${Math.round(kg)} kg`
   }
 
+  const formatLoggedLoad = (weightKg: number | null) =>
+    weightKg != null && weightKg > 0 ? formatWeight(weightKg) : 'bodyweight'
+
   return (
     <div className="rounded-card border border-ink/10 bg-surface p-4">
       <div className="flex items-center justify-between">
@@ -147,7 +106,7 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
                 </p>
               </div>
               <p className="mt-1 text-xs text-muted-deep">
-                {formatDate(set.loggedAt)} • {set.reps} reps × {formatWeight(set.weightKg || 0)}
+                {formatDate(set.loggedAt)} • {set.reps} reps × {formatLoggedLoad(set.weightKg)}
               </p>
             </div>
             <div className="shrink-0">
