@@ -3,6 +3,7 @@ import { buildEnhancedWorkoutReport, enhancedReportToText } from './enhancedWork
 import { db } from '../db/db'
 import { computeRecovery } from '../engines/recovery'
 import { computeWeeklyTargets } from '../engines/targets'
+import { findPRSetIds, setEst1RM } from '../engines/strength'
 
 // Mock the database module
 vi.mock('../db/db', () => ({
@@ -47,6 +48,7 @@ vi.mock('../db/content', () => ({
 // Mock the engines
 vi.mock('../engines/strength', () => ({
   findPRSetIds: vi.fn(() => new Set()),
+  setEst1RM: vi.fn(() => 0),
   STRENGTH_CONFIG: {},
 }))
 
@@ -260,6 +262,66 @@ describe('enhancedWorkoutReport', () => {
     expect(report.exercises).toHaveLength(1)
     expect(report.exercises[0].sets).toHaveLength(1)
     expect(report.exercises[0].sets[0].reps).toBe(currentSet.reps)
+  })
+
+  it('uses the canonical bodyweight est-1RM for report PR values', async () => {
+    const completedAt = Date.now()
+    const pullupSet = {
+      id: 'pullup-pr',
+      workoutExerciseId: 'pullup-we',
+      setIndex: 0,
+      reps: 5,
+      weightKg: null,
+      isWarmup: false,
+      multiplier: 1,
+      loggedAt: completedAt,
+    }
+
+    vi.mocked(findPRSetIds).mockReturnValue(new Set(['pullup-pr']))
+    vi.mocked(setEst1RM).mockReturnValue(93.33)
+    vi.mocked(db.workouts.get).mockResolvedValue({
+      id: 'pullup-workout',
+      name: 'Pull Day',
+      completedAt,
+      startedAt: completedAt - 30 * 60000,
+    } as any)
+    vi.mocked(db.workoutExercises.where).mockReturnValue({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve([{
+          id: 'pullup-we',
+          workoutId: 'pullup-workout',
+          exerciseId: 'pullups',
+          orderIndex: 0,
+        }])),
+      })),
+    } as any)
+    vi.mocked(db.exerciseSets.where).mockReturnValue({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve([pullupSet])),
+      })),
+    } as any)
+    vi.mocked(db.workoutExercises.toArray).mockResolvedValue([{
+      id: 'pullup-we',
+      workoutId: 'pullup-workout',
+      exerciseId: 'pullups',
+      orderIndex: 0,
+    }] as any)
+    vi.mocked(db.exerciseSets.toArray).mockResolvedValue([pullupSet] as any)
+    vi.mocked(db.settings.get).mockResolvedValue({ bodyweightKg: 80, units: 'kg' } as any)
+    vi.mocked(db.planConfig.get).mockResolvedValue({
+      experience: 'intermediate',
+      goal: 'build_muscle',
+    } as any)
+
+    const report = await buildEnhancedWorkoutReport('pullup-workout')
+
+    expect(setEst1RM).toHaveBeenCalledWith(pullupSet, 'pullups', 80, expect.any(Object))
+    expect(report.prs).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        exerciseId: 'pullups',
+        value: 93.33,
+      }),
+    ]))
   })
 
   it('should convert enhanced report to text', () => {

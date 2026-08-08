@@ -26,6 +26,9 @@ but are not included in PR, volume, or target math. When a slot carries persiste
 metadata, workout detail also shows its advisory action and reason text alongside the exercise
 rows; this explanation does not drive report calculations or replace the logged sets.
 
+Report PR values use the strength engine's canonical est-1RM calculation, including bodyweight
+proxy loads and the configured rep cap.
+
 For a planned or in-progress workout, the share summary contains the workout status, exercise order,
 target sets/reps or duration, optional rep bounds, target load, rest, target RIR, set-type default,
 and tempo cue. It does not claim completed volume, calories, PRs, recovery, or target progress. An

@@ -3,7 +3,7 @@ import { getExercise } from '../db/content'
 import { formatWeight, kgToDisplay } from './units'
 import { totalVolumeKg } from './volume'
 import { estimateCalories } from '../engines/calories'
-import { findPRSetIds, STRENGTH_CONFIG } from '../engines/strength'
+import { findPRSetIds, setEst1RM, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets } from '../engines/targets'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { muscleName } from './muscleMap'
@@ -266,13 +266,10 @@ async function detectPRs(
     const prSets = exerciseSets.filter(s => prSetIds.has(s.id))
     
     for (const prSet of prSets) {
-      // Calculate est1RM for this PR set
-      const weight = prSet.weightKg ?? 0
-      const reps = prSet.reps ?? -1
-      const multiplier = prSet.multiplier || 1
-      
-      // Simple est1RM calculation (Epley formula)
-      const est1RM = weight * multiplier * (1 + reps / 30)
+      // Display the same canonical est-1RM that identified the PR, including
+      // bodyweight proxy loads and the configured rep cap.
+      const est1RM = setEst1RM(prSet, exerciseId, bodyweightKg, STRENGTH_CONFIG)
+      if (est1RM <= 0) continue
       
       prs.push({
         exerciseId,
