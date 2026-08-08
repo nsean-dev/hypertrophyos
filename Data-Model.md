@@ -623,11 +623,15 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves
-  existing workouts/templates untouched.
+  existing workouts/templates untouched. The optional `data.customExercises` array carries every
+  referenced user exercise definition; imported custom rows receive fresh ids and all slot references
+  are rewritten to those local ids.
 - **Program JSON (format v1):** one `Program` plus its ordered `WorkoutTemplate` day plans,
   `TemplateExercise` slots, and optional `ProgramCycleOverride` rows can be exported as a portable
-  `kind: "program"` file. Import is additive and rewrites all program/template/slot/override ids
-  locally; older files without the optional array remain valid.
+  `kind: "program"` file. The optional `data.customExercises` array carries every referenced user
+  exercise from focus intent, template slots, or cycle-only replacements. Import is additive and
+  rewrites all program/template/slot/override/custom ids locally; older files without the optional
+  arrays remain valid, while a `custom_*` reference without its definition is rejected.
 
 ---
 

@@ -157,10 +157,12 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   changed. Program-owned templates are rejected until the program editor owns that mutation.
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
-  and deterministically sorted `data.templateExercises`.
+  deterministically sorted `data.templateExercises`, and the referenced user rows in optional
+  `data.customExercises`.
 - `importWorkoutTemplateJson(text) -> templateId` parses/normalizes that file, rejects duplicate
-  source slot ids before remapping, builds fresh local records with `buildImportedTemplateRecords`,
-  and inserts the new template + slots in one tx.
+  source slot/custom ids before remapping, builds fresh local records with
+  `buildImportedTemplateRecords`, remaps custom exercise references to fresh local ids, and inserts
+  the new template, slots, and custom rows in one tx.
 
 ## Backup / restore (`operations.ts`) — template addition in version 2, backward compatible
 
@@ -230,7 +232,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   deterministic replacement ranking and the DB operation updates only the future template plan.
 - Template export/import: portable template files normalize with backup-grade sanitation; malformed
   files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
-  get fresh local ids, standalone provenance, and contiguous slot order.
+  get fresh local ids, standalone provenance, and contiguous slot order. Referenced custom exercise
+  definitions round-trip with fresh ids, while an unresolved `custom_*` reference is rejected.
 - Backup: v2 export→normalize preserves templates; **v1 fixture (no template arrays) → empty arrays**;
   a **version:3 fixture throws** `/unsupported.*version/i`; orphan `templateExercise` throws
   `/missing template/i`; deterministic export ordering for multiple templates/exercises.

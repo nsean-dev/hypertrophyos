@@ -103,6 +103,19 @@ function idGen(): (prefix: string) => string {
   return (prefix) => `${prefix}_${++n}`
 }
 
+function portableCustomExercise(id = 'custom_exported_press') {
+  return buildCustomExerciseRecord(
+    {
+      name: 'Personal Export Press',
+      aliases: ['Export Press Variant'],
+      level: 'intermediate',
+      mechanic: 'compound',
+      primaryMuscleGroupId: 2,
+    },
+    id,
+  )
+}
+
 function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
   return {
     id: 'we_x',
@@ -2281,6 +2294,7 @@ describe('Workout template JSON export/import', () => {
             orderIndex: 1,
           }),
         ],
+        customExercises: [] as unknown[],
       },
     }
   }
@@ -2322,6 +2336,29 @@ describe('Workout template JSON export/import', () => {
     expect(result.templateExercises[1].minReps).toBe(6)
     expect(result.templateExercises[1].maxReps).toBe(10)
     expect(result.templateExercises[1].progressionMode).toBe('reps_first')
+  })
+
+  it('imports referenced custom exercise content with a fresh remapped id', () => {
+    const fixture = templateExportFixture()
+    const custom = portableCustomExercise()
+    fixture.data.customExercises = [custom]
+    fixture.data.templateExercises[0].exerciseId = custom.id
+
+    const exported = normalizeWorkoutTemplateExport(fixture)
+    const result = buildImportedTemplateRecords(exported, { now: 8000, makeId: idGen() })
+
+    expect(result.customExercises).toMatchObject([
+      { id: 'custom_2', name: 'Personal Export Press', isCustom: true, source: 'user' },
+    ])
+    expect(result.templateExercises.find((exercise) => exercise.exerciseId === 'custom_2')).toBeDefined()
+    expect(result.templateExercises.some((exercise) => exercise.exerciseId === custom.id)).toBe(false)
+  })
+
+  it('rejects a portable template custom exercise reference without its definition', () => {
+    const fixture = templateExportFixture()
+    fixture.data.templateExercises[0].exerciseId = 'custom_missing'
+
+    expect(() => normalizeWorkoutTemplateExport(fixture)).toThrow(/missing custom exercise/i)
   })
 
   it('rejects an exercise that points outside the exported template', () => {
@@ -2373,6 +2410,7 @@ describe('Program JSON export/import', () => {
           sessionDurationMin: 45,
           trainingSplit: 'upper_lower',
           goal: 'build_muscle',
+          focusExerciseIds: [] as string[],
           gymProfileId: null,
           deloadMode: 'none',
           createdAt: 1000,
@@ -2392,6 +2430,7 @@ describe('Program JSON export/import', () => {
             programId: 'prog_old',
             cycleIndex: 2,
             templateExerciseId: 'te_first',
+            exerciseId: null as string | null,
             targetSets: 4,
             targetReps: 8,
             targetWeightKg: 65,
@@ -2409,6 +2448,7 @@ describe('Program JSON export/import', () => {
             updatedAt: 4000,
           },
         ],
+        customExercises: [] as unknown[],
       },
     }
   }
@@ -2480,6 +2520,26 @@ describe('Program JSON export/import', () => {
     ])
   })
 
+  it('imports custom program slots, cycle replacements, and focus intent as one remapped definition', () => {
+    const fixture = programExportFixture()
+    const custom = portableCustomExercise()
+    fixture.data.customExercises = [custom]
+    fixture.data.program.focusExerciseIds = [custom.id]
+    fixture.data.templateExercises[0].exerciseId = custom.id
+    fixture.data.programCycleOverrides[0].exerciseId = custom.id
+
+    const exported = normalizeProgramExport(fixture)
+    const result = buildImportedProgramRecords(exported, { now: 9000, makeId: idGen() })
+
+    expect(result.customExercises).toMatchObject([
+      { id: 'custom_2', name: 'Personal Export Press', isCustom: true, source: 'user' },
+    ])
+    expect(result.program.focusExerciseIds).toEqual(['custom_2'])
+    expect(result.templateExercises.some((exercise) => exercise.exerciseId === 'custom_2')).toBe(true)
+    expect(result.programCycleOverrides[0]?.exerciseId).toBe('custom_2')
+    expect(result.templateExercises.some((exercise) => exercise.exerciseId === custom.id)).toBe(false)
+  })
+
   it('round-trips program emphasis in portable exports while keeping legacy links fresh', () => {
     const base = programExportFixture()
     const fixture = {
@@ -2530,6 +2590,13 @@ describe('Program JSON export/import', () => {
     expect(() => normalizeProgramExport(wrongVersion)).toThrow(/unsupported.*program version/i)
 
     expect(() => parseProgramExportJson('{nope')).toThrow(/not valid JSON/i)
+  })
+
+  it('rejects a portable program custom reference without its definition', () => {
+    const fixture = programExportFixture()
+    fixture.data.programCycleOverrides[0].exerciseId = 'custom_missing'
+
+    expect(() => normalizeProgramExport(fixture)).toThrow(/missing custom exercise/i)
   })
 
   it('rejects duplicate portable program source ids before import remapping', () => {

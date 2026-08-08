@@ -179,6 +179,7 @@ export interface HypertrophyOSWorkoutTemplateExport {
   data: {
     template: WorkoutTemplate
     templateExercises: TemplateExercise[]
+    customExercises?: Exercise[]
   }
 }
 
@@ -192,6 +193,7 @@ export interface HypertrophyOSProgramExport {
     workoutTemplates: WorkoutTemplate[]
     templateExercises: TemplateExercise[]
     programCycleOverrides?: ProgramCycleOverride[]
+    customExercises?: Exercise[]
   }
 }
 
@@ -720,6 +722,45 @@ interface BuilderOptions {
   baseExerciseId?: string
 }
 
+function copyExerciseRecord(exercise: Exercise, id = exercise.id): Exercise {
+  return {
+    ...exercise,
+    id,
+    instructions: [...exercise.instructions],
+    images: [...exercise.images],
+    muscles: exercise.muscles.map((muscle) => ({ ...muscle })),
+    ...(exercise.aliases ? { aliases: [...exercise.aliases] } : {}),
+  }
+}
+
+function buildImportedCustomExerciseRecords(
+  sourceExercises: readonly Exercise[] | undefined,
+  makeId: (prefix: string) => string,
+): { customExercises: Exercise[]; customExerciseIdBySource: Map<string, string> } {
+  const customExerciseIdBySource = new Map<string, string>()
+  const customExercises = (sourceExercises ?? []).map((exercise) => {
+    if (customExerciseIdBySource.has(exercise.id)) {
+      throw new Error(`Portable export has duplicate custom exercise ${exercise.id}.`)
+    }
+    const id = makeId('custom')
+    customExerciseIdBySource.set(exercise.id, id)
+    return copyExerciseRecord(exercise, id)
+  })
+  return { customExercises, customExerciseIdBySource }
+}
+
+function remapImportedExerciseId(
+  exerciseId: string,
+  customExerciseIdBySource: ReadonlyMap<string, string>,
+): string {
+  const remapped = customExerciseIdBySource.get(exerciseId)
+  if (remapped) return remapped
+  if (exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX)) {
+    throw new Error(`Portable export references missing custom exercise ${exerciseId}.`)
+  }
+  return exerciseId
+}
+
 const DEFAULT_PROGRAM_REVISION = 0
 
 /** Normalize the additive program source revision; legacy rows are revision zero. */
@@ -939,8 +980,12 @@ export function buildOnDemandWorkoutRecords(
 export function buildImportedTemplateRecords(
   exported: HypertrophyOSWorkoutTemplateExport,
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
-): { template: WorkoutTemplate; templateExercises: TemplateExercise[] } {
+): { template: WorkoutTemplate; templateExercises: TemplateExercise[]; customExercises: Exercise[] } {
   const templateId = makeId('wt')
+  const { customExercises, customExerciseIdBySource } = buildImportedCustomExerciseRecords(
+    exported.data.customExercises,
+    makeId,
+  )
   const template: WorkoutTemplate = {
     ...exported.data.template,
     id: templateId,
@@ -962,11 +1007,12 @@ export function buildImportedTemplateRecords(
     id: makeId('te'),
     templateId,
     orderIndex: i,
+    exerciseId: remapImportedExerciseId(te.exerciseId, customExerciseIdBySource),
     roundDurationsS: copyRoundSchedule(te.roundDurationsS),
     roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
     warmupSets: te.targetDurationS == null ? copyWarmupPrescriptions(te.warmupSets) : null,
   }))
-  return { template, templateExercises }
+  return { template, templateExercises, customExercises }
 }
 
 export function buildImportedProgramRecords(
@@ -977,8 +1023,13 @@ export function buildImportedProgramRecords(
   workoutTemplates: WorkoutTemplate[]
   templateExercises: TemplateExercise[]
   programCycleOverrides: ProgramCycleOverride[]
+  customExercises: Exercise[]
 } {
   const programId = makeId('prog')
+  const { customExercises, customExerciseIdBySource } = buildImportedCustomExerciseRecords(
+    exported.data.customExercises,
+    makeId,
+  )
   const program: Program = {
     ...exported.data.program,
     id: programId,
@@ -989,7 +1040,8 @@ export function buildImportedProgramRecords(
     revision: DEFAULT_PROGRAM_REVISION,
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
-    focusExerciseIds: normalizeProgramFocusExerciseIds(exported.data.program.focusExerciseIds),
+    focusExerciseIds: normalizeProgramFocusExerciseIds(exported.data.program.focusExerciseIds)
+      .map((exerciseId) => remapImportedExerciseId(exerciseId, customExerciseIdBySource)),
     createdAt: now,
     updatedAt: now,
   }
@@ -1037,6 +1089,7 @@ export function buildImportedProgramRecords(
       id,
       templateId,
       orderIndex,
+      exerciseId: remapImportedExerciseId(exercise.exerciseId, customExerciseIdBySource),
       roundDurationsS: copyRoundSchedule(exercise.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(exercise.roundRestSeconds),
       warmupSets: exercise.targetDurationS == null ? copyWarmupPrescriptions(exercise.warmupSets) : null,
@@ -1052,6 +1105,9 @@ export function buildImportedProgramRecords(
       id: makeId('pco'),
       programId,
       templateExerciseId,
+      exerciseId: override.exerciseId == null
+        ? null
+        : remapImportedExerciseId(override.exerciseId, customExerciseIdBySource),
       roundDurationsS: copyRoundSchedule(override.roundDurationsS),
       roundRestSeconds: copyRoundSchedule(override.roundRestSeconds),
       ...(Object.prototype.hasOwnProperty.call(override, 'warmupSets')
@@ -1065,7 +1121,7 @@ export function buildImportedProgramRecords(
       updatedAt: now,
     }
   })
-  return { program, workoutTemplates, templateExercises, programCycleOverrides }
+  return { program, workoutTemplates, templateExercises, programCycleOverrides, customExercises }
 }
 
 export function buildDuplicatedProgramRecords(
@@ -2698,29 +2754,59 @@ export async function replaceTemplateExercise(
   })
 }
 
+async function collectPortableCustomExercises(
+  exerciseIds: readonly (string | null | undefined)[],
+  label: string,
+): Promise<Exercise[]> {
+  const customIds = new Set(
+    exerciseIds.filter(
+      (exerciseId): exerciseId is string =>
+        typeof exerciseId === 'string' && exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX),
+    ),
+  )
+  if (customIds.size === 0) return []
+  const rows = await db.customExercises.toArray()
+  const byId = new Map(rows.map((exercise) => [exercise.id, exercise]))
+  const customExercises = [...customIds].map((exerciseId) => {
+    const exercise = byId.get(exerciseId)
+    if (!exercise) throw new Error(`${label} references missing custom exercise ${exerciseId}.`)
+    return copyExerciseRecord(exercise)
+  })
+  customExercises.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id))
+  ensurePortableCustomExerciseDefinitions(customExercises)
+  return customExercises
+}
+
 export async function exportWorkoutTemplateJson(templateId: string): Promise<string> {
   const template = await db.workoutTemplates.get(templateId)
   if (!template) throw new Error('Template not found.')
   const templateExercises = (await getTemplateExercises(templateId)).sort(
     (a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id),
   )
+  const customExercises = await collectPortableCustomExercises(
+    templateExercises.map((exercise) => exercise.exerciseId),
+    `Template ${templateId}`,
+  )
   const exported: HypertrophyOSWorkoutTemplateExport = {
     app: BACKUP_APP,
     kind: TEMPLATE_EXPORT_KIND,
     version: TEMPLATE_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { template: { ...template, isRestDay: false }, templateExercises },
+    data: { template: { ...template, isRestDay: false }, templateExercises, customExercises },
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }
 
 export async function importWorkoutTemplateJson(text: string): Promise<string> {
   const exported = parseWorkoutTemplateExportJson(text)
-  const { template, templateExercises } = buildImportedTemplateRecords(exported)
-  await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+  const { template, templateExercises, customExercises } = buildImportedTemplateRecords(exported)
+  for (const exercise of customExercises) assertCustomExerciseNamesAvailable(exercise)
+  await db.transaction('rw', db.workoutTemplates, db.templateExercises, db.customExercises, async () => {
     await db.workoutTemplates.put(template)
     if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+    if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
   })
+  for (const exercise of customExercises) upsertCustomExercise(exercise)
   return template.id
 }
 
@@ -2751,33 +2837,45 @@ export async function exportProgramJson(programId: string): Promise<string> {
         a.templateExerciseId.localeCompare(b.templateExerciseId) ||
         a.id.localeCompare(b.id),
     )
+  const customExercises = await collectPortableCustomExercises(
+    [
+      ...(normalizedProgram.focusExerciseIds ?? []),
+      ...templateExercises.map((exercise) => exercise.exerciseId),
+      ...programCycleOverrides.map((override) => override.exerciseId),
+    ],
+    `Program ${programId}`,
+  )
   const exported: HypertrophyOSProgramExport = {
     app: BACKUP_APP,
     kind: PROGRAM_EXPORT_KIND,
     version: PROGRAM_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { program: normalizedProgram, workoutTemplates, templateExercises, programCycleOverrides },
+    data: { program: normalizedProgram, workoutTemplates, templateExercises, programCycleOverrides, customExercises },
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }
 
 export async function importProgramJson(text: string): Promise<string> {
   const exported = parseProgramExportJson(text)
-  const { program, workoutTemplates, templateExercises, programCycleOverrides } =
+  const { program, workoutTemplates, templateExercises, programCycleOverrides, customExercises } =
     buildImportedProgramRecords(exported)
+  for (const exercise of customExercises) assertCustomExerciseNamesAvailable(exercise)
   await db.transaction(
     'rw',
     db.programs,
     db.workoutTemplates,
     db.templateExercises,
     db.programCycleOverrides,
+    db.customExercises,
     async () => {
       await db.programs.put(program)
       if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
       if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
       if (programCycleOverrides.length > 0) await db.programCycleOverrides.bulkPut(programCycleOverrides)
+      if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
     },
   )
+  for (const exercise of customExercises) upsertCustomExercise(exercise)
   return program.id
 }
 
@@ -5471,6 +5569,68 @@ function normalizeBackupCustomExercise(value: unknown, label: string): Exercise 
   )
 }
 
+function ensurePortableCustomExerciseDefinitions(customExercises: readonly Exercise[]): void {
+  const customExerciseNames = new Map<string, string>()
+  const customExerciseAliases = new Map<string, string>()
+  for (const exercise of customExercises) {
+    if (!exercise.id.startsWith(CUSTOM_EXERCISE_ID_PREFIX)) {
+      throw new Error(`Custom exercise ${exercise.id} does not use the custom_ id prefix.`)
+    }
+    const normalizedName = normalizeExerciseName(exercise.name)
+    if (!normalizedName) throw new Error(`Custom exercise ${exercise.id} must have a name.`)
+    const bundledMatch = findBundledExerciseByName(exercise.name)
+    if (bundledMatch) {
+      throw new Error(`Custom exercise ${exercise.id} duplicates bundled exercise ${bundledMatch.name}.`)
+    }
+    if (customExerciseNames.has(normalizedName)) {
+      throw new Error(`Portable export has duplicate custom exercise name ${exercise.name}.`)
+    }
+    customExerciseNames.set(normalizedName, exercise.id)
+  }
+  for (const exercise of customExercises) {
+    for (const alias of exercise.aliases ?? []) {
+      const normalizedAlias = normalizeExerciseName(alias)
+      if (!normalizedAlias) continue
+      if (customExerciseNames.has(normalizedAlias)) {
+        throw new Error(`Custom exercise alias ${alias} conflicts with a custom exercise name.`)
+      }
+      if (customExerciseAliases.has(normalizedAlias)) {
+        throw new Error(`Portable export has duplicate custom exercise alias ${alias}.`)
+      }
+      const bundledMatch = findBundledExerciseByName(alias)
+      if (bundledMatch) {
+        throw new Error(`Custom exercise alias ${alias} matches bundled exercise ${bundledMatch.name}.`)
+      }
+      customExerciseAliases.set(normalizedAlias, exercise.id)
+    }
+  }
+}
+
+function normalizePortableCustomExercises(value: unknown, label: string): Exercise[] {
+  if (value == null) return []
+  if (!Array.isArray(value)) throw new Error(`${label}.customExercises must be an array.`)
+  const customExercises = value.map((item, index) =>
+    normalizeBackupCustomExercise(item, `${label}.customExercises[${index}]`),
+  )
+  ensureUniqueBackupIds(customExercises, 'portable custom exercise')
+  ensurePortableCustomExerciseDefinitions(customExercises)
+  return customExercises
+}
+
+function ensurePortableCustomExerciseReference(
+  exerciseId: string | null | undefined,
+  customExerciseIds: ReadonlySet<string>,
+  label: string,
+): void {
+  if (
+    typeof exerciseId === 'string' &&
+    exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX) &&
+    !customExerciseIds.has(exerciseId)
+  ) {
+    throw new Error(`${label} references missing custom exercise ${exerciseId}.`)
+  }
+}
+
 function normalizeBackupProgram(value: unknown, label: string): Program {
   const obj = asRecord(value, label)
   const cycleCount = clamp(Math.round(finiteNumberField(obj, 'cycleCount', label)), 1, 52)
@@ -5690,17 +5850,27 @@ export function normalizeWorkoutTemplateExport(
     normalizeBackupTemplateExercise(item, `template export.data.templateExercises[${index}]`),
   )
   ensureUniqueBackupIds(templateExercises, 'template exercise')
+  const customExercises = normalizePortableCustomExercises(
+    data.customExercises,
+    'template export.data',
+  )
+  const customExerciseIds = new Set(customExercises.map((exercise) => exercise.id))
   for (const te of templateExercises) {
     if (te.templateId !== template.id) {
       throw new Error(`Template export exercise ${te.id} points to a different template.`)
     }
+    ensurePortableCustomExerciseReference(
+      te.exerciseId,
+      customExerciseIds,
+      `Template export exercise ${te.id}`,
+    )
   }
   return {
     app: BACKUP_APP,
     kind: TEMPLATE_EXPORT_KIND,
     version: TEMPLATE_EXPORT_VERSION,
     exportedAt: validLoggedAt(finiteNumberField(file, 'exportedAt', 'template export')),
-    data: { template, templateExercises },
+    data: { template, templateExercises, customExercises },
   }
 }
 
@@ -5750,6 +5920,11 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
     normalizeBackupTemplateExercise(item, `program export.data.templateExercises[${index}]`),
   )
   ensureUniqueBackupIds(templateExercises, 'program template exercise')
+  const customExercises = normalizePortableCustomExercises(
+    data.customExercises,
+    'program export.data',
+  )
+  const customExerciseIds = new Set(customExercises.map((exercise) => exercise.id))
   for (const te of templateExercises) {
     if (!templateIds.has(te.templateId)) {
       throw new Error(`Program exercise ${te.id} points to a missing template.`)
@@ -5758,6 +5933,11 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
     if (template?.isRestDay === true) {
       throw new Error(`Program rest day ${template.id} cannot contain exercises.`)
     }
+    ensurePortableCustomExerciseReference(
+      te.exerciseId,
+      customExerciseIds,
+      `Program export exercise ${te.id}`,
+    )
   }
   const templateExerciseById = new Map(templateExercises.map((exercise) => [exercise.id, exercise]))
   const rawOverrides = data.programCycleOverrides
@@ -5788,13 +5968,25 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
       throw new Error(`Program export has duplicate cycle override for ${key}.`)
     }
     cycleOverrideKeys.add(key)
+    ensurePortableCustomExerciseReference(
+      override.exerciseId,
+      customExerciseIds,
+      `Program export cycle override ${override.id}`,
+    )
+  }
+  for (const exerciseId of program.focusExerciseIds ?? []) {
+    ensurePortableCustomExerciseReference(
+      exerciseId,
+      customExerciseIds,
+      'Program export focus exercise',
+    )
   }
   return {
     app: BACKUP_APP,
     kind: PROGRAM_EXPORT_KIND,
     version: PROGRAM_EXPORT_VERSION,
     exportedAt: validLoggedAt(finiteNumberField(file, 'exportedAt', 'program export')),
-    data: { program, workoutTemplates, templateExercises, programCycleOverrides },
+    data: { program, workoutTemplates, templateExercises, programCycleOverrides, customExercises },
   }
 }
 

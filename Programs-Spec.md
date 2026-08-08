@@ -126,8 +126,9 @@ history:
 
 ### Program focus-lift intent
 
-Structured programs may carry an ordered `focusExerciseIds` snapshot for up to three known bundled
-strength exercises. The list is program-generation intent, not a claim about logged performance:
+Structured programs may carry an ordered `focusExerciseIds` snapshot for up to three known normalized
+strength exercises, including hydrated user custom exercises. The list is program-generation intent,
+not a claim about logged performance:
 
 - Program creation paths may copy the selected My Plan focus lifts into the new program. A generated
   program uses the selected list while building its initial weekly block, with the existing generator
@@ -592,16 +593,20 @@ Portable program JSON should be separate from full-device backup:
     "program": {},
     "workoutTemplates": [],
     "templateExercises": [],
-    "programCycleOverrides": []
+    "programCycleOverrides": [],
+    "customExercises": []
   }
 }
 ```
 
 Import is additive and mints fresh local ids. Program/template/slot/override links from the
-exporting device are rewritten to the new local ids; old program files without the optional
-override array or `isRestDay` field remain valid, with missing rest flags treated as training days.
+exporting device are rewritten to the new local ids, including custom exercise definitions referenced
+by focus intent, template slots, or cycle-only replacements. Old program files without the optional
+override, rest-day, or custom-exercise arrays remain valid, with missing rest flags treated as training
+days; a `custom_*` reference without a matching definition is rejected.
 The portable parser rejects duplicate source ids for program templates, template exercises, and
-cycle overrides before remapping, because those ids are the link keys used during import.
+cycle overrides and custom exercises before remapping, because those ids are the link keys used during
+import.
 
 ## UI scope
 
