@@ -366,6 +366,21 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText('0:00')).toBeVisible()
   })
 
+  it('catches up from a wall-clock deadline after timer callbacks are delayed', () => {
+    vi.useFakeTimers()
+    renderCard()
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
+
+    act(() => {
+      vi.setSystemTime(Date.now() + 5_000)
+      vi.advanceTimersByTime(1_000)
+    })
+
+    expect(screen.getByText('0:00')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start timer' })).toBeVisible()
+  })
+
   it('copies and edits the last activity row', async () => {
     setRows = [makeSet({ note: 'same pace' })]
     renderCard()

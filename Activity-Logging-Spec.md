@@ -59,6 +59,10 @@ logged work for the rest timer and workout completion.
 Activity rows expose the same edit/delete behavior as rep rows. Updating an activity field uses
 `updateSet`, and deleting a row uses `deleteSet`; no derived history is written.
 
+The optional activity countdown is anchored to a wall-clock deadline, so a throttled or background
+tab catches up to the correct remaining duration on its next available callback. Delivery after page
+termination and scheduled reminders remain outside this local UI contract.
+
 ## UI routing
 
 The standard and guided active-workout surfaces route cardio/stretching slots to the activity card.

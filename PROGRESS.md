@@ -5,6 +5,15 @@
 ---
 
 ## Completed
+- **P4 — Wall-clock activity countdown (2026-08-08):** aligned the optional cardio/timed-round
+  countdown with the already-hardened rest timer. Activity timers now derive remaining seconds from
+  a wall-clock deadline, so delayed background-tab callbacks catch up instead of decrementing only
+  once per callback; pause and reset remain transient UI actions, and logging still writes only the
+  entered/actual duration to `ExerciseSet`. Added a delayed-callback regression and documented the
+  boundary in `Activity-Logging-Spec.md`. No schema, backup, logged-set, or derived-engine contract
+  changed. Verification: focused ActivityLogCard suite (13/13), full `npm --prefix app run test -- --run`
+  (847/847 across 102 files), lint, production build including `check:public-build`, and
+  `git diff --check` passed. The build retains the known large generated-chunk warning.
 - **Design/code sync — include hydrated custom rows in replacement (2026-08-08):** reconciled
   `Exercise-Replacement-Spec.md` with the shipped normalized content model. The pure replacement
   ranker already consumes the live `EXERCISES` view, so bundled and hydrated local custom rows use

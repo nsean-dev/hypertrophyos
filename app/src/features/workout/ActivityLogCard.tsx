@@ -73,20 +73,27 @@ export default function ActivityLogCard({
   const [showWarmups, setShowWarmups] = useState(true)
   const [timerRunning, setTimerRunning] = useState(false)
   const [timerRemaining, setTimerRemaining] = useState(0)
+  const timerRemainingRef = useRef(0)
+  const timerDeadlineRef = useRef<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const autoAdvancedAfterCompletion = useRef(false)
 
   useEffect(() => {
     if (!timerRunning) return
-    if (timerRemaining <= 0) {
-      setTimerRunning(false)
-      return
-    }
-    const timeout = window.setTimeout(() => {
-      setTimerRemaining((remaining) => Math.max(0, remaining - 1))
+    const interval = window.setInterval(() => {
+      const deadline = timerDeadlineRef.current
+      const next = deadline == null
+        ? timerRemainingRef.current
+        : Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+      timerRemainingRef.current = next
+      setTimerRemaining(next)
+      if (next === 0) {
+        timerDeadlineRef.current = null
+        setTimerRunning(false)
+      }
     }, 1000)
-    return () => window.clearTimeout(timeout)
-  }, [timerRemaining, timerRunning])
+    return () => window.clearInterval(interval)
+  }, [timerRunning])
 
   useEffect(() => {
     if (!setsLoaded) return
@@ -124,20 +131,31 @@ export default function ActivityLogCard({
 
   function startOrPauseTimer() {
     const entered = activityDurationFromInput(parseNonNegative(duration))
-    if (entered == null && timerRemaining <= 0) {
+    const currentRemaining = timerDeadlineRef.current == null
+      ? timerRemainingRef.current
+      : Math.max(0, Math.ceil((timerDeadlineRef.current - Date.now()) / 1000))
+    if (entered == null && currentRemaining <= 0) {
       setError('Enter a positive duration in seconds before starting the timer.')
       return
     }
     clearError()
     if (timerRunning) {
+      timerRemainingRef.current = currentRemaining
+      setTimerRemaining(currentRemaining)
+      timerDeadlineRef.current = null
       setTimerRunning(false)
       return
     }
-    if (timerRemaining <= 0 && entered != null) setTimerRemaining(entered)
+    const next = currentRemaining > 0 ? currentRemaining : entered ?? 0
+    timerRemainingRef.current = next
+    setTimerRemaining(next)
+    timerDeadlineRef.current = Date.now() + next * 1000
     setTimerRunning(true)
   }
 
   function resetTimer() {
+    timerDeadlineRef.current = null
+    timerRemainingRef.current = 0
     setTimerRunning(false)
     setTimerRemaining(0)
   }
