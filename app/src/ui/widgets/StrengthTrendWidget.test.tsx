@@ -2,7 +2,7 @@
 
 import '@testing-library/jest-dom/vitest'
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { StrengthTrendWidget } from './StrengthTrendWidget'
 
 const useStrength = vi.hoisted(() => vi.fn())
@@ -15,7 +15,38 @@ vi.mock('../hooks', () => ({
 
 vi.mock('../Sparkline', () => ({ default: () => null }))
 
-describe('StrengthTrendWidget — muscle labelling', () => {
+describe('StrengthTrendWidget — loading, empty state, and muscle labelling', () => {
+  beforeEach(() => {
+    useStrength.mockReset()
+    useStrengthSeries.mockReset()
+  })
+
+  it('keeps the unresolved state as loading', () => {
+    useStrength.mockReturnValue(undefined)
+    useStrengthSeries.mockReturnValue(undefined)
+
+    render(<StrengthTrendWidget />)
+
+    expect(screen.getByText('Loading strength data...')).toBeVisible()
+    expect(screen.queryByText('Log working sets to build your strength trend.')).toBeNull()
+  })
+
+  it('explains when the resolved scope has no strength history', () => {
+    useStrength.mockReturnValue({
+      overall: 0,
+      perMuscle: [],
+      perExercise: new Map(),
+    })
+    useStrengthSeries.mockReturnValue([])
+
+    render(<StrengthTrendWidget scope="active_program" />)
+
+    expect(screen.getByText('Active program')).toBeVisible()
+    expect(screen.getByText('Log working sets to build your strength trend.')).toBeVisible()
+    expect(screen.queryByText('Loading strength data...')).toBeNull()
+    expect(screen.queryByText('Top muscles')).toBeNull()
+  })
+
   // Regression: this widget rendered the raw taxonomy id ("Muscle 2") instead of the muscle
   // name, so the main dashboard read "Muscle 2 / Muscle 1 / Muscle 3" where every other surface
   // (Targets, Body) correctly said "Shoulders / Chest / Triceps". CLAUDE.md invariant 3 requires
@@ -30,7 +61,6 @@ describe('StrengthTrendWidget — muscle labelling', () => {
       ],
       perExercise: new Map(),
     })
-    // The widget shows a loading card until the series has at least one point.
     useStrengthSeries.mockReturnValue([
       { date: 1_700_000_000_000, overall: 80 },
       { date: 1_700_600_000_000, overall: 87 },
