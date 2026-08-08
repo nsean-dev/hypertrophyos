@@ -183,7 +183,7 @@ export function computeRecovery(
 
   for (const set of sets) {
     if (set.isWarmup) continue
-    if (set.loggedAt < capacityCut) continue
+    if (set.loggedAt < capacityCut || set.loggedAt > now) continue
     const exId = exerciseIdByWe.get(set.workoutExerciseId)
     if (!exId) continue
     const ex = getExercise(exId)

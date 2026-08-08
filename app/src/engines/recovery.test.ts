@@ -121,6 +121,18 @@ describe('computeRecovery', () => {
     expect(oldChest).toBeGreaterThan(recentChest)
   })
 
+  it('ignores future-dated sets instead of treating them as current fatigue', () => {
+    const historical = computeRecovery([set({ loggedAt: NOW - 24 * HOUR })], map, opts)
+    const withFuture = computeRecovery([
+      set({ loggedAt: NOW - 24 * HOUR }),
+      set({ id: 'future', loggedAt: NOW + HOUR }),
+    ], map, opts)
+    const historicalChest = historical.find((s) => s.muscleGroupId === 1)!
+    const futureChest = withFuture.find((s) => s.muscleGroupId === 1)!
+
+    expect(futureChest).toEqual(historicalChest)
+  })
+
   it('returns a state for every one of the 14 muscle groups', () => {
     const states = computeRecovery([], map, opts)
     expect(states).toHaveLength(14)
