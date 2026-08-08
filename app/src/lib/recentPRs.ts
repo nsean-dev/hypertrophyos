@@ -15,7 +15,8 @@ export interface RecentPersonalRecord {
 /**
  * Select the latest all-time running est-1RM record for each exercise that falls inside the
  * requested recent window. The window is a presentation filter; the running record must still
- * see older sets or a recent set could be mislabeled after an older best is forgotten.
+ * see older sets or a recent set could be mislabeled after an older best is forgotten. Rows after
+ * `asOf` are not yet visible to the derived record and are ignored before PR detection.
  */
 export function findRecentPersonalRecords(
   sets: ExerciseSet[],
@@ -24,9 +25,11 @@ export function findRecentPersonalRecords(
   minLoggedAt: number,
   limit = 3,
   cfg: StrengthConfig = STRENGTH_CONFIG,
+  asOf = Date.now(),
 ): RecentPersonalRecord[] {
   const setsByExercise = new Map<string, ExerciseSet[]>()
   for (const set of sets) {
+    if (set.loggedAt > asOf) continue
     const exerciseId = exerciseIdByWorkoutExercise.get(set.workoutExerciseId)
     if (!exerciseId) continue
     const exerciseSets = setsByExercise.get(exerciseId) ?? []

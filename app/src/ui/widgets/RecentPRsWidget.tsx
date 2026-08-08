@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
+import { STRENGTH_CONFIG } from '../../engines/strength'
 import { findRecentPersonalRecords } from '../../lib/recentPRs'
 import { loadAnalyticsSets, useSettings } from '../hooks'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
@@ -31,7 +32,15 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
     for (const we of workoutExercises) {
       if (we) exerciseMap.set(we.id, we.exerciseId)
     }
-    const records = findRecentPersonalRecords(sets, exerciseMap, settings.bodyweightKg, minLoggedAt)
+    const records = findRecentPersonalRecords(
+      sets,
+      exerciseMap,
+      settings.bodyweightKg,
+      minLoggedAt,
+      3,
+      STRENGTH_CONFIG,
+      now,
+    )
     return records.flatMap((record) => {
       const exercise = getExercise(record.exerciseId)
       if (!exercise) return []

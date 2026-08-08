@@ -59,6 +59,25 @@ describe('findRecentPersonalRecords', () => {
     expect(result[0].est1RMKg).toBeCloseTo(105, 5)
   })
 
+  it('excludes future rows from the running record at an explicit as-of boundary', () => {
+    const result = findRecentPersonalRecords(
+      [
+        set({ id: 'older-best', weightKg: 80, loggedAt: NOW - 2 * DAY_MS }),
+        set({ id: 'recent-best', weightKg: 90, loggedAt: NOW - DAY_MS }),
+        set({ id: 'future-best', weightKg: 200, loggedAt: NOW + DAY_MS }),
+      ],
+      new Map([['slot', 'Barbell_Bench_Press_-_Medium_Grip']]),
+      85,
+      CUTOFF,
+      3,
+      undefined,
+      NOW,
+    )
+
+    expect(result).toHaveLength(1)
+    expect(result[0].set.id).toBe('recent-best')
+  })
+
   it('uses the canonical bodyweight est-1RM instead of treating unloaded work as zero', () => {
     const result = findRecentPersonalRecords(
       [set({ id: 'pullup-pr', weightKg: null, reps: 5, loggedAt: NOW - DAY_MS })],
