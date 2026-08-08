@@ -88,7 +88,8 @@ export function NextWorkoutWidget({
     ? Math.round((activeProgram.currentTemplateIndex / activeProgramDays.length) * 100)
     : 0
   const isRestDay = nextWorkoutDay.template.isRestDay === true
-  const actionAvailable = isRestDay ? onSkipRestDay != null : onStartWorkout != null
+  const isEmptyTrainingDay = !isRestDay && nextWorkoutDay.exerciseCount === 0
+  const actionAvailable = !isEmptyTrainingDay && (isRestDay ? onSkipRestDay != null : onStartWorkout != null)
 
   return (
     <div className="rounded-card border border-accent/30 bg-focus p-4">
@@ -111,7 +112,14 @@ export function NextWorkoutWidget({
             <span className="text-xs font-medium text-ink">{progressPercent}%</span>
           </div>
         </div>
-        {isRestDay ? (
+        {isEmptyTrainingDay ? (
+          <div className="max-w-44 text-right">
+            <p className="text-xs font-semibold text-ink">Needs exercises</p>
+            <p className="mt-1 text-[11px] leading-4 text-muted-deep">
+              Add at least one exercise in My Plan before starting this day.
+            </p>
+          </div>
+        ) : isRestDay ? (
           <button
             onClick={() => {
               if (!disabled) onSkipRestDay?.(activeProgram.id)

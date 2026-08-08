@@ -86,7 +86,7 @@ describe('NextWorkoutWidget', () => {
         name: 'Strength Base',
         currentTemplateIndex: 0,
       },
-      [{ template: { id: 'template-1', name: 'Day A' } }],
+      [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 1 }],
     ]
 
     render(<NextWorkoutWidget onStartWorkout={onStartWorkout} />)
@@ -95,6 +95,27 @@ describe('NextWorkoutWidget', () => {
 
     expect(onStartWorkout).toHaveBeenCalledOnce()
     expect(onStartWorkout).toHaveBeenCalledWith('program-1')
+  })
+
+  it('keeps an empty training day unavailable until it has an exercise', () => {
+    const onStartWorkout = vi.fn()
+    mocks.liveValues = [
+      {
+        id: 'program-1',
+        name: 'Build later',
+        currentTemplateIndex: 0,
+      },
+      [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 0 }],
+    ]
+
+    render(<NextWorkoutWidget onStartWorkout={onStartWorkout} />)
+
+    expect(screen.getByText('Needs exercises')).toBeVisible()
+    expect(
+      screen.getByText('Add at least one exercise in My Plan before starting this day.'),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Start next workout' })).toBeNull()
+    expect(onStartWorkout).not.toHaveBeenCalled()
   })
 
   it('offers an explicit rest-day skip instead of starting a workout', () => {
@@ -132,7 +153,7 @@ describe('NextWorkoutWidget', () => {
         name: 'Strength Base',
         currentTemplateIndex: 0,
       },
-      [{ template: { id: 'template-1', name: 'Day A' } }],
+      [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 1 }],
     ]
 
     render(<NextWorkoutWidget onStartWorkout={onStartWorkout} disabled />)

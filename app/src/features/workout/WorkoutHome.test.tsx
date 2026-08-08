@@ -396,6 +396,28 @@ describe('WorkoutHome paused sessions', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
+  it('does not offer a start action for an empty active program day', () => {
+    const values = [
+      [],
+      pausedWorkouts,
+      [],
+      [],
+      [activeProgram],
+      gymProfiles,
+      [{ template: { id: 'day-1', name: 'Build day' }, exerciseCount: 0 }],
+    ]
+    let callIndex = 0
+    vi.mocked(useLiveQuery).mockImplementation(() => values[callIndex++] as never)
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByText('Next: Build day')).toBeVisible()
+    expect(
+      screen.getByText('Add at least one exercise in My Plan before starting this day.'),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start next' })).toBeDisabled()
+  })
+
   it('switches dashboard analytics between all workouts and the active program', async () => {
     const user = userEvent.setup()
     configureLiveQueries([activeProgram])

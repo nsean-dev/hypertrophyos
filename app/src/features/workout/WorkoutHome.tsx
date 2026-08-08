@@ -357,6 +357,10 @@ export default function WorkoutHome() {
           )
         ]
       : null
+  const activeProgramDayNeedsExercises =
+    activeProgramDay != null &&
+    activeProgramDay.template.isRestDay !== true &&
+    activeProgramDay.exerciseCount === 0
   const analyticsProgramId = analyticsScope === 'active_program'
     ? activeProgram?.program.id ?? null
     : undefined
@@ -540,6 +544,11 @@ export default function WorkoutHome() {
                         : activeProgramDay.template.name}
                     </p>
                   )}
+                  {activeProgramDayNeedsExercises && (
+                    <p className="mt-1 text-xs text-muted-deep">
+                      Add at least one exercise in My Plan before starting this day.
+                    </p>
+                  )}
                   <p className="mt-1 text-sm text-muted">
                     {formatProgramProgress(activeProgram.program, activeProgram.dayCount)}
                   </p>
@@ -557,7 +566,9 @@ export default function WorkoutHome() {
                     skippingProgram != null ||
                     startingOnDemand != null ||
                     generating ||
-                    activeProgram.dayCount === 0
+                    activeProgram.dayCount === 0 ||
+                    activeProgramDay == null ||
+                    activeProgramDayNeedsExercises
                   }
                   className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-50"
                 >

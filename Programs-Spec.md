@@ -612,7 +612,8 @@ First program UI should stay utilitarian:
 - Program creation also offers a build-from-scratch shell. Its day editor can append blank days and
   known exercise slots before using the existing prescription editor to set sets, reps, load, RIR,
   rest, set type, tempo, and progression fields.
-- Workout tab: "Next program workout" shows and starts the active program's current template.
+- Workout tab: "Next program workout" shows and starts the active program's current template;
+  an empty training day is visibly unavailable until the user adds at least one exercise in My Plan.
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with add, move, remove,
   explicit selected-day, current-cycle-only, or all-matching-program-slot apply scope, a
