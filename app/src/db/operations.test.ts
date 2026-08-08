@@ -3450,6 +3450,18 @@ describe('HypertrophyOS JSON backup', () => {
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
   })
 
+  it('rejects duplicate source-record ids before restore can overwrite rows', () => {
+    const duplicateWorkout = v4Fixture()
+    const workouts = duplicateWorkout.data.workouts as Record<string, unknown>[]
+    workouts.push({ ...workouts[0] })
+    expect(() => normalizeHypertrophyOSBackup(duplicateWorkout)).toThrow(/duplicate workout/i)
+
+    const duplicateTemplate = v4ProgramFixture()
+    const templates = duplicateTemplate.data.workoutTemplates as Record<string, unknown>[]
+    templates.push({ ...templates[0] })
+    expect(() => normalizeHypertrophyOSBackup(duplicateTemplate)).toThrow(/duplicate workout template/i)
+  })
+
   it('rejects broken gym profile links', () => {
     const orphan = v3Fixture()
     ;(orphan.data.gymEquipment as { gymProfileId: string }[])[0].gymProfileId = 'missing'

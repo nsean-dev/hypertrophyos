@@ -5803,7 +5803,28 @@ export function parseProgramExportJson(text: string): HypertrophyOSProgramExport
   }
 }
 
+function ensureUniqueBackupIds<T extends { id: string }>(rows: readonly T[], label: string): void {
+  const ids = new Set<string>()
+  for (const row of rows) {
+    if (ids.has(row.id)) throw new Error(`Backup has duplicate ${label} ${row.id}.`)
+    ids.add(row.id)
+  }
+}
+
 function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
+  ensureUniqueBackupIds(data.workouts, 'workout')
+  ensureUniqueBackupIds(data.workoutExercises, 'workout exercise')
+  ensureUniqueBackupIds(data.exerciseSets, 'exercise set')
+  ensureUniqueBackupIds(data.bodyMetrics, 'body metric')
+  ensureUniqueBackupIds(data.progressPhotos, 'progress photo')
+  ensureUniqueBackupIds(data.gymProfiles, 'gym profile')
+  ensureUniqueBackupIds(data.gymEquipment, 'gym equipment')
+  ensureUniqueBackupIds(data.programs, 'program')
+  ensureUniqueBackupIds(data.workoutTemplates, 'workout template')
+  ensureUniqueBackupIds(data.templateExercises, 'template exercise')
+  ensureUniqueBackupIds(data.programCycleOverrides, 'program cycle override')
+  ensureUniqueBackupIds(data.exerciseFeedback, 'exercise feedback record')
+  ensureUniqueBackupIds(data.customExercises, 'custom exercise')
   const workoutIds = new Set(data.workouts.map((w) => w.id))
   const workoutExerciseIds = new Set(data.workoutExercises.map((we) => we.id))
   const gymProfileIds = new Set(data.gymProfiles.map((profile) => profile.id))
@@ -5850,9 +5871,6 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   for (const exercise of data.customExercises) {
     if (!exercise.id.startsWith(CUSTOM_EXERCISE_ID_PREFIX)) {
       throw new Error(`Custom exercise ${exercise.id} does not use the custom_ id prefix.`)
-    }
-    if (customExerciseIds.has(exercise.id)) {
-      throw new Error(`Backup has duplicate custom exercise ${exercise.id}.`)
     }
     customExerciseIds.add(exercise.id)
     const normalizedName = normalizeExerciseName(exercise.name)
