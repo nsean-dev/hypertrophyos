@@ -5642,7 +5642,7 @@ function normalizePortableCustomExercises(value: unknown, label: string): Exerci
   return customExercises
 }
 
-function ensurePortableCustomExerciseReference(
+function ensureCustomExerciseReference(
   exerciseId: string | null | undefined,
   customExerciseIds: ReadonlySet<string>,
   label: string,
@@ -5884,7 +5884,7 @@ export function normalizeWorkoutTemplateExport(
     if (te.templateId !== template.id) {
       throw new Error(`Template export exercise ${te.id} points to a different template.`)
     }
-    ensurePortableCustomExerciseReference(
+    ensureCustomExerciseReference(
       te.exerciseId,
       customExerciseIds,
       `Template export exercise ${te.id}`,
@@ -5958,7 +5958,7 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
     if (template?.isRestDay === true) {
       throw new Error(`Program rest day ${template.id} cannot contain exercises.`)
     }
-    ensurePortableCustomExerciseReference(
+    ensureCustomExerciseReference(
       te.exerciseId,
       customExerciseIds,
       `Program export exercise ${te.id}`,
@@ -5993,14 +5993,14 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
       throw new Error(`Program export has duplicate cycle override for ${key}.`)
     }
     cycleOverrideKeys.add(key)
-    ensurePortableCustomExerciseReference(
+    ensureCustomExerciseReference(
       override.exerciseId,
       customExerciseIds,
       `Program export cycle override ${override.id}`,
     )
   }
   for (const exerciseId of program.focusExerciseIds ?? []) {
-    ensurePortableCustomExerciseReference(
+    ensureCustomExerciseReference(
       exerciseId,
       customExerciseIds,
       'Program export focus exercise',
@@ -6141,6 +6141,42 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
         throw new Error(`Custom exercise alias ${alias} matches bundled exercise ${bundledMatch.name}.`)
       }
       customExerciseAliases.set(normalizedAlias, exercise.id)
+    }
+  }
+  for (const exerciseId of data.planConfig.focusExerciseIds ?? []) {
+    ensureCustomExerciseReference(
+      exerciseId,
+      customExerciseIds,
+      'Backup plan focus exercise',
+    )
+  }
+  for (const [stationIndex, station] of (data.planConfig.machineStationProfiles ?? []).entries()) {
+    for (const [exerciseIndex, exerciseId] of station.exerciseIds.entries()) {
+      ensureCustomExerciseReference(
+        exerciseId,
+        customExerciseIds,
+        `Backup plan machine station ${stationIndex + 1} exercise ${exerciseIndex + 1}`,
+      )
+    }
+  }
+  for (const program of data.programs) {
+    for (const exerciseId of program.focusExerciseIds ?? []) {
+      ensureCustomExerciseReference(
+        exerciseId,
+        customExerciseIds,
+        `Backup program ${program.id} focus exercise`,
+      )
+    }
+  }
+  for (const profile of data.gymProfiles) {
+    for (const [stationIndex, station] of (profile.machineStationProfiles ?? []).entries()) {
+      for (const [exerciseIndex, exerciseId] of station.exerciseIds.entries()) {
+        ensureCustomExerciseReference(
+          exerciseId,
+          customExerciseIds,
+          `Backup gym profile ${profile.id} machine station ${stationIndex + 1} exercise ${exerciseIndex + 1}`,
+        )
+      }
     }
   }
   for (const we of data.workoutExercises) {

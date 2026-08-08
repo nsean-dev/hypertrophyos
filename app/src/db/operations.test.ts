@@ -3512,6 +3512,37 @@ describe('HypertrophyOS JSON backup', () => {
     expect(() => normalizeHypertrophyOSBackup(missingLink)).toThrow(/missing custom exercise/i)
   })
 
+  it.each([
+    ['plan focus intent', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).focusExerciseIds = ['custom_missing']
+    }],
+    ['plan machine station', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).machineStationProfiles = [{
+        id: 'station-missing',
+        name: 'Missing station',
+        exerciseIds: ['custom_missing'],
+        availableWeightsKg: [],
+        loadingIncrementKg: null,
+      }]
+    }],
+    ['program focus intent', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.programs as Record<string, unknown>[])[0].focusExerciseIds = ['custom_missing']
+    }],
+    ['saved gym-profile machine station', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.gymProfiles as Record<string, unknown>[])[0].machineStationProfiles = [{
+        id: 'station-missing',
+        name: 'Missing station',
+        exerciseIds: ['custom_missing'],
+        availableWeightsKg: [],
+        loadingIncrementKg: null,
+      }]
+    }],
+  ])('rejects missing custom links from %s metadata', (_label, mutate) => {
+    const fixture = v6CustomFixture()
+    mutate(fixture)
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/missing custom exercise/i)
+  })
+
   it('round-trips v2 templates and sanitizes prescription fields like a workout exercise', () => {
     const backup = normalizeHypertrophyOSBackup(v2Fixture())
     expect(backup.data.workoutTemplates).toHaveLength(1)

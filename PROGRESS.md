@@ -5,6 +5,16 @@
 ---
 
 ## Completed
+- **P4 — Reject dangling custom metadata links on full backup restore (2026-08-08):** closed a
+  restore-integrity gap found during primary review. Full-backup validation now rejects missing
+  `custom_*` references in PlanConfig focus lifts, PlanConfig machine-station mappings, Program
+  focus intent, and saved GymProfile machine-station mappings, in addition to the existing
+  workout, template, feedback, and cycle links. Unknown non-custom exercise IDs remain preserved
+  for legacy source-history compatibility. Generalized the shared custom-reference validator,
+  added parameterized backup regressions, and documented the boundary in `Custom-Exercise-Spec.md`.
+  Verification: focused operations suite (143/143), full `npm --prefix app run test -- --run`
+  (852/852 across 102 files), lint, production build including `check:public-build`, and
+  `git diff --check` passed. The build retains the known large generated-chunk warning.
 - **P4 — Refresh mounted plan selectors after custom-library changes (2026-08-08):** closed a
   live-content invalidation gap in the Plan surface. Focus-lift, machine-station, and program-day
   selectors already read the hydrated synchronous exercise view, but the mounted screen did not

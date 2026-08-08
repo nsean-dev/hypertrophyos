@@ -88,7 +88,10 @@ tracking cue, and bilateral logging. Logged `side` is also additive; older backu
 with a null/absent side. Restore replaces the local custom library
 atomically with the rest of the device-owned source records, then hydrates the synchronous
 content index used by pure engines. Restore also rejects canonical or alternate names that
-collide with bundled exercises or another custom row in the same backup.
+collide with bundled exercises or another custom row in the same backup, and rejects missing
+`custom_*` links from workout/template/feedback/cycle records plus Plan/Program focus intent and
+Plan/GymProfile machine-station mappings. Unknown non-custom exercise ids remain preserved for
+legacy source-history compatibility.
 No custom data is sent to a server.
 
 Dexie advances to v9 with the `customExercises` table. Existing databases and legacy-name
