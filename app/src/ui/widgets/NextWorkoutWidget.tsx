@@ -35,13 +35,46 @@ export function NextWorkoutWidget({
       ]
     : null
 
-  if (!activeProgram || !nextWorkoutDay) {
+  if (activeProgram === undefined || activeProgramDays === undefined) {
+    return (
+      <div className="rounded-card border border-ink/10 bg-surface p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="eyebrow text-muted">Next Workout</p>
+            <p className="mt-1 text-sm text-muted-deep">Loading next workout...</p>
+          </div>
+          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
+            <PlayIcon className="h-5 w-5 text-muted" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!activeProgram) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
             <p className="eyebrow text-muted">Next Workout</p>
             <p className="mt-1 text-sm text-muted-deep">No active program</p>
+          </div>
+          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
+            <PlayIcon className="h-5 w-5 text-muted" />
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (!nextWorkoutDay) {
+    return (
+      <div className="rounded-card border border-ink/10 bg-surface p-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="eyebrow text-muted">Next Workout</p>
+            <p className="mt-1 text-sm text-muted-deep">No upcoming program day</p>
+            <p className="mt-1 text-xs text-muted-deep">Add a day to the active program before starting a workout.</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
             <PlayIcon className="h-5 w-5 text-muted" />

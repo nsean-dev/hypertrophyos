@@ -38,6 +38,24 @@ describe('NextWorkoutWidget', () => {
     cleanup()
   })
 
+  it('shows loading while the program or its day list is unresolved', () => {
+    mocks.liveValues = [undefined, undefined]
+
+    render(<NextWorkoutWidget />)
+
+    expect(screen.getByText('Loading next workout...')).toBeVisible()
+    expect(screen.queryByText('No active program')).toBeNull()
+  })
+
+  it('keeps loading while the resolved program day list is still unresolved', () => {
+    mocks.liveValues = [{ id: 'program-1', name: 'Strength Base', currentTemplateIndex: 0 }, undefined]
+
+    render(<NextWorkoutWidget />)
+
+    expect(screen.getByText('Loading next workout...')).toBeVisible()
+    expect(screen.queryByText('No active program')).toBeNull()
+  })
+
   it('shows the empty state when no program is active', () => {
     mocks.liveValues = [null, []]
 
@@ -45,6 +63,19 @@ describe('NextWorkoutWidget', () => {
 
     expect(screen.getByText('No active program')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Start next workout' })).toBeNull()
+  })
+
+  it('distinguishes an active program with no authored days from no active program', () => {
+    mocks.liveValues = [
+      { id: 'program-1', name: 'Build later', currentTemplateIndex: 0 },
+      [],
+    ]
+
+    render(<NextWorkoutWidget />)
+
+    expect(screen.getByText('No upcoming program day')).toBeVisible()
+    expect(screen.getByText('Add a day to the active program before starting a workout.')).toBeVisible()
+    expect(screen.queryByText('No active program')).toBeNull()
   })
 
   it('passes the active program id so starting the card advances the program flow', () => {
