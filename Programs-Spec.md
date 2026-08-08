@@ -616,9 +616,11 @@ First program UI should stay utilitarian:
 - Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
   controls, an inline editor for each day's future exercise prescriptions with add, move, remove,
   explicit selected-day, current-cycle-only, or all-matching-program-slot apply scope, a
-  cadence/goal/emphasis editor, an explicit revision-safe regenerate action for generated programs, and
-  a ranked replacement picker for each program-day exercise. Programs with history expose archive
-  rather than destructive delete.
+  cadence/goal/emphasis editor, an explicit revision-safe regenerate action for generated programs,
+  a ranked replacement picker for each program-day exercise, and an add-saved-workout control that
+  offers only standalone templates with at least one exercise. Empty saved templates remain
+  available in the saved-workout surface but are explained as unavailable program-day sources.
+  Programs with history expose archive rather than destructive delete.
 
 Do not build a social program marketplace in the local-first core.
 

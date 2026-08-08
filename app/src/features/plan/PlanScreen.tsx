@@ -2465,6 +2465,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     return <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">Loading days...</p>
   }
   const templateList = templates ?? []
+  const addableTemplateList = templateList.filter(({ exerciseCount }) => exerciseCount > 0)
 
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
@@ -2496,21 +2497,23 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
       </div>
       {templates === undefined ? (
         <p className="text-xs text-muted-deep">Loading saved workouts...</p>
-      ) : templateList.length > 0 ? (
+      ) : addableTemplateList.length > 0 ? (
         <div className="flex flex-col gap-2 sm:flex-row">
           <select
             value={selectedTemplateId}
             onChange={(e) => setSelectedTemplateId(e.target.value)}
+            aria-label="Saved workout to add as program day"
             className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink"
           >
             <option value="">Add saved workout</option>
-            {templateList.map(({ template, exerciseCount }) => (
+            {addableTemplateList.map(({ template, exerciseCount }) => (
               <option key={template.id} value={template.id}>
                 {template.name} ({exerciseCount})
               </option>
             ))}
           </select>
           <button
+            type="button"
             onClick={() => {
               void addDay()
             }}
@@ -2520,6 +2523,10 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
             {busyDay?.startsWith('add:') ? 'Adding...' : 'Add day'}
           </button>
         </div>
+      ) : templateList.length > 0 ? (
+        <p className="text-xs text-muted-deep">
+          Saved workouts need at least one exercise before they can become a program day.
+        </p>
       ) : null}
       {days.length === 0 ? (
         <p className="text-xs text-muted-deep">No days in this program.</p>

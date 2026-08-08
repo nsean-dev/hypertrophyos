@@ -660,12 +660,26 @@ describe('PlanScreen plan input edges', () => {
       createdAt: 1,
       updatedAt: 2,
     }
+    const emptySavedWorkout: WorkoutTemplate = {
+      id: 'wt-empty',
+      name: 'Empty saved workout',
+      notes: null,
+      source: 'from_workout',
+      sourceWorkoutId: 'workout-empty',
+      programId: null,
+      programOrderIndex: null,
+      createdAt: 1,
+      updatedAt: 2,
+    }
     vi.mocked(useLiveQuery).mockImplementation((query) => {
       const source = String(query)
       if (source.includes('listProgramSummaries')) return [{ program, dayCount: 1 }]
       if (source.includes('listProgramDaySummaries')) return [{ template, exerciseCount: 0 }]
       if (source.includes('getTemplateExercises')) return []
-      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      if (source.includes('listTemplateSummaries')) {
+        return [{ template: emptySavedWorkout, exerciseCount: 0 }]
+      }
+      if (source.includes('listGymProfileSummaries')) return []
       return undefined
     })
     const user = userEvent.setup()
@@ -673,6 +687,10 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Days' }))
+    expect(
+      screen.getByText('Saved workouts need at least one exercise before they can become a program day.'),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Add day' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Add blank day' }))
     expect(mocks.addProgramDay).toHaveBeenCalledWith('prog-1', '')
     await user.click(screen.getByRole('button', { name: 'Add rest day' }))
