@@ -37,7 +37,7 @@ export function MaxEffortPromptWidget() {
     const now = Date.now()
     const sets = await db.exerciseSets
       .where('loggedAt')
-      .above(now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS)
+      .aboveOrEqual(now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS)
       .toArray()
     const workoutExerciseIds = [...new Set(sets.map((set) => set.workoutExerciseId))]
     const workoutExercises = await db.workoutExercises.bulkGet(workoutExerciseIds)

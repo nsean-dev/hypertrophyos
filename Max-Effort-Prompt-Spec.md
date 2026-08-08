@@ -31,7 +31,7 @@ existing `Strength-Scoring-Spec.md` Epley/rep-cap/bodyweight rules.
 A candidate is ready only when all of these are true:
 
 1. It has at least `minimumSessions` distinct workout sessions and
-   `minimumWorkingSets` valid working sets within `lookbackDays`.
+   `minimumWorkingSets` valid working sets within the inclusive `[now − lookbackDays, now]` window.
 2. Every primary muscle's current `recovered_pct` is at least `minimumRecoveryPct`.
 3. The best est-1RM in the recent-performance window is at least
    `minimumCurrentPerformanceRatio` of the best est-1RM in the full lookback window.

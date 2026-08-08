@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_EFFORT_CONFIG, MAX_EFFORT_DAY_MS } from '../../engines/maxEffort'
 import { MaxEffortPromptWidget } from './MaxEffortPromptWidget'
 
 const mocks = vi.hoisted(() => ({
@@ -10,14 +11,15 @@ const mocks = vi.hoisted(() => ({
   settings: { units: 'kg' as const, bodyweightKg: 85 },
   liveValue: undefined as unknown,
   useLiveQuery: vi.fn(),
-}))
-
-vi.mock('dexie-react-hooks', () => ({ useLiveQuery: mocks.useLiveQuery }))
-vi.mock('../../db/db', () => ({
   db: {
     exerciseSets: { where: vi.fn() },
     workoutExercises: { bulkGet: vi.fn() },
   },
+}))
+
+vi.mock('dexie-react-hooks', () => ({ useLiveQuery: mocks.useLiveQuery }))
+vi.mock('../../db/db', () => ({
+  db: mocks.db,
 }))
 vi.mock('../../db/content', () => ({ getExercise: vi.fn() }))
 vi.mock('../hooks', () => ({
@@ -31,9 +33,36 @@ describe('MaxEffortPromptWidget', () => {
     mocks.settings = { units: 'kg', bodyweightKg: 85 }
     mocks.liveValue = undefined
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValue)
+    mocks.db.exerciseSets.where.mockReset()
+    mocks.db.workoutExercises.bulkGet.mockReset()
   })
 
-  afterEach(() => cleanup())
+  afterEach(() => {
+    cleanup()
+    vi.restoreAllMocks()
+  })
+
+  it('uses an inclusive lower bound for the lookback query', async () => {
+    const now = 1_700_000_000_000
+    vi.spyOn(Date, 'now').mockReturnValue(now)
+    const toArray = vi.fn().mockResolvedValue([])
+    const aboveOrEqual = vi.fn().mockReturnValue({ toArray })
+    mocks.db.exerciseSets.where.mockReturnValue({ aboveOrEqual })
+    mocks.db.workoutExercises.bulkGet.mockResolvedValue([])
+    mocks.recovery = []
+    mocks.liveValue = null
+
+    render(<MaxEffortPromptWidget />)
+
+    const loadPrompt = mocks.useLiveQuery.mock.calls[0]?.[0] as (() => Promise<unknown>) | undefined
+    expect(loadPrompt).toBeTypeOf('function')
+    await loadPrompt?.()
+
+    expect(mocks.db.exerciseSets.where).toHaveBeenCalledWith('loggedAt')
+    expect(aboveOrEqual).toHaveBeenCalledWith(
+      now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS,
+    )
+  })
 
   it('shows loading copy until recovery and history are available', () => {
     render(<MaxEffortPromptWidget />)
