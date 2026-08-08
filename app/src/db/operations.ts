@@ -38,7 +38,7 @@ import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
 import { normalizeBodyweightLoadFraction } from '../lib/bodyweightLoad'
 import { normalizeExerciseSetSide, EXERCISE_SET_SIDES } from '../lib/laterality'
-import { filterRowsAt } from '../lib/historyTime'
+import { filterRowsAt, filterTimestampedAt } from '../lib/historyTime'
 import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORIES,
@@ -4487,8 +4487,13 @@ export async function deleteProgressPhoto(id: string): Promise<void> {
   await db.progressPhotos.delete(id)
 }
 
-export async function listProgressPhotos(): Promise<ProgressPhoto[]> {
-  return db.progressPhotos.orderBy('takenAt').reverse().toArray()
+export function filterProgressPhotosAt(photos: readonly ProgressPhoto[], asOf: number): ProgressPhoto[] {
+  return filterTimestampedAt(photos, (photo) => photo.takenAt, asOf)
+}
+
+export async function listProgressPhotos(asOf = Date.now()): Promise<ProgressPhoto[]> {
+  const photos = await db.progressPhotos.orderBy('takenAt').reverse().toArray()
+  return filterProgressPhotosAt(photos, asOf)
 }
 
 // ---- Gym profiles ----------------------------------------------------------

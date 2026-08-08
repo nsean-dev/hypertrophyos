@@ -239,11 +239,15 @@ image data so a local restore can recreate the gallery without cloud storage.
 | Field | Type | Notes |
 |---|---|---|
 | id | uuid PK | |
-| taken_at | datetime | photo date |
+| taken_at | datetime | photo date; current gallery and before/after comparisons use only rows at or before the evaluation time |
 | pose | enum | front / side / back / other |
 | image_data_url | text | PNG/JPEG/WebP/GIF data URL stored locally |
 | note | text? | optional local note |
 | created_at | datetime | insertion timestamp |
+
+Progress-photo history is evaluated by `taken_at`, not insertion order: future-dated imported or
+manually entered photos remain private local source data and exportable, but do not become the latest
+gallery item or comparison image until their photo date arrives. Exact-boundary photos remain visible.
 
 ### ExerciseFeedback
 One current, user-owned preference record for an exercise. This is source data for recommendation

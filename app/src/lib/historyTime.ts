@@ -10,8 +10,16 @@ export function isWorkoutVisibleAt(
 }
 
 /** Keep timestamped source rows that have occurred by the evaluation time, including the boundary. */
+export function filterTimestampedAt<T>(
+  rows: readonly T[],
+  timestamp: (row: T) => number,
+  asOf: number,
+): T[] {
+  return rows.filter((row) => timestamp(row) <= asOf)
+}
+
 export function filterRowsAt<T extends { loggedAt: number }>(rows: readonly T[], asOf: number): T[] {
-  return rows.filter((row) => row.loggedAt <= asOf)
+  return filterTimestampedAt(rows, (row) => row.loggedAt, asOf)
 }
 
 /** Keep source set rows that have occurred by the evaluation time, including the boundary. */

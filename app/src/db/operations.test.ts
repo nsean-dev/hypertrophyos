@@ -26,6 +26,7 @@ import {
   buildProgramGenerationPlan,
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
+  filterProgressPhotosAt,
   buildExerciseFeedbackRecord,
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
@@ -375,6 +376,15 @@ describe('progress photo records', () => {
         imageDataUrl: 'data:text/html;base64,PHNjcmlwdD4=',
       }),
     ).toThrow(/png, jpeg, webp, or gif/i)
+  })
+
+  it('keeps future photo dates out of the current gallery boundary', () => {
+    const photos = [
+      buildProgressPhotoRecord({ takenAt: 11, imageDataUrl: TINY_PNG_DATA_URL }, 'future', 11),
+      buildProgressPhotoRecord({ takenAt: 10, imageDataUrl: TINY_PNG_DATA_URL }, 'boundary', 10),
+    ]
+
+    expect(filterProgressPhotosAt(photos, 10)).toEqual([photos[1]])
   })
 })
 

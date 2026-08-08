@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { filterRowsAt, filterSetsAt, isWorkoutVisibleAt } from './historyTime'
+import { filterRowsAt, filterSetsAt, filterTimestampedAt, isWorkoutVisibleAt } from './historyTime'
 
 describe('history time boundaries', () => {
   it('includes missing and exact-boundary workout timestamps', () => {
@@ -24,5 +24,14 @@ describe('history time boundaries', () => {
       { id: 'future', loggedAt: 11, bodyweightKg: 99 },
     ]
     expect(filterRowsAt(snapshots, 10)).toEqual(snapshots.slice(0, 2))
+  })
+
+  it('supports timestamp fields other than loggedAt', () => {
+    const photos = [
+      { id: 'past', takenAt: 9 },
+      { id: 'boundary', takenAt: 10 },
+      { id: 'future', takenAt: 11 },
+    ]
+    expect(filterTimestampedAt(photos, (photo) => photo.takenAt, 10)).toEqual(photos.slice(0, 2))
   })
 })
