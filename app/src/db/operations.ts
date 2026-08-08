@@ -5830,6 +5830,7 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   const gymProfileIds = new Set(data.gymProfiles.map((profile) => profile.id))
   const programIds = new Set(data.programs.map((program) => program.id))
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
+  const templatesById = new Map(data.workoutTemplates.map((template) => [template.id, template]))
   const feedbackExerciseIds = new Set<string>()
   const customExerciseIds = new Set<string>()
   const customExerciseNames = new Map<string, string>()
@@ -5844,6 +5845,11 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
       throw new Error(`Backup program ${program.id} points to a missing gym profile.`)
     }
   }
+  for (const template of data.workoutTemplates) {
+    if (template.programId != null && !programIds.has(template.programId)) {
+      throw new Error(`Backup template ${template.id} points to a missing program.`)
+    }
+  }
   for (const we of data.workoutExercises) {
     if (!workoutIds.has(we.workoutId)) {
       throw new Error(`Backup exercise ${we.id} points to a missing workout.`)
@@ -5855,6 +5861,12 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
     }
     if (workout.programTemplateId != null && !templateIds.has(workout.programTemplateId)) {
       throw new Error(`Backup workout ${workout.id} points to a missing program template.`)
+    }
+    if (workout.programTemplateId != null) {
+      const programTemplate = templatesById.get(workout.programTemplateId)
+      if (workout.programId == null || programTemplate?.programId !== workout.programId) {
+        throw new Error(`Backup workout ${workout.id} points outside its program template.`)
+      }
     }
   }
   for (const set of data.exerciseSets) {
@@ -5919,11 +5931,6 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   for (const row of data.gymEquipment) {
     if (!gymProfileIds.has(row.gymProfileId)) {
       throw new Error(`Backup gym equipment ${row.id} points to a missing gym profile.`)
-    }
-  }
-  for (const template of data.workoutTemplates) {
-    if (template.programId != null && !programIds.has(template.programId)) {
-      throw new Error(`Backup template ${template.id} points to a missing program.`)
     }
   }
   for (const te of data.templateExercises) {

@@ -3481,6 +3481,10 @@ describe('HypertrophyOS JSON backup', () => {
     ;(missingWorkoutProgram.data.workouts as Record<string, unknown>[])[0].programId = 'missing'
     expect(() => normalizeHypertrophyOSBackup(missingWorkoutProgram)).toThrow(/missing program/i)
 
+    const mismatchedWorkoutTemplate = v4ProgramFixture()
+    ;(mismatchedWorkoutTemplate.data.workoutTemplates as Record<string, unknown>[])[0].programId = null
+    expect(() => normalizeHypertrophyOSBackup(mismatchedWorkoutTemplate)).toThrow(/outside its program template/i)
+
     const duplicateActive = v4ProgramFixture()
     ;(duplicateActive.data.programs as Record<string, unknown>[]).push({
       ...(duplicateActive.data.programs as Record<string, unknown>[])[0],
