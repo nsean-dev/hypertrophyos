@@ -6,6 +6,7 @@ import {
   pickDay,
   allocateSets,
   scoreExerciseFeedback,
+  rankExercise,
   fitnessDisciplineBonus,
   findRelatedLiftEst1RM,
   applyCircuitGroups,
@@ -260,6 +261,49 @@ describe('generator', () => {
     expect(gen.exercises.every((exercise) => exercise.selectionReasons.length > 0)).toBe(true)
   })
 
+  it('ranks primary chest presses above annotation-broad pullovers in the real candidate pool', () => {
+    const plan = {
+      ...PLAN,
+      equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+    }
+    const chestCandidates = EXERCISES.filter((exercise) =>
+      ['strength', 'powerlifting', 'olympic weightlifting', 'strongman'].includes(exercise.category) &&
+      exercise.equipment != null &&
+      plan.equipment.includes(exercise.equipment) &&
+      exercise.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )
+    expect(chestCandidates).toHaveLength(42)
+
+    const rank = (exercise: typeof EXERCISES[number]) => rankExercise(
+      exercise,
+      new Set(),
+      'balanced',
+      undefined,
+      plan.fitnessDiscipline,
+      GENERATOR_CONFIG,
+      undefined,
+      1,
+    )
+    const presses = chestCandidates.filter((exercise) =>
+      exercise.mechanic === 'compound' && /(?:bench|chest) press/i.test(exercise.name),
+    )
+    const pullovers = chestCandidates.filter((exercise) => /pullover/i.test(exercise.name))
+    expect(presses.length).toBeGreaterThan(0)
+    expect(pullovers.length).toBeGreaterThan(0)
+
+    expect(Math.max(...presses.map(rank))).toBeGreaterThan(Math.max(...pullovers.map(rank)))
+
+    const ordered = [...chestCandidates].sort((a, b) => {
+      const difference = rank(b) - rank(a)
+      return difference !== 0 ? difference : a.id.localeCompare(b.id)
+    })
+    expect(ordered[0].name).toMatch(/(?:bench|chest) press/i)
+
+    const generated = generateWorkout(input({ day: 'push', plan }))
+    expect(generated.exercises[0].isFocus).toBe(true)
+    expect(getExercise(generated.exercises[0].exerciseId)?.name).toMatch(/(?:bench|chest) press/i)
+  })
+
   it('converts one non-focus strength slot into a deterministic timed interval', () => {
     const gen = generateWorkout(
       input({
@@ -364,7 +408,7 @@ describe('generator', () => {
     expect(primarySetTotal(gen, 3)).toBeGreaterThan(0)
   })
 
-  it('uses compound credit to reduce, but not eliminate, direct secondary work', () => {
+  it('uses compound credit without exceeding direct secondary allocation', () => {
     const plan = {
       ...PLAN,
       equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
@@ -376,7 +420,9 @@ describe('generator', () => {
 
     expect(compoundSecondarySetTotal(gen, 3)).toBeGreaterThan(0)
     expect(directTricepsSets).toBeGreaterThan(0)
-    expect(directTricepsSets).toBeLessThan(allocation.sets.get(3)!)
+    // A primary-focused rank can choose a narrower shoulder compound than the old
+    // annotation-breadth rank, so secondary credit may not reduce the direct share.
+    expect(directTricepsSets).toBeLessThanOrEqual(allocation.sets.get(3)!)
   })
 
   it('favors primary split muscles over incidental muscles during allocation', () => {

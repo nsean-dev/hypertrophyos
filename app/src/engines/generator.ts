@@ -29,6 +29,7 @@ import type {
   Variability,
   ExerciseFeedback,
   FitnessDiscipline,
+  Region,
   WarmupSetPrescription,
 } from '../types'
 
@@ -201,6 +202,11 @@ export interface GeneratorConfig {
   feedbackLessPenalty: number
   feedbackExcludePenalty: number
   feedbackRatingWeight: number
+  /** Bonus for concentrating a movement's weighted involvement on its requested primary muscle. */
+  primaryMuscleFocusBonus: number
+  /** Bonus for a movement force that matches the requested muscle region's normal direction. */
+  primaryForceBonus: number
+  preferredForceByRegion: Record<Region, string | null>
   /** Movement-selection bias for the plan's fitness discipline. */
   disciplineRankBonuses: Record<FitnessDiscipline, DisciplineRankBonuses>
 }
@@ -252,6 +258,9 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   feedbackLessPenalty: 30,
   feedbackExcludePenalty: 100,
   feedbackRatingWeight: 8,
+  primaryMuscleFocusBonus: 20,
+  primaryForceBonus: 8,
+  preferredForceByRegion: { push: 'push', pull: 'pull', legs: null, core: null },
   disciplineRankBonuses: {
     general_fitness: { compound: 0, isolation: 0, powerliftingMovement: 0, olympicMovement: 0 },
     bodybuilding: { compound: -12, isolation: 32, powerliftingMovement: 0, olympicMovement: 0 },
@@ -412,6 +421,26 @@ function planTargetMultipliers(
 
 function isPrimaryFor(ex: Exercise, muscleId: number): boolean {
   return ex.muscles.some((m) => m.muscleGroupId === muscleId && m.role === 'primary')
+}
+
+function primaryMuscleInvolvementShare(ex: Exercise, muscleId: number | undefined): number {
+  if (muscleId == null) return 0
+  const totalInvolvement = ex.muscles.reduce((sum, muscle) => sum + muscle.weight, 0)
+  if (totalInvolvement <= 0) return 0
+  const primaryInvolvement = ex.muscles.find(
+    (muscle) => muscle.muscleGroupId === muscleId && muscle.role === 'primary',
+  )?.weight ?? 0
+  return primaryInvolvement / totalInvolvement
+}
+
+function primaryForceAlignment(
+  ex: Exercise,
+  muscleId: number | undefined,
+  cfg: GeneratorConfig,
+): number {
+  const region = muscleId == null ? undefined : muscleGroupById(muscleId)?.region
+  const preferredForce = region == null ? null : cfg.preferredForceByRegion[region]
+  return preferredForce != null && ex.force === preferredForce ? cfg.primaryForceBonus : 0
 }
 
 function respectsPlanConstraints(ex: Exercise, plan: PlanConfig): boolean {
@@ -597,7 +626,7 @@ export function findRelatedLiftEst1RM(
   return candidates[0] ?? null
 }
 
-function rankExercise(
+export function rankExercise(
   ex: Exercise,
   recent: Set<string>,
   variability: Variability,
@@ -605,10 +634,14 @@ function rankExercise(
   discipline: FitnessDiscipline,
   cfg: GeneratorConfig,
   focusOrder?: ReadonlyMap<string, number>,
+  targetMuscleId?: number,
 ): number {
   let score = ex.mechanic === 'compound' ? 60 : 0
   score += EQUIPMENT_TIER[ex.equipment ?? ''] ?? 12 // standard equipment beats odd/other
-  score += Math.min(ex.muscles.length, 4) * 5 // prefer broader, more complete movements
+  // Annotation count measures source coverage, not movement quality. Reward a candidate
+  // when the requested primary muscle accounts for more of its weighted involvement.
+  score += cfg.primaryMuscleFocusBonus * primaryMuscleInvolvementShare(ex, targetMuscleId)
+  score += primaryForceAlignment(ex, targetMuscleId, cfg)
   score += fitnessDisciplineBonus(ex, discipline, cfg)
   const usedRecently = recent.has(ex.id)
   if (variability === 'consistent') score += usedRecently ? 25 : 0
@@ -719,6 +752,7 @@ function selectExercises(
         input.plan.fitnessDiscipline,
         cfg,
         focusOrder,
+        muscleId,
       ) - rankExercise(
         a,
         input.recentExerciseIds,
@@ -727,6 +761,7 @@ function selectExercises(
         input.plan.fitnessDiscipline,
         cfg,
         focusOrder,
+        muscleId,
       )
       return d !== 0 ? d : a.id.localeCompare(b.id)
     })
