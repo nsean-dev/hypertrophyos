@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Trend chart state regression coverage (2026-08-12):** added focused jsdom coverage for
+  unresolved loading, one-point insufficient history, mocked chart rendering, exact Current /
+  Average / Personal record calculations, custom value formatting, selected timeframe styling,
+  and all four timeframe callback values. Verification: focused TrendChart suite (4/4),
+  `npm --prefix app run lint`, full `npm --prefix app run test`, `npm --prefix app run build`,
+  and `git diff --check` all passed.
+
 - **P4 — Barbell progression floor (2026-08-12):** threaded the configured bar weight into
   progression constraints for barbell and E-Z-bar exercises, filtered impossible below-bar
   inventory entries, and blocks downward increment rounding when it would prescribe less than
