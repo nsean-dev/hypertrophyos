@@ -7,6 +7,10 @@ interface WeeklyTargetWidgetProps {
   scope?: DashboardAnalyticsScope
 }
 
+function targetCompletionPct(completed: number, target: number): number {
+  return target > 0 ? (completed / target) * 100 : 0
+}
+
 export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: WeeklyTargetWidgetProps = {}) {
   const weeklyTargets = useWeeklyTargets(programId)
   const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
@@ -35,8 +39,8 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
   // Get top 3 muscles by completion percentage
   const topMuscles = [...muscles]
     .sort((a, b) => {
-      const aPct = (a.completed / a.target) * 100
-      const bPct = (b.completed / b.target) * 100
+      const aPct = targetCompletionPct(a.completed, a.target)
+      const bPct = targetCompletionPct(b.completed, b.target)
       return bPct - aPct
     })
     .slice(0, 3)
@@ -44,8 +48,8 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
   // Get bottom 3 muscles by completion percentage
   const bottomMuscles = [...muscles]
     .sort((a, b) => {
-      const aPct = (a.completed / a.target) * 100
-      const bPct = (b.completed / b.target) * 100
+      const aPct = targetCompletionPct(a.completed, a.target)
+      const bPct = targetCompletionPct(b.completed, b.target)
       return aPct - bPct
     })
     .slice(0, 3)
@@ -103,7 +107,7 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
           <div className="space-y-2">
             {topMuscles.map(muscle => {
               const muscleGroup = MUSCLE_GROUPS.find(m => m.id === muscle.muscleGroupId)
-              const pct = (muscle.completed / muscle.target) * 100
+              const pct = targetCompletionPct(muscle.completed, muscle.target)
               return (
                 <div key={muscle.muscleGroupId} className="flex items-center justify-between">
                   <span className="text-xs text-muted-deep truncate">
@@ -122,7 +126,7 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
           <div className="space-y-2">
             {bottomMuscles.map(muscle => {
               const muscleGroup = MUSCLE_GROUPS.find(m => m.id === muscle.muscleGroupId)
-              const pct = (muscle.completed / muscle.target) * 100
+              const pct = targetCompletionPct(muscle.completed, muscle.target)
               return (
                 <div key={muscle.muscleGroupId} className="flex items-center justify-between">
                   <span className="text-xs text-muted-deep truncate">

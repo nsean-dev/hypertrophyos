@@ -6,6 +6,15 @@
 
 ## 2026-08-12
 
+- **P4 — Weekly target widget state and finite-percentage coverage (2026-08-12):** added
+  component regression coverage for unresolved loading, all-workouts and active-program scope
+  labels, completion summaries, canonical muscle names, representative top/attention rows, and
+  zero-target rows. Added the smallest widget-local zero-target percentage guard so ranking and
+  indicator classes stay finite without changing target calculations or ranking rules.
+  Verification: focused WeeklyTargetWidget suite (4/4), `npm --prefix app run lint`, full
+  `npm --prefix app run test` (876/876 across 106 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Recovery status widget muscle labels (2026-08-12):** added component regression coverage
   for unresolved/empty loading, overall recovery, most-fatigued and most-recovered summaries,
   threshold colors, and all seven visible canonical chart labels. Corrected the invalid negative
