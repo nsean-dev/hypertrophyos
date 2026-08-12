@@ -6,6 +6,14 @@
 
 ## 2026-08-12
 
+- **P4 — Recovery status widget muscle labels (2026-08-12):** added component regression coverage
+  for unresolved/empty loading, overall recovery, most-fatigued and most-recovered summaries,
+  threshold colors, and all seven visible canonical chart labels. Corrected the invalid negative
+  `substring` bound that made valid chart labels fall back to raw numeric muscle ids; recovery math
+  and the 14-group taxonomy are unchanged. Verification: focused RecoveryStatusWidget suite (3/3),
+  `npm --prefix app run lint`, full `npm --prefix app run test`, `npm --prefix app run build`, and
+  `git diff --check` all passed.
+
 - **P4 — Trend chart state regression coverage (2026-08-12):** added focused jsdom coverage for
   unresolved loading, one-point insufficient history, mocked chart rendering, exact Current /
   Average / Personal record calculations, custom value formatting, selected timeframe styling,

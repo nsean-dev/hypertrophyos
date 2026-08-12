@@ -88,7 +88,7 @@ export function RecoveryStatusWidget() {
           return (
             <div key={muscle.muscleGroupId} className="flex flex-col items-center">
               <div className="text-xs text-muted-deep truncate w-full text-center">
-                {muscleGroup?.name.substring(0, -3) || muscle.muscleGroupId}
+                {muscleGroup?.name || muscle.muscleGroupId}
               </div>
               <div className="mt-1 h-8 w-full rounded bg-ink/5 overflow-hidden relative">
                 <div 
