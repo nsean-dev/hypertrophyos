@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Legacy JSON backup optional-array regression (2026-08-12):** added a focused v1 backup
+  case showing omitted optional source arrays normalize to documented empty defaults without
+  mutating the fixture or breaking workout → exercise → set parent links. Verification: focused
+  legacy-backup case (1/1), `npm --prefix app run lint`, full `npm --prefix app run test` (877/877
+  across 106 files), `npm --prefix app run build` including `check:public-build`, and
+  `git diff --check` all passed.
+
 - **P4 — Weekly target widget state and finite-percentage coverage (2026-08-12):** added
   component regression coverage for unresolved loading, all-workouts and active-program scope
   labels, completion summaries, canonical muscle names, representative top/attention rows, and

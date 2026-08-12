@@ -3565,6 +3565,42 @@ describe('HypertrophyOS JSON backup', () => {
     expect(backup.data.customExercises).toEqual([])
   })
 
+  it('normalizes an older backup with omitted optional arrays without mutating source links', () => {
+    const fixture = backupFixture() // version 1 intentionally omits newer optional table arrays
+    const source = backupFixture()
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect({
+      progressPhotos: backup.data.progressPhotos,
+      gymProfiles: backup.data.gymProfiles,
+      gymEquipment: backup.data.gymEquipment,
+      programs: backup.data.programs,
+      workoutTemplates: backup.data.workoutTemplates,
+      templateExercises: backup.data.templateExercises,
+      programCycleOverrides: backup.data.programCycleOverrides,
+      exerciseFeedback: backup.data.exerciseFeedback,
+      customExercises: backup.data.customExercises,
+    }).toEqual({
+      progressPhotos: [],
+      gymProfiles: [],
+      gymEquipment: [],
+      programs: [],
+      workoutTemplates: [],
+      templateExercises: [],
+      programCycleOverrides: [],
+      exerciseFeedback: [],
+      customExercises: [],
+    })
+    expect(backup.data.workoutExercises).toEqual([
+      expect.objectContaining({ id: 'we_backup', workoutId: 'w_backup' }),
+    ])
+    expect(backup.data.exerciseSets).toEqual([
+      expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
+    ])
+    expect(fixture).toEqual(source)
+  })
+
   it('rejects an unsupported backup version', () => {
     const f = v4Fixture()
     f.version = 9
