@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Test canonical muscle tag rendering (2026-08-12):** added a focused jsdom component
+  test that uses ids from `MUSCLE_GROUPS` to prove primary and secondary links render canonical
+  labels in source order with visible text and distinct role classes, rejecting raw numeric ids.
+  Verification: focused MuscleTags suite (1/1), `npm --prefix app run lint`, full
+  `npm --prefix app run test` (890/890 across 111 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Exercise image fallback test coverage (2026-08-12):** added jsdom Testing Library
   coverage for the missing-path placeholder, lazy bundled-image attributes, and replacement by
   the accessible placeholder after a runtime image error. The tests mock only the content URL
