@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Error-boundary recovery tests (2026-08-12):** extended `AppErrorBoundary` coverage for
+  unknown thrown values and the reload action, suppressing expected React error output and using an
+  isolated reload stub. Existing render-failure coverage remains intact. Verification: focused
+  `AppErrorBoundary` suite (3/3), `npm --prefix app run lint`, full `npm --prefix app run test`
+  (912/912 across 112 files), `npm --prefix app run build` including `check:public-build`, and
+  `git diff --check` all passed.
+
 - **P4 — Body metric trend boundary tests (2026-08-12):** extended pure trend-summary coverage for
   finite-value filtering of `NaN`/`Infinity` snapshots, deterministic id ordering for tied
   timestamps without input mutation, and point-limit normalization for zero, negative, fractional,
