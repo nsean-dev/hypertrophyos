@@ -934,6 +934,25 @@ describe('generator', () => {
     })
   })
 
+  it('passes the configured bar floor only to barbell-loaded exercises', () => {
+    const barbellExercise = EXERCISES.find((exercise) => exercise.equipment === 'barbell')
+    const ezBarExercise = EXERCISES.find((exercise) => exercise.equipment === 'e-z curl bar')
+    const dumbbellExercise = EXERCISES.find((exercise) => exercise.equipment === 'dumbbell')
+    expect(barbellExercise).toBeDefined()
+    expect(ezBarExercise).toBeDefined()
+    expect(dumbbellExercise).toBeDefined()
+
+    expect(loadingConstraintsForExercise({ ...PLAN, barWeightKg: 17.5 }, barbellExercise!)).toMatchObject({
+      barWeightKg: 17.5,
+    })
+    expect(loadingConstraintsForExercise({ ...PLAN, barWeightKg: 17.5 }, ezBarExercise!)).toMatchObject({
+      barWeightKg: 17.5,
+    })
+    expect(loadingConstraintsForExercise({ ...PLAN, barWeightKg: 17.5 }, dumbbellExercise!)).not.toHaveProperty(
+      'barWeightKg',
+    )
+  })
+
   it('respects the bodyweight-only filter', () => {
     const gen = generateWorkout(input({ day: 'push', plan: { ...PLAN, bodyweightOnly: true } }))
     for (const e of gen.exercises) {

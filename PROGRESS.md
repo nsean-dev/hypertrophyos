@@ -6,6 +6,17 @@
 
 ## 2026-08-12
 
+- **P4 — Barbell progression floor (2026-08-12):** threaded the configured bar weight into
+  progression constraints for barbell and E-Z-bar exercises, filtered impossible below-bar
+  inventory entries, and blocks downward increment rounding when it would prescribe less than
+  the physical bar. Scheduled deloads now keep the existing no-lighter-load explanation at the
+  floor while still rounding satisfiable deloads normally; dumbbell and other non-barbell loads
+  remain unchanged. Added a randomized floor sweep, explicit-inventory coverage, normal-deload,
+  non-barbell, and generator-threading regressions. Verification: focused progression/generator
+  gate (69/69), full `npm --prefix app run test -- --run` (865/865 across 103 files),
+  `npm --prefix app run lint`, production build plus `check:public-build`, and `git diff --check`
+  all passed. The build retains the known large-chunk warning.
+
 - **P4 — Generator block-sized backfill and near-duplicate suppression (2026-08-12):** fixed
   Stage 4 selection so remaining working-set budget deepens already-selected exercise blocks
   before opening new exercises, with configurable `minSetsPerNewExercise` and deterministic

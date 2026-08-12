@@ -394,11 +394,13 @@ export function loadingConstraintsForExercise(plan: PlanConfig, ex: Exercise): L
   const machineStation = ex.equipment === 'machine'
     ? machineStationForExercise(plan.machineStationProfiles, ex.id)
     : null
+  const isBarbellLoaded = ex.equipment === 'barbell' || ex.equipment === 'e-z curl bar'
   return {
     incrementKg: ex.equipment === 'barbell'
       ? barbellLoadingIncrementKg(plan.availablePlatesKg)
       : machineStation?.loadingIncrementKg ?? plan.loadingIncrementKg,
     ...(availableWeightsKg.length > 0 ? { availableWeightsKg } : {}),
+    ...(isBarbellLoaded ? { barWeightKg: plan.barWeightKg } : {}),
   }
 }
 

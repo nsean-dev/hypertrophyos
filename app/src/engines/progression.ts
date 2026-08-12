@@ -44,6 +44,8 @@ export interface ProgressionSetPerformance {
 export interface LoadingConstraints {
   incrementKg?: number
   availableWeightsKg?: readonly number[]
+  /** Physical implement floor: a barbell cannot be loaded below the bar itself. */
+  barWeightKg?: number
 }
 
 export interface ProgressionInput {
@@ -128,8 +130,12 @@ function roundedLoad(
   loading: LoadingConstraints | undefined,
   cfg: ProgressionConfig,
 ): { weightKg: number; blocked: boolean; usedExplicitInventory: boolean } {
-  const available = normalizeAvailableWeights(loading?.availableWeightsKg)
-  if (available.length > 0) {
+  const barWeightKg = finitePositive(loading?.barWeightKg) ? roundLoad(loading.barWeightKg) : null
+  const normalizedAvailable = normalizeAvailableWeights(loading?.availableWeightsKg)
+  if (normalizedAvailable.length > 0) {
+    const available = barWeightKg == null
+      ? normalizedAvailable
+      : normalizedAvailable.filter((weightKg) => weightKg >= barWeightKg - EPS)
     if (direction === 'up') {
       const atOrAboveTarget = available.find((w) => w > current + EPS && w >= target - EPS)
       if (atOrAboveTarget != null) {
@@ -154,8 +160,13 @@ function roundedLoad(
     return { weightKg: current, blocked: true, usedExplicitInventory: true }
   }
 
+  const roundedWeightKg = roundByIncrement(target, current, direction, incrementFor(loading, cfg))
+  if (direction === 'down' && barWeightKg != null && roundedWeightKg < barWeightKg - EPS) {
+    return { weightKg: current, blocked: true, usedExplicitInventory: false }
+  }
+
   return {
-    weightKg: roundByIncrement(target, current, direction, incrementFor(loading, cfg)),
+    weightKg: roundedWeightKg,
     blocked: false,
     usedExplicitInventory: false,
   }
