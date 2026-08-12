@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-08-12
+
+- **P4 — Generator block-sized backfill and near-duplicate suppression (2026-08-12):** fixed
+  Stage 4 selection so remaining working-set budget deepens already-selected exercise blocks
+  before opening new exercises, with configurable `minSetsPerNewExercise` and deterministic
+  movement-family deduplication. The balanced real-dataset push plan now still fills its 16-set
+  Stage 2 budget, preserves direct chest/shoulder/triceps work, avoids scattered singleton
+  filler, and keeps barbell horizontal-press variants to the configured cap; higher-variety
+  plans can relax the movement-family guard, while constrained pools retain an eligible fallback.
+  Circuit grouping now occurs before warm-up attachment so grouped rows remain outside warm-up
+  prescriptions. Added real-dataset regressions for budget/block sizing and movement signatures.
+  Verification: `npm --prefix app run test -- generator.test.ts --run` (56/56), full
+  `npm --prefix app run test -- --run` (859/859 across 103 files), `npm --prefix app run lint`,
+  production build plus `check:public-build`, and `git diff --check` all passed. The build retains
+  the known large-chunk warning.
+
 ## 2026-08-09
 
 - **Dispatcher — live per-account Codex quota telemetry:** added a read-only app-server status refresher that caches primary/secondary rate-limit windows, remaining percentages, plan, and reset times per account; the Admin tab refreshes the cache every five minutes and marks failed reads stale. The dispatcher now uses the configured native Linux Codex binary so each WSL `CODEX_HOME` remains isolated instead of silently falling back to the Windows default profile. Verified against both account homes without starting a model turn; account A reported 3% used in a 7-day window and account B reported 100% used in a 30-day window. Queue state was left unchanged.

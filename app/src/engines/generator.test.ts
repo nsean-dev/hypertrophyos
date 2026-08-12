@@ -7,6 +7,7 @@ import {
   allocateSets,
   scoreExerciseFeedback,
   rankExercise,
+  exerciseMovementSignature,
   fitnessDisciplineBonus,
   findRelatedLiftEst1RM,
   applyCircuitGroups,
@@ -408,6 +409,49 @@ describe('generator', () => {
     expect(actualStrengthSets).toBeGreaterThanOrEqual(12)
     expect(actualStrengthSets).toBeLessThanOrEqual(budget)
     expect(primarySetTotal(gen, 3)).toBeGreaterThan(0)
+  })
+
+  it('fills a real push-day budget with substantive exercise blocks', () => {
+    const plan = {
+      ...PLAN,
+      equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+    }
+    const gen = generateWorkout(input({ day: 'push', plan }))
+    const budget = setBudget(plan, GENERATOR_CONFIG)
+    const singletonCount = gen.exercises.filter((exercise) => exercise.targetSets === 1).length
+
+    expect(strengthTargetSetTotal(gen)).toBe(budget)
+    expect(singletonCount).toBeLessThanOrEqual(1)
+    expect(primarySetTotal(gen, 1)).toBeGreaterThan(0)
+    expect(primarySetTotal(gen, 2)).toBeGreaterThan(0)
+    expect(primarySetTotal(gen, 3)).toBeGreaterThan(0)
+  })
+
+  it('deduplicates near-identical barbell pressing variants in a balanced push session', () => {
+    const plan = {
+      ...PLAN,
+      equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+    }
+    const gen = generateWorkout(input({ day: 'push', plan }))
+    const signatureCounts = new Map<string, number>()
+    for (const { exerciseId } of gen.exercises) {
+      const exercise = getExercise(exerciseId)
+      if (!exercise) continue
+      const signature = exerciseMovementSignature(exercise)
+      signatureCounts.set(signature, (signatureCounts.get(signature) ?? 0) + 1)
+    }
+    const barbellPressVariants = gen.exercises.filter(({ exerciseId }) => {
+      const exercise = getExercise(exerciseId)
+      return exercise?.force === 'push' &&
+        exercise.equipment === 'barbell' &&
+        /(?:bench|floor|guillotine)/i.test(exercise.name) &&
+        /(?:press|skull crusher)/i.test(exercise.name)
+    })
+
+    expect(Math.max(...signatureCounts.values())).toBeLessThanOrEqual(
+      GENERATOR_CONFIG.maxExercisesPerMovementSignature,
+    )
+    expect(barbellPressVariants.length).toBeLessThanOrEqual(2)
   })
 
   it('uses compound credit without exceeding direct secondary allocation', () => {

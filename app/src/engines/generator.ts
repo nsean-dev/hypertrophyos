@@ -173,6 +173,12 @@ export interface GeneratorConfig {
   minSetsPerMuscle: number
   maxSetsPerMuscle: number
   maxSetsPerExercise: number
+  /** Minimum working-set block when the selector opens a new exercise. */
+  minSetsPerNewExercise: number
+  /** Maximum number of near-duplicate movement families in a normal session. */
+  maxExercisesPerMovementSignature: number
+  /** Variability mode that relaxes the movement-family cap when coverage needs it. */
+  movementDedupRelaxedVariability: Variability
   recoveryDropThreshold: number
   repRanges: Record<Goal, [number, number]>
   /** Working weight for a compound as a fraction of bodyweight, by experience. */
@@ -235,6 +241,9 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   minSetsPerMuscle: 2,
   maxSetsPerMuscle: 9,
   maxSetsPerExercise: 4,
+  minSetsPerNewExercise: 2,
+  maxExercisesPerMovementSignature: 2,
+  movementDedupRelaxedVariability: 'varied',
   recoveryDropThreshold: 35,
   repRanges: { strength: [4, 6], build_muscle: [8, 12], endurance: [15, 20], general: [8, 15] },
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
@@ -706,6 +715,71 @@ function selectionReasonsFor(
   return reasons.slice(0, 4)
 }
 
+const MOVEMENT_FAMILY_RULES: readonly [string, RegExp][] = [
+  [
+    'horizontal_press',
+    /\b(?:bench|floor|guillotine)\b.*\b(?:press|skull crusher)\b|\b(?:press|skull crusher)\b.*\b(?:bench|floor|guillotine)\b/i,
+  ],
+  [
+    'vertical_press',
+    /\b(?:military|overhead|shoulder|bradford|rocky)\b.*\b(?:press|raise)\b|\b(?:press|raise)\b.*\b(?:military|overhead|shoulder|bradford|rocky)\b/i,
+  ],
+  ['row', /\brow\b/i],
+  ['pulldown', /\b(?:pull\s*up|chin\s*up|pull\s*down|pulldown)\b/i],
+  ['curl', /\bcurl\b/i],
+  ['extension', /\bextension\b|\bskull crusher\b/i],
+  ['squat', /\bsquat\b/i],
+  ['deadlift', /\bdeadlift\b/i],
+  ['lunge', /\blunge\b/i],
+  ['raise', /\braise\b/i],
+  ['fly', /\bflye?\b/i],
+  ['press', /\bpress\b/i],
+]
+
+const MOVEMENT_NAME_MODIFIERS = new Set([
+  'alternating',
+  'barbell',
+  'cable',
+  'close',
+  'decline',
+  'dumbbell',
+  'e',
+  'ez',
+  'grip',
+  'incline',
+  'kettlebell',
+  'lying',
+  'machine',
+  'medium',
+  'neutral',
+  'one',
+  'overhand',
+  'seated',
+  'single',
+  'standing',
+  'underhand',
+  'wide',
+])
+
+function movementFamilyForName(name: string): string {
+  const family = MOVEMENT_FAMILY_RULES.find(([, pattern]) => pattern.test(name))?.[0]
+  if (family) return family
+
+  const stem = name
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, ' ')
+    .split(/\s+/)
+    .filter((word) => word.length > 0 && !MOVEMENT_NAME_MODIFIERS.has(word))
+  return stem.slice(0, 4).join('_') || 'other'
+}
+
+/** Stable force/equipment/name-family key used to suppress near-duplicate slots. */
+export function exerciseMovementSignature(
+  ex: Pick<Exercise, 'name' | 'force' | 'equipment'>,
+): string {
+  return [ex.force ?? 'unknown', ex.equipment ?? 'unknown', movementFamilyForName(ex.name)].join(':')
+}
+
 /** Stage 4 — pick exercises per muscle, crediting compound lifts to secondaries.
  *
  * `stimulusNeed` is measured in credited muscle-sets, while `actualSets` is measured
@@ -713,8 +787,8 @@ function selectionReasonsFor(
  * counter: a compound can reduce a secondary muscle's need without making the
  * corresponding time disappear. The first pass gives every scheduled muscle a
  * direct anchor before secondary credit is allowed to affect later selection;
- * residual stimulus is then filled, and any remaining time is backfilled one set
- * at a time with secondary credit acting as a priority penalty.
+ * residual stimulus is then filled, and any remaining time first deepens selected
+ * exercise blocks before opening a new exercise with a substantive set block.
  */
 function selectExercises(
   sets: Map<number, number>,
@@ -727,13 +801,25 @@ function selectExercises(
   const order = orderedMuscleIds.filter((id) => sets.has(id))
   const workingSetBudget = Math.max(0, Math.floor(actualSetBudget))
   const used = new Set<string>()
+  const maxExerciseSets = Math.max(1, Math.floor(cfg.maxSetsPerExercise))
+  const minNewExerciseSets = Math.max(
+    1,
+    Math.min(maxExerciseSets, Math.floor(cfg.minSetsPerNewExercise)),
+  )
+  const maxMovementSignatureCount = Math.max(1, Math.floor(cfg.maxExercisesPerMovementSignature))
+  const relaxMovementDedup = input.plan.exerciseVariability === cfg.movementDedupRelaxedVariability
   const focusOrder = input.plan.focusExercisesEnabled
     ? new Map((input.plan.focusExerciseIds ?? []).map((id, index) => [id, index]))
     : undefined
   const chosen: { ex: Exercise; primaryMuscle: number; sets: number; selectionReasons: string[] }[] = []
   const primarySetsByMuscle = new Map<number, number>()
-  const secondaryCreditByMuscle = new Map<number, number>()
+  const movementSignatureCounts = new Map<string, number>()
   let actualSets = 0
+
+  const movementSignatureAvailable = (ex: Exercise): boolean => {
+    if (relaxMovementDedup) return true
+    return (movementSignatureCounts.get(exerciseMovementSignature(ex)) ?? 0) < maxMovementSignatureCount
+  }
 
   const rankedPoolFor = (muscleId: number): Exercise[] => {
     const eligiblePool = EXERCISES.filter(
@@ -743,7 +829,11 @@ function selectExercises(
       (e) => input.exerciseFeedbackById?.get(e.id)?.recommendation !== 'exclude',
     )
     const pool = preferredPool.length > 0 ? preferredPool : eligiblePool
-    pool.sort((a, b) => {
+    // Keep the diversity guard preference-first, but retain the old eligible
+    // fallback when every candidate would repeat a saturated movement family.
+    const dedupedPool = pool.filter(movementSignatureAvailable)
+    const selectionPool = dedupedPool.length > 0 ? dedupedPool : pool
+    selectionPool.sort((a, b) => {
       const d = rankExercise(
         b,
         input.recentExerciseIds,
@@ -765,20 +855,48 @@ function selectExercises(
       )
       return d !== 0 ? d : a.id.localeCompare(b.id)
     })
-    return pool
+    return selectionPool
   }
 
-  const choose = (muscleId: number, requestedSets: number): boolean => {
+  const recordSets = (muscleId: number, ex: Exercise, setCount: number): void => {
+    if (setCount <= 0) return
+    actualSets += setCount
+    primarySetsByMuscle.set(muscleId, (primarySetsByMuscle.get(muscleId) ?? 0) + setCount)
+    stimulusNeed.set(muscleId, Math.max(0, (stimulusNeed.get(muscleId) ?? 0) - setCount))
+
+    // Credit is stimulus accounting only. It changes later priority, not the
+    // number of actual working sets still available to fit the session.
+    if (ex.mechanic !== 'compound') return
+    for (const m of ex.muscles) {
+      if (m.role !== 'secondary' || !stimulusNeed.has(m.muscleGroupId)) continue
+      const credit = setCount * m.weight
+      stimulusNeed.set(
+        m.muscleGroupId,
+        Math.max(0, (stimulusNeed.get(m.muscleGroupId) ?? 0) - credit),
+      )
+    }
+  }
+
+  const choose = (
+    muscleId: number,
+    requestedSets: number,
+    maxAvailableSets = workingSetBudget - actualSets,
+  ): boolean => {
     if (actualSets >= workingSetBudget || requestedSets <= 0) return false
     const pool = rankedPoolFor(muscleId)
     if (pool.length === 0) return false
 
     const primaryCapacity = cfg.maxSetsPerMuscle - (primarySetsByMuscle.get(muscleId) ?? 0)
-    const exSets = Math.min(
-      Math.max(1, Math.ceil(requestedSets)),
-      cfg.maxSetsPerExercise,
-      primaryCapacity,
+    const availableSets = Math.min(
       workingSetBudget - actualSets,
+      Math.max(0, Math.floor(maxAvailableSets)),
+    )
+    if (primaryCapacity < 1 || availableSets < 1) return false
+    const exSets = Math.min(
+      Math.max(1, Math.ceil(requestedSets), minNewExerciseSets),
+      maxExerciseSets,
+      primaryCapacity,
+      availableSets,
     )
     if (exSets < 1) return false
 
@@ -790,42 +908,47 @@ function selectExercises(
       sets: exSets,
       selectionReasons: selectionReasonsFor(ex, input, muscleId, focusOrder),
     })
-    actualSets += exSets
-    primarySetsByMuscle.set(muscleId, (primarySetsByMuscle.get(muscleId) ?? 0) + exSets)
-    stimulusNeed.set(muscleId, Math.max(0, (stimulusNeed.get(muscleId) ?? 0) - exSets))
-
-    // Credit is stimulus accounting only. It changes later priority, not the
-    // number of actual working sets still available to fit the session.
-    if (ex.mechanic === 'compound') {
-      for (const m of ex.muscles) {
-        if (m.role !== 'secondary' || !stimulusNeed.has(m.muscleGroupId)) continue
-        const credit = exSets * m.weight
-        secondaryCreditByMuscle.set(
-          m.muscleGroupId,
-          (secondaryCreditByMuscle.get(m.muscleGroupId) ?? 0) + credit,
-        )
-        stimulusNeed.set(
-          m.muscleGroupId,
-          Math.max(0, (stimulusNeed.get(m.muscleGroupId) ?? 0) - credit),
-        )
-      }
-    }
+    movementSignatureCounts.set(
+      exerciseMovementSignature(ex),
+      (movementSignatureCounts.get(exerciseMovementSignature(ex)) ?? 0) + 1,
+    )
+    recordSets(muscleId, ex, exSets)
     return true
   }
 
-  // Direct coverage pass. Reserve one set for every later scheduled muscle so
-  // a large first compound cannot consume the entire actual-set budget.
+  const addSetsToSelection = (selection: (typeof chosen)[number], requestedSets: number): boolean => {
+    if (actualSets >= workingSetBudget || requestedSets <= 0) return false
+    const primaryCapacity = cfg.maxSetsPerMuscle - (primarySetsByMuscle.get(selection.primaryMuscle) ?? 0)
+    const exerciseCapacity = maxExerciseSets - selection.sets
+    const availableSets = Math.min(workingSetBudget - actualSets, primaryCapacity, exerciseCapacity)
+    if (availableSets < 1) return false
+    const addedSets = Math.min(Math.max(1, Math.ceil(requestedSets)), availableSets)
+    selection.sets += addedSets
+    recordSets(selection.primaryMuscle, selection.ex, addedSets)
+    return true
+  }
+
+  const deepenExistingFor = (muscleId: number, requestedSets: number): boolean => {
+    const candidates = chosen
+      .filter((selection) => selection.primaryMuscle === muscleId && selection.sets < maxExerciseSets)
+      .sort((a, b) => b.sets - a.sets || chosen.indexOf(a) - chosen.indexOf(b))
+    const selection = candidates[0]
+    return selection != null && addSetsToSelection(selection, requestedSets)
+  }
+
+  // Direct coverage pass. Reserve a full new-exercise block for every later
+  // scheduled muscle so a large first compound cannot consume its budget.
   for (let index = 0; index < order.length; index += 1) {
     const muscleId = order[index]
-    const laterMuscles = order.length - index - 1
-    const capacityAfterReservation = workingSetBudget - actualSets - laterMuscles
+    const laterMuscleBlocks = (order.length - index - 1) * minNewExerciseSets
+    const capacityAfterReservation = workingSetBudget - actualSets - laterMuscleBlocks
     if (capacityAfterReservation < 1) break
     const requestedSets = Math.min(
       Math.max(1, Math.ceil(stimulusNeed.get(muscleId) ?? 1)),
-      cfg.maxSetsPerExercise,
+      maxExerciseSets,
       capacityAfterReservation,
     )
-    choose(muscleId, requestedSets)
+    choose(muscleId, requestedSets, capacityAfterReservation)
   }
 
   // Fill any remaining credited stimulus, including leftovers below the old
@@ -844,22 +967,31 @@ function selectExercises(
         return needDifference !== 0 ? needDifference : order.indexOf(a) - order.indexOf(b)
       })[0]
     if (nextMuscle == null) break
-    const selected = choose(nextMuscle, stimulusNeed.get(nextMuscle) ?? 1)
+    const requestedSets = stimulusNeed.get(nextMuscle) ?? 1
+    const selected = deepenExistingFor(nextMuscle, requestedSets) || choose(nextMuscle, requestedSets)
     if (!selected) blockedStimulusMuscles.add(nextMuscle)
   }
 
   // Stimulus may be fully covered before the time budget is. Use the remaining
-  // working-set units rather than returning a half-length session. Backfill is
-  // deliberately one set per new exercise, in credit-prioritized rounds, so a
-  // compound lowers secondary priority without eliminating direct coverage.
+  // working-set units rather than returning a half-length session. Backfill
+  // first deepens existing exercise blocks; only then does it open a new block.
+  const blockedBackfillMuscles = new Set<number>()
   while (actualSets < workingSetBudget) {
+    const deepenSelection = chosen
+      .filter((selection) => {
+        const primarySets = primarySetsByMuscle.get(selection.primaryMuscle) ?? 0
+        return selection.sets < maxExerciseSets && primarySets < cfg.maxSetsPerMuscle
+      })
+      .sort((a, b) => chosen.indexOf(a) - chosen.indexOf(b))[0]
+    if (deepenSelection && addSetsToSelection(deepenSelection, workingSetBudget - actualSets)) continue
+
     const backfillOrder = order
       .map((id, index) => ({ id, index }))
-      .filter(({ id }) => (primarySetsByMuscle.get(id) ?? 0) < cfg.maxSetsPerMuscle)
+      .filter(({ id }) =>
+        !blockedBackfillMuscles.has(id) &&
+        (primarySetsByMuscle.get(id) ?? 0) < cfg.maxSetsPerMuscle,
+      )
       .sort((a, b) => {
-        const creditDifference =
-          (secondaryCreditByMuscle.get(a.id) ?? 0) - (secondaryCreditByMuscle.get(b.id) ?? 0)
-        if (creditDifference !== 0) return creditDifference
         const setDifference =
           (primarySetsByMuscle.get(a.id) ?? 0) - (primarySetsByMuscle.get(b.id) ?? 0)
         return setDifference !== 0 ? setDifference : a.index - b.index
@@ -867,8 +999,11 @@ function selectExercises(
 
     let madeProgress = false
     for (const { id } of backfillOrder) {
-      if (actualSets >= workingSetBudget) break
-      if (choose(id, 1)) madeProgress = true
+      if (choose(id, workingSetBudget - actualSets)) {
+        madeProgress = true
+        break
+      }
+      blockedBackfillMuscles.add(id)
     }
     if (!madeProgress) break
   }
@@ -1133,6 +1268,7 @@ export function applyWarmupPrescriptions(
       !STRENGTH_CATEGORIES.has(content.category) ||
       content.mechanic !== 'compound' ||
       exercise.targetDurationS != null ||
+      exercise.supersetGroup != null ||
       exercise.targetWeightKg == null ||
       !Number.isFinite(exercise.targetWeightKg) ||
       exercise.targetWeightKg <= 0
@@ -1292,6 +1428,11 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     if (timedInterval.note) notes.push(timedInterval.note)
   }
 
+  // Circuit membership is decided before warm-ups so grouped exercises stay
+  // contiguous execution blocks; warm-ups are then attached only outside them.
+  if (input.plan.circuitsSupersetsEnabled) {
+    built = applyCircuitGroups(built, rest, cfg)
+  }
   built = applyWarmupPrescriptions(built, input.plan, cfg)
 
   // Activity slots are intentionally not prescribed as reps or loads. The user
@@ -1315,10 +1456,6 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
       selectionReasons: exercise.selectionReasons,
     })),
   )
-
-  if (input.plan.circuitsSupersetsEnabled) {
-    built = applyCircuitGroups(built, rest, cfg)
-  }
 
   const generationReasons: string[] = []
   if (selectedMuscleGroupIds.length > 0) {
