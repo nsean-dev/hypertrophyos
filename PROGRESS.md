@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Activity helper boundary test coverage (2026-08-12):** added deterministic unit cases
+  for explicit stretching/cardio routing without a generated duration target, rejection of
+  negative and non-finite input, and flooring around the configured 24-hour cap. No runtime
+  tunables changed. Verification: focused activity suite (6/6), `npm --prefix app run lint`,
+  full `npm --prefix app run test`, `npm --prefix app run build`, and `git diff --check` all
+  passed.
+
 - **P4 — Dependency-free Sparkline rendering coverage (2026-08-12):** added focused jsdom SVG
   coverage for empty and one-point series, normal-series polylines with terminal markers,
   finite constant-value coordinates, and configured dimensions/colors. Verification: focused

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ACTIVITY_CONFIG,
   activityDurationFromInput,
   activityModeForExercise,
   activityModeForWorkoutExercise,
@@ -19,6 +20,11 @@ describe('activity helpers', () => {
     expect(activityModeForWorkoutExercise({ category: 'cardio' }, { targetDurationS: 30 })).toBe('cardio')
   })
 
+  it('keeps explicit activity routing when no generated target is present', () => {
+    expect(activityModeForWorkoutExercise({ category: 'stretching' }, { targetDurationS: null })).toBe('timed')
+    expect(activityModeForWorkoutExercise({ category: 'cardio' }, { targetDurationS: null })).toBe('cardio')
+  })
+
   it('formats duration as minutes and seconds', () => {
     expect(formatActivityDuration(0)).toBe('0:00')
     expect(formatActivityDuration(65.9)).toBe('1:05')
@@ -28,8 +34,17 @@ describe('activity helpers', () => {
   it('normalizes positive timer input and rejects invalid values', () => {
     expect(activityDurationFromInput(65.9)).toBe(65)
     expect(activityDurationFromInput(0)).toBeNull()
+    expect(activityDurationFromInput(-1)).toBeNull()
+    expect(activityDurationFromInput(Number.NaN)).toBeNull()
     expect(activityDurationFromInput(null)).toBeNull()
     expect(activityDurationFromInput(Number.POSITIVE_INFINITY)).toBeNull()
-    expect(activityDurationFromInput(100000)).toBe(86400)
+    expect(activityDurationFromInput(Number.NEGATIVE_INFINITY)).toBeNull()
+  })
+
+  it('floors fractional durations at the 24-hour cap boundary', () => {
+    const cap = ACTIVITY_CONFIG.maxTimerSeconds
+
+    expect(activityDurationFromInput(cap - 0.1)).toBe(cap - 1)
+    expect(activityDurationFromInput(cap + 0.9)).toBe(cap)
   })
 })
