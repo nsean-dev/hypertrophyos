@@ -6,6 +6,14 @@
 
 ## 2026-08-12
 
+- **P4 — Equipment backfill invariants (2026-08-12):** added focused read-only Vitest coverage for
+  the curated equipment backfill map. The tests assert all 77 mapped ids exist in the 875-row
+  bundled source, each source equipment value is missing, every mapped value is non-empty and in
+  both the source and normalized equipment vocabularies, and representative body-only mappings
+  remain stable. Verification: focused equipment-backfill suite (3/3), `npm --prefix app run lint`,
+  full `npm --prefix app run test` (880/880 across 107 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Legacy JSON backup optional-array regression (2026-08-12):** added a focused v1 backup
   case showing omitted optional source arrays normalize to documented empty defaults without
   mutating the fixture or breaking workout → exercise → set parent links. Verification: focused
