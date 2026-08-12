@@ -6,6 +6,14 @@
 
 ## 2026-08-12
 
+- **P4 — Test app-wide error surface helpers (2026-08-12):** added compact deterministic unit
+  coverage for `reportError`, `subscribeError`, and `surface`, including Error/non-Error formatting,
+  optional context, listener removal, rejected-promise reporting, and non-rethrowing resolution.
+  Tests clean up every listener and restore console spies; no production behavior changed.
+  Verification: focused error-surface suite (3/3), `npm --prefix app run lint`, full
+  `npm --prefix app run test` (886/886 across 109 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Curated exercise alias invariants (2026-08-12):** added focused read-only Vitest
   coverage for the hand-curated import alias map. The tests require every key to be non-empty,
   lowercase, trimmed, and normalizable; verify every target id exists in bundled exercise content;
