@@ -9,6 +9,12 @@
 - **Dispatcher — live per-account Codex quota telemetry:** added a read-only app-server status refresher that caches primary/secondary rate-limit windows, remaining percentages, plan, and reset times per account; the Admin tab refreshes the cache every five minutes and marks failed reads stale. The dispatcher now uses the configured native Linux Codex binary so each WSL `CODEX_HOME` remains isolated instead of silently falling back to the Windows default profile. Verified against both account homes without starting a model turn; account A reported 3% used in a 7-day window and account B reported 100% used in a 30-day window. Queue state was left unchanged.
 
 ## Completed
+- **P4 — Error toast lifecycle regression coverage (2026-08-11):** added jsdom Testing Library
+  coverage for the initially hidden toast, contextual errors surfaced through `reportError`,
+  accessible alert rendering, dismiss-button removal, six-second automatic expiry, and no
+  visible surfacing after unmount. Console output from `reportError` is mocked and fake timers
+  are restored after each test. Verification: focused ErrorToast test, `npm --prefix app run lint`,
+  `npm --prefix app run test`, `npm --prefix app run build`, and `git diff --check` all passed.
 - **Design/code sync — isolate remaining schema/persistence wording drift (2026-08-08):**
   re-audited the clean primary against `Data-Model.md`, `Dataset-Profile.md`, the three engine
   specs, local-first scope, and the logged-set invariant. Runtime schema, kg-internal units,
