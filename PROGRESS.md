@@ -6,6 +6,14 @@
 
 ## 2026-08-12
 
+- **P4 — Exercise image fallback test coverage (2026-08-12):** added jsdom Testing Library
+  coverage for the missing-path placeholder, lazy bundled-image attributes, and replacement by
+  the accessible placeholder after a runtime image error. The tests mock only the content URL
+  helper, so they load no real image assets and make no network calls.
+  Verification: focused ExerciseImage suite (3/3), `npm --prefix app run lint`, full
+  `npm --prefix app run test` (889/889 across 110 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Test app-wide error surface helpers (2026-08-12):** added compact deterministic unit
   coverage for `reportError`, `subscribeError`, and `surface`, including Error/non-Error formatting,
   optional context, listener removal, rejected-promise reporting, and non-rethrowing resolution.
