@@ -6,6 +6,14 @@
 
 ## 2026-08-12
 
+- **P4 — Analytics scope relationship boundary tests (2026-08-12):** extended pure selector
+  coverage for orphaned sets and slots, complete rows from unrelated programs, repeated parent
+  references, and source-array immutability. Existing `undefined` all-workouts and `null`
+  empty-active-scope semantics remain covered; selector behavior is unchanged. Verification:
+  focused analytics-scope suite (6/6), `npm --prefix app run lint`, full
+  `npm --prefix app run test` (900/900 across 112 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Activity helper boundary test coverage (2026-08-12):** added deterministic unit cases
   for explicit stretching/cardio routing without a generated duration target, rejection of
   negative and non-finite input, and flooring around the configured 24-hour cap. No runtime
