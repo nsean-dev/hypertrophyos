@@ -11,6 +11,40 @@ describe('offline image cache', () => {
     vi.unstubAllGlobals()
   })
 
+  it('treats empty URLs as a no-op without opening CacheStorage or fetching', async () => {
+    const open = vi.fn()
+    const fetchMock = vi.fn()
+    vi.stubGlobal('caches', { open })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(cacheImageUrls(['', ''])).resolves.toEqual({
+      requested: 0,
+      saved: 0,
+      failed: 0,
+      unsupported: false,
+    })
+    expect(open).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('reports CacheStorage open failures as unsupported without fetching', async () => {
+    const open = vi.fn().mockRejectedValue(new Error('CacheStorage unavailable'))
+    const fetchMock = vi.fn()
+    vi.stubGlobal('caches', { open })
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(
+      cacheImageUrls(['https://cdn.example/one.jpg', 'https://cdn.example/two.jpg']),
+    ).resolves.toEqual({
+      requested: 2,
+      saved: 0,
+      failed: 2,
+      unsupported: true,
+    })
+    expect(open).toHaveBeenCalledOnce()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('deduplicates URLs and counts existing cache entries as saved', async () => {
     const match = vi.fn(async (request: Request) =>
       request.url.endsWith('/already.jpg') ? new Response('cached') : undefined,

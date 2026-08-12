@@ -6,6 +6,15 @@
 
 ## 2026-08-12
 
+- **P4 — Offline image cache failure-boundary tests (2026-08-12):** added focused
+  coverage proving empty URL input is a zero-count no-op and CacheStorage `open`
+  rejection returns the documented unsupported result without fetching or
+  throwing. Existing successful partial-cache and cleanup behavior remains
+  covered. Verification: focused offline-image suite (7/7), `npm --prefix app run
+  lint`, full `npm --prefix app run test` (902/902 across 112 files),
+  `npm --prefix app run build` including `check:public-build`, and `git diff
+  --check` all passed.
+
 - **P4 — Analytics scope relationship boundary tests (2026-08-12):** extended pure selector
   coverage for orphaned sets and slots, complete rows from unrelated programs, repeated parent
   references, and source-array immutability. Existing `undefined` all-workouts and `null`
