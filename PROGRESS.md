@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Dependency-free Sparkline rendering coverage (2026-08-12):** added focused jsdom SVG
+  coverage for empty and one-point series, normal-series polylines with terminal markers,
+  finite constant-value coordinates, and configured dimensions/colors. Verification: focused
+  Sparkline suite (4/4), `npm --prefix app run lint`, full `npm --prefix app run test` (894/894
+  across 112 files), `npm --prefix app run build` including `check:public-build`, and
+  `git diff --check` all passed.
+
 - **P4 — Test canonical muscle tag rendering (2026-08-12):** added a focused jsdom component
   test that uses ids from `MUSCLE_GROUPS` to prove primary and secondary links render canonical
   labels in source order with visible text and distinct role classes, rejecting raw numeric ids.
