@@ -33,6 +33,41 @@ describe('summarizeBodyMetrics', () => {
     })
   })
 
+  it('filters non-finite snapshot values before selecting trend points', () => {
+    const metrics = [
+      metric('invalid-newest', 4, Number.NaN, Number.POSITIVE_INFINITY),
+      metric('valid-newest', 3, 83, 21),
+      metric('invalid-middle', 2, Number.NEGATIVE_INFINITY, Number.NaN),
+      metric('valid-oldest', 1, 80, 18),
+    ]
+
+    expect(summarizeBodyMetrics(metrics)).toEqual({
+      latestSnapshotAt: 4,
+      snapshotCount: 4,
+      bodyweightKg: { latest: 83, previous: 80, series: [80, 83] },
+      bodyFatPct: { latest: 21, previous: 18, series: [18, 21] },
+    })
+  })
+
+  it('uses ids as a deterministic tie-breaker without mutating input order', () => {
+    const metrics = [
+      metric('tie-a', 10, 80, 18),
+      metric('older', 9, 82, 19),
+      metric('tie-z', 10, 83, 20),
+    ]
+
+    const result = summarizeBodyMetrics(metrics)
+
+    expect(result).toEqual({
+      latestSnapshotAt: 10,
+      snapshotCount: 3,
+      bodyweightKg: { latest: 83, previous: 80, series: [82, 80, 83] },
+      bodyFatPct: { latest: 20, previous: 18, series: [19, 18, 20] },
+    })
+    expect(summarizeBodyMetrics([...metrics].reverse())).toEqual(result)
+    expect(metrics.map(({ id }) => id)).toEqual(['tie-a', 'older', 'tie-z'])
+  })
+
   it('does not mutate input order and bounds each metric series independently', () => {
     const metrics = [
       metric('old', 1, 80, 18),
@@ -46,6 +81,35 @@ describe('summarizeBodyMetrics', () => {
     expect(result.bodyweightKg.series).toEqual([82, 83])
     expect(result.bodyFatPct.series).toEqual([18, 20])
   })
+
+  it.each([0, -3, 0.9])('clamps unusual finite point limits to one point: %s', (maxPoints) => {
+    const metrics = [
+      metric('old', 1, 80, 18),
+      metric('middle', 2, 82, 19),
+      metric('new', 3, 83, 20),
+    ]
+
+    const result = summarizeBodyMetrics(metrics, maxPoints)
+
+    expect(result.bodyweightKg.series).toEqual([83])
+    expect(result.bodyFatPct.series).toEqual([20])
+  })
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'uses the default point limit for non-finite limits: %s',
+    (maxPoints) => {
+      const metrics = [
+        metric('old', 1, 80, 18),
+        metric('middle', 2, 82, 19),
+        metric('new', 3, 83, 20),
+      ]
+
+      const result = summarizeBodyMetrics(metrics, maxPoints)
+
+      expect(result.bodyweightKg.series).toEqual([80, 82, 83])
+      expect(result.bodyFatPct.series).toEqual([18, 19, 20])
+    },
+  )
 
   it('returns an empty summary when no snapshots have been recorded', () => {
     expect(summarizeBodyMetrics([])).toEqual({

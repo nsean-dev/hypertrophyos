@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Body metric trend boundary tests (2026-08-12):** extended pure trend-summary coverage for
+  finite-value filtering of `NaN`/`Infinity` snapshots, deterministic id ordering for tied
+  timestamps without input mutation, and point-limit normalization for zero, negative, fractional,
+  and non-finite limits. Production behavior is unchanged. Verification: focused body metric trend
+  suite (11/11), `npm --prefix app run lint`, full `npm --prefix app run test`,
+  `npm --prefix app run build`, and `git diff --check` all passed.
+
 - **P4 — Offline image cache failure-boundary tests (2026-08-12):** added focused
   coverage proving empty URL input is a zero-count no-op and CacheStorage `open`
   rejection returns the documented unsupported result without fetching or
