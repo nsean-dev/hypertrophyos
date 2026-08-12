@@ -6,6 +6,13 @@
 
 ## 2026-08-12
 
+- **P4 — Curated exercise alias invariants (2026-08-12):** added focused read-only Vitest
+  coverage for the hand-curated import alias map. The tests require every key to be non-empty,
+  lowercase, trimmed, and normalizable; verify every target id exists in bundled exercise content;
+  and lock representative high-confidence alias resolutions without changing lookup behavior.
+  Verification: `npm --prefix app run lint`, full `npm --prefix app run test`,
+  `npm --prefix app run build` including `check:public-build`, and `git diff --check` all passed.
+
 - **P4 — Equipment backfill invariants (2026-08-12):** added focused read-only Vitest coverage for
   the curated equipment backfill map. The tests assert all 77 mapped ids exist in the 875-row
   bundled source, each source equipment value is missing, every mapped value is non-empty and in
