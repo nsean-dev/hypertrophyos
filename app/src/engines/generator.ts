@@ -1229,6 +1229,11 @@ function buildWarmupPrescriptions(
   const loading = loadingConstraintsForExercise(plan, exercise)
   const incrementKg = loading.incrementKg ?? plan.loadingIncrementKg
   if (!Number.isFinite(incrementKg) || incrementKg <= 0) return []
+  const implementFloorKg =
+    typeof loading.barWeightKg === 'number' && Number.isFinite(loading.barWeightKg) && loading.barWeightKg > 0
+      ? loading.barWeightKg
+      : 0
+  if (implementFloorKg >= targetWeightKg) return []
   const maxBelowTargetKg = Math.max(0, (Math.ceil(targetWeightKg / incrementKg) - 1) * incrementKg)
   if (maxBelowTargetKg <= 0) return []
   const seenWeights = new Set<number>()
@@ -1243,7 +1248,7 @@ function buildWarmupPrescriptions(
       return []
     }
     const roundedWeightKg = round(targetWeightKg * ramp.loadFraction, incrementKg)
-    const weightKg = Math.min(maxBelowTargetKg, roundedWeightKg)
+    const weightKg = Math.min(maxBelowTargetKg, Math.max(implementFloorKg, roundedWeightKg))
     if (weightKg <= 0 || weightKg >= targetWeightKg || seenWeights.has(weightKg)) return []
     seenWeights.add(weightKg)
     return [{

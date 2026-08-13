@@ -351,7 +351,7 @@ describe('generator', () => {
 
   it('attaches rounded ramp prescriptions to eligible compounds', () => {
     const compound = EXERCISES.find(
-      (exercise) => exercise.category === 'strength' && exercise.mechanic === 'compound' && exercise.equipment !== 'body only',
+      (exercise) => exercise.category === 'strength' && exercise.mechanic === 'compound' && exercise.equipment === 'dumbbell',
     )
     if (!compound) throw new Error('compound warm-up fixture is missing')
 
@@ -378,6 +378,48 @@ describe('generator', () => {
       GENERATOR_CONFIG,
     )
     expect(lowLoad[0].warmupSets).toEqual([{ reps: 5, weightKg: 2.5 }])
+  })
+
+  it('keeps barbell warm-up ramps at or above the bar across light working weights', () => {
+    const barbellCompound = EXERCISES.find(
+      (exercise) => exercise.category === 'strength' && exercise.mechanic === 'compound' && exercise.equipment === 'barbell',
+    )
+    expect(barbellCompound).toBeDefined()
+
+    const workingWeightsKg = [20, 22.5, 25, 30, 40, 60, 100]
+    for (const targetWeightKg of workingWeightsKg) {
+      const warmupSets = applyWarmupPrescriptions(
+        [generatedExercise(barbellCompound!.id, { targetWeightKg })],
+        { ...PLAN, warmupSetsEnabled: true, barWeightKg: 20 },
+        GENERATOR_CONFIG,
+      )[0].warmupSets ?? []
+      const weightsKg = warmupSets.map((set) => set.weightKg ?? 0)
+
+      expect(weightsKg.every((weightKg) => weightKg >= PLAN.barWeightKg)).toBe(true)
+      expect(weightsKg.every((weightKg) => weightKg <= targetWeightKg)).toBe(true)
+      expect(weightsKg).toEqual([...weightsKg].sort((a, b) => a - b))
+      expect(new Set(weightsKg).size).toBe(weightsKg.length)
+      if (targetWeightKg === PLAN.barWeightKg) expect(weightsKg.length).toBeLessThanOrEqual(1)
+      if (targetWeightKg === 100) expect(weightsKg.length).toBeGreaterThan(0)
+    }
+  })
+
+  it('does not apply the bar floor to non-barbell warm-up ramps', () => {
+    const dumbbellCompound = EXERCISES.find(
+      (exercise) => exercise.category === 'strength' && exercise.mechanic === 'compound' && exercise.equipment === 'dumbbell',
+    )
+    expect(dumbbellCompound).toBeDefined()
+
+    const result = applyWarmupPrescriptions(
+      [generatedExercise(dumbbellCompound!.id, { targetWeightKg: 20 })],
+      { ...PLAN, warmupSetsEnabled: true, barWeightKg: 20 },
+      GENERATOR_CONFIG,
+    )
+
+    expect(result[0].warmupSets).toEqual([
+      { reps: 5, weightKg: 10 },
+      { reps: 3, weightKg: 15 },
+    ])
   })
 
   it('keeps generated warm-up slots outside circuits and does not prescribe when disabled', () => {

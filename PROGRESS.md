@@ -6,6 +6,14 @@
 
 ## 2026-08-12
 
+- **P4 — Barbell warm-up implement floor (2026-08-12):** warm-up ramp generation now reuses the
+  shared `LoadingConstraints.barWeightKg` floor for barbell-loaded exercises. Rounded rungs are
+  clamped to the bar and duplicate collapsed rungs are dropped; a working target at or below the
+  bar receives no impossible lighter rung, while heavy lifts retain a non-empty ladder. Dumbbell
+  warm-ups remain unchanged because they receive no bar floor. The regression sweep was written
+  first and failed on the pre-fix implementation (1 failed / 58 passed); after the fix, the
+  required `npm --prefix app run test -- generator.test.ts --run` gate passed (59/59).
+
 - **P4 — Error-boundary recovery tests (2026-08-12):** extended `AppErrorBoundary` coverage for
   unknown thrown values and the reload action, suppressing expected React error output and using an
   isolated reload stub. Existing render-failure coverage remains intact. Verification: focused
