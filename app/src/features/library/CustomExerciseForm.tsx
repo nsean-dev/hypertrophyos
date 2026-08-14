@@ -13,7 +13,7 @@ import {
   type CustomExerciseCategory,
   type CustomExerciseInput,
 } from '../../lib/customExercise'
-import { reportError } from '../../ui/errors'
+import { formatErrorMessage, reportError } from '../../ui/errors'
 import type { Exercise } from '../../types'
 
 interface CustomExerciseFormProps {
@@ -83,8 +83,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
     })
   }
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function save() {
     if (saving) return
     setSaving(true)
     setError(null)
@@ -117,11 +116,17 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
         onSaved(await createCustomExercise(input))
       }
     } catch (err) {
-      reportError(err, 'Could not save custom exercise')
-      setError(err instanceof Error ? err.message : String(err))
+      const action = { label: 'Retry', onClick: () => void save() }
+      reportError(err, 'Could not save custom exercise', action)
+      setError(formatErrorMessage(err, 'Could not save custom exercise', action))
     } finally {
       setSaving(false)
     }
+  }
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await save()
   }
 
   return (

@@ -85,12 +85,11 @@ export default function Log() {
   const earnedBadges = (ach?.badges ?? []).filter((b) => b.earned)
   const workoutDays = new Set(list.map((s) => localDayKey(s.date)))
 
-  async function submitPastWorkout(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function savePastWorkout() {
     if (pastSaving) return
     const completedAt = localDateInputToMs(pastDate)
     if (completedAt == null) {
-      setPastError('Choose a valid workout date.')
+      setPastError('Choose a valid workout date. No workout was added.')
       return
     }
     setPastSaving(true)
@@ -99,11 +98,17 @@ export default function Log() {
       const id = await createPastWorkout(pastName, completedAt)
       navigate(`/workout/${id}`)
     } catch (err) {
-      reportError(err, 'Could not add past workout')
-      setPastError('Could not add past workout. Try again.')
+      const action = { label: 'Retry', onClick: () => void savePastWorkout() }
+      reportError(err, 'Could not add past workout', action)
+      setPastError('The past workout was not added. Your existing history is safe. Try again.')
     } finally {
       setPastSaving(false)
     }
+  }
+
+  function submitPastWorkout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void savePastWorkout()
   }
 
   return (

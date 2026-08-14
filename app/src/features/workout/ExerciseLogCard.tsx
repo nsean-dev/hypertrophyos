@@ -163,7 +163,7 @@ export default function ExerciseLogCard({
         ...(isUnilateral ? { side: side || null } : {}),
       })
     } catch (err) {
-      reportError(err, 'Could not log set')
+      reportError(err, 'Could not log set', { label: 'Retry', onClick: () => void add() })
       return
     }
     setReps('')
@@ -192,7 +192,7 @@ export default function ExerciseLogCard({
         ...(isUnilateral ? { side: side || null } : {}),
       })
     } catch (err) {
-      reportError(err, 'Could not log warm-up')
+      reportError(err, 'Could not log warm-up', { label: 'Retry', onClick: () => void addWarmupSet(warmup) })
     }
   }
 
@@ -206,17 +206,27 @@ export default function ExerciseLogCard({
           'Also update this program day for future workouts? Choose Cancel to keep this replacement in this workout only.',
         )
       ) {
-        try {
-          await applyProgramReplacementFromWorkout(we.id, we.exerciseId)
-        } catch (err) {
-          reportError(err, 'Exercise replaced for this workout, but the program day was not updated')
-        }
+        await updateProgramReplacement()
       }
       setReplaceOpen(false)
     } catch (err) {
-      reportError(err, 'Could not replace exercise')
+      reportError(err, 'Could not replace exercise', {
+        label: 'Retry',
+        onClick: () => void replaceWith(candidateId),
+      })
     } finally {
       setReplaceBusy(false)
+    }
+  }
+
+  async function updateProgramReplacement() {
+    try {
+      await applyProgramReplacementFromWorkout(we.id, we.exerciseId)
+    } catch (err) {
+      reportError(err, 'Exercise replaced for this workout, but the program day was not updated', {
+        label: 'Retry',
+        onClick: () => void updateProgramReplacement(),
+      })
     }
   }
 
@@ -336,7 +346,11 @@ export default function ExerciseLogCard({
             Replace
           </button>
           <button
-            onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}
+            onClick={() => surface(
+              removeWorkoutExercise(we.id),
+              'Could not remove exercise',
+              () => removeWorkoutExercise(we.id),
+            )}
             className="text-xs text-muted-deep hover:text-rose-400"
           >
             Remove
@@ -563,7 +577,10 @@ function SetRow({
       {unilateral && (
         <select
           defaultValue={set.side ?? ''}
-          onChange={(e) => surface(updateSet(set.id, { side: e.target.value === '' ? null : e.target.value as ExerciseSetSide }), 'Could not save set')}
+          onChange={(e) => {
+            const patch = { side: e.target.value === '' ? null : e.target.value as ExerciseSetSide }
+            void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+          }}
           aria-label={`Side for set ${index + 1}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-1 py-1 text-xs text-ink focus:border-ink/10"
         >
@@ -574,13 +591,19 @@ function SetRow({
       )}
       <input
         defaultValue={set.reps ?? ''}
-        onBlur={(e) => surface(updateSet(set.id, { reps: parseNonNegative(e.target.value) }), 'Could not save set')}
+        onBlur={(e) => {
+          const patch = { reps: parseNonNegative(e.target.value) }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         inputMode="numeric"
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
       />
       <input
         defaultValue={set.partialReps ?? ''}
-        onBlur={(e) => surface(updateSet(set.id, { partialReps: parseNonNegative(e.target.value) }), 'Could not save set')}
+        onBlur={(e) => {
+          const patch = { partialReps: parseNonNegative(e.target.value) }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         inputMode="numeric"
         placeholder="0"
         title="partial reps"
@@ -590,14 +613,18 @@ function SetRow({
         defaultValue={set.weightKg != null ? Number(kgToDisplay(set.weightKg, units).toFixed(2)) : ''}
         onBlur={(e) => {
           const v = parseNonNegative(e.target.value)
-          surface(updateSet(set.id, { weightKg: v == null ? null : displayToKg(v, units) }), 'Could not save set')
+          const patch = { weightKg: v == null ? null : displayToKg(v, units) }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
         }}
         inputMode="decimal"
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
       />
       <input
         defaultValue={set.multiplier !== 1 ? set.multiplier : ''}
-        onBlur={(e) => surface(updateSet(set.id, { multiplier: parseNonNegative(e.target.value) ?? 1 }), 'Could not save set')}
+        onBlur={(e) => {
+          const patch = { multiplier: parseNonNegative(e.target.value) ?? 1 }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         inputMode="decimal"
         placeholder="1"
         title={`${Math.round(load)} kg-reps`}
@@ -605,7 +632,10 @@ function SetRow({
       />
       <input
         defaultValue={setType === 'warmup' || setType === 'timed' ? '' : set.rir ?? ''}
-        onBlur={(e) => surface(updateSet(set.id, { rir: parseNonNegative(e.target.value) }), 'Could not save set')}
+        onBlur={(e) => {
+          const patch = { rir: parseNonNegative(e.target.value) }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         inputMode="numeric"
         placeholder="—"
         title="reps in reserve"
@@ -615,13 +645,19 @@ function SetRow({
       <input
         type="checkbox"
         defaultChecked={set.hitFailure}
-        onChange={(e) => surface(updateSet(set.id, { hitFailure: e.target.checked }), 'Could not save set')}
+        onChange={(e) => {
+          const patch = { hitFailure: e.target.checked }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         title="failure / no more reps"
         className="mx-auto h-4 w-4 accent-brand"
       />
       <select
         defaultValue={setType}
-        onChange={(e) => surface(updateSet(set.id, { setType: e.target.value as SetType }), 'Could not save set')}
+        onChange={(e) => {
+          const patch = { setType: e.target.value as SetType }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         aria-label={`Set type for set ${index + 1}`}
         className="w-full rounded-md border border-transparent bg-base-deep px-1 py-1 text-xs text-ink focus:border-ink/10"
       >
@@ -632,12 +668,18 @@ function SetRow({
       <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg-reps`}>
         {set.isWarmup ? 'W' : ''}
       </span>
-      <button onClick={() => surface(deleteSet(set.id), 'Could not delete set')} className="text-xs text-muted-deep hover:text-rose-400">
+      <button
+        onClick={() => surface(deleteSet(set.id), 'Could not delete set', () => deleteSet(set.id))}
+        className="text-xs text-muted-deep hover:text-rose-400"
+      >
         x
       </button>
       <input
         defaultValue={set.note ?? ''}
-        onBlur={(e) => surface(updateSet(set.id, { note: e.target.value.trim() || null }), 'Could not save set')}
+        onBlur={(e) => {
+          const patch = { note: e.target.value.trim() || null }
+          void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
+        }}
         aria-label={`Note for set ${index + 1}`}
         placeholder="optional note"
         className="col-span-full w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"

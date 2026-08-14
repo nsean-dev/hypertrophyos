@@ -241,6 +241,22 @@ function BodyCompositionView() {
     setMessage(null)
   }
 
+  async function saveSnapshot(input: BodyMetricInput) {
+    setSaving(true)
+    try {
+      await createBodyMetric(input)
+      setForm(emptyBodyMetricForm())
+      setMessage('Saved snapshot.')
+    } catch (err) {
+      reportError(err, 'Could not save body metric', {
+        label: 'Retry',
+        onClick: () => void saveSnapshot(input),
+      })
+    } finally {
+      setSaving(false)
+    }
+  }
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     const bodyweightKg = displayWeightInputToKg(form.weight, units)
@@ -268,16 +284,7 @@ function BodyCompositionView() {
       setMessage('Add a value first.')
       return
     }
-    setSaving(true)
-    try {
-      await createBodyMetric(input)
-      setForm(emptyBodyMetricForm())
-      setMessage('Saved snapshot.')
-    } catch (err) {
-      reportError(err, 'Could not save body metric')
-    } finally {
-      setSaving(false)
-    }
+    await saveSnapshot(input)
   }
 
   return (
@@ -421,7 +428,7 @@ function BodyCompositionView() {
                   <button
                     onClick={() => {
                       if (confirm('Delete this snapshot?')) {
-                        surface(deleteBodyMetric(m.id), 'Could not delete body metric')
+                        surface(deleteBodyMetric(m.id), 'Could not delete body metric', () => deleteBodyMetric(m.id))
                       }
                     }}
                     className="rounded-md border border-ink/10 px-2 py-1 text-xs text-rose-300"
@@ -466,30 +473,25 @@ function ProgressPhotosView() {
     setMessage(null)
     if (!file) return
     if (!file.type.startsWith('image/')) {
-      setMessage('Choose an image file.')
+      setMessage('Choose an image file. No photo was saved.')
       setSelectedFile(null)
       return
     }
     if (file.size > MAX_PROGRESS_PHOTO_FILE_BYTES) {
-      setMessage('Choose an image under 6 MB.')
+      setMessage('Choose an image under 6 MB. No photo was saved.')
       setSelectedFile(null)
       if (fileRef.current) fileRef.current.value = ''
     }
   }
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault()
-    if (!selectedFile) {
-      setMessage('Choose a photo first.')
-      return
-    }
+  async function savePhoto(file: File, photoForm: ProgressPhotoFormState) {
     setSaving(true)
     try {
       const input: ProgressPhotoInput = {
-        takenAt: dateInputToMs(form.takenAt),
-        pose: form.pose,
-        imageDataUrl: await readFileAsDataUrl(selectedFile),
-        note: form.note,
+        takenAt: dateInputToMs(photoForm.takenAt),
+        pose: photoForm.pose,
+        imageDataUrl: await readFileAsDataUrl(file),
+        note: photoForm.note,
       }
       await createProgressPhoto(input)
       setForm(emptyProgressPhotoForm())
@@ -497,10 +499,22 @@ function ProgressPhotosView() {
       if (fileRef.current) fileRef.current.value = ''
       setMessage('Saved photo.')
     } catch (err) {
-      reportError(err, 'Could not save progress photo')
+      reportError(err, 'Could not save progress photo', {
+        label: 'Retry',
+        onClick: () => void savePhoto(file, photoForm),
+      })
     } finally {
       setSaving(false)
     }
+  }
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault()
+    if (!selectedFile) {
+      setMessage('Choose a photo first. No photo was saved.')
+      return
+    }
+    await savePhoto(selectedFile, form)
   }
 
   return (
@@ -648,7 +662,7 @@ function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
         <button
           onClick={() => {
             if (confirm('Delete this photo?')) {
-              surface(deleteProgressPhoto(photo.id), 'Could not delete progress photo')
+              surface(deleteProgressPhoto(photo.id), 'Could not delete progress photo', () => deleteProgressPhoto(photo.id))
             }
           }}
           className="rounded-md border border-ink/10 px-2 py-1 text-xs text-rose-300"

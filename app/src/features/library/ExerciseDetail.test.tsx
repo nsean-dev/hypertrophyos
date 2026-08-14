@@ -164,7 +164,7 @@ describe('ExerciseDetail', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
 
-    expect(screen.getByText('Some photos were saved; retry when online.')).toBeVisible()
+    expect(screen.getByText('Some exercise photos were saved; the rest were not. Workouts and backups are safe. Retry when online.')).toBeVisible()
   })
 
   it('does not offer offline photo caching for a text-only exercise', () => {

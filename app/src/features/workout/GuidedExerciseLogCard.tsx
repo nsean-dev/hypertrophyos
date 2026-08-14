@@ -196,7 +196,7 @@ export default function GuidedExerciseLogCard({
         ...(isUnilateral ? { side: draft.side || null } : {}),
       })
     } catch (err) {
-      reportError(err, 'Could not log set')
+      reportError(err, 'Could not log set', { label: 'Retry', onClick: () => void add(draft) })
       return
     }
     setReps('')
@@ -235,7 +235,7 @@ export default function GuidedExerciseLogCard({
         ...(isUnilateral ? { side: side || null } : {}),
       })
     } catch (err) {
-      reportError(err, 'Could not log warm-up')
+      reportError(err, 'Could not log warm-up', { label: 'Retry', onClick: () => void addWarmupSet(warmup) })
     }
   }
 
@@ -298,7 +298,7 @@ export default function GuidedExerciseLogCard({
         note: editDraft.note.trim() || null,
       })
     } catch (err) {
-      reportError(err, 'Could not save set')
+      reportError(err, 'Could not save set', { label: 'Retry', onClick: () => void saveEditing(set) })
       return
     }
     cancelEditing()
@@ -308,7 +308,7 @@ export default function GuidedExerciseLogCard({
     try {
       await deleteSet(set.id)
     } catch (err) {
-      reportError(err, 'Could not delete set')
+      reportError(err, 'Could not delete set', { label: 'Retry', onClick: () => void deleteLoggedSet(set) })
       return
     }
     setDeleteConfirmId(null)

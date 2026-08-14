@@ -208,7 +208,7 @@ describe('ActivityLogCard', () => {
     renderCard()
 
     await user.click(screen.getByRole('button', { name: 'Log Timed' }))
-    expect(screen.getByText('Enter a positive duration before logging this activity.')).toBeVisible()
+    expect(screen.getByText('Enter a positive duration before logging this activity. No activity was saved.')).toBeVisible()
     expect(mocks.logSet).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Duration (seconds)'), '45')

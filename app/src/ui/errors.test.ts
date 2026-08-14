@@ -10,21 +10,30 @@ describe('error surface helpers', () => {
     vi.restoreAllMocks()
   })
 
-  it('formats Error and non-Error values with optional context', () => {
+  it('keeps exception detail in the console but renders safe actionable copy', () => {
     const listener = vi.fn()
     const unsubscribe = subscribeError(listener)
     const error = new Error('IndexedDB rejected')
 
     try {
-      reportError(error, 'Could not save workout')
+      reportError(error, 'Could not save set')
       reportError('plain rejection')
 
-      expect(listener).toHaveBeenNthCalledWith(1, 'Could not save workout: IndexedDB rejected')
-      expect(listener).toHaveBeenNthCalledWith(2, 'plain rejection')
+      expect(listener).toHaveBeenNthCalledWith(
+        1,
+        'That set edit was not saved. The previously saved set is unchanged. Try again.',
+        undefined,
+      )
+      expect(listener).toHaveBeenNthCalledWith(
+        2,
+        'The app could not complete that action. Your last confirmed data remains on this device. Try again.',
+        undefined,
+      )
+      expect(listener.mock.calls[1]?.[0]).not.toContain('plain rejection')
       expect(console.error).toHaveBeenNthCalledWith(
         1,
         '[HypertrophyOS]',
-        'Could not save workout',
+        'Could not save set',
         error,
       )
       expect(console.error).toHaveBeenNthCalledWith(2, '[HypertrophyOS]', '', 'plain rejection')
@@ -45,8 +54,16 @@ describe('error surface helpers', () => {
       reportError('second report')
 
       expect(first).toHaveBeenCalledTimes(1)
-      expect(second).toHaveBeenNthCalledWith(1, 'first report')
-      expect(second).toHaveBeenNthCalledWith(2, 'second report')
+      expect(second).toHaveBeenNthCalledWith(
+        1,
+        'The app could not complete that action. Your last confirmed data remains on this device. Try again.',
+        undefined,
+      )
+      expect(second).toHaveBeenNthCalledWith(
+        2,
+        'The app could not complete that action. Your last confirmed data remains on this device. Try again.',
+        undefined,
+      )
     } finally {
       unsubscribeFirst()
       unsubscribeSecond()
@@ -59,11 +76,64 @@ describe('error surface helpers', () => {
     const error = new Error('Quota exceeded')
 
     try {
-      const result = await surface(Promise.reject(error), 'Could not save backup')
+      const result = await surface(Promise.reject(error), 'Could not save set')
 
       expect(result).toBeUndefined()
-      expect(listener).toHaveBeenCalledWith('Could not save backup: Quota exceeded')
-      expect(console.error).toHaveBeenCalledWith('[HypertrophyOS]', 'Could not save backup', error)
+      expect(listener).toHaveBeenCalledWith(
+        'That set edit was not saved. The previously saved set is unchanged. Try again.',
+        undefined,
+      )
+      expect(console.error).toHaveBeenCalledWith('[HypertrophyOS]', 'Could not save set', error)
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('distinguishes malformed files from storage failures during import and restore', () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeError(listener)
+
+    try {
+      reportError(new Error('Backup file is not a HypertrophyOS file.'), 'Restore failed')
+      reportError(new Error('QuotaExceededError: storage quota exceeded'), 'Restore failed')
+      reportError(new Error('Program file is not valid JSON.'), 'Could not import program')
+
+      expect(listener).toHaveBeenNthCalledWith(
+        1,
+        'This file is not a valid HypertrophyOS backup. Nothing was replaced. Choose a JSON backup exported by HypertrophyOS. Try again.',
+        undefined,
+      )
+      expect(listener).toHaveBeenNthCalledWith(
+        2,
+        'The backup could not be restored because device storage rejected the write. Your existing data is still on this device; nothing was replaced. Free space and check device storage. Try again.',
+        undefined,
+      )
+      expect(listener).toHaveBeenNthCalledWith(
+        3,
+        'This file is not a valid HypertrophyOS program file. Nothing was imported. Choose a program JSON export. Try again.',
+        undefined,
+      )
+    } finally {
+      unsubscribe()
+    }
+  })
+
+  it('turns a lazy surface retry into an actionable toast action', async () => {
+    const listener = vi.fn()
+    const unsubscribe = subscribeError(listener)
+    const error = new Error('QuotaExceededError')
+    const operation = vi.fn<() => Promise<void>>()
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(undefined)
+
+    try {
+      await surface(operation(), 'Could not save set', operation)
+
+      const action = listener.mock.calls[0]?.[1]
+      expect(action).toEqual(expect.objectContaining({ label: 'Retry' }))
+      action?.onClick()
+      await vi.waitFor(() => expect(operation).toHaveBeenCalledTimes(2))
+      expect(listener).toHaveBeenCalledTimes(1)
     } finally {
       unsubscribe()
     }

@@ -114,7 +114,10 @@ export default function Library({
         setOfflineImageStatus('error')
       }
     } catch (err) {
-      reportError(err, 'Could not save filtered exercise photos offline')
+      reportError(err, 'Could not save filtered exercise photos offline', {
+        label: 'Retry',
+        onClick: () => void saveFilteredImagesOffline(),
+      })
       setOfflineImageStatus('error')
     }
   }
@@ -196,13 +199,13 @@ export default function Library({
               {offlineImageUrls.length} {offlineImageUrls.length === 1 ? 'photo' : 'photos'} in total.
             </p>
             {offlineImageStatus === 'partial' && (
-              <p className="mt-1 text-xs text-amber-500">Some filtered photos were saved; retry when online.</p>
+              <p className="mt-1 text-xs text-amber-500">Some filtered photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
             )}
             {offlineImageStatus === 'unsupported' && (
               <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
             )}
             {offlineImageStatus === 'error' && (
-              <p className="mt-1 text-xs text-rose-400">Could not save the filtered photos. Check your connection and retry.</p>
+              <p className="mt-1 text-xs text-rose-400">No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.</p>
             )}
           </div>
           <button

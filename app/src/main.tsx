@@ -11,11 +11,16 @@ import { requestStoragePersistence } from './ui/storagePersistence'
 // Safety net: surface any otherwise-swallowed promise rejection (e.g. a floating
 // IndexedDB write) instead of letting it vanish silently.
 window.addEventListener('unhandledrejection', (e) => {
-  reportError(e.reason, 'Unexpected error')
+  reportError(e.reason, 'Unexpected error', { label: 'Reload app', onClick: () => window.location.reload() })
 })
 
 initializePwaInstall()
-if (import.meta.env.PROD) registerServiceWorker((err) => reportError(err, 'Could not enable offline mode'))
+if (import.meta.env.PROD) {
+  registerServiceWorker((err) => reportError(err, 'Could not enable offline mode', {
+    label: 'Reload app',
+    onClick: () => window.location.reload(),
+  }))
+}
 
 if (import.meta.env.PROD) {
   window.addEventListener('load', () => {

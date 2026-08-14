@@ -6,6 +6,7 @@ import { displayToKg, kgToDisplay } from '../../lib/units'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { parseNonNegative } from '../../lib/num'
 import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingSplits'
+import { formatErrorMessage, reportError } from '../../ui/errors'
 import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit, Units } from '../../types'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
@@ -185,7 +186,9 @@ export default function Onboarding() {
         }),
       ])
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      const action = { label: 'Retry', onClick: () => void finish() }
+      setError(formatErrorMessage(err, 'Could not finish setup', action))
+      reportError(err, 'Could not finish setup', action)
       setSaving(false)
     }
   }

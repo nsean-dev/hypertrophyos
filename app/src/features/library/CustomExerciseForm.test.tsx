@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../db/operations', () => mocks)
 vi.mock('../../ui/errors', () => ({
+  formatErrorMessage: (_error: unknown, context?: string) => `${context}: safe failure`,
   reportError: (...args: unknown[]) => mocks.reportError(...args),
 }))
 
@@ -85,8 +86,12 @@ describe('CustomExerciseForm', () => {
     await user.type(screen.getByLabelText('Name'), 'Rejected Press')
     await user.click(screen.getByRole('button', { name: 'Create exercise' }))
 
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Custom exercise write failed'))
-    expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not save custom exercise')
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not save custom exercise: safe failure'))
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      error,
+      'Could not save custom exercise',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    )
     expect(onSaved).not.toHaveBeenCalled()
   })
 

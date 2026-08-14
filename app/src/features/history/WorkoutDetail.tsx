@@ -170,7 +170,7 @@ export default function WorkoutDetail() {
         if (cancelled) return
         reportError(err, 'Could not build workout report')
         setEnhancedReport(null)
-        setReportStatus('Report unavailable; the workout details are still available below.')
+        setReportStatus('Report unavailable. Your workout details remain available below; try again from this page.')
       })
       .finally(() => {
         if (!cancelled) setReportLoading(false)
@@ -244,15 +244,15 @@ export default function WorkoutDetail() {
 
   async function copyReport() {
     if (!navigator.clipboard) {
-      setCopyStatus('Clipboard unavailable')
+      setCopyStatus('Copy unavailable. Your workout is safe; use Share or export the card.')
       return
     }
     try {
       await navigator.clipboard.writeText(await reportText())
       setCopyStatus('Copied')
     } catch (err) {
-      reportError(err, 'Could not prepare workout report')
-      setCopyStatus('Copy failed')
+      reportError(err, 'Could not prepare workout report', { label: 'Retry', onClick: () => void copyReport() })
+      setCopyStatus('Report copy failed. Your workout and report data are safe; try again.')
     }
   }
 
@@ -269,15 +269,15 @@ export default function WorkoutDetail() {
         await navigator.clipboard.writeText(textReport)
         setShareStatus('Copied')
       } else {
-        setShareStatus('Share unavailable')
+        setShareStatus('Share unavailable. Your workout is safe; use Copy or export the card.')
       }
     } catch (err) {
       if (typeof err === 'object' && err !== null && 'name' in err && err.name === 'AbortError') {
         setShareStatus('Share canceled')
         return
       }
-      reportError(err, 'Could not share workout report')
-      setShareStatus('Share failed')
+      reportError(err, 'Could not share workout report', { label: 'Retry', onClick: () => void shareReport() })
+      setShareStatus('Report sharing failed. Your workout and report data are safe; try again.')
     }
   }
 
@@ -318,8 +318,14 @@ export default function WorkoutDetail() {
         setCardStatus('Card downloaded')
       }
     } catch (err) {
-      reportError(err, format === 'png' ? 'Could not export PNG workout card' : 'Could not export workout card')
-      setCardStatus(format === 'png' ? 'PNG card export failed' : 'Card export failed')
+      reportError(
+        err,
+        format === 'png' ? 'Could not export PNG workout card' : 'Could not export workout card',
+        { label: 'Retry', onClick: () => void exportCard(format) },
+      )
+      setCardStatus(format === 'png'
+        ? 'PNG card export failed. Your workout and logged sets are safe; try again.'
+        : 'Card export failed. Your workout and logged sets are safe; try again.')
     } finally {
       setCardExporting(false)
       setCardFormat(null)
@@ -333,7 +339,7 @@ export default function WorkoutDetail() {
       await saveWorkoutAsTemplate(workout.id)
       setTemplateStatus('Saved to templates')
     } catch (err) {
-      reportError(err, 'Could not save template')
+      reportError(err, 'Could not save template', { label: 'Retry', onClick: () => void saveTemplate() })
     } finally {
       setSavingTemplate(false)
     }
@@ -349,8 +355,8 @@ export default function WorkoutDetail() {
       downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setBackupStatus('Backup downloaded')
     } catch (err) {
-      reportError(err, 'Could not export backup')
-      setBackupStatus('Backup export failed')
+      reportError(err, 'Could not export backup', { label: 'Retry', onClick: () => void exportBackup() })
+      setBackupStatus('Backup export failed. Your local data is still on this device; try again.')
     } finally {
       setBackupExporting(false)
     }

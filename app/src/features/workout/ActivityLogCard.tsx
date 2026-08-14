@@ -135,7 +135,7 @@ export default function ActivityLogCard({
       ? timerRemainingRef.current
       : Math.max(0, Math.ceil((timerDeadlineRef.current - Date.now()) / 1000))
     if (entered == null && currentRemaining <= 0) {
-      setError('Enter a positive duration in seconds before starting the timer.')
+      setError('Enter a positive duration in seconds before starting the timer. No activity was saved.')
       return
     }
     clearError()
@@ -163,7 +163,7 @@ export default function ActivityLogCard({
   async function add() {
     const durationS = activityDurationFromInput(parseNonNegative(duration))
     if (durationS == null) {
-      setError('Enter a positive duration before logging this activity.')
+      setError('Enter a positive duration before logging this activity. No activity was saved.')
       return
     }
     setError(null)
@@ -183,7 +183,7 @@ export default function ActivityLogCard({
         note: cleanNote || null,
       })
     } catch (err) {
-      reportError(err, 'Could not log activity')
+      reportError(err, 'Could not log activity', { label: 'Retry', onClick: () => void add() })
       return
     }
     setDuration(durationForRound(we, warmup ? loggedRounds : loggedRounds + 1)?.toString() ?? '')
@@ -278,7 +278,11 @@ export default function ActivityLogCard({
           )}
         </div>
         <button
-          onClick={() => surface(removeWorkoutExercise(we.id), 'Could not remove exercise')}
+          onClick={() => surface(
+            removeWorkoutExercise(we.id),
+            'Could not remove exercise',
+            () => removeWorkoutExercise(we.id),
+          )}
           className="shrink-0 text-xs text-muted-deep hover:text-rose-400"
         >
           Remove
@@ -487,12 +491,10 @@ function ActivitySetRow({
       </span>
       <input
         defaultValue={set.durationS ?? ''}
-        onBlur={(event) =>
-          surface(
-            updateSet(set.id, { durationS: activityDurationFromInput(parseNonNegative(event.target.value)) }),
-            'Could not save activity',
-          )
-        }
+        onBlur={(event) => {
+          const patch = { durationS: activityDurationFromInput(parseNonNegative(event.target.value)) }
+          void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+        }}
         inputMode="numeric"
         aria-label={`Duration for set ${index + 1}`}
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
@@ -501,21 +503,30 @@ function ActivitySetRow({
         <>
           <input
             defaultValue={set.distanceM ?? ''}
-            onBlur={(event) => surface(updateSet(set.id, { distanceM: parseNonNegative(event.target.value) }), 'Could not save activity')}
+            onBlur={(event) => {
+              const patch = { distanceM: parseNonNegative(event.target.value) }
+              void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+            }}
             inputMode="decimal"
             aria-label={`Distance for set ${index + 1}`}
             className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
           />
           <input
             defaultValue={set.incline ?? ''}
-            onBlur={(event) => surface(updateSet(set.id, { incline: parseNonNegative(event.target.value) }), 'Could not save activity')}
+            onBlur={(event) => {
+              const patch = { incline: parseNonNegative(event.target.value) }
+              void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+            }}
             inputMode="decimal"
             aria-label={`Incline for set ${index + 1}`}
             className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
           />
           <input
             defaultValue={set.resistance ?? ''}
-            onBlur={(event) => surface(updateSet(set.id, { resistance: parseNonNegative(event.target.value) }), 'Could not save activity')}
+            onBlur={(event) => {
+              const patch = { resistance: parseNonNegative(event.target.value) }
+              void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+            }}
             inputMode="decimal"
             aria-label={`Resistance for set ${index + 1}`}
             className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
@@ -523,7 +534,7 @@ function ActivitySetRow({
         </>
       )}
       <button
-        onClick={() => surface(deleteSet(set.id), 'Could not delete activity')}
+        onClick={() => surface(deleteSet(set.id), 'Could not delete activity', () => deleteSet(set.id))}
         className="text-xs text-muted-deep hover:text-rose-400"
         aria-label={`Delete set ${index + 1}`}
       >
@@ -531,7 +542,10 @@ function ActivitySetRow({
       </button>
       <input
         defaultValue={set.note ?? ''}
-        onBlur={(event) => surface(updateSet(set.id, { note: event.target.value.trim() || null }), 'Could not save activity')}
+        onBlur={(event) => {
+          const patch = { note: event.target.value.trim() || null }
+          void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+        }}
         aria-label={`Note for set ${index + 1}`}
               placeholder="Optional note"
         className="col-span-full w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"

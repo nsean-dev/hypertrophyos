@@ -692,7 +692,7 @@ describe('WorkoutDetail', () => {
     renderDetail()
     await user.click(screen.getByRole('button', { name: 'Export full backup' }))
 
-    expect(await screen.findByText('Backup export failed')).toBeVisible()
+    expect(await screen.findByText('Backup export failed. Your local data is still on this device; try again.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Protect your workout history' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Export full backup' })).toBeEnabled()
   })
@@ -709,15 +709,19 @@ describe('WorkoutDetail', () => {
 
     renderDetail()
 
-    expect(await screen.findByText('Report unavailable; the workout details are still available below.')).toBeVisible()
+    expect(await screen.findByText('Report unavailable. Your workout details remain available below; try again from this page.')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Copy report' }))
 
-    expect(await screen.findByText('Copy failed')).toBeVisible()
+    expect(await screen.findByText('Report copy failed. Your workout and report data are safe; try again.')).toBeVisible()
     expect(screen.getByRole('heading', { name: WORKOUT.name })).toBeVisible()
     expect(screen.getByText('2 exercises')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Post-workout report' })).not.toBeInTheDocument()
     expect(writeText).not.toHaveBeenCalled()
-    expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), 'Could not prepare workout report')
+    expect(mocks.reportError).toHaveBeenLastCalledWith(
+      expect.any(Error),
+      'Could not prepare workout report',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    )
   })
 
   it('shows the save busy state and then confirms the saved template', async () => {

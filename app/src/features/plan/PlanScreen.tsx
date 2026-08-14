@@ -79,7 +79,11 @@ import type {
   MachineStationProfile,
 } from '../../types'
 
-const save = (patch: Partial<PlanConfig>) => surface(updatePlanConfig(patch), 'Could not save plan')
+const save = (patch: Partial<PlanConfig>) => surface(
+  updatePlanConfig(patch),
+  'Could not save plan',
+  () => updatePlanConfig(patch),
+)
 const DAY_OPTIONS = [
   { value: 1, label: 'Mon' },
   { value: 2, label: 'Tue' },
@@ -469,29 +473,33 @@ export default function PlanScreen() {
   function saveCurrentGymProfile() {
     const name = prompt('Gym profile name', 'Gym Profile')
     if (name == null) return
-    surface(savePlanAsGymProfile(name), 'Could not save gym profile')
+    surface(savePlanAsGymProfile(name), 'Could not save gym profile', () => savePlanAsGymProfile(name))
   }
 
   function removeGymProfile(id: string) {
     if (!confirm('Delete this gym profile?')) return
-    surface(deleteGymProfile(id), 'Could not delete gym profile')
+    surface(deleteGymProfile(id), 'Could not delete gym profile', () => deleteGymProfile(id))
   }
 
-  async function onProgramFile(e: ChangeEvent<HTMLInputElement>) {
-    const input = e.target
+  async function importProgramFile(file: File) {
     try {
-      const file = input.files?.[0]
-      if (!file) return
       setImportingProgram(true)
       setProgramMessage(null)
       await importProgramJson(await file.text())
       setProgramMessage('Program imported.')
     } catch (err) {
-      reportError(err, 'Could not import program')
+      reportError(err, 'Could not import program', { label: 'Retry', onClick: () => void importProgramFile(file) })
     } finally {
       setImportingProgram(false)
-      input.value = ''
     }
+  }
+
+  async function onProgramFile(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    await importProgramFile(file)
+    input.value = ''
   }
 
   async function activateProgram(id: string) {
@@ -502,7 +510,7 @@ export default function PlanScreen() {
       await setActiveProgram(id)
       setProgramMessage('Program activated.')
     } catch (err) {
-      reportError(err, 'Could not activate program')
+      reportError(err, 'Could not activate program', { label: 'Retry', onClick: () => void activateProgram(id) })
     } finally {
       setBusyProgram(null)
     }
@@ -516,7 +524,7 @@ export default function PlanScreen() {
       await restartCompletedProgram(id)
       setProgramMessage('Program restarted from cycle 1, day 1.')
     } catch (err) {
-      reportError(err, 'Could not restart program')
+      reportError(err, 'Could not restart program', { label: 'Retry', onClick: () => void restartProgramUi(id, name) })
     } finally {
       setBusyProgram(null)
     }
@@ -536,7 +544,7 @@ export default function PlanScreen() {
       )
       setProgramMessage('Program exported.')
     } catch (err) {
-      reportError(err, 'Could not export program')
+      reportError(err, 'Could not export program', { label: 'Retry', onClick: () => void exportProgram(id, name) })
     } finally {
       setBusyProgram(null)
     }
@@ -550,7 +558,7 @@ export default function PlanScreen() {
       await setProgramDeloadMode(id, deloadMode)
       setProgramMessage('Scheduled deload updated.')
     } catch (err) {
-      reportError(err, 'Could not update scheduled deload')
+      reportError(err, 'Could not update scheduled deload', { label: 'Retry', onClick: () => void changeProgramDeloadMode(id, deloadMode) })
     } finally {
       setBusyProgram(null)
     }
@@ -565,7 +573,7 @@ export default function PlanScreen() {
       setEditingProgramId(null)
       setProgramMessage('Program settings updated.')
     } catch (err) {
-      reportError(err, 'Could not update program settings')
+      reportError(err, 'Could not update program settings', { label: 'Retry', onClick: () => void changeProgramSettings(id, patch) })
     } finally {
       setBusyProgram(null)
     }
@@ -586,7 +594,7 @@ export default function PlanScreen() {
       await regenerateGeneratedProgram(id)
       setProgramMessage('Program regenerated from its stored intent.')
     } catch (err) {
-      reportError(err, 'Could not regenerate program')
+      reportError(err, 'Could not regenerate program', { label: 'Retry', onClick: () => void regenerateProgramUi(id, name) })
     } finally {
       setBusyProgram(null)
     }
@@ -600,7 +608,7 @@ export default function PlanScreen() {
       await duplicateProgram(id)
       setProgramMessage('Program duplicated.')
     } catch (err) {
-      reportError(err, 'Could not duplicate program')
+      reportError(err, 'Could not duplicate program', { label: 'Retry', onClick: () => void copyProgram(id) })
     } finally {
       setBusyProgram(null)
     }
@@ -616,7 +624,7 @@ export default function PlanScreen() {
       await renameProgram(id, next)
       setProgramMessage('Program renamed.')
     } catch (err) {
-      reportError(err, 'Could not rename program')
+      reportError(err, 'Could not rename program', { label: 'Retry', onClick: () => void renameProgramUi(id, current) })
     } finally {
       setBusyProgram(null)
     }
@@ -630,7 +638,7 @@ export default function PlanScreen() {
       await archiveProgram(id)
       setProgramMessage('Program archived.')
     } catch (err) {
-      reportError(err, 'Could not archive program')
+      reportError(err, 'Could not archive program', { label: 'Retry', onClick: () => void archiveProgramUi(id, name) })
     } finally {
       setBusyProgram(null)
     }
@@ -644,7 +652,7 @@ export default function PlanScreen() {
       await restoreProgram(id)
       setProgramMessage('Program restored.')
     } catch (err) {
-      reportError(err, 'Could not restore program')
+      reportError(err, 'Could not restore program', { label: 'Retry', onClick: () => void restoreProgramUi(id) })
     } finally {
       setBusyProgram(null)
     }
@@ -663,7 +671,7 @@ export default function PlanScreen() {
       await deleteProgram(id)
       setProgramMessage('Program deleted.')
     } catch (err) {
-      reportError(err, 'Could not delete program')
+      reportError(err, 'Could not delete program', { label: 'Retry', onClick: () => void removeProgram(id, name) })
     } finally {
       setBusyProgram(null)
     }
@@ -1107,7 +1115,11 @@ export default function PlanScreen() {
                       </div>
                       <div className="flex shrink-0 gap-1.5">
                         <button
-                          onClick={() => surface(applyGymProfile(profile.id), 'Could not apply gym profile')}
+                          onClick={() => surface(
+                            applyGymProfile(profile.id),
+                            'Could not apply gym profile',
+                            () => applyGymProfile(profile.id),
+                          )}
                           disabled={active}
                           className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
@@ -1804,7 +1816,7 @@ function ProgramCreator({
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
-      reportError(err, 'Could not create program')
+      reportError(err, 'Could not create program', { label: 'Retry', onClick: () => void createFromTemplates() })
     } finally {
       setCreating(false)
     }
@@ -1831,7 +1843,7 @@ function ProgramCreator({
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
-      reportError(err, 'Could not create program')
+      reportError(err, 'Could not create program', { label: 'Retry', onClick: () => void createFromScratch() })
     } finally {
       setCreating(false)
     }
@@ -1858,7 +1870,7 @@ function ProgramCreator({
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
-      reportError(err, 'Could not generate program')
+      reportError(err, 'Could not generate program', { label: 'Retry', onClick: () => void createFromCurrentPlan() })
     } finally {
       setCreating(false)
     }
@@ -1876,7 +1888,7 @@ function ProgramCreator({
       setSelectedTemplateIds([])
       onCreated()
     } catch (err) {
-      reportError(err, 'Could not create starter program')
+      reportError(err, 'Could not create starter program', { label: 'Retry', onClick: () => void createStarter(slug) })
     } finally {
       setCreating(false)
     }
@@ -2163,7 +2175,7 @@ function ProgramDayEditor({
       }
       setReplacementSlot(null)
     } catch (err) {
-      reportError(err, 'Could not replace program exercise')
+      reportError(err, 'Could not replace program exercise', { label: 'Retry', onClick: () => void replaceSlot(id, replacementExerciseId, scope) })
     } finally {
       setReplacementBusy(null)
     }
@@ -2177,7 +2189,7 @@ function ProgramDayEditor({
       setSelectedExerciseId('')
       setExerciseQuery('')
     } catch (err) {
-      reportError(err, 'Could not add program exercise')
+      reportError(err, 'Could not add program exercise', { label: 'Retry', onClick: () => void addExercise() })
     } finally {
       setExerciseBusy(false)
     }
@@ -2189,7 +2201,7 @@ function ProgramDayEditor({
     try {
       await moveProgramTemplateExercise(program.id, id, direction)
     } catch (err) {
-      reportError(err, 'Could not move program exercise')
+      reportError(err, 'Could not move program exercise', { label: 'Retry', onClick: () => void moveSlot(id, direction) })
     } finally {
       setStructuralBusy(null)
     }
@@ -2207,7 +2219,7 @@ function ProgramDayEditor({
       await removeProgramTemplateExercise(program.id, id)
       setReplacementSlot(null)
     } catch (err) {
-      reportError(err, 'Could not remove program exercise')
+      reportError(err, 'Could not remove program exercise', { label: 'Retry', onClick: () => void removeSlot(id, exerciseName) })
     } finally {
       setStructuralBusy(null)
     }
@@ -2436,7 +2448,11 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     if (busyDay) return
     setBusyDay(`move:${templateId}`)
     try {
-      await surface(moveProgramDay(programId, templateId, direction), 'Could not move program day')
+      await surface(
+        moveProgramDay(programId, templateId, direction),
+        'Could not move program day',
+        () => moveProgramDay(programId, templateId, direction),
+      )
     } finally {
       setBusyDay(null)
     }
@@ -2446,7 +2462,11 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     if (busyDay) return
     setBusyDay(`copy:${templateId}`)
     try {
-      await surface(duplicateProgramDay(programId, templateId), 'Could not duplicate program day')
+      await surface(
+        duplicateProgramDay(programId, templateId),
+        'Could not duplicate program day',
+        () => duplicateProgramDay(programId, templateId),
+      )
     } finally {
       setBusyDay(null)
     }
@@ -2458,7 +2478,11 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     if (next == null) return
     setBusyDay(`rename:${templateId}`)
     try {
-      await surface(renameProgramDay(programId, templateId, next), 'Could not rename program day')
+      await surface(
+        renameProgramDay(programId, templateId, next),
+        'Could not rename program day',
+        () => renameProgramDay(programId, templateId, next),
+      )
     } finally {
       setBusyDay(null)
     }
@@ -2471,6 +2495,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
       await surface(
         addProgramDayFromTemplate(programId, selectedTemplateId),
         'Could not add program day',
+        () => addProgramDayFromTemplate(programId, selectedTemplateId),
       )
       setSelectedTemplateId('')
     } finally {
@@ -2482,7 +2507,11 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     if (busyDay) return
     setBusyDay('add-blank')
     try {
-      await surface(addProgramDay(programId, newDayName), 'Could not add blank program day')
+      await surface(
+        addProgramDay(programId, newDayName),
+        'Could not add blank program day',
+        () => addProgramDay(programId, newDayName),
+      )
       setNewDayName('')
     } finally {
       setBusyDay(null)
@@ -2493,7 +2522,11 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     if (busyDay) return
     setBusyDay('add-rest')
     try {
-      await surface(addProgramRestDay(programId, newDayName || 'Rest day'), 'Could not add rest day')
+      await surface(
+        addProgramRestDay(programId, newDayName || 'Rest day'),
+        'Could not add rest day',
+        () => addProgramRestDay(programId, newDayName || 'Rest day'),
+      )
       setNewDayName('')
     } finally {
       setBusyDay(null)
@@ -2507,6 +2540,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
       await surface(
         setProgramDayRestStatus(programId, templateId, !isRestDay),
         isRestDay ? 'Could not mark program day as training' : 'Could not mark program day as rest',
+        () => setProgramDayRestStatus(programId, templateId, !isRestDay),
       )
     } finally {
       setBusyDay(null)
@@ -2517,7 +2551,11 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
     if (busyDay || !confirm(`Delete day "${name}" from this program?`)) return
     setBusyDay(`delete:${templateId}`)
     try {
-      await surface(deleteProgramDay(programId, templateId), 'Could not delete program day')
+      await surface(
+        deleteProgramDay(programId, templateId),
+        'Could not delete program day',
+        () => deleteProgramDay(programId, templateId),
+      )
     } finally {
       setBusyDay(null)
     }

@@ -44,8 +44,11 @@ export default function ExerciseFeedbackControl({
       await saveExerciseFeedback(exerciseId, patch)
       setStatus('Saved')
     } catch (err) {
-      reportError(err, 'Could not save exercise feedback')
-      setStatus('Save failed')
+      reportError(err, 'Could not save exercise feedback', {
+        label: 'Retry',
+        onClick: () => void save(patch),
+      })
+      setStatus('Feedback was not saved. Existing feedback is unchanged. Tap Retry.')
     } finally {
       setSaving(false)
     }
@@ -59,7 +62,7 @@ export default function ExerciseFeedbackControl({
     }
     const parsed = parseNonNegative(raw)
     if (parsed == null || parsed > MAX_REST_SECONDS) {
-      setStatus(`Enter 0–${MAX_REST_SECONDS} seconds, or leave blank.`)
+      setStatus(`Enter 0–${MAX_REST_SECONDS} seconds, or leave blank. Nothing was saved.`)
       return
     }
     const seconds = Math.round(parsed)

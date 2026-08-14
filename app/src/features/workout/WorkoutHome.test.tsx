@@ -321,7 +321,11 @@ describe('WorkoutHome paused sessions', () => {
     await user.click(screen.getByRole('button', { name: '+ Start blank' }))
 
     await waitFor(() => {
-      expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not start workout')
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not start workout',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()

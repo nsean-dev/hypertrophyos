@@ -126,7 +126,7 @@ export default function ActiveWorkout() {
     }
     const parsed = parseNonNegative(raw)
     if (parsed == null) {
-      setSessionRestError('Enter a non-negative number of seconds, or leave the field blank.')
+      setSessionRestError('Enter a non-negative number of seconds, or leave the field blank. The workout is unchanged.')
       return
     }
     const seconds = Math.round(parsed)
@@ -145,7 +145,7 @@ export default function ActiveWorkout() {
     try {
       await pauseWorkout(workout!.id)
     } catch (err) {
-      reportError(err, 'Could not pause workout')
+      reportError(err, 'Could not pause workout', { label: 'Retry', onClick: () => void pause() })
       return
     }
     navigate('/')
@@ -157,7 +157,7 @@ export default function ActiveWorkout() {
     try {
       await completeWorkout(workout!.id)
     } catch (err) {
-      reportError(err, 'Could not finish workout')
+      reportError(err, 'Could not finish workout', { label: 'Retry', onClick: () => void finish() })
       setFinishing(false)
       return
     }
@@ -171,7 +171,7 @@ export default function ActiveWorkout() {
     try {
       await deleteWorkout(workout!.id)
     } catch (err) {
-      reportError(err, 'Could not discard workout')
+      reportError(err, 'Could not discard workout', { label: 'Retry', onClick: () => void discard() })
       setDiscarding(false)
       return
     }
@@ -186,7 +186,7 @@ export default function ActiveWorkout() {
       await saveWorkoutAsTemplate(workout!.id)
       setTemplateStatus('Saved to your templates')
     } catch (err) {
-      reportError(err, 'Could not save template')
+      reportError(err, 'Could not save template', { label: 'Retry', onClick: () => void saveTemplate() })
     } finally {
       setSavingTemplate(false)
     }
@@ -210,7 +210,7 @@ export default function ActiveWorkout() {
       setSelectedForSuperset([])
       setSupersetMessage(`Superset S${group} created.`)
     } catch (err) {
-      reportError(err, 'Could not group exercises')
+      reportError(err, 'Could not group exercises', { label: 'Retry', onClick: () => void groupSelectedExercises() })
     } finally {
       setSupersetBusy(false)
     }
@@ -224,7 +224,7 @@ export default function ActiveWorkout() {
       await ungroupWorkoutExercises(workout!.id, group)
       setSupersetMessage(`Superset S${group} ungrouped.`)
     } catch (err) {
-      reportError(err, 'Could not ungroup exercises')
+      reportError(err, 'Could not ungroup exercises', { label: 'Retry', onClick: () => void ungroup(group) })
     } finally {
       setSupersetBusy(false)
     }
@@ -250,7 +250,10 @@ export default function ActiveWorkout() {
     <div className="flex flex-col gap-3 px-4 py-4">
       <input
         defaultValue={workout.name}
-        onBlur={(e) => surface(renameWorkout(workout.id, e.target.value), 'Could not rename workout')}
+        onBlur={(e) => {
+          const name = e.target.value
+          void surface(renameWorkout(workout.id, name), 'Could not rename workout', () => renameWorkout(workout.id, name))
+        }}
         className="bg-transparent font-display text-xl text-ink outline-none"
       />
       <div className="flex gap-4 text-xs text-muted">

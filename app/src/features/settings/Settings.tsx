@@ -27,7 +27,7 @@ import {
   SERVICE_WORKER_UPDATE_EVENT,
 } from '../../ui/serviceWorker'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
-import { surface } from '../../ui/errors'
+import { formatErrorMessage, reportError, surface, type ErrorAction } from '../../ui/errors'
 import {
   getPwaInstallState,
   promptPwaInstall,
@@ -78,9 +78,10 @@ export default function Settings() {
     }
   }, [])
 
-  function fail(context: string, err: unknown) {
+  function fail(context: string, err: unknown, action?: ErrorAction) {
     setResult(null)
-    setMessage(`${context}: ${err instanceof Error ? err.message : String(err)}`)
+    setMessage(formatErrorMessage(err, context, action))
+    reportError(err, context, action)
   }
 
   async function runImport(text: string) {
@@ -90,38 +91,34 @@ export default function Settings() {
       const res = await importWorkoutCsv(text)
       setResult(res)
     } catch (err) {
-      fail('Import failed', err)
+      fail('Import failed', err, { label: 'Retry', onClick: () => void runImport(text) })
     } finally {
       setImporting(false)
     }
   }
 
-  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const input = e.target
+  async function importFile(file: File) {
     try {
-      const file = input.files?.[0]
-      if (!file) return
       await runImport(await file.text())
     } catch (err) {
-      fail('Could not read file', err)
-    } finally {
-      input.value = '' // always reset so the same file can be re-selected
+      fail('Could not read file', err, { label: 'Retry', onClick: () => void importFile(file) })
     }
   }
 
-  async function onBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    await importFile(file)
+    input.value = '' // always reset so the same file can be re-selected
+  }
+
+  async function restoreBackup(text: string) {
+    setRestoring(true)
+    setResult(null)
+    setMessage(null)
     try {
-      const file = input.files?.[0]
-      if (!file) return
-      const ok = confirm(
-        'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.',
-      )
-      if (!ok) return
-      setRestoring(true)
-      setResult(null)
-      setMessage(null)
-      const restored = await restoreHypertrophyOSBackup(await file.text())
+      const restored = await restoreHypertrophyOSBackup(text)
       setMessage(
         `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, ` +
           `${restored.programsRestored} programs, ${restored.templatesRestored} templates, ` +
@@ -132,18 +129,37 @@ export default function Settings() {
           `${restored.bodyMetricsRestored} body snapshots, and ${restored.progressPhotosRestored} photos.`,
       )
     } catch (err) {
-      fail('Restore failed', err)
+      fail('Restore failed', err, { label: 'Retry', onClick: () => void restoreBackup(text) })
     } finally {
       setRestoring(false)
-      input.value = ''
     }
+  }
+
+  async function restoreBackupFile(file: File) {
+    try {
+      await restoreBackup(await file.text())
+    } catch (err) {
+      fail('Restore failed', err, { label: 'Retry', onClick: () => void restoreBackupFile(file) })
+    }
+  }
+
+  async function onBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    const ok = confirm(
+      'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.',
+    )
+    if (!ok) return
+    await restoreBackupFile(file)
+    input.value = ''
   }
 
   async function loadSample() {
     try {
       await runImport(buildSampleWorkoutCsv())
     } catch (err) {
-      fail('Could not load sample', err)
+      fail('Could not load sample', err, { label: 'Retry', onClick: () => void loadSample() })
     }
   }
 
@@ -152,7 +168,7 @@ export default function Settings() {
       const csv = await exportWorkoutsCsv()
       downloadText('hypertrophyos-workouts.csv', csv, 'text/csv')
     } catch (err) {
-      fail('Export failed', err)
+      fail('Could not export workout CSV', err, { label: 'Retry', onClick: () => void doExport() })
     }
   }
 
@@ -164,7 +180,7 @@ export default function Settings() {
       setResult(null)
       setMessage('Backup exported.')
     } catch (err) {
-      fail('Backup failed', err)
+      fail('Could not export backup', err, { label: 'Retry', onClick: () => void doBackup() })
     }
   }
 
@@ -175,7 +191,7 @@ export default function Settings() {
       setResult(null)
       setMessage(`Removed ${n} imported workouts.`)
     } catch (err) {
-      fail('Could not clear imported workouts', err)
+      fail('Could not clear imported workouts', err, { label: 'Retry', onClick: () => void clearImported() })
     }
   }
 
@@ -198,9 +214,9 @@ export default function Settings() {
           : `Cleared ${cleared.removed} saved exercise photo${cleared.removed === 1 ? '' : 's'}.`,
       )
     } catch (err) {
-      setOfflinePhotoMessage(
-        `Could not clear saved exercise photos: ${err instanceof Error ? err.message : String(err)}`,
-      )
+      const action = { label: 'Retry', onClick: () => void clearOfflinePhotos() }
+      setOfflinePhotoMessage(formatErrorMessage(err, 'Could not clear saved exercise photos', action))
+      reportError(err, 'Could not clear saved exercise photos', action)
     } finally {
       setClearingOfflinePhotos(false)
     }
@@ -239,7 +255,11 @@ export default function Settings() {
             {(['kg', 'lb'] as Units[]).map((u) => (
               <button
                 key={u}
-                onClick={() => surface(updateSettings({ units: u }), 'Could not save setting')}
+                onClick={() => surface(
+                  updateSettings({ units: u }),
+                  'Could not save setting',
+                  () => updateSettings({ units: u }),
+                )}
                 className={`px-4 py-1.5 text-sm font-medium ${
                   settings.units === u ? 'bg-accent text-accent-ink' : 'text-muted'
                 }`}
@@ -257,12 +277,14 @@ export default function Settings() {
             max={3600}
             step={5}
             defaultValue={settings.defaultRestSeconds}
-            onBlur={(e) =>
-              surface(
-                updateSettings({ defaultRestSeconds: parseNonNegative(e.target.value) ?? 0 }),
+            onBlur={(e) => {
+              const defaultRestSeconds = parseNonNegative(e.target.value) ?? 0
+              void surface(
+                updateSettings({ defaultRestSeconds }),
                 'Could not save setting',
+                () => updateSettings({ defaultRestSeconds }),
               )
-            }
+            }}
             className="w-24 rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-right text-sm text-ink"
           />
         </Row>
@@ -277,9 +299,10 @@ export default function Settings() {
             defaultValue={bodyweightDisplay}
             onBlur={(e) => {
               const value = parseNonNegative(e.target.value) ?? 0
-              surface(
+              void surface(
                 updateSettings({ bodyweightKg: displayToKg(value, settings.units) }),
                 'Could not save setting',
+                () => updateSettings({ bodyweightKg: displayToKg(value, settings.units) }),
               )
             }}
             className="w-24 rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-right text-sm text-ink"
@@ -289,7 +312,11 @@ export default function Settings() {
         <Row label="Setup">
           <button
             onClick={() =>
-              surface(updateSettings({ onboardingCompletedAt: null }), 'Could not restart setup')
+              surface(
+                updateSettings({ onboardingCompletedAt: null }),
+                'Could not restart setup',
+                () => updateSettings({ onboardingCompletedAt: null }),
+              )
             }
             className="ol-card px-3 py-1.5 text-sm text-ink"
           >

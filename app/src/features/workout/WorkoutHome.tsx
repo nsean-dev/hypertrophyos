@@ -123,7 +123,7 @@ export default function WorkoutHome() {
     try {
       id = await createWorkout('New Workout')
     } catch (err) {
-      reportError(err, 'Could not start workout')
+      reportError(err, 'Could not start workout', { label: 'Retry', onClick: () => void start() })
       return
     }
     navigate(`/workout/${id}`)
@@ -135,7 +135,7 @@ export default function WorkoutHome() {
     try {
       id = await generateAndCreateWorkout()
     } catch (err) {
-      reportError(err, 'Could not generate workout')
+      reportError(err, 'Could not generate workout', { label: 'Retry', onClick: () => void generate() })
       return
     } finally {
       setGenerating(false)
@@ -153,11 +153,11 @@ export default function WorkoutHome() {
     if (selectedMuscleIds.length === 0) return
     const sessionDurationMin = parseSessionDuration(sessionDurationDraft)
     if (sessionDurationMin === null) {
-      setSessionOverrideError('Workout duration must be 10–180 minutes, or leave it blank to use the plan.')
+      setSessionOverrideError('Workout duration must be 10–180 minutes, or leave it blank to use the plan. No workout was started.')
       return
     }
     if (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0) {
-      setSessionOverrideError('Choose at least one equipment type for this workout, or use the plan settings.')
+      setSessionOverrideError('Choose at least one equipment type for this workout, or use the plan settings. No workout was started.')
       return
     }
     setSessionOverrideError(null)
@@ -174,7 +174,7 @@ export default function WorkoutHome() {
     try {
       id = await generateAndCreateWorkout(options)
     } catch (err) {
-      reportError(err, 'Could not generate workout')
+      reportError(err, 'Could not generate workout', { label: 'Retry', onClick: () => void generateForMuscles() })
       return
     } finally {
       setGenerating(false)
@@ -206,7 +206,7 @@ export default function WorkoutHome() {
       await resumeWorkout(id)
       navigate(`/workout/${id}`)
     } catch (err) {
-      reportError(err, 'Could not resume workout')
+      reportError(err, 'Could not resume workout', { label: 'Retry', onClick: () => void resumePausedWorkout(id) })
     } finally {
       setResumingWorkout(null)
     }
@@ -218,7 +218,7 @@ export default function WorkoutHome() {
     try {
       await applyGymProfile(profileId)
     } catch (err) {
-      reportError(err, 'Could not switch gym profile')
+      reportError(err, 'Could not switch gym profile', { label: 'Retry', onClick: () => void switchGymProfile(profileId) })
     } finally {
       setSwitchingProfile(null)
     }
@@ -231,7 +231,7 @@ export default function WorkoutHome() {
     try {
       workoutId = await createWorkoutFromTemplateWithOptions(id, options)
     } catch (err) {
-      reportError(err, 'Could not start from template')
+      reportError(err, 'Could not start from template', { label: 'Retry', onClick: () => void startFromTemplateWithOptions(id, options) })
       setBusyTemplate(null)
       return
     }
@@ -245,7 +245,7 @@ export default function WorkoutHome() {
     try {
       workoutId = await createWorkoutFromProgramNextDay(programId)
     } catch (err) {
-      reportError(err, 'Could not start program workout')
+      reportError(err, 'Could not start program workout', { label: 'Retry', onClick: () => void startNextProgramWorkout(programId) })
       setStartingProgram(null)
       return
     }
@@ -258,7 +258,7 @@ export default function WorkoutHome() {
     try {
       await skipProgramRestDay(programId)
     } catch (err) {
-      reportError(err, 'Could not skip program rest day')
+      reportError(err, 'Could not skip program rest day', { label: 'Retry', onClick: () => void skipCurrentProgramRestDay(programId) })
     } finally {
       setSkippingProgram(null)
     }
@@ -271,7 +271,7 @@ export default function WorkoutHome() {
     try {
       workoutId = await createWorkoutFromOnDemand(slug)
     } catch (err) {
-      reportError(err, 'Could not start on-demand workout')
+      reportError(err, 'Could not start on-demand workout', { label: 'Retry', onClick: () => void startOnDemand(slug) })
       setStartingOnDemand(null)
       return
     }
@@ -281,12 +281,12 @@ export default function WorkoutHome() {
   function renameTpl(id: string, current: string) {
     const next = window.prompt('Rename template', current)
     if (next == null) return // cancelled (distinct from an empty string)
-    void surface(renameTemplate(id, next), 'Could not rename template')
+    void surface(renameTemplate(id, next), 'Could not rename template', () => renameTemplate(id, next))
   }
 
   function removeTpl(id: string, name: string) {
     if (!window.confirm(`Delete template "${name}"?`)) return
-    void surface(deleteTemplate(id), 'Could not delete template')
+    void surface(deleteTemplate(id), 'Could not delete template', () => deleteTemplate(id))
   }
 
   async function duplicateTpl(id: string) {
@@ -297,7 +297,7 @@ export default function WorkoutHome() {
       await duplicateTemplate(id)
       setTemplateMessage('Saved workout duplicated.')
     } catch (err) {
-      reportError(err, 'Could not duplicate template')
+      reportError(err, 'Could not duplicate template', { label: 'Retry', onClick: () => void duplicateTpl(id) })
     } finally {
       setDuplicatingTemplate(null)
     }
@@ -317,27 +317,31 @@ export default function WorkoutHome() {
       )
       setTemplateMessage('Saved workout exported.')
     } catch (err) {
-      reportError(err, 'Could not export template')
+      reportError(err, 'Could not export template', { label: 'Retry', onClick: () => void exportTpl(id, name) })
     } finally {
       setExportingTemplate(null)
     }
   }
 
-  async function onTemplateFile(e: ChangeEvent<HTMLInputElement>) {
-    const input = e.target
+  async function importTemplateFile(file: File) {
     try {
-      const file = input.files?.[0]
-      if (!file) return
       setImportingTemplate(true)
       setTemplateMessage(null)
       await importWorkoutTemplateJson(await file.text())
       setTemplateMessage('Saved workout imported.')
     } catch (err) {
-      reportError(err, 'Could not import template')
+      reportError(err, 'Could not import template', { label: 'Retry', onClick: () => void importTemplateFile(file) })
     } finally {
       setImportingTemplate(false)
-      input.value = ''
     }
+  }
+
+  async function onTemplateFile(e: ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    await importTemplateFile(file)
+    input.value = ''
   }
   const activeWorkout = active?.[0]
   const pausedWorkouts = paused ?? []
@@ -1001,7 +1005,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
     if (editingSlot || replacementBusy) return
     setEditingSlot(id)
     try {
-      await surface(moveTemplateExercise(id, direction), 'Could not move exercise')
+      await surface(moveTemplateExercise(id, direction), 'Could not move exercise', () => moveTemplateExercise(id, direction))
     } finally {
       setEditingSlot(null)
     }
@@ -1011,7 +1015,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
     if (editingSlot || replacementBusy || !window.confirm('Remove this exercise from the saved workout?')) return
     setEditingSlot(id)
     try {
-      await surface(removeTemplateExercise(id), 'Could not remove exercise')
+      await surface(removeTemplateExercise(id), 'Could not remove exercise', () => removeTemplateExercise(id))
     } finally {
       setEditingSlot(null)
     }
@@ -1024,7 +1028,10 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
       await replaceTemplateExercise(id, replacementExerciseId)
       setReplacementSlot(null)
     } catch (err) {
-      reportError(err, 'Could not replace saved exercise')
+      reportError(err, 'Could not replace saved exercise', {
+        label: 'Retry',
+        onClick: () => void replaceSlot(id, replacementExerciseId),
+      })
     } finally {
       setReplacementBusy(null)
     }

@@ -456,7 +456,11 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm finish' }))
 
     await waitFor(() => {
-      expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not finish workout')
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not finish workout',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Confirm finish' })).toBeEnabled()
@@ -472,7 +476,11 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByRole('button', { name: 'Discard workout' }))
 
     await waitFor(() => {
-      expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not discard workout')
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not discard workout',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Discard workout' })).toBeEnabled()

@@ -212,6 +212,10 @@ describe('Library exercise entries', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
 
-    expect(screen.getByText('Could not save the filtered photos. Check your connection and retry.')).toBeVisible()
+    expect(
+      screen.getByText(
+        'No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.',
+      ),
+    ).toBeVisible()
   })
 })

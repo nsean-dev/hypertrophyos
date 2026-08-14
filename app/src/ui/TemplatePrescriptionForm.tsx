@@ -190,43 +190,46 @@ export function TemplatePrescriptionForm({
     try {
       const targetDurationS = parseDurationDraftValue(draft.targetDurationS)
       const targetSets = parsePrescriptionDraftValue(draft.targetSets, 'Sets')
+      const prescription = {
+        targetSets,
+        targetReps:
+          targetDurationS == null
+            ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
+            : null,
+        setType: targetDurationS == null ? parseWorkingSetTypeDraftValue(draft.setType) : null,
+        minReps:
+          targetDurationS == null
+            ? parseRepBoundDraftValue(draft.minReps, 'Minimum reps')
+            : null,
+        maxReps:
+          targetDurationS == null
+            ? parseRepBoundDraftValue(draft.maxReps, 'Maximum reps')
+            : null,
+        progressionMode:
+          targetDurationS == null ? parseProgressionModeDraftValue(draft.progressionMode) : null,
+        tempoNotes: targetDurationS == null ? draft.tempoNotes.trim() || null : null,
+        targetRir: targetDurationS == null ? parseTargetRirDraftValue(draft.targetRir) : null,
+        targetWeightKg:
+          targetDurationS == null
+            ? parsePrescriptionDraftValue(draft.targetWeightKg, 'Weight')
+            : null,
+        targetDurationS,
+        roundDurationsS:
+          targetDurationS == null
+            ? null
+            : parseRoundScheduleDraft(draft.roundDurationsS, 'Round durations', targetSets, 1),
+        roundRestSeconds:
+          targetDurationS == null
+            ? null
+            : parseRoundScheduleDraft(draft.roundRestSeconds, 'Round rest', targetSets, 0),
+        warmupSets: supportsWarmup && targetDurationS == null ? parseWarmupDrafts(draft.warmupSets) : null,
+        restSeconds: parsePrescriptionDraftValue(draft.restSeconds, 'Rest'),
+      }
+      const retrySave = () => onSave(prescription, scope)
       await surface(
-        onSave({
-          targetSets,
-          targetReps:
-            targetDurationS == null
-              ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
-              : null,
-          setType: targetDurationS == null ? parseWorkingSetTypeDraftValue(draft.setType) : null,
-          minReps:
-            targetDurationS == null
-              ? parseRepBoundDraftValue(draft.minReps, 'Minimum reps')
-              : null,
-          maxReps:
-            targetDurationS == null
-              ? parseRepBoundDraftValue(draft.maxReps, 'Maximum reps')
-              : null,
-          progressionMode:
-            targetDurationS == null ? parseProgressionModeDraftValue(draft.progressionMode) : null,
-          tempoNotes: targetDurationS == null ? draft.tempoNotes.trim() || null : null,
-          targetRir: targetDurationS == null ? parseTargetRirDraftValue(draft.targetRir) : null,
-          targetWeightKg:
-            targetDurationS == null
-              ? parsePrescriptionDraftValue(draft.targetWeightKg, 'Weight')
-              : null,
-          targetDurationS,
-          roundDurationsS:
-            targetDurationS == null
-              ? null
-              : parseRoundScheduleDraft(draft.roundDurationsS, 'Round durations', targetSets, 1),
-          roundRestSeconds:
-            targetDurationS == null
-              ? null
-              : parseRoundScheduleDraft(draft.roundRestSeconds, 'Round rest', targetSets, 0),
-          warmupSets: supportsWarmup && targetDurationS == null ? parseWarmupDrafts(draft.warmupSets) : null,
-          restSeconds: parsePrescriptionDraftValue(draft.restSeconds, 'Rest'),
-        }, scope),
+        retrySave(),
         'Could not save exercise prescription',
+        retrySave,
       )
     } catch (err) {
       reportError(err, 'Could not save exercise prescription')

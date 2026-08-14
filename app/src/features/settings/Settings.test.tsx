@@ -168,7 +168,11 @@ describe('Settings backup controls', () => {
 
     await user.click(screen.getByRole('button', { name: 'Export backup' }))
 
-    expect(await screen.findByText('Backup failed: storage unavailable')).toBeVisible()
+    expect(
+      await screen.findByText(
+        'The backup was not exported. Your local data is still on this device; check browser downloads. Tap Retry.',
+      ),
+    ).toBeVisible()
   })
 
   it('shows local-first installation guidance and the browser-data backup reminder', () => {
