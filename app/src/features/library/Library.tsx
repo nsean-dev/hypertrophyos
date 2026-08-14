@@ -432,8 +432,8 @@ export default function Library({
             >
               <ExerciseImage path={e.images[0]} alt={e.name} className="h-16 w-16 shrink-0 rounded-lg" />
               <div className="min-w-0 flex-1">
-                <div className="flex items-start justify-between">
-                  <p className="truncate text-sm font-semibold text-ink">{e.name}</p>
+                <div className="flex items-start justify-between gap-2">
+                  <p className="min-w-0 break-words text-sm font-semibold text-ink">{e.name}</p>
                   <span className="ml-2 shrink-0 rounded-full bg-ink/5 px-2 py-1 text-xs font-medium capitalize text-ink">
                     {e.level}
                   </span>

@@ -1,5 +1,6 @@
 import { NavLink, Outlet, useNavigate } from 'react-router'
 import ErrorToast from './ErrorToast'
+import './workoutLog.css'
 
 type IconProps = { className?: string }
 const svg = 'fill-none stroke-current'
@@ -55,7 +56,7 @@ const tabs = [
 export default function Layout() {
   const navigate = useNavigate()
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col bg-base">
+    <div className="mx-auto flex h-full w-full max-w-6xl flex-col bg-base">
       {/* pt uses the iOS safe-area inset (see viewport-fit=cover in index.html): with
           status-bar-style black-translucent the header would otherwise render under the clock
           and battery. max() keeps the normal py-3 spacing on devices with no inset. */}

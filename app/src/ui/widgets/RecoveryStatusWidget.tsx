@@ -96,12 +96,12 @@ export function RecoveryStatusWidget() {
           </div>
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-7 gap-1">
+      <div className="mt-3 grid grid-cols-4 gap-2 lg:grid-cols-7">
         {recovery.slice(0, 7).map((muscle) => {
           const muscleGroup = MUSCLE_GROUPS.find(m => m.id === muscle.muscleGroupId)
           return (
             <div key={muscle.muscleGroupId} className="flex flex-col items-center">
-              <div className="text-xs text-muted-deep truncate w-full text-center">
+              <div className="w-full break-words text-center text-xs text-muted-deep">
                 {muscleGroup?.name || muscle.muscleGroupId}
               </div>
               <div className="mt-1 h-8 w-full rounded bg-ink/5 overflow-hidden relative">

@@ -6,6 +6,32 @@
 
 ## 2026-08-14
 
+- **Responsive viewport audit and layout fixes (2026-08-14):** measured every production route at
+  the requested phone, tablet, and landscape sizes with a coarse-pointer Playwright context. Each
+  cell below includes document `scrollWidth === clientWidth`, out-of-viewport element checks,
+  clipped-content checks, control overlap checks, bottom-nav clearance, and tap-target checks;
+  `active workout` is the generated session `w_mstjswgf_1_49en`.
+
+  | Width x route | `/` | `/body` | `/targets` | `/log` | `/plan` | `/library` | `/settings` | Active workout | What was fixed / verified |
+  |---|---|---|---|---|---|---|---|---|---|
+  | 320x812 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Reflowed the logging form into a 3-column mobile grid; Reps, Weight, and RIR stay side by side, with partial reps/multiplier and checkbox/actions below. |
+  | 375x812 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Confirmed the phone layout and wrapped long exercise/recovery labels without clipping. |
+  | 390x844 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Confirmed current-phone width with the same fluid layout and no document overflow. |
+  | 430x932 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Confirmed the wide-phone layout and preserved 44px coarse-pointer targets. |
+  | 768x1024 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Made the app shell fluid on tablet; the logging grid becomes an aligned table without assuming a phone-width column. |
+  | 1024x768 | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Confirmed the wider tablet layout, aligned logging columns, and bottom-nav clearance. |
+  | 812x375 landscape phone | PASS | PASS | PASS | PASS | PASS | PASS | PASS | PASS | Confirmed the short viewport: the scrollable main area ends at the fixed nav top with no content/control overlap. |
+
+  The 320px active logger measured a 286px grid with `scrollWidth === clientWidth` (286px); Reps,
+  Weight, and RIR occupied the same row at x=29–111, 119–201, and 209–291 respectively, while
+  notes and working-set type reflowed below. The baseline failure screenshot was captured at
+  `/tmp/hyos-a11y-browser/active-320-grid.png`; the final evidence screenshot is
+  `/tmp/hyos-a11y-browser/active-320-grid-final.png`. The fixes were semantic responsive CSS for
+  the logging grid, a fluid `max-w-6xl` shell, wrapping instead of truncating library/recovery
+  labels, and a 44px inline My plan target. Final measurement found zero horizontal overflow,
+  clipped-content findings, control overlaps, nav coverage, or short coarse-pointer targets in
+  all 56 route/viewport checks.
+
 - **Aesthetics — role-keyed typography scale (2026-08-14):** defined and applied the following
   semantic tokens in `app/tailwind.config.js`, exposed through shared classes in
   `app/src/index.css`:

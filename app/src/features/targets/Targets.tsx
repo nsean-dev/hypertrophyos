@@ -249,7 +249,7 @@ export default function Targets() {
 
       <p className="rounded-card border border-dashed border-ink/10 p-3 text-center text-xs text-muted-deep">
         Targets scale with your goal in{' '}
-        <NavLink to="/plan" className="text-accent">
+        <NavLink to="/plan" className="inline-flex min-h-11 items-center text-accent">
           My plan
         </NavLink>
         ; the generator boosts muscles you're behind on.
