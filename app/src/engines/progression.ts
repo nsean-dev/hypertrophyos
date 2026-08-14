@@ -9,17 +9,16 @@ export type { ProgressionAction, ProgressionMode }
 export interface ProgressionConfig {
   defaultIncrementKg: number
   standardIncreasePct: number
-  aggressiveIncreasePct: number
   deloadPct: number
   severeMissReps: number
   repStep: number
+  /** Reported RIR at or above this ceiling blocks progression until effort is closer to failure. */
   highRirThreshold: number
 }
 
 export const PROGRESSION_CONFIG: ProgressionConfig = {
   defaultIncrementKg: 2.5,
   standardIncreasePct: 0.025,
-  aggressiveIncreasePct: 0.05,
   deloadPct: 0.1,
   severeMissReps: 2,
   repStep: 1,
@@ -195,16 +194,10 @@ function workingSets(performance: ProgressionSetPerformance[]): ProgressionSetPe
   return performance.filter((set) => !set.isWarmup && finitePositive(set.reps))
 }
 
-function average(values: number[]): number | null {
-  if (values.length === 0) return null
-  return values.reduce((sum, value) => sum + value, 0) / values.length
-}
-
 function increaseWeight(
   prescription: ProgressionPrescription,
   repsAfterIncrease: number,
   input: ProgressionInput,
-  aggressive: boolean,
 ): ProgressionRecommendation {
   const cfg = input.config ?? PROGRESSION_CONFIG
   const current = prescription.weightKg
@@ -214,8 +207,7 @@ function increaseWeight(
     ])
   }
 
-  const pct = aggressive ? cfg.aggressiveIncreasePct : cfg.standardIncreasePct
-  const rounded = roundedLoad(current * (1 + pct), current, 'up', input.loading, cfg)
+  const rounded = roundedLoad(current * (1 + cfg.standardIncreasePct), current, 'up', input.loading, cfg)
   if (rounded.blocked || rounded.weightKg <= current + EPS) {
     return {
       targetSets: Math.max(1, Math.round(prescription.sets)),
@@ -228,9 +220,7 @@ function increaseWeight(
     }
   }
 
-  const reasons = aggressive
-    ? ['All working sets were strong with spare reps, so the larger progression step applies.']
-    : ['All working sets met the progression rule, so load increases.']
+  const reasons = ['All working sets met the progression rule, so load increases.']
   if (rounded.usedExplicitInventory) reasons.push('Target weight was rounded to the next available equipment load.')
   else reasons.push(`Target weight was rounded to the nearest ${incrementFor(input.loading, cfg)} kg step.`)
 
@@ -358,8 +348,8 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
   const lowestReps = Math.min(...reps)
   const severeMiss = lowestReps <= lo - cfg.severeMissReps
   const hitFailure = sets.some((set) => set.hitFailure === true || set.rir === 0)
-  const avgRir = average(sets.flatMap((set) => finitePositive(set.rir) ? [set.rir] : []))
-  const aggressive = avgRir != null && avgRir >= cfg.highRirThreshold && !hitFailure
+  const reportedRirs = sets.flatMap((set) => finitePositive(set.rir) ? [set.rir] : [])
+  const highRir = reportedRirs.length > 0 && Math.max(...reportedRirs) >= cfg.highRirThreshold
 
   if (severeMiss) return deload(prescription, input)
 
@@ -369,14 +359,20 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     ])
   }
 
+  if (highRir) {
+    return baseRecommendation(prescription, 'hold', [
+      'Reported effort was too far from failure, so the target holds until work is completed closer to failure.',
+    ])
+  }
+
   if (mode === 'weight_first') {
-    if (allAtLowerBound) return increaseWeight(prescription, lo, input, aggressive)
+    if (allAtLowerBound) return increaseWeight(prescription, lo, input)
     return baseRecommendation(prescription, 'hold', [
       'Not every working set reached the lower bound of the rep range.',
     ])
   }
 
-  if (allAtTop) return increaseWeight(prescription, lo, input, aggressive)
+  if (allAtTop) return increaseWeight(prescription, lo, input)
 
   if (allAtCurrentTarget && currentReps < hi) {
     return {

@@ -146,14 +146,28 @@ describe('progression', () => {
     expect(rec.targetWeightKg).toBe(15)
   })
 
-  it('uses the larger increase step when high RIR shows spare capacity', () => {
+  it('holds instead of using a larger increase step when RIR is high', () => {
+    // Evidence review: high reported spare reps are an effort miss, not a reason to reward the
+    // set with a faster load jump. The next prescription must bring work closer to failure first.
     const rec = recommendProgression({
       prescription: { ...BASE, reps: 12 },
       performance: sets([12, 12, 12], { rir: 4 }),
     })
 
-    expect(rec.action).toBe('increase_weight')
-    expect(rec.targetWeightKg).toBe(105)
+    expect(rec.action).toBe('hold')
+    expect(rec.targetWeightKg).toBe(100)
+    expect(rec.reasons.join(' ')).toMatch(/too far from failure/i)
+  })
+
+  it('holds instead of increasing load when working sets are too far from failure', () => {
+    const rec = recommendProgression({
+      prescription: BASE,
+      performance: sets([8, 8, 8], { rir: 4 }),
+    })
+
+    expect(rec.action).toBe('hold')
+    expect(rec.targetWeightKg).toBe(100)
+    expect(rec.reasons.join(' ')).toMatch(/too far from failure/i)
   })
 
   it('increases weight from the lower bound in weight-first mode', () => {

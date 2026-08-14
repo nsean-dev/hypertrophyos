@@ -6,6 +6,61 @@
 
 ## 2026-08-14
 
+- **Evidence — review proximity-to-failure targets (2026-08-14):** Question 3 found a real
+  progression defect. Before this change, `ProgressionConfig.highRirThreshold` was `3`
+  (`app/src/engines/progression.ts:16-26`), and `recommendProgression` averaged logged RIR,
+  marked `avgRir >= 3` as `aggressive`, then passed that flag through the top-of-range and
+  weight-first branches (`app/src/engines/progression.ts:360-379` before this change) to a 5%
+  load increase (`:217-243` before this change). Thus three sets at 12 reps with RIR 4 could
+  earn `increase_weight` to 105 kg. That rewards an effort report showing work too far from
+  failure, precisely where the widened 8–15 hypertrophy band needs an effort guard.
+  The new regression was written first and failed against the unchanged code (19 passed, 1
+  failed); the fixed focused gate is 20/20.
+
+  1. **Threshold and experience:** a single global threshold is not defensible as a
+  personalized accuracy model. The progression prescription has no `targetRir` field
+  (`app/src/engines/progression.ts:28-33`); this engine is reacting to logged RIR, not applying
+  the separate template/UI target. The progression input contains performance RIR but no
+  `experience` (`app/src/engines/progression.ts:35-56`), while the plan does know beginner,
+  intermediate, and advanced experience (`app/src/types.ts:351-392`); the current generator
+  and template callers do not pass that context into this pure function
+  (`app/src/engines/generator.ts:1100-1108`, `app/src/db/operations.ts:2304-2321`). The evidence
+  supports caution rather than a confident per-level numeric table: Steele et al. found that
+  lifters generally underpredicted reps to failure, with accuracy tending to improve with
+  experience ([Steele et al., 2017](https://pubmed.ncbi.nlm.nih.gov/29204323/)), while a later
+  machine-based single-joint study found no significant experience effect and better accuracy
+  closer to failure ([Refalo et al., 2023](https://pubmed.ncbi.nlm.nih.gov/37036795/)). This
+  change therefore keeps `3` as a documented, shared safety ceiling—not as a claim that RIR
+  accuracy is identical across training ages—and records experience-aware thresholds as a
+  future contract change rather than inventing unsupported constants.
+
+  2. **Compound versus isolation:** yes, the current model treats them the same. The pure
+  input has no exercise mechanic field (`app/src/engines/progression.ts:50-56`), and the
+  callers pass only prescription, performance, mode, and loading. That is a known limitation,
+  not evidence that failure has equal fatigue cost: a full-squat failure protocol produced
+  greater velocity loss, peripheral fatigue, and muscle-damage markers than a non-failure
+  protocol ([González-Hernández et al., 2021](https://pubmed.ncbi.nlm.nih.gov/33306589/)), and
+  a multijoint session produced more creatine-kinase elevation than a single-joint session
+  ([Barbosa et al., 2024](https://pubmed.ncbi.nlm.nih.gov/38662882/)). The shared high-RIR
+  hold is conservative for both; a future context-aware change should be stricter for
+  compounds and allow carefully scoped last-set isolation failure.
+
+  3. **High-RIR load increase:** yes, before the fix; it was the defect described above. It is
+  now no: any working set with `rir >= highRirThreshold` is detected using the maximum reported
+  RIR and returns `hold` before either progression branch
+  (`app/src/engines/progression.ts:348-375`). The larger increase configuration and code path
+  were removed (`app/src/engines/progression.ts:9-25`, `:197-233`); earned load increases now
+  use only the standard step. The new tests at `app/src/engines/progression.test.ts:149-171`
+  cover both a top-of-range set and a below-top set, and the updated contract is recorded in
+  `Progression-Rules-Spec.md:57-70`.
+
+  Evidence weighed: proximity-to-failure is relevant to hypertrophy but momentary failure is
+  not required and the optimal distance remains uncertain ([Refalo et al., systematic review
+  and meta-analysis](https://pubmed.ncbi.nlm.nih.gov/36334240/)); failure can increase fatigue
+  and impair subsequent performance, so the app should not make high-RIR or failure behavior
+  more aggressive. This review changes only the verified high-RIR defect; it does not claim
+  unsupported experience- or mechanic-specific precision.
+
 - **UI copy audit — one consistent voice (2026-08-14):** read every screen under
   `app/src/features/` and every shared surface under `app/src/ui/`. The derived guide is:
   short, plain, sentence-case labels, buttons, and descriptions; no marketing language or

@@ -57,9 +57,18 @@ The engine must stay pure and rebuildable from the logged set history.
 6. In `weight_first` mode:
    - if every working set reaches the lower bound, increase weight.
    - otherwise hold or deload based on the miss severity.
-7. RIR/failure signals adjust aggressiveness:
-   - high spare reps can use the larger increase step.
-   - failure or zero RIR prevents aggressive increases.
+7. RIR/failure signals protect effort and fatigue management:
+   - if any working set reports `rir >= highRirThreshold`, hold the current target. High
+     reported spare reps are not evidence of a productive close-to-failure set and must not
+     earn either an `add_reps` or `increase_weight` recommendation.
+   - `highRirThreshold` is currently a single conservative ceiling of 3 because this pure
+     engine does not receive training experience or exercise mechanic. The app's current
+     `experience` and compound/isolation metadata are therefore not yet used to personalize
+     this rule; the shared ceiling avoids rewarding an unverified effort estimate while that
+     context remains outside the engine contract.
+   - failure or zero RIR does not unlock an aggressive increase. With no mechanic input, the
+     generic engine applies the same failure signal to compound and isolation work; a future
+     context-aware rule can permit last-set isolation failure while being stricter for compounds.
 8. Weight changes must round to available loading:
    - if explicit weights are supplied, choose the next loadable weight in the
      requested direction.
@@ -124,6 +133,6 @@ Cover at least:
 - deload after a severe miss
 - scheduled first/last-cycle deloads, including set reduction, load rounding, blocked inventory,
   no-history, and timed-slot behavior
-- RIR-aware larger increases
+- high-RIR hold behavior, including a top-of-range set that previously earned the larger load step
 - starting-prescription selection for original template, latest logged, and
   current recommendation modes
