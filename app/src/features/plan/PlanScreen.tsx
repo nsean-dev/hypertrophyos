@@ -2203,14 +2203,14 @@ function ProgramDayEditor({
             placeholder="Search exercises"
             aria-label={`Search exercises for ${program.name} ${templateId}`}
             disabled={exerciseBusy || replacementBusy != null || structuralBusy != null}
-            className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+            className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
           />
           <select
             value={selectedExerciseId}
             onChange={(e) => setSelectedExerciseId(e.target.value)}
             aria-label={`Exercise to add to ${program.name} ${templateId}`}
             disabled={exerciseBusy || replacementBusy != null || structuralBusy != null}
-            className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+            className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
           >
             <option value="">Choose exercise</option>
             {exerciseOptions.map((exercise) => (
@@ -2223,7 +2223,7 @@ function ProgramDayEditor({
             type="button"
             onClick={() => void addExercise()}
             disabled={exerciseBusy || replacementBusy != null || structuralBusy != null || !selectedExerciseId}
-            className="min-h-9 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
+            className="min-h-11 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
           >
             {exerciseBusy ? 'Adding...' : 'Add exercise'}
           </button>
@@ -2489,13 +2489,13 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
           placeholder={`Day ${days.length + 1}`}
           aria-label="New program day name"
           disabled={busyDay != null}
-          className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+          className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
         />
         <button
           type="button"
           onClick={() => void addBlankDay()}
           disabled={busyDay != null}
-          className="min-h-9 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
+          className="min-h-11 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
         >
           {busyDay === 'add-blank' ? 'Adding...' : 'Add blank day'}
         </button>
@@ -2503,7 +2503,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
           type="button"
           onClick={() => void addRestDay()}
           disabled={busyDay != null}
-          className="min-h-9 rounded bg-surface-2 px-3 py-2 text-xs font-semibold text-muted hover:text-ink disabled:opacity-40"
+          className="min-h-11 rounded bg-surface-2 px-3 py-2 text-xs font-semibold text-muted hover:text-ink disabled:opacity-40"
         >
           {busyDay === 'add-rest' ? 'Adding...' : 'Add rest day'}
         </button>
@@ -2516,7 +2516,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
             value={selectedTemplateId}
             onChange={(e) => setSelectedTemplateId(e.target.value)}
             aria-label="Saved workout to add as program day"
-            className="min-h-9 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink"
+            className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink"
           >
             <option value="">Add saved workout</option>
             {addableTemplateList.map(({ template, exerciseCount }) => (
@@ -2531,7 +2531,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
               void addDay()
             }}
             disabled={busyDay != null || !selectedTemplateId}
-            className="min-h-9 rounded bg-surface-2 px-3 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
+            className="min-h-11 rounded bg-surface-2 px-3 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
           >
             {busyDay?.startsWith('add:') ? 'Adding...' : 'Add day'}
           </button>

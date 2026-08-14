@@ -38,6 +38,44 @@ body {
   }
 }
 
+/*
+ * Touch tap targets.
+ *
+ * HypertrophyOS is used on a phone, mid-set, often one-handed and with chalky or sweaty hands.
+ * Apple's HIG and WCAG 2.5.5 both put the minimum comfortable target at 44px; measured on the
+ * onboarding screen at 375px, every one of the 21 interactive controls was under it — the filter
+ * chips sat at 24px and even the primary "Next" button at 36px.
+ *
+ * The app has no shared Button primitive (the sizing is inline Tailwind across ~105 call sites), so
+ * this is enforced here rather than by editing each site, which would drift again immediately.
+ *
+ * Gated on `pointer: coarse` on purpose: a mouse is precise, so the denser desktop layout is left
+ * exactly as designed and only touch devices pay the extra height. `min-height` is used rather than
+ * an expanded ::after hit area because an invisible 44px overlay on every button would overlap its
+ * neighbours in the app's tight chip rows and silently steal their taps.
+ */
+@media (pointer: coarse) {
+  button,
+  select,
+  textarea,
+  [role='button'],
+  /*
+   * `input:not([type='hidden'])` rather than a list of `input[type='text']`-style selectors: an
+   * attribute selector only matches when the attribute is literally present, and much of the log
+   * grid renders bare `<input>` with the type left implicit. Enumerating the types silently missed
+   * every one of them.
+   */
+  input:not([type='hidden']),
+  /*
+   * Anchors are included for nav and card links, which are aimed at exactly like buttons. This is
+   * safe for prose links: `min-height` has no effect on a non-replaced inline element, so only
+   * anchors that are already block/flex pick it up.
+   */
+  a {
+    min-height: 44px;
+  }
+}
+
 /* Hide number-input spinners for a cleaner log grid */
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {

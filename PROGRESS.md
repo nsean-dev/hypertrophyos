@@ -4,6 +4,45 @@
 
 ---
 
+## 2026-08-14
+
+- **Aesthetics — touch tap targets now meet the 44px minimum (2026-08-14):** measured in the running
+  app at 375px, **every one of the 21 interactive controls on the onboarding screen was under the
+  44px Apple HIG / WCAG 2.5.5 minimum** — filter chips at 24px, and even the primary "Next" button
+  at 36px. This is a phone app used mid-set, one-handed, with chalky hands.
+  There is no shared Button primitive (sizing is inline Tailwind across ~105 call sites), so the
+  floor is enforced once in `index.css` under `@media (pointer: coarse)` rather than by editing each
+  site, which would drift again immediately. Gating on coarse pointers keeps the denser desktop
+  layout exactly as designed. `min-height` was chosen over an expanded `::after` hit area because an
+  invisible 44px overlay on every button would overlap neighbours in the app's tight chip rows and
+  silently steal their taps.
+  **Two things this pass got wrong before the live re-measure caught them, both worth remembering:**
+    1. The first selector list enumerated `input[type='text']` and friends. An attribute selector
+       only matches when the attribute is literally *present*, and much of the log grid renders bare
+       `<input>` with the type implicit — so it missed every one of them. Now
+       `input:not([type='hidden'])`.
+    2. A bare element selector loses to a Tailwind utility class, so any control already carrying an
+       explicit `min-h-*` **overrode the floor**. An inventory found only 12 such sites: the 8
+       `min-h-9` and 1 `min-h-10` interactive controls moved to `min-h-11`, which is the 44px size
+       `WorkoutHome.tsx` had already established — an existing convention, not a new one. The 2
+       `min-h-4` sites are non-interactive `aria-live` status lines reserving a text row, and were
+       correctly left alone.
+  Verified live at 375px across all seven real routes (`/`, `/body`, `/targets`, `/log`, `/plan`,
+  `/library`, `/settings`) plus the dense active-workout logging grid: 0 controls under 44px and no
+  horizontal overflow anywhere; desktop re-checked at 1280px with no overflow.
+  **No unit test accompanies this**: a CSS media query is not meaningfully assertable in jsdom, and
+  per this project's own rule a green test that cannot go red is worse than none. The verification
+  is the live measurement above.
+  *(An earlier sweep in this pass mistakenly probed `/history`, which is not a route — it measured a
+  404 page. The real history route is `/log`; the numbers above are from the corrected sweep.)*
+
+- **Recovered — interrupted dispatcher work (2026-08-14):** task 375's `WorkoutHome.test.tsx` work
+  was complete and green but left uncommitted when the dispatcher was interrupted; the next
+  `clean_worktree` would have discarded it. Verified (16/16) and committed. Task 346 was also
+  reconciled: it "failed" with *no new commit produced*, but only because its fix was already
+  committed as `564eb90` on 2026-08-12 — it was a duplicate requeued during orphan recovery, and has
+  been moved to `done/` rather than retried.
+
 ## 2026-08-13
 
 - **P4 — Custom exercise form failure coverage (2026-08-13):** added isolated jsdom coverage for
