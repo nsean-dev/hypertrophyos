@@ -1,0 +1,146 @@
+// @vitest-environment jsdom
+
+import '@testing-library/jest-dom/vitest'
+import { cleanup, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import App from './App'
+
+const mocks = vi.hoisted(() => {
+  const route = (label: string) => () => label
+
+  return {
+    useLiveQuery: vi.fn(),
+    migrateLegacyDatabase: vi.fn(),
+    hydrateCustomExercises: vi.fn(),
+    db: {
+      customExercises: {
+        toArray: vi.fn(),
+      },
+      settings: {
+        get: vi.fn(),
+      },
+    },
+    createBrowserRouter: vi.fn(() => ({ kind: 'mock-router' })),
+    RouterProvider: vi.fn(() => 'Mock router provider'),
+    layout: route('Mock layout'),
+    onboarding: route('Mock onboarding'),
+    route,
+  }
+})
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: mocks.useLiveQuery,
+}))
+
+vi.mock('react-router', () => ({
+  createBrowserRouter: mocks.createBrowserRouter,
+  RouterProvider: mocks.RouterProvider,
+}))
+
+vi.mock('./db/db', () => ({
+  db: mocks.db,
+  DEFAULT_SETTINGS: {
+    id: 'singleton',
+    units: 'kg',
+    defaultRestSeconds: 90,
+    bodyweightKg: 80,
+    onboardingCompletedAt: null,
+  },
+  migrateLegacyDatabase: mocks.migrateLegacyDatabase,
+}))
+
+vi.mock('./db/content', () => ({
+  hydrateCustomExercises: mocks.hydrateCustomExercises,
+}))
+
+vi.mock('./ui/Layout', () => ({
+  default: mocks.layout,
+}))
+
+vi.mock('./features/onboarding/Onboarding', () => ({
+  default: mocks.onboarding,
+}))
+
+vi.mock('./features/workout/WorkoutHome', () => ({ default: mocks.route('Mock workout home') }))
+vi.mock('./features/workout/ActiveWorkout', () => ({ default: mocks.route('Mock active workout') }))
+vi.mock('./features/library/Library', () => ({ default: mocks.route('Mock library') }))
+vi.mock('./features/library/ExerciseDetail', () => ({ default: mocks.route('Mock exercise detail') }))
+vi.mock('./features/history/ExerciseHistory', () => ({ default: mocks.route('Mock exercise history') }))
+vi.mock('./features/history/Log', () => ({ default: mocks.route('Mock log') }))
+vi.mock('./features/history/WorkoutDetail', () => ({ default: mocks.route('Mock workout detail') }))
+vi.mock('./features/settings/Settings', () => ({ default: mocks.route('Mock settings') }))
+vi.mock('./features/body/Body', () => ({ default: mocks.route('Mock body') }))
+vi.mock('./features/body/MuscleStrengthDetail', () => ({ default: mocks.route('Mock muscle detail') }))
+vi.mock('./features/targets/Targets', () => ({ default: mocks.route('Mock targets') }))
+vi.mock('./features/plan/PlanScreen', () => ({ default: mocks.route('Mock plan') }))
+
+const incompleteSettings = {
+  id: 'singleton',
+  units: 'kg',
+  defaultRestSeconds: 90,
+  bodyweightKg: 80,
+  onboardingCompletedAt: null,
+}
+
+const completedSettings = {
+  ...incompleteSettings,
+  onboardingCompletedAt: 1_700_000_000_000,
+}
+
+function getBootstrapLoader(): () => Promise<unknown> {
+  const loader = mocks.useLiveQuery.mock.calls[0]?.[0] as (() => Promise<unknown>) | undefined
+  expect(loader).toEqual(expect.any(Function))
+  return loader as () => Promise<unknown>
+}
+
+describe('app bootstrap states', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  beforeEach(() => {
+    mocks.useLiveQuery.mockReset()
+    mocks.migrateLegacyDatabase.mockReset().mockResolvedValue(undefined)
+    mocks.hydrateCustomExercises.mockReset()
+    mocks.db.customExercises.toArray.mockReset().mockResolvedValue([])
+    mocks.db.settings.get.mockReset().mockResolvedValue(null)
+    mocks.RouterProvider.mockClear()
+  })
+
+  it('shows the shell loading fallback while settings are unresolved', () => {
+    mocks.useLiveQuery.mockReturnValue(undefined)
+
+    render(<App />)
+
+    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.queryByText('Mock onboarding')).not.toBeInTheDocument()
+    expect(screen.queryByText('Mock router provider')).not.toBeInTheDocument()
+  })
+
+  it('shows onboarding when settings have not completed onboarding', async () => {
+    mocks.useLiveQuery.mockReturnValue(incompleteSettings)
+
+    render(<App />)
+
+    expect(await screen.findByText('Mock onboarding')).toBeVisible()
+    expect(screen.queryByText('Mock router provider')).not.toBeInTheDocument()
+  })
+
+  it('enters the router branch after completed settings and hydrates custom exercises in the loader', async () => {
+    const customExercises = [{ id: 'custom-press' }]
+    mocks.useLiveQuery.mockReturnValue(completedSettings)
+    mocks.db.customExercises.toArray.mockResolvedValue(customExercises)
+    mocks.db.settings.get.mockResolvedValue(completedSettings)
+
+    render(<App />)
+
+    expect(screen.getByText('Mock router provider')).toBeVisible()
+    expect(screen.queryByText('Mock onboarding')).not.toBeInTheDocument()
+
+    await expect(getBootstrapLoader()()).resolves.toEqual(completedSettings)
+    expect(mocks.migrateLegacyDatabase).toHaveBeenCalledOnce()
+    expect(mocks.db.customExercises.toArray).toHaveBeenCalledOnce()
+    expect(mocks.hydrateCustomExercises).toHaveBeenCalledWith(customExercises)
+    expect(mocks.db.settings.get).toHaveBeenCalledWith('singleton')
+  })
+})

@@ -6,6 +6,14 @@
 
 ## 2026-08-13
 
+- **P4 — App bootstrap state coverage (2026-08-13):** added isolated jsdom tests for the shell
+  loading fallback, incomplete-onboarding branch, and completed-settings router branch. Dexie,
+  live-query, lazy route components, and router plumbing are mocked; the captured loader callback
+  also verifies legacy migration, custom-exercise hydration, and singleton settings lookup without
+  opening IndexedDB or navigating browser history. Verification: `npm --prefix app run lint`, full
+  `npm --prefix app run test` (928/928 across 113 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` passed.
+
 - **P4 — Progression-base selection edge coverage (2026-08-13):** added deterministic pure tests for
   empty history, unavailable latest/current progression sources, fallback precedence and reason
   strings, and explicit inventory-over-increment versus increment fallback. No progression logic,
