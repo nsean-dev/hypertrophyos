@@ -4,7 +4,7 @@
 // prescribed sets/reps/weight. Pure: every stage is a function of its inputs, so each
 // is unit-testable. Tunables live in GENERATOR_CONFIG.
 import { EXERCISES, getExercise } from '../db/content'
-import { muscleGroupById, muscleName } from '../lib/muscleMap'
+import { MUSCLE_GROUPS, muscleGroupById, muscleName } from '../lib/muscleMap'
 import { barbellLoadingIncrementKg } from '../lib/plates'
 import { machineStationForExercise } from '../lib/machineStations'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
@@ -19,6 +19,7 @@ import {
   type ProgressionPrescription,
   type ProgressionSetPerformance,
 } from './progression'
+import { maxWeeklySetsForFrequency, targetsFor } from './targets'
 import type {
   Exercise,
   Experience,
@@ -113,6 +114,24 @@ export function splitDaysForTrainingSplit(
   const baseDays = SPLIT_DAYS[trainingSplit]
   const count = Math.max(1, Math.round(workoutsPerWeek))
   return Array.from({ length: count }, (_, index) => baseDays[index % baseDays.length])
+}
+
+/**
+ * Count how often each canonical muscle is a direct candidate in the generated
+ * split schedule. Secondary exercise involvement is intentionally not counted:
+ * this reports the split's explicit programming frequency.
+ */
+export function weeklyMuscleFrequencyForSplit(
+  trainingSplit: TrainingSplit,
+  workoutsPerWeek: number,
+): Map<number, number> {
+  const frequency = new Map<number, number>(MUSCLE_GROUPS.map((group): [number, number] => [group.id, 0]))
+  for (const day of splitDaysForTrainingSplit(trainingSplit, workoutsPerWeek)) {
+    for (const muscleId of DAY_MUSCLES[day]) {
+      frequency.set(muscleId, (frequency.get(muscleId) ?? 0) + 1)
+    }
+  }
+  return frequency
 }
 
 const DAY_NAME: Record<SplitDay, string> = {
@@ -434,6 +453,47 @@ function planTargetMultipliers(
     multipliers.set(id, (multipliers.get(id) ?? 1) * cfg.deprioritizedMultiplier)
   }
   return multipliers
+}
+
+const TRAINING_SPLIT_LABEL: Record<TrainingSplit, string> = {
+  full_body: 'Full Body',
+  upper_lower: 'Upper/Lower',
+  push_pull_legs: 'Push/Pull/Legs',
+}
+
+/** Explain hard target ceilings or direct split-coverage gaps before the workout starts. */
+function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): string[] {
+  const frequency = weeklyMuscleFrequencyForSplit(plan.trainingSplit, plan.workoutsPerWeek)
+  const targets = targetsFor(plan.goal)
+  const sessions = splitDaysForTrainingSplit(plan.trainingSplit, plan.workoutsPerWeek).length
+  const capLimited: string[] = []
+  const notScheduled: string[] = []
+
+  for (const group of MUSCLE_GROUPS) {
+    const target = targets.get(group.id) ?? 0
+    const sessionsForMuscle = frequency.get(group.id) ?? 0
+    const maxWeeklySets = maxWeeklySetsForFrequency(sessionsForMuscle, cfg.maxSetsPerMuscle)
+    if (sessionsForMuscle === 0) {
+      notScheduled.push(group.name)
+    } else if (maxWeeklySets < target) {
+      capLimited.push(
+        `${group.name} (${sessionsForMuscle} × ${cfg.maxSetsPerMuscle} = ${maxWeeklySets} max vs ${target} target)`,
+      )
+    }
+  }
+
+  const reasons: string[] = []
+  if (capLimited.length > 0) {
+    reasons.push(
+      `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,
+    )
+  }
+  if (notScheduled.length > 0) {
+    reasons.push(
+      `Split coverage warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week does not directly schedule ${notScheduled.join(', ')}. Any target credit for these muscles must come from secondary exercise involvement.`,
+    )
+  }
+  return reasons
 }
 
 function isPrimaryFor(ex: Exercise, muscleId: number): boolean {
@@ -1475,6 +1535,7 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
     generationReasons.push(`Targets your selected muscles: ${customWorkoutName(selectedMuscleGroupIds).replace(/ Workout$/, '')}.`)
   } else {
     generationReasons.push(`Built for ${DAY_NAME[day]} using the split and current recovery.`)
+    generationReasons.push(...targetReachabilityReasons(input.plan, cfg))
   }
   generationReasons.push(variabilityGenerationReason(input.plan.exerciseVariability))
   if (input.plan.limitationTags.length > 0) {

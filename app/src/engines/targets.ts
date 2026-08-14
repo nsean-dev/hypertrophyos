@@ -87,6 +87,17 @@ export function targetsFor(goal: Goal, cfg: TargetsConfig = TARGETS_CONFIG): Map
   return out
 }
 
+/**
+ * Hard upper bound for a muscle's weekly target credit when every scheduled session
+ * reaches the generator's per-session cap. This is a reachability check, not a
+ * recommendation to concentrate all of a muscle's work into one session.
+ */
+export function maxWeeklySetsForFrequency(sessionsPerWeek: number, maxSetsPerSession: number): number {
+  const sessions = Number.isFinite(sessionsPerWeek) ? Math.max(0, Math.floor(sessionsPerWeek)) : 0
+  const sessionCap = Number.isFinite(maxSetsPerSession) ? Math.max(0, maxSetsPerSession) : 0
+  return sessions * sessionCap
+}
+
 /** Per-muscle completed (weighted) vs target sets for the given week. */
 export function computeWeeklyTargets(
   sets: ExerciseSet[],

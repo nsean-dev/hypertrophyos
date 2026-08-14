@@ -6,6 +6,69 @@
 
 ## 2026-08-14
 
+- **Evidence — reconcile weekly volume targets with achievable frequency (2026-08-14):** reviewed
+  the generator's actual split expansion, direct muscle candidates, 1–14 supported
+  `workoutsPerWeek` values, and the Targets calculation. No evidence-based volume target or
+  per-session-cap tuning was made. The existing `maxSetsPerMuscle: 9` is a hard ceiling, so this
+  review treats `frequency × 9` as a reachability upper bound—not as a recommendation to
+  concentrate a week's work into one session.
+
+  The direct candidate sets in `generator.ts` are: Push = ids 1/2/3 (Chest/Shoulders/Triceps),
+  Pull = ids 4/7/6/8/5 (Upper Back/Biceps/Traps/Forearms/Lower Back), Legs/Lower = ids 9–14
+  (Quadriceps/Hamstrings/Glutes/Calves/Hips-Adductors/Abdominals), Upper = ids 1/2/3/4/7/6/8,
+  and Full = ids 1/2/4/7/9/10/11/14. Therefore Full Body currently omits direct candidates
+  for Triceps, Lower Back, Traps, Forearms, Calves, and Hips/Adductors; Upper/Lower omits
+  Lower Back. Secondary exercise involvement can still give those omitted groups target credit,
+  so the matrix below is the split's explicit programming frequency, not a claim that secondary
+  credit is zero.
+
+  Frequency matrix (each cell is `count/week`; `F/O` = Full Body listed/omitted muscle ids,
+  `U/L/5` = Upper ids / Lower ids / Lower Back id 5, and `P/Pu/L` = Push / Pull / Legs):
+
+  | Workouts/week | Full Body `F/O` | Upper/Lower `U/L/5` | Push/Pull/Legs `P/Pu/L` |
+  |---:|---:|---:|---:|
+  | 1 | 1 / 0 | 1 / 0 / 0 | 1 / 0 / 0 |
+  | 2 | 2 / 0 | 1 / 1 / 0 | 1 / 1 / 0 |
+  | 3 | 3 / 0 | 2 / 1 / 0 | 1 / 1 / 1 |
+  | 4 | 4 / 0 | 2 / 2 / 0 | 2 / 1 / 1 |
+  | 5 | 5 / 0 | 3 / 2 / 0 | 2 / 2 / 1 |
+  | 6 | 6 / 0 | 3 / 3 / 0 | 2 / 2 / 2 |
+  | 7 | 7 / 0 | 4 / 3 / 0 | 3 / 2 / 2 |
+  | 8 | 8 / 0 | 4 / 4 / 0 | 3 / 3 / 2 |
+  | 9 | 9 / 0 | 5 / 4 / 0 | 3 / 3 / 3 |
+  | 10 | 10 / 0 | 5 / 5 / 0 | 4 / 3 / 3 |
+  | 11 | 11 / 0 | 6 / 5 / 0 | 4 / 4 / 3 |
+  | 12 | 12 / 0 | 6 / 6 / 0 | 4 / 4 / 4 |
+  | 13 | 13 / 0 | 7 / 6 / 0 | 5 / 4 / 4 |
+  | 14 | 14 / 0 | 7 / 7 / 0 | 5 / 5 / 4 |
+
+  For the current `build_muscle` goal, rounded targets are: 17 sets for Chest/Upper Back/
+  Quadriceps; 14 for Shoulders/Hamstrings; 12 for Triceps/Biceps/Glutes/Calves/Abdominals;
+  10 for Lower Back/Traps/Hips-Adductors; and 7 for Forearms. With the 9-set cap, each
+  target of 10–17 requires at least two direct sessions: `1 × 9 = 9 < target`, while
+  `2 × 9 = 18 >= target`; Forearms' 7-set target is cap-reachable in one session because
+  `1 × 9 = 9 >= 7`. Applying that arithmetic to every matrix row: Full Body's listed groups
+  are cap-unreachable at 1 workout/week and cap-reachable from 2 onward; Upper/Lower's
+  upper group is cap-unreachable at 1 and lower at 1–2, with both cap-reachable from 4 onward;
+  Push/Pull/Legs has all three groups cap-unreachable at 3 days, Push/Pull cap-reachable by
+  5 days, and all three cap-reachable from 6 days. A zero-frequency group cannot receive
+  direct allocation in the split; any credit is secondary-only. These are ceilings: Stage 2's
+  default 45-minute intermediate budget is `floor(45 × 60 × 0.8 / (40 + 90)) = 16` total
+  working sets before allocation, so actual generated volume can be lower (for example,
+  a fresh 3-muscle Push day proportionally allocates `round(16 / 3) = 5` sets to each).
+
+  Before this change, neither `targets.ts` nor the generated-workout explanation reported this
+  mismatch; the Targets calculations continued to show the evidence-based target indefinitely.
+  The new pure `weeklyMuscleFrequencyForSplit` and `maxWeeklySetsForFrequency` helpers make the
+  arithmetic testable. Normal split-generated workouts now add a visible “Weekly target warning”
+  with exact `frequency × 9` versus target arithmetic for cap-limited muscles, plus a separate
+  “Split coverage warning” for groups not directly scheduled. These reasons are shown in the
+  existing Active Workout and Workout Detail “Why this workout?” surfaces. Explicit Pick Muscles
+  sessions are excluded because their selected muscles intentionally bypass the split schedule.
+  The regression was written first and failed on the unchanged implementation (72 passing,
+  1 failing); the required gate now passes at 75/75 across 4 test files. No config, target
+  numbers, schema, backup, or logged-set contract changed.
+
 - **A11y — reduced-motion support and rest-timer finding (2026-08-14):** added a single
   `@media (prefers-reduced-motion: reduce)` block to `app/src/index.css` that removes the
   indefinite `animate-pulse` animation and reduces transition/animation duration while preserving

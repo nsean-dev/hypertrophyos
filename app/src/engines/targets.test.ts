@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   computeWeeklyTargetHistory,
   computeWeeklyTargets,
+  maxWeeklySetsForFrequency,
   summarizeTargets,
   summarizeTargetsByRegion,
   targetDeficitMultipliers,
@@ -77,6 +78,12 @@ describe('targets', () => {
 
   it('scales targets by goal', () => {
     expect(targetsFor('build_muscle').get(1)!).toBeGreaterThan(targetsFor('strength').get(1)!)
+  })
+
+  it('computes the per-session-cap ceiling for weekly target reachability', () => {
+    expect(maxWeeklySetsForFrequency(1, 9)).toBe(9)
+    expect(maxWeeklySetsForFrequency(2, 9)).toBe(18)
+    expect(maxWeeklySetsForFrequency(0, 9)).toBe(0)
   })
 
   it('deficit multiplier: behind -> >1, met -> <=0.5', () => {

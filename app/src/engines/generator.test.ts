@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   generateWorkout,
   splitDaysForTrainingSplit,
+  weeklyMuscleFrequencyForSplit,
   setBudget,
   pickDay,
   allocateSets,
@@ -196,6 +197,33 @@ describe('generator', () => {
 
   it('keeps a non-positive weekly count usable for a generated block', () => {
     expect(splitDaysForTrainingSplit('full_body', 0)).toEqual(['full'])
+  })
+
+  it('reports direct muscle frequency from the actual split day candidates', () => {
+    const ppl = weeklyMuscleFrequencyForSplit('push_pull_legs', 5)
+    expect(ppl.get(1)).toBe(2) // push
+    expect(ppl.get(4)).toBe(2) // pull
+    expect(ppl.get(9)).toBe(1) // legs
+
+    const upperLower = weeklyMuscleFrequencyForSplit('upper_lower', 4)
+    expect(upperLower.get(1)).toBe(2) // upper
+    expect(upperLower.get(9)).toBe(2) // lower
+    expect(upperLower.get(5)).toBe(0) // lower back is not a direct candidate in either day
+
+    const full = weeklyMuscleFrequencyForSplit('full_body', 3)
+    expect(full.get(1)).toBe(3)
+    expect(full.get(12)).toBe(0) // calves are not a direct Full Body candidate today
+  })
+
+  it('warns when the split frequency and session cap cannot reach weekly targets', () => {
+    const gen = generateWorkout(
+      input({
+        day: 'push',
+        plan: { ...PLAN, workoutsPerWeek: 3 },
+      }),
+    )
+
+    expect(gen.generationReasons.some((reason) => reason.startsWith('Weekly target warning:'))).toBe(true)
   })
 
   it('applies transparent movement preferences for each fitness discipline', () => {
