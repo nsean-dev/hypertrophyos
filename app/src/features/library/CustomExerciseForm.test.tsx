@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Exercise } from '../../types'
@@ -10,9 +10,13 @@ import CustomExerciseForm from './CustomExerciseForm'
 const mocks = vi.hoisted(() => ({
   createCustomExercise: vi.fn(),
   updateCustomExercise: vi.fn(),
+  reportError: vi.fn(),
 }))
 
 vi.mock('../../db/operations', () => mocks)
+vi.mock('../../ui/errors', () => ({
+  reportError: (...args: unknown[]) => mocks.reportError(...args),
+}))
 
 const custom: Exercise = {
   id: 'custom_press',
@@ -40,6 +44,50 @@ describe('CustomExerciseForm', () => {
   beforeEach(() => {
     mocks.createCustomExercise.mockReset().mockResolvedValue('custom_new')
     mocks.updateCustomExercise.mockReset().mockResolvedValue(undefined)
+    mocks.reportError.mockReset()
+  })
+
+  it('keeps the required name invalid and does not save', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
+
+    const name = screen.getByLabelText('Name')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    expect(name).toBeInvalid()
+    expect(mocks.createCustomExercise).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('cancels without saving or reporting success', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    const onCancel = vi.fn()
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={onCancel} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Draft Press')
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+
+    expect(onCancel).toHaveBeenCalledTimes(1)
+    expect(mocks.createCustomExercise).not.toHaveBeenCalled()
+    expect(mocks.updateCustomExercise).not.toHaveBeenCalled()
+    expect(onSaved).not.toHaveBeenCalled()
+  })
+
+  it('surfaces a rejected save through the shared error surface without reporting success', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    const error = new Error('Custom exercise write failed')
+    mocks.createCustomExercise.mockRejectedValue(error)
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Rejected Press')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Custom exercise write failed'))
+    expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not save custom exercise')
+    expect(onSaved).not.toHaveBeenCalled()
   })
 
   it('creates a custom strength exercise with selected canonical muscles', async () => {

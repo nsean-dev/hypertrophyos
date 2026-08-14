@@ -6,6 +6,14 @@
 
 ## 2026-08-13
 
+- **P4 — Custom exercise form failure coverage (2026-08-13):** added isolated jsdom coverage for
+  native required-name validation, cancel behavior, rejected saves through the shared error
+  reporter and inline alert, and canonical-id retention during edits. Existing create, cardio,
+  bodyweight, and edit-success cases remain focused without changing form validation or persistence.
+  Verification: focused form suite (7/7), `npm --prefix app run lint`, full `npm --prefix app run test`
+  (936/936 across 113 files), `npm --prefix app run build` including `check:public-build`, and
+  `git diff --check` passed.
+
 - **P4 — Library empty and filter-state coverage (2026-08-13):** added focused jsdom coverage for
   unresolved custom-content queries, the accessible no-match search state and clear action, and
   combined equipment/category filtering with representative results. Existing alternate-name
