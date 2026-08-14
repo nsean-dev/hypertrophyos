@@ -6,6 +6,14 @@
 
 ## 2026-08-13
 
+- **P4 — Library empty and filter-state coverage (2026-08-13):** added focused jsdom coverage for
+  unresolved custom-content queries, the accessible no-match search state and clear action, and
+  combined equipment/category filtering with representative results. Existing alternate-name
+  search coverage remains in place; content, live-query, and image URL dependencies are mocked so
+  the suite performs no real database or network work. Verification: `npm --prefix app run lint`,
+  full `npm --prefix app run test` (933/933 across 113 files), `npm --prefix app run build`
+  including `check:public-build`, and `git diff --check` passed.
+
 - **P4 — Layout navigation coverage (2026-08-13):** added focused jsdom coverage for the Library
   and Settings route labels, destinations, active styling, and inactive bottom-tab state. The
   active-workout return link is also checked for its accessible label, root destination, and

@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Library from './Library'
@@ -43,15 +44,33 @@ const testData = vi.hoisted(() => {
     isCustom: false,
     source: 'test',
   }
+  const bike = {
+    id: 'stationary-bike',
+    name: 'Stationary Bike',
+    force: null,
+    level: 'beginner',
+    mechanic: null,
+    equipment: 'machine',
+    category: 'cardio',
+    instructions: [],
+    images: [],
+    muscles: [{ muscleGroupId: 9, role: 'primary', weight: 1 }],
+    isCustom: false,
+    source: 'test',
+  }
 
   return {
-    exercises: [press, squat],
+    exercises: [press, squat, bike],
     equipment: ['dumbbell'],
   }
 })
 
 const offlineImageMocks = vi.hoisted(() => ({
   cacheImageUrls: vi.fn(),
+}))
+
+vi.mock('dexie-react-hooks', () => ({
+  useLiveQuery: vi.fn(),
 }))
 
 vi.mock('../../db/content', () => ({
@@ -88,12 +107,47 @@ function getExerciseCard(name: string) {
 
 describe('Library exercise entries', () => {
   beforeEach(() => {
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
     offlineImageMocks.cacheImageUrls.mockReset().mockResolvedValue({
       requested: 1,
       saved: 1,
       failed: 0,
       unsupported: false,
     })
+  })
+
+  it('keeps bundled exercises available while custom content is unresolved', () => {
+    renderLibrary()
+
+    expect(screen.getByRole('heading', { name: 'Exercise Library' })).toBeVisible()
+    expect(screen.getByText('Showing 3')).toBeVisible()
+    expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
+  })
+
+  it('shows an accessible empty state when search has no matches', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.type(screen.getByPlaceholderText('Search exercises...'), 'not an exercise')
+
+    expect(await screen.findByText('No exercises match your search.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear search and filters' })).toBeVisible()
+  })
+
+  it('applies active equipment and category filters to the result list', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.selectOptions(screen.getByDisplayValue('All equipment'), 'dumbbell')
+    await user.selectOptions(screen.getByDisplayValue('All categories'), 'strength')
+
+    expect(screen.getByText('Showing 1')).toBeVisible()
+    expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Stationary Bike/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeVisible()
+    expect(screen.getByText(/Equipment: dumbbell/)).toBeVisible()
+    expect(screen.getByText(/Category: strength/)).toBeVisible()
   })
 
   it('shows an exercise equipment label and canonical muscle labels', () => {
