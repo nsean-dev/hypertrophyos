@@ -245,7 +245,13 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   maxExercisesPerMovementSignature: 2,
   movementDedupRelaxedVariability: 'varied',
   recoveryDropThreshold: 35,
-  repRanges: { strength: [4, 6], build_muscle: [8, 12], endurance: [15, 20], general: [8, 15] },
+  // Hypertrophy spans a far wider load range than the legacy "8-12 zone": growth is comparable
+  // from roughly 5-30 reps when sets are taken close to failure, with weekly hard-set volume and
+  // proximity to failure — not the rep bracket — doing the work. Effort is already governed by the
+  // RIR model in progression.ts, so a narrow band only fought real equipment increments (with
+  // coarse dumbbell jumps the nearest loadable weight often missed 8-12 entirely). Strength stays
+  // narrow and heavy because strength IS load-dependent. See Workout-Generator-Spec.md "Reps".
+  repRanges: { strength: [4, 6], build_muscle: [8, 15], endurance: [15, 20], general: [8, 15] },
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
   progressionStep: 0.025,
   weightIncrementKg: 2.5,

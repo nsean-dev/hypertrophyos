@@ -191,11 +191,20 @@ Per chosen exercise:
 | Goal | Rep range |
 |---|---|
 | Strength | 3–6 |
-| Build muscle (hypertrophy) | 8–12 |
+| Build muscle (hypertrophy) | 8–15 |
 | Endurance | 15–20 |
 | General | 8–15 |
 
 Compounds skew to the lower end of the range, isolations to the higher end.
+
+The hypertrophy band is deliberately wider than the traditional "8–12 zone". Current evidence is
+that growth is comparable across a broad load spectrum — roughly 5–30 reps — provided sets are
+taken close to failure, with weekly hard-set volume and proximity to failure being the drivers
+rather than the rep bracket itself. Effort is already governed by the RIR model in
+`Progression-Rules-Spec.md`, so the rep band's job is to bound sensible prescriptions, not to
+carry the stimulus. A narrow band also fought real equipment: with coarse dumbbell or plate
+increments the nearest loadable weight frequently fell outside 8–12 at a given strength level.
+**Strength stays narrow and heavy**, because strength adaptation genuinely is load-dependent.
 
 **Weight** — from history + progressive overload:
 - If the user has logged this exercise: start from the **last working weight** and apply progression — if they hit/exceeded target reps last time (the "no more reps" signal in history), bump weight (e.g. +2.5–5% rounded to available increments); if they fell short, hold or reduce.

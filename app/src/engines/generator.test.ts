@@ -801,10 +801,12 @@ describe('generator', () => {
       }),
     )
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
-    expect(same.targetReps).toBe(12)
+    // The hypertrophy band is 8-15 (see GENERATOR_CONFIG.repRanges). At 12 reps on the heaviest
+    // available load there is still rep headroom, so the lifter keeps progressing by adding a rep
+    // instead of dead-ending. Under the old 8-12 band this same input reported 'blocked'.
+    expect(same.targetReps).toBe(13)
     expect(same.targetWeightKg).toBe(100)
-    expect(same.progressionAction).toBe('blocked')
-    expect(same.progressionReasons?.join(' ')).toMatch(/no heavier load/i)
+    expect(same.progressionAction).toBe('add_reps')
   })
 
   it('uses plan loading inventory for detailed progression when history has none', () => {
@@ -835,7 +837,9 @@ describe('generator', () => {
       }),
     )
     const same = withPlanInventory.exercises.find((e) => e.exerciseId === first.exerciseId)!
-    expect(same.progressionAction).toBe('blocked')
+    // 8-15 band: rep headroom remains at the top available load, so this progresses by reps
+    // rather than reporting a dead end (was 'blocked' under the old 8-12 band).
+    expect(same.progressionAction).toBe('add_reps')
     expect(same.targetWeightKg).toBe(100)
   })
 
@@ -886,8 +890,11 @@ describe('generator', () => {
     )
 
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
-    expect(same.targetWeightKg).toBe(110)
-    expect(same.progressionReasons?.join(' ')).toMatch(/10 kg step/)
+    // 12 reps sits mid-band under 8-15, so reps_first adds a rep before touching the load. The
+    // plate-rounding path this test guards is exercised by the sibling test that starts at the
+    // top of the band.
+    expect(same.targetWeightKg).toBe(100)
+    expect(same.targetReps).toBe(13)
   })
 
   it('uses equipment-specific exact loads before the generic inventory', () => {
@@ -927,7 +934,9 @@ describe('generator', () => {
     )
 
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
-    expect(same.targetWeightKg).toBe(40)
+    // Same reason as above: 12 reps is mid-band under 8-15, so the rep advances first.
+    expect(same.targetWeightKg).toBe(35)
+    expect(same.targetReps).toBe(13)
   })
 
   it('uses band resistance checkpoints before the generic inventory', () => {

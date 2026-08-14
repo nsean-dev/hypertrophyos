@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-08-13
+
+- **Evidence — hypertrophy rep band widened to 8–15 (2026-08-13):** this is a deliberate
+  *prescription change*, not a bug fix. `repRanges.build_muscle` moved from `[8, 12]` to `[8, 15]`
+  in `generator.ts`, with `Workout-Generator-Spec.md` updated in the same change per the
+  docs-and-code-together invariant. Rationale: the 8–12 "hypertrophy zone" is a legacy heuristic;
+  current consensus is that hypertrophy is comparable across roughly 5–30 reps *provided sets are
+  taken close to failure*, with weekly hard-set volume the dominant driver (Schoenfeld & Grgic
+  low- vs high-load meta-analyses; Lopez et al. 2021; Refalo et al. 2023 on proximity to failure).
+  The app already models effort directly via RIR in `progression.ts`, so the narrow band was doing
+  work the effort model does better while shrinking the usable load range — which matters with
+  coarse dumbbell jumps and limited plate sets. `strength: [4, 6]` is unchanged because strength
+  genuinely is load-dependent.
+  **`[6, 15]` was tried first and rejected on evidence from the app itself:** generated
+  prescriptions all landed at the floor (compounds skew low), so hypertrophy days became
+  indistinguishable from strength days. `[8, 15]` keeps the goals separable.
+  Seven test assertions were updated, each with a written justification rather than a silent
+  loosening — 4 in `generator.test.ts`, 3 in `operations.test.ts`. The `operations` cases pin the
+  `increase_weight` branch by sitting at the top of the band, so their fixtures were moved 12 → 15
+  to keep testing weight advancement instead of flipping the expectation to the reps branch. Two
+  generator cases changed `blocked` → `add_reps`, which is a genuine improvement: a user already at
+  their heaviest available load can now progress by reps instead of dead-ending.
+  Gates: full suite 914/914 across 112 files, `lint` 0/0, `build` incl. `check:public-build`.
+
+- **Polish — aesthetics and verbiage pass (2026-08-13):** `RecoveryStatusWidget` used to render the
+  same muscle twice on a fresh install — presenting one muscle as simultaneously the most fatigued
+  *and* the most recovered, which is the first thing a new user sees. It now shows a single honest
+  summary ("All muscles fresh") unless the two ends of the spread genuinely differ; verified live in
+  the running app. Typography: 8 bare hyphens in `Body.tsx` replaced with proper em dashes.
+  Clarity: `Default rest (sec)` → `Default rest (seconds)` in Settings; `Library` result and photo
+  copy rewritten so every number is labelled rather than left as a bare count.
+
 ## 2026-08-12
 
 - **P4 — Barbell warm-up implement floor (2026-08-12):** warm-up ramp generation now reuses the

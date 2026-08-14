@@ -1270,13 +1270,18 @@ describe('buildStarterProgramRecords', () => {
 })
 
 describe('adaptTemplateExercisesWithProgression', () => {
+  // These fixtures sit at the TOP of the plan-goal rep band on purpose — that is what selects the
+  // increase_weight branch. The build_muscle band widened from 8-12 to 8-15 (see
+  // Workout-Generator-Spec.md), so 12 is now mid-band and would advance by reps instead. The reps
+  // are moved to 15 rather than the assertions being flipped, so the tests keep pinning weight
+  // advancement, which is what they were written to cover.
   it('uses the latest working performance to advance reps or weight without mutating the template shape', () => {
-    const source = te({ targetSets: 3, targetReps: 12, targetWeightKg: 100 })
+    const source = te({ targetSets: 3, targetReps: 15, targetWeightKg: 100 })
     const performance: ProgressionSetPerformance[] = [
-      { reps: 12, weightKg: 100, isWarmup: true },
-      { reps: 12, weightKg: 100, rir: 1, hitFailure: false },
-      { reps: 12, weightKg: 100, rir: 1, hitFailure: false },
-      { reps: 12, weightKg: 100, rir: 1, hitFailure: false },
+      { reps: 15, weightKg: 100, isWarmup: true },
+      { reps: 15, weightKg: 100, rir: 1, hitFailure: false },
+      { reps: 15, weightKg: 100, rir: 1, hitFailure: false },
+      { reps: 15, weightKg: 100, rir: 1, hitFailure: false },
     ]
 
     const adapted = adaptTemplateExercisesWithProgression(
@@ -1295,16 +1300,16 @@ describe('adaptTemplateExercisesWithProgression', () => {
       targetReps: 8,
       targetWeightKg: 105,
     })
-    expect(source.targetReps).toBe(12)
+    expect(source.targetReps).toBe(15)
     expect(source.targetWeightKg).toBe(100)
   })
 
   it('uses the latest logged weight when the template has no weight target', () => {
-    const source = te({ targetReps: 12, targetWeightKg: null })
+    const source = te({ targetReps: 15, targetWeightKg: null })
     const performance: ProgressionSetPerformance[] = [
-      { reps: 12, weightKg: 60 },
-      { reps: 12, weightKg: 60 },
-      { reps: 12, weightKg: 60 },
+      { reps: 15, weightKg: 60 },
+      { reps: 15, weightKg: 60 },
+      { reps: 15, weightKg: 60 },
     ]
 
     const adapted = adaptTemplateExercisesWithProgression(
@@ -1359,12 +1364,13 @@ describe('progression history time boundaries', () => {
 
 describe('recommendTemplateProgression', () => {
   it('returns per-slot explanations for strength history and skips duration slots', () => {
-    const source = te({ id: 'te_strength', targetSets: 3, targetReps: 12, targetWeightKg: 100 })
+    // Top of the widened build_muscle band (8-15) so this still exercises increase_weight.
+    const source = te({ id: 'te_strength', targetSets: 3, targetReps: 15, targetWeightKg: 100 })
     const timed = te({ id: 'te_timed', targetDurationS: 30, targetReps: null, targetWeightKg: null })
     const performance: ProgressionSetPerformance[] = [
-      { reps: 12, weightKg: 100 },
-      { reps: 12, weightKg: 100 },
-      { reps: 12, weightKg: 100 },
+      { reps: 15, weightKg: 100 },
+      { reps: 15, weightKg: 100 },
+      { reps: 15, weightKg: 100 },
     ]
 
     const recommendations = recommendTemplateProgression(
