@@ -1,4 +1,5 @@
 import { PlayIcon } from '../icons'
+import { Button } from '../index'
 import type { ResolvedOnDemandWorkout } from '../../lib/onDemandWorkouts'
 
 interface OnDemandWorkoutSectionProps {
@@ -52,14 +53,15 @@ export function OnDemandWorkoutSection({
                   </p>
                 )}
               </div>
-              <button
+              <Button
                 onClick={() => onStartWorkout(workout.slug)}
                 disabled={disabled || startingSlug != null}
-                className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-3 py-2 text-xs font-bold uppercase tracking-label text-accent-ink disabled:cursor-not-allowed disabled:opacity-50"
+                size="sm"
+                className="min-h-11 gap-2 font-bold uppercase tracking-label"
               >
                 <PlayIcon className="h-4 w-4" />
                 {isStarting ? 'Starting...' : 'Start session'}
-              </button>
+              </Button>
             </li>
           )
         })}

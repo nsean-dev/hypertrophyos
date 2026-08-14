@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
 import { listProgramDaySummaries } from '../../db/operations'
 import { PlayIcon } from '../icons'
+import { Button } from '../index'
 
 interface NextWorkoutWidgetProps {
   /** The active program id, so the parent can advance the program pointer atomically. */
@@ -120,29 +121,31 @@ export function NextWorkoutWidget({
             </p>
           </div>
         ) : isRestDay ? (
-          <button
+          <Button
             onClick={() => {
               if (!disabled) onSkipRestDay?.(activeProgram.id)
             }}
             disabled={disabled || !actionAvailable}
-            className="rounded-lg bg-accent px-3 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
+            size="sm"
+            className="font-bold uppercase tracking-label shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30"
             aria-label={disabled ? 'Resume current workout first' : 'Skip rest day'}
             title={disabled ? 'Resume the current workout before advancing the program.' : undefined}
           >
             Skip rest day
-          </button>
+          </Button>
         ) : (
-          <button
+          <Button
             onClick={() => {
               if (!disabled) onStartWorkout?.(activeProgram.id)
             }}
             disabled={disabled || !actionAvailable}
-            className="h-12 w-12 rounded-full bg-accent flex items-center justify-center shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30 disabled:cursor-not-allowed disabled:opacity-50"
+            size="sm"
+            className="h-12 w-12 !rounded-full !p-0 shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30"
             aria-label={disabled ? 'Resume current workout first' : 'Start next workout'}
             title={disabled ? 'Resume the current workout before starting the next program day.' : undefined}
           >
             <PlayIcon className="h-6 w-6 text-accent-ink" />
-          </button>
+          </Button>
         )}
       </div>
     </div>

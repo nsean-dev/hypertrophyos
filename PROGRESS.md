@@ -6,6 +6,21 @@
 
 ## 2026-08-14
 
+- **UI refactor — shared Button primitive (2026-08-14):** added and exported `Button` with
+  `primary`/`secondary`/`ghost`/`danger` variants, `sm`/`md` sizes, ref forwarding, native button
+  props, default `type="button"`, merged `className`, shared radius/focus/disabled treatment, and
+  a primitive-owned 44px default/coarse-pointer touch target. Fully migrated `app/src/ui/widgets/`
+  (the buttons in `OnDemandWorkoutSection.tsx` and `NextWorkoutWidget.tsx`); the circular start
+  action keeps its existing shape through a documented one-off class override. Follow-up directories
+  still containing raw buttons are `app/src/ui/` (root files outside widgets),
+  `app/src/features/body/`, `app/src/features/history/`, `app/src/features/library/`,
+  `app/src/features/onboarding/`, `app/src/features/plan/`, `app/src/features/settings/`, and
+  `app/src/features/workout/`. Desktop widget sizing/classes remain unchanged; compact buttons own
+  the coarse-pointer floor and the global rule remains a legacy safety net. Verification: required
+  `npm --prefix app run test -- --run` (948/948 across 114 files), focused Button/widget tests
+  (52/52), `npm --prefix app run lint`, production build with `check:public-build`, and a live Vite
+  smoke check serving `/` plus the migrated widget module.
+
 - **A11y — keyboard focus now has a visible affordance (2026-08-14):** added one global
   `:focus-visible` rule in `app/src/index.css` for native controls, links, role buttons, and
   disclosure summaries. It uses a 2px `#F2EDE8` outline at 3px offset plus a 5px `#15110F`

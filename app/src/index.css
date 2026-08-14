@@ -41,10 +41,10 @@ body {
 /*
  * Keyboard focus.
  *
- * There is no shared Button primitive in the app: controls carry their sizing and visual treatment
- * inline across many feature files. Keep the keyboard affordance here so every native control and
- * link gets the same treatment, including controls added later. `:focus-visible` deliberately
- * excludes pointer focus, so clicking a control does not leave this ring behind.
+ * The shared Button primitive carries these same focus tokens for migrated controls. Keep the
+ * keyboard affordance here so every native control, legacy control, and link gets the same
+ * treatment, including controls added later. `:focus-visible` deliberately excludes pointer
+ * focus, so clicking a control does not leave this ring behind.
  *
  * The light inner outline clears the 3:1 non-text contrast threshold on the dark base/surface
  * colors. The base-deep outer keyline supplies the contrasting edge on accent-filled controls;
@@ -72,8 +72,9 @@ body {
  * onboarding screen at 375px, every one of the 21 interactive controls was under it — the filter
  * chips sat at 24px and even the primary "Next" button at 36px.
  *
- * The app has no shared Button primitive (the sizing is inline Tailwind across ~105 call sites), so
- * this is enforced here rather than by editing each site, which would drift again immediately.
+ * The shared Button primitive owns its default target and the coarse-pointer target for its compact
+ * size. This remains a safety net for native controls and legacy call sites while migration is in
+ * progress; it can be removed only after those call sites have their own primitive contract.
  *
  * Gated on `pointer: coarse` on purpose: a mouse is precise, so the denser desktop layout is left
  * exactly as designed and only touch devices pay the extra height. `min-height` is used rather than
