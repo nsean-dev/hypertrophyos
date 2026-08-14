@@ -6,6 +6,7 @@
 // in RECOVERY_CONFIG so the model can be tuned without touching logic.
 import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
+import { localDayKey } from '../lib/date'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import { effectiveRepCredit } from '../lib/reps'
 import type { ExerciseSet, Experience, MuscleRecoveryState } from '../types'
@@ -126,7 +127,7 @@ export function effectiveSetLoad(
 
 function capacityFor(
   muscleId: number,
-  sessionLoads: Map<number, number> | undefined,
+  sessionLoads: Map<string, number> | undefined,
   experience: Experience,
   cfg: RecoveryConfig,
 ): number {
@@ -179,7 +180,7 @@ export function computeRecovery(
 
   const fatigue = new Map<number, number>() // muscle -> decayed fatigue (lookback)
   const lastTrained = new Map<number, number>() // muscle -> latest set time
-  const sessionLoad = new Map<number, Map<number, number>>() // muscle -> dayBucket -> load
+  const sessionLoad = new Map<number, Map<string, number>>() // muscle -> local-day session -> load
 
   for (const set of sets) {
     if (set.isWarmup) continue
@@ -191,7 +192,11 @@ export function computeRecovery(
     const load = effectiveSetLoad(set, exId, bodyweightKg, cfg.defaultBodyweightFraction)
     if (load <= 0) continue
 
-    const dayBucket = Math.floor(set.loggedAt / DAY_MS)
+    // The engine currently receives only workoutExerciseId -> exerciseId, not the owning workout
+    // identity. A local calendar day is therefore the best available session approximation: use
+    // Date's local year/month/day rather than epoch division, which splits evenings at UTC
+    // midnight. This still merges two workouts on one local day and splits one spanning midnight.
+    const sessionKey = localDayKey(set.loggedAt)
     const inLookback = set.loggedAt >= lookbackCut
     const dtHours = (now - set.loggedAt) / HOUR_MS
 
@@ -199,12 +204,12 @@ export function computeRecovery(
       const contribution = load * m.weight
 
       // Capacity history (full window).
-      let perDay = sessionLoad.get(m.muscleGroupId)
-      if (!perDay) {
-        perDay = new Map()
-        sessionLoad.set(m.muscleGroupId, perDay)
+      let perSession = sessionLoad.get(m.muscleGroupId)
+      if (!perSession) {
+        perSession = new Map()
+        sessionLoad.set(m.muscleGroupId, perSession)
       }
-      perDay.set(dayBucket, (perDay.get(dayBucket) ?? 0) + contribution)
+      perSession.set(sessionKey, (perSession.get(sessionKey) ?? 0) + contribution)
 
       // Fatigue (lookback window only).
       if (inLookback) {

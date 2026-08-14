@@ -6,6 +6,14 @@
 
 ## 2026-08-13
 
+- **P4 — Local-day recovery capacity buckets (2026-08-13):** fixed capacity history to group load by
+  the user's local calendar day through the shared `localDayKey` helper instead of UTC epoch-day
+  division. Because `computeRecovery` currently receives only the workout-exercise → exercise
+  mapping, the code documents the intentional approximation: separate workouts on one local day
+  merge, while a workout spanning local midnight splits. Added clock-time regression coverage for
+  the Mon/Tue 9am and 6pm/3pm cases plus the same-local-day behavior. The new regression failed
+  before the implementation (2 failures); required recovery gate now passes (17/17).
+
 - **Evidence — hypertrophy rep band widened to 8–15 (2026-08-13):** this is a deliberate
   *prescription change*, not a bug fix. `repRanges.build_muscle` moved from `[8, 12]` to `[8, 15]`
   in `generator.ts`, with `Workout-Generator-Spec.md` updated in the same change per the

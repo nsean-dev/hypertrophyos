@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest'
-import { decay, effectiveSetLoad, computeRecovery } from './recovery'
+import { decay, effectiveSetLoad, computeRecovery, RECOVERY_CONFIG } from './recovery'
 import { EXERCISES, removeCustomExercise, upsertCustomExercise } from '../db/content'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
 import type { ExerciseSet } from '../types'
@@ -31,6 +31,23 @@ function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
     loggedAt: NOW - 24 * HOUR,
     ...over,
   }
+}
+
+/** Construct a timestamp at a local calendar date/time without assuming a UTC offset. */
+function localDateTime(dayOfMonth: number, hour: number): number {
+  return new Date(2024, 0, dayOfMonth, hour, 0, 0, 0).getTime()
+}
+
+function chestSession(
+  id: string,
+  loggedAt: number,
+  workoutExerciseId = 'we1',
+): ExerciseSet[] {
+  return [0, 1, 2].map((index) => set({
+    id: `${id}-${index}`,
+    workoutExerciseId,
+    loggedAt,
+  }))
 }
 
 describe('decay', () => {
@@ -175,5 +192,68 @@ describe('capacity comes from real training sessions, not incidental exposure', 
   it('still reads a genuinely hard recent session as fatigued', () => {
     // The floor must not mask real fatigue by inflating capacity.
     expect(chestOf(hard).recoveredPct).toBeLessThan(70)
+  })
+
+  it('keeps recovered percentage independent of clock time across two local training days', () => {
+    // Use a deliberately large k and an infinite test half-life so this regression isolates the
+    // capacity observation count. With two buckets, 2 session loads / (3 x one session load)
+    // leaves 33% recovered; a merged bucket falls back to the 2,000-unit chest baseline and reads
+    // fully fatigued instead. The dates are constructed in local time, not from a UTC offset.
+    const capacityConfig = {
+      ...RECOVERY_CONFIG,
+      capacityK: 3,
+      halfLifeHours: {
+        ...RECOVERY_CONFIG.halfLifeHours,
+        1: Number.POSITIVE_INFINITY,
+      },
+    }
+    const localOpts = {
+      now: localDateTime(10, 12),
+      bodyweightKg: 80,
+      experience: 'intermediate' as const,
+      config: capacityConfig,
+    }
+    const morningSessions = [
+      ...chestSession('morning-mon', localDateTime(8, 9)),
+      ...chestSession('morning-tue', localDateTime(9, 9)),
+    ]
+    const shiftedSessions = [
+      ...chestSession('shifted-mon', localDateTime(8, 18)),
+      ...chestSession('shifted-tue', localDateTime(9, 15)),
+    ]
+    const recoveredPct = (sets: ExerciseSet[]) => computeRecovery(sets, map, localOpts)
+      .find((state) => state.muscleGroupId === 1)!.recoveredPct
+
+    expect(recoveredPct(morningSessions)).toBe(33)
+    expect(recoveredPct(shiftedSessions)).toBe(33)
+  })
+
+  it('merges two workouts on one local day because capacity uses local-day approximation', () => {
+    const capacityConfig = {
+      ...RECOVERY_CONFIG,
+      capacityK: 3,
+      halfLifeHours: {
+        ...RECOVERY_CONFIG.halfLifeHours,
+        1: Number.POSITIVE_INFINITY,
+      },
+    }
+    const localOpts = {
+      now: localDateTime(10, 12),
+      bodyweightKg: 80,
+      experience: 'intermediate' as const,
+      config: capacityConfig,
+    }
+    const twoWorkoutsSameDay = [
+      ...chestSession('same-day-a', localDateTime(8, 9), 'we1'),
+      ...chestSession('same-day-b', localDateTime(8, 18), 'we2'),
+    ]
+    const mapWithTwoWorkoutExercises = new Map([
+      ['we1', CHEST.id],
+      ['we2', CHEST.id],
+    ])
+
+    const chest = computeRecovery(twoWorkoutsSameDay, mapWithTwoWorkoutExercises, localOpts)
+      .find((state) => state.muscleGroupId === 1)!
+    expect(chest.recoveredPct).toBe(0)
   })
 })
