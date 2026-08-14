@@ -126,7 +126,7 @@ describe('Library exercise entries', () => {
     renderLibrary()
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'db press')
-    await waitFor(() => expect(screen.getByText('1 shown')).toBeVisible())
+    await waitFor(() => expect(screen.getByText('Showing 1')).toBeVisible())
 
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()
@@ -136,7 +136,7 @@ describe('Library exercise entries', () => {
     const user = userEvent.setup()
     renderLibrary()
 
-    expect(screen.getByText(/first 50 matching exercises/)).toBeVisible()
+    expect(screen.getByText(/Covers up to 50 exercises/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
 
     expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledWith([

@@ -162,7 +162,7 @@ export default function Library({
             {picking ? 'Add Exercise' : 'Exercise Library'}
           </h1>
           <span className="text-xs text-muted-deep">
-            {matchCount > CAP ? `first ${CAP} of ${matchCount}` : `${matchCount} shown`}
+            {matchCount > CAP ? `Showing first ${CAP} of ${matchCount}` : `Showing ${matchCount}`}
           </span>
         </div>
         <button
@@ -185,9 +185,14 @@ export default function Library({
         <div className="flex flex-col gap-3 rounded-lg border border-ink/10 bg-surface-2 p-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-ink">Offline photo preparation</p>
+            {/* Each number means something different — the cap, how many filtered exercises have
+                photos, and how many image files that covers. Label them so "50 ... 50 ... 100"
+                cannot be misread as one repeated figure. */}
             <p className="text-xs text-muted">
-              Prepare photos for the first {LIBRARY_OFFLINE_EXERCISE_LIMIT} matching exercises.{' '}
-              {offlineExercises.length} currently have photos ({offlineImageUrls.length} total).
+              Save photos so this filter works offline. Covers up to{' '}
+              {LIBRARY_OFFLINE_EXERCISE_LIMIT} exercises — {offlineExercises.length}{' '}
+              {offlineExercises.length === 1 ? 'exercise matches' : 'exercises match'} right now,{' '}
+              {offlineImageUrls.length} {offlineImageUrls.length === 1 ? 'photo' : 'photos'} in total.
             </p>
             {offlineImageStatus === 'partial' && (
               <p className="mt-1 text-xs text-amber-500">Some filtered photos were saved; retry when online.</p>

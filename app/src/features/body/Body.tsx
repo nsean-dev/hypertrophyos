@@ -283,19 +283,19 @@ function BodyCompositionView() {
       <div className="grid grid-cols-2 gap-3">
         <MetricStat
           label="Weight"
-          value={latestWeightKg == null ? '-' : formatWeight(latestWeightKg, units, 1)}
+          value={latestWeightKg == null ? '—' : formatWeight(latestWeightKg, units, 1)}
           previous={previousWeightKg == null ? null : kgToDisplay(previousWeightKg, units)}
           suffix={` ${units}`}
         />
         <MetricStat
           label="Body fat"
-          value={latestBodyFat == null ? '-' : `${Number(latestBodyFat.toFixed(1))}%`}
+          value={latestBodyFat == null ? '—' : `${Number(latestBodyFat.toFixed(1))}%`}
           previous={previousBodyFat}
           suffix="%"
         />
         <MetricStat
           label="Waist"
-          value={latestWaist == null ? '-' : `${Number(latestWaist.toFixed(1))} cm`}
+          value={latestWaist == null ? '—' : `${Number(latestWaist.toFixed(1))} cm`}
           previous={previousWaist}
           suffix=" cm"
         />
@@ -499,7 +499,7 @@ function ProgressPhotosView() {
         </div>
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Latest pose</p>
-          <p className="font-display text-2xl text-ink">{latest ? formatPose(latest.pose) : '-'}</p>
+          <p className="font-display text-2xl text-ink">{latest ? formatPose(latest.pose) : '—'}</p>
           <p className="mt-1 text-xs text-muted-deep">Local device record</p>
         </div>
       </div>
@@ -685,7 +685,7 @@ function RecoveryView() {
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3">
         <div className="ol-card p-4">
-          <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '-'}</p>
+          <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '—'}</p>
           <p className="mt-1 text-xs text-muted">
             {daysSince === null ? 'No workouts yet' : daysSince === 1 ? 'day since last workout' : 'days since last workout'}
           </p>
@@ -724,7 +724,7 @@ function StrengthView() {
   return (
     <div className="flex flex-col gap-5">
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '-'}</p>
+        <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '—'}</p>
         <p className="mt-1 text-sm text-muted">Overall strength score</p>
         {strength.overall === 0 && (
           <p className="mt-2 text-xs text-muted-deep">Log some weighted sets to build your score.</p>
@@ -755,13 +755,13 @@ function StrengthView() {
           const score = byId.get(id) ?? 0
           return (
             <Link key={id} to={`/body/muscle/${id}`} className="block rounded-card px-1 hover:bg-surface-2">
-              <Bar name={name} pct={score} label={score > 0 ? String(score) : '-'} />
+              <Bar name={name} pct={score} label={score > 0 ? String(score) : '—'} />
             </Link>
           )
         }}
       />
       <p className="text-center text-xs text-muted-deep">
-        {trained}/14 muscle groups scored - tap a muscle for its trend.
+        {trained}/14 muscle groups scored — tap a muscle for its trend.
       </p>
     </div>
   )

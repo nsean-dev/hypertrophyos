@@ -173,11 +173,11 @@ describe('Body recovery and muscle navigation', () => {
     renderBody({ withMuscleDetail: true })
     await user.click(screen.getByRole('button', { name: 'strength' }))
 
-    expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('-')
+    expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('—')
     expect(screen.getByText('Log some weighted sets to build your score.')).toBeVisible()
-    expect(screen.getByText('0/14 muscle groups scored - tap a muscle for its trend.')).toBeVisible()
+    expect(screen.getByText('0/14 muscle groups scored — tap a muscle for its trend.')).toBeVisible()
 
-    const chestLink = screen.getByRole('link', { name: /^Chest -$/ })
+    const chestLink = screen.getByRole('link', { name: /^Chest —$/ })
     expect(chestLink).toBeEnabled()
     await user.click(chestLink)
 

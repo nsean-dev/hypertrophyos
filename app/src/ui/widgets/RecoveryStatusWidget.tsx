@@ -33,6 +33,14 @@ export function RecoveryStatusWidget() {
   const mostRecovered = [...recovery].sort((a, b) => b.recoveredPct - a.recoveredPct)[0]
   const mostRecoveredMuscle = MUSCLE_GROUPS.find(m => m.id === mostRecovered.muscleGroupId)
 
+  // With no training history every muscle sits at 100%, so both ends of the spread resolve to the
+  // same muscle and the card used to render the identical line twice — presenting one muscle as
+  // simultaneously the most fatigued AND the most recovered. That is the first thing a new user
+  // sees. Show a single honest summary unless the two ends genuinely differ.
+  const hasSpread =
+    mostFatigued.muscleGroupId !== mostRecovered.muscleGroupId &&
+    mostFatigued.recoveredPct !== mostRecovered.recoveredPct
+
   // Determine color based on recovery percentage
   const getRecoveryColor = (pct: number) => {
     if (pct >= 80) return 'text-emerald-500'
@@ -66,18 +74,35 @@ export function RecoveryStatusWidget() {
               />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${getBgColor(mostFatigued.recoveredPct)}`} />
-                <p className="text-sm font-medium text-ink truncate">
-                  {mostFatiguedMuscle?.name || 'Unknown'} {mostFatigued.recoveredPct}%
-                </p>
-              </div>
-              <div className="mt-1 flex items-center gap-2">
-                <div className={`h-2 w-2 rounded-full ${getBgColor(mostRecovered.recoveredPct)}`} />
-                <p className="text-sm font-medium text-ink truncate">
-                  {mostRecoveredMuscle?.name || 'Unknown'} {mostRecovered.recoveredPct}%
-                </p>
-              </div>
+              {hasSpread ? (
+                <>
+                  {mostFatiguedMuscle && (
+                    <div className="flex items-center gap-2">
+                      <div className={`h-2 w-2 rounded-full ${getBgColor(mostFatigued.recoveredPct)}`} />
+                      <p className="text-sm font-medium text-ink truncate">
+                        {mostFatiguedMuscle.name} {mostFatigued.recoveredPct}%
+                      </p>
+                    </div>
+                  )}
+                  {mostRecoveredMuscle && (
+                    <div className="mt-1 flex items-center gap-2">
+                      <div className={`h-2 w-2 rounded-full ${getBgColor(mostRecovered.recoveredPct)}`} />
+                      <p className="text-sm font-medium text-ink truncate">
+                        {mostRecoveredMuscle.name} {mostRecovered.recoveredPct}%
+                      </p>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <div className={`h-2 w-2 rounded-full ${getBgColor(overallRecovery)}`} />
+                  <p className="text-sm font-medium text-ink truncate">
+                    {overallRecovery >= 100
+                      ? 'All muscles fresh'
+                      : `Every muscle around ${overallRecovery}%`}
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>

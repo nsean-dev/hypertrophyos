@@ -250,7 +250,7 @@ export default function Settings() {
           </div>
         </Row>
 
-        <Row label="Default rest (sec)">
+        <Row label="Default rest (seconds)">
           <input
             type="number"
             min={0}
