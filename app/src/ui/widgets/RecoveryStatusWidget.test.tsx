@@ -74,6 +74,32 @@ describe('RecoveryStatusWidget', () => {
     expect(screen.getByText('Upper Back 90%', { exact: true }).previousElementSibling).toHaveClass('bg-emerald-500')
   })
 
+  // First-run regression: with no logged training every muscle sits at 100%, so the most-fatigued
+  // and most-recovered lookups resolve to the SAME muscle and the card used to print that muscle
+  // twice — presenting it as simultaneously the most fatigued and the most recovered. That is the
+  // first thing a new user sees on the home screen.
+  it('shows a single honest summary instead of the same muscle twice when nothing is fatigued', () => {
+    mocks.useRecovery.mockReturnValue(MUSCLE_GROUPS.slice(0, 7).map((group) => recoveryState(group.id, 100)))
+
+    render(<RecoveryStatusWidget />)
+
+    expect(screen.getByText('All muscles fresh', { exact: true })).toBeVisible()
+
+    // The duplicated rows were the defect: no muscle may appear as a summary line at all here.
+    for (const group of MUSCLE_GROUPS.slice(0, 7)) {
+      expect(screen.queryByText(`${group.name} 100%`, { exact: true })).toBeNull()
+    }
+  })
+
+  it('reports the shared level when every muscle is equally fatigued', () => {
+    mocks.useRecovery.mockReturnValue(MUSCLE_GROUPS.slice(0, 7).map((group) => recoveryState(group.id, 55)))
+
+    render(<RecoveryStatusWidget />)
+
+    expect(screen.getByText('Every muscle around 55%', { exact: true })).toBeVisible()
+    expect(screen.queryByText('All muscles fresh')).toBeNull()
+  })
+
   it('renders canonical names and colored bars for every visible chart column', () => {
     mocks.useRecovery.mockReturnValue(recoveryFixture)
 
