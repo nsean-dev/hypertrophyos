@@ -13,6 +13,7 @@ import WorkoutHome from './WorkoutHome'
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   reportError: vi.fn(),
+  createWorkout: vi.fn(),
   generateAndCreateWorkout: vi.fn(),
   resumeWorkout: vi.fn(),
   applyGymProfile: vi.fn(),
@@ -74,7 +75,7 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../db/operations', () => ({
   applyGymProfile: (...args: unknown[]) => mocks.applyGymProfile(...args),
-  createWorkout: vi.fn(),
+  createWorkout: (...args: unknown[]) => mocks.createWorkout(...args),
   createWorkoutFromOnDemand: vi.fn(),
   createWorkoutFromProgramNextDay: vi.fn(),
   createWorkoutFromTemplateWithOptions: vi.fn(),
@@ -268,6 +269,7 @@ describe('WorkoutHome paused sessions', () => {
   beforeEach(() => {
     mocks.navigate.mockReset()
     mocks.reportError.mockReset()
+    mocks.createWorkout.mockReset().mockResolvedValue('blank-workout')
     mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
@@ -279,6 +281,50 @@ describe('WorkoutHome paused sessions', () => {
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
     vi.mocked(useLiveQuery).mockReset()
     configureLiveQueries()
+  })
+
+  it('keeps primary actions usable while dashboard data is unresolved', () => {
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByRole('heading', { name: 'Train' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Generate Workout' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
+    expect(screen.getByText(/No workouts yet/)).toBeVisible()
+    expect(screen.queryByText('Gym profile')).not.toBeInTheDocument()
+  })
+
+  it('shows accessible empty-dashboard affordances with no schedule or logged history', () => {
+    mocks.plan = makePlan({ scheduleDays: [] })
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue([])
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByText('Rest day · no days set')).toBeVisible()
+    expect(screen.getByText(/No workouts yet/)).toBeVisible()
+    expect(screen.getByText(/Save a finished workout as a template/)).toBeVisible()
+    expect(screen.getByText('Inline plan settings')).toBeVisible()
+    expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Generate Workout' })).toBeEnabled()
+    expect(screen.queryByText('Paused workouts')).not.toBeInTheDocument()
+    expect(screen.queryByText('Active program')).not.toBeInTheDocument()
+  })
+
+  it('surfaces a blank-workout start failure without navigating', async () => {
+    const error = new Error('Workout write failed')
+    mocks.createWorkout.mockRejectedValue(error)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    await user.click(screen.getByRole('button', { name: '+ Start blank' }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not start workout')
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
   })
 
   it('shows paused workouts newest-first and resumes the selected session', async () => {
