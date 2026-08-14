@@ -6,6 +6,38 @@
 
 ## 2026-08-14
 
+- **A11y — raised secondary text tokens to meet AA contrast (2026-08-14):** changed the shared
+  `muted-deep` token from `#8A7E76` to the smallest practical warm-neutral lift that clears 4.5:1
+  on every observed background, `#A2968E`. The four named surfaces alone would clear with
+  `#978C84`, but the live sweep also found `muted-deep` on opaque `bg-focus` and on `bg-ink/5`
+  chips; those would remain at 4.00:1 and 4.38:1 respectively. `#A2968E` gives those actual
+  uses 4.56:1 and 4.98:1, with enough rounding margin to avoid shipping a threshold-edge token.
+  The hierarchy remains intact: `muted-deep` is still darker than `muted` (`#B8ADA4`), with a
+  **1.31:1** token-to-token contrast after the change. The four-surface before/after ratios use
+  the WCAG 2.x relative-luminance formula:
+
+  | token / state | value | `bg-base` | `bg-base-deep` | `bg-surface` | `bg-surface-2` |
+  |---|---|---:|---:|---:|---:|
+  | `muted` before/after | `#B8ADA4` | 8.17:1 | 8.54:1 | 7.44:1 | 6.78:1 |
+  | `muted-deep` before | `#8A7E76` | 4.56:1 | 4.76:1 | **4.15:1 FAIL** | **3.78:1 FAIL** |
+  | `muted-deep` after | `#A2968E` | 6.24:1 | 6.51:1 | 5.68:1 | 5.17:1 |
+
+  Additional observed backgrounds also pass after the change: `bg-focus` (`#2F3037`) is
+  **4.56:1**, and `bg-ink/5` composited over `bg-surface` is **4.98:1**.
+
+  The `↑↓` strength-trend glyph was re-measured in the running app rather than against its
+  translucent CSS declaration: `bg-ink/5` (`rgba(242,237,232,0.05)`) over its `bg-surface`
+  card composites to approximately `rgb(45.35, 41.30, 38.20)`. `muted` on that true backdrop is
+  **6.53:1**, so the earlier approximate **1.89:1** result is dismissed as a non-composited
+  measurement. A post-change Chromium sweep across `/`, `/body`, `/targets`, `/log`, `/plan`,
+  `/library`, and `/settings` found a minimum rendered `muted-deep` ratio of **4.56:1** (the
+  `bg-focus` copy on `/plan`); the 36 visible `muted` nodes on `/` had a minimum of **6.53:1**.
+  The `↑↓` glyph's true composited backdrop remains `rgb(45.35, 41.30, 38.20)`, and its
+  `muted` foreground remains **6.53:1**.
+  Verification: required `npm --prefix app run test -- --run` (**952/952 across 114 files**),
+  `npm --prefix app run lint`, production `npm --prefix app run build` including
+  `check:public-build`, and the live rendered contrast sweep all passed.
+
 - **Evidence — reconcile weekly volume targets with achievable frequency (2026-08-14):** reviewed
   the generator's actual split expansion, direct muscle candidates, 1–14 supported
   `workoutsPerWeek` values, and the Targets calculation. No evidence-based volume target or

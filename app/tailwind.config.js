@@ -13,7 +13,7 @@ export default {
         raised: '#3A322E', // borders / dividers on dark
         ink: '#F2EDE8', // primary text
         muted: '#B8ADA4', // secondary text
-        'muted-deep': '#8A7E76', // tertiary text / icons
+        'muted-deep': '#A2968E', // tertiary text / icons
         accent: '#86B0FF', // blue — primary actions, active, in-progress
         'accent-ink': '#0F1830', // text on accent fills
         success: '#5BD58A', // green — goal met / positive
