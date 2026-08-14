@@ -39,6 +39,32 @@ body {
 }
 
 /*
+ * Keyboard focus.
+ *
+ * There is no shared Button primitive in the app: controls carry their sizing and visual treatment
+ * inline across many feature files. Keep the keyboard affordance here so every native control and
+ * link gets the same treatment, including controls added later. `:focus-visible` deliberately
+ * excludes pointer focus, so clicking a control does not leave this ring behind.
+ *
+ * The light inner outline clears the 3:1 non-text contrast threshold on the dark base/surface
+ * colors. The base-deep outer keyline supplies the contrasting edge on accent-filled controls;
+ * outline and box-shadow paint outside the element without changing its layout dimensions.
+ */
+:where(
+  button,
+  select,
+  textarea,
+  input:not([type='hidden']),
+  [role='button'],
+  a[href],
+  summary
+):focus-visible {
+  outline: 2px solid theme('colors.ink');
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px theme('colors.base-deep');
+}
+
+/*
  * Touch tap targets.
  *
  * HypertrophyOS is used on a phone, mid-set, often one-handed and with chalky or sweaty hands.

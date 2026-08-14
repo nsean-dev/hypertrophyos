@@ -6,6 +6,24 @@
 
 ## 2026-08-14
 
+- **A11y — keyboard focus now has a visible affordance (2026-08-14):** added one global
+  `:focus-visible` rule in `app/src/index.css` for native controls, links, role buttons, and
+  disclosure summaries. It uses a 2px `#F2EDE8` outline at 3px offset plus a 5px `#15110F`
+  keyline; outlines and shadows do not change layout dimensions, and pointer focus does not match
+  the rule. Existing `focus:` border treatments were left in place where they provide field editing
+  feedback; the global keyboard affordance is additive.
+  Browser verification at 375x812 in Chromium tabbed every visible enabled control on `/` (31/31),
+  `/plan` (234/234), and `/settings` (21/21): every focused control matched `:focus-visible` and
+  computed to a solid 2px outline with a 3px offset. Accent-filled buttons (including Generate
+  Workout) showed the same outline plus the dark keyline; a mouse click on the header button left
+  `:focus-visible` false with `outline: 0px` / `none` and no focus box-shadow. Each route measured
+  375px document and body widths, with no horizontal overflow.
+  WCAG 1.4.11 contrast measurements: the light outline is **15.45:1** against `bg-base`,
+  **14.06:1** against `bg-surface`, and **12.82:1** against `bg-surface-2`; the dark keyline is
+  **8.64:1** against `bg-accent`. The minimum high-contrast edge is therefore 8.64:1, above 3:1.
+  Verification: required `npm --prefix app run test -- --run` (940/940), production build with
+  `check:public-build`, and browser route checks passed.
+
 - **P4 — Workout detail empty-report coverage (2026-08-14):** added focused UI coverage for a
   missing workout id, a completed workout with no logged sets and safe empty report sections, and
   report-generation/copy failures that preserve the basic detail view. Existing share, backup, and
