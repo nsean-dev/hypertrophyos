@@ -6,6 +6,48 @@
 
 ## 2026-08-14
 
+- **Evidence review — rest-period defaults (2026-08-14):** reviewed the generator's
+  experience × movement rest profile against [Schoenfeld et al. 2016](https://pubmed.ncbi.nlm.nih.gov/26605807/),
+  [Grgic et al. 2017 hypertrophy review](https://pubmed.ncbi.nlm.nih.gov/28641044/),
+  [Grgic et al. 2018 strength review](https://pubmed.ncbi.nlm.nih.gov/28933024/), and the
+  newer [Singer et al. 2024 Bayesian systematic review/meta-analysis](https://pubmed.ncbi.nlm.nih.gov/39205815/).
+  (The Grgic paper specifically about hypertrophy is the 2017 review; the 2018 paper is the
+  related strength review.) The code computes `round((base × movement multiplier) / 15) × 15`,
+  so the verified full matrix is:
+
+  | Experience | Compound (×1.25) | Isolation (×0.75) | Other (×1.0) |
+  |---|---:|---:|---:|
+  | Beginner (base 75s) | 93.75 → **90s** | 56.25 → **60s** | **75s** |
+  | Intermediate (base 90s) | 112.5 → **120s** | 67.5 → **75s** | **90s** |
+  | Advanced (base 120s) | **150s** | **90s** | **120s** |
+
+  **Conclusion: no behavior change.** Schoenfeld's small trained-lifter trial found 3 minutes
+  better than 1 minute for strength and some hypertrophy outcomes, supporting longer rest when
+  multi-joint performance is the priority. Grgic's hypertrophy review found both ≤60s and >60s
+  useful, with only a possible longer-rest advantage in trained participants and too few similar
+  studies for a firm cutoff. The 2018 strength review supports >2 minutes for maximizing strength
+  in resistance-trained people but says 60–120s is sufficient for untrained people. The 2024
+  Bayesian review found a small benefit for >60s versus shorter rest, but no appreciable
+  hypertrophy difference above 90s, substantial uncertainty/heterogeneity, and insufficient
+  trained-participant data for a stronger experience-specific rule.
+
+  Therefore 90s for beginner compounds is defensible: it is below the commonly cited 2-minute
+  heuristic, but above 60s and within the review's 60–120s untrained range. The technique-under-
+  fatigue concern is real, so this is a default rather than a universal optimum; the app already
+  permits an exercise-specific rest preference. Beginner isolation at 60s is the time-efficient
+  boundary for a lower-systemic-demand movement. The evidence suggests that >60s may have a small
+  average benefit, but does not establish a movement- or experience-specific minimum that would
+  justify changing only this cell. The existing profile still ascends with experience and with
+  compound-ness: 90/120/150s for compounds and 60/75/90s for isolations.
+
+  The new 8–15 hypertrophy band exposes a legitimate future personalization gap: higher-rep,
+  near-failure sets can need more recovery, but the reviewed meta-analysis did not establish a
+  validated rep-specific rest multiplier and did not find a meaningful failure-endpoint
+  interaction. Adding a static rep adjustment now would therefore create false precision; effort,
+  load, and readiness are better candidates for a future autoregulated rest surface. No change was
+  made to `generator.ts`, `generator.test.ts`, `Workout-Generator-Spec.md`, the multiplier
+  structure, or the 15-second granularity. Required focused tests remain the gate for this review.
+
 - **UI refactor — shared Button primitive (2026-08-14):** added and exported `Button` with
   `primary`/`secondary`/`ghost`/`danger` variants, `sm`/`md` sizes, ref forwarding, native button
   props, default `type="button"`, merged `className`, shared radius/focus/disabled treatment, and
