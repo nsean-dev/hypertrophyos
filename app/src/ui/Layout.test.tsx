@@ -14,6 +14,12 @@ vi.mock('./ErrorToast', () => ({
 type TabLabel = 'Workout' | 'Body' | 'Targets' | 'Log'
 
 const tabLabels: TabLabel[] = ['Workout', 'Body', 'Targets', 'Log']
+const headerRoutes = [
+  { label: 'Library', path: '/library' },
+  { label: 'Settings', path: '/settings' },
+] as const
+
+type HeaderRouteLabel = (typeof headerRoutes)[number]['label']
 
 function renderLayout(initialEntry = '/') {
   return render(
@@ -34,14 +40,32 @@ function renderLayout(initialEntry = '/') {
   )
 }
 
-function expectOnlyTabActive(activeLabel: TabLabel) {
+function expectOnlyTabActive(activeLabel: TabLabel | null) {
   for (const label of tabLabels) {
     const link = screen.getByRole('link', { name: label })
     expect(link).toBeVisible()
     if (label === activeLabel) {
       expect(link).toHaveAttribute('aria-current', 'page')
+      expect(link).toHaveClass('text-accent')
     } else {
       expect(link).not.toHaveAttribute('aria-current')
+      expect(link).toHaveClass('text-muted-deep')
+    }
+  }
+}
+
+function expectOnlyHeaderRouteActive(activeLabel: HeaderRouteLabel) {
+  for (const { label, path } of headerRoutes) {
+    const link = screen.getByRole('link', { name: label })
+    expect(link).toBeVisible()
+    expect(link).toHaveAccessibleName(label)
+    expect(link).toHaveAttribute('href', path)
+    if (label === activeLabel) {
+      expect(link).toHaveAttribute('aria-current', 'page')
+      expect(link).toHaveClass('bg-surface-2', 'text-accent')
+    } else {
+      expect(link).not.toHaveAttribute('aria-current')
+      expect(link).toHaveClass('text-muted', 'hover:text-ink')
     }
   }
 }
@@ -75,6 +99,22 @@ describe('Layout', () => {
     expectOnlyTabActive('Log')
   })
 
+  it('labels the Library route and marks its header link active', () => {
+    renderLayout('/library')
+
+    expect(screen.getByRole('heading', { name: 'Library screen' })).toBeVisible()
+    expectOnlyTabActive(null)
+    expectOnlyHeaderRouteActive('Library')
+  })
+
+  it('labels the Settings route and marks its header link active', () => {
+    renderLayout('/settings')
+
+    expect(screen.getByRole('heading', { name: 'Settings screen' })).toBeVisible()
+    expectOnlyTabActive(null)
+    expectOnlyHeaderRouteActive('Settings')
+  })
+
   it.each([
     ['/workout/session-1', 'Active workout screen'],
     ['/log/session-1', 'Log detail screen'],
@@ -93,7 +133,13 @@ describe('Layout', () => {
     const user = userEvent.setup()
     renderLayout('/workout/session-1')
 
-    await user.click(screen.getByRole('link', { name: 'Workout' }))
+    const workoutLink = screen.getByRole('link', { name: 'Workout' })
+    expect(workoutLink).toHaveAccessibleName('Workout')
+    expect(workoutLink).toHaveAttribute('href', '/')
+    expect(workoutLink).not.toHaveAttribute('aria-current')
+    expect(workoutLink).toHaveClass('text-muted-deep')
+
+    await user.click(workoutLink)
 
     expect(screen.getByRole('heading', { name: 'Workout screen' })).toBeVisible()
     expectOnlyTabActive('Workout')

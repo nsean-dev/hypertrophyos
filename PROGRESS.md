@@ -6,6 +6,12 @@
 
 ## 2026-08-13
 
+- **P4 — Layout navigation coverage (2026-08-13):** added focused jsdom coverage for the Library
+  and Settings route labels, destinations, active styling, and inactive bottom-tab state. The
+  active-workout return link is also checked for its accessible label, root destination, and
+  preserved non-active styling before navigation. Verification: required `lint`, full `test`,
+  `build`, and `git diff --check` gates passed.
+
 - **P4 — App bootstrap state coverage (2026-08-13):** added isolated jsdom tests for the shell
   loading fallback, incomplete-onboarding branch, and completed-settings router branch. Dexie,
   live-query, lazy route components, and router plumbing are mocked; the captured loader callback
