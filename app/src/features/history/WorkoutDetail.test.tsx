@@ -317,6 +317,45 @@ const ENHANCED_REPORT = {
   exercises: [],
 }
 
+const EMPTY_COMPLETED_WORKOUT: Workout = {
+  ...WORKOUT,
+  id: 'workout-empty-completed',
+  name: 'Empty completed workout',
+  generationReasons: [],
+}
+
+const EMPTY_COMPLETED_BENCH_WE: WorkoutExercise = {
+  ...COMPLETED_BENCH_WE,
+  id: 'we-empty-completed-bench',
+  workoutId: EMPTY_COMPLETED_WORKOUT.id,
+}
+
+const EMPTY_COMPLETED_REPORT = {
+  ...ENHANCED_REPORT,
+  workoutId: EMPTY_COMPLETED_WORKOUT.id,
+  workoutName: EMPTY_COMPLETED_WORKOUT.name,
+  durationMin: undefined,
+  volumeKg: 0,
+  calories: 0,
+  prs: [],
+  muscleTargetProgress: {
+    ...ENHANCED_REPORT.muscleTargetProgress,
+    muscles: [],
+    overallPct: 0,
+    goalsHit: 0,
+    totalMuscles: 0,
+  },
+  recoveryImpact: {
+    ...ENHANCED_REPORT.recoveryImpact,
+    muscles: [],
+    overallRecovery: 100,
+    mostFatiguedMuscles: [],
+    mostFreshMuscles: [],
+  },
+  nextSessionHints: [],
+  exercises: [],
+}
+
 function renderDetail() {
   return render(<WorkoutDetail />)
 }
@@ -658,16 +697,27 @@ describe('WorkoutDetail', () => {
     expect(screen.getByRole('button', { name: 'Export full backup' })).toBeEnabled()
   })
 
-  it('keeps the basic workout detail usable when report generation fails', async () => {
+  it('keeps the basic workout detail usable when report generation and copy fail', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
     mocks.buildEnhancedWorkoutReport.mockRejectedValue(new Error('report failed'))
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(window.navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText },
+    })
+    const user = userEvent.setup()
 
     renderDetail()
 
     expect(await screen.findByText('Report unavailable; the workout details are still available below.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Copy Report' }))
+
+    expect(await screen.findByText('Copy failed')).toBeVisible()
     expect(screen.getByRole('heading', { name: WORKOUT.name })).toBeVisible()
     expect(screen.getByText('2 exercises')).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Post-workout report' })).not.toBeInTheDocument()
+    expect(writeText).not.toHaveBeenCalled()
+    expect(mocks.reportError).toHaveBeenCalledWith(expect.any(Error), 'Could not prepare workout report')
   })
 
   it('shows the save busy state and then confirms the saved template', async () => {
@@ -690,18 +740,40 @@ describe('WorkoutDetail', () => {
     expect(screen.getByRole('button', { name: 'Save as Template' })).toBeEnabled()
   })
 
-  it('renders missing and empty workout results without crashing', () => {
+  it('shows an accessible not-found state for a missing workout id', () => {
+    routerMocks.params = { workoutId: 'missing-workout' }
     vi.mocked(useLiveQuery).mockReturnValue(null)
-    const view = renderDetail()
+
+    renderDetail()
 
     expect(screen.getByText('Workout not found.')).toBeVisible()
+    expect(screen.queryByRole('heading', { name: WORKOUT.name })).not.toBeInTheDocument()
+  })
 
-    vi.mocked(useLiveQuery).mockReturnValue({ workout: WORKOUT, blocks: [] })
-    view.rerender(<WorkoutDetail />)
+  it('renders an accessible empty report for a completed workout with no logged sets', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue({
+      workout: EMPTY_COMPLETED_WORKOUT,
+      blocks: [{ we: EMPTY_COMPLETED_BENCH_WE, exercise: BENCH, sets: [] }],
+    })
+    mocks.buildEnhancedWorkoutReport.mockResolvedValue(EMPTY_COMPLETED_REPORT)
 
-    expect(screen.getByRole('heading', { name: WORKOUT.name })).toBeVisible()
-    expect(screen.getByText('0 exercises')).toBeVisible()
+    renderDetail()
+
+    expect(await screen.findByRole('heading', { name: 'Post-workout report' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: EMPTY_COMPLETED_WORKOUT.name })).toBeVisible()
+    expect(screen.getByText('1 exercises')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Save as Template' })).toBeDisabled()
+    expect(screen.getByRole('heading', { name: 'Personal records' })).toBeVisible()
+    expect(screen.getByText('No new personal records detected.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Weekly muscle targets' })).toBeVisible()
+    expect(screen.getByText('0% · 0/0 met')).toBeVisible()
+    expect(screen.getByText('No weekly target data is available yet.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Recovery impact' })).toBeVisible()
+    expect(screen.getByText('100% overall')).toBeVisible()
+    expect(screen.getByText('No dominant recovery impact detected.')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Next session' })).toBeVisible()
+    expect(screen.getByText('Keep following your current plan.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Copy Report' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Share Report' })).toBeEnabled()
   })
 })

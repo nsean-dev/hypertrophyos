@@ -6,6 +6,14 @@
 
 ## 2026-08-14
 
+- **P4 — Workout detail empty-report coverage (2026-08-14):** added focused UI coverage for a
+  missing workout id, a completed workout with no logged sets and safe empty report sections, and
+  report-generation/copy failures that preserve the basic detail view. Existing share, backup, and
+  non-empty report-section cases remain separate; the tests use mocked report/data boundaries and
+  never invoke browser downloads. Verification: focused WorkoutDetail suite (16/16),
+  `npm --prefix app run lint`, full `npm --prefix app run test` (940/940 across 113 files),
+  `npm --prefix app run build` including `check:public-build`, and `git diff --check` passed.
+
 - **Aesthetics — touch tap targets now meet the 44px minimum (2026-08-14):** measured in the running
   app at 375px, **every one of the 21 interactive controls on the onboarding screen was under the
   44px Apple HIG / WCAG 2.5.5 minimum** — filter chips at 24px, and even the primary "Next" button
