@@ -5,6 +5,7 @@ import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
 import { cacheImageUrls } from '../../lib/offlineImages'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
+import EmptyState from '../../ui/EmptyState'
 import { reportError } from '../../ui/errors'
 import ExerciseFeedbackControl from './ExerciseFeedbackControl'
 import CustomExerciseForm from './CustomExerciseForm'
@@ -27,9 +28,19 @@ export default function ExerciseDetail() {
 
   if (!exercise) {
     return (
-      <div className="p-6 text-center text-sm text-muted-deep">
-        Exercise not found. Return to the library and choose another exercise.
-      </div>
+      <EmptyState
+        title="Exercise not found"
+        description="This exercise is no longer available. Return to the library to choose another one."
+        action={(
+          <button
+            type="button"
+            onClick={() => navigate('/library')}
+            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+          >
+            Open exercise library
+          </button>
+        )}
+      />
     )
   }
 

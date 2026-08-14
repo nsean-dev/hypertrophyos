@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, migrateLegacyDatabase } from './db/db'
 import { hydrateCustomExercises } from './db/content'
 import Layout from './ui/Layout'
+import LoadingState from './ui/LoadingState'
 
 const WorkoutHome = lazy(() => import('./features/workout/WorkoutHome'))
 const ActiveWorkout = lazy(() => import('./features/workout/ActiveWorkout'))
@@ -20,7 +21,7 @@ const PlanScreen = lazy(() => import('./features/plan/PlanScreen'))
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding'))
 
 function PageFallback() {
-  return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
+  return <LoadingState label="Loading app" />
 }
 
 const router = createBrowserRouter([

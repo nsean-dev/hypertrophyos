@@ -6,6 +6,53 @@
 
 ## 2026-08-14
 
+- **UX — one consistent empty and loading state pattern (2026-08-14):** defined and applied two
+  shared presentation contracts. `EmptyState` is a dashed, card-shaped state with a clear title
+  naming what is missing, a description explaining why it is empty or what will fill it, and one
+  real action control when a safe filling action exists. `LoadingState` uses the same card shape;
+  its `skeleton` variant is used for predictable widgets/list content, while its plain `message`
+  variant is used for route-level or otherwise unpredictable work. Skeletons expose an accessible
+  `role="status"` name without duplicating visible loading copy; message labels do not use bare
+  ellipses. Both components have focused tests. No engine, schema, or source-data behavior changed.
+
+  First-run pass: cleared the local-data test fixture, completed the existing onboarding path, and
+  walked the no-logged-workout state through every app route and reachable child surface. This
+  workspace has no installed browser executable, so the walk was deterministic route/component
+  coverage rather than a live visual browser session; the table records the audited before/after
+  copy. `/log/:workoutId` was checked through its invalid-id fallback and the empty report path was
+  covered by the existing empty-workout fixture.
+
+  | Screen / surface | Before this pass | After this pass |
+  |---|---|---|
+  | Onboarding | No empty state; setup fields are the first-run task. | Unchanged; onboarding remains the first-run task. |
+  | Workout Home — recent workouts | `No workouts yet. Start one above, or import your history from Settings.` | **No completed workouts yet** — `Generate a workout to create your first completed session.` + **Generate a workout**. |
+  | Workout Home — saved workouts | `Save a finished workout as a template, or import one from another HypertrophyOS device.`; unresolved data also fell through to the empty copy. | Unresolved data uses a shared skeleton; resolved empty state is **No saved workouts yet** — `Import a template to add your first reusable workout.` + **Import a template**. |
+  | Workout Home — recovery / analytics widgets | Mixed bare loading messages such as `Loading recovery data...`, plus sentence-only empty cards for strength trend, PRs, volume, and top exercises. Fresh recovery already correctly says `All muscles fresh` after the earlier duplicate-muscle fix. | Predictable widget loads use shared skeletons; empty cards name the missing result and next step, including **No strength trend yet**, **No recent personal records**, **No working-set volume this week**, and **No rep-based exercise work this week**. Fresh recovery remains **All muscles fresh**. |
+  | Workout Home — program widgets | `No active program. Create or activate one in My plan ...` and `No upcoming program day` were prose inside bespoke cards. | Shared empty cards explain the missing program/day and provide **Open My plan** or **Edit program**. |
+  | Workout Home — body composition | `Add a body snapshot in Body to track weight and body-fat trends.` | **No body snapshot yet** — same reason plus **Add snapshot**. |
+  | Body — Recovery and Strength tabs | Recovery metric said `No workouts yet — log a workout to start recovery tracking.`; zero strength score said `Log some weighted sets to build your score.` | Recovery says `No workout has been logged yet. Log one to start recovery tracking.`; zero score says **No strength score yet. Log weighted sets to build it.** Route loads use the shared message state. |
+  | Body — Composition tab | `No snapshots yet`, `Not enough weight history yet.`, `Not enough body-fat history yet.`, and `No body snapshots yet. Add a snapshot above to start tracking.` | Standard empty cards: **Not enough weight history**, **Not enough body-fat history**, and **No body snapshots yet**, each explaining that another snapshot is needed and offering **Add snapshot**. |
+  | Body — Progress photos tab | `No photos yet`, `Add two front photos to compare.`, and `No progress photos yet. Add a photo above to start tracking.` | Standard empty cards: **No front comparison yet** and **No progress photos yet**, with the reason and **Add photo** action. |
+  | Body — muscle strength detail | Invalid route and trend used bare sentences: `Muscle not found`, `Loading...`, and `Not enough history in this range yet. Log more workouts to see a trend.` | Invalid route uses **Muscle not found** + **Open Body**; trend uses shared skeleton/message loading and **Not enough history for this trend** with the logging next step. |
+  | Targets | Current zero-set targets were a valid derived view; `Recent weeks` rendered blank when history was empty. | Valid zero-set target view remains; empty recent history now says **No target history yet** — complete working sets, with **Start a workout**. |
+  | Log | `No completed workouts yet. Start a workout or add a past workout to build your history.` | **No completed workouts yet** — `History stays empty until a workout is completed.` + **Add past workout**. |
+  | My plan | Sentence-only states for `No structured programs yet`, `No saved gym profiles yet`, `No saved workouts available`, empty program days, and empty program-day exercises; mixed loading sentences. | Shared empty cards explain each missing plan object; predictable saved-workout/day loads use skeletons, and each state points to the adjacent create/add control. |
+  | Exercise library | `No exercises match your search. Adjust the search or filters to find an exercise.` | **No exercises match these filters** — `Try a different search or clear the filters...` + **Clear search and filters**. |
+  | Exercise detail | Missing exercise route used a bare `Exercise not found` sentence; missing equipment is a content field, not an empty screen. | **Exercise not found** — the record is unavailable + **Open exercise library**. |
+  | Exercise history | `Loading...` and `No history yet for this exercise. Log it in a workout to start building history.` | Shared message loading; **No history for this exercise yet** — log it in a workout + **Open Workout**. |
+  | Active workout | `Loading...`; the no-set finish/discard confirmations intentionally explain the consequence of acting on an empty workout. | Shared **Loading active workout** message; confirmation copy retained because it is a destructive-action guard, not a collection empty state. |
+  | Workout detail / report | Invalid route said `Workout not found.`; empty report sections used sentence-only PR/target/recovery fallbacks. | Invalid route uses **Workout not found** with **Open history**; report sections use shared empty cards such as **No new personal records**, **No weekly target data yet**, and **No dominant recovery impact**. |
+  | Settings | No empty state; local-storage, backup, install, and data-management controls are available on first run. | Unchanged. |
+
+  The recovery hook still expects the engine to return the canonical muscle list and the widget
+  keeps `undefined`/empty results in its loading branch; that contract was not papered over here.
+  A fresh no-history result with the expected list renders one honest `All muscles fresh` summary,
+  never the same muscle twice. If an empty array appears in a live build, it remains an engine/data
+  investigation rather than a view-level workaround.
+  Verification: required `npm --prefix app run test -- --run` (**956/956 across 116 files**),
+  `npm --prefix app run lint`, and production `npm --prefix app run build` including
+  `check:public-build` all pass.
+
 - **A11y — raised secondary text tokens to meet AA contrast (2026-08-14):** changed the shared
   `muted-deep` token from `#8A7E76` to the smallest practical warm-neutral lift that clears 4.5:1
   on every observed background, `#A2968E`. The four named surfaces alone would clear with

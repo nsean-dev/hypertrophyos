@@ -38,6 +38,8 @@ import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
 import { listReplacementCandidates } from '../../engines/replacement'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { reportError, surface } from '../../ui/errors'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
 import { TemplatePrescriptionForm } from '../../ui/TemplatePrescriptionForm'
 import {
@@ -796,10 +798,26 @@ export default function WorkoutHome() {
           className="hidden"
         />
         {templateMessage && <p className="text-xs text-muted">{templateMessage}</p>}
-        {templateList.length === 0 ? (
-          <p className="rounded-card border border-dashed border-ink/10 p-4 text-center text-sm text-muted-deep">
-            Save a finished workout as a template, or import one from another HypertrophyOS device.
-          </p>
+        {templates === undefined ? (
+          <LoadingState
+            label="Loading saved workouts"
+            variant="skeleton"
+            className="border-0 bg-transparent p-0"
+          />
+        ) : templateList.length === 0 ? (
+          <EmptyState
+            title="No saved workouts yet"
+            description="Import a template to add your first reusable workout."
+            action={(
+              <button
+                type="button"
+                onClick={() => templateFileRef.current?.click()}
+                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+              >
+                Import a template
+              </button>
+            )}
+          />
         ) : (
           <ul className="flex flex-col gap-2">
             {templateList.map(({ template, exerciseCount }) => (
@@ -912,11 +930,27 @@ export default function WorkoutHome() {
 
       <div>
         <p className="eyebrow mb-2">Recent workouts</p>
-        {recentSorted.length === 0 ? (
-          <p className="rounded-card border border-dashed border-ink/10 p-4 text-center text-sm text-muted-deep">
-            No workouts yet. Start one above, or import your history from{' '}
-            <span className="text-muted">Settings</span>.
-          </p>
+        {recent === undefined ? (
+          <LoadingState
+            label="Loading recent workouts"
+            variant="skeleton"
+            className="border-0 bg-transparent p-0"
+          />
+        ) : recentSorted.length === 0 ? (
+          <EmptyState
+            title="No completed workouts yet"
+            description="Generate a workout to create your first completed session."
+            action={(
+              <button
+                type="button"
+                onClick={() => void generate()}
+                disabled={generating}
+                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
+              >
+                {generating ? 'Generating...' : 'Generate a workout'}
+              </button>
+            )}
+          />
         ) : (
           <ul className="flex flex-col gap-2">
             {recentSorted.map((w) => (
@@ -997,10 +1031,16 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
   }
 
   if (exercises === undefined) {
-    return <p className="mt-3 text-xs text-muted-deep">Loading exercises...</p>
+    return <LoadingState label="Loading saved workout exercises" variant="skeleton" className="mt-3 border-0 bg-transparent p-0" />
   }
   if (exercises.length === 0) {
-    return <p className="mt-3 text-xs text-muted-deep">No exercises in this saved workout. Add an exercise above to build it.</p>
+    return (
+      <EmptyState
+        className="mt-3"
+        title="No exercises in this saved workout"
+        description="Add an exercise above to build this reusable workout."
+      />
+    )
   }
   return (
     <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
@@ -1031,9 +1071,11 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 >
                   <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
                   {replacementCandidates.length === 0 ? (
-                    <p className="mt-1 text-xs text-muted-deep">
-                      No eligible alternatives match this exercise and your current plan. Try another exercise or adjust the plan.
-                    </p>
+                    <EmptyState
+                      className="mt-2"
+                      title="No eligible alternatives"
+                      description="Try another exercise or adjust the plan to broaden replacements."
+                    />
                   ) : (
                     <div className="mt-1.5 grid gap-1.5">
                       {replacementCandidates.map((candidate) => (

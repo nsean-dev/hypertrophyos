@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router'
 import { useMuscleScoreSeries, useStrength } from '../../ui/hooks'
 import { muscleGroupById, REGION_LABELS } from '../../lib/muscleMap'
 import TrendChart from '../../ui/TrendChart'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 
 export default function MuscleStrengthDetail() {
   const { muscleId } = useParams()
@@ -15,11 +17,22 @@ export default function MuscleStrengthDetail() {
 
   if (!group) {
     return (
-      <div className="p-6 text-center text-sm text-muted-deep">
-        Muscle not found. Return to the Body tab and choose another muscle.
-      </div>
+      <EmptyState
+        title="Muscle not found"
+        description="This muscle is not available. Return to the Body tab to choose another one."
+        action={(
+          <button
+            type="button"
+            onClick={() => navigate('/body')}
+            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+          >
+            Open Body
+          </button>
+        )}
+      />
     )
   }
+  if (strength === undefined) return <LoadingState label="Loading muscle strength" />
   const current = strength?.perMuscle.find((m) => m.muscleGroupId === id)?.score ?? 0
 
   return (

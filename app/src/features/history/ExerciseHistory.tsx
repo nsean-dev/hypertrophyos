@@ -13,6 +13,8 @@ import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../.
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
 import TrendChart from '../../ui/TrendChart'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import type { ExerciseSet } from '../../types'
 
 interface Session {
@@ -59,12 +61,22 @@ export default function ExerciseHistory() {
 
   if (!exercise) {
     return (
-      <div className="p-6 text-center text-sm text-muted-deep">
-        Exercise not found. Return to the library and choose another exercise.
-      </div>
+      <EmptyState
+        title="Exercise not found"
+        description="This exercise is no longer available. Return to the library and choose another one."
+        action={(
+          <button
+            type="button"
+            onClick={() => navigate('/library')}
+            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+          >
+            Open exercise library
+          </button>
+        )}
+      />
     )
   }
-  if (sessions === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
+  if (sessions === undefined) return <LoadingState label="Loading exercise history" />
   const list = sessions
   const loggedSets = list.flatMap((s) => s.sets)
   const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
@@ -176,9 +188,19 @@ export default function ExerciseHistory() {
       )}
 
       {list.length === 0 ? (
-        <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-          No history yet for this exercise. Log it in a workout to start building history.
-        </p>
+        <EmptyState
+          title="No history for this exercise yet"
+          description="Log this exercise in a workout to start building its history."
+          action={(
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+            >
+              Open Workout
+            </button>
+          )}
+        />
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((s, i) => {

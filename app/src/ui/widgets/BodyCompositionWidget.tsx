@@ -6,10 +6,12 @@ import { filterRowsAt } from '../../lib/historyTime'
 import { formatWeight } from '../../lib/units'
 import { useSettings } from '../hooks'
 import Sparkline from '../Sparkline'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 function formatDate(ms: number | null): string {
   return ms == null
-    ? 'No snapshots yet'
+    ? 'Add a snapshot to begin'
     : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
@@ -61,12 +63,7 @@ export function BodyCompositionWidget() {
   const settings = useSettings()
 
   if (metrics === undefined) {
-    return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Body composition</p>
-        <p className="mt-1 text-sm text-muted-deep">Loading body data...</p>
-      </div>
-    )
+    return <LoadingState label="Loading body composition" variant="skeleton" title="Body composition" />
   }
 
   const summary = summarizeBodyMetrics(filterRowsAt(metrics, Date.now()))
@@ -89,9 +86,12 @@ export function BodyCompositionWidget() {
       </div>
 
       {!hasMetric ? (
-        <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-          Add a body snapshot in Body to track weight and body-fat trends.
-        </p>
+        <EmptyState
+          className="mt-4"
+          title="No body snapshot yet"
+          description="Add a snapshot in Body to track weight and body-fat trends."
+          action={<Link to="/body?view=composition" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</Link>}
+        />
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <MetricTrend

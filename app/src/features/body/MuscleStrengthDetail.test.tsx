@@ -99,6 +99,17 @@ describe('MuscleStrengthDetail', () => {
     expect(screen.getByText(`Current ${selectedMuscle.name} strength`).previousElementSibling).toHaveTextContent('—')
   })
 
+  it('shows an actionable state when the route names an unknown muscle', async () => {
+    routerMocks.params = { muscleId: '999' }
+
+    renderDetail()
+
+    expect(screen.getByText('Muscle not found')).toBeVisible()
+    expect(screen.getByText('This muscle is not available. Return to the Body tab to choose another one.')).toBeVisible()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open Body' }))
+    expect(routerMocks.navigate).toHaveBeenCalledWith('/body')
+  })
+
   it('navigates back when the Back button is clicked', async () => {
     const user = userEvent.setup()
     renderDetail()

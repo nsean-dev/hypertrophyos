@@ -77,7 +77,7 @@ describe('Body recovery and muscle navigation', () => {
 
     renderBody()
 
-    expect(screen.getByText('Loading recovery...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading recovery' })).toBeVisible()
     expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
   })
 
@@ -154,7 +154,8 @@ describe('Body recovery and muscle navigation', () => {
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
     expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('71')
     expect(screen.getByText('Strength score over time')).toBeVisible()
-    expect(screen.getByText('Not enough history in this range yet. Log more workouts to see a trend.')).toBeVisible()
+    expect(screen.getByText('Not enough history for this trend')).toBeVisible()
+    expect(screen.getByText('Log more workouts in this range to see the trend.')).toBeVisible()
     expect(
       screen.getByText('Based on recent weighted lifts for Chest, normalized to bodyweight and faded over time.'),
     ).toBeVisible()
@@ -174,7 +175,7 @@ describe('Body recovery and muscle navigation', () => {
     await user.click(screen.getByRole('button', { name: 'strength' }))
 
     expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('—')
-    expect(screen.getByText('Log some weighted sets to build your score.')).toBeVisible()
+    expect(screen.getByText('No strength score yet. Log weighted sets to build it.')).toBeVisible()
     expect(screen.getByText('0/14 muscle groups scored — tap a muscle for its trend.')).toBeVisible()
 
     const chestLink = screen.getByRole('link', { name: /^Chest —$/ })

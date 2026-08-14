@@ -258,7 +258,7 @@ describe('PlanScreen plan input edges', () => {
     const zeroDayReports = screen.getAllByText('0 selected')
     expect(zeroDayReports).toHaveLength(2)
     for (const report of zeroDayReports) expect(report).toBeVisible()
-    expect(screen.getByText('Loading saved workouts...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading saved workouts' })).toBeVisible()
     const mondayButtons = screen.getAllByRole('button', { name: 'Mon' })
     expect(mondayButtons).toHaveLength(2)
     for (const button of mondayButtons) expect(button).toBeEnabled()

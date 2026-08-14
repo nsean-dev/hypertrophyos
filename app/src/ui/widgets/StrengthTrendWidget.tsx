@@ -2,6 +2,8 @@ import { useStrength, useStrengthSeries } from '../hooks'
 import { muscleName } from '../../lib/muscleMap'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import Sparkline from '../Sparkline'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 interface StrengthTrendWidgetProps {
   programId?: string | null
@@ -15,35 +17,21 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
 
   if (!strength || !strengthSeries) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Strength trend</p>
-            <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
-            <p className="mt-1 text-sm text-muted-deep">Loading strength data...</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <div className="h-5 w-5 text-muted">↑↓</div>
-          </div>
-        </div>
-      </div>
+      <LoadingState
+        label="Loading strength trend"
+        variant="skeleton"
+        title="Strength trend"
+        description={scopeLabel}
+      />
     )
   }
 
   if (strengthSeries.length === 0) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Strength trend</p>
-            <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
-            <p className="mt-1 text-sm text-muted-deep">Log working sets to build your strength trend.</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <div className="h-5 w-5 text-muted">↑↓</div>
-          </div>
-        </div>
-      </div>
+      <EmptyState
+        title="No strength trend yet"
+        description={`Log working sets to build this trend · ${scopeLabel}.`}
+      />
     )
   }
 

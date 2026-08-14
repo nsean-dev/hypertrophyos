@@ -94,12 +94,15 @@ describe('ExerciseDetail', () => {
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
   })
 
-  it('shows a not-found message for an unknown exercise', () => {
+  it('shows an actionable not-found state for an unknown exercise', async () => {
     routerMocks.params = { exerciseId: 'missing-exercise' }
 
     renderDetail()
 
-    expect(screen.getByText('Exercise not found. Return to the library and choose another exercise.')).toBeVisible()
+    expect(screen.getByText('Exercise not found')).toBeVisible()
+    expect(screen.getByText('This exercise is no longer available. Return to the library to choose another one.')).toBeVisible()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Open exercise library' }))
+    expect(routerMocks.navigate).toHaveBeenCalledWith('/library')
   })
 
   it('renders exercise metadata, muscles, image alts, and instructions in order', () => {

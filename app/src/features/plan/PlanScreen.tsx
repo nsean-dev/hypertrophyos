@@ -59,6 +59,8 @@ import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingS
 import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
 import { TemplatePrescriptionForm } from '../../ui/TemplatePrescriptionForm'
 import type { ProgramSettingsPatch, TemplateSummary } from '../../db/operations'
@@ -236,9 +238,17 @@ function MachineStationEditor({
     >
       <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-deep">
-            {profiles.length === 0 ? 'No named stations yet. Add a station to map machine-specific loads.' : `${profiles.length} named station${profiles.length === 1 ? '' : 's'}`}
-          </p>
+          {profiles.length === 0 ? (
+            <EmptyState
+              className="flex-1"
+              title="No machine stations yet"
+              description="Add a station to map machine-specific loads."
+            />
+          ) : (
+            <p className="text-xs text-muted-deep">
+              {profiles.length} named station{profiles.length === 1 ? '' : 's'}
+            </p>
+          )}
           <button
             type="button"
             onClick={addStation}
@@ -344,7 +354,11 @@ function MachineStationEditor({
           )
         })}
         {profiles.length > 0 && visibleExercises.length === 0 && (
-          <p className="text-xs text-muted-deep">No machine exercises match this filter.</p>
+          <EmptyState
+            className="mt-2"
+            title="No machine exercises match this filter"
+            description="Clear the filter to see the machine exercises available for mapping."
+          />
         )}
       </div>
     </Field>
@@ -688,7 +702,11 @@ export default function PlanScreen() {
           />
           {programMessage && <p className="text-xs text-muted">{programMessage}</p>}
           {programList.length === 0 ? (
-            <p className="text-xs text-muted-deep">No structured programs yet. Create or import a program above to get started.</p>
+            <EmptyState
+              className="mt-2"
+              title="No structured programs yet"
+              description="Create or import a program above to organize your workout days."
+            />
           ) : (
             <div className="flex flex-col gap-2">
               {programList.map(({ program, dayCount }) => {
@@ -1024,7 +1042,11 @@ export default function PlanScreen() {
           })}
         </div>
         {visibleFocusExercises.length === 0 && (
-          <p className="mt-2 text-xs text-muted-deep">No strength exercises match that search.</p>
+          <EmptyState
+            className="mt-2"
+            title="No focus exercises match that search"
+            description="Try a different search to choose a focus lift."
+          />
         )}
         {focusExerciseOptions.length > visibleFocusExercises.length && focusQuery === '' && (
           <p className="mt-2 text-xs text-muted-deep">Search to find another lift.</p>
@@ -1043,7 +1065,11 @@ export default function PlanScreen() {
             Save current setup
           </button>
           {(gymProfiles ?? []).length === 0 ? (
-            <p className="text-xs text-muted-deep">No saved gym profiles yet. Save the current setup above to reuse it.</p>
+            <EmptyState
+              className="mt-2"
+              title="No saved gym profiles yet"
+              description="Save the current setup above to reuse equipment and loading settings."
+            />
           ) : (
             <div className="flex flex-col gap-2">
               {(gymProfiles ?? []).map(({ profile, equipment }) => {
@@ -1696,7 +1722,11 @@ function ProgramFocusExerciseFields({
         })}
       </div>
       {visibleExercises.length === 0 && (
-        <p className="mt-2 text-xs text-muted-deep">No strength exercises match that search.</p>
+        <EmptyState
+          className="mt-2"
+          title="No focus exercises match that search"
+          description="Try a different search to choose a program focus lift."
+        />
       )}
       {focusExerciseOptions.length > visibleExercises.length && normalizedQuery === '' && (
         <p className="mt-2 text-xs text-muted-deep">Search to find another lift.</p>
@@ -1973,9 +2003,16 @@ function ProgramCreator({
         </div>
       </Field>
       {templates === undefined ? (
-        <p className="text-xs text-muted-deep">Loading saved workouts...</p>
+        <LoadingState
+          label="Loading saved workouts"
+          variant="skeleton"
+          className="border-0 bg-transparent p-0"
+        />
       ) : templateList.length === 0 ? (
-        <p className="text-xs text-muted-deep">No saved workouts available. Create and save a workout first.</p>
+        <EmptyState
+          title="No saved workouts available"
+          description="Create and save a workout before using it as a program day."
+        />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {templateList.map(({ template, exerciseCount }) => {
@@ -2177,7 +2214,7 @@ function ProgramDayEditor({
   }
 
   if (exercises === undefined) {
-    return <p className="border-t border-ink/[0.07] pt-2 text-xs text-muted-deep">Loading exercises...</p>
+    return <LoadingState label="Loading program-day exercises" variant="skeleton" className="mt-2 border-0 bg-transparent p-0" />
   }
   if (isRestDay) {
     return (
@@ -2231,11 +2268,19 @@ function ProgramDayEditor({
           </button>
         </div>
         {exerciseOptions.length === 0 && (
-          <p className="text-[11px] text-muted-deep">No exercises match that search.</p>
+          <EmptyState
+            className="mt-2"
+            title="No exercises match that search"
+            description="Try a different search to add an exercise to this program day."
+          />
         )}
       </div>
       {exercises.length === 0 ? (
-        <p className="mt-2 text-xs text-muted-deep">No exercises in this program day. Add an exercise above to build this day.</p>
+        <EmptyState
+          className="mt-2"
+          title="No exercises in this program day"
+          description="Add an exercise above to build this training day."
+        />
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
           {exercises.map((slot, index) => {
@@ -2342,9 +2387,11 @@ function ProgramDayEditor({
                       </button>
                     </div>
                     {replacementCandidates.length === 0 ? (
-                      <p className="mt-1 text-xs text-muted-deep">
-                        No eligible alternatives match this exercise and your current plan. Try another exercise or adjust the plan.
-                      </p>
+                      <EmptyState
+                        className="mt-2"
+                        title="No eligible alternatives"
+                        description="Try another exercise or adjust the plan to broaden replacements."
+                      />
                     ) : (
                       <div className="mt-1.5 grid gap-1.5">
                         {replacementCandidates.map((candidate) => (
@@ -2477,7 +2524,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
   }
 
   if (days === undefined) {
-    return <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">Loading days...</p>
+    return <LoadingState label="Loading program days" variant="skeleton" className="mt-3 border-0 bg-transparent p-0" />
   }
   const templateList = templates ?? []
   const addableTemplateList = templateList.filter(({ exerciseCount }) => exerciseCount > 0)
@@ -2511,7 +2558,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
         </button>
       </div>
       {templates === undefined ? (
-        <p className="text-xs text-muted-deep">Loading saved workouts...</p>
+        <LoadingState label="Loading saved workouts" variant="skeleton" className="border-0 bg-transparent p-0" />
       ) : addableTemplateList.length > 0 ? (
         <div className="flex flex-col gap-2 sm:flex-row">
           <select
@@ -2544,7 +2591,10 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
         </p>
       ) : null}
       {days.length === 0 ? (
-        <p className="text-xs text-muted-deep">No days in this program. Add a blank day, rest day, or saved workout above.</p>
+        <EmptyState
+          title="No days in this program"
+          description="Add a blank day, rest day, or saved workout above to make this program startable."
+        />
       ) : (
         <ul className="flex flex-col gap-2">
           {days.map(({ template, exerciseCount }, index) => {

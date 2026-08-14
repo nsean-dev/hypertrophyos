@@ -12,6 +12,8 @@ import { useRecovery, useSettings } from '../hooks'
 import { DumbbellIcon } from '../icons'
 import type { ExerciseSet } from '../../types'
 import type { ReactNode } from 'react'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 function CardShell({
   children,
@@ -80,35 +82,15 @@ export function MaxEffortPromptWidget() {
   }, [recovery, settings.bodyweightKg])
 
   if (recovery === undefined || prompt === undefined) {
-    return (
-      <CardShell ariaLabel="Loading max-effort prompt">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Controlled top set</p>
-            <p className="mt-1 text-sm text-muted-deep">Checking recovery and recent performance...</p>
-          </div>
-          <div className="h-10 w-10 animate-pulse rounded-full bg-ink/5" />
-        </div>
-      </CardShell>
-    )
+    return <LoadingState label="Loading controlled top set prompt" variant="skeleton" title="Controlled top set" />
   }
 
   if (!prompt) {
     return (
-      <CardShell>
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <p className="eyebrow text-muted">Controlled top set</p>
-            <p className="mt-1 text-sm font-medium text-ink">No high-effort prompt yet</p>
-            <p className="mt-1 text-xs leading-5 text-muted-deep">
-              Keep logging consistent recent training without reaching failure, and let your primary muscles recover for a prompt to appear.
-            </p>
-          </div>
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink/5 text-muted">
-            <DumbbellIcon className="h-5 w-5" />
-          </div>
-        </div>
-      </CardShell>
+      <EmptyState
+        title="No controlled top set yet"
+        description="Keep logging consistent training without reaching failure, and let your primary muscles recover for a prompt to appear."
+      />
     )
   }
 

@@ -221,7 +221,7 @@ describe('ExerciseHistory', () => {
   it('shows the loading state while sessions are unresolved', () => {
     renderExerciseHistory()
 
-    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading exercise history' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: EXERCISE.name })).not.toBeInTheDocument()
   })
 
@@ -233,7 +233,8 @@ describe('ExerciseHistory', () => {
 
     expect(screen.getByRole('heading', { name: EXERCISE.name })).toBeVisible()
     expect(screen.getByText('0 logged workouts')).toBeVisible()
-    expect(screen.getByText('No history yet for this exercise. Log it in a workout to start building history.')).toBeVisible()
+    expect(screen.getByText('No history for this exercise yet')).toBeVisible()
+    expect(screen.getByText('Log this exercise in a workout to start building its history.')).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Back' }))

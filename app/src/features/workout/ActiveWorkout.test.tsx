@@ -269,7 +269,7 @@ describe('ActiveWorkout finish flow', () => {
 
     renderWorkout()
 
-    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading active workout' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
   })
 

@@ -216,7 +216,8 @@ describe('WorkoutReportSections', () => {
       nextSessionHints: [],
     })
 
-    expect(screen.getByText('No dominant recovery impact detected.')).toBeVisible()
-    expect(screen.getByText('Keep following your current plan.')).toBeVisible()
+    expect(screen.getByText('No dominant recovery impact')).toBeVisible()
+    expect(screen.getByText('This workout did not produce a single standout recovery change.')).toBeVisible()
+    expect(screen.getByText('Keep following your current plan for the next workout.')).toBeVisible()
   })
 })

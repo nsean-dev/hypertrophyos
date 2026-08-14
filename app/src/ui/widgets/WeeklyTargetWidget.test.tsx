@@ -70,7 +70,7 @@ describe('WeeklyTargetWidget', () => {
 
     render(<WeeklyTargetWidget />)
 
-    expect(screen.getByText('Loading target data...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading weekly targets' })).toBeVisible()
     expect(screen.getByText('All logged workouts')).toBeVisible()
   })
 

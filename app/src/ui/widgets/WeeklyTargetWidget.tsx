@@ -1,6 +1,7 @@
 import { useWeeklyTargets } from '../hooks'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
+import LoadingState from '../LoadingState'
 
 interface WeeklyTargetWidgetProps {
   programId?: string | null
@@ -17,18 +18,12 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
 
   if (!weeklyTargets) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Weekly targets</p>
-            <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
-            <p className="mt-1 text-sm text-muted-deep">Loading target data...</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <div className="h-5 w-5 rounded-full border-2 border-muted" />
-          </div>
-        </div>
-      </div>
+      <LoadingState
+        label="Loading weekly targets"
+        variant="skeleton"
+        title="Weekly targets"
+        description={scopeLabel}
+      />
     )
   }
 

@@ -8,6 +8,7 @@ import { cacheImageUrls, LIBRARY_OFFLINE_EXERCISE_LIMIT } from '../../lib/offlin
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
 import { reportError } from '../../ui/errors'
+import EmptyState from '../../ui/EmptyState'
 import type { Exercise, Region } from '../../types'
 import CustomExerciseForm from './CustomExerciseForm'
 
@@ -466,22 +467,25 @@ export default function Library({
         ))}
         {results.length === 0 && (
           <li className="py-12 text-center">
-            <div className="text-sm text-muted-deep">
-              {debouncedQuery || hasActiveFilters
-                ? 'No exercises match your search. Adjust the search or filters to find an exercise.'
-                : 'No exercises found. Use the search or filters above to find an exercise.'}
-            </div>
-            {(debouncedQuery || hasActiveFilters) && (
-              <button
-                onClick={() => {
-                  setQuery('')
-                  clearAllFilters()
-                }}
-                className="mt-3 text-sm font-medium text-accent hover:text-accent/80"
-              >
-                Clear search and filters
-              </button>
-            )}
+            <EmptyState
+              title={debouncedQuery || hasActiveFilters ? 'No exercises match these filters' : 'No exercises available'}
+              description={
+                debouncedQuery || hasActiveFilters
+                  ? 'Try a different search or clear the filters to browse the library.'
+                  : 'The exercise library has no available records to browse.'
+              }
+              action={(debouncedQuery || hasActiveFilters) ? (
+                <button
+                  onClick={() => {
+                    setQuery('')
+                    clearAllFilters()
+                  }}
+                  className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+                >
+                  Clear search and filters
+                </button>
+              ) : undefined}
+            />
           </li>
         )}
       </ul>

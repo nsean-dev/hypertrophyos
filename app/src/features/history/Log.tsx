@@ -6,6 +6,8 @@ import { getExercise } from '../../db/content'
 import { createPastWorkout } from '../../db/operations'
 import { useSettings, useAchievements } from '../../ui/hooks'
 import { reportError } from '../../ui/errors'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import { effectiveLoad } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import { estimateCalories } from '../../engines/calories'
@@ -76,7 +78,7 @@ export default function Log() {
   }, [settings.bodyweightKg])
 
   if (summaries === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
+    return <LoadingState label="Loading workout history" />
   }
   const list = summaries
 
@@ -207,9 +209,19 @@ export default function Log() {
       )}
 
       {list.length === 0 ? (
-        <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-          No completed workouts yet. Start a workout or add a past workout to build your history.
-        </p>
+        <EmptyState
+          title="No completed workouts yet"
+          description="History stays empty until a workout is completed."
+          action={(
+            <button
+              type="button"
+              onClick={() => setPastFormOpen(true)}
+              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+            >
+              Add past workout
+            </button>
+          )}
+        />
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((s) => (

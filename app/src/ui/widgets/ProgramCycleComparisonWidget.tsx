@@ -3,6 +3,8 @@ import { db } from '../../db/db'
 import { summarizeProgramCycleComparison, type ProgramCycleSummary } from '../../lib/programCycleComparison'
 import { kgToDisplay } from '../../lib/units'
 import { loadAnalyticsSets, useSettings } from '../hooks'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 function formatVolume(valueKg: number, units: 'kg' | 'lb'): string {
   return `${Math.round(kgToDisplay(valueKg, units)).toLocaleString()} ${units}-reps`
@@ -59,12 +61,7 @@ export function ProgramCycleComparisonWidget() {
   }, [activeProgram?.id, settings.bodyweightKg])
 
   if (activeProgram === undefined || comparison === undefined) {
-    return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Cycle comparison</p>
-        <p className="mt-1 text-sm text-muted-deep">Loading program-cycle data...</p>
-      </div>
-    )
+    return <LoadingState label="Loading program cycle comparison" variant="skeleton" title="Cycle comparison" />
   }
 
   if (!activeProgram) return null
@@ -79,18 +76,21 @@ export function ProgramCycleComparisonWidget() {
       </div>
 
       {!comparison ? (
-        <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-          No logged program-cycle work yet. Log program workouts to compare cycles.
-        </p>
+        <EmptyState
+          className="mt-4"
+          title="No logged program-cycle work yet"
+          description="Log program workouts to compare the latest and previous cycles."
+        />
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <CycleStats label="Latest logged" summary={comparison.latest} units={settings.units} />
           {comparison.previous ? (
             <CycleStats label="Previous logged" summary={comparison.previous} units={settings.units} />
           ) : (
-            <div className="rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-              Another logged cycle is needed to show a comparison.
-            </div>
+            <EmptyState
+              title="No previous cycle yet"
+              description="Log another program cycle to show a comparison."
+            />
           )}
         </div>
       )}

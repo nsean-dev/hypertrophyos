@@ -1,23 +1,12 @@
 import { useRecovery } from '../hooks'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import LoadingState from '../LoadingState'
 
 export function RecoveryStatusWidget() {
   const recovery = useRecovery()
 
   if (!recovery || recovery.length === 0) {
-    return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Recovery status</p>
-            <p className="mt-1 text-sm text-muted-deep">Loading recovery data...</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <div className="h-6 w-6 rounded-full border-2 border-muted" />
-          </div>
-        </div>
-      </div>
-    )
+    return <LoadingState label="Loading recovery status" variant="skeleton" title="Recovery status" />
   }
 
   // Calculate overall recovery percentage

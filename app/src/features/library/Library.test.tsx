@@ -130,7 +130,8 @@ describe('Library exercise entries', () => {
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'not an exercise')
 
-    expect(await screen.findByText('No exercises match your search. Adjust the search or filters to find an exercise.')).toBeVisible()
+    expect(await screen.findByText('No exercises match these filters')).toBeVisible()
+    expect(screen.getByText('Try a different search or clear the filters to browse the library.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear search and filters' })).toBeVisible()
   })
 

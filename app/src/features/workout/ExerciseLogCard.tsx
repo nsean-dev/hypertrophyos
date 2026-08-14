@@ -24,6 +24,7 @@ import {
 import { effectiveLoad } from '../../lib/volume'
 import { reportError, surface } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
+import EmptyState from '../../ui/EmptyState'
 import PlateBreakdown from './PlateBreakdown'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
@@ -364,9 +365,11 @@ export default function ExerciseLogCard({
             </button>
           </div>
           {replacementCandidates.length === 0 ? (
-            <p className="mt-2 text-xs text-muted-deep">
-              No eligible alternatives match this exercise and your current plan.
-            </p>
+            <EmptyState
+              className="mt-2"
+              title="No eligible alternatives"
+              description="Try another exercise or adjust the plan to broaden replacements."
+            />
           ) : (
             <div className="mt-2 grid gap-1.5">
               {replacementCandidates.map((candidate) => (

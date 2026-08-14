@@ -67,8 +67,7 @@ describe('MaxEffortPromptWidget', () => {
   it('shows loading copy until recovery and history are available', () => {
     render(<MaxEffortPromptWidget />)
 
-    expect(screen.getByLabelText('Loading max-effort prompt')).toBeVisible()
-    expect(screen.getByText('Checking recovery and recent performance...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading controlled top set prompt' })).toBeVisible()
   })
 
   it('explains why a prompt is not shown when readiness is absent', () => {
@@ -77,8 +76,8 @@ describe('MaxEffortPromptWidget', () => {
 
     render(<MaxEffortPromptWidget />)
 
-    expect(screen.getByText('No high-effort prompt yet')).toBeVisible()
-    expect(screen.getByText(/consistent recent training/)).toBeVisible()
+    expect(screen.getByText('No controlled top set yet')).toBeVisible()
+    expect(screen.getByText(/consistent training/)).toBeVisible()
   })
 
   it('renders the selected exercise and safety framing when ready', () => {

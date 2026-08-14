@@ -27,8 +27,8 @@ describe('StrengthTrendWidget — loading, empty state, and muscle labelling', (
 
     render(<StrengthTrendWidget />)
 
-    expect(screen.getByText('Loading strength data...')).toBeVisible()
-    expect(screen.queryByText('Log working sets to build your strength trend.')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading strength trend' })).toBeVisible()
+    expect(screen.queryByText('No strength trend yet')).toBeNull()
   })
 
   it('explains when the resolved scope has no strength history', () => {
@@ -41,9 +41,9 @@ describe('StrengthTrendWidget — loading, empty state, and muscle labelling', (
 
     render(<StrengthTrendWidget scope="active_program" />)
 
-    expect(screen.getByText('Active program')).toBeVisible()
-    expect(screen.getByText('Log working sets to build your strength trend.')).toBeVisible()
-    expect(screen.queryByText('Loading strength data...')).toBeNull()
+    expect(screen.getByText('No strength trend yet')).toBeVisible()
+    expect(screen.getByText('Log working sets to build this trend · Active program.')).toBeVisible()
+    expect(screen.queryByRole('status', { name: 'Loading strength trend' })).toBeNull()
     expect(screen.queryByText('Top muscles')).toBeNull()
   })
 

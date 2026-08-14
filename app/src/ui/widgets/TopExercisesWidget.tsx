@@ -2,6 +2,8 @@ import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import type { TopExerciseSummary } from '../../lib/exerciseInsights'
 import { kgToDisplay } from '../../lib/units'
 import { useSettings, useTopExercises } from '../hooks'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 interface TopExercisesWidgetProps {
   programId?: string | null
@@ -40,11 +42,12 @@ export function TopExercisesWidget({ programId, scope = 'all_workouts' }: TopExe
 
   if (!exercises) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Top exercises</p>
-        <p className="mt-1 text-xs text-muted-deep">This week · {scopeLabel}</p>
-        <p className="mt-3 text-sm text-muted-deep">Loading exercise data...</p>
-      </div>
+      <LoadingState
+        label="Loading top exercises"
+        variant="skeleton"
+        title="Top exercises"
+        description={`This week · ${scopeLabel}`}
+      />
     )
   }
 
@@ -56,9 +59,11 @@ export function TopExercisesWidget({ programId, scope = 'all_workouts' }: TopExe
       </div>
 
       {exercises.length === 0 ? (
-        <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-          No rep-based exercise work logged this week. Log working sets to see top exercises here.
-        </p>
+        <EmptyState
+          className="mt-4"
+          title="No rep-based exercise work this week"
+          description="Log working sets to rank your top exercises by derived volume."
+        />
       ) : (
         <div className="mt-4 space-y-2">
           {exercises.map((item, index) => (

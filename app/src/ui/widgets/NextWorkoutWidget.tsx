@@ -1,8 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { listProgramDaySummaries } from '../../db/operations'
 import { PlayIcon } from '../icons'
 import { Button } from '../index'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 interface NextWorkoutWidgetProps {
   /** The active program id, so the parent can advance the program pointer atomically. */
@@ -37,51 +40,26 @@ export function NextWorkoutWidget({
     : null
 
   if (activeProgram === undefined || activeProgramDays === undefined) {
-    return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Next workout</p>
-            <p className="mt-1 text-sm text-muted-deep">Loading next workout...</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <PlayIcon className="h-5 w-5 text-muted" />
-          </div>
-        </div>
-      </div>
-    )
+    return <LoadingState label="Loading next workout" variant="skeleton" title="Next workout" />
   }
 
   if (!activeProgram) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Next workout</p>
-            <p className="mt-1 text-sm text-muted-deep">No active program. Create or activate one in My plan to see the next workout.</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <PlayIcon className="h-5 w-5 text-muted" />
-          </div>
-        </div>
-      </div>
+      <EmptyState
+        title="No active program"
+        description="Create or activate a program in My plan to see the next workout."
+        action={<Link to="/plan" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Open My plan</Link>}
+      />
     )
   }
 
   if (!nextWorkoutDay) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Next workout</p>
-            <p className="mt-1 text-sm text-muted-deep">No upcoming program day</p>
-            <p className="mt-1 text-xs text-muted-deep">Add a day to the active program before starting a workout.</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <PlayIcon className="h-5 w-5 text-muted" />
-          </div>
-        </div>
-      </div>
+      <EmptyState
+        title="No upcoming program day"
+        description="Add a day to the active program in My plan before starting a workout."
+        action={<Link to="/plan" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Edit program</Link>}
+      />
     )
   }
 

@@ -292,7 +292,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
-    expect(screen.getByText(/No workouts yet/)).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading recent workouts' })).toBeVisible()
     expect(screen.queryByText('Gym profile')).not.toBeInTheDocument()
   })
 
@@ -303,8 +303,8 @@ describe('WorkoutHome paused sessions', () => {
     render(<WorkoutHome />)
 
     expect(screen.getByText('Rest day · no days set')).toBeVisible()
-    expect(screen.getByText(/No workouts yet/)).toBeVisible()
-    expect(screen.getByText(/Save a finished workout as a template/)).toBeVisible()
+    expect(screen.getByText('No completed workouts yet')).toBeVisible()
+    expect(screen.getByText('Import a template to add your first reusable workout.')).toBeVisible()
     expect(screen.getByText('Inline plan settings')).toBeVisible()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()

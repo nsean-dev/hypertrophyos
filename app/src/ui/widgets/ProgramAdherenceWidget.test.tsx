@@ -2,6 +2,7 @@
 
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ProgramAdherenceWidget } from './ProgramAdherenceWidget'
 
@@ -37,9 +38,10 @@ describe('ProgramAdherenceWidget', () => {
   it('shows the no-program state instead of inventing adherence data', () => {
     mocks.liveValues = [null, []]
 
-    render(<ProgramAdherenceWidget />)
+    render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
 
-    expect(screen.getByText('No active program. Create or activate one in My plan to track adherence.')).toBeVisible()
+    expect(screen.getByText('No active program')).toBeVisible()
+    expect(screen.getByText('Create or activate a program in My plan to track adherence.')).toBeVisible()
     expect(screen.queryByText(/sessions in 4 weeks/)).toBeNull()
   })
 
@@ -75,7 +77,7 @@ describe('ProgramAdherenceWidget', () => {
       ],
     ]
 
-    render(<ProgramAdherenceWidget />)
+    render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
 
     expect(screen.getByText('17%')).toBeVisible()
     expect(screen.getByText('1/3 workouts this week')).toBeVisible()
@@ -108,10 +110,10 @@ describe('ProgramAdherenceWidget', () => {
       [],
     ]
 
-    const { rerender } = render(<ProgramAdherenceWidget />)
+    const { rerender } = render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
     expect(screen.getByLabelText('Sun: rest day')).toBeVisible()
 
-    rerender(<ProgramAdherenceWidget />)
+    rerender(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
 
     expect(screen.getByLabelText('Sun: rest day')).toBeVisible()
     expect(screen.queryByLabelText('Sun: completed, 1 workout')).toBeNull()

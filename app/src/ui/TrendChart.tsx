@@ -1,4 +1,6 @@
 import Sparkline from './Sparkline'
+import EmptyState from './EmptyState'
+import LoadingState from './LoadingState'
 import type { SeriesPoint } from '../engines/strength'
 
 const TIMEFRAMES = [
@@ -47,9 +49,17 @@ export default function TrendChart({
       </div>
 
       {series === undefined ? (
-        <p className="py-6 text-center text-xs text-muted-deep">Loading...</p>
+        <LoadingState
+          label={`Loading ${title.toLowerCase()}`}
+          variant="skeleton"
+          className="border-0 bg-transparent p-0"
+        />
       ) : values.length < 2 ? (
-        <p className="py-6 text-center text-xs text-muted-deep">Not enough history in this range yet. Log more workouts to see a trend.</p>
+        <EmptyState
+          className="mt-3"
+          title="Not enough history for this trend"
+          description="Log more workouts in this range to see the trend."
+        />
       ) : (
         <>
           <Sparkline values={values} />

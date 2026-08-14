@@ -2,6 +2,7 @@
 
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextWorkoutWidget } from './NextWorkoutWidget'
 
@@ -41,27 +42,28 @@ describe('NextWorkoutWidget', () => {
   it('shows loading while the program or its day list is unresolved', () => {
     mocks.liveValues = [undefined, undefined]
 
-    render(<NextWorkoutWidget />)
+    render(<MemoryRouter><NextWorkoutWidget /></MemoryRouter>)
 
-    expect(screen.getByText('Loading next workout...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading next workout' })).toBeVisible()
     expect(screen.queryByText('No active program')).toBeNull()
   })
 
   it('keeps loading while the resolved program day list is still unresolved', () => {
     mocks.liveValues = [{ id: 'program-1', name: 'Strength Base', currentTemplateIndex: 0 }, undefined]
 
-    render(<NextWorkoutWidget />)
+    render(<MemoryRouter><NextWorkoutWidget /></MemoryRouter>)
 
-    expect(screen.getByText('Loading next workout...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading next workout' })).toBeVisible()
     expect(screen.queryByText('No active program')).toBeNull()
   })
 
   it('shows the empty state when no program is active', () => {
     mocks.liveValues = [null, []]
 
-    render(<NextWorkoutWidget />)
+    render(<MemoryRouter><NextWorkoutWidget /></MemoryRouter>)
 
-    expect(screen.getByText('No active program. Create or activate one in My plan to see the next workout.')).toBeVisible()
+    expect(screen.getByText('No active program')).toBeVisible()
+    expect(screen.getByText('Create or activate a program in My plan to see the next workout.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Start next workout' })).toBeNull()
   })
 
@@ -71,10 +73,10 @@ describe('NextWorkoutWidget', () => {
       [],
     ]
 
-    render(<NextWorkoutWidget />)
+    render(<MemoryRouter><NextWorkoutWidget /></MemoryRouter>)
 
     expect(screen.getByText('No upcoming program day')).toBeVisible()
-    expect(screen.getByText('Add a day to the active program before starting a workout.')).toBeVisible()
+    expect(screen.getByText('Add a day to the active program in My plan before starting a workout.')).toBeVisible()
     expect(screen.queryByText('No active program')).toBeNull()
   })
 
@@ -89,7 +91,7 @@ describe('NextWorkoutWidget', () => {
       [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 1 }],
     ]
 
-    render(<NextWorkoutWidget onStartWorkout={onStartWorkout} />)
+    render(<MemoryRouter><NextWorkoutWidget onStartWorkout={onStartWorkout} /></MemoryRouter>)
 
     fireEvent.click(screen.getByRole('button', { name: 'Start next workout' }))
 
@@ -108,7 +110,7 @@ describe('NextWorkoutWidget', () => {
       [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 0 }],
     ]
 
-    render(<NextWorkoutWidget onStartWorkout={onStartWorkout} />)
+    render(<MemoryRouter><NextWorkoutWidget onStartWorkout={onStartWorkout} /></MemoryRouter>)
 
     expect(screen.getByText('Needs exercises')).toBeVisible()
     expect(
@@ -131,10 +133,12 @@ describe('NextWorkoutWidget', () => {
     ]
 
     render(
-      <NextWorkoutWidget
-        onStartWorkout={onStartWorkout}
-        onSkipRestDay={onSkipRestDay}
-      />,
+      <MemoryRouter>
+        <NextWorkoutWidget
+          onStartWorkout={onStartWorkout}
+          onSkipRestDay={onSkipRestDay}
+        />
+      </MemoryRouter>,
     )
 
     expect(screen.getByText('Strength Base • Rest day')).toBeVisible()
@@ -156,7 +160,7 @@ describe('NextWorkoutWidget', () => {
       [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 1 }],
     ]
 
-    render(<NextWorkoutWidget onStartWorkout={onStartWorkout} disabled />)
+    render(<MemoryRouter><NextWorkoutWidget onStartWorkout={onStartWorkout} disabled /></MemoryRouter>)
 
     const button = screen.getByRole('button', { name: 'Resume current workout first' })
     expect(button).toBeDisabled()

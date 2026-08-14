@@ -44,6 +44,7 @@ describe('VolumeMixWidget', () => {
 
     render(<VolumeMixWidget />)
 
-    expect(screen.getByText('No working-set volume logged this week. Log working sets to see the volume mix here.')).toBeVisible()
+    expect(screen.getByText('No working-set volume this week')).toBeVisible()
+    expect(screen.getByText('Log working sets to see the external-load and bodyweight mix here.')).toBeVisible()
   })
 })

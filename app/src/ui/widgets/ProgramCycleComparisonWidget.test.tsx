@@ -70,7 +70,7 @@ describe('ProgramCycleComparisonWidget', () => {
 
     render(<ProgramCycleComparisonWidget />)
 
-    expect(screen.getByText('Another logged cycle is needed to show a comparison.')).toBeVisible()
+    expect(screen.getByText('Log another program cycle to show a comparison.')).toBeVisible()
   })
 
   it('does not render a card without an active program', () => {

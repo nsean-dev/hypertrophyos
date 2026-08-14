@@ -84,7 +84,8 @@ describe('BodyCompositionWidget', () => {
       </MemoryRouter>,
     )
 
-    expect(screen.getByText('Add a body snapshot in Body to track weight and body-fat trends.')).toBeVisible()
+    expect(screen.getByText('No body snapshot yet')).toBeVisible()
+    expect(screen.getByText('Add a snapshot in Body to track weight and body-fat trends.')).toBeVisible()
     expect(screen.queryByText('0 kg')).toBeNull()
   })
 

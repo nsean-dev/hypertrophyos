@@ -387,7 +387,7 @@ describe('WorkoutDetail', () => {
   it('shows a loading state while the workout is unresolved', () => {
     renderDetail()
 
-    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading workout details' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: WORKOUT.name })).not.toBeInTheDocument()
   })
 
@@ -746,7 +746,8 @@ describe('WorkoutDetail', () => {
 
     renderDetail()
 
-    expect(screen.getByText('Workout not found.')).toBeVisible()
+    expect(screen.getByText('Workout not found')).toBeVisible()
+    expect(screen.getByText('This workout is no longer available on this device. Return to your history to choose another one.')).toBeVisible()
     expect(screen.queryByRole('heading', { name: WORKOUT.name })).not.toBeInTheDocument()
   })
 
@@ -764,15 +765,18 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('1 exercises')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Personal records' })).toBeVisible()
-    expect(screen.getByText('No new personal records detected. Keep logging sets to track future records.')).toBeVisible()
+    expect(screen.getByText('No new personal records')).toBeVisible()
+    expect(screen.getByText('Keep logging working sets to track future records.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Weekly muscle targets' })).toBeVisible()
     expect(screen.getByText('0% · 0/0 met')).toBeVisible()
-    expect(screen.getByText('No weekly target data is available yet. Log more sets to see target progress here.')).toBeVisible()
+    expect(screen.getByText('No weekly target data yet')).toBeVisible()
+    expect(screen.getByText('Log more working sets to calculate target progress here.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Recovery impact' })).toBeVisible()
     expect(screen.getByText('100% overall')).toBeVisible()
-    expect(screen.getByText('No dominant recovery impact detected.')).toBeVisible()
+    expect(screen.getByText('No dominant recovery impact')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Next workout' })).toBeVisible()
-    expect(screen.getByText('Keep following your current plan.')).toBeVisible()
+    expect(screen.getByText('No changes suggested')).toBeVisible()
+    expect(screen.getByText('Keep following your current plan for the next workout.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Copy report' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Share report' })).toBeEnabled()
   })

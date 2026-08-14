@@ -112,7 +112,7 @@ describe('app bootstrap states', () => {
 
     render(<App />)
 
-    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading app' })).toBeVisible()
     expect(screen.queryByText('Mock onboarding')).not.toBeInTheDocument()
     expect(screen.queryByText('Mock router provider')).not.toBeInTheDocument()
   })

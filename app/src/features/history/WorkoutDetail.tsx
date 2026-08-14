@@ -5,6 +5,8 @@ import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import { exportHypertrophyOSBackup, saveWorkoutAsTemplate } from '../../db/operations'
 import { reportError } from '../../ui/errors'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import { useSettings } from '../../ui/hooks'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
@@ -179,8 +181,24 @@ export default function WorkoutDetail() {
     }
   }, [reportWorkoutId, reportCompletedAt])
 
-  if (data === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
-  if (data === null) return <div className="p-6 text-center text-sm text-muted-deep">Workout not found.</div>
+  if (data === undefined) return <LoadingState label="Loading workout details" />
+  if (data === null) {
+    return (
+      <EmptyState
+        title="Workout not found"
+        description="This workout is no longer available on this device. Return to your history to choose another one."
+        action={(
+          <button
+            type="button"
+            onClick={() => navigate('/log')}
+            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
+          >
+            Open history
+          </button>
+        )}
+      />
+    )
+  }
 
   const { workout, blocks } = data
   const generationReasons = workout.generationReasons ?? []
@@ -411,7 +429,7 @@ export default function WorkoutDetail() {
         </div>
       </div>
 
-      {reportLoading && <p className="text-sm text-muted-deep">Building report...</p>}
+      {reportLoading && <LoadingState label="Building workout report" className="border-0 bg-transparent p-0" />}
       {reportStatus && <p className="text-sm text-muted-deep">{reportStatus}</p>}
       {enhancedReport && <WorkoutReportSections report={enhancedReport} />}
 

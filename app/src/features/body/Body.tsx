@@ -20,6 +20,8 @@ import { parseNonNegative } from '../../lib/num'
 import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
 import { surface, reportError } from '../../ui/errors'
 import Sparkline from '../../ui/Sparkline'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import BodyMap from './BodyMap'
 import type { BodyMetric, ProgressPhoto, ProgressPhotoPose, Region, Units } from '../../types'
 
@@ -222,7 +224,7 @@ function BodyCompositionView() {
   const [message, setMessage] = useState<string | null>(null)
 
   if (metricRows === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading body composition...</div>
+    return <LoadingState label="Loading body composition" />
   }
 
   const metrics = filterRowsAt(metricRows, Date.now())
@@ -302,7 +304,7 @@ function BodyCompositionView() {
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Entries</p>
           <p className="font-display text-2xl tabular-nums text-ink">{metrics.length}</p>
-          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.loggedAt) : 'No snapshots yet'}</p>
+          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.loggedAt) : 'Add a snapshot to begin'}</p>
         </div>
       </div>
 
@@ -317,7 +319,12 @@ function BodyCompositionView() {
             {weightValues.length >= 2 ? (
               <Sparkline values={weightValues} color="#86B0FF" />
             ) : (
-              <p className="py-6 text-center text-xs text-muted-deep">Not enough weight history yet.</p>
+              <EmptyState
+                className="mt-2"
+                title="Not enough weight history"
+                description="Add another snapshot to see a weight trend."
+                action={<a href="#body-composition-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</a>}
+              />
             )}
           </div>
           <div>
@@ -325,13 +332,18 @@ function BodyCompositionView() {
             {bodyFatValues.length >= 2 ? (
               <Sparkline values={bodyFatValues} color="#5BD58A" />
             ) : (
-              <p className="py-6 text-center text-xs text-muted-deep">Not enough body-fat history yet.</p>
+              <EmptyState
+                className="mt-2"
+                title="Not enough body-fat history"
+                description="Add another snapshot with body-fat data to see a trend."
+                action={<a href="#body-composition-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</a>}
+              />
             )}
           </div>
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
+      <form id="body-composition-form" onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm font-semibold text-ink">Add snapshot</h2>
           <input
@@ -389,9 +401,11 @@ function BodyCompositionView() {
           <span className="text-xs text-muted-deep">{metrics.length}</span>
         </div>
         {metrics.length === 0 ? (
-          <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-            No body snapshots yet. Add a snapshot above to start tracking.
-          </p>
+          <EmptyState
+            title="No body snapshots yet"
+            description="Your body history is empty because no snapshot has been saved."
+            action={<a href="#body-composition-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</a>}
+          />
         ) : (
           <ul className="flex flex-col gap-2">
             {metrics.slice(0, 8).map((m) => (
@@ -434,7 +448,7 @@ function ProgressPhotosView() {
   const [message, setMessage] = useState<string | null>(null)
 
   if (photos === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading progress photos...</div>
+    return <LoadingState label="Loading progress photos" />
   }
 
   const latest = photos[0]
@@ -495,7 +509,7 @@ function ProgressPhotosView() {
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Photos</p>
           <p className="font-display text-2xl tabular-nums text-ink">{photos.length}</p>
-          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'No photos yet'}</p>
+          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'Add a photo to begin'}</p>
         </div>
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Latest pose</p>
@@ -504,7 +518,7 @@ function ProgressPhotosView() {
         </div>
       </div>
 
-      <form onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
+      <form id="progress-photo-form" onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-ink">Add photo</h2>
           <input
@@ -576,16 +590,20 @@ function ProgressPhotosView() {
             <ProgressPhotoCompareImage label="After" photo={afterPhoto} />
           </div>
         ) : (
-          <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-            Add two {formatPose(comparePose).toLowerCase()} photos to compare.
-          </p>
+          <EmptyState
+            title={`No ${formatPose(comparePose).toLowerCase()} comparison yet`}
+            description="Add two photos in the same pose to compare progress."
+            action={<a href="#progress-photo-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add photo</a>}
+          />
         )}
       </section>
 
       {photos.length === 0 ? (
-        <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-          No progress photos yet. Add a photo above to start tracking.
-        </p>
+        <EmptyState
+          title="No progress photos yet"
+          description="Your photo timeline is empty because no photo has been saved."
+          action={<a href="#progress-photo-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add photo</a>}
+        />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {photos.map((photo) => (
@@ -674,7 +692,7 @@ function RecoveryView() {
     return workouts.filter((workout) => isWorkoutVisibleAt(workout, now))
   }, [])
   if (recovery === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading recovery...</div>
+    return <LoadingState label="Loading recovery" />
   }
   const byId = new Map(recovery.map((s) => [s.muscleGroupId, s]))
   const freshCount = recovery.filter((s) => s.recoveredPct >= FRESH_THRESHOLD).length
@@ -688,7 +706,7 @@ function RecoveryView() {
           <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '—'}</p>
           <p className="mt-1 text-xs text-muted">
             {daysSince === null
-              ? 'No workouts yet — log a workout to start recovery tracking.'
+              ? 'No workout has been logged yet. Log one to start recovery tracking.'
               : daysSince === 1
                 ? 'day since last workout'
                 : 'days since last workout'}
@@ -717,7 +735,7 @@ function StrengthView() {
   const strength = useStrength()
   const series = useStrengthSeries()
   if (strength === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading strength...</div>
+    return <LoadingState label="Loading strength" />
   }
   const byId = new Map(strength.perMuscle.map((s) => [s.muscleGroupId, s.score]))
   const trained = strength.perMuscle.filter((s) => s.score > 0).length
@@ -731,10 +749,17 @@ function StrengthView() {
         <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '—'}</p>
         <p className="mt-1 text-sm text-muted">Overall strength score</p>
         {strength.overall === 0 && (
-          <p className="mt-2 text-xs text-muted-deep">Log some weighted sets to build your score.</p>
+          <p className="mt-2 text-xs text-muted-deep">No strength score yet. Log weighted sets to build it.</p>
         )}
       </div>
-      {values.length >= 2 && (
+      {series === undefined ? (
+        <LoadingState
+          label="Loading strength trend"
+          variant="skeleton"
+          title="Strength trend"
+          className="border-0 bg-transparent p-0"
+        />
+      ) : values.length >= 2 ? (
         <div className="ol-card p-4">
           <p className="eyebrow mb-2">Trend · recent workouts</p>
           <Sparkline values={values} />
@@ -753,7 +778,7 @@ function StrengthView() {
             </div>
           </div>
         </div>
-      )}
+      ) : null}
       <RegionGroups
         render={(id, name) => {
           const score = byId.get(id) ?? 0

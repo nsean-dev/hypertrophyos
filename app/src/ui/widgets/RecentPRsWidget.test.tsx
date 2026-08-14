@@ -62,7 +62,8 @@ describe('RecentPRsWidget', () => {
   it('keeps the empty state when no validated records are recent', () => {
     render(<RecentPRsWidget />)
 
-    expect(screen.getByText('No recent personal records. Log working sets to see new records here.')).toBeVisible()
+    expect(screen.getByText('No recent personal records')).toBeVisible()
+    expect(screen.getByText(/Log working sets to track new records/)).toBeVisible()
   })
 
   it('labels unloaded records as bodyweight instead of displaying a zero load', () => {

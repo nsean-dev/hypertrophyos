@@ -1,4 +1,5 @@
 import { formatWeight } from '../../lib/units'
+import EmptyState from '../../ui/EmptyState'
 import type { EnhancedWorkoutReport } from '../../lib/workoutReport'
 
 function Metric({ label, value }: { label: string; value: string }) {
@@ -53,7 +54,11 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
           <span className="text-xs text-muted-deep">{report.prs.length} new</span>
         </div>
         {report.prs.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-deep">No new personal records detected. Keep logging sets to track future records.</p>
+          <EmptyState
+            className="mt-3"
+            title="No new personal records"
+            description="Keep logging working sets to track future records."
+          />
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {report.prs.map((pr, index) => (
@@ -78,7 +83,11 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
           </span>
         </div>
         {targetProgress.muscles.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-deep">No weekly target data is available yet. Log more sets to see target progress here.</p>
+          <EmptyState
+            className="mt-3"
+            title="No weekly target data yet"
+            description="Log more working sets to calculate target progress here."
+          />
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
             {targetProgress.muscles.map((muscle) => {
@@ -132,7 +141,10 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
             </p>
           )}
           {recovery.mostFatiguedMuscles.length === 0 && recovery.mostFreshMuscles.length === 0 && (
-            <p className="text-muted-deep">No dominant recovery impact detected.</p>
+            <EmptyState
+              title="No dominant recovery impact"
+              description="This workout did not produce a single standout recovery change."
+            />
           )}
         </div>
       </section>
@@ -142,7 +154,11 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
           Next workout
         </h3>
         {report.nextSessionHints.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-deep">Keep following your current plan.</p>
+          <EmptyState
+            className="mt-3"
+            title="No changes suggested"
+            description="Keep following your current plan for the next workout."
+          />
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {report.nextSessionHints.map((hint, index) => (

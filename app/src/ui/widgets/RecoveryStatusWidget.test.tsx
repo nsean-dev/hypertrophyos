@@ -50,7 +50,7 @@ describe('RecoveryStatusWidget', () => {
       mocks.useRecovery.mockReturnValue(value)
       const { unmount } = render(<RecoveryStatusWidget />)
 
-      expect(screen.getByText('Loading recovery data...')).toBeVisible()
+      expect(screen.getByRole('status', { name: 'Loading recovery status' })).toBeVisible()
       expect(screen.queryByText('65%')).toBeNull()
 
       unmount()

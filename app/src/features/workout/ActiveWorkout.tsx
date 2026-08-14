@@ -12,6 +12,7 @@ import {
   ungroupWorkoutExercises,
 } from '../../db/operations'
 import { reportError, surface } from '../../ui/errors'
+import LoadingState from '../../ui/LoadingState'
 import { useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
@@ -89,7 +90,7 @@ export default function ActiveWorkout() {
     }
   }, [executionExerciseList, guidedIndex])
 
-  if (!workout) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
+  if (!workout) return <LoadingState label="Loading active workout" />
 
   const isCompleted = workout.status === 'completed'
   const canUpdateProgram =

@@ -1,10 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { CheckIcon, MedalIcon } from '../icons'
 import {
   computeProgramAdherence,
   PROGRAM_ADHERENCE_DAY_LABELS,
 } from '../../lib/programAdherence'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 export function ProgramAdherenceWidget() {
   const activeProgram = useLiveQuery(async () => {
@@ -17,27 +20,16 @@ export function ProgramAdherenceWidget() {
   }, [])
 
   if (activeProgram === undefined || completedWorkouts === undefined) {
-    return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="eyebrow text-muted">Program adherence</p>
-            <p className="mt-1 text-sm text-muted-deep">Loading adherence data...</p>
-          </div>
-          <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
-            <CheckIcon className="h-5 w-5 text-muted" />
-          </div>
-        </div>
-      </div>
-    )
+    return <LoadingState label="Loading program adherence" variant="skeleton" title="Program adherence" />
   }
 
   if (!activeProgram) {
     return (
-      <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Program adherence</p>
-        <p className="mt-1 text-sm text-muted-deep">No active program. Create or activate one in My plan to track adherence.</p>
-      </div>
+      <EmptyState
+        title="No active program"
+        description="Create or activate a program in My plan to track adherence."
+        action={<Link to="/plan" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Open My plan</Link>}
+      />
     )
   }
 

@@ -33,7 +33,7 @@ describe('TrendChart', () => {
     render(<TrendChart title="Strength score over time" series={undefined} weeks={26} onWeeks={vi.fn()} />)
 
     expect(screen.getByText('Strength score over time')).toBeVisible()
-    expect(screen.getByText('Loading...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading strength score over time' })).toBeVisible()
     expect(screen.queryByTestId('sparkline')).not.toBeInTheDocument()
     expect(screen.queryByText('Current')).not.toBeInTheDocument()
   })
@@ -48,7 +48,8 @@ describe('TrendChart', () => {
       />,
     )
 
-    expect(screen.getByText('Not enough history in this range yet. Log more workouts to see a trend.')).toBeVisible()
+    expect(screen.getByText('Not enough history for this trend')).toBeVisible()
+    expect(screen.getByText('Log more workouts in this range to see the trend.')).toBeVisible()
     expect(screen.queryByTestId('sparkline')).not.toBeInTheDocument()
     expect(screen.queryByText('Average')).not.toBeInTheDocument()
   })

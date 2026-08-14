@@ -11,6 +11,8 @@ import {
 } from '../../engines/targets'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { CheckIcon, DumbbellIcon } from '../../ui/icons'
+import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 
 const DAY_MS = 86_400_000
 const HEX_CLIP = 'polygon(25% 6%, 75% 6%, 100% 50%, 75% 94%, 25% 94%, 0 50%)'
@@ -173,7 +175,7 @@ export default function Targets() {
   const { end } = weekBounds(Date.now())
 
   if (data === undefined) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Loading targets...</div>
+    return <LoadingState label="Loading weekly targets" />
   }
   const byId = new Map(data.muscles.map((m) => [m.muscleGroupId, m]))
   const summary = summarizeTargets(data.muscles)
@@ -213,7 +215,17 @@ export default function Targets() {
           <span className="text-xs text-muted-deep">{history?.length ?? 0} weeks</span>
         </div>
         {history === undefined ? (
-          <p className="py-4 text-center text-xs text-muted-deep">Loading target history...</p>
+          <LoadingState
+            label="Loading target history"
+            variant="skeleton"
+            className="border-0 bg-transparent p-0"
+          />
+        ) : history.length === 0 ? (
+          <EmptyState
+            title="No target history yet"
+            description="Complete logged working sets to build weekly target history."
+            action={<NavLink to="/" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Start a workout</NavLink>}
+          />
         ) : (
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">
             {history.map((week, index) => (
