@@ -168,7 +168,58 @@ describe('progression', () => {
     expect(rec.targetWeightKg).toBe(102.5)
   })
 
-  it('selects original, latest, or current progression bases with fallback reasons', () => {
+  it('holds the prior target when progression history is empty', () => {
+    const rec = recommendProgression({
+      prescription: BASE,
+      performance: [],
+    })
+
+    expect(rec).toMatchObject({
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      action: 'hold',
+    })
+    expect(rec.reasons).toEqual(['No recent working sets are available yet.'])
+  })
+
+  it('prefers explicit inventory over the increment for an earned load increase', () => {
+    const rec = recommendProgression({
+      prescription: { ...BASE, reps: 12 },
+      performance: sets([12, 12, 12]),
+      loading: { availableWeightsKg: [100, 103], incrementKg: 5 },
+    })
+
+    expect(rec).toMatchObject({
+      action: 'increase_weight',
+      targetReps: 8,
+      targetWeightKg: 103,
+    })
+    expect(rec.reasons).toEqual([
+      'All working sets met the progression rule, so load increases.',
+      'Target weight was rounded to the next available equipment load.',
+    ])
+  })
+
+  it('uses the configured increment when explicit inventory is empty', () => {
+    const rec = recommendProgression({
+      prescription: { ...BASE, reps: 12 },
+      performance: sets([12, 12, 12]),
+      loading: { availableWeightsKg: [], incrementKg: 5 },
+    })
+
+    expect(rec).toMatchObject({
+      action: 'increase_weight',
+      targetReps: 8,
+      targetWeightKg: 105,
+    })
+    expect(rec.reasons).toEqual([
+      'All working sets met the progression rule, so load increases.',
+      'Target weight was rounded to the nearest 5 kg step.',
+    ])
+  })
+
+  it('selects each available progression source and reports its source reason', () => {
     const original = { ...BASE, weightKg: 80 }
     const latest = { ...BASE, weightKg: 90 }
     const current = { ...BASE, weightKg: 95 }
@@ -178,17 +229,89 @@ describe('progression', () => {
       originalTemplate: original,
       latestLogged: latest,
       currentRecommendation: current,
-    }).prescription).toBe(original)
+    })).toEqual({
+      prescription: original,
+      source: 'original_template',
+      reasons: ['Using original template as the progression base.'],
+    })
 
     expect(selectProgressionBase({
       mode: 'latest_logged',
       originalTemplate: original,
+      latestLogged: latest,
       currentRecommendation: current,
-    })).toMatchObject({ prescription: current, source: 'current_recommendation' })
+    })).toEqual({
+      prescription: latest,
+      source: 'latest_logged',
+      reasons: ['Using latest logged as the progression base.'],
+    })
 
     expect(selectProgressionBase({
       mode: 'current_recommendation',
       latestLogged: latest,
-    }).prescription).toBe(latest)
+      currentRecommendation: current,
+    })).toEqual({
+      prescription: current,
+      source: 'current_recommendation',
+      reasons: ['Using current recommendation as the progression base.'],
+    })
+  })
+
+  it('falls back to the current recommendation when latest logged values are unavailable', () => {
+    const original = { ...BASE, weightKg: 80 }
+    const current = { ...BASE, weightKg: 95 }
+
+    expect(selectProgressionBase({
+      mode: 'latest_logged',
+      originalTemplate: original,
+      latestLogged: null,
+      currentRecommendation: current,
+    })).toEqual({
+      prescription: current,
+      source: 'current_recommendation',
+      reasons: ['latest logged was unavailable; using current recommendation instead.'],
+    })
+  })
+
+  it('falls back to the latest logged base when the current recommendation is unavailable', () => {
+    const latest = { ...BASE, weightKg: 90 }
+
+    expect(selectProgressionBase({
+      mode: 'current_recommendation',
+      latestLogged: latest,
+      currentRecommendation: null,
+    })).toEqual({
+      prescription: latest,
+      source: 'latest_logged',
+      reasons: ['current recommendation was unavailable; using latest logged instead.'],
+    })
+  })
+
+  it('falls back to the original template after later progression sources are unavailable', () => {
+    const original = { ...BASE, weightKg: 80 }
+
+    expect(selectProgressionBase({
+      mode: 'latest_logged',
+      originalTemplate: original,
+      latestLogged: null,
+      currentRecommendation: null,
+    })).toEqual({
+      prescription: original,
+      source: 'original_template',
+      reasons: ['latest logged was unavailable; using original template instead.'],
+    })
+  })
+
+  it('returns no progression base and an explicit reason when every source is unavailable', () => {
+    expect(selectProgressionBase({
+      mode: 'current_recommendation',
+      originalTemplate: null,
+      latestLogged: null,
+      currentRecommendation: null,
+    })).toEqual({
+      prescription: null,
+      source: null,
+      reasons: ['No usable progression base is available.'],
+    })
   })
 })

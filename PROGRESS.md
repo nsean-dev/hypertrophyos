@@ -6,6 +6,13 @@
 
 ## 2026-08-13
 
+- **P4 — Progression-base selection edge coverage (2026-08-13):** added deterministic pure tests for
+  empty history, unavailable latest/current progression sources, fallback precedence and reason
+  strings, and explicit inventory-over-increment versus increment fallback. No progression logic,
+  config, deload, or bar-floor behavior changed. Verification: `npm --prefix app run lint`, full
+  `npm --prefix app run test` (925/925 across 112 files), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` passed.
+
 - **P4 — Local-day recovery capacity buckets (2026-08-13):** fixed capacity history to group load by
   the user's local calendar day through the shared `localDayKey` helper instead of UTC epoch-day
   division. Because `computeRecovery` currently receives only the workout-exercise → exercise
