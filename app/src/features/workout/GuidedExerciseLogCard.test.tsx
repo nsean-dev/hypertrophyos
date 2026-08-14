@@ -199,7 +199,7 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByText('Increase load')).toBeVisible()
     expect(screen.getByText('Complete all prescribed reps. Add 2.5 kg next session.')).toBeVisible()
 
-    const previousSets = screen.getByRole('heading', { name: 'Previous Sets' }).parentElement?.parentElement
+    const previousSets = screen.getByRole('heading', { name: 'Previous sets' }).parentElement?.parentElement
     expect(previousSets).not.toBeNull()
     expect(previousSets).toHaveTextContent('7')
     expect(previousSets).toHaveTextContent('77.5 kg')
@@ -396,7 +396,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard({ units: 'lb', onSetLogged })
 
     const [repsInput, weightInput] = screen.getAllByRole('textbox')
-    await user.click(screen.getByRole('button', { name: 'Copy Last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last' }))
     expect(repsInput).toHaveValue('8')
     expect(weightInput).toHaveValue('220.5')
 
@@ -458,7 +458,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onSetLogged })
 
-    await user.click(screen.getByRole('button', { name: 'Copy Last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last' }))
     await user.click(screen.getByTitle('warm-up set'))
     await user.click(screen.getByRole('button', { name: 'Log Set' }))
 
@@ -575,7 +575,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard()
 
     const noteInput = screen.getByRole('textbox', { name: 'Set note' })
-    await user.click(screen.getByRole('button', { name: 'Copy Last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last' }))
     expect(noteInput).toHaveValue('Previous cue')
 
     await user.clear(noteInput)
@@ -651,8 +651,8 @@ describe('GuidedExerciseLogCard', () => {
     const onNext = vi.fn()
     const view = renderCard({ onPrevious, onNext, isFirst: true, isLast: false })
 
-    const previousButton = screen.getByRole('button', { name: '← Previous Exercise' })
-    const nextButton = screen.getByRole('button', { name: 'Next Exercise →' })
+    const previousButton = screen.getByRole('button', { name: '← Previous exercise' })
+    const nextButton = screen.getByRole('button', { name: 'Next exercise →' })
     expect(previousButton).toBeDisabled()
     expect(nextButton).toBeEnabled()
 
@@ -671,9 +671,9 @@ describe('GuidedExerciseLogCard', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: '← Previous Exercise' }))
+    expect(screen.getByRole('button', { name: '← Previous exercise' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
     expect(onPrevious).toHaveBeenCalledOnce()
   })
 })

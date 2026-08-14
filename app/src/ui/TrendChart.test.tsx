@@ -48,7 +48,7 @@ describe('TrendChart', () => {
       />,
     )
 
-    expect(screen.getByText('Not enough history in this range yet.')).toBeVisible()
+    expect(screen.getByText('Not enough history in this range yet. Log more workouts to see a trend.')).toBeVisible()
     expect(screen.queryByTestId('sparkline')).not.toBeInTheDocument()
     expect(screen.queryByText('Average')).not.toBeInTheDocument()
   })

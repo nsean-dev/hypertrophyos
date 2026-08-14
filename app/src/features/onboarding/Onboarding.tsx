@@ -201,7 +201,7 @@ export default function Onboarding() {
     <div className="mx-auto flex h-full max-w-md flex-col bg-base px-4 py-5">
       <header className="shrink-0">
         <p className="eyebrow text-accent">HypertrophyOS setup</p>
-        <h1 className="mt-2 font-display text-4xl leading-tight text-ink">Make the first workout fit.</h1>
+        <h1 className="mt-2 font-display text-4xl leading-tight text-ink">Set up your first workout.</h1>
         <div className="mt-4 grid grid-cols-4 gap-1.5">
           {steps.map((name, index) => (
             <div key={name} className="flex flex-col gap-1">
@@ -233,7 +233,7 @@ export default function Onboarding() {
             </Field>
             <Field
               label="Fitness discipline"
-              hint="Specializes exercise selection; your primary goal still sets rep targets."
+              hint="Shapes exercise selection; your primary goal still sets rep targets."
             >
               <Segmented<FitnessDiscipline>
                 value={fitnessDiscipline}
@@ -298,14 +298,14 @@ export default function Onboarding() {
           <section className="flex flex-col gap-5">
             <div className="grid grid-cols-2 gap-4">
               <NumberField
-                label="Workouts / week"
+                label="Workouts per week"
                 value={workoutsPerWeek}
                 min={1}
                 max={14}
                 onChange={setWorkoutsPerWeek}
               />
               <NumberField
-                label="Session minutes"
+                label="Workout duration (minutes)"
                 value={sessionDurationMin}
                 min={10}
                 max={180}
@@ -337,13 +337,13 @@ export default function Onboarding() {
                 value={units}
                 onChange={changeUnits}
                 options={[
-                  { value: 'lb', label: 'lb' },
-                  { value: 'kg', label: 'kg' },
+                  { value: 'lb', label: 'Pounds' },
+                  { value: 'kg', label: 'Kilograms' },
                 ]}
               />
             </Field>
             <NumberField
-              label={`Bodyweight (${units})`}
+              label={`Bodyweight in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
               value={bodyweightDisplay()}
               min={0}
               max={units === 'kg' ? 1000 : 2205}
@@ -413,11 +413,11 @@ export default function Onboarding() {
                 <p className="mt-1">per week</p>
               </div>
               <div className="ol-card p-3">
-                <p className="font-semibold text-ink">{sessionDurationMin} min</p>
-                <p className="mt-1">per session</p>
+                <p className="font-semibold text-ink">{sessionDurationMin} minutes</p>
+                <p className="mt-1">per workout</p>
               </div>
               <div className="ol-card p-3">
-                <p className="font-semibold text-ink">{units}</p>
+                <p className="font-semibold text-ink">{units === 'kg' ? 'Kilograms' : 'Pounds'}</p>
                 <p className="mt-1">display units</p>
               </div>
               <div className="ol-card p-3">

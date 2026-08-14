@@ -53,7 +53,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
           <span className="text-xs text-muted-deep">{report.prs.length} new</span>
         </div>
         {report.prs.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-deep">No new personal records detected.</p>
+          <p className="mt-2 text-sm text-muted-deep">No new personal records detected. Keep logging sets to track future records.</p>
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {report.prs.map((pr, index) => (
@@ -78,7 +78,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
           </span>
         </div>
         {targetProgress.muscles.length === 0 ? (
-          <p className="mt-2 text-sm text-muted-deep">No weekly target data is available yet.</p>
+          <p className="mt-2 text-sm text-muted-deep">No weekly target data is available yet. Log more sets to see target progress here.</p>
         ) : (
           <ul className="mt-3 flex flex-col gap-2">
             {targetProgress.muscles.map((muscle) => {
@@ -137,9 +137,9 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
         </div>
       </section>
 
-      <section className="ol-card p-3" aria-labelledby="report-next-session">
-        <h3 id="report-next-session" className="text-sm font-semibold text-ink">
-          Next session
+      <section className="ol-card p-3" aria-labelledby="report-next-workout">
+        <h3 id="report-next-workout" className="text-sm font-semibold text-ink">
+          Next workout
         </h3>
         {report.nextSessionHints.length === 0 ? (
           <p className="mt-2 text-sm text-muted-deep">Keep following your current plan.</p>

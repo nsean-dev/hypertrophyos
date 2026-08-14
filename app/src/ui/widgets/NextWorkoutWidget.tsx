@@ -41,7 +41,7 @@ export function NextWorkoutWidget({
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="eyebrow text-muted">Next Workout</p>
+            <p className="eyebrow text-muted">Next workout</p>
             <p className="mt-1 text-sm text-muted-deep">Loading next workout...</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
@@ -57,8 +57,8 @@ export function NextWorkoutWidget({
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="eyebrow text-muted">Next Workout</p>
-            <p className="mt-1 text-sm text-muted-deep">No active program</p>
+            <p className="eyebrow text-muted">Next workout</p>
+            <p className="mt-1 text-sm text-muted-deep">No active program. Create or activate one in My plan to see the next workout.</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
             <PlayIcon className="h-5 w-5 text-muted" />
@@ -73,7 +73,7 @@ export function NextWorkoutWidget({
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="eyebrow text-muted">Next Workout</p>
+            <p className="eyebrow text-muted">Next workout</p>
             <p className="mt-1 text-sm text-muted-deep">No upcoming program day</p>
             <p className="mt-1 text-xs text-muted-deep">Add a day to the active program before starting a workout.</p>
           </div>
@@ -96,7 +96,7 @@ export function NextWorkoutWidget({
     <div className="rounded-card border border-accent/30 bg-focus p-4">
       <div className="flex items-center justify-between">
         <div className="min-w-0">
-          <p className="eyebrow text-accent">Next Workout</p>
+          <p className="eyebrow text-accent">Next workout</p>
           <h3 className="mt-1 truncate font-display text-xl text-ink">{nextWorkoutDay.template.name}</h3>
           <p className="mt-1 text-sm text-muted">
             {isRestDay
@@ -117,7 +117,7 @@ export function NextWorkoutWidget({
           <div className="max-w-44 text-right">
             <p className="text-xs font-semibold text-ink">Needs exercises</p>
             <p className="mt-1 text-[11px] leading-4 text-muted-deep">
-              Add at least one exercise in My Plan before starting this day.
+              Add at least one exercise in My plan before starting this day.
             </p>
           </div>
         ) : isRestDay ? (

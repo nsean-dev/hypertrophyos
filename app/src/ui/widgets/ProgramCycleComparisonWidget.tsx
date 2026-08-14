@@ -15,7 +15,7 @@ function CycleStats({ label, summary, units }: { label: string; summary: Program
       <p className="mt-1 text-sm font-semibold text-ink">Cycle {summary.cycleIndex + 1}</p>
       <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
-          <dt className="text-muted-deep">Sessions</dt>
+        <dt className="text-muted-deep">Workouts</dt>
           <dd className="mt-1 font-semibold tabular-nums text-ink">{summary.workoutCount}</dd>
         </div>
         <div>
@@ -61,7 +61,7 @@ export function ProgramCycleComparisonWidget() {
   if (activeProgram === undefined || comparison === undefined) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Cycle Comparison</p>
+        <p className="eyebrow text-muted">Cycle comparison</p>
         <p className="mt-1 text-sm text-muted-deep">Loading program-cycle data...</p>
       </div>
     )
@@ -70,9 +70,9 @@ export function ProgramCycleComparisonWidget() {
   if (!activeProgram) return null
 
   return (
-    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Cycle Comparison">
+    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Cycle comparison">
       <div className="min-w-0">
-        <p className="eyebrow text-muted">Cycle Comparison</p>
+        <p className="eyebrow text-muted">Cycle comparison</p>
         <p className="mt-1 text-xs text-muted-deep">
           {activeProgram.name} · latest logged cycle vs previous
         </p>
@@ -80,7 +80,7 @@ export function ProgramCycleComparisonWidget() {
 
       {!comparison ? (
         <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-          No logged program-cycle work yet.
+          No logged program-cycle work yet. Log program workouts to compare cycles.
         </p>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">

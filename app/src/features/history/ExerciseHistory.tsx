@@ -57,7 +57,13 @@ export default function ExerciseHistory() {
   const [weeks, setWeeks] = useState(26)
   const series = useExercise1RMSeries(exerciseId, weeks)
 
-  if (!exercise) return <div className="p-6 text-center text-sm text-muted-deep">Exercise not found.</div>
+  if (!exercise) {
+    return (
+      <div className="p-6 text-center text-sm text-muted-deep">
+        Exercise not found. Return to the library and choose another exercise.
+      </div>
+    )
+  }
   if (sessions === undefined) return <div className="p-6 text-center text-sm text-muted-deep">Loading...</div>
   const list = sessions
   const loggedSets = list.flatMap((s) => s.sets)
@@ -97,7 +103,7 @@ export default function ExerciseHistory() {
         Back
       </button>
       <h1 className="font-display text-2xl tracking-tight text-ink">{exercise.name}</h1>
-      <p className="-mt-2 text-xs text-muted-deep">{list.length} logged sessions</p>
+      <p className="-mt-2 text-xs text-muted-deep">{list.length} logged workouts</p>
 
       <TrendChart title="Est. 1RM trend" series={series} weeks={weeks} onWeeks={setWeeks} format={e1} />
 
@@ -171,7 +177,7 @@ export default function ExerciseHistory() {
 
       {list.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-          No history yet for this exercise.
+          No history yet for this exercise. Log it in a workout to start building history.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -213,7 +219,7 @@ export default function ExerciseHistory() {
                     >
                       {x.durationS != null
                         ? `${formatActivityDuration(x.durationS)} timed`
-                        : `${x.reps ?? '-'}${x.partialReps != null ? ` +${x.partialReps} partial` : ''}${
+                        : `${x.reps ?? '—'}${x.partialReps != null ? ` +${x.partialReps} partial` : ''}${
                             x.weightKg != null && x.weightKg > 0
                               ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
                               : ''

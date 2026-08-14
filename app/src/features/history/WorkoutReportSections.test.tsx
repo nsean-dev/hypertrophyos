@@ -199,7 +199,7 @@ describe('WorkoutReportSections', () => {
   it('renders non-empty next-session hints and only renders optional suggestions when supplied', () => {
     renderReport()
 
-    const nextSession = screen.getByRole('heading', { name: 'Next session' }).closest('section')
+    const nextSession = screen.getByRole('heading', { name: 'Next workout' }).closest('section')
     expect(nextSession).not.toBeNull()
     expect(within(nextSession as HTMLElement).getByText('Chest is behind weekly target (25%)')).toBeVisible()
     expect(within(nextSession as HTMLElement).getByText('Prioritize Chest in the next session')).toBeVisible()

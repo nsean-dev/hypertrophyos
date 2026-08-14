@@ -119,8 +119,8 @@ describe('Library exercise entries', () => {
   it('keeps bundled exercises available while custom content is unresolved', () => {
     renderLibrary()
 
-    expect(screen.getByRole('heading', { name: 'Exercise Library' })).toBeVisible()
-    expect(screen.getByText('Showing 3')).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Exercise library' })).toBeVisible()
+    expect(screen.getByText('Showing 3 of 3 exercises')).toBeVisible()
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
   })
 
@@ -130,7 +130,7 @@ describe('Library exercise entries', () => {
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'not an exercise')
 
-    expect(await screen.findByText('No exercises match your search.')).toBeVisible()
+    expect(await screen.findByText('No exercises match your search. Adjust the search or filters to find an exercise.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear search and filters' })).toBeVisible()
   })
 
@@ -141,7 +141,7 @@ describe('Library exercise entries', () => {
     await user.selectOptions(screen.getByDisplayValue('All equipment'), 'dumbbell')
     await user.selectOptions(screen.getByDisplayValue('All categories'), 'strength')
 
-    expect(screen.getByText('Showing 1')).toBeVisible()
+    expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible()
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Stationary Bike/ })).not.toBeInTheDocument()
@@ -180,7 +180,7 @@ describe('Library exercise entries', () => {
     renderLibrary()
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'db press')
-    await waitFor(() => expect(screen.getByText('Showing 1')).toBeVisible())
+    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
 
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()

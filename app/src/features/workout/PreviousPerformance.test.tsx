@@ -81,7 +81,7 @@ describe('PreviousPerformance', () => {
     render(<PreviousPerformance performance={PERFORMANCE} units="kg" />)
 
     const region = screen.getByRole('region', { name: 'Previous workout performance' })
-    expect(within(region).getByText('Last Workout')).toBeVisible()
+    expect(within(region).getByText('Last workout')).toBeVisible()
     expect(region).toHaveTextContent(PERFORMANCE.workoutName)
     expect(region).toHaveTextContent(FIXED_DATE.toLocaleDateString())
     expect(within(region).getByText('Weight (kg)')).toBeVisible()
@@ -89,14 +89,14 @@ describe('PreviousPerformance', () => {
     const warmupRow = rowForText('W')
     expect(within(warmupRow).getByText('5')).toBeVisible()
     expect(within(warmupRow).getByText('40 kg')).toBeVisible()
-    expect(within(warmupRow).getByText('-')).toBeVisible()
+    expect(within(warmupRow).getByText('—')).toBeVisible()
     expect(within(warmupRow).getByText('0')).toBeVisible()
     expect(within(warmupRow).getByTitle('0 kg-reps')).toHaveTextContent('0')
 
     const workingRowOne = rowForText('8 +2 partial')
     expect(within(workingRowOne).getByText('1')).toBeVisible()
     expect(within(workingRowOne).getByText('80 kg')).toBeVisible()
-    expect(within(workingRowOne).getByText('-')).toBeVisible()
+    expect(within(workingRowOne).getByText('—')).toBeVisible()
     expect(within(workingRowOne).getByText('1440')).toBeVisible()
     expect(within(workingRowOne).getByTitle('1440 kg-reps')).toHaveTextContent('1440')
 

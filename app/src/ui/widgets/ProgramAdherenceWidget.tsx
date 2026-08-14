@@ -21,7 +21,7 @@ export function ProgramAdherenceWidget() {
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="eyebrow text-muted">Program Adherence</p>
+            <p className="eyebrow text-muted">Program adherence</p>
             <p className="mt-1 text-sm text-muted-deep">Loading adherence data...</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
@@ -35,8 +35,8 @@ export function ProgramAdherenceWidget() {
   if (!activeProgram) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Program Adherence</p>
-        <p className="mt-1 text-sm text-muted-deep">No active program</p>
+        <p className="eyebrow text-muted">Program adherence</p>
+        <p className="mt-1 text-sm text-muted-deep">No active program. Create or activate one in My plan to track adherence.</p>
       </div>
     )
   }
@@ -65,7 +65,7 @@ export function ProgramAdherenceWidget() {
     <div className="rounded-card border border-ink/10 bg-surface p-4">
       <div className="flex items-center justify-between">
         <div className="min-w-0">
-          <p className="eyebrow text-muted">Program Adherence</p>
+          <p className="eyebrow text-muted">Program adherence</p>
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">
               <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
@@ -109,7 +109,7 @@ export function ProgramAdherenceWidget() {
         <div className="flex items-center justify-between mb-2">
           <p className="text-xs font-medium text-ink">Weekly progress</p>
           <p className="text-xs text-muted-deep">
-            {adherence.completedLastFourWeeks}/{adherence.scheduledLastFourWeeks} sessions in 4 weeks
+            {adherence.completedLastFourWeeks}/{adherence.scheduledLastFourWeeks} workouts in the last four weeks
           </p>
         </div>
         

@@ -6,6 +6,38 @@
 
 ## 2026-08-14
 
+- **UI copy audit — one consistent voice (2026-08-14):** read every screen under
+  `app/src/features/` and every shared surface under `app/src/ui/`. The derived guide is:
+  short, plain, sentence-case labels, buttons, and descriptions; no marketing language or
+  exclamation marks; an em dash (`—`) for an absent value; and a middle dot (`·`) for compact
+  metadata separators. Form labels spell out units (`seconds`, `minutes`, `meters`, `kilograms`,
+  `pounds`, `centimeters`, and `percent`). Dense data rows may use the consistent compact forms
+  `s`, `m`, `min`, `kg`, `lb`, `cm`, `%`, and `kcal` when space genuinely requires them. Every
+  number in prose is paired with its meaning, and empty states explain the next useful action.
+  The glossary is: **workout** = an active, paused, completed, saved, generated, or on-demand
+  training event; **program day** = a scheduled program/template slot; **training day** = a
+  day selected in the general schedule; **exercise**, **set**, **program**, and **template** keep
+  their literal meanings. User-facing UI avoids using “session” for a workout. Implementation and
+  data-contract names such as `sessionDurationMin` and `nextSessionHints`, plus CSV/JSON backup
+  fields and engine/report output strings, were not renamed or changed.
+
+  Changed feature screens: `Body`, `MuscleStrengthDetail`, `ExerciseHistory`, `Log`,
+  `WorkoutDetail`, `WorkoutReportSections`, `Library`, `ExerciseDetail`, `CustomExerciseForm`,
+  `ExerciseFeedbackControl`, `Onboarding`, `PlanScreen`, `Settings`, `Targets`, `ActiveWorkout`,
+  `ActivityLogCard`, `ExerciseLogCard`, `GuidedExerciseLogCard`, `PlateBreakdown`,
+  `PreviousPerformance`, `RestTimer`, and `WorkoutHome`. Read and found correct: `BodyMap`,
+  `Calendar`, and `WarmupVisibilityToggle`.
+
+  Changed shared UI: `TemplatePrescriptionForm`, `TrendChart`, `BodyCompositionWidget`,
+  `NextWorkoutWidget`, `OnDemandWorkoutSection`, `ProgramAdherenceWidget`,
+  `ProgramCycleComparisonWidget`, `RecentPRsWidget`, `RecoveryStatusWidget`,
+  `StrengthTrendWidget`, `TopExercisesWidget`, `VolumeMixWidget`, `WeeklyTargetWidget`, and
+  `MaxEffortPromptWidget`. Read and found correct: `AppErrorBoundary`, `Button`, `ErrorToast`,
+  `ExerciseImage`, `Layout`, `MuscleTags`, `Sparkline`, `errors`, `hooks`, `icons`, `index`,
+  `pwaInstall`, `serviceWorker`, `storagePersistence`, and `widgets/index`.
+  Verification: required `npm --prefix app run test -- --run` passed (948/948 across 114 files),
+  `npm --prefix app run build` passed, and `git diff --check` passed.
+
 - **Evidence review — rest-period defaults (2026-08-14):** reviewed the generator's
   experience × movement rest profile against [Schoenfeld et al. 2016](https://pubmed.ncbi.nlm.nih.gov/26605807/),
   [Grgic et al. 2017 hypertrophy review](https://pubmed.ncbi.nlm.nih.gov/28641044/),

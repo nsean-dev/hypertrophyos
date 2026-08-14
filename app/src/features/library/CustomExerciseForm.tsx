@@ -240,9 +240,9 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
             </span>
           </label>
           <label className="text-sm text-muted">
-            Bodyweight contribution (%)
+            Bodyweight contribution (percent)
             <input
-              aria-label="Bodyweight contribution (%)"
+              aria-label="Bodyweight contribution (percent)"
               type="number"
               min="0"
               max="125"

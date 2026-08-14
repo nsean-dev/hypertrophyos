@@ -89,7 +89,9 @@ export default function ExerciseLogCard({
   const progressionReasons = we.progressionReasons ?? []
   const selectionReasons = we.selectionReasons ?? []
   const trackingMetric = exercise.trackingMetric === 'weight' ? 'weight' : 'reps'
-  const trackingMetricLabel = trackingMetric === 'weight' ? `Weight (${units})` : 'Reps'
+  const trackingMetricLabel = trackingMetric === 'weight'
+    ? `Weight in ${units === 'kg' ? 'kilograms' : 'pounds'}`
+    : 'Reps'
   const isUnilateral = exercise.isCustom && exercise.category === 'strength' && exercise.laterality === 'unilateral'
 
   // Generator prescription (if this slot was generated), shown + used as placeholders.
@@ -143,7 +145,7 @@ export default function ExerciseLogCard({
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
     const cleanNote = note.trim()
     if (isUnilateral && !side) {
-      reportError(new Error('Choose Left or Right before logging a unilateral set.'), 'Could not log set')
+      reportError(new Error('Choose left or right before logging a unilateral set.'), 'Could not log set')
       return
     }
     try {
@@ -175,7 +177,7 @@ export default function ExerciseLogCard({
 
   async function addWarmupSet(warmup: WarmupSetPrescription) {
     if (isUnilateral && !side) {
-      reportError(new Error('Choose Left or Right before logging a unilateral warm-up.'), 'Could not log warm-up')
+      reportError(new Error('Choose left or right before logging a unilateral warm-up.'), 'Could not log warm-up')
       return
     }
     try {
@@ -200,13 +202,13 @@ export default function ExerciseLogCard({
       if (
         canUpdateProgram &&
         window.confirm(
-          'Also update this program day for future sessions? Choose Cancel to keep this replacement in this session only.',
+          'Also update this program day for future workouts? Choose Cancel to keep this replacement in this workout only.',
         )
       ) {
         try {
           await applyProgramReplacementFromWorkout(we.id, we.exerciseId)
         } catch (err) {
-          reportError(err, 'Exercise replaced for this session, but the program day was not updated')
+          reportError(err, 'Exercise replaced for this workout, but the program day was not updated')
         }
       }
       setReplaceOpen(false)
@@ -263,13 +265,13 @@ export default function ExerciseLogCard({
           </div>
           <p className="text-xs capitalize text-muted-deep">
             {exercise.equipment ?? 'bodyweight'}
-            {prescription && <span className="text-accent/80"> - {prescription}</span>}
+            {prescription && <span className="text-accent/80"> · {prescription}</span>}
           </p>
           {exercise.isCustom && exercise.category === 'strength' && (
             <p className="mt-1 text-[11px] text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
           )}
           {isUnilateral && (
-            <p className="mt-1 text-[11px] text-accent/90">Unilateral: choose Left or Right for each set</p>
+            <p className="mt-1 text-[11px] text-accent/90">Unilateral: choose left or right for each set</p>
           )}
           {exercise.note && (
             <p className="mt-1 text-xs leading-5 text-accent/90">
@@ -482,7 +484,7 @@ export default function ExerciseLogCard({
           value={rir}
           onChange={(e) => setRir(e.target.value)}
           inputMode="numeric"
-          placeholder={we.targetRir != null ? String(we.targetRir) : '-'}
+          placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
           title="reps in reserve"
           className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
         />
@@ -602,7 +604,7 @@ function SetRow({
         defaultValue={setType === 'warmup' || setType === 'timed' ? '' : set.rir ?? ''}
         onBlur={(e) => surface(updateSet(set.id, { rir: parseNonNegative(e.target.value) }), 'Could not save set')}
         inputMode="numeric"
-        placeholder="-"
+        placeholder="—"
         title="reps in reserve"
         disabled={setType === 'warmup' || setType === 'timed'}
         className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"

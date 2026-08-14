@@ -141,7 +141,7 @@ describe('ActivityLogCard', () => {
 
     await user.type(screen.getByLabelText('Duration (seconds)'), '600')
     await user.type(screen.getByLabelText('Distance (meters)'), '5000')
-    await user.type(screen.getByLabelText('Incline (%)'), '3')
+    await user.type(screen.getByLabelText('Incline (percent)'), '3')
     await user.type(screen.getByLabelText('Resistance'), '6')
     await user.type(screen.getByLabelText('Set note'), '  easy pace  ')
     await user.click(screen.getByRole('button', { name: 'Log Cardio' }))
@@ -385,7 +385,7 @@ describe('ActivityLogCard', () => {
     setRows = [makeSet({ note: 'same pace' })]
     renderCard()
 
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Copy Last' }))
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Copy last' }))
     expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('120')
     expect(screen.getByLabelText('Distance (meters)')).toHaveValue('1000')
     expect(screen.getByLabelText('Set note')).toHaveValue('same pace')
@@ -408,8 +408,8 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onPrevious, onNext, isFirst: false, isLast: true })
 
-    await user.click(screen.getByRole('button', { name: '← Previous Exercise' }))
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
     expect(onPrevious).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeDisabled()
   })
 })

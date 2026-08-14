@@ -232,8 +232,8 @@ describe('ExerciseHistory', () => {
     renderExerciseHistory()
 
     expect(screen.getByRole('heading', { name: EXERCISE.name })).toBeVisible()
-    expect(screen.getByText('0 logged sessions')).toBeVisible()
-    expect(screen.getByText('No history yet for this exercise.')).toBeVisible()
+    expect(screen.getByText('0 logged workouts')).toBeVisible()
+    expect(screen.getByText('No history yet for this exercise. Log it in a workout to start building history.')).toBeVisible()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Back' }))
@@ -251,7 +251,7 @@ describe('ExerciseHistory', () => {
 
     renderExerciseHistory()
 
-    expect(screen.getByText('1 logged sessions')).toBeVisible()
+    expect(screen.getByText('1 logged workouts')).toBeVisible()
     const sessionCard = screen.getByRole('listitem')
     expect(within(sessionCard).getByText('Push Day')).toBeVisible()
 

@@ -244,7 +244,7 @@ export default function Settings() {
                   settings.units === u ? 'bg-accent text-accent-ink' : 'text-muted'
                 }`}
               >
-                {u}
+                {u === 'kg' ? 'Kilograms' : 'Pounds'}
               </button>
             ))}
           </div>
@@ -267,7 +267,7 @@ export default function Settings() {
           />
         </Row>
 
-        <Row label={`Bodyweight (${settings.units})`}>
+        <Row label={`Bodyweight in ${settings.units === 'kg' ? 'kilograms' : 'pounds'}`}>
           <input
             key={settings.units}
             type="number"
@@ -301,7 +301,7 @@ export default function Settings() {
       <section className="flex flex-col gap-3">
         <h2 className="text-sm font-semibold text-muted">Data</h2>
         <p className="text-xs text-muted-deep">
-          Import a portable workout <code className="rounded bg-surface-2 px-1">.csv</code>{' '}
+          Import a portable workout CSV{' '}
           to populate your history, or export everything you've logged.
         </p>
 
@@ -324,7 +324,7 @@ export default function Settings() {
             Export CSV
           </button>
           <button onClick={clearImported} className="ol-card px-4 py-2 text-sm text-rose-300">
-            Clear imported
+            Clear imported workouts
           </button>
         </div>
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
@@ -467,7 +467,7 @@ export default function Settings() {
       </section>
 
       <p className="text-center text-[11px] text-muted-deep">
-        {EXERCISES.length} exercises - bundled free-exercise-db (Unlicense) plus local custom content - HypertrophyOS
+        {EXERCISES.length} exercises — bundled free-exercise-db (Unlicense) plus local custom content — HypertrophyOS
       </p>
     </div>
   )

@@ -99,7 +99,7 @@ describe('ExerciseDetail', () => {
 
     renderDetail()
 
-    expect(screen.getByText('Exercise not found.')).toBeVisible()
+    expect(screen.getByText('Exercise not found. Return to the library and choose another exercise.')).toBeVisible()
   })
 
   it('renders exercise metadata, muscles, image alts, and instructions in order', () => {
@@ -108,7 +108,7 @@ describe('ExerciseDetail', () => {
     renderDetail()
 
     expect(screen.getByRole('heading', { name: notedExercise.name })).toBeVisible()
-    expect(screen.getByText('dumbbell - intermediate - compound - strength')).toBeVisible()
+    expect(screen.getByText('dumbbell · intermediate · compound · strength')).toBeVisible()
     expect(screen.getByText('Chest', { exact: true })).toBeVisible()
     expect(screen.getByText('Triceps', { exact: true })).toBeVisible()
     expect(screen.getByText(notedExercise.note)).toBeVisible()
@@ -178,15 +178,15 @@ describe('ExerciseDetail', () => {
     const user = userEvent.setup()
     renderDetail()
 
-    await user.click(screen.getByRole('button', { name: 'View History' }))
+    await user.click(screen.getByRole('button', { name: 'View history' }))
 
     expect(routerMocks.navigate).toHaveBeenCalledWith(`/exercise/${exercise.id}/history`)
   })
 
-  it('does not show Add to Workout without a pick query parameter', () => {
+  it('does not show Add to workout without a pick query parameter', () => {
     renderDetail()
 
-    expect(screen.queryByRole('button', { name: 'Add to Workout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add to workout' })).not.toBeInTheDocument()
   })
 
   it('adds the exercise and navigates to the picked workout after the add resolves', async () => {
@@ -199,7 +199,7 @@ describe('ExerciseDetail', () => {
     const user = userEvent.setup()
 
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Add to Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Add to workout' }))
 
     expect(mocks.addExerciseToWorkout).toHaveBeenCalledWith('workout-42', exercise.id)
     expect(routerMocks.navigate).not.toHaveBeenCalled()

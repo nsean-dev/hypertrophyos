@@ -80,7 +80,7 @@ describe('MuscleStrengthDetail', () => {
     renderDetail()
 
     expect(screen.getByRole('heading', { name: selectedMuscle.name })).toBeVisible()
-    expect(screen.getByText('Push - strength')).toBeVisible()
+    expect(screen.getByText('Push · strength')).toBeVisible()
     expect(screen.getByText(`Current ${selectedMuscle.name} strength`)).toBeVisible()
     expect(screen.getByText('84')).toBeVisible()
     expect(screen.getByText('Strength score over time')).toBeVisible()
@@ -96,7 +96,7 @@ describe('MuscleStrengthDetail', () => {
 
     renderDetail()
 
-    expect(screen.getByText(`Current ${selectedMuscle.name} strength`).previousElementSibling).toHaveTextContent('-')
+    expect(screen.getByText(`Current ${selectedMuscle.name} strength`).previousElementSibling).toHaveTextContent('—')
   })
 
   it('navigates back when the Back button is clicked', async () => {

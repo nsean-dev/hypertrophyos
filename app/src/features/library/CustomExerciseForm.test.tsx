@@ -141,7 +141,7 @@ describe('CustomExerciseForm', () => {
     render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
 
     await user.type(screen.getByLabelText('Name'), 'Bodyweight Press')
-    await user.type(screen.getByLabelText('Bodyweight contribution (%)'), '80')
+    await user.type(screen.getByLabelText('Bodyweight contribution (percent)'), '80')
     await user.click(screen.getByRole('button', { name: 'Create exercise' }))
 
     expect(mocks.createCustomExercise).toHaveBeenCalledWith(expect.objectContaining({

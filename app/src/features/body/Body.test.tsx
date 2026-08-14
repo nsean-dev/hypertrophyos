@@ -154,7 +154,7 @@ describe('Body recovery and muscle navigation', () => {
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
     expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('71')
     expect(screen.getByText('Strength score over time')).toBeVisible()
-    expect(screen.getByText('Not enough history in this range yet.')).toBeVisible()
+    expect(screen.getByText('Not enough history in this range yet. Log more workouts to see a trend.')).toBeVisible()
     expect(
       screen.getByText('Based on recent weighted lifts for Chest, normalized to bodyweight and faded over time.'),
     ).toBeVisible()
@@ -182,6 +182,6 @@ describe('Body recovery and muscle navigation', () => {
     await user.click(chestLink)
 
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
-    expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('-')
+    expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('—')
   })
 })

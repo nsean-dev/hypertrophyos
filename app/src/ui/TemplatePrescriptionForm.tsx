@@ -90,7 +90,7 @@ function parseRepBoundDraftValue(raw: string, label: string): number | null {
 function parseProgressionModeDraftValue(raw: string): ProgressionMode | null {
   if (raw === '') return null
   if (raw !== 'reps_first' && raw !== 'weight_first') {
-    throw new Error('Progression mode must be Plan default, Reps first, or Weight first.')
+    throw new Error('Progression mode must be plan default, reps first, or weight first.')
   }
   return raw
 }
@@ -98,7 +98,7 @@ function parseProgressionModeDraftValue(raw: string): ProgressionMode | null {
 function parseWorkingSetTypeDraftValue(raw: string): WorkingSetType | null {
   if (raw === '') return null
   if (!(WORKING_SET_TYPE_VALUES as readonly string[]).includes(raw)) {
-    throw new Error('Set type must be Normal, Back-off, or AMRAP.')
+    throw new Error('Set type must be normal, back-off, or AMRAP.')
   }
   return raw as WorkingSetType
 }
@@ -347,7 +347,7 @@ export function TemplatePrescriptionForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
-        Weight (kg)
+        Weight (kilograms)
         <input
           type="number"
           min={0}
@@ -360,7 +360,7 @@ export function TemplatePrescriptionForm({
         />
       </label>
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
-        Duration (s)
+        Duration (seconds)
         <input
           type="number"
           min={1}
@@ -377,7 +377,7 @@ export function TemplatePrescriptionForm({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-[11px] font-semibold text-muted-deep">Warm-up plan</p>
-              <p className="text-[10px] text-muted-deep">Optional ramps · kg internally</p>
+              <p className="text-[10px] text-muted-deep">Optional ramps · kilograms internally</p>
             </div>
             <button
               type="button"
@@ -416,7 +416,7 @@ export function TemplatePrescriptionForm({
                     />
                   </label>
                   <label className="flex min-w-28 flex-1 flex-col gap-1 text-[10px] text-muted-deep">
-                    Load (kg)
+                    Load (kilograms)
                     <input
                       type="number"
                       min={0}
@@ -452,7 +452,7 @@ export function TemplatePrescriptionForm({
         </div>
       )}
       <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
-        Rest (s)
+        Rest (seconds)
         <input
           type="number"
           min={0}
@@ -466,7 +466,7 @@ export function TemplatePrescriptionForm({
       {draft.targetDurationS.trim() !== '' && (
         <>
           <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
-            Round durations (s)
+            Round durations (seconds)
             <input
               type="text"
               inputMode="numeric"
@@ -478,7 +478,7 @@ export function TemplatePrescriptionForm({
             />
           </label>
           <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
-            Round rest (s)
+            Round rest (seconds)
             <input
               type="text"
               inputMode="numeric"

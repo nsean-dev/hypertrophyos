@@ -37,7 +37,7 @@ describe('TopExercisesWidget', () => {
 
     render(<TopExercisesWidget />)
 
-    expect(screen.getByText('No rep-based exercise work logged this week.')).toBeVisible()
+    expect(screen.getByText('No rep-based exercise work logged this week. Log working sets to see top exercises here.')).toBeVisible()
     expect(screen.getByText('Ranked by derived volume · warm-ups and timed sets excluded')).toBeVisible()
   })
 })

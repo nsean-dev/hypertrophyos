@@ -179,7 +179,7 @@ export default function GuidedExerciseLogCard({
     const weightKg = wDisplay == null ? null : displayToKg(wDisplay, units)
     const cleanNote = draft.note.trim()
     if (isUnilateral && !draft.side) {
-      reportError(new Error('Choose Left or Right before logging a unilateral set.'), 'Could not log set')
+      reportError(new Error('Choose left or right before logging a unilateral set.'), 'Could not log set')
       return
     }
     try {
@@ -221,7 +221,7 @@ export default function GuidedExerciseLogCard({
 
   async function addWarmupSet(warmup: WarmupSetPrescription) {
     if (isUnilateral && !side) {
-      reportError(new Error('Choose Left or Right before logging a unilateral warm-up.'), 'Could not log warm-up')
+      reportError(new Error('Choose left or right before logging a unilateral warm-up.'), 'Could not log warm-up')
       return
     }
     try {
@@ -365,10 +365,10 @@ export default function GuidedExerciseLogCard({
             </div>
             <p className="text-sm capitalize text-muted-deep">
               {exercise.equipment ?? 'bodyweight'}
-              {prescription && <span className="text-accent/80"> - {prescription}</span>}
+              {prescription && <span className="text-accent/80"> · {prescription}</span>}
             </p>
             {isUnilateral && (
-              <p className="mt-1 text-xs text-accent/90">Unilateral: choose Left or Right for each set</p>
+              <p className="mt-1 text-xs text-accent/90">Unilateral: choose left or right for each set</p>
             )}
           </div>
           <div className="flex items-center gap-2">
@@ -439,7 +439,7 @@ export default function GuidedExerciseLogCard({
       {rows.length > 0 && (
         <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-semibold text-ink">Previous Sets</h3>
+        <h3 className="text-sm font-semibold text-ink">Previous sets</h3>
             {hasWarmups && (
               <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
             )}
@@ -473,13 +473,13 @@ export default function GuidedExerciseLogCard({
                     </span>
                     {isUnilateral && <span className="text-xs text-muted-deep">{s.side ?? '—'}</span>}
                     <span className="text-sm text-ink">
-                      {s.reps ?? '-'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
+                      {s.reps ?? '—'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
                     </span>
                     <span className="text-sm text-ink">
-                      {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '-'} {units}
+                      {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '—'} {units}
                     </span>
                     <span className="text-xs text-muted-deep">{SET_TYPE_LABELS[effectiveSetType(s)]}</span>
-                    <span className="text-sm text-ink">{s.rir ?? '-'}</span>
+                    <span className="text-sm text-ink">{s.rir ?? '—'}</span>
                     <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
                       {Math.round(effectiveLoad(s))}
                     </span>
@@ -538,7 +538,7 @@ export default function GuidedExerciseLogCard({
                           />
                         </label>
                         <label className="text-xs text-muted-deep">
-                          Weight ({units})
+                          Weight in {units === 'kg' ? 'kilograms' : 'pounds'}
                           <input
                             type="number"
                             min={0}
@@ -601,7 +601,7 @@ export default function GuidedExerciseLogCard({
                             onChange={(e) => setEditDraft({ ...editDraft, rir: e.target.value })}
                             aria-label={`RIR for set ${i + 1}`}
                             disabled={editDraft.setType === 'warmup' || editDraft.setType === 'timed'}
-                            placeholder="-"
+                            placeholder="—"
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink disabled:opacity-40"
                           />
                         </label>
@@ -680,7 +680,7 @@ export default function GuidedExerciseLogCard({
 
       {/* Fast log controls */}
       <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
-        <h3 className="mb-3 text-sm font-semibold text-ink">Quick Log</h3>
+        <h3 className="mb-3 text-sm font-semibold text-ink">Quick log</h3>
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={() => quickAdd(we.targetReps || 8, targetWeightDisplay || undefined)}
@@ -743,7 +743,7 @@ export default function GuidedExerciseLogCard({
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs text-muted-deep">Weight ({units})</label>
+            <label className="mb-1 block text-xs text-muted-deep">Weight in {units === 'kg' ? 'kilograms' : 'pounds'}</label>
             <input
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
@@ -777,7 +777,7 @@ export default function GuidedExerciseLogCard({
               value={rir}
               onChange={(e) => setRir(e.target.value)}
               inputMode="numeric"
-              placeholder={we.targetRir != null ? String(we.targetRir) : '-'}
+              placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
               aria-label="Reps in reserve"
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
@@ -816,7 +816,7 @@ export default function GuidedExerciseLogCard({
               title="Copy last set"
               className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted-deep disabled:opacity-30"
             >
-              Copy Last
+              Copy last
             </button>
             <div className="flex items-center gap-2">
               <input
@@ -855,14 +855,14 @@ export default function GuidedExerciseLogCard({
           disabled={isFirst}
           className={`rounded-card px-4 py-3 text-sm font-medium ${isFirst ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
         >
-          ← Previous Exercise
+          ← Previous exercise
         </button>
         <button
           onClick={onNext}
           disabled={isLast}
           className={`rounded-card px-4 py-3 text-sm font-medium ${isLast ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
         >
-          Next Exercise →
+          Next exercise →
         </button>
       </div>
 

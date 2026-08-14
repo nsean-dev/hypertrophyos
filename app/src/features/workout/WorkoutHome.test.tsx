@@ -289,7 +289,7 @@ describe('WorkoutHome paused sessions', () => {
     render(<WorkoutHome />)
 
     expect(screen.getByRole('heading', { name: 'Train' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Generate Workout' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
     expect(screen.getByText(/No workouts yet/)).toBeVisible()
@@ -307,7 +307,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByText(/Save a finished workout as a template/)).toBeVisible()
     expect(screen.getByText('Inline plan settings')).toBeVisible()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Generate Workout' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()
     expect(screen.queryByText('Paused workouts')).not.toBeInTheDocument()
     expect(screen.queryByText('Active program')).not.toBeInTheDocument()
   })
@@ -367,13 +367,13 @@ describe('WorkoutHome paused sessions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
     await user.click(screen.getByRole('button', { name: 'Chest' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Custom session duration (minutes)' }), '30')
+    await user.type(screen.getByRole('spinbutton', { name: 'Custom workout duration (minutes)' }), '30')
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Custom session equipment mode' }),
+      screen.getByRole('combobox', { name: 'Custom workout equipment mode' }),
       'custom',
     )
-    await user.click(screen.getByRole('button', { name: 'Select barbell for this session' }))
-    await user.click(screen.getByRole('button', { name: 'Select dumbbell for this session' }))
+    await user.click(screen.getByRole('button', { name: 'Select barbell for this workout' }))
+    await user.click(screen.getByRole('button', { name: 'Select dumbbell for this workout' }))
     await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
 
     await waitFor(() => {
@@ -393,16 +393,16 @@ describe('WorkoutHome paused sessions', () => {
 
     await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Custom session equipment mode' }),
+      screen.getByRole('combobox', { name: 'Custom workout equipment mode' }),
       'custom',
     )
-    expect(screen.queryByRole('button', { name: 'Select lever machine for this session' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Select lever machine for this workout' })).not.toBeInTheDocument()
 
     try {
       mocks.equipment.push('lever machine')
       view.rerender(<WorkoutHome />)
 
-      expect(screen.getByRole('button', { name: 'Select lever machine for this session' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Select lever machine for this workout' })).toBeVisible()
     } finally {
       mocks.equipment.pop()
     }
@@ -416,7 +416,7 @@ describe('WorkoutHome paused sessions', () => {
     try {
       render(<WorkoutHome />)
 
-      expect(screen.getByText('Training day · 45 min')).toBeVisible()
+      expect(screen.getByText('Training day · 45 minutes')).toBeVisible()
       expect(screen.getByRole('link', { name: 'Edit schedule' })).toHaveAttribute('href', '/plan')
     } finally {
       vi.useRealTimers()
@@ -433,7 +433,7 @@ describe('WorkoutHome paused sessions', () => {
       render(<WorkoutHome />)
 
       expect(screen.getByText('Rest day · next Tuesday')).toBeVisible()
-      expect(screen.queryByText('Training day · 45 min')).not.toBeInTheDocument()
+      expect(screen.queryByText('Training day · 45 minutes')).not.toBeInTheDocument()
     } finally {
       vi.useRealTimers()
     }
@@ -481,7 +481,7 @@ describe('WorkoutHome paused sessions', () => {
 
     expect(screen.getByText('Next: Build day')).toBeVisible()
     expect(
-      screen.getByText('Add at least one exercise in My Plan before starting this day.'),
+      screen.getByText('Add at least one exercise in My plan before starting this day.'),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Start next' })).toBeDisabled()
   })

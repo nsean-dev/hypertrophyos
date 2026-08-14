@@ -19,7 +19,7 @@ export default function PreviousPerformance({
       className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2.5"
     >
       <div className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">Last Workout</h3>
+        <h3 className="text-sm font-semibold text-ink">Last workout</h3>
         <span className="truncate text-xs text-muted-deep">
           {performance.workoutName} · {new Date(performance.date).toLocaleDateString()}
         </span>
@@ -34,10 +34,10 @@ export default function PreviousPerformance({
       {performance.sets.map((set) => {
         const label = set.isWarmup ? 'W' : String(++workingSetIndex)
         const reps = set.reps == null
-          ? '-'
+          ? '—'
           : `${set.reps}${set.partialReps != null ? ` +${set.partialReps} partial` : ''}`
         const weight = set.weightKg == null
-          ? '-'
+          ? '—'
           : `${Number(kgToDisplay(set.weightKg, units).toFixed(1))} ${units}`
         return (
           <div
@@ -47,7 +47,7 @@ export default function PreviousPerformance({
             <span className={set.isWarmup ? 'text-brand' : 'text-muted'}>{label}</span>
             <span>{reps}</span>
             <span>{weight}</span>
-            <span>{set.rir ?? '-'}</span>
+            <span>{set.rir ?? '—'}</span>
             <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(set))} kg-reps`}>
               {Math.round(effectiveLoad(set))}
             </span>

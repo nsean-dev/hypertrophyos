@@ -19,7 +19,7 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
   if (!summary) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Volume Mix</p>
+        <p className="eyebrow text-muted">Volume mix</p>
         <p className="mt-1 text-xs text-muted-deep">This week · {scopeLabel}</p>
         <p className="mt-3 text-sm text-muted-deep">Loading volume data...</p>
       </div>
@@ -30,10 +30,10 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
   const bodyweightPct = summary.totalKg > 0 ? (summary.bodyweightProxyKg / summary.totalKg) * 100 : 0
 
   return (
-    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Volume Mix">
+    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Volume mix">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow text-muted">Volume Mix</p>
+          <p className="eyebrow text-muted">Volume mix</p>
           <p className="mt-1 text-xs text-muted-deep">This week · {scopeLabel}</p>
         </div>
         <div className="shrink-0 text-right">
@@ -46,7 +46,7 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
 
       {summary.workingSets === 0 ? (
         <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-          No working-set volume logged this week.
+          No working-set volume logged this week. Log working sets to see the volume mix here.
         </p>
       ) : (
         <>

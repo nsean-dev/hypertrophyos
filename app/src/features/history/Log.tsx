@@ -30,7 +30,7 @@ export default function Log() {
   const settings = useSettings()
   const ach = useAchievements()
   const [pastFormOpen, setPastFormOpen] = useState(false)
-  const [pastName, setPastName] = useState('Past Workout')
+  const [pastName, setPastName] = useState('Past workout')
   const [pastDate, setPastDate] = useState(() => localDateInputValue())
   const [pastSaving, setPastSaving] = useState(false)
   const [pastError, setPastError] = useState<string | null>(null)
@@ -69,7 +69,7 @@ export default function Log() {
         setCount: sets.length,
         volumeKg: sets.reduce((s, x) => s + effectiveLoad(x), 0),
         calories: estimateCalories(sets, settings.bodyweightKg),
-        preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '-'),
+        preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
       })
     }
     return result.sort((a, b) => b.date - a.date)
@@ -171,7 +171,7 @@ export default function Log() {
         >
           <h2 className="text-sm font-semibold text-ink">Add past workout</h2>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
-            Create a dated session, then add exercises and log the sets in the usual workout editor.
+            Create a dated workout, then add exercises and log the sets in the usual workout editor.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             <label className="flex flex-col gap-1 text-xs font-medium text-muted">
@@ -208,7 +208,7 @@ export default function Log() {
 
       {list.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-          No completed workouts yet.
+          No completed workouts yet. Start a workout or add a past workout to build your history.
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -225,12 +225,12 @@ export default function Log() {
                   </p>
                 </div>
                 <p className="mt-1 text-xs text-muted">
-                  {s.exerciseCount} exercises - {s.setCount} sets -{' '}
+                  {s.exerciseCount} exercises · {s.setCount} sets ·{' '}
                   {formatWeight(s.volumeKg, settings.units, 0)} volume
-                  {s.calories > 0 && ` - ${s.calories} kcal`}
+                  {s.calories > 0 && ` · ${s.calories} kcal`}
                 </p>
                 {s.preview.length > 0 && (
-                  <p className="mt-1 truncate text-xs text-muted-deep">{s.preview.join(' - ')}</p>
+                  <p className="mt-1 truncate text-xs text-muted-deep">{s.preview.join(' · ')}</p>
                 )}
               </Link>
             </li>

@@ -105,7 +105,7 @@ export default function RestTimer({
     setPaused(false)
     setDone(true)
     completionFeedback()
-    void showBrowserNotification('Rest complete!', {
+    void showBrowserNotification('Rest complete.', {
       body: 'Your rest period is complete. Start your next round when ready.',
       tag: 'hypertrophyos-rest-complete',
     })
@@ -167,7 +167,7 @@ export default function RestTimer({
         aria-live={done ? 'assertive' : 'polite'}
         aria-atomic="true"
       >
-        {done ? 'Rest complete!' : paused ? 'Rest paused' : 'Resting'}
+        {done ? 'Rest complete.' : paused ? 'Rest paused' : 'Resting'}
       </span>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {notificationPermission === 'default' && (
@@ -194,7 +194,7 @@ export default function RestTimer({
               className="rounded-md bg-surface-2 px-2 py-1 text-xs disabled:opacity-40"
               aria-label="Remove 15 seconds"
             >
-              −15s
+              −15 seconds
             </button>
             <button
               type="button"
@@ -202,7 +202,7 @@ export default function RestTimer({
               className="rounded-md bg-surface-2 px-2 py-1 text-xs"
               aria-label="Add 15 seconds"
             >
-              +15s
+              +15 seconds
             </button>
           </>
         )}

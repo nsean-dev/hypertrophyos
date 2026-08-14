@@ -61,7 +61,7 @@ describe('NextWorkoutWidget', () => {
 
     render(<NextWorkoutWidget />)
 
-    expect(screen.getByText('No active program')).toBeVisible()
+    expect(screen.getByText('No active program. Create or activate one in My plan to see the next workout.')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Start next workout' })).toBeNull()
   })
 
@@ -112,7 +112,7 @@ describe('NextWorkoutWidget', () => {
 
     expect(screen.getByText('Needs exercises')).toBeVisible()
     expect(
-      screen.getByText('Add at least one exercise in My Plan before starting this day.'),
+      screen.getByText('Add at least one exercise in My plan before starting this day.'),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Start next workout' })).toBeNull()
     expect(onStartWorkout).not.toHaveBeenCalled()

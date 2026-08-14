@@ -49,7 +49,7 @@ export default function TrendChart({
       {series === undefined ? (
         <p className="py-6 text-center text-xs text-muted-deep">Loading...</p>
       ) : values.length < 2 ? (
-        <p className="py-6 text-center text-xs text-muted-deep">Not enough history in this range yet.</p>
+        <p className="py-6 text-center text-xs text-muted-deep">Not enough history in this range yet. Log more workouts to see a trend.</p>
       ) : (
         <>
           <Sparkline values={values} />

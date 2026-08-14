@@ -268,12 +268,12 @@ export default function ActiveWorkout() {
 
       {!isCompleted && (
         <section
-          aria-label="Session rest settings"
+          aria-label="Workout rest settings"
           className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2.5"
         >
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div className="min-w-[12rem] flex-1">
-              <p className="text-sm font-semibold text-ink">Session rest override</p>
+              <p className="text-sm font-semibold text-ink">Workout rest override</p>
               <p className="mt-0.5 text-xs leading-5 text-muted-deep">
                 Apply one rest target to subsequent non-warm-up sets without changing exercise prescriptions.
               </p>
@@ -287,7 +287,7 @@ export default function ActiveWorkout() {
                   step={15}
                   value={sessionRestDraft}
                   onChange={(e) => setSessionRestDraft(e.target.value)}
-                  aria-label="Session rest override (seconds)"
+                  aria-label="Workout rest override (seconds)"
                   placeholder="Exercise targets"
                   className="mt-1 w-32 rounded-lg border border-ink/10 bg-base-deep px-2.5 py-1.5 text-sm text-ink"
                 />
@@ -312,8 +312,8 @@ export default function ActiveWorkout() {
           </div>
           <p className="mt-2 text-[11px] text-muted-deep" aria-live="polite">
             {sessionRestOverride == null
-              ? `Using each exercise's rest target; the ${settings.defaultRestSeconds}s Settings default applies when one is blank.`
-              : `Subsequent non-warm-up sets use ${sessionRestOverride}s. The current timer is unchanged.`}
+              ? `Using each exercise's rest target; the Settings default of ${settings.defaultRestSeconds} seconds applies when one is blank.`
+              : `Subsequent non-warm-up sets use ${sessionRestOverride} seconds. The current timer is unchanged.`}
           </p>
           {sessionRestError && <p className="mt-1 text-xs text-rose-400" role="alert">{sessionRestError}</p>}
         </section>
@@ -494,7 +494,7 @@ export default function ActiveWorkout() {
         onClick={() => navigate(`/library?pick=${workout.id}`)}
         className="rounded-card border border-dashed border-ink/10 py-3 text-sm font-medium text-muted"
       >
-        + Add Exercise
+        + Add exercise
       </button>
 
       <div className="flex items-center gap-2">
@@ -519,12 +519,12 @@ export default function ActiveWorkout() {
             <p className="mt-1 text-sm text-muted-deep">Checking logged sets...</p>
           ) : loggedSetCount === 0 ? (
             <p className="mt-1 text-sm text-muted-deep">
-              No logged sets are attached. Discarding removes this empty session from this device.
+              No logged sets are attached. Discarding removes this empty workout from this device.
             </p>
           ) : (
             <p className="mt-1 text-sm text-muted-deep">
               {loggedSetCount} logged {loggedSetCount === 1 ? 'set' : 'sets'}, including warm-ups, and this
-              session will be permanently removed from this device.
+              workout will be permanently removed from this device.
             </p>
           )}
           <p className="mt-2 text-xs text-muted-deep">Pause instead if you may want to return to this workout.</p>
@@ -543,7 +543,7 @@ export default function ActiveWorkout() {
               disabled={discarding}
               className="rounded-card bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
             >
-              {discarding ? 'Discarding...' : 'Discard Workout'}
+              {discarding ? 'Discarding...' : 'Discard workout'}
             </button>
           </div>
         </section>
@@ -560,7 +560,7 @@ export default function ActiveWorkout() {
             <p className="mt-1 text-sm text-muted-deep">Checking logged sets...</p>
           ) : loggedWorkingSetCount === 0 ? (
             <p className="mt-1 text-sm text-muted-deep">
-              No working sets are logged. Finishing now keeps this empty session in your history;
+              No working sets are logged. Finishing now keeps this empty workout in your history;
               warm-ups do not count as working sets.
             </p>
           ) : (
@@ -585,7 +585,7 @@ export default function ActiveWorkout() {
               disabled={finishing}
               className="rounded-card bg-accent px-3 py-2 text-sm font-semibold text-accent-ink disabled:opacity-40"
             >
-              {finishing ? 'Finishing...' : 'Confirm Finish Workout'}
+              {finishing ? 'Finishing...' : 'Confirm finish'}
             </button>
           </div>
         </section>
@@ -619,7 +619,7 @@ export default function ActiveWorkout() {
               disabled={finishOpen || discardOpen || finishing || discarding}
               className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-40"
             >
-              Finish Workout
+              Finish workout
             </button>
           </>
         )}

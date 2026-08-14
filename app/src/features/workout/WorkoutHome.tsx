@@ -151,11 +151,11 @@ export default function WorkoutHome() {
     if (selectedMuscleIds.length === 0) return
     const sessionDurationMin = parseSessionDuration(sessionDurationDraft)
     if (sessionDurationMin === null) {
-      setSessionOverrideError('Session duration must be 10–180 minutes, or leave it blank to use the plan.')
+      setSessionOverrideError('Workout duration must be 10–180 minutes, or leave it blank to use the plan.')
       return
     }
     if (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0) {
-      setSessionOverrideError('Choose at least one equipment type for this session, or use the plan settings.')
+      setSessionOverrideError('Choose at least one equipment type for this workout, or use the plan settings.')
       return
     }
     setSessionOverrideError(null)
@@ -374,7 +374,7 @@ export default function WorkoutHome() {
       <div>
         <p className="eyebrow text-accent">Today</p>
         <h1 className="mt-1 font-display text-4xl tracking-tight text-ink">Train</h1>
-        <p className="mt-1 text-sm text-muted">Build a session and log your sets.</p>
+        <p className="mt-1 text-sm text-muted">Build a workout and log your sets.</p>
         <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Today's plan schedule">
           <span
             className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
@@ -384,7 +384,7 @@ export default function WorkoutHome() {
             }`}
           >
             {scheduleContext.isTrainingDay
-              ? `Training day · ${scheduleContext.sessionDurationMin} min`
+              ? `Training day · ${scheduleContext.sessionDurationMin} minutes`
               : scheduleContext.nextTrainingDayLabel
                 ? `Rest day · next ${scheduleContext.nextTrainingDayLabel}`
                 : 'Rest day · no days set'}
@@ -409,7 +409,7 @@ export default function WorkoutHome() {
               <p className="mt-1 text-sm text-muted">
                 {activeGymProfile
                   ? `${activeGymProfile.equipment.length} equipment · ${activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · ${activeGymProfile.profile.loadingIncrementKg} kg step`
-                  : 'No saved profile is active. Workout generation uses the settings in My Plan.'}
+                  : 'No saved profile is active. Workout generation uses the settings in My plan.'}
               </p>
             </div>
             <NavLink
@@ -463,7 +463,7 @@ export default function WorkoutHome() {
                 Analytics scope
               </h2>
               <p className="mt-1 text-sm text-muted">
-                Choose which logged sessions feed weekly targets, strength, and recent PR cards.
+                Choose which logged workouts feed weekly targets, strength, and recent PR cards.
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Dashboard analytics scope">
@@ -550,7 +550,7 @@ export default function WorkoutHome() {
                   )}
                   {activeProgramDayNeedsExercises && (
                     <p className="mt-1 text-xs text-muted-deep">
-                      Add at least one exercise in My Plan before starting this day.
+                      Add at least one exercise in My plan before starting this day.
                     </p>
                   )}
                   <p className="mt-1 text-sm text-muted">
@@ -591,7 +591,7 @@ export default function WorkoutHome() {
             disabled={generating}
             className="rounded-card bg-accent py-4 text-center text-sm font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-60"
           >
-            {generating ? 'Generating...' : 'Generate Workout'}
+            {generating ? 'Generating...' : 'Generate workout'}
           </button>
           <button
             type="button"
@@ -606,7 +606,7 @@ export default function WorkoutHome() {
             <section className="rounded-card border border-ink/[0.07] bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <p className="eyebrow text-accent">Custom session</p>
+                  <p className="eyebrow text-accent">Custom workout</p>
                   <p className="mt-1 text-sm text-muted">
                     Choose one or more muscles. Recovery, equipment, feedback, and progression rules still apply.
                   </p>
@@ -643,7 +643,7 @@ export default function WorkoutHome() {
               </div>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-semibold text-muted-deep">
-                  Session duration (minutes)
+                  Workout duration (minutes)
                   <input
                     type="number"
                     min={10}
@@ -655,16 +655,16 @@ export default function WorkoutHome() {
                       setSessionOverrideError(null)
                     }}
                     placeholder={`Plan: ${plan.sessionDurationMin}`}
-                    aria-label="Custom session duration (minutes)"
+                    aria-label="Custom workout duration (minutes)"
                     className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm font-normal text-ink"
                   />
                 </label>
                 <label className="text-xs font-semibold text-muted-deep">
-                  Equipment for this session
+                  Equipment for this workout
                   <select
                     value={sessionEquipmentMode}
                     onChange={(event) => chooseSessionEquipmentMode(event.target.value as SessionEquipmentMode)}
-                    aria-label="Custom session equipment mode"
+                    aria-label="Custom workout equipment mode"
                     className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm font-normal text-ink"
                   >
                     <option value="plan">Use plan / gym profile</option>
@@ -676,7 +676,7 @@ export default function WorkoutHome() {
               {sessionEquipmentMode === 'custom' && (
                 <div className="mt-3 rounded-lg border border-ink/[0.08] bg-base-deep p-3">
                   <p className="text-xs text-muted-deep">Choose one or more equipment types for this workout only.</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Custom session equipment choices">
+                  <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Custom workout equipment choices">
                     {sessionEquipmentOptions.map((equipment) => {
                       const selected = sessionEquipment.includes(equipment)
                       return (
@@ -684,7 +684,7 @@ export default function WorkoutHome() {
                           key={equipment}
                           type="button"
                           aria-pressed={selected}
-                          aria-label={`${selected ? 'Remove' : 'Select'} ${equipment} for this session`}
+                          aria-label={`${selected ? 'Remove' : 'Select'} ${equipment} for this workout`}
                           onClick={() => toggleSessionEquipment(equipment)}
                           className={
                             selected
@@ -700,7 +700,7 @@ export default function WorkoutHome() {
                 </div>
               )}
               <p className="mt-3 text-xs text-muted-deep">
-                These controls apply only to the generated session; your saved plan and gym profile stay unchanged.
+                These controls apply only to the generated workout; your saved plan and gym profile stay unchanged.
               </p>
               {sessionOverrideError && <p className="mt-2 text-xs text-rose-400" role="alert">{sessionOverrideError}</p>}
               <button
@@ -730,7 +730,7 @@ export default function WorkoutHome() {
               to="/plan"
               className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-muted"
             >
-              My Plan
+              My plan
             </NavLink>
           </div>
         </div>
@@ -751,7 +751,7 @@ export default function WorkoutHome() {
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium text-ink">{workout.name}</p>
                   <p className="text-xs text-muted-deep">
-                    Paused {workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'session'}
+                    Paused {workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'workout'}
                   </p>
                 </div>
                 <button
@@ -817,8 +817,8 @@ export default function WorkoutHome() {
                       {busyTemplate === template.id
                         ? 'Starting...'
                         : exerciseCount === 0
-                          ? 'No exercises — cannot start'
-                          : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} - tap to start`}
+                          ? 'No exercises — add one before starting'
+                          : `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'} · tap to start`}
                     </p>
                   </button>
                   <div className="flex shrink-0 flex-wrap gap-3">
@@ -1000,7 +1000,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
     return <p className="mt-3 text-xs text-muted-deep">Loading exercises...</p>
   }
   if (exercises.length === 0) {
-    return <p className="mt-3 text-xs text-muted-deep">No exercises in this saved workout.</p>
+    return <p className="mt-3 text-xs text-muted-deep">No exercises in this saved workout. Add an exercise above to build it.</p>
   }
   return (
     <ul className="mt-3 flex flex-col gap-2 border-t border-ink/[0.07] pt-3">
@@ -1015,7 +1015,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
           <li key={slot.id} className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
-              <p className="text-xs text-muted-deep">Edit the future prescription below. Weights are entered in kg; add a duration to use timed rounds.</p>
+            <p className="text-xs text-muted-deep">Edit the future prescription below. Weights are entered in kilograms; add a duration to use timed rounds.</p>
               <TemplatePrescriptionForm
                 key={`${slot.id}:${slot.exerciseId}`}
                 slot={slot}
@@ -1032,7 +1032,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                   <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
                   {replacementCandidates.length === 0 ? (
                     <p className="mt-1 text-xs text-muted-deep">
-                      No eligible alternatives match this exercise and your current plan.
+                      No eligible alternatives match this exercise and your current plan. Try another exercise or adjust the plan.
                     </p>
                   ) : (
                     <div className="mt-1.5 grid gap-1.5">

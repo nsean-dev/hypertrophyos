@@ -49,13 +49,13 @@ describe('PlateBreakdown', () => {
   it('renders the per-side plate list for a loadable barbell target', () => {
     renderBreakdown({ weightDisplay: 80 })
 
-    expectBreakdownText('Plates: 20 - 10 per side')
+    expectBreakdownText('Plates: 20 · 10 per side')
   })
 
   it('reports the achieved load when the exact target is unavailable', () => {
     renderBreakdown({ weightDisplay: 61, availablePlatesKg: [10, 5] })
 
-    expectBreakdownText('Plates: 10 - 10 per side - loads 60 kg')
+    expectBreakdownText('Plates: 10 · 10 per side — loads 60 kg')
   })
 
   it.each([
@@ -64,14 +64,14 @@ describe('PlateBreakdown', () => {
       weightDisplay: 80,
       barWeightKg: 20,
       availablePlatesKg: [20, 10, 5],
-      expected: 'Plates: 20 - 10 per side',
+      expected: 'Plates: 20 · 10 per side',
     },
     {
       units: 'lb' as Units,
       weightDisplay: 225,
       barWeightKg: 20.4117,
       availablePlatesKg: [20.4117],
-      expected: 'Plates: 45 - 45 per side',
+      expected: 'Plates: 45 · 45 per side',
     },
   ])('passes through a $units display target without a second test conversion', (testCase) => {
     renderBreakdown(testCase)

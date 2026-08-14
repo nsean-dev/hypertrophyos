@@ -247,7 +247,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     renderCard()
 
     const previous = screen.getByRole('region', { name: 'Previous workout performance' })
-    expect(previous).toHaveTextContent('Last Workout')
+    expect(previous).toHaveTextContent('Last workout')
     expect(previous).toHaveTextContent('Previous Push')
     expect(previous).toHaveTextContent('10')
     expect(previous).toHaveTextContent('75 kg')
@@ -307,7 +307,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     renderCard({ exerciseId: customExercise.id })
 
-    expect(screen.getByText('Primary tracking metric: Weight (kg)')).toBeVisible()
+    expect(screen.getByText('Primary tracking metric: Weight in kilograms')).toBeVisible()
     expect(screen.getByText('Weight (kg) · primary')).toBeVisible()
     expect(screen.getByText('Reps')).toBeVisible()
   })
@@ -376,7 +376,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
       expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
     })
     expect(confirm).toHaveBeenCalledWith(
-      'Also update this program day for future sessions? Choose Cancel to keep this replacement in this session only.',
+      'Also update this program day for future workouts? Choose Cancel to keep this replacement in this workout only.',
     )
     expect(mocks.applyProgramReplacementFromWorkout).not.toHaveBeenCalled()
   })

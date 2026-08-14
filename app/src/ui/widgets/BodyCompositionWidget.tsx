@@ -40,7 +40,7 @@ function MetricTrend({
         {delta && <span className="text-[11px] tabular-nums text-muted-deep">{delta}</span>}
       </div>
       <p className="mt-1 font-display text-2xl tabular-nums text-ink">
-        {trend.latest == null ? '-' : formatValue(trend.latest)}
+        {trend.latest == null ? '—' : formatValue(trend.latest)}
       </p>
       {trend.series.length >= 2 ? (
         <div className="mt-2 h-10" aria-label={`${label} trend`}>
@@ -63,7 +63,7 @@ export function BodyCompositionWidget() {
   if (metrics === undefined) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Body Composition</p>
+        <p className="eyebrow text-muted">Body composition</p>
         <p className="mt-1 text-sm text-muted-deep">Loading body data...</p>
       </div>
     )
@@ -76,7 +76,7 @@ export function BodyCompositionWidget() {
     <section className="rounded-card border border-ink/10 bg-surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="eyebrow text-muted">Body Composition</p>
+        <p className="eyebrow text-muted">Body composition</p>
           <p className="mt-1 text-xs text-muted-deep">Latest snapshot: {formatDate(summary.latestSnapshotAt)}</p>
         </div>
         <Link
@@ -84,7 +84,7 @@ export function BodyCompositionWidget() {
           aria-label="Open body composition"
           className="shrink-0 text-xs font-semibold uppercase tracking-label text-accent"
         >
-          Open Body
+          Open body
         </Link>
       </div>
 

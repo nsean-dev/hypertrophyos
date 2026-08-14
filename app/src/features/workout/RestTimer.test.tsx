@@ -75,7 +75,7 @@ describe('RestTimer', () => {
       vi.advanceTimersByTime(1_000)
     })
 
-    expect(screen.getByText('Rest complete!')).toBeVisible()
+    expect(screen.getByText('Rest complete.')).toBeVisible()
     expect(screen.getByText('0:00')).toBeVisible()
   })
 
@@ -137,7 +137,7 @@ describe('RestTimer', () => {
       vi.advanceTimersByTime(2_000)
     })
 
-    expect(screen.getByText('Rest complete!')).toBeVisible()
+    expect(screen.getByText('Rest complete.')).toBeVisible()
     expect(screen.getByText('0:00')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
     expect(audio.AudioContextMock).toHaveBeenCalledOnce()
@@ -176,7 +176,7 @@ describe('RestTimer', () => {
       vi.advanceTimersByTime(1_000)
     })
 
-    expect(NotificationMock).toHaveBeenCalledWith('Rest complete!', {
+    expect(NotificationMock).toHaveBeenCalledWith('Rest complete.', {
       body: 'Your rest period is complete. Start your next round when ready.',
       tag: 'hypertrophyos-rest-complete',
     })
@@ -206,7 +206,7 @@ describe('RestTimer', () => {
       vi.advanceTimersByTime(3_000)
     })
 
-    expect(screen.getByText('Rest complete!')).toBeVisible()
+    expect(screen.getByText('Rest complete.')).toBeVisible()
     expect(audio.AudioContextMock).toHaveBeenCalledOnce()
   })
 
@@ -233,7 +233,7 @@ describe('RestTimer', () => {
     expect(screen.getByText('0:02')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible()
-    expect(screen.queryByText('Rest complete!')).not.toBeInTheDocument()
+    expect(screen.queryByText('Rest complete.')).not.toBeInTheDocument()
 
     act(() => {
       vi.advanceTimersByTime(1_000)

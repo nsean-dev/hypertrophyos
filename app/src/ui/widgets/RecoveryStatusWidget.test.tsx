@@ -62,7 +62,7 @@ describe('RecoveryStatusWidget', () => {
 
     render(<RecoveryStatusWidget />)
 
-    const card = screen.getByText('Recovery Status').closest('.rounded-card')!
+    const card = screen.getByText('Recovery status').closest('.rounded-card')!
     const overall = card.querySelector('span.font-display')!
     expect(overall).toHaveTextContent('65%')
     expect(overall).toHaveClass('text-amber-500')

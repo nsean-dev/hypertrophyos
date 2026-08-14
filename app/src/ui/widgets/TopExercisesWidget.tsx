@@ -41,7 +41,7 @@ export function TopExercisesWidget({ programId, scope = 'all_workouts' }: TopExe
   if (!exercises) {
     return (
       <div className="rounded-card border border-ink/10 bg-surface p-4">
-        <p className="eyebrow text-muted">Top Exercises</p>
+        <p className="eyebrow text-muted">Top exercises</p>
         <p className="mt-1 text-xs text-muted-deep">This week · {scopeLabel}</p>
         <p className="mt-3 text-sm text-muted-deep">Loading exercise data...</p>
       </div>
@@ -49,15 +49,15 @@ export function TopExercisesWidget({ programId, scope = 'all_workouts' }: TopExe
   }
 
   return (
-    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Top Exercises">
+    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Top exercises">
       <div className="min-w-0">
-        <p className="eyebrow text-muted">Top Exercises</p>
+        <p className="eyebrow text-muted">Top exercises</p>
         <p className="mt-1 text-xs text-muted-deep">This week · {scopeLabel}</p>
       </div>
 
       {exercises.length === 0 ? (
         <p className="mt-4 rounded-lg bg-base-deep p-3 text-sm text-muted-deep">
-          No rep-based exercise work logged this week.
+          No rep-based exercise work logged this week. Log working sets to see top exercises here.
         </p>
       ) : (
         <div className="mt-4 space-y-2">

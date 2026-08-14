@@ -424,7 +424,7 @@ describe('WorkoutDetail', () => {
     expect(within(benchCard!).getByText('Recent sets met the top of the rep range at the current load.')).toBeVisible()
     expect(within(benchCard!).getByText('Primary mover for Chest.')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Edit Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Edit workout' }))
     expect(routerMocks.navigate).toHaveBeenCalledWith(`/workout/${WORKOUT.id}`)
   })
 
@@ -451,7 +451,7 @@ describe('WorkoutDetail', () => {
     })
 
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Copy Report' }))
+    await user.click(screen.getByRole('button', { name: 'Copy report' }))
 
     expect(mocks.buildEnhancedWorkoutReport).toHaveBeenCalledWith(WORKOUT.id)
     expect(mocks.enhancedReportToText).toHaveBeenCalledWith(report)
@@ -473,9 +473,9 @@ describe('WorkoutDetail', () => {
     renderDetail()
 
     expect(screen.getByText('Planned prescription')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Export Card' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export card' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Export PNG' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'Copy Report' }))
+    await user.click(screen.getByRole('button', { name: 'Copy report' }))
 
     expect(mocks.buildEnhancedWorkoutReport).not.toHaveBeenCalled()
     expect(mocks.buildPlannedWorkoutReport).toHaveBeenCalledWith(expect.objectContaining({
@@ -510,7 +510,7 @@ describe('WorkoutDetail', () => {
     expect(screen.getAllByText('Chest').length).toBeGreaterThan(0)
     expect(screen.getByRole('heading', { name: 'Recovery impact' })).toBeVisible()
     expect(screen.getByText('Needs recovery:')).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Next session' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Next workout' })).toBeVisible()
     expect(screen.getByText('Chest is recovering')).toBeVisible()
   })
 
@@ -526,7 +526,7 @@ describe('WorkoutDetail', () => {
 
     const user = userEvent.setup()
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Share Report' }))
+    await user.click(screen.getByRole('button', { name: 'Share report' }))
 
     expect(share).toHaveBeenCalledWith({ title: `${WORKOUT.name} report`, text: 'share text' })
     expect(screen.getByText('Shared')).toBeVisible()
@@ -549,7 +549,7 @@ describe('WorkoutDetail', () => {
     vi.stubGlobal('navigator', window.navigator)
 
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Share Report' }))
+    await user.click(screen.getByRole('button', { name: 'Share report' }))
 
     expect(mocks.enhancedReportToText).toHaveBeenCalled()
     expect(screen.queryByText('Share failed')).not.toBeInTheDocument()
@@ -569,7 +569,7 @@ describe('WorkoutDetail', () => {
     const user = userEvent.setup()
 
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Export Card' }))
+    await user.click(screen.getByRole('button', { name: 'Export card' }))
 
     expect(mocks.buildWorkoutCardSvg).toHaveBeenCalledWith(expect.objectContaining({
       workoutName: WORKOUT.name,
@@ -710,7 +710,7 @@ describe('WorkoutDetail', () => {
     renderDetail()
 
     expect(await screen.findByText('Report unavailable; the workout details are still available below.')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Copy Report' }))
+    await user.click(screen.getByRole('button', { name: 'Copy report' }))
 
     expect(await screen.findByText('Copy failed')).toBeVisible()
     expect(screen.getByRole('heading', { name: WORKOUT.name })).toBeVisible()
@@ -730,14 +730,14 @@ describe('WorkoutDetail', () => {
 
     const user = userEvent.setup()
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Save as Template' }))
+    await user.click(screen.getByRole('button', { name: 'Save as template' }))
 
     expect(saveWorkoutAsTemplate).toHaveBeenCalledWith(WORKOUT.id)
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
 
     resolveSave()
     expect(await screen.findByText('Saved to templates')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Save as Template' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Save as template' })).toBeEnabled()
   })
 
   it('shows an accessible not-found state for a missing workout id', () => {
@@ -764,16 +764,16 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('1 exercises')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Personal records' })).toBeVisible()
-    expect(screen.getByText('No new personal records detected.')).toBeVisible()
+    expect(screen.getByText('No new personal records detected. Keep logging sets to track future records.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Weekly muscle targets' })).toBeVisible()
     expect(screen.getByText('0% · 0/0 met')).toBeVisible()
-    expect(screen.getByText('No weekly target data is available yet.')).toBeVisible()
+    expect(screen.getByText('No weekly target data is available yet. Log more sets to see target progress here.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Recovery impact' })).toBeVisible()
     expect(screen.getByText('100% overall')).toBeVisible()
     expect(screen.getByText('No dominant recovery impact detected.')).toBeVisible()
-    expect(screen.getByRole('heading', { name: 'Next session' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Next workout' })).toBeVisible()
     expect(screen.getByText('Keep following your current plan.')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Copy Report' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Share Report' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Copy report' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Share report' })).toBeEnabled()
   })
 })

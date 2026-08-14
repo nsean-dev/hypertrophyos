@@ -67,7 +67,7 @@ describe('Targets view', () => {
   it('renders a zero-state overview when there are no muscle targets', () => {
     renderTargets()
 
-    expect(screen.getByRole('heading', { name: 'Weekly Targets' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Weekly targets' })).toBeVisible()
     expect(screen.getByRole('heading', { name: '0 of 0 target sets' })).toBeVisible()
     expect(screen.getByText('0/0 goals hit')).toBeVisible()
     expect(screen.getByText('0% overall', { exact: true })).toBeVisible()
@@ -89,15 +89,15 @@ describe('Targets view', () => {
 
     const regions = screen.getByRole('heading', { name: 'Training regions' }).closest('section')
     if (!regions) throw new Error('Training regions section was not rendered')
-    expect(within(regions).getByText('15 / 18 sets - 3 left')).toBeVisible()
-    expect(within(regions).getByText('3 / 12 sets - 9 left')).toBeVisible()
-    expect(within(regions).getByText('5 / 10 sets - 5 left')).toBeVisible()
-    expect(within(regions).getByText('6 / 6 sets - complete')).toBeVisible()
+    expect(within(regions).getByText('15 / 18 sets · 3 left')).toBeVisible()
+    expect(within(regions).getByText('3 / 12 sets · 9 left')).toBeVisible()
+    expect(within(regions).getByText('5 / 10 sets · 5 left')).toBeVisible()
+    expect(within(regions).getByText('6 / 6 sets · complete')).toBeVisible()
 
     expect(screen.getByText('7 / 10 sets')).toBeVisible()
     expect(screen.getByText('8 / 8 sets')).toBeVisible()
     expect(screen.getByText('3 / 12 sets')).toBeVisible()
-    expect(screen.getByText('Primary 1.0 - secondary 0.5')).toBeVisible()
+    expect(screen.getByText('Primary involvement: 1.0 · secondary involvement: 0.5')).toBeVisible()
   })
 
   it('clamps percentage displays and never shows a negative remaining count', () => {

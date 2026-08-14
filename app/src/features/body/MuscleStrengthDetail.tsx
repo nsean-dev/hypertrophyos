@@ -13,7 +13,13 @@ export default function MuscleStrengthDetail() {
   const strength = useStrength()
   const series = useMuscleScoreSeries(id, weeks)
 
-  if (!group) return <div className="p-6 text-center text-sm text-muted-deep">Muscle not found.</div>
+  if (!group) {
+    return (
+      <div className="p-6 text-center text-sm text-muted-deep">
+        Muscle not found. Return to the Body tab and choose another muscle.
+      </div>
+    )
+  }
   const current = strength?.perMuscle.find((m) => m.muscleGroupId === id)?.score ?? 0
 
   return (
@@ -22,12 +28,12 @@ export default function MuscleStrengthDetail() {
         Back
       </button>
       <div>
-        <p className="eyebrow">{REGION_LABELS[group.region]} - strength</p>
+        <p className="eyebrow">{REGION_LABELS[group.region]} · strength</p>
         <h1 className="font-display text-3xl tracking-tight text-ink">{group.name}</h1>
       </div>
 
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="font-display text-5xl tabular-nums text-accent">{current || '-'}</p>
+        <p className="font-display text-5xl tabular-nums text-accent">{current || '—'}</p>
         <p className="mt-1 text-sm text-muted">Current {group.name} strength</p>
       </div>
 

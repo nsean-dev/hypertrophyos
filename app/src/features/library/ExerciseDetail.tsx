@@ -26,7 +26,11 @@ export default function ExerciseDetail() {
   }, [exercise?.id])
 
   if (!exercise) {
-    return <div className="p-6 text-center text-sm text-muted-deep">Exercise not found.</div>
+    return (
+      <div className="p-6 text-center text-sm text-muted-deep">
+        Exercise not found. Return to the library and choose another exercise.
+      </div>
+    )
   }
 
   const currentExercise = exercise
@@ -96,10 +100,10 @@ export default function ExerciseDetail() {
       <div>
         <h1 className="font-display text-3xl tracking-tight text-ink">{exercise.name}</h1>
         <p className="mt-0.5 text-xs capitalize text-muted-deep">
-          {exercise.equipment ?? 'no equipment'} - {exercise.level} -{' '}
-          {exercise.mechanic ?? 'n/a'} - {exercise.category}
+          {exercise.equipment ?? 'No equipment'} · {exercise.level} ·{' '}
+          {exercise.mechanic ?? 'Not specified'} · {exercise.category}
           {exercise.isCustom && exercise.category === 'strength' && (
-            <> - tracks {exercise.trackingMetric === 'weight' ? 'weight' : 'reps'} first - {exercise.laterality === 'unilateral' ? 'unilateral' : 'bilateral'}</>
+            <> · tracks {exercise.trackingMetric === 'weight' ? 'weight' : 'reps'} first · {exercise.laterality === 'unilateral' ? 'unilateral' : 'bilateral'}</>
           )}
         </p>
       </div>
@@ -191,14 +195,14 @@ export default function ExerciseDetail() {
           onClick={() => navigate(`/exercise/${exercise.id}/history`)}
           className="flex-1 rounded-lg border border-ink/10 py-2.5 text-sm font-medium text-ink"
         >
-          View History
+          View history
         </button>
         {pickWorkoutId && (
           <button
             onClick={add}
             className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-ink"
           >
-            Add to Workout
+            Add to workout
           </button>
         )}
       </div>

@@ -154,7 +154,7 @@ export default function ExerciseFeedbackControl({
       )}
 
       {compact && feedback?.restSeconds != null && (
-        <p className="mt-2 text-[11px] text-muted-deep">Preferred rest: {feedback.restSeconds}s</p>
+        <p className="mt-2 text-[11px] text-muted-deep">Preferred rest: {feedback.restSeconds} seconds</p>
       )}
     </section>
   )

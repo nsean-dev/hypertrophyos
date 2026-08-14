@@ -55,7 +55,7 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
           <div>
             <p className="eyebrow text-muted">Recent PRs</p>
             <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
-            <p className="mt-1 text-sm text-muted-deep">No recent personal records</p>
+            <p className="mt-1 text-sm text-muted-deep">No recent personal records. Log working sets to see new records here.</p>
           </div>
           <div className="h-10 w-10 rounded-full bg-ink/5 flex items-center justify-center">
             <MedalIcon className="h-5 w-5 text-muted" />

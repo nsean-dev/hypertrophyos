@@ -20,7 +20,7 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
       <div className="rounded-card border border-ink/10 bg-surface p-4">
         <div className="flex items-center justify-between">
           <div>
-            <p className="eyebrow text-muted">Weekly Targets</p>
+            <p className="eyebrow text-muted">Weekly targets</p>
             <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
             <p className="mt-1 text-sm text-muted-deep">Loading target data...</p>
           </div>
@@ -70,7 +70,7 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
     <div className="rounded-card border border-ink/10 bg-surface p-4">
       <div className="flex items-center justify-between">
         <div className="min-w-0">
-          <p className="eyebrow text-muted">Weekly Targets</p>
+          <p className="eyebrow text-muted">Weekly targets</p>
           <p className="mt-1 text-xs text-muted-deep">{scopeLabel}</p>
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">

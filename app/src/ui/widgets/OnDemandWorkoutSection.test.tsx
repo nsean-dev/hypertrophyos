@@ -22,7 +22,7 @@ describe('OnDemandWorkoutSection', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start session' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Start workout' }))
 
     expect(onStartWorkout).toHaveBeenCalledOnce()
     expect(onStartWorkout).toHaveBeenCalledWith(workout.slug)
@@ -55,7 +55,7 @@ describe('OnDemandWorkoutSection', () => {
       />,
     )
 
-    expect(screen.getByText('Timed activity · actual duration logged in session')).toBeVisible()
+    expect(screen.getByText('Timed activity · actual duration logged in the workout')).toBeVisible()
   })
 
   it('labels fixed multi-round timed sessions with their planned round count', () => {
@@ -69,6 +69,6 @@ describe('OnDemandWorkoutSection', () => {
       />,
     )
 
-    expect(screen.getByText('Timed activity · 6 rounds · actual duration logged in session')).toBeVisible()
+    expect(screen.getByText('Timed activity · 6 rounds · actual duration logged in the workout')).toBeVisible()
   })
 })

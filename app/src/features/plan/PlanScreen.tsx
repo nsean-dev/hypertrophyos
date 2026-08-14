@@ -236,7 +236,9 @@ function MachineStationEditor({
     >
       <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs text-muted-deep">{profiles.length === 0 ? 'No named stations yet.' : `${profiles.length} named station${profiles.length === 1 ? '' : 's'}`}</p>
+          <p className="text-xs text-muted-deep">
+            {profiles.length === 0 ? 'No named stations yet. Add a station to map machine-specific loads.' : `${profiles.length} named station${profiles.length === 1 ? '' : 's'}`}
+          </p>
           <button
             type="button"
             onClick={addStation}
@@ -306,7 +308,7 @@ function MachineStationEditor({
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-loads-${profile.id}`}>
-                  Exact stack loads (kg)
+                  Exact stack loads (kilograms)
                 </label>
                 <input
                   id={`machine-station-loads-${profile.id}`}
@@ -319,7 +321,7 @@ function MachineStationEditor({
               </div>
               <div>
                 <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-step-${profile.id}`}>
-                  Station loading step (kg)
+                  Station loading step (kilograms)
                 </label>
                 <input
                   id={`machine-station-step-${profile.id}`}
@@ -656,8 +658,8 @@ export default function PlanScreen() {
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
-        <h1 className="font-display text-3xl tracking-tight text-ink">My Plan</h1>
-        <p className="text-sm text-muted">Tunes how workouts are generated for you.</p>
+        <h1 className="font-display text-3xl tracking-tight text-ink">My plan</h1>
+        <p className="text-sm text-muted">Controls how workouts are generated for you.</p>
       </div>
 
       <Field
@@ -686,7 +688,7 @@ export default function PlanScreen() {
           />
           {programMessage && <p className="text-xs text-muted">{programMessage}</p>}
           {programList.length === 0 ? (
-            <p className="text-xs text-muted-deep">No structured programs yet.</p>
+            <p className="text-xs text-muted-deep">No structured programs yet. Create or import a program above to get started.</p>
           ) : (
             <div className="flex flex-col gap-2">
               {programList.map(({ program, dayCount }) => {
@@ -705,9 +707,9 @@ export default function PlanScreen() {
                         <p className="truncate text-sm font-semibold text-ink">{program.name}</p>
                         <p className="mt-0.5 text-xs text-muted-deep">
                           {programStatusLabel(program.status)}
-                          {' - '}
+                          {' · '}
                           {dayCount} {dayCount === 1 ? 'day' : 'days'}
-                          {' - '}
+                          {' · '}
                           {formatProgramProgress(program, dayCount)}
                         </p>
                         {programEmphasisSummary(program) && (
@@ -884,7 +886,7 @@ export default function PlanScreen() {
 
       <Field
         label="Fitness discipline"
-        hint="Specializes exercise selection; your goal still controls rep targets."
+        hint="Shapes exercise selection; your goal still controls rep targets."
       >
         <Segmented<FitnessDiscipline>
           value={plan.fitnessDiscipline}
@@ -926,7 +928,7 @@ export default function PlanScreen() {
       </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Workouts / week">
+        <Field label="Workouts per week">
           <input
             type="number"
             min={1}
@@ -936,7 +938,7 @@ export default function PlanScreen() {
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>
-        <Field label="Session (min)">
+        <Field label="Workout duration (minutes)">
           <input
             type="number"
             min={10}
@@ -988,7 +990,7 @@ export default function PlanScreen() {
 
       <Field
         label="Focus lifts"
-        hint={`${focusExerciseIds.length}/${MAX_FOCUS_EXERCISES} selected${plan.focusExercisesEnabled ? ' - prioritized when eligible' : ' - turn on Focus exercises to use them'}`}
+        hint={`${focusExerciseIds.length}/${MAX_FOCUS_EXERCISES} selected${plan.focusExercisesEnabled ? ' · prioritized when eligible' : ' · turn on Focus exercises to use them'}`}
       >
         <input
           type="search"
@@ -1041,7 +1043,7 @@ export default function PlanScreen() {
             Save current setup
           </button>
           {(gymProfiles ?? []).length === 0 ? (
-            <p className="text-xs text-muted-deep">No saved gym profiles yet.</p>
+            <p className="text-xs text-muted-deep">No saved gym profiles yet. Save the current setup above to reuse it.</p>
           ) : (
             <div className="flex flex-col gap-2">
               {(gymProfiles ?? []).map(({ profile, equipment }) => {
@@ -1066,15 +1068,15 @@ export default function PlanScreen() {
                         <p className="truncate text-sm font-semibold text-ink">{profile.name}</p>
                         <p className="mt-0.5 text-xs text-muted-deep">
                           {profile.bodyweightOnly ? 'Bodyweight only' : equipment.length === 0 ? 'All equipment' : `${equipment.length} equipment`}
-                          {' - '}
+                          {' · '}
                           {profile.loadingIncrementKg} kg step
-                          {loadLists > 0 ? ` - ${loadLists} load lists` : ''}
+                          {loadLists > 0 ? ` · ${loadLists} load lists` : ''}
                           {(profile.machineStationProfiles?.length ?? 0) > 0
-                            ? ` - ${profile.machineStationProfiles?.length} machine stations`
+                            ? ` · ${profile.machineStationProfiles?.length} machine stations`
                             : ''}
-                          {' - '}
+                          {' · '}
                           {profile.barWeightKg} kg bar
-                          {profile.availablePlatesKg.length > 0 ? ` - ${profile.availablePlatesKg.length} plates` : ''}
+                          {profile.availablePlatesKg.length > 0 ? ` · ${profile.availablePlatesKg.length} plates` : ''}
                         </p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
@@ -1101,7 +1103,7 @@ export default function PlanScreen() {
         </div>
       </Field>
 
-      <Field label="Equipment" hint={plan.equipment.length === 0 ? 'None selected - all equipment is available.' : `${plan.equipment.length} selected`}>
+      <Field label="Equipment" hint={plan.equipment.length === 0 ? 'None selected — all equipment is available.' : `${plan.equipment.length} selected`}>
         <div className="flex flex-wrap gap-1.5">
           {EQUIPMENT.map((eq) => {
             const on = plan.equipment.includes(eq)
@@ -1209,7 +1211,7 @@ export default function PlanScreen() {
 
         <Field
           label="Plate denominations"
-          hint={`${plan.availablePlatesKg.length} plate sizes, kg per side`}
+          hint={`${plan.availablePlatesKg.length} plate sizes, kilograms per side`}
         >
           <input
             key={plan.availablePlatesKg.join(',')}
@@ -1374,7 +1376,7 @@ function ProgramSettingsEditor({
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink disabled:opacity-50"
           />
         </Field>
-        <Field label="Workouts / week">
+        <Field label="Workouts per week">
           <input
             aria-label={`Program workouts per week for ${program.name}`}
             type="number"
@@ -1386,9 +1388,9 @@ function ProgramSettingsEditor({
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink disabled:opacity-50"
           />
         </Field>
-        <Field label="Session (min)">
+        <Field label="Workout duration (minutes)">
           <input
-            aria-label={`Program session duration for ${program.name}`}
+            aria-label={`Program workout duration for ${program.name}`}
             type="number"
             min={10}
             max={180}
@@ -1427,7 +1429,7 @@ function ProgramSettingsEditor({
         focusMuscleTargets={focusMuscleTargets}
         deprioritizedMuscleGroupIds={deprioritizedMuscleGroupIds}
         disabled={disabled}
-        description="Update this program&apos;s stored generation intent. Existing program days, workouts, logged sets, and My Plan stay unchanged."
+        description="Update this program&apos;s stored generation intent. Existing program days, workouts, logged sets, and My plan stay unchanged."
         onChange={({ focusMuscleTargets: nextFocus, deprioritizedMuscleGroupIds: nextDeprioritized }) => {
           setFocusMuscleTargets(nextFocus)
           setDeprioritizedMuscleGroupIds(nextDeprioritized)
@@ -1436,7 +1438,7 @@ function ProgramSettingsEditor({
       <ProgramFocusExerciseFields
         value={focusExerciseIds}
         disabled={disabled}
-        description="Update this program's stored focus-lift intent. Existing program days, workouts, logged sets, and My Plan stay unchanged."
+        description="Update this program's stored focus-lift intent. Existing program days, workouts, logged sets, and My plan stay unchanged."
         onChange={setFocusExerciseIds}
       />
       <Field label="Training days" hint={`${scheduleDays.length} selected`}>
@@ -1496,7 +1498,7 @@ function ProgramEmphasisFields({
   focusMuscleTargets,
   deprioritizedMuscleGroupIds,
   disabled,
-  description = 'Used when generating this program\'s starting block. It does not change My Plan or existing logs.',
+  description = 'Used when generating this program\'s starting block. It does not change My plan or existing logs.',
   onChange,
 }: {
   focusMuscleTargets: PlanMuscleFocus[]
@@ -1908,7 +1910,7 @@ function ProgramCreator({
       <ProgramFocusExerciseFields
         value={focusExerciseIds}
         disabled={creating}
-        description="This ordered list is copied into the program's generation intent; it does not change My Plan."
+        description="This ordered list is copied into the program's generation intent; it does not change My plan."
         onChange={setFocusExerciseIds}
       />
 
@@ -1929,7 +1931,7 @@ function ProgramCreator({
       </Field>
 
       <div className="grid grid-cols-2 gap-4">
-        <Field label="Workouts / week">
+        <Field label="Workouts per week">
           <input
             type="number"
             min={1}
@@ -1939,7 +1941,7 @@ function ProgramCreator({
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>
-        <Field label="Session (min)">
+        <Field label="Workout duration (minutes)">
           <input
             type="number"
             min={10}
@@ -1973,7 +1975,7 @@ function ProgramCreator({
       {templates === undefined ? (
         <p className="text-xs text-muted-deep">Loading saved workouts...</p>
       ) : templateList.length === 0 ? (
-        <p className="text-xs text-muted-deep">No saved workouts available.</p>
+        <p className="text-xs text-muted-deep">No saved workouts available. Create and save a workout first.</p>
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {templateList.map(({ template, exerciseCount }) => {
@@ -2013,7 +2015,7 @@ function ProgramCreator({
               <div key={starter.slug} className="rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2.5">
                 <p className="text-sm font-semibold text-ink">{starter.name}</p>
                 <p className="mt-0.5 text-xs text-muted-deep">
-                  {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} min
+                  {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} minutes
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-deep">{starter.description}</p>
                 <button
@@ -2233,7 +2235,7 @@ function ProgramDayEditor({
         )}
       </div>
       {exercises.length === 0 ? (
-        <p className="mt-2 text-xs text-muted-deep">No exercises in this program day.</p>
+        <p className="mt-2 text-xs text-muted-deep">No exercises in this program day. Add an exercise above to build this day.</p>
       ) : (
         <ul className="mt-2 flex flex-col gap-2">
           {exercises.map((slot, index) => {
@@ -2289,7 +2291,7 @@ function ProgramDayEditor({
                     </button>
                   </div>
                 </div>
-                <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kg; choose this day, the current cycle only, or every matching program slot.</p>
+                <p className="text-xs text-muted-deep">Edit this program day&apos;s future prescription. Weights are entered in kilograms; choose this day, the current cycle only, or every matching program slot.</p>
                 <TemplatePrescriptionForm
                   key={`${slot.id}:${slot.exerciseId}:${cycleIndex}`}
                   slot={slot}
@@ -2323,7 +2325,7 @@ function ProgramDayEditor({
                             : 'bg-base-deep text-muted hover:text-ink'
                         }`}
                       >
-                        Future program sessions
+                        Future program workouts
                       </button>
                       <button
                         type="button"
@@ -2341,7 +2343,7 @@ function ProgramDayEditor({
                     </div>
                     {replacementCandidates.length === 0 ? (
                       <p className="mt-1 text-xs text-muted-deep">
-                        No eligible alternatives match this exercise and your current plan.
+                        No eligible alternatives match this exercise and your current plan. Try another exercise or adjust the plan.
                       </p>
                     ) : (
                       <div className="mt-1.5 grid gap-1.5">
@@ -2542,7 +2544,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
         </p>
       ) : null}
       {days.length === 0 ? (
-        <p className="text-xs text-muted-deep">No days in this program.</p>
+        <p className="text-xs text-muted-deep">No days in this program. Add a blank day, rest day, or saved workout above.</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {days.map(({ template, exerciseCount }, index) => {

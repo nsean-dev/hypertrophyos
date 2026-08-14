@@ -39,7 +39,7 @@ describe('ProgramAdherenceWidget', () => {
 
     render(<ProgramAdherenceWidget />)
 
-    expect(screen.getByText('No active program')).toBeVisible()
+    expect(screen.getByText('No active program. Create or activate one in My plan to track adherence.')).toBeVisible()
     expect(screen.queryByText(/sessions in 4 weeks/)).toBeNull()
   })
 
@@ -79,7 +79,7 @@ describe('ProgramAdherenceWidget', () => {
 
     expect(screen.getByText('17%')).toBeVisible()
     expect(screen.getByText('1/3 workouts this week')).toBeVisible()
-    expect(screen.getByText('2/12 sessions in 4 weeks')).toBeVisible()
+    expect(screen.getByText('2/12 workouts in the last four weeks')).toBeVisible()
     expect(screen.getByLabelText('Sun: completed, 1 workout')).toBeVisible()
     expect(screen.getByLabelText('Mon: upcoming scheduled workout')).toBeVisible()
     expect(screen.getByLabelText('Tue: rest day')).toBeVisible()

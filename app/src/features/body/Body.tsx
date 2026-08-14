@@ -302,7 +302,7 @@ function BodyCompositionView() {
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Entries</p>
           <p className="font-display text-2xl tabular-nums text-ink">{metrics.length}</p>
-          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.loggedAt) : 'No snapshots'}</p>
+          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.loggedAt) : 'No snapshots yet'}</p>
         </div>
       </div>
 
@@ -346,7 +346,7 @@ function BodyCompositionView() {
             label="Weight"
             value={form.weight}
             onChange={(weight) => updateForm({ weight })}
-            suffix={units}
+            suffix={units === 'kg' ? 'kilograms' : 'pounds'}
             max={units === 'kg' ? 1000 : 2205}
           />
           <BodyMetricInputField
@@ -356,16 +356,16 @@ function BodyCompositionView() {
             suffix="%"
             max={100}
           />
-          <BodyMetricInputField label="Chest" value={form.chest} onChange={(chest) => updateForm({ chest })} suffix="cm" />
-          <BodyMetricInputField label="Waist" value={form.waist} onChange={(waist) => updateForm({ waist })} suffix="cm" />
-          <BodyMetricInputField label="Hips" value={form.hips} onChange={(hips) => updateForm({ hips })} suffix="cm" />
-          <BodyMetricInputField label="Arm" value={form.arm} onChange={(arm) => updateForm({ arm })} suffix="cm" />
-          <BodyMetricInputField label="Thigh" value={form.thigh} onChange={(thigh) => updateForm({ thigh })} suffix="cm" />
+          <BodyMetricInputField label="Chest" value={form.chest} onChange={(chest) => updateForm({ chest })} suffix="centimeters" />
+          <BodyMetricInputField label="Waist" value={form.waist} onChange={(waist) => updateForm({ waist })} suffix="centimeters" />
+          <BodyMetricInputField label="Hips" value={form.hips} onChange={(hips) => updateForm({ hips })} suffix="centimeters" />
+          <BodyMetricInputField label="Arm" value={form.arm} onChange={(arm) => updateForm({ arm })} suffix="centimeters" />
+          <BodyMetricInputField label="Thigh" value={form.thigh} onChange={(thigh) => updateForm({ thigh })} suffix="centimeters" />
         </div>
         <textarea
           value={form.note}
           onChange={(e) => updateForm({ note: e.target.value })}
-          placeholder="Note"
+          placeholder="Add a note"
           rows={2}
           className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep"
         />
@@ -390,7 +390,7 @@ function BodyCompositionView() {
         </div>
         {metrics.length === 0 ? (
           <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-            No body snapshots yet.
+            No body snapshots yet. Add a snapshot above to start tracking.
           </p>
         ) : (
           <ul className="flex flex-col gap-2">
@@ -495,7 +495,7 @@ function ProgressPhotosView() {
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Photos</p>
           <p className="font-display text-2xl tabular-nums text-ink">{photos.length}</p>
-          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'No photos'}</p>
+          <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'No photos yet'}</p>
         </div>
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Latest pose</p>
@@ -537,7 +537,7 @@ function ProgressPhotosView() {
         <textarea
           value={form.note}
           onChange={(e) => updateForm({ note: e.target.value })}
-          placeholder="Note"
+          placeholder="Add a note"
           rows={2}
           className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep"
         />
@@ -584,7 +584,7 @@ function ProgressPhotosView() {
 
       {photos.length === 0 ? (
         <p className="rounded-card border border-dashed border-ink/10 p-6 text-center text-sm text-muted-deep">
-          No progress photos yet.
+          No progress photos yet. Add a photo above to start tracking.
         </p>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
@@ -650,7 +650,7 @@ function formatMetricLine(metric: BodyMetric, units: Units): string {
     const value = metric[key]
     if (value != null) parts.push(`${label} ${Number(value.toFixed(1))} cm`)
   }
-  return parts.length ? parts.join(' - ') : 'Note only'
+  return parts.length ? parts.join(' · ') : 'Note only'
 }
 
 function RegionGroups({ render }: { render: (id: number, name: string) => React.ReactNode }) {
@@ -687,7 +687,11 @@ function RecoveryView() {
         <div className="ol-card p-4">
           <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '—'}</p>
           <p className="mt-1 text-xs text-muted">
-            {daysSince === null ? 'No workouts yet' : daysSince === 1 ? 'day since last workout' : 'days since last workout'}
+            {daysSince === null
+              ? 'No workouts yet — log a workout to start recovery tracking.'
+              : daysSince === 1
+                ? 'day since last workout'
+                : 'days since last workout'}
           </p>
         </div>
         <div className="ol-card p-4">
@@ -732,7 +736,7 @@ function StrengthView() {
       </div>
       {values.length >= 2 && (
         <div className="ol-card p-4">
-          <p className="eyebrow mb-2">Trend - recent training days</p>
+          <p className="eyebrow mb-2">Trend · recent workouts</p>
           <Sparkline values={values} />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>

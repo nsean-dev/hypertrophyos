@@ -22,7 +22,7 @@ export function OnDemandWorkoutSection({
       <div>
         <p className="eyebrow">On-demand workouts</p>
         <p className="mt-1 text-sm text-muted-deep">
-          Ready-to-start local sessions. Save one as a template after you finish.
+          Ready-to-start local workouts. Save one as a template after you finish.
         </p>
       </div>
       <ul className="grid grid-cols-1 gap-2 md:grid-cols-2">
@@ -40,7 +40,7 @@ export function OnDemandWorkoutSection({
                 <div className="flex items-start justify-between gap-3">
                   <h2 className="font-display text-xl text-ink">{workout.name}</h2>
                   <span className="shrink-0 text-xs font-semibold text-accent">
-                    {workout.durationMin} min
+                    {workout.durationMin} minutes
                   </span>
                 </div>
                 <p className="mt-1 text-sm text-muted">{workout.description}</p>
@@ -49,7 +49,7 @@ export function OnDemandWorkoutSection({
                 </p>
                 {hasTimedActivity && (
                   <p className="mt-2 text-xs font-semibold text-accent">
-                    Timed activity{timedRounds > 1 ? ` · ${timedRounds} rounds` : ''} · actual duration logged in session
+                    Timed activity{timedRounds > 1 ? ` · ${timedRounds} rounds` : ''} · actual duration logged in the workout
                   </p>
                 )}
               </div>
@@ -60,7 +60,7 @@ export function OnDemandWorkoutSection({
                 className="min-h-11 gap-2 font-bold uppercase tracking-label"
               >
                 <PlayIcon className="h-4 w-4" />
-                {isStarting ? 'Starting...' : 'Start session'}
+                {isStarting ? 'Starting...' : 'Start workout'}
               </Button>
             </li>
           )

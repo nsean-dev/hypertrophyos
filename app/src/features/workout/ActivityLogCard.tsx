@@ -351,9 +351,9 @@ export default function ActivityLogCard({
           )}
           {isCardio && (
             <label className="text-xs text-muted-deep">
-              Incline (%)
+              Incline (percent)
               <input
-                aria-label="Incline (%)"
+                aria-label="Incline (percent)"
                 value={incline}
                 onChange={(event) => setIncline(event.target.value)}
                 inputMode="decimal"
@@ -420,7 +420,7 @@ export default function ActivityLogCard({
               disabled={!lastWorking}
               className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted-deep disabled:opacity-30"
             >
-              Copy Last
+              Copy last
             </button>
             <label className="flex items-center gap-1.5 text-xs text-muted-deep">
               <input
@@ -449,14 +449,14 @@ export default function ActivityLogCard({
             disabled={isFirst}
             className={`rounded-card px-4 py-3 text-sm font-medium ${isFirst ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
           >
-            ← Previous Exercise
+            ← Previous exercise
           </button>
           <button
             onClick={onNext}
             disabled={isLast}
             className={`rounded-card px-4 py-3 text-sm font-medium ${isLast ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
           >
-            Next Exercise →
+            Next exercise →
           </button>
         </div>
       )}
@@ -533,7 +533,7 @@ function ActivitySetRow({
         defaultValue={set.note ?? ''}
         onBlur={(event) => surface(updateSet(set.id, { note: event.target.value.trim() || null }), 'Could not save activity')}
         aria-label={`Note for set ${index + 1}`}
-        placeholder="optional note"
+              placeholder="Optional note"
         className="col-span-full w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
       />
     </div>

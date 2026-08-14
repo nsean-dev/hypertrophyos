@@ -152,10 +152,10 @@ vi.mock('./GuidedExerciseLogCard', () => ({
       <div>Guided exercise: {we.exerciseId}</div>
       <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
       <button onClick={onPrevious} disabled={isFirst}>
-        ← Previous Exercise
+        ← Previous exercise
       </button>
       <button onClick={onNext} disabled={isLast}>
-        Next Exercise →
+        Next exercise →
       </button>
     </div>
   ),
@@ -183,10 +183,10 @@ vi.mock('./ActivityLogCard', () => ({
       {onPrevious && onNext && (
         <>
           <button onClick={onPrevious} disabled={isFirst}>
-            ← Previous Exercise
+            ← Previous exercise
           </button>
           <button onClick={onNext} disabled={isLast}>
-            Next Exercise →
+            Next exercise →
           </button>
         </>
       )}
@@ -270,7 +270,7 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
 
     expect(screen.getByText('Loading...')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
   })
 
   it('shows the generator context for the active session', async () => {
@@ -301,10 +301,10 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
 
     expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90')
-    await user.type(screen.getByRole('spinbutton', { name: 'Session rest override (seconds)' }), '45')
+    await user.type(screen.getByRole('spinbutton', { name: 'Workout rest override (seconds)' }), '45')
     await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
 
-    expect(screen.getByText(/Subsequent non-warm-up sets use 45s/)).toBeVisible()
+    expect(screen.getByText(/Subsequent non-warm-up sets use 45 seconds/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
     await waitFor(() => expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '45'))
 
@@ -321,11 +321,11 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('1 exercises')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
     expect(screen.getByRole('dialog')).toHaveTextContent('No working sets are logged.')
     expect(mocks.completeWorkout).not.toHaveBeenCalled()
 
-    await user.click(screen.getByRole('button', { name: 'Confirm Finish Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm finish' }))
 
     await waitFor(() => {
       expect(mocks.completeWorkout).toHaveBeenCalledWith(workout.id)
@@ -344,7 +344,7 @@ describe('ActiveWorkout finish flow', () => {
     const user = userEvent.setup()
 
     renderWorkout()
-    await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
 
     expect(screen.getByRole('dialog')).toHaveTextContent(
       '2 working sets across 2 exercises will be saved to history.',
@@ -363,7 +363,7 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByRole('button', { name: 'Discard' }))
 
     expect(screen.getByRole('dialog')).toHaveTextContent(
-      '2 logged sets, including warm-ups, and this session will be permanently removed from this device.',
+      '2 logged sets, including warm-ups, and this workout will be permanently removed from this device.',
     )
     expect(mocks.deleteWorkout).not.toHaveBeenCalled()
 
@@ -384,7 +384,7 @@ describe('ActiveWorkout finish flow', () => {
 
     renderWorkout()
     await user.click(screen.getByRole('button', { name: 'Discard' }))
-    const discardButton = screen.getByRole('button', { name: 'Discard Workout' })
+    const discardButton = screen.getByRole('button', { name: 'Discard workout' })
     await user.click(discardButton)
     await user.click(discardButton)
 
@@ -405,8 +405,8 @@ describe('ActiveWorkout finish flow', () => {
     const user = userEvent.setup()
 
     renderWorkout()
-    await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
-    const confirmButton = screen.getByRole('button', { name: 'Confirm Finish Workout' })
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+    const confirmButton = screen.getByRole('button', { name: 'Confirm finish' })
     await user.click(confirmButton)
     await user.click(confirmButton)
 
@@ -436,7 +436,7 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
 
     expect(screen.getByRole('button', { name: 'Done editing' })).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Finish Workout' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Done editing' }))
@@ -452,14 +452,14 @@ describe('ActiveWorkout finish flow', () => {
     const user = userEvent.setup()
 
     renderWorkout()
-    await user.click(screen.getByRole('button', { name: 'Finish Workout' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm Finish Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm finish' }))
 
     await waitFor(() => {
       expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not finish workout')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Confirm Finish Workout' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Confirm finish' })).toBeEnabled()
   })
 
   it('reports a discard failure and keeps the confirmation retryable', async () => {
@@ -469,13 +469,13 @@ describe('ActiveWorkout finish flow', () => {
 
     renderWorkout()
     await user.click(screen.getByRole('button', { name: 'Discard' }))
-    await user.click(screen.getByRole('button', { name: 'Discard Workout' }))
+    await user.click(screen.getByRole('button', { name: 'Discard workout' }))
 
     await waitFor(() => {
       expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not discard workout')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'Discard Workout' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Discard workout' })).toBeEnabled()
     expect(screen.getByRole('dialog')).toBeVisible()
   })
 
@@ -606,7 +606,7 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(guidedToggle())
     expect(screen.getByText('Guided exercise: press-a')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Next Exercise →' }))
+    await user.click(screen.getByRole('button', { name: 'Next exercise →' }))
 
     expect(screen.getByText('Exercise 2 of 3')).toBeVisible()
     expect(screen.getByText('Guided exercise: row-b')).toBeVisible()
@@ -620,23 +620,23 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
     await user.click(guidedToggle())
 
-    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '← Previous exercise' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeEnabled()
 
-    await user.click(screen.getByRole('button', { name: 'Next Exercise →' }))
+    await user.click(screen.getByRole('button', { name: 'Next exercise →' }))
 
     expect(screen.getByText('Exercise 2 of 2')).toBeVisible()
     expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
     expect(screen.queryByText('Guided exercise: bench-press')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: '← Previous exercise' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeDisabled()
 
-    await user.click(screen.getByRole('button', { name: '← Previous Exercise' }))
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
 
     expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
     expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
-    expect(screen.getByRole('button', { name: '← Previous Exercise' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Next Exercise →' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: '← Previous exercise' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeEnabled()
   })
 
   it('routes cardio slots through the activity card in standard and guided views', async () => {

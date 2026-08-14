@@ -119,7 +119,7 @@ function RegionCard({ summary }: { summary: RegionTargetProgress }) {
       </div>
       <p className="mt-2 text-[11px] text-muted-deep">
         {formatSetCount(summary.completed)} / {formatSetCount(summary.target)} sets
-        {remaining > 0 ? ` - ${formatSetCount(remaining)} left` : ' - complete'}
+        {remaining > 0 ? ` · ${formatSetCount(remaining)} left` : ' · complete'}
       </p>
     </div>
   )
@@ -183,8 +183,8 @@ export default function Targets() {
   return (
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
-        <p className="eyebrow text-accent">This week - sets per muscle</p>
-        <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">Weekly Targets</h1>
+        <p className="eyebrow text-accent">This week · sets per muscle</p>
+        <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">Weekly targets</h1>
       </div>
 
       <Overview summary={summary} daysLeft={daysLeft} />
@@ -226,7 +226,7 @@ export default function Targets() {
       <section>
         <div className="mb-2 flex items-baseline justify-between">
           <h2 className="text-sm font-semibold text-muted">Muscle targets</h2>
-          <span className="text-xs text-muted-deep">Primary 1.0 - secondary 0.5</span>
+          <span className="text-xs text-muted-deep">Primary involvement: 1.0 · secondary involvement: 0.5</span>
         </div>
         <div className="flex flex-col gap-2">
           {MUSCLE_GROUPS.map((g) => (
@@ -238,7 +238,7 @@ export default function Targets() {
       <p className="rounded-card border border-dashed border-ink/10 p-3 text-center text-xs text-muted-deep">
         Targets scale with your goal in{' '}
         <NavLink to="/plan" className="text-accent">
-          My Plan
+          My plan
         </NavLink>
         ; the generator boosts muscles you're behind on.
       </p>

@@ -101,7 +101,7 @@ export function MaxEffortPromptWidget() {
             <p className="eyebrow text-muted">Controlled top set</p>
             <p className="mt-1 text-sm font-medium text-ink">No high-effort prompt yet</p>
             <p className="mt-1 text-xs leading-5 text-muted-deep">
-              Prompts appear after consistent recent training, recovered primary muscles, and a non-failure history.
+              Keep logging consistent recent training without reaching failure, and let your primary muscles recover for a prompt to appear.
             </p>
           </div>
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-ink/5 text-muted">

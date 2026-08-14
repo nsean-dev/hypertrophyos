@@ -369,26 +369,26 @@ export default function WorkoutDetail() {
             onClick={() => navigate(`/workout/${workout.id}`)}
             className="rounded-card bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
           >
-            Edit Workout
+            Edit workout
           </button>
           <button
             onClick={copyReport}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
           >
-            Copy Report
+            Copy report
           </button>
           <button
             onClick={shareReport}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
           >
-            Share Report
+            Share report
           </button>
           <button
             onClick={() => void exportCard('svg')}
             disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
           >
-            {cardExporting && cardFormat === 'svg' ? 'Building Card...' : 'Export Card'}
+            {cardExporting && cardFormat === 'svg' ? 'Building card...' : 'Export card'}
           </button>
           <button
             onClick={() => void exportCard('png')}
@@ -402,7 +402,7 @@ export default function WorkoutDetail() {
             disabled={savingTemplate || blocks.length === 0}
             className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
           >
-            {savingTemplate ? 'Saving...' : 'Save as Template'}
+            {savingTemplate ? 'Saving...' : 'Save as template'}
           </button>
           {copyStatus && <span className="text-xs text-muted-deep">{copyStatus}</span>}
           {shareStatus && <span className="text-xs text-muted-deep">{shareStatus}</span>}
@@ -486,7 +486,7 @@ export default function WorkoutDetail() {
                   <span className="text-muted">
                     {s.durationS != null
                       ? `${formatActivityDuration(s.durationS)} timed`
-                      : `${s.reps ?? '-'} reps${s.partialReps != null ? ` +${s.partialReps} partial` : ''}${
+                      : `${s.reps ?? '—'} reps${s.partialReps != null ? ` +${s.partialReps} partial` : ''}${
                           s.weightKg != null && s.weightKg > 0
                             ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
                             : ''

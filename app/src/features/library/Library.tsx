@@ -159,10 +159,10 @@ export default function Library({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h1 className="font-display text-3xl tracking-tight text-ink">
-            {picking ? 'Add Exercise' : 'Exercise Library'}
+            {picking ? 'Add exercise' : 'Exercise library'}
           </h1>
           <span className="text-xs text-muted-deep">
-            {matchCount > CAP ? `Showing first ${CAP} of ${matchCount}` : `Showing ${matchCount}`}
+            Showing {Math.min(CAP, matchCount)} of {matchCount} exercises
           </span>
         </div>
         <button
@@ -170,7 +170,7 @@ export default function Library({
           onClick={() => setCreatingCustom((open) => !open)}
           className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold uppercase tracking-label text-accent-ink"
         >
-          {creatingCustom ? 'Close' : '+ Custom'}
+          {creatingCustom ? 'Close' : '+ Custom exercise'}
         </button>
       </div>
 
@@ -302,7 +302,7 @@ export default function Library({
       {/* Filter Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Muscle Group</label>
+          <label className="mb-1 block text-xs font-medium text-muted-deep">Muscle group</label>
           <select
             value={muscleId ?? ''}
             onChange={(e) => setMuscleId(e.target.value ? Number(e.target.value) : null)}
@@ -400,7 +400,7 @@ export default function Library({
 
       {/* Region Filter */}
       <div>
-        <label className="mb-2 block text-xs font-medium text-muted-deep">Movement Pattern</label>
+        <label className="mb-2 block text-xs font-medium text-muted-deep">Movement pattern</label>
         <div className="flex flex-wrap gap-2">
           {(['push', 'pull', 'legs', 'core'] as Region[]).map((reg) => (
             <button
@@ -467,7 +467,9 @@ export default function Library({
         {results.length === 0 && (
           <li className="py-12 text-center">
             <div className="text-sm text-muted-deep">
-              {debouncedQuery || hasActiveFilters ? 'No exercises match your search.' : 'No exercises found.'}
+              {debouncedQuery || hasActiveFilters
+                ? 'No exercises match your search. Adjust the search or filters to find an exercise.'
+                : 'No exercises found. Use the search or filters above to find an exercise.'}
             </div>
             {(debouncedQuery || hasActiveFilters) && (
               <button
