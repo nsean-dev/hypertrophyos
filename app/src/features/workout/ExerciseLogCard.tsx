@@ -258,14 +258,14 @@ export default function ExerciseLogCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
-              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-brand">
                 Focus
               </span>
             )}
             {we.supersetGroup != null && (
               <span
                 title="Superset group"
-                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted"
+                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
               >
                 S{we.supersetGroup}
               </span>
@@ -279,10 +279,10 @@ export default function ExerciseLogCard({
             {prescription && <span className="text-accent/80"> · {prescription}</span>}
           </p>
           {exercise.isCustom && exercise.category === 'strength' && (
-            <p className="mt-1 text-[11px] text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
+            <p className="ol-secondary mt-1 text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
           )}
           {isUnilateral && (
-            <p className="mt-1 text-[11px] text-accent/90">Unilateral: choose left or right for each set</p>
+            <p className="ol-secondary mt-1 text-accent/90">Unilateral: choose left or right for each set</p>
           )}
           {exercise.note && (
             <p className="mt-1 text-xs leading-5 text-accent/90">
@@ -291,7 +291,7 @@ export default function ExerciseLogCard({
           )}
           {progressionReasons.length > 0 && (
             <div className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
-              <p className="text-[11px] font-semibold uppercase text-accent">
+              <p className="text-eyebrow font-semibold uppercase text-accent">
                 {we.progressionAction ? PROGRESSION_LABELS[we.progressionAction] : 'Recommendation'}
               </p>
               <p className="mt-0.5 text-xs leading-5 text-muted-deep">
@@ -301,7 +301,7 @@ export default function ExerciseLogCard({
           )}
           {selectionReasons.length > 0 && (
             <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
-              <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
+              <summary className="cursor-pointer text-eyebrow font-semibold uppercase text-accent">
                 Why this exercise?
               </summary>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-muted-deep">
@@ -318,7 +318,7 @@ export default function ExerciseLogCard({
             />
           )}
           {warmupPrescriptions.length > 0 && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-deep">
+            <div className="ol-secondary mt-2 flex flex-wrap items-center gap-1.5 text-muted-deep">
               <span>{we.warmupSets?.length ? 'Warm-up plan' : 'Warm-ups'}</span>
               {warmupPrescriptions.map((warmup, index) => (
                 <button
@@ -361,7 +361,7 @@ export default function ExerciseLogCard({
       <PreviousPerformance performance={previousPerformance} units={units} />
 
       {rows.length > 0 && (
-        <p className="border-b border-ink/[0.07] px-3 py-1.5 text-[11px] text-muted-deep">
+        <p className="ol-secondary border-b border-ink/[0.07] px-3 py-1.5 text-muted-deep">
           Replacement is available before the first set is logged.
         </p>
       )}
@@ -395,7 +395,7 @@ export default function ExerciseLogCard({
                 >
                   <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                   {candidate.reasons.length > 0 && (
-                    <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                    <span className="ol-secondary mt-0.5 block leading-4 text-muted-deep">
                       {candidate.reasons.slice(0, 2).join(' · ')}
                     </span>
                   )}
@@ -410,7 +410,7 @@ export default function ExerciseLogCard({
         <div className="px-3 py-2">
           {hasWarmups && (
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-deep">
+              <span className="ol-secondary text-muted-deep">
                 {showWarmups ? 'Warm-up rows shown' : 'Warm-up rows hidden'}
               </span>
               <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
@@ -420,7 +420,7 @@ export default function ExerciseLogCard({
             <>
               <div className={`${isUnilateral
                 ? 'grid grid-cols-[2rem_4.5rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'
-                : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'} items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep`}>
+                : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'} items-center gap-2 pb-1 text-eyebrow uppercase text-muted-deep`}>
                 <span>Set</span>
                 {isUnilateral && <span>Side</span>}
                 <span>{trackingMetric === 'reps' ? 'Reps · primary' : 'Reps'}</span>
@@ -446,7 +446,7 @@ export default function ExerciseLogCard({
 
       <div className={`${isUnilateral
         ? 'grid grid-cols-[2rem_4.5rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem'
-        : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem'} items-center gap-2 border-t border-ink/[0.07] px-3 py-2`}>
+        : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_2rem_1.5rem'} items-center gap-2 border-t border-ink/[0.07] px-3 py-2 tabular-nums`}>
         <button
           onClick={prefillFromLast}
           disabled={!lastWorking}
@@ -570,7 +570,7 @@ function SetRow({
   return (
     <div className={`${unilateral
       ? 'grid grid-cols-[2rem_4.5rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'
-      : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'} items-center gap-2 py-1`}>
+      : 'grid grid-cols-[2rem_minmax(2.75rem,1fr)_2.75rem_minmax(3.5rem,1fr)_2.75rem_2.75rem_2rem_minmax(4.5rem,1fr)_2rem_1.5rem'} items-center gap-2 py-1 tabular-nums`}>
       <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
         {set.isWarmup ? 'W' : index + 1}
       </span>
@@ -665,7 +665,7 @@ function SetRow({
           <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
         ))}
       </select>
-      <span className="text-center text-[10px] text-muted-deep" title={`${Math.round(load)} kg-reps`}>
+      <span className="text-center text-eyebrow text-muted-deep" title={`${Math.round(load)} kg-reps`}>
         {set.isWarmup ? 'W' : ''}
       </span>
       <button

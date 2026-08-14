@@ -163,7 +163,7 @@ function Segmented<T extends string>({
 function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label className="text-sm font-medium text-ink">{label}</label>
+      <label className="ol-row-label text-ink">{label}</label>
       {hint && <p className="text-xs text-muted-deep">{hint}</p>}
       {children}
     </div>
@@ -318,7 +318,7 @@ function MachineStationEditor({
                 <option key={exercise.id} value={exercise.id}>{exercise.name}</option>
               ))}
             </select>
-            <p className="mt-1 text-[11px] leading-4 text-muted-deep">Hold Ctrl/Command to select more than one exercise. A mapped exercise is removed from any later station.</p>
+            <p className="ol-secondary mt-1 leading-4 text-muted-deep">Hold Ctrl/Command to select more than one exercise. A mapped exercise is removed from any later station.</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-loads-${profile.id}`}>
@@ -680,7 +680,7 @@ export default function PlanScreen() {
   return (
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
-        <h1 className="font-display text-3xl tracking-tight text-ink">My plan</h1>
+        <h1 className="ol-screen-title text-ink">My plan</h1>
         <p className="text-sm text-muted">Controls how workouts are generated for you.</p>
       </div>
 
@@ -1042,7 +1042,7 @@ export default function PlanScreen() {
                 }`}
               >
                 <span className="min-w-0 truncate">{exercise.name}</span>
-                <span className="shrink-0 text-[10px] uppercase tracking-wide">
+                <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                   {selected ? 'Selected' : 'Select'}
                 </span>
               </button>
@@ -1726,7 +1726,7 @@ function ProgramFocusExerciseFields({
               }`}
             >
               <span className="min-w-0 truncate">{exercise.name}</span>
-              <span className="shrink-0 text-[10px] uppercase tracking-wide">
+                <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                 {selected ? 'Selected' : 'Select'}
               </span>
             </button>
@@ -2242,7 +2242,7 @@ function ProgramDayEditor({
       <div className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2">
         <div>
           <p className="text-xs font-semibold text-ink">Add exercise</p>
-          <p className="mt-0.5 text-[11px] leading-4 text-muted-deep">
+          <p className="ol-secondary mt-0.5 leading-4 text-muted-deep">
             New slots start at 3 sets × 10 reps with your default rest. Edit the prescription below after adding it.
           </p>
         </div>
@@ -2370,13 +2370,13 @@ function ProgramDayEditor({
                       role="group"
                       aria-label={`Replacement scope for ${exerciseName}`}
                     >
-                      <span className="text-[11px] text-muted-deep">Apply to:</span>
+                      <span className="ol-secondary text-muted-deep">Apply to:</span>
                       <button
                         type="button"
                         aria-pressed={replacementScope === 'program'}
                         onClick={() => setReplacementScope('program')}
                         disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
-                        className={`rounded px-2 py-1 text-[11px] font-semibold disabled:opacity-40 ${
+                        className={`rounded px-2 py-1 text-eyebrow font-semibold disabled:opacity-40 ${
                           replacementScope === 'program'
                             ? 'bg-accent text-accent-ink'
                             : 'bg-base-deep text-muted hover:text-ink'
@@ -2389,7 +2389,7 @@ function ProgramDayEditor({
                         aria-pressed={replacementScope === 'current_cycle'}
                         onClick={() => setReplacementScope('current_cycle')}
                         disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
-                        className={`rounded px-2 py-1 text-[11px] font-semibold disabled:opacity-40 ${
+                        className={`rounded px-2 py-1 text-eyebrow font-semibold disabled:opacity-40 ${
                           replacementScope === 'current_cycle'
                             ? 'bg-accent text-accent-ink'
                             : 'bg-base-deep text-muted hover:text-ink'
@@ -2416,7 +2416,7 @@ function ProgramDayEditor({
                           >
                             <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                             {candidate.reasons.length > 0 && (
-                              <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                              <span className="ol-secondary mt-0.5 block leading-4 text-muted-deep">
                                 {candidate.reasons.slice(0, 2).join(' · ')}
                               </span>
                             )}

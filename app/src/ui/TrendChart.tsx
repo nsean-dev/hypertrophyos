@@ -38,7 +38,7 @@ export default function TrendChart({
             <button
               key={t.weeks}
               onClick={() => onWeeks(t.weeks)}
-              className={`rounded-md px-2 py-0.5 text-[11px] font-medium ${
+              className={`rounded-md px-2 py-0.5 text-eyebrow font-medium ${
                 weeks === t.weeks ? 'bg-accent text-accent-ink' : 'text-muted'
               }`}
             >
@@ -65,16 +65,16 @@ export default function TrendChart({
           <Sparkline values={values} />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
-              <p className="text-lg font-bold tabular-nums text-ink">{format(current)}</p>
-              <p className="text-[11px] text-muted">Current</p>
+              <p className="ol-numeric-readout text-ink">{format(current)}</p>
+              <p className="ol-secondary text-muted">Current</p>
             </div>
             <div>
-              <p className="text-lg font-bold tabular-nums text-ink">{format(avg)}</p>
-              <p className="text-[11px] text-muted">Average</p>
+              <p className="ol-numeric-readout text-ink">{format(avg)}</p>
+              <p className="ol-secondary text-muted">Average</p>
             </div>
             <div>
-              <p className="text-lg font-bold tabular-nums text-brand">{format(pr)}</p>
-              <p className="text-[11px] text-muted">Personal record</p>
+              <p className="ol-numeric-readout text-brand">{format(pr)}</p>
+              <p className="ol-secondary text-muted">Personal record</p>
             </div>
           </div>
         </>

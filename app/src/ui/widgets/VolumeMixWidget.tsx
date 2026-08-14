@@ -41,7 +41,7 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
         </div>
         <div className="shrink-0 text-right">
           <p className="text-xs text-muted-deep">Total</p>
-          <p className="font-display text-xl tabular-nums text-ink">
+          <p className="ol-numeric-readout text-ink">
             {formatVolume(summary.totalKg, settings.units)}
           </p>
         </div>
@@ -70,20 +70,20 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
                 <span className="h-2 w-2 rounded-full bg-accent" />
                 External load
               </div>
-              <p className="mt-1 font-display text-lg tabular-nums text-ink">
+              <p className="ol-numeric-readout mt-1 text-ink">
                 {formatVolume(summary.externalLoadKg, settings.units)}
               </p>
-              <p className="mt-1 text-[11px] tabular-nums text-muted-deep">{Math.round(externalPct)}%</p>
+          <p className="ol-secondary mt-1 tabular-nums text-muted-deep">{Math.round(externalPct)}%</p>
             </div>
             <div className="rounded-lg bg-base-deep p-3">
               <div className="flex items-center gap-2 text-xs font-medium text-muted">
                 <span className="h-2 w-2 rounded-full bg-emerald-400" />
                 Bodyweight proxy
               </div>
-              <p className="mt-1 font-display text-lg tabular-nums text-ink">
+              <p className="ol-numeric-readout mt-1 text-ink">
                 {formatVolume(summary.bodyweightProxyKg, settings.units)}
               </p>
-              <p className="mt-1 text-[11px] tabular-nums text-muted-deep">{Math.round(bodyweightPct)}%</p>
+          <p className="ol-secondary mt-1 tabular-nums text-muted-deep">{Math.round(bodyweightPct)}%</p>
             </div>
           </div>
           <p className="mt-3 text-xs text-muted-deep">

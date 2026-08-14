@@ -173,7 +173,7 @@ function MetricStat({
   return (
     <div className="ol-card p-4">
       <p className="eyebrow mb-1">{label}</p>
-      <p className="font-display text-2xl tabular-nums text-ink">{value}</p>
+      <p className="ol-numeric-readout text-ink">{value}</p>
       {previous != null && (
         <p className="mt-1 text-xs tabular-nums text-muted-deep">
           {formatDelta(Number(value.replace(/[^\d.-]/g, '')) - previous, suffix)}
@@ -197,7 +197,7 @@ function BodyMetricInputField({
   max?: number
 }) {
   return (
-    <label className="flex flex-col gap-1 text-xs text-muted">
+    <label className="ol-row-label flex flex-col gap-1 text-muted">
       <span>{label}</span>
       <div className="flex items-center rounded-lg border border-ink/10 bg-base-deep px-2">
         <input
@@ -209,7 +209,7 @@ function BodyMetricInputField({
           onChange={(e) => onChange(e.target.value)}
           className="min-w-0 flex-1 bg-transparent py-2 text-sm tabular-nums text-ink outline-none"
         />
-        <span className="shrink-0 text-[11px] text-muted-deep">{suffix}</span>
+        <span className="ol-secondary shrink-0 text-muted-deep">{suffix}</span>
       </div>
     </label>
   )
@@ -310,7 +310,7 @@ function BodyCompositionView() {
         />
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Entries</p>
-          <p className="font-display text-2xl tabular-nums text-ink">{metrics.length}</p>
+          <p className="ol-numeric-readout text-ink">{metrics.length}</p>
           <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.loggedAt) : 'Add a snapshot to begin'}</p>
         </div>
       </div>
@@ -318,7 +318,7 @@ function BodyCompositionView() {
       <div className="ol-card p-4">
         <div className="mb-3 flex items-center justify-between">
           <p className="eyebrow">Trends</p>
-          <span className="text-[11px] text-muted-deep">{metrics.length} snapshots</span>
+          <span className="ol-secondary text-muted-deep">{metrics.length} snapshots</span>
         </div>
         <div className="grid gap-4 md:grid-cols-2">
           <div>
@@ -352,7 +352,7 @@ function BodyCompositionView() {
 
       <form id="body-composition-form" onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-sm font-semibold text-ink">Add snapshot</h2>
+          <h2 className="ol-card-title text-ink">Add snapshot</h2>
           <input
             type="date"
             value={form.loggedAt}
@@ -404,7 +404,7 @@ function BodyCompositionView() {
 
       <section className="flex flex-col gap-2">
         <div className="flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-muted">Recent snapshots</h2>
+          <h2 className="ol-card-title text-muted">Recent snapshots</h2>
           <span className="text-xs text-muted-deep">{metrics.length}</span>
         </div>
         {metrics.length === 0 ? (
@@ -522,19 +522,19 @@ function ProgressPhotosView() {
       <div className="grid grid-cols-2 gap-3">
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Photos</p>
-          <p className="font-display text-2xl tabular-nums text-ink">{photos.length}</p>
+          <p className="ol-numeric-readout text-ink">{photos.length}</p>
           <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'Add a photo to begin'}</p>
         </div>
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Latest pose</p>
-          <p className="font-display text-2xl text-ink">{latest ? formatPose(latest.pose) : '—'}</p>
+          <p className="ol-card-title text-ink">{latest ? formatPose(latest.pose) : '—'}</p>
           <p className="mt-1 text-xs text-muted-deep">Local device record</p>
         </div>
       </div>
 
       <form id="progress-photo-form" onSubmit={onSubmit} className="ol-card flex flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">Add photo</h2>
+          <h2 className="ol-card-title text-ink">Add photo</h2>
           <input
             type="date"
             value={form.takenAt}
@@ -585,7 +585,7 @@ function ProgressPhotosView() {
 
       <section className="ol-card p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-sm font-semibold text-ink">Compare</h2>
+          <h2 className="ol-card-title text-ink">Compare</h2>
           <select
             value={comparePose}
             onChange={(e) => setComparePose(e.target.value as ProgressPhotoPose)}
@@ -717,7 +717,7 @@ function RecoveryView() {
     <div className="flex flex-col gap-5">
       <div className="grid grid-cols-2 gap-3">
         <div className="ol-card p-4">
-          <p className="font-display text-3xl tabular-nums text-ink">{daysSince ?? '—'}</p>
+          <p className="ol-numeric-readout text-ink">{daysSince ?? '—'}</p>
           <p className="mt-1 text-xs text-muted">
             {daysSince === null
               ? 'No workout has been logged yet. Log one to start recovery tracking.'
@@ -727,9 +727,9 @@ function RecoveryView() {
           </p>
         </div>
         <div className="ol-card p-4">
-          <p className="font-display text-3xl tabular-nums text-success">
+          <p className="ol-numeric-readout text-success">
             {freshCount}
-            <span className="text-base text-muted-deep">/14</span>
+          <span className="ol-secondary text-muted-deep">/14</span>
           </p>
           <p className="mt-1 text-xs text-muted">fresh muscle groups</p>
         </div>
@@ -760,7 +760,7 @@ function StrengthView() {
   return (
     <div className="flex flex-col gap-5">
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="font-display text-5xl tabular-nums text-accent">{strength.overall || '—'}</p>
+        <p className="ol-numeric-readout text-accent">{strength.overall || '—'}</p>
         <p className="mt-1 text-sm text-muted">Overall strength score</p>
         {strength.overall === 0 && (
           <p className="mt-2 text-xs text-muted-deep">No strength score yet. Log weighted sets to build it.</p>
@@ -779,16 +779,16 @@ function StrengthView() {
           <Sparkline values={values} />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
-              <p className="font-display text-lg tabular-nums text-ink">{strength.overall}</p>
-              <p className="text-[11px] text-muted-deep">Current</p>
+              <p className="ol-numeric-readout text-ink">{strength.overall}</p>
+              <p className="ol-secondary text-muted-deep">Current</p>
             </div>
             <div>
-              <p className="font-display text-lg tabular-nums text-ink">{avg}</p>
-              <p className="text-[11px] text-muted-deep">Average</p>
+              <p className="ol-numeric-readout text-ink">{avg}</p>
+              <p className="ol-secondary text-muted-deep">Average</p>
             </div>
             <div>
-              <p className="font-display text-lg tabular-nums text-brand">{pr}</p>
-              <p className="text-[11px] text-muted-deep">Personal record</p>
+              <p className="ol-numeric-readout text-brand">{pr}</p>
+              <p className="ol-secondary text-muted-deep">Personal record</p>
             </div>
           </div>
         </div>
@@ -821,7 +821,7 @@ export default function Body() {
   return (
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
-        <h1 className="font-display text-3xl tracking-tight text-ink">Body</h1>
+        <h1 className="ol-screen-title text-ink">Body</h1>
         <div className="mt-3 inline-flex max-w-full rounded-xl bg-surface p-1">
           {(['recovery', 'strength', 'composition', 'photos'] as const).map((v) => (
             <button

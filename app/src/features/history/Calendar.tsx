@@ -45,7 +45,7 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
           <ChevronRightIcon className="h-4 w-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[10px] text-muted-deep">
+      <div className="grid grid-cols-7 gap-1 text-center text-eyebrow text-muted-deep">
         {WEEKDAYS.map((d, i) => (
           <span key={i}>{d}</span>
         ))}

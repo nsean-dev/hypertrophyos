@@ -61,7 +61,7 @@ export function ProgramAdherenceWidget() {
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">
               <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
-                <span className={`font-display text-2xl ${getAdherenceColor(adherence.adherenceRate)}`}>
+                <span className={`ol-numeric-readout ${getAdherenceColor(adherence.adherenceRate)}`}>
                   {adherence.adherenceRate}%
                 </span>
               </div>

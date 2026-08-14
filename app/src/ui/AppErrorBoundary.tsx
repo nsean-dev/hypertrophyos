@@ -27,7 +27,7 @@ export default class AppErrorBoundary extends Component<Props, State> {
         >
           <div className="max-w-sm">
             <p className="eyebrow text-accent">HypertrophyOS</p>
-            <h1 className="mt-3 font-display text-3xl tracking-tight">The app needs a reload</h1>
+            <h1 className="ol-screen-title mt-3">The app needs a reload</h1>
             <p className="mt-3 text-sm leading-6 text-muted">
               This screen failed to load cleanly. Your local workout data is still stored in the
               browser. Reload the app and try again.

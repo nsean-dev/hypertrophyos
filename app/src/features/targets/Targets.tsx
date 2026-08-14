@@ -58,7 +58,7 @@ function ProgressRing({ pct }: { pct: number }) {
           strokeDasharray={`${dash} ${c - dash}`}
         />
       </svg>
-      <span className="absolute font-display text-3xl tabular-nums text-ink">{displayPct}%</span>
+      <span className="ol-numeric-readout absolute text-ink">{displayPct}%</span>
     </div>
   )
 }
@@ -88,7 +88,7 @@ function MuscleCard({ name, t }: { name: string; t: MuscleTargetProgress | undef
               style={{ width: `${pct}%` }}
             />
           </div>
-          <span className="w-14 shrink-0 text-right text-[11px] text-muted-deep">{remainingLabel(target, completed)}</span>
+          <span className="ol-secondary w-14 shrink-0 text-right text-muted-deep">{remainingLabel(target, completed)}</span>
         </div>
       </div>
     </div>
@@ -98,7 +98,7 @@ function MuscleCard({ name, t }: { name: string; t: MuscleTargetProgress | undef
 function Stat({ value, label }: { value: string | number; label: string }) {
   return (
     <div className="ol-card flex-1 p-3 text-center">
-      <p className="font-display text-2xl tabular-nums text-ink">{value}</p>
+      <p className="ol-numeric-readout text-ink">{value}</p>
       <p className="eyebrow mt-0.5">{label}</p>
     </div>
   )
@@ -119,7 +119,7 @@ function RegionCard({ summary }: { summary: RegionTargetProgress }) {
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-2 text-[11px] text-muted-deep">
+      <p className="ol-secondary mt-2 text-muted-deep">
         {formatSetCount(summary.completed)} / {formatSetCount(summary.target)} sets
         {remaining > 0 ? ` · ${formatSetCount(remaining)} left` : ' · complete'}
       </p>
@@ -140,13 +140,13 @@ function HistoryHex({ week, index }: { week: WeeklyTargetSummary; index: number 
         }}
       >
         <span
-          className="grid h-11 w-11 place-items-center bg-surface text-[11px] tabular-nums"
+          className="grid h-11 w-11 place-items-center bg-surface text-eyebrow tabular-nums"
           style={{ clipPath: HEX_CLIP }}
         >
           {pct}%
         </span>
       </div>
-      <span className="text-[11px] text-muted-deep">{label}</span>
+      <span className="ol-secondary text-muted-deep">{label}</span>
     </div>
   )
 }
@@ -157,7 +157,7 @@ function Overview({ summary, daysLeft }: { summary: TargetSummary; daysLeft: num
       <ProgressRing pct={summary.overallPct} />
       <div className="min-w-0 flex-1">
         <p className="eyebrow text-accent">Weekly completion</p>
-        <h2 className="mt-1 font-display text-2xl tracking-tight text-ink">
+        <h2 className="ol-card-title mt-1 text-ink">
           {formatSetCount(summary.cappedCompleted)} of {formatSetCount(summary.target)} target sets
         </h2>
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted">
@@ -186,7 +186,7 @@ export default function Targets() {
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
         <p className="eyebrow text-accent">This week · sets per muscle</p>
-        <h1 className="mt-1 font-display text-3xl tracking-tight text-ink">Weekly targets</h1>
+        <h1 className="ol-screen-title mt-1 text-ink">Weekly targets</h1>
       </div>
 
       <Overview summary={summary} daysLeft={daysLeft} />
@@ -199,7 +199,7 @@ export default function Targets() {
 
       <section>
         <div className="mb-2 flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-muted">Training regions</h2>
+          <h2 className="ol-card-title text-muted">Training regions</h2>
           <span className="text-xs text-muted-deep">{clampPct(summary.overallPct)}% overall</span>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -211,7 +211,7 @@ export default function Targets() {
 
       <section className="ol-card p-4">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-muted">Recent weeks</h2>
+          <h2 className="ol-card-title text-muted">Recent weeks</h2>
           <span className="text-xs text-muted-deep">{history?.length ?? 0} weeks</span>
         </div>
         {history === undefined ? (
@@ -237,7 +237,7 @@ export default function Targets() {
 
       <section>
         <div className="mb-2 flex items-baseline justify-between">
-          <h2 className="text-sm font-semibold text-muted">Muscle targets</h2>
+          <h2 className="ol-card-title text-muted">Muscle targets</h2>
           <span className="text-xs text-muted-deep">Primary involvement: 1.0 · secondary involvement: 0.5</span>
         </div>
         <div className="flex flex-col gap-2">

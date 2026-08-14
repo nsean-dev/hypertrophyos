@@ -18,8 +18,8 @@ const variantClasses: Record<ButtonVariant, string> = {
 const sizeClasses: Record<ButtonSize, string> = {
   // Small keeps the compact desktop rhythm used by existing controls while owning the touch
   // target on coarse pointers. The global floor remains a safety net for legacy controls.
-  sm: '[@media(pointer:coarse)]:min-h-11 px-3 py-2 text-xs',
-  md: 'min-h-11 px-4 py-2 text-sm',
+  sm: '[@media(pointer:coarse)]:min-h-11 px-3 py-2 ol-button-label',
+  md: 'min-h-11 px-4 py-2 ol-button-label',
 }
 
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(

@@ -74,7 +74,7 @@ export default function ExerciseFeedbackControl({
     <section className={compact ? 'mt-3 border-t border-ink/5 pt-3' : 'ol-card p-3'}>
       <div className="flex items-baseline justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-ink">Exercise feedback</h2>
+          <h2 className="ol-card-title text-ink">Exercise feedback</h2>
           {!compact && <p className="mt-0.5 text-xs text-muted-deep">Shape future recommendations and rest targets.</p>}
         </div>
         {status && <span role="status" className="text-xs text-muted-deep">{status}</span>}
@@ -149,7 +149,7 @@ export default function ExerciseFeedbackControl({
           >
             Save rest default
           </button>
-          <p className="mt-1 text-[11px] leading-4 text-muted-deep">
+          <p className="ol-secondary mt-1 leading-4 text-muted-deep">
             Used for generated or manually added slots without an explicit rest prescription.
             Saved, program, and on-demand slot targets remain authoritative.
           </p>
@@ -157,7 +157,7 @@ export default function ExerciseFeedbackControl({
       )}
 
       {compact && feedback?.restSeconds != null && (
-        <p className="mt-2 text-[11px] text-muted-deep">Preferred rest: {feedback.restSeconds} seconds</p>
+        <p className="ol-secondary mt-2 text-muted-deep">Preferred rest: {feedback.restSeconds} seconds</p>
       )}
     </section>
   )

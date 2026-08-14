@@ -6,6 +6,52 @@
 
 ## 2026-08-14
 
+- **Aesthetics — role-keyed typography scale (2026-08-14):** defined and applied the following
+  semantic tokens in `app/tailwind.config.js`, exposed through shared classes in
+  `app/src/index.css`:
+
+  | Role | Token | Size / line height |
+  |---|---|---|
+  | Screen title | `ol-screen-title` | 30px / 36px |
+  | Card title | `ol-card-title` | 20px / 28px |
+  | Row label | `ol-row-label` | 14px / 20px |
+  | Secondary metadata | `ol-secondary` | 12px / 20px |
+  | Eyebrow | `.eyebrow` / `text-eyebrow` | 11px / 16px |
+  | Numeric readout | `ol-numeric-readout` | 32px / 40px |
+  | Button label | `ol-button-label` | 14px / 20px |
+
+  Screen headings, card headings, form labels, metadata, large stats, timers, and shared button
+  labels now use the role classes rather than choosing a pixel utility at each call site. The
+  existing `.eyebrow`, `.ol-card`, and `.ol-pill` classes remain in place. Numeric readouts use
+  `tabular-nums`; the missing treatment was added to the aligned rows in `ExerciseLogCard`,
+  `GuidedExerciseLogCard`, `ActivityLogCard`, and `PreviousPerformance`, including their numeric
+  inputs. After the change, `app/src` has **0** arbitrary text-size usages (baseline: 96
+  arbitrary text-size usages across the tree, 62 in features).
+
+  Runtime smoke check at the 375px mobile target covered `/`, `/body`, `/targets`, `/log`,
+  `/library`, `/settings`, and `/plan`; the viewport meta and generated role CSS were served
+  correctly by Vite. No browser executable or Playwright installation is available in this
+  environment, so pixel-level screenshot inspection was not possible. Verification: required
+  `npm --prefix app run test -- --run` passes (**960/960 tests across 116 files**),
+  `npm --prefix app run build` including `check:public-build` passes, `npm --prefix app run lint`
+  passes, and `git diff --check` passes.
+
+- **UX audit — typography baseline (2026-08-14):** measured `app/src/features/` before the
+  role-scale change. There were **11 distinct text-size utilities**: `text-xs` (394 uses),
+  `text-sm` (283), `text-[11px]` (50), `text-2xl` (19), `text-3xl` (10), `text-lg` (6),
+  `text-xl` (5), `text-[10px]` (12), `text-base` (2), `text-4xl` (2), and `text-5xl` (2).
+  The two arbitrary values accounted for **62 feature call sites** (12 at 10px and 50 at 11px),
+  while the whole `app/src/` tree had **96 arbitrary text-size usages** (17 at 10px and 79 at
+  11px); no `text-[13px]` usage was present. The one- or two-use size steps were `text-base`,
+  `text-4xl`, and `text-5xl`.
+
+  Semantic roles were inconsistent: screen titles used `text-2xl`, `text-3xl`, and `text-4xl`;
+  card titles used `text-sm`, `text-xl`, and `text-2xl`; secondary metadata mixed `text-xs`,
+  `text-[11px]`, and `text-sm`; and numeric readouts ranged from `text-lg` through `text-5xl`.
+  Only 39 `tabular-nums`/`font-variant-numeric` occurrences existed in `app/src/`; the
+  column-aligned numeric grids in `ExerciseLogCard`, `GuidedExerciseLogCard`, `ActivityLogCard`,
+  and `PreviousPerformance` did not apply the treatment to their shared rows/inputs.
+
 - **UX — actionable error vocabulary (2026-08-14):** audited every production `reportError(...)`
   and `surface(...)` context, plus the inline failure/status copy that a user can see beside those
   operations. The reporter now logs the original exception only to the console and sends a

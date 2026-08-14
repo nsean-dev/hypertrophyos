@@ -379,7 +379,7 @@ export default function WorkoutHome() {
     <div className="flex flex-col gap-6 px-4 py-6">
       <div>
         <p className="eyebrow text-accent">Today</p>
-        <h1 className="mt-1 font-display text-4xl tracking-tight text-ink">Train</h1>
+        <h1 className="ol-screen-title mt-1 text-ink">Train</h1>
         <p className="mt-1 text-sm text-muted">Build a workout and log your sets.</p>
         <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Today's plan schedule">
           <span
@@ -409,7 +409,7 @@ export default function WorkoutHome() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
             <div className="min-w-0">
               <p className="eyebrow text-accent">Gym profile</p>
-              <h2 className="mt-1 truncate font-display text-2xl text-ink">
+              <h2 className="ol-card-title mt-1 truncate text-ink">
                 {activeGymProfile?.profile.name ?? 'Inline plan settings'}
               </h2>
               <p className="mt-1 text-sm text-muted">
@@ -465,7 +465,7 @@ export default function WorkoutHome() {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="min-w-0">
               <p className="eyebrow text-accent">Dashboard view</p>
-              <h2 id="dashboard-analytics-heading" className="mt-1 font-display text-2xl text-ink">
+              <h2 id="dashboard-analytics-heading" className="ol-card-title mt-1 text-ink">
                 Analytics scope
               </h2>
               <p className="mt-1 text-sm text-muted">
@@ -534,7 +534,7 @@ export default function WorkoutHome() {
           className="rounded-card border border-accent/40 bg-focus p-4 text-left"
         >
           <p className="eyebrow text-accent">In progress</p>
-          <p className="mt-1 font-display text-2xl text-ink">{activeWorkout.name}</p>
+          <p className="ol-card-title mt-1 text-ink">{activeWorkout.name}</p>
           <p className="mt-2 text-sm font-semibold text-accent">Resume workout -&gt;</p>
         </button>
       ) : (
@@ -544,7 +544,7 @@ export default function WorkoutHome() {
               <p className="eyebrow text-accent">Active program</p>
               <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <h2 className="truncate font-display text-2xl text-ink">
+                  <h2 className="ol-card-title truncate text-ink">
                     {activeProgram.program.name}
                   </h2>
                   {activeProgramDay && (
@@ -1095,7 +1095,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                         >
                           <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                           {candidate.reasons.length > 0 && (
-                            <span className="mt-0.5 block text-[11px] leading-4 text-muted-deep">
+                            <span className="ol-secondary mt-0.5 block leading-4 text-muted-deep">
                               {candidate.reasons.slice(0, 2).join(' · ')}
                             </span>
                           )}

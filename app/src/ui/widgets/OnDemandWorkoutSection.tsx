@@ -38,7 +38,7 @@ export function OnDemandWorkoutSection({
             <li key={workout.slug} className="ol-card flex flex-col gap-3 p-3">
               <div className="min-w-0">
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="font-display text-xl text-ink">{workout.name}</h2>
+                  <h2 className="ol-card-title text-ink">{workout.name}</h2>
                   <span className="shrink-0 text-xs font-semibold text-accent">
                     {workout.durationMin} minutes
                   </span>

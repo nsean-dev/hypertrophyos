@@ -223,14 +223,14 @@ export default function ActivityLogCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
-              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-brand">
                 Focus
               </span>
             )}
             {we.supersetGroup != null && (
               <span
                 title="Superset group"
-                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted"
+                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
               >
                 S{we.supersetGroup}
               </span>
@@ -261,14 +261,14 @@ export default function ActivityLogCard({
             </p>
           )}
           {plannedRounds != null && (
-            <p className="mt-1 text-[11px] text-muted-deep" aria-live="polite">
+            <p className="ol-secondary mt-1 text-muted-deep" aria-live="polite">
               {loggedRounds} of {plannedRounds} {plannedRounds === 1 ? 'round' : 'rounds'} logged ·{' '}
               {remainingRounds} remaining
             </p>
           )}
           {selectionReasons.length > 0 && (
             <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
-              <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
+              <summary className="cursor-pointer text-eyebrow font-semibold uppercase text-accent">
                 Why this exercise?
               </summary>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-muted-deep">
@@ -293,7 +293,7 @@ export default function ActivityLogCard({
         <div className="px-3 py-2">
           {hasWarmups && (
             <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="text-[11px] text-muted-deep">
+              <span className="ol-secondary text-muted-deep">
                 {showWarmups ? 'Warm-up rows shown' : 'Warm-up rows hidden'}
               </span>
               <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
@@ -302,7 +302,7 @@ export default function ActivityLogCard({
           {visibleRows.length > 0 ? (
             <>
               <div
-                className={`grid items-center gap-2 pb-1 text-[11px] uppercase text-muted-deep ${
+                className={`grid items-center gap-2 pb-1 text-eyebrow uppercase text-muted-deep ${
                   isCardio
                     ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
                     : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
@@ -392,7 +392,7 @@ export default function ActivityLogCard({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="rounded-lg bg-base-deep px-3 py-2 font-mono text-lg text-ink">
+          <span className="ol-numeric-readout rounded-lg bg-base-deep px-3 py-2 font-mono text-ink">
             {formatActivityDuration(timerRemaining)}
           </span>
           <button
@@ -408,7 +408,7 @@ export default function ActivityLogCard({
           >
             Reset timer
           </button>
-          <span className="text-[11px] text-muted-deep">
+          <span className="ol-secondary text-muted-deep">
             {isStrengthTimedInterval
               ? 'Timer starts from the target; logging uses the actual duration.'
               : 'Timer is optional; logging uses the entered duration.'}
@@ -480,7 +480,7 @@ function ActivitySetRow({
   const isCardio = mode === 'cardio'
   return (
     <div
-      className={`grid items-center gap-2 py-1 ${
+      className={`grid items-center gap-2 py-1 tabular-nums ${
         isCardio
           ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
           : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'

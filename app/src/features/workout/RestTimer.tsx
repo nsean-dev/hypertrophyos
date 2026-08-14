@@ -181,7 +181,7 @@ export default function RestTimer({
           </button>
         )}
         {notificationPermission === 'granted' && (
-          <span className="text-[11px] text-muted-deep" aria-label="Browser alerts enabled">
+          <span className="ol-secondary text-muted-deep" aria-label="Browser alerts enabled">
             Alerts on
           </span>
         )}
@@ -206,7 +206,7 @@ export default function RestTimer({
             </button>
           </>
         )}
-        <span className="font-mono text-lg tabular-nums" aria-label={`${fmt(remaining)} remaining`}>
+        <span className="ol-numeric-readout font-mono" aria-label={`${fmt(remaining)} remaining`}>
           {fmt(remaining)}
         </span>
         {done ? (

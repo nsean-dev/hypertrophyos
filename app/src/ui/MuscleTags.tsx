@@ -7,7 +7,7 @@ export default function MuscleTags({ muscles }: { muscles: ExerciseMuscle[] }) {
       {muscles.map((m) => (
         <span
           key={m.muscleGroupId}
-          className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+          className={`rounded-full px-2 py-0.5 ol-secondary font-medium ${
             m.role === 'primary'
               ? 'bg-accent/15 text-accent'
               : 'bg-surface-2 text-muted'

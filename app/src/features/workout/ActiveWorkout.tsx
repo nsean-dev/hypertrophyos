@@ -254,7 +254,7 @@ export default function ActiveWorkout() {
           const name = e.target.value
           void surface(renameWorkout(workout.id, name), 'Could not rename workout', () => renameWorkout(workout.id, name))
         }}
-        className="bg-transparent font-display text-xl text-ink outline-none"
+        className="ol-card-title bg-transparent text-ink outline-none"
       />
       <div className="flex gap-4 text-xs text-muted">
         <span>{executionExerciseList.length} exercises</span>
@@ -283,7 +283,7 @@ export default function ActiveWorkout() {
               </p>
             </div>
             <div className="flex flex-wrap items-end gap-2">
-              <label className="text-[11px] text-muted-deep">
+              <label className="ol-secondary text-muted-deep">
                 Seconds
                 <input
                   type="number"
@@ -314,7 +314,7 @@ export default function ActiveWorkout() {
               )}
             </div>
           </div>
-          <p className="mt-2 text-[11px] text-muted-deep" aria-live="polite">
+          <p className="ol-secondary mt-2 text-muted-deep" aria-live="polite">
             {sessionRestOverride == null
               ? `Using each exercise's rest target; the Settings default of ${settings.defaultRestSeconds} seconds applies when one is blank.`
               : `Subsequent non-warm-up sets use ${sessionRestOverride} seconds. The current timer is unchanged.`}
@@ -332,7 +332,7 @@ export default function ActiveWorkout() {
                 <p className="text-xs text-muted-deep">
                   Exercise {guidedIndex + 1} of {executionExerciseList.length}
                 </p>
-                <p className="mt-1 text-[11px] leading-4 text-muted-deep">
+                <p className="ol-secondary mt-1 leading-4 text-muted-deep">
                   The final prescribed set or round advances automatically.
                 </p>
               </>
@@ -410,7 +410,7 @@ export default function ActiveWorkout() {
                       }`}
                     >
                       <span className="min-w-0 truncate">{name}</span>
-                      <span className="shrink-0 text-[10px] uppercase tracking-wide">
+                      <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                         {group != null ? `S${group}` : selected ? 'Selected' : 'Select'}
                       </span>
                     </button>
@@ -483,7 +483,7 @@ export default function ActiveWorkout() {
                   <p className="text-xs font-bold uppercase tracking-label text-accent">
                     {groupLabel}
                   </p>
-                  <p className="text-[11px] text-muted-deep">
+                  <p className="ol-secondary text-muted-deep">
                     {isCircuit ? 'Complete one round in order' : 'Alternate one set of each'}
                   </p>
                 </div>
@@ -518,7 +518,7 @@ export default function ActiveWorkout() {
           aria-labelledby="discard-workout-title"
           className="rounded-card border border-rose-300/35 bg-rose-50/40 p-4"
         >
-          <h2 id="discard-workout-title" className="font-display text-xl text-ink">Discard this workout?</h2>
+          <h2 id="discard-workout-title" className="ol-card-title text-ink">Discard this workout?</h2>
           {!setsReady ? (
             <p className="mt-1 text-sm text-muted-deep">Checking logged sets...</p>
           ) : loggedSetCount === 0 ? (
@@ -559,7 +559,7 @@ export default function ActiveWorkout() {
           aria-labelledby="finish-workout-title"
           className="rounded-card border border-accent/35 bg-focus p-4"
         >
-          <h2 id="finish-workout-title" className="font-display text-xl text-ink">Finish this workout?</h2>
+          <h2 id="finish-workout-title" className="ol-card-title text-ink">Finish this workout?</h2>
           {!setsReady ? (
             <p className="mt-1 text-sm text-muted-deep">Checking logged sets...</p>
           ) : loggedWorkingSetCount === 0 ? (

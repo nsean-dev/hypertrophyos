@@ -162,7 +162,7 @@ export default function Library({
     <div className="flex flex-col gap-4 px-4 py-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-3xl tracking-tight text-ink">
+          <h1 className="ol-screen-title text-ink">
             {picking ? 'Add exercise' : 'Exercise library'}
           </h1>
           <span className="text-xs text-muted-deep">
@@ -306,7 +306,7 @@ export default function Library({
       {/* Filter Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Muscle group</label>
+          <label className="ol-row-label mb-1 block text-muted-deep">Muscle group</label>
           <select
             value={muscleId ?? ''}
             onChange={(e) => setMuscleId(e.target.value ? Number(e.target.value) : null)}
@@ -322,7 +322,7 @@ export default function Library({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Equipment</label>
+          <label className="ol-row-label mb-1 block text-muted-deep">Equipment</label>
           <select
             value={equipment ?? ''}
             onChange={(e) => setEquipment(e.target.value || null)}
@@ -338,7 +338,7 @@ export default function Library({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Level</label>
+          <label className="ol-row-label mb-1 block text-muted-deep">Level</label>
           <select
             value={level ?? ''}
             onChange={(e) => setLevel(e.target.value as Exercise['level'] || null)}
@@ -354,7 +354,7 @@ export default function Library({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Mechanic</label>
+          <label className="ol-row-label mb-1 block text-muted-deep">Mechanic</label>
           <select
             value={mechanic ?? ''}
             onChange={(e) => setMechanic(e.target.value as Exercise['mechanic'] || null)}
@@ -370,7 +370,7 @@ export default function Library({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Force</label>
+          <label className="ol-row-label mb-1 block text-muted-deep">Force</label>
           <select
             value={force ?? ''}
             onChange={(e) => setForce(e.target.value as Exercise['force'] || null)}
@@ -386,7 +386,7 @@ export default function Library({
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-medium text-muted-deep">Category</label>
+          <label className="ol-row-label mb-1 block text-muted-deep">Category</label>
           <select
             value={category ?? ''}
             onChange={(e) => setCategory(e.target.value || null)}
@@ -404,7 +404,7 @@ export default function Library({
 
       {/* Region Filter */}
       <div>
-        <label className="mb-2 block text-xs font-medium text-muted-deep">Movement pattern</label>
+        <label className="ol-row-label mb-2 block text-muted-deep">Movement pattern</label>
         <div className="flex flex-wrap gap-2">
           {(['push', 'pull', 'legs', 'core'] as Region[]).map((reg) => (
             <button

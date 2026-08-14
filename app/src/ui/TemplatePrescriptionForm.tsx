@@ -240,7 +240,7 @@ export function TemplatePrescriptionForm({
 
   return (
     <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-12">
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Sets
         <input
           type="number"
@@ -252,7 +252,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Target RIR
         <input
           type="number"
@@ -267,7 +267,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Reps
         <input
           type="number"
@@ -280,7 +280,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Min reps
         <input
           type="number"
@@ -294,7 +294,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Max reps
         <input
           type="number"
@@ -308,7 +308,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Progression
         <select
           value={draft.progressionMode}
@@ -322,7 +322,7 @@ export function TemplatePrescriptionForm({
           <option value="weight_first">Weight first</option>
         </select>
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Set type
         <select
           value={draft.setType}
@@ -337,7 +337,7 @@ export function TemplatePrescriptionForm({
           ))}
         </select>
       </label>
-      <label className="col-span-2 flex flex-col gap-1 text-[11px] text-muted-deep sm:col-span-4">
+      <label className="ol-secondary col-span-2 flex flex-col gap-1 text-muted-deep sm:col-span-4">
         Tempo notes
         <input
           type="text"
@@ -349,7 +349,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Weight (kilograms)
         <input
           type="number"
@@ -362,7 +362,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Duration (seconds)
         <input
           type="number"
@@ -379,8 +379,8 @@ export function TemplatePrescriptionForm({
         <div className="col-span-2 rounded border border-ink/10 bg-base-deep p-2 sm:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <p className="text-[11px] font-semibold text-muted-deep">Warm-up plan</p>
-              <p className="text-[10px] text-muted-deep">Optional ramps · kilograms internally</p>
+          <p className="ol-secondary font-semibold text-muted-deep">Warm-up plan</p>
+          <p className="text-eyebrow text-muted-deep">Optional ramps · kilograms internally</p>
             </div>
             <button
               type="button"
@@ -390,18 +390,18 @@ export function TemplatePrescriptionForm({
                 ...current,
                 warmupSets: [...current.warmupSets, { reps: '5', weightKg: '' }],
               }))}
-              className="rounded bg-surface-2 px-2 py-1 text-[11px] font-medium text-muted hover:text-ink disabled:opacity-40"
+              className="rounded bg-surface-2 px-2 py-1 ol-secondary font-medium text-muted hover:text-ink disabled:opacity-40"
             >
               Add ramp
             </button>
           </div>
           {draft.warmupSets.length === 0 ? (
-            <p className="mt-1 text-[10px] text-muted-deep">No authored ramps; generated or quick warm-ups remain unchanged.</p>
+            <p className="mt-1 text-eyebrow text-muted-deep">No authored ramps; generated or quick warm-ups remain unchanged.</p>
           ) : (
             <div className="mt-2 flex flex-col gap-1.5">
               {draft.warmupSets.map((warmup, index) => (
                 <div key={index} className="flex flex-wrap items-end gap-2">
-                  <label className="flex min-w-24 flex-1 flex-col gap-1 text-[10px] text-muted-deep">
+                  <label className="text-eyebrow flex min-w-24 flex-1 flex-col gap-1 text-muted-deep">
                     Ramp {index + 1} reps
                     <input
                       type="number"
@@ -418,7 +418,7 @@ export function TemplatePrescriptionForm({
                       className="w-full rounded border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
                     />
                   </label>
-                  <label className="flex min-w-28 flex-1 flex-col gap-1 text-[10px] text-muted-deep">
+                  <label className="text-eyebrow flex min-w-28 flex-1 flex-col gap-1 text-muted-deep">
                     Load (kilograms)
                     <input
                       type="number"
@@ -444,7 +444,7 @@ export function TemplatePrescriptionForm({
                       ...current,
                       warmupSets: current.warmupSets.filter((_, itemIndex) => itemIndex !== index),
                     }))}
-                    className="rounded bg-surface-2 px-2 py-1.5 text-[11px] text-muted hover:text-rose-300 disabled:opacity-40"
+                    className="rounded bg-surface-2 px-2 py-1.5 ol-secondary text-muted hover:text-rose-300 disabled:opacity-40"
                   >
                     Remove
                   </button>
@@ -454,7 +454,7 @@ export function TemplatePrescriptionForm({
           )}
         </div>
       )}
-      <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+      <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
         Rest (seconds)
         <input
           type="number"
@@ -468,7 +468,7 @@ export function TemplatePrescriptionForm({
       </label>
       {draft.targetDurationS.trim() !== '' && (
         <>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+          <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
             Round durations (seconds)
             <input
               type="text"
@@ -480,7 +480,7 @@ export function TemplatePrescriptionForm({
               className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
             />
           </label>
-          <label className="flex flex-col gap-1 text-[11px] text-muted-deep">
+          <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
             Round rest (seconds)
             <input
               type="text"
@@ -495,7 +495,7 @@ export function TemplatePrescriptionForm({
         </>
       )}
       {programScoped && (
-        <label className="col-span-2 flex flex-col gap-1 text-[11px] text-muted-deep sm:col-span-12">
+        <label className="ol-secondary col-span-2 flex flex-col gap-1 text-muted-deep sm:col-span-12">
           Apply prescription to
           <select
             value={scope}

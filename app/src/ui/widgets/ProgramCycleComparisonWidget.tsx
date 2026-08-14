@@ -18,19 +18,19 @@ function CycleStats({ label, summary, units }: { label: string; summary: Program
       <dl className="mt-3 grid grid-cols-2 gap-2 text-xs">
         <div>
         <dt className="text-muted-deep">Workouts</dt>
-          <dd className="mt-1 font-semibold tabular-nums text-ink">{summary.workoutCount}</dd>
+          <dd className="ol-numeric-readout mt-1 text-ink">{summary.workoutCount}</dd>
         </div>
         <div>
           <dt className="text-muted-deep">Working sets</dt>
-          <dd className="mt-1 font-semibold tabular-nums text-ink">{summary.workingSets}</dd>
+          <dd className="ol-numeric-readout mt-1 text-ink">{summary.workingSets}</dd>
         </div>
         <div>
           <dt className="text-muted-deep">Full reps</dt>
-          <dd className="mt-1 font-semibold tabular-nums text-ink">{summary.reps.toLocaleString()}</dd>
+          <dd className="ol-numeric-readout mt-1 text-ink">{summary.reps.toLocaleString()}</dd>
         </div>
         <div>
           <dt className="text-muted-deep">Total volume</dt>
-          <dd className="mt-1 font-semibold tabular-nums text-ink">{formatVolume(summary.volumeKg, units)}</dd>
+          <dd className="ol-numeric-readout mt-1 text-ink">{formatVolume(summary.volumeKg, units)}</dd>
         </div>
       </dl>
     </div>

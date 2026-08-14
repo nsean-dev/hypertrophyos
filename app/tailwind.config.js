@@ -24,6 +24,17 @@ export default {
         display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'],
         sans: ['system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
+      // Role-keyed type tokens. Components consume these through the ol-* classes in index.css;
+      // keeping the values here makes the scale inspectable without coupling call sites to px.
+      fontSize: {
+        'screen-title': ['1.875rem', { lineHeight: '2.25rem' }],
+        'card-title': ['1.25rem', { lineHeight: '1.75rem' }],
+        'row-label': ['0.875rem', { lineHeight: '1.25rem' }],
+        secondary: ['0.75rem', { lineHeight: '1.25rem' }],
+        eyebrow: ['0.6875rem', { lineHeight: '1rem' }],
+        'numeric-readout': ['2rem', { lineHeight: '2.5rem' }],
+        'button-label': ['0.875rem', { lineHeight: '1.25rem' }],
+      },
       borderRadius: {
         card: '15px',
       },

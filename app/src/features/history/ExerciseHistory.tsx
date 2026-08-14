@@ -114,7 +114,7 @@ export default function ExerciseHistory() {
       <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
         Back
       </button>
-      <h1 className="font-display text-2xl tracking-tight text-ink">{exercise.name}</h1>
+      <h1 className="ol-screen-title text-ink">{exercise.name}</h1>
       <p className="-mt-2 text-xs text-muted-deep">{list.length} logged workouts</p>
 
       <TrendChart title="Est. 1RM trend" series={series} weeks={weeks} onWeeks={setWeeks} format={e1} />

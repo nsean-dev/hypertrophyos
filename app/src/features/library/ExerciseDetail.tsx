@@ -115,7 +115,7 @@ export default function ExerciseDetail() {
       </button>
 
       <div>
-        <h1 className="font-display text-3xl tracking-tight text-ink">{exercise.name}</h1>
+        <h1 className="ol-screen-title text-ink">{exercise.name}</h1>
         <p className="mt-0.5 text-xs capitalize text-muted-deep">
           {exercise.equipment ?? 'No equipment'} · {exercise.level} ·{' '}
           {exercise.mechanic ?? 'Not specified'} · {exercise.category}
@@ -150,7 +150,7 @@ export default function ExerciseDetail() {
 
       {exercise.note && (
         <div className="rounded-lg border border-accent/20 bg-accent/5 p-3">
-          <p className="text-[11px] font-semibold uppercase tracking-label text-accent">Exercise note</p>
+          <p className="text-eyebrow font-semibold uppercase tracking-label text-accent">Exercise note</p>
           <p className="mt-1 text-sm leading-5 text-muted">{exercise.note}</p>
         </div>
       )}
@@ -198,7 +198,7 @@ export default function ExerciseDetail() {
 
       {exercise.instructions.length > 0 && (
         <div>
-          <h2 className="mb-1 text-sm font-semibold text-ink">Instructions</h2>
+          <h2 className="ol-card-title mb-1 text-ink">Instructions</h2>
           <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm text-muted">
             {exercise.instructions.map((step, i) => (
               <li key={i}>{step}</li>

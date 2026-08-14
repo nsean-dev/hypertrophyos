@@ -347,19 +347,19 @@ export default function GuidedExerciseLogCard({
           <div className="min-w-0">
             <div className="flex items-center gap-1.5">
               {we.isFocus && (
-                <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-brand">
+                <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-brand">
                   Focus
                 </span>
               )}
               {we.supersetGroup != null && (
                 <span
                   title="Superset group"
-                  className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-muted"
+                  className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
                 >
                   S{we.supersetGroup}
                 </span>
               )}
-              <Link to={`/library/${exercise.id}`} className="truncate text-lg font-semibold text-ink">
+              <Link to={`/library/${exercise.id}`} className="ol-card-title truncate text-ink">
                 {exercise.name}
               </Link>
             </div>
@@ -439,13 +439,13 @@ export default function GuidedExerciseLogCard({
       {rows.length > 0 && (
         <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
           <div className="mb-2 flex items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-ink">Previous sets</h3>
+            <h3 className="ol-card-title text-ink">Previous sets</h3>
             {hasWarmups && (
               <WarmupVisibilityToggle showWarmups={showWarmups} onChange={setShowWarmups} />
             )}
           </div>
           {hasWarmups && (
-            <p className="mb-2 text-[11px] text-muted-deep">
+            <p className="ol-secondary mb-2 text-muted-deep">
               {showWarmups ? 'Warm-up rows shown' : 'Warm-up rows hidden'}
             </p>
           )}
@@ -467,7 +467,7 @@ export default function GuidedExerciseLogCard({
                 <div key={s.id} className="border-t border-ink/[0.07]">
                   <div className={`${isUnilateral
                     ? 'grid grid-cols-[auto_minmax(4.5rem,auto)_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'
-                    : 'grid grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'} items-center gap-3 py-2`}>
+                    : 'grid grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'} items-center gap-3 py-2 tabular-nums`}>
                     <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
                       {s.isWarmup ? 'W' : i + 1}
                     </span>
@@ -512,7 +512,7 @@ export default function GuidedExerciseLogCard({
                   </div>
                   {editingSetId === s.id && editDraft && (
                     <div className="rounded-lg bg-base-deep px-3 py-3">
-                      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                      <div className="grid grid-cols-2 gap-3 tabular-nums sm:grid-cols-3">
                         <label className="text-xs text-muted-deep">
                           Reps
                           <input
@@ -680,7 +680,7 @@ export default function GuidedExerciseLogCard({
 
       {/* Fast log controls */}
       <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
-        <h3 className="mb-3 text-sm font-semibold text-ink">Quick log</h3>
+        <h3 className="ol-card-title mb-3 text-ink">Quick log</h3>
         <div className="grid grid-cols-2 gap-3">
           <button
             onClick={() => quickAdd(we.targetReps || 8, targetWeightDisplay || undefined)}

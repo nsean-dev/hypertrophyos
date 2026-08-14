@@ -39,9 +39,9 @@ function MetricTrend({
     <div className="min-w-0 rounded-lg bg-base-deep p-3">
       <div className="flex items-baseline justify-between gap-2">
         <p className="text-xs font-medium text-muted">{label}</p>
-        {delta && <span className="text-[11px] tabular-nums text-muted-deep">{delta}</span>}
+        {delta && <span className="ol-secondary tabular-nums text-muted-deep">{delta}</span>}
       </div>
-      <p className="mt-1 font-display text-2xl tabular-nums text-ink">
+      <p className="ol-numeric-readout mt-1 text-ink">
         {trend.latest == null ? '—' : formatValue(trend.latest)}
       </p>
       {trend.series.length >= 2 ? (
@@ -49,7 +49,7 @@ function MetricTrend({
           <Sparkline values={trend.series} height={40} color={color} />
         </div>
       ) : (
-        <p className="mt-2 text-[11px] text-muted-deep">Add another snapshot for a trend.</p>
+        <p className="ol-secondary mt-2 text-muted-deep">Add another snapshot for a trend.</p>
       )}
     </div>
   )

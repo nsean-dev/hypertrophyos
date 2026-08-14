@@ -42,11 +42,11 @@ export default function MuscleStrengthDetail() {
       </button>
       <div>
         <p className="eyebrow">{REGION_LABELS[group.region]} · strength</p>
-        <h1 className="font-display text-3xl tracking-tight text-ink">{group.name}</h1>
+        <h1 className="ol-screen-title text-ink">{group.name}</h1>
       </div>
 
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="font-display text-5xl tabular-nums text-accent">{current || '—'}</p>
+        <p className="ol-numeric-readout text-accent">{current || '—'}</p>
         <p className="mt-1 text-sm text-muted">Current {group.name} strength</p>
       </div>
 

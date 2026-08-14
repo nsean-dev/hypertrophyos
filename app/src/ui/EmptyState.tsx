@@ -17,7 +17,7 @@ export default function EmptyState({ title, description, action, className = '' 
       data-testid="empty-state"
       className={`rounded-card border border-dashed border-ink/10 bg-surface p-5 text-center ${className}`}
     >
-      <p className="text-sm font-semibold text-ink">{title}</p>
+      <p className="ol-row-label text-ink">{title}</p>
       <p className="mt-1 text-sm leading-5 text-muted-deep">{description}</p>
       {action && <div className="mt-4 flex justify-center">{action}</div>}
     </div>

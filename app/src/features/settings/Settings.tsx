@@ -245,10 +245,10 @@ export default function Settings() {
 
   return (
     <div className="flex flex-col gap-6 px-4 py-5">
-      <h1 className="font-display text-3xl tracking-tight text-ink">Settings</h1>
+      <h1 className="ol-screen-title text-ink">Settings</h1>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-muted">Preferences</h2>
+        <h2 className="ol-card-title text-muted">Preferences</h2>
 
         <Row label="Units">
           <div className="flex overflow-hidden rounded-lg border border-ink/10">
@@ -326,7 +326,7 @@ export default function Settings() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-muted">Data</h2>
+        <h2 className="ol-card-title text-muted">Data</h2>
         <p className="text-xs text-muted-deep">
           Import a portable workout CSV{' '}
           to populate your history, or export everything you've logged.
@@ -384,7 +384,7 @@ export default function Settings() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-muted">Install</h2>
+        <h2 className="ol-card-title text-muted">Install</h2>
         <p className="text-xs leading-5 text-muted-deep">
           HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
           and body data stay in this browser on this device; there is no account sync yet. Add it
@@ -447,7 +447,7 @@ export default function Settings() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-muted">Offline content</h2>
+        <h2 className="ol-card-title text-muted">Offline content</h2>
         <p className="text-xs leading-5 text-muted-deep">
           Bundled exercise photos work offline after installation. Optional runtime cache copies
           are separate from workouts and JSON backups; clear them here to reclaim browser storage.
@@ -464,7 +464,7 @@ export default function Settings() {
       </section>
 
       <section className="flex flex-col gap-3">
-        <h2 className="text-sm font-semibold text-muted">Backup</h2>
+        <h2 className="ol-card-title text-muted">Backup</h2>
         <p className="text-xs text-muted-deep">
           Full backups include local workouts, sets, custom exercises, programs, templates, exercise feedback, plan settings, app preferences, gym profiles, body snapshots, and photos.
         </p>
@@ -493,7 +493,7 @@ export default function Settings() {
         />
       </section>
 
-      <p className="text-center text-[11px] text-muted-deep">
+      <p className="ol-secondary text-center text-muted-deep">
         {EXERCISES.length} exercises — bundled free-exercise-db (Unlicense) plus local custom content — HypertrophyOS
       </p>
     </div>

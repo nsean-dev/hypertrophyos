@@ -75,7 +75,7 @@ export function NextWorkoutWidget({
       <div className="flex items-center justify-between">
         <div className="min-w-0">
           <p className="eyebrow text-accent">Next workout</p>
-          <h3 className="mt-1 truncate font-display text-xl text-ink">{nextWorkoutDay.template.name}</h3>
+          <h3 className="ol-card-title mt-1 truncate text-ink">{nextWorkoutDay.template.name}</h3>
           <p className="mt-1 text-sm text-muted">
             {isRestDay
               ? `${activeProgram.name} • Rest day`
@@ -94,7 +94,7 @@ export function NextWorkoutWidget({
         {isEmptyTrainingDay ? (
           <div className="max-w-44 text-right">
             <p className="text-xs font-semibold text-ink">Needs exercises</p>
-            <p className="mt-1 text-[11px] leading-4 text-muted-deep">
+            <p className="ol-secondary mt-1 leading-4 text-muted-deep">
               Add at least one exercise in My plan before starting this day.
             </p>
           </div>

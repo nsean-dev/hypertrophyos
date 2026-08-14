@@ -5,8 +5,8 @@ import type { EnhancedWorkoutReport } from '../../lib/workoutReport'
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-base-deep px-3 py-2">
-      <p className="text-[11px] uppercase tracking-label text-muted-deep">{label}</p>
-      <p className="mt-1 font-display text-xl tabular-nums text-ink">{value}</p>
+      <p className="eyebrow text-muted-deep">{label}</p>
+      <p className="ol-numeric-readout mt-1 text-ink">{value}</p>
     </div>
   )
 }
@@ -32,7 +32,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
     <section aria-labelledby="post-workout-report" className="flex flex-col gap-3">
       <div>
         <p className="eyebrow text-accent">Report</p>
-        <h2 id="post-workout-report" className="mt-1 font-display text-2xl text-ink">
+        <h2 id="post-workout-report" className="ol-card-title mt-1 text-ink">
           Post-workout report
         </h2>
       </div>
@@ -48,7 +48,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
 
       <section className="ol-card p-3" aria-labelledby="report-records">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 id="report-records" className="text-sm font-semibold text-ink">
+          <h3 id="report-records" className="ol-card-title text-ink">
             Personal records
           </h3>
           <span className="text-xs text-muted-deep">{report.prs.length} new</span>
@@ -75,7 +75,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
 
       <section className="ol-card p-3" aria-labelledby="report-targets">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 id="report-targets" className="text-sm font-semibold text-ink">
+          <h3 id="report-targets" className="ol-card-title text-ink">
             Weekly muscle targets
           </h3>
           <span className="text-xs font-semibold text-accent">
@@ -96,7 +96,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
                 <li key={muscle.muscleGroupId}>
                   <div className="flex items-baseline justify-between gap-2 text-xs">
                     <span className="text-muted">{muscle.muscleName}</span>
-                    <span className="tabular-nums text-muted-deep">
+                    <span className="ol-secondary tabular-nums text-muted-deep">
                       {Math.round(percent)}% · {muscle.completed.toFixed(1)}/{muscle.target.toFixed(1)} sets
                     </span>
                   </div>
@@ -122,7 +122,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
 
       <section className="ol-card p-3" aria-labelledby="report-recovery">
         <div className="flex items-baseline justify-between gap-3">
-          <h3 id="report-recovery" className="text-sm font-semibold text-ink">
+          <h3 id="report-recovery" className="ol-card-title text-ink">
             Recovery impact
           </h3>
           <span className="text-xs font-semibold text-accent">{Math.round(recovery.overallRecovery)}% overall</span>
@@ -150,7 +150,7 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
       </section>
 
       <section className="ol-card p-3" aria-labelledby="report-next-workout">
-        <h3 id="report-next-workout" className="text-sm font-semibold text-ink">
+        <h3 id="report-next-workout" className="ol-card-title text-ink">
           Next workout
         </h3>
         {report.nextSessionHints.length === 0 ? (

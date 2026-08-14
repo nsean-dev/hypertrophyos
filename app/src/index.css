@@ -24,9 +24,33 @@ body {
 }
 
 @layer components {
+  /*
+   * Role-keyed type scale. Keep the semantic names at call sites so a screen title or numeric
+   * readout cannot quietly drift just because one screen chose a different pixel utility. The
+   * role tokens themselves live in tailwind.config.js; these classes own only presentation, so
+   * existing color/spacing utilities remain available where the same role needs a different tone.
+   */
+  .ol-screen-title {
+    @apply font-display text-screen-title tracking-tight;
+  }
+  .ol-card-title {
+    @apply font-display text-card-title;
+  }
+  .ol-row-label {
+    @apply text-row-label font-medium;
+  }
+  .ol-secondary {
+    @apply text-secondary;
+  }
   /* Small UPPERCASE letter-spaced eyebrow label (e.g. "TODAY · PUSH/PULL/LEGS"). */
   .eyebrow {
-    @apply text-[11px] font-semibold uppercase tracking-label text-muted;
+    @apply text-eyebrow font-semibold uppercase tracking-label text-muted;
+  }
+  .ol-numeric-readout {
+    @apply font-display text-numeric-readout tabular-nums;
+  }
+  .ol-button-label {
+    @apply text-button-label font-semibold;
   }
   /* Standard HypertrophyOS card: 15px radius, warm surface, hairline border. */
   .ol-card {

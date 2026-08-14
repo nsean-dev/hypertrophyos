@@ -57,7 +57,7 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-ink">
+      <span className="ol-row-label text-ink">
         {label}
         {hint && <span className="ml-1 text-xs font-normal text-muted">{hint}</span>}
       </span>
@@ -77,7 +77,7 @@ function ChoiceField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-sm font-medium text-ink">
+      <span className="ol-row-label text-ink">
         {label}
         {hint && <span className="ml-1 text-xs font-normal text-muted">{hint}</span>}
       </span>
@@ -204,14 +204,14 @@ export default function Onboarding() {
     <div className="mx-auto flex h-full max-w-md flex-col bg-base px-4 py-5">
       <header className="shrink-0">
         <p className="eyebrow text-accent">HypertrophyOS setup</p>
-        <h1 className="mt-2 font-display text-4xl leading-tight text-ink">Set up your first workout.</h1>
+        <h1 className="ol-screen-title mt-2 text-ink">Set up your first workout.</h1>
         <div className="mt-4 grid grid-cols-4 gap-1.5">
           {steps.map((name, index) => (
             <div key={name} className="flex flex-col gap-1">
               <span
                 className={`h-1.5 rounded-full ${index <= step ? 'bg-accent' : 'bg-surface-2'}`}
               />
-              <span className={`text-[10px] ${index === step ? 'text-accent' : 'text-muted-deep'}`}>
+              <span className={`text-eyebrow ${index === step ? 'text-accent' : 'text-muted-deep'}`}>
                 {name}
               </span>
             </div>

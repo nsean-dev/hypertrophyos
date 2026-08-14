@@ -369,7 +369,7 @@ export default function WorkoutDetail() {
       </button>
 
       <div>
-        <h1 className="font-display text-2xl tracking-tight text-ink">{workout.name}</h1>
+        <h1 className="ol-screen-title text-ink">{workout.name}</h1>
         <p className="text-xs text-muted-deep">
           {workout.completedAt ? new Date(workout.completedAt).toLocaleString() : ''}
         </p>
@@ -445,7 +445,7 @@ export default function WorkoutDetail() {
           className="rounded-card border border-accent/25 bg-accent/[0.04] p-4"
         >
           <p className="eyebrow text-accent">Local data</p>
-          <h2 id="backup-reminder-title" className="mt-1 font-display text-xl text-ink">
+          <h2 id="backup-reminder-title" className="ol-card-title mt-1 text-ink">
             Protect your workout history
           </h2>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
@@ -481,7 +481,7 @@ export default function WorkoutDetail() {
             </Link>
             {((we.progressionReasons ?? []).length > 0 || we.progressionAction != null) && (
               <div className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
-                <p className="text-[11px] font-semibold uppercase text-accent">
+                <p className="text-eyebrow font-semibold uppercase text-accent">
                   {we.progressionAction ? PROGRESSION_LABELS[we.progressionAction] : 'Recommendation'}
                 </p>
                 {(we.progressionReasons ?? []).length > 0 && (
@@ -493,7 +493,7 @@ export default function WorkoutDetail() {
             )}
             {(we.selectionReasons ?? []).length > 0 && (
               <details className="mt-2 rounded-lg bg-base-deep px-2.5 py-2">
-                <summary className="cursor-pointer text-[11px] font-semibold uppercase text-accent">
+                <summary className="cursor-pointer text-eyebrow font-semibold uppercase text-accent">
                   Why this exercise?
                 </summary>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4 text-xs leading-5 text-muted-deep">

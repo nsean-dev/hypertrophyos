@@ -68,7 +68,7 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">
               <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
-                <span className="font-display text-2xl text-ink">
+                <span className="ol-numeric-readout text-ink">
                   {Math.round(currentScore)}
                 </span>
               </div>

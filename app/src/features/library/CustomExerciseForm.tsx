@@ -132,7 +132,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
   return (
     <form onSubmit={submit} className="ol-card flex flex-col gap-4 p-4">
       <div>
-        <h2 className="font-display text-2xl text-ink">
+        <h2 className="ol-card-title text-ink">
           {initial ? 'Edit custom exercise' : 'Create custom exercise'}
         </h2>
         <p className="mt-1 text-xs text-muted-deep">

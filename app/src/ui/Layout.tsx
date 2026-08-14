@@ -70,7 +70,7 @@ export default function Layout() {
           <NavLink
             to="/library"
             className={({ isActive }) =>
-              `rounded-full px-3 py-1.5 text-[11px] font-semibold uppercase tracking-label ${
+              `rounded-full px-3 py-1.5 text-eyebrow font-semibold uppercase tracking-label ${
                 isActive ? 'bg-surface-2 text-accent' : 'text-muted hover:text-ink'
               }`
             }
@@ -104,7 +104,7 @@ export default function Layout() {
             to={to}
             end={end}
             className={({ isActive }) =>
-              `flex flex-col items-center gap-1 py-2.5 text-[10px] font-semibold uppercase tracking-label ${
+              `flex flex-col items-center gap-1 py-2.5 text-eyebrow font-semibold uppercase tracking-label ${
                 isActive ? 'text-accent' : 'text-muted-deep'
               }`
             }

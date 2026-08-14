@@ -117,19 +117,19 @@ export default function Log() {
         <div className="ol-card p-4">
           <div className="grid grid-cols-3 gap-2 text-center">
             <div>
-              <p className="font-display text-2xl tabular-nums text-ink">{ach.totalWorkouts}</p>
-              <p className="text-[11px] text-muted-deep">workouts</p>
+              <p className="ol-numeric-readout text-ink">{ach.totalWorkouts}</p>
+              <p className="ol-secondary text-muted-deep">workouts</p>
             </div>
             <div>
-              <p className="font-display text-2xl tabular-nums text-success">{ach.currentStreakWeeks}</p>
-              <p className="text-[11px] text-muted-deep">week streak</p>
+              <p className="ol-numeric-readout text-success">{ach.currentStreakWeeks}</p>
+              <p className="ol-secondary text-muted-deep">week streak</p>
             </div>
             <div>
-              <p className="font-display text-2xl tabular-nums text-ink">
+              <p className="ol-numeric-readout text-ink">
                 {ach.thisWeek.done}
-                <span className="text-base text-muted-deep">/{ach.thisWeek.goal}</span>
+                <span className="ol-secondary text-muted-deep">/{ach.thisWeek.goal}</span>
               </p>
-              <p className="text-[11px] text-muted-deep">this week</p>
+              <p className="ol-secondary text-muted-deep">this week</p>
             </div>
           </div>
           {earnedBadges.length > 0 && (
@@ -138,7 +138,7 @@ export default function Log() {
                 <span
                   key={b.id}
                   title={b.detail}
-                  className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 text-[11px] text-brand"
+                  className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 ol-secondary text-brand"
                 >
                   <MedalIcon className="h-3.5 w-3.5" />
                   {b.label}
@@ -152,7 +152,7 @@ export default function Log() {
       <Calendar workoutDays={workoutDays} />
 
       <div className="flex items-baseline justify-between gap-3">
-        <h1 className="font-display text-2xl tracking-tight text-ink">History</h1>
+        <h1 className="ol-screen-title text-ink">History</h1>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-deep">{list.length} workouts</span>
           <button
@@ -176,7 +176,7 @@ export default function Log() {
           onSubmit={(event) => void submitPastWorkout(event)}
           className="rounded-card border border-accent/20 bg-focus p-4"
         >
-          <h2 className="text-sm font-semibold text-ink">Add past workout</h2>
+          <h2 className="ol-card-title text-ink">Add past workout</h2>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
             Create a dated workout, then add exercises and log the sets in the usual workout editor.
           </p>
