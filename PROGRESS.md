@@ -6,6 +6,20 @@
 
 ## 2026-08-14
 
+- **A11y — reduced-motion support and rest-timer finding (2026-08-14):** added a single
+  `@media (prefers-reduced-motion: reduce)` block to `app/src/index.css` that removes the
+  indefinite `animate-pulse` animation and reduces transition/animation duration while preserving
+  the existing color, status, and loading surfaces. Inspection confirmed that rest completion is
+  already announced to assistive technology: `app/src/features/workout/RestTimer.tsx:164-171`
+  uses a `role="status"` live region whose transition text changes from **Resting** / **Rest
+  paused** to **Rest complete.**; the countdown value at `:209-211` is outside that live region,
+  so per-second ticks are not announced. No timer code or test change was needed. The required
+  `npm --prefix app run test -- --run` gate passed with 949/949 tests across 114 files. Runtime
+  verification used temporary Playwright Chromium against the local Vite app with
+  `page.emulateMedia({ reducedMotion: 'reduce' })`: the browser matched the media query, computed
+  `.animate-pulse` to `animation-name: none`, and reduced the transition to `1e-05s`; switching to
+  `no-preference` restored `pulse 2s infinite` and the normal `0.15s` transition.
+
 - **Evidence — review proximity-to-failure targets (2026-08-14):** Question 3 found a real
   progression defect. Before this change, `ProgressionConfig.highRirThreshold` was `3`
   (`app/src/engines/progression.ts:16-26`), and `recommendProgression` averaged logged RIR,

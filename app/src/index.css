@@ -103,6 +103,28 @@ body {
   }
 }
 
+/*
+ * Reduced motion.
+ *
+ * The app uses transitions for feedback and Tailwind's indefinite `animate-pulse` for loading and
+ * completion states. Honor the operating-system preference by removing the motion while keeping
+ * the existing color, status text, and loading surfaces visible so their meaning is preserved.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-pulse {
+    animation: none !important;
+  }
+}
+
 /* Hide number-input spinners for a cleaner log grid */
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
