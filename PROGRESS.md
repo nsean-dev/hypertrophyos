@@ -6,6 +6,12 @@
 
 ## 2026-08-14
 
+- **Weekly target engine boundary coverage (2026-08-14):** added deterministic pure tests for
+  Monday/Sunday local week bounds, empty regional rollups, zero-target deficit multipliers, and
+  capped over-completion using canonical muscle ids; summary and multiplier inputs are asserted
+  unchanged. Verification: `npm --prefix app run lint`, `npm --prefix app run test`,
+  `npm --prefix app run build`, and `git diff --check` pass.
+
 - **Export filename dates (2026-08-14):** changed JSON backup, program, and saved-template
   downloads to stamp the user's local calendar date through `localDayKey`; the CSV interchange
   format remains explicitly UTC. Added a timezone-pinned export test covering an evening local

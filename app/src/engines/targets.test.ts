@@ -76,6 +76,16 @@ describe('targets', () => {
     expect(muscles.find((m) => m.muscleGroupId === 1)!.completed).toBe(0)
   })
 
+  it('anchors Monday and Sunday inputs to the same local Monday-to-Monday week', () => {
+    const mondayInput = new Date(2024, 0, 1, 12, 34, 56, 789).getTime()
+    const sundayInput = new Date(2024, 0, 7, 23, 59, 59, 999).getTime()
+    const expectedStart = new Date(2024, 0, 1).getTime()
+    const expectedEnd = new Date(2024, 0, 8).getTime()
+
+    expect(weekBounds(mondayInput)).toEqual({ start: expectedStart, end: expectedEnd })
+    expect(weekBounds(sundayInput)).toEqual({ start: expectedStart, end: expectedEnd })
+  })
+
   it('scales targets by goal', () => {
     expect(targetsFor('build_muscle').get(1)!).toBeGreaterThan(targetsFor('strength').get(1)!)
   })
@@ -120,6 +130,53 @@ describe('targets', () => {
     expect(push.goalsHit).toBe(1)
     expect(pull.completed).toBe(5)
     expect(core.target).toBe(10)
+  })
+
+  it('returns zero summaries for regions without canonical muscle rows', () => {
+    const source = [{ muscleGroupId: 1, target: 10, completed: 2 }]
+    const before = source.map((muscle) => ({ ...muscle }))
+    const emptyRegions = summarizeTargetsByRegion(source).filter((summary) => summary.region !== 'push')
+
+    expect(emptyRegions).toEqual([
+      { region: 'pull', target: 0, completed: 0, cappedCompleted: 0, overallPct: 0, goalsHit: 0, muscleCount: 0 },
+      { region: 'legs', target: 0, completed: 0, cappedCompleted: 0, overallPct: 0, goalsHit: 0, muscleCount: 0 },
+      { region: 'core', target: 0, completed: 0, cappedCompleted: 0, overallPct: 0, goalsHit: 0, muscleCount: 0 },
+    ])
+    expect(source).toEqual(before)
+  })
+
+  it('uses the neutral deficit multiplier for zero-target canonical muscles', () => {
+    const source = [
+      { muscleGroupId: 1, target: 0, completed: 0 },
+      { muscleGroupId: 14, target: 0, completed: 4 },
+    ]
+    const before = source.map((muscle) => ({ ...muscle }))
+
+    expect(targetDeficitMultipliers(source)).toEqual(
+      new Map([
+        [1, 0.5],
+        [14, 0.5],
+      ]),
+    )
+    expect(source).toEqual(before)
+  })
+
+  it('caps all over-complete targets at 100% while retaining raw completion', () => {
+    const source = [
+      { muscleGroupId: 1, target: 10, completed: 15 },
+      { muscleGroupId: 14, target: 4, completed: 6 },
+    ]
+    const before = source.map((muscle) => ({ ...muscle }))
+
+    expect(summarizeTargets(source)).toEqual({
+      target: 14,
+      completed: 21,
+      cappedCompleted: 14,
+      overallPct: 100,
+      goalsHit: 2,
+      muscleCount: 2,
+    })
+    expect(source).toEqual(before)
   })
 
   it('builds recent weekly history newest first', () => {
