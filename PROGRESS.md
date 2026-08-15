@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Browser-notification failure fallback coverage (2026-08-14):** added deterministic
+  tests for permission-request rejection, service-worker notification failure falling back to a
+  page notification, and page-notification constructor failure returning `false`. The tests stub
+  and restore browser globals per test; notification behavior remains best-effort and no
+  permission request occurs during module import. Verification: `npm --prefix app run lint`,
+  `npm --prefix app run test` (**1001/1001 tests across 117 files**), `npm --prefix app run build`,
+  and `git diff --check` pass.
+
 - **P4 — Numeric sanitization boundary coverage (2026-08-14):** added direct test coverage for
   signed-zero preservation, finite decimal exponent underflow/overflow, nullish numeric guards,
   strictly positive multipliers, and inclusive clamp endpoints. Strict decimal parsing and the
