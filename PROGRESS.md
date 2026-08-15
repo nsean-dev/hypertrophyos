@@ -4,6 +4,13 @@
 
 ---
 
+- **P4 — Numeric sanitization boundary coverage (2026-08-14):** added direct test coverage for
+  signed-zero preservation, finite decimal exponent underflow/overflow, nullish numeric guards,
+  strictly positive multipliers, and inclusive clamp endpoints. Strict decimal parsing and the
+  no-NaN/Infinity persistence boundary are unchanged. Verification: `npm --prefix app run lint`,
+  `npm --prefix app run test` (**998/998 tests across 117 files**), `npm --prefix app run build`,
+  and `git diff --check` pass.
+
 - **P4 — Movement-limitation marker-family regression coverage (2026-08-14):** added test-only
   positive and negative cases for all six documented movement families, including impact detection
   from a plyometrics category, generic equipment/muscle metadata that must remain non-blocking, and
