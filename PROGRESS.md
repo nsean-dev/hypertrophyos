@@ -4,6 +4,13 @@
 
 ---
 
+- **P4 — CSV quoting and grouping edge coverage (2026-08-14):** added focused tests for
+  embedded commas, escaped quotes, multiline export quoting, empty optional fields, and
+  deterministic interleaved day/session grouping. CSV production behavior, legacy
+  11/12-column compatibility, and formula-injection guards are unchanged. Verification:
+  `npm --prefix app run lint`, `npm --prefix app run test` (**985/985 tests across 117 files**),
+  `npm --prefix app run build`, and `git diff --check` pass.
+
 ## 2026-08-14
 
 - **P4 — Plate inventory edge coverage (2026-08-14):** added focused pure tests for empty,

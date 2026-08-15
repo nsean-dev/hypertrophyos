@@ -10,7 +10,7 @@ import {
 
 /** Build a row directly so we can test export-time guards on values the parser
  *  would otherwise trim (e.g. a leading space before a formula). */
-const mkRow = (note: string): ParsedSetRow => ({
+const mkRow = (note: string, overrides: Partial<ParsedSetRow> = {}): ParsedSetRow => ({
   date: '2026-06-23 23:00:45 +0000',
   loggedAt: 1,
   exercise: 'Bench',
@@ -23,7 +23,17 @@ const mkRow = (note: string): ParsedSetRow => ({
   isWarmup: false,
   note,
   multiplier: 1,
+  ...overrides,
 })
+
+const mkSessionRow = (isoDate: string, exercise: string, reps: number): ParsedSetRow =>
+  mkRow('', {
+    date: isoDate,
+    loggedAt: Date.parse(isoDate),
+    exercise,
+    reps,
+    note: null,
+  })
 
 const SAMPLE = `Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier
 2026-06-23 23:00:45 +0000,Dumbbell Incline Bench Press, 10,20.41,0.0,0.0,0.0,0.0,true,, 2.0
@@ -119,12 +129,95 @@ garbage-date,Bench, 5,60,0,0,0,0,false,, 1`
     expect(reparsed[1].note).toBe('felt strong')
   })
 
+  it('round-trips embedded commas and escaped quotes in free-text fields', () => {
+    const row = mkRow('Keep "chest up", then pause', {
+      exercise: 'Cable, "high-row"',
+      date: '2026-08-14 12:00:00 +0000',
+      loggedAt: Date.parse('2026-08-14T12:00:00Z'),
+    })
+    const csv = toWorkoutCsv([row])
+
+    expect(csv).toContain('"Cable, ""high-row"""')
+    expect(csv).toContain('"Keep ""chest up"", then pause"')
+    expect(parseWorkoutCsv(csv)[0]).toMatchObject({
+      exercise: row.exercise,
+      note: row.note,
+    })
+  })
+
+  it('quotes multiline free-text fields on export', () => {
+    const csv = toWorkoutCsv([mkRow('Top set\nBack-off set')])
+
+    expect(csv).toContain('"Top set\nBack-off set"')
+  })
+
+  it('parses empty optional fields without losing legacy column compatibility', () => {
+    const csv = [
+      'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier',
+      ['2026-08-14 12:00:00 +0000', 'Bench', '', '', '', '', '', '', 'false', '', '1'].join(','),
+    ].join('\n')
+    const [row] = parseWorkoutCsv(csv)
+
+    expect(row).toMatchObject({
+      exercise: 'Bench',
+      reps: null,
+      weightKg: null,
+      durationS: null,
+      distanceM: null,
+      incline: null,
+      resistance: null,
+      isWarmup: false,
+      note: null,
+      multiplier: 1,
+      partialReps: null,
+      setType: 'normal',
+      side: null,
+    })
+    expect(parseWorkoutCsv(toWorkoutCsv([row]))[0]).toMatchObject({
+      reps: null,
+      weightKg: null,
+      note: null,
+      partialReps: null,
+      side: null,
+    })
+  })
+
   it('groups rows into per-day sessions bucketed by exercise', () => {
     const sessions = groupRowsIntoSessions(parseWorkoutCsv(SAMPLE))
     expect(sessions).toHaveLength(2) // two distinct days
     // newest day first
     expect(sessions[0].exercises[0].name).toBe('Dumbbell Incline Bench Press')
     expect(sessions[0].exercises[0].rows).toHaveLength(2)
+  })
+
+  it('groups interleaved days deterministically by newest session and first-seen exercise', () => {
+    const rows = [
+      mkSessionRow('2026-08-13T12:00:00Z', 'Bench Press', 8),
+      mkSessionRow('2026-08-14T08:00:00Z', 'Barbell Row', 10),
+      mkSessionRow('2026-08-13T13:00:00Z', 'Barbell Squat', 5),
+      mkSessionRow('2026-08-14T09:00:00Z', 'Bench Press', 9),
+      mkSessionRow('2026-08-14T10:00:00Z', 'Barbell Row', 8),
+    ]
+    const sessions = groupRowsIntoSessions(rows)
+
+    expect(sessions.map(({ dayKey, loggedAt }) => ({ dayKey, loggedAt }))).toEqual([
+      { dayKey: '2026-08-14', loggedAt: Date.parse('2026-08-14T08:00:00Z') },
+      { dayKey: '2026-08-13', loggedAt: Date.parse('2026-08-13T12:00:00Z') },
+    ])
+    expect(sessions[0].exercises.map(({ name, rows: groupedRows }) => [
+      name,
+      groupedRows.map((groupedRow) => groupedRow.reps),
+    ])).toEqual([
+      ['Barbell Row', [10, 8]],
+      ['Bench Press', [9]],
+    ])
+    expect(sessions[1].exercises.map(({ name, rows: groupedRows }) => [
+      name,
+      groupedRows.map((groupedRow) => groupedRow.reps),
+    ])).toEqual([
+      ['Bench Press', [8]],
+      ['Barbell Squat', [5]],
+    ])
   })
 
   it('neutralizes formula injection hidden behind leading whitespace and via | @ %', () => {
