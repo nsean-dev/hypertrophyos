@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Database normalization edge coverage (2026-08-15):** added deterministic test-only
+  coverage for idempotent legacy migration across named in-memory stores, malformed optional
+  `PlanConfig` arrays, persisted/default singleton preservation, and bounded muscle/exercise focus
+  selections. No schema versions or production behavior changed. Verification: `npm --prefix app
+  run lint`, `npm --prefix app run test` (**1025/1025 tests across 118 files**), `npm --prefix app
+  run build`, and `git diff --check` pass. Build retains the known large exercise-content chunk
+  warning.
+
 - **P4 — Body dashboard edge coverage (2026-08-15):** added test-only coverage for unresolved
   composition and strength data, the existing composition empty-history and derived trend copy,
   and returning from canonical Chest strength detail to the recovery body map. Hooks and live
