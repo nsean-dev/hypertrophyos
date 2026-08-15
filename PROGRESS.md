@@ -4,6 +4,13 @@
 
 ---
 
+- **P4 — Movement-limitation marker-family regression coverage (2026-08-14):** added test-only
+  positive and negative cases for all six documented movement families, including impact detection
+  from a plyometrics category, generic equipment/muscle metadata that must remain non-blocking, and
+  true/false `exerciseMatchesAnyLimitation` decisions. Production matching behavior is unchanged.
+  Verification: `npm --prefix app run lint`, `npm --prefix app run test` (**995/995 tests across
+  117 files**), `npm --prefix app run build`, and `git diff --check` pass.
+
 - **P4 — Custom-exercise normalization edge coverage (2026-08-14):** added deterministic pure
   tests for alias whitespace/case trimming and canonical-name deduplication, the canonical
   secondary-muscle bound and deduplication with primary/invalid ids ignored, additive legacy
