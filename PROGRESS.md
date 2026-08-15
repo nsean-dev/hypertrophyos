@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Service-worker registration lifecycle coverage (2026-08-14):** added isolated tests for
+  load-time registration success and failure, updatefound-to-installed waiting-worker
+  announcements, and rejected pending-registration queries. Navigator/window event stubs are
+  restored after every test; no real worker or reload is used. Verification: `npm --prefix app run
+  lint`, `npm --prefix app run test` (**1005/1005 tests across 117 files**), `npm --prefix app run
+  build`, and `git diff --check` pass. Build retains the known large exercise-content chunk
+  warning.
+
 - **P4 — Browser-notification failure fallback coverage (2026-08-14):** added deterministic
   tests for permission-request rejection, service-worker notification failure falling back to a
   page notification, and page-notification constructor failure returning `false`. The tests stub
