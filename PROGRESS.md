@@ -12,6 +12,13 @@
   118 files**), `npm --prefix app run build`, and `git diff --check` pass. Build retains the known
   large exercise-content chunk warning.
 
+- **P4 — Targets screen history edge coverage (2026-08-15):** added test-only coverage for
+  unresolved weekly target data, unresolved target history, and the actionable empty history
+  state. Existing canonical muscle names, target math, scope labels, and the over-complete
+  display guard remain unchanged. Verification: `npm --prefix app run lint`, `npm --prefix app
+  run test` (**1020/1020 tests across 118 files**), `npm --prefix app run build`, and `git diff
+  --check` pass. Build retains the known large exercise-content chunk warning.
+
 - **P4 — Past-workout log date boundary coverage (2026-08-14):** added deterministic test-only UI
   coverage for the inclusive local-today date boundary, whitespace-padded workout naming, the
   existing invalid-date guard, and rejected creation retaining a recoverable form/error surface.

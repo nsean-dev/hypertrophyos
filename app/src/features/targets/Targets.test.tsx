@@ -64,6 +64,41 @@ describe('Targets view', () => {
     vi.useRealTimers()
   })
 
+  it('shows a loading state while weekly target data is unresolved', () => {
+    vi.mocked(useWeeklyTargets).mockReturnValue(undefined)
+
+    renderTargets()
+
+    expect(screen.getByRole('status', { name: 'Loading weekly targets' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Weekly targets' })).not.toBeInTheDocument()
+  })
+
+  it('shows a loading state while target history is unresolved', () => {
+    vi.mocked(useWeeklyTargetHistory).mockReturnValue(undefined)
+
+    renderTargets()
+
+    const recentWeeks = screen.getByRole('heading', { name: 'Recent weeks' }).closest('section')
+    if (!recentWeeks) throw new Error('Recent weeks section was not rendered')
+    expect(within(recentWeeks).getByRole('status', { name: 'Loading target history' })).toBeVisible()
+    expect(within(recentWeeks).queryByTestId('empty-state')).not.toBeInTheDocument()
+  })
+
+  it('renders an actionable empty state when no target history exists', () => {
+    renderTargets()
+
+    const recentWeeks = screen.getByRole('heading', { name: 'Recent weeks' }).closest('section')
+    if (!recentWeeks) throw new Error('Recent weeks section was not rendered')
+    expect(within(recentWeeks).getByText('0 weeks')).toBeVisible()
+
+    const emptyState = within(recentWeeks).getByTestId('empty-state')
+    expect(within(emptyState).getByText('No target history yet')).toBeVisible()
+    expect(
+      within(emptyState).getByText('Complete logged working sets to build weekly target history.'),
+    ).toBeVisible()
+    expect(within(emptyState).getByRole('link', { name: 'Start a workout' })).toHaveAttribute('href', '/')
+  })
+
   it('renders a zero-state overview when there are no muscle targets', () => {
     renderTargets()
 
