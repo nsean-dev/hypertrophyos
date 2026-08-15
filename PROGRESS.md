@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Custom-exercise normalization edge coverage (2026-08-14):** added deterministic pure
+  tests for alias whitespace/case trimming and canonical-name deduplication, the canonical
+  secondary-muscle bound and deduplication with primary/invalid ids ignored, additive legacy
+  optional-field omission, and finite/non-finite bodyweight-load rejection. Existing custom id,
+  category, tracking-metric, laterality, and 1.0/0.5 weighted-muscle contracts remain covered.
+  Verification: `npm --prefix app run lint`, `npm --prefix app run test` (**986/986 tests across
+  117 files**), `npm --prefix app run build`, and `git diff --check` pass.
+
 - **P4 — CSV quoting and grouping edge coverage (2026-08-14):** added focused tests for
   embedded commas, escaped quotes, multiline export quoting, empty optional fields, and
   deterministic interleaved day/session grouping. CSV production behavior, legacy
