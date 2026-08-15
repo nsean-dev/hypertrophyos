@@ -6,6 +6,14 @@
 
 ## 2026-08-14
 
+- **P4 — Plate inventory edge coverage (2026-08-14):** added focused pure tests for empty,
+  duplicate, zero, unsorted, and all-invalid plate inventories, exact bar-only targets, and
+  kg-to-lb display conversion boundaries. The tests document the existing greedy breakdown,
+  kg-internal storage, and separate loading-increment fallback contracts without changing
+  production behavior. Verification: `npm --prefix app run lint`, `npm --prefix app run test`
+  (**981/981 tests across 117 files**), `npm --prefix app run build`, and `git diff --check`
+  pass.
+
 - **P4 — Recovery-engine boundary coverage (2026-08-14):** added focused tests for zero/negative
   half-life decay, inclusive lookback and capacity cutoffs, unresolved exercise links, and
   non-mutating source inputs. Production recovery math and tunables are unchanged. Verification:

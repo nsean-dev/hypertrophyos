@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest'
-import { barbellLoadingIncrementKg, calcPlates, plateConfigFromKgInventory, platesList } from './plates'
+import {
+  PLATE_CONFIG,
+  barbellLoadingIncrementKg,
+  calcPlates,
+  plateConfigFromKgInventory,
+  platesList,
+} from './plates'
 
 describe('calcPlates (kg)', () => {
   it('100kg on a 20kg bar = 25 + 15 per side', () => {
@@ -49,9 +55,54 @@ describe('calcPlates (kg)', () => {
     expect(r.achieved).toBe(55)
   })
 
+  it('uses the default inventory when no custom plates are configured', () => {
+    const cfg = plateConfigFromKgInventory(20, [])
+
+    expect(cfg.platesKg).toEqual(PLATE_CONFIG.platesKg)
+    expect(platesList(calcPlates(100, 'kg', cfg))).toEqual([25, 15])
+  })
+
+  it('sorts an unsorted inventory before applying greedy loading', () => {
+    const cfg = plateConfigFromKgInventory(20, [2.5, 15, 25, 10])
+
+    expect(cfg.platesKg).toEqual([25, 15, 10, 2.5])
+    expect(platesList(calcPlates(100, 'kg', cfg))).toEqual([25, 15])
+  })
+
+  it('retains duplicate denominations without changing the greedy result', () => {
+    const cfg = plateConfigFromKgInventory(20, [5, 10, 5])
+
+    // Duplicate entries remain an observed inventory value; greedy counting is still deterministic.
+    expect(cfg.platesKg).toEqual([10, 5, 5])
+    expect(platesList(calcPlates(50, 'kg', cfg))).toEqual([10, 5])
+  })
+
+  it('filters zero and other non-positive denominations from a usable inventory', () => {
+    const cfg = plateConfigFromKgInventory(20, [0, 10, -5])
+
+    expect(cfg.platesKg).toEqual([10])
+    expect(platesList(calcPlates(40, 'kg', cfg))).toEqual([10])
+  })
+
+  it('keeps an all-invalid non-empty inventory unusable instead of restoring defaults', () => {
+    const cfg = plateConfigFromKgInventory(20, [0, -5, Number.NaN, Number.POSITIVE_INFINITY])
+    const r = calcPlates(40, 'kg', cfg)
+
+    expect(cfg.platesKg).toEqual([])
+    expect(cfg.platesLb).toEqual([])
+    expect(r.perSide).toEqual([])
+    expect(r.achieved).toBe(20)
+    expect(r.remainder).toBe(20)
+  })
+
   it('derives the barbell loading increment from the smallest paired plates', () => {
     expect(barbellLoadingIncrementKg([20, 10, 5])).toBe(10)
     expect(barbellLoadingIncrementKg([])).toBe(2.5)
+  })
+
+  it('falls back to the default increment when no usable inventory denomination remains', () => {
+    // This helper's fallback is separate from calcPlates, which keeps the inventory unusable.
+    expect(barbellLoadingIncrementKg([0, -5, Number.NaN])).toBe(2.5)
   })
 })
 
@@ -74,5 +125,29 @@ describe('calcPlates (lb)', () => {
     expect(r.bar).toBeCloseTo(45, 2)
     expect(platesList(r)).toEqual([45])
     expect(r.achieved).toBeCloseTo(135, 2)
+  })
+
+  it('treats an exact configured bar target as bar-only at the kg and lb boundaries', () => {
+    const kgCfg = plateConfigFromKgInventory(15, [5])
+    const kg = calcPlates(15, 'kg', kgCfg)
+    expect(kg).toEqual({ perSide: [], bar: 15, achieved: 15, remainder: 0 })
+
+    const lbCfg = plateConfigFromKgInventory(15, [5])
+    const lb = calcPlates(lbCfg.barLb, 'lb', lbCfg)
+    expect(lb).toEqual({ perSide: [], bar: lbCfg.barLb, achieved: lbCfg.barLb, remainder: 0 })
+  })
+
+  it('keeps kg inventory exact while rounding converted lb display denominations', () => {
+    const cfg = plateConfigFromKgInventory(20, [2.5, 1.25])
+    const target = cfg.barLb + cfg.platesLb[0] * 2
+    const r = calcPlates(target, 'lb', cfg)
+
+    expect(cfg.barKg).toBe(20)
+    expect(cfg.platesKg).toEqual([2.5, 1.25])
+    expect(cfg.barLb).toBe(44.092)
+    expect(cfg.platesLb).toEqual([5.512, 2.756])
+    expect(platesList(r)).toEqual([5.512])
+    expect(r.achieved).toBeCloseTo(target, 10)
+    expect(r.remainder).toBeCloseTo(0, 10)
   })
 })
