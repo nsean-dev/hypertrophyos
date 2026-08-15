@@ -4,6 +4,13 @@
 
 ---
 
+- **P4 — Onboarding defaults and validation coverage (2026-08-14):** added test-only UI coverage
+  for persisted first-run defaults, the required non-empty schedule guard, and preservation of
+  selected goal, experience, and training days in the complete completion payload. Operation
+  mocks remain local and no IndexedDB is accessed. Verification: `npm --prefix app run lint`,
+  `npm --prefix app run test` (**1013/1013 tests across 118 files**), `npm --prefix app run build`,
+  and `git diff --check` pass. Build retains the known large exercise-content chunk warning.
+
 - **P4 — Icon accessibility contract coverage (2026-08-14):** added test-only coverage for all
   nine exported icons as decorative SVG elements with the shared 24×24 viewBox, default `h-4
   w-4` sizing, and exact class override behavior without asserting path geometry. Verification:

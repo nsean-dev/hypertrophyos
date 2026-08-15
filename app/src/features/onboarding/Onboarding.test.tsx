@@ -41,6 +41,101 @@ vi.mock('../../ui/hooks', () => ({
   useSettings: () => mocks.settings,
 }))
 
+describe('Onboarding defaults and completion', () => {
+  beforeEach(() => {
+    mocks.updatePlanConfig.mockReset()
+    mocks.updateSettings.mockReset()
+    mocks.updatePlanConfig.mockResolvedValue(undefined)
+    mocks.updateSettings.mockResolvedValue(undefined)
+  })
+
+  it('shows the existing plan and settings defaults before any choices change', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    expect(screen.getByText('Muscle', { exact: true })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Intermediate' })).toHaveClass('bg-accent')
+    expect(screen.getByText('Full Body', { exact: true })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Overhead work' })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByRole('spinbutton', { name: 'Workouts per week' })).toHaveValue(3)
+    expect(screen.getByRole('spinbutton', { name: 'Workout duration (minutes)' })).toHaveValue(45)
+    expect(screen.getByRole('button', { name: 'Mon' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Wed' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Fri' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Tue' })).not.toHaveClass('bg-accent')
+    expect(screen.getByText('Kilograms', { exact: true })).toHaveClass('bg-accent')
+    expect(screen.getByText('Pounds', { exact: true })).not.toHaveClass('bg-accent')
+    expect(screen.getByRole('spinbutton', { name: 'Bodyweight in kilograms' })).toHaveValue(80)
+    expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+    expect(mocks.updateSettings).not.toHaveBeenCalled()
+  })
+
+  it('keeps one training day selected when the user tries to clear the required schedule', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Mon' }))
+    await user.click(screen.getByRole('button', { name: 'Wed' }))
+    await user.click(screen.getByRole('button', { name: 'Fri' }))
+
+    expect(screen.getByRole('button', { name: 'Fri' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Mon' })).not.toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Wed' })).not.toHaveClass('bg-accent')
+    expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('1 days')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith(
+      expect.objectContaining({ scheduleDays: [5] }),
+    )
+  })
+
+  it('preserves selected goal, experience, and schedule in the completion payload', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
+    await user.click(screen.getByRole('button', { name: 'Advanced' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    await user.click(screen.getByRole('button', { name: 'Tue' }))
+    await user.click(screen.getByRole('button', { name: 'Thu' }))
+    await user.click(screen.getByRole('button', { name: 'Mon' }))
+    await user.click(screen.getByRole('button', { name: 'Wed' }))
+    await user.click(screen.getByRole('button', { name: 'Fri' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledOnce()
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
+      goal: 'strength',
+      fitnessDiscipline: 'general_fitness',
+      limitationTags: [],
+      experience: 'advanced',
+      trainingSplit: 'full_body',
+      workoutsPerWeek: 3,
+      scheduleDays: [2, 4],
+      sessionDurationMin: 45,
+      bodyweightOnly: false,
+      equipment: [],
+    })
+    expect(mocks.updateSettings).toHaveBeenCalledOnce()
+    expect(mocks.updateSettings).toHaveBeenCalledWith({
+      units: 'kg',
+      bodyweightKg: 80,
+      onboardingCompletedAt: expect.any(Number),
+    })
+  })
+})
+
 describe('Onboarding equipment', () => {
   beforeEach(() => {
     mocks.updatePlanConfig.mockReset()
