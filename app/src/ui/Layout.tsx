@@ -1,4 +1,5 @@
 import { NavLink, Outlet, useNavigate } from 'react-router'
+import AppStatus from './AppStatus'
 import ErrorToast from './ErrorToast'
 import './workoutLog.css'
 
@@ -91,6 +92,8 @@ export default function Layout() {
           </NavLink>
         </div>
       </header>
+
+      <AppStatus />
 
       <main className="flex-1 overflow-y-auto pb-2">
         <Outlet />

@@ -6,6 +6,19 @@
 
 ## 2026-08-14
 
+- **PWA status visibility and safe updates (2026-08-14):** verified that later service-worker
+  versions wait for an explicit `SKIP_WAITING` message and that the old Settings-only control could
+  reload an active workout route, losing unsubmitted form drafts. Added a shell-level status surface
+  that reports `Working offline — your data is saved on this device.`, listens for waiting-worker
+  events on every route, and offers a dismissible `Later` action. Applying an update is unavailable
+  on `/workout/:id`; if activation races with navigation into a workout, reload is deferred until
+  that workout route is left. The service-worker caching and activation strategy is unchanged. The
+  only page-side network action remains the optional user-triggered exercise-photo cache; logging,
+  settings, history, and backup remain local-first. Verification: Vite dev server shell and
+  `/sw.js` smoke-fetched on localhost; the waiting-worker event was simulated in `AppStatus.test.tsx`;
+  `npm --prefix app run test -- --run` passes (**963/963 tests across 117 files**), build, lint, and
+  public-build checks pass.
+
 - **Responsive viewport audit and layout fixes (2026-08-14):** measured every production route at
   the requested phone, tablet, and landscape sizes with a coarse-pointer Playwright context. Each
   cell below includes document `scrollWidth === clientWidth`, out-of-viewport element checks,

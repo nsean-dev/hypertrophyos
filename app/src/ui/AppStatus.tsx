@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react'
+import { useLocation } from 'react-router'
+import {
+  applyPendingServiceWorkerUpdate,
+  hasPendingServiceWorkerUpdate,
+  SERVICE_WORKER_UPDATE_EVENT,
+} from './serviceWorker'
+
+function isActiveWorkoutRoute(pathname: string): boolean {
+  return /^\/workout\/[^/]+(?:\/|$)/.test(pathname)
+}
+
+/** Show quiet connectivity context and safe service-worker update controls in the app shell. */
+export default function AppStatus() {
+  const { pathname } = useLocation()
+  const activeWorkout = isActiveWorkoutRoute(pathname)
+  const [offline, setOffline] = useState(
+    () => typeof navigator !== 'undefined' && navigator.onLine === false,
+  )
+  const [updateReady, setUpdateReady] = useState(false)
+  const [updateDismissed, setUpdateDismissed] = useState(false)
+  const [updating, setUpdating] = useState(false)
+  const [activatedWhileWorkout, setActivatedWhileWorkout] = useState(false)
+
+  useEffect(() => {
+    const onOffline = () => setOffline(true)
+    const onOnline = () => setOffline(false)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('online', onOnline)
+    return () => {
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('online', onOnline)
+    }
+  }, [])
+
+  useEffect(() => {
+    const onUpdateReady = () => {
+      setUpdateReady(true)
+      setUpdateDismissed(false)
+    }
+
+    window.addEventListener(SERVICE_WORKER_UPDATE_EVENT, onUpdateReady)
+    return () => {
+      window.removeEventListener(SERVICE_WORKER_UPDATE_EVENT, onUpdateReady)
+    }
+  }, [])
+
+  // Re-check after navigation so "Later" does not hide a waiting update forever.
+  useEffect(() => {
+    let mounted = true
+    void hasPendingServiceWorkerUpdate().then((pending) => {
+      if (mounted && pending) {
+        setUpdateReady(true)
+        setUpdateDismissed(false)
+      }
+    })
+    return () => {
+      mounted = false
+    }
+  }, [pathname])
+
+  useEffect(() => {
+    if (activatedWhileWorkout && !activeWorkout) window.location.reload()
+  }, [activatedWhileWorkout, activeWorkout])
+
+  async function updateApp() {
+    if (activeWorkout || updating) return
+    setUpdating(true)
+    const applied = await applyPendingServiceWorkerUpdate(() => {
+      setUpdating(false)
+      if (isActiveWorkoutRoute(window.location.pathname)) {
+        setActivatedWhileWorkout(true)
+        return
+      }
+      window.location.reload()
+    })
+    if (!applied) {
+      setUpdateReady(false)
+      setUpdating(false)
+    }
+  }
+
+  const showUpdate = updateReady && !updateDismissed
+
+  if (!offline && !showUpdate) return null
+
+  return (
+    <div className="flex flex-col gap-2 px-4 pt-3" data-testid="app-status">
+      {offline && (
+        <p
+          role="status"
+          aria-live="polite"
+          className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2 text-xs text-muted"
+        >
+          Working offline — your data is saved on this device.
+        </p>
+      )}
+
+      {showUpdate && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col gap-2 rounded-card border border-accent/25 bg-accent/[0.04] p-3"
+        >
+          <div>
+            <p className="text-sm font-medium text-ink">An app update is ready</p>
+            <p className="mt-1 text-xs leading-5 text-muted-deep">
+              {activeWorkout
+                ? 'Finish or pause this workout before applying it. Your logged sets are saved on this device.'
+                : 'Apply it when convenient. Your local data stays on this device.'}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {!activeWorkout && (
+              <button
+                type="button"
+                onClick={() => void updateApp()}
+                disabled={updating}
+                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-50"
+              >
+                {updating ? 'Updating...' : 'Apply update'}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setUpdateDismissed(true)}
+              disabled={updating}
+              className="rounded-lg border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-50"
+            >
+              Later
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
