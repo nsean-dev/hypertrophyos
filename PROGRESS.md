@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Storage-persistence edge coverage (2026-08-14):** added test-only coverage for
+  idempotent persistence requests, independently missing optional storage-manager methods, and
+  zero/80%/exact-quota/invalid estimate boundaries. Browser storage is not accessed; advisory and
+  no-throw behavior plus the explicit 80% warning constant are unchanged. Verification: `npm
+  --prefix app run lint`, `npm --prefix app run test` (**1008/1008 tests across 117 files**),
+  `npm --prefix app run build`, and `git diff --check` pass. Build retains the known large
+  exercise-content chunk warning.
+
 - **P4 — Service-worker registration lifecycle coverage (2026-08-14):** added isolated tests for
   load-time registration success and failure, updatefound-to-installed waiting-worker
   announcements, and rejected pending-registration queries. Navigator/window event stubs are
