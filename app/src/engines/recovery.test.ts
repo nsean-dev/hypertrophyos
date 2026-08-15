@@ -61,6 +61,12 @@ describe('decay', () => {
     expect(decay(24, 40)).toBeCloseTo(0.66, 2) // chest half-life
     expect(decay(24, 30)).toBeCloseTo(0.574, 3) // triceps half-life
   })
+
+  it('treats zero and negative half-lives as fully decayed after elapsed time', () => {
+    expect(decay(0, 0)).toBe(1)
+    expect(decay(HOUR, 0)).toBe(0)
+    expect(decay(HOUR, -40)).toBe(0)
+  })
 })
 
 describe('effectiveSetLoad', () => {
@@ -148,6 +154,83 @@ describe('computeRecovery', () => {
     const futureChest = withFuture.find((s) => s.muscleGroupId === 1)!
 
     expect(futureChest).toEqual(historicalChest)
+  })
+
+  it('includes a set exactly at the lookback cutoff and excludes one just before it', () => {
+    const config = {
+      ...RECOVERY_CONFIG,
+      lookbackDays: 1,
+      capacityWindowDays: 1,
+      halfLifeHours: { ...RECOVERY_CONFIG.halfLifeHours, 1: Number.POSITIVE_INFINITY },
+      baseCapacity: { ...RECOVERY_CONFIG.baseCapacity, 1: 640 },
+    }
+    const boundary = NOW - 24 * HOUR
+    const boundaryOpts = { ...opts, config }
+    const atCutoff = computeRecovery([set({ loggedAt: boundary })], map, boundaryOpts)
+      .find((state) => state.muscleGroupId === 1)!
+    const beforeCutoff = computeRecovery([set({ loggedAt: boundary - 1 })], map, boundaryOpts)
+      .find((state) => state.muscleGroupId === 1)!
+
+    expect(atCutoff.recoveredPct).toBe(0)
+    expect(atCutoff.lastTrainedAt).toBe(boundary)
+    expect(beforeCutoff.recoveredPct).toBe(100)
+    expect(beforeCutoff.lastTrainedAt).toBeNull()
+  })
+
+  it('includes a session exactly at the capacity cutoff when personalizing capacity', () => {
+    const config = {
+      ...RECOVERY_CONFIG,
+      lookbackDays: 1,
+      capacityWindowDays: 2,
+      capacityK: 2,
+      halfLifeHours: { ...RECOVERY_CONFIG.halfLifeHours, 1: Number.POSITIVE_INFINITY },
+      baseCapacity: { ...RECOVERY_CONFIG.baseCapacity, 1: 640 },
+    }
+    const boundary = NOW - 2 * 24 * HOUR
+    const boundaryOpts = { ...opts, config }
+    const recent = set({ id: 'recent', loggedAt: NOW - HOUR })
+    const atCutoff = set({ id: 'at-capacity-cutoff', loggedAt: boundary })
+    const justOutside = set({ id: 'outside-capacity-window', loggedAt: boundary - 1 })
+    const chestOf = (sets: ExerciseSet[]) => computeRecovery(sets, map, boundaryOpts)
+      .find((state) => state.muscleGroupId === 1)!
+
+    const withBoundary = chestOf([recent, atCutoff])
+    const withoutBoundary = chestOf([recent, justOutside])
+
+    expect(withBoundary.recoveredPct).toBe(50)
+    expect(withoutBoundary.recoveredPct).toBe(0)
+    expect(withBoundary.lastTrainedAt).toBe(recent.loggedAt)
+    expect(withoutBoundary.lastTrainedAt).toBe(recent.loggedAt)
+  })
+
+  it('ignores missing workout-exercise and exercise-content links', () => {
+    const known = [set({ id: 'known' })]
+    const knownOnly = computeRecovery(known, map, opts)
+    const withUnknownLinks = computeRecovery([
+      ...known,
+      set({ id: 'missing-workout-exercise', workoutExerciseId: 'we-missing' }),
+      set({ id: 'missing-exercise', workoutExerciseId: 'we-unknown-exercise' }),
+    ], new Map([
+      ...map,
+      ['we-unknown-exercise', 'exercise-does-not-exist'],
+    ]), opts)
+
+    expect(withUnknownLinks).toEqual(knownOnly)
+  })
+
+  it('does not mutate source sets or exercise links', () => {
+    const sets = [
+      set({ id: 'source-1', partialReps: 2 }),
+      set({ id: 'source-2', loggedAt: NOW + HOUR }),
+    ]
+    const originalSets = sets.map((entry) => ({ ...entry }))
+    const links = new Map(map)
+    const originalLinks = new Map(links)
+
+    computeRecovery(sets, links, opts)
+
+    expect(sets).toEqual(originalSets)
+    expect(links).toEqual(originalLinks)
   })
 
   it('returns a state for every one of the 14 muscle groups', () => {
