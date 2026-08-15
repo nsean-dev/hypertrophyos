@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Past-workout log date boundary coverage (2026-08-14):** added deterministic test-only UI
+  coverage for the inclusive local-today date boundary, whitespace-padded workout naming, the
+  existing invalid-date guard, and rejected creation retaining a recoverable form/error surface.
+  Time and persistence operations are mocked; no IndexedDB data is written. Verification: `npm
+  --prefix app run lint`, `npm --prefix app run test` (**1014/1014 tests across 118 files**), `npm
+  --prefix app run build`, and `git diff --check` pass. Build retains the known large
+  exercise-content chunk warning.
+
 - **P4 — Onboarding defaults and validation coverage (2026-08-14):** added test-only UI coverage
   for persisted first-run defaults, the required non-empty schedule guard, and preservation of
   selected goal, experience, and training days in the complete completion payload. Operation
