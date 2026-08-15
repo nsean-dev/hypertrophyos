@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { saveWorkoutAsTemplate } from '../../db/operations'
 import { useSettings } from '../../ui/hooks'
+import { localDayKey } from '../../lib/date'
 import type { Exercise, ExerciseSet, Settings, Workout, WorkoutExercise } from '../../types'
 import WorkoutDetail from './WorkoutDetail'
 
@@ -670,7 +671,7 @@ describe('WorkoutDetail', () => {
       clickedDownload(this.download)
     })
     const user = userEvent.setup()
-    const expectedName = `hypertrophyos-backup-${new Date().toISOString().slice(0, 10)}.json`
+    const expectedName = `hypertrophyos-backup-${localDayKey(Date.now())}.json`
 
     renderDetail()
     await user.click(screen.getByRole('button', { name: 'Export full backup' }))

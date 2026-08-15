@@ -29,6 +29,7 @@ import {
   updateTemplateExercisePrescription,
 } from '../../db/operations'
 import type { GenerateWorkoutOptions, GymProfileSummary, TemplateStartOptions } from '../../db/operations'
+import { localDayKey } from '../../lib/date'
 import { parseNonNegative } from '../../lib/num'
 import { isWorkoutVisibleAt } from '../../lib/historyTime'
 import { formatProgramProgress } from '../../lib/programs'
@@ -309,7 +310,7 @@ export default function WorkoutHome() {
     setTemplateMessage(null)
     try {
       const json = await exportWorkoutTemplateJson(id)
-      const day = new Date().toISOString().slice(0, 10)
+      const day = localDayKey(Date.now())
       downloadText(
         `hypertrophyos-template-${safeFileNamePart(name)}-${day}.json`,
         json,

@@ -10,6 +10,7 @@ import {
 } from '../../db/operations'
 import { useSettings } from '../../ui/hooks'
 import { EXERCISES } from '../../db/content'
+import { localDayKey } from '../../lib/date'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { clearCachedExerciseImages } from '../../lib/offlineImages'
@@ -155,7 +156,7 @@ export default function Settings() {
   async function doBackup() {
     try {
       const json = await exportHypertrophyOSBackup()
-      const day = new Date().toISOString().slice(0, 10)
+      const day = localDayKey(Date.now())
       downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setResult(null)
       setMessage('Backup exported.')

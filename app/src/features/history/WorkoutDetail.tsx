@@ -8,6 +8,7 @@ import { reportError } from '../../ui/errors'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { useSettings } from '../../ui/hooks'
+import { localDayKey } from '../../lib/date'
 import { effectiveLoad, totalVolumeKg } from '../../lib/volume'
 import { formatWeight, kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
@@ -351,7 +352,7 @@ export default function WorkoutDetail() {
     setBackupStatus(null)
     try {
       const json = await exportHypertrophyOSBackup()
-      const day = new Date().toISOString().slice(0, 10)
+      const day = localDayKey(Date.now())
       downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setBackupStatus('Backup downloaded')
     } catch (err) {

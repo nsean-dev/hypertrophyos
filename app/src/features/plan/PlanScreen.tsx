@@ -44,6 +44,7 @@ import {
 } from '../../db/operations'
 import { EQUIPMENT, EXERCISES, getExercise } from '../../db/content'
 import { listReplacementCandidates } from '../../engines/replacement'
+import { localDayKey } from '../../lib/date'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import {
   MAX_MACHINE_STATION_PROFILES,
@@ -536,7 +537,7 @@ export default function PlanScreen() {
     setProgramMessage(null)
     try {
       const json = await exportProgramJson(id)
-      const day = new Date().toISOString().slice(0, 10)
+      const day = localDayKey(Date.now())
       downloadText(
         `hypertrophyos-program-${safeFileNamePart(name)}-${day}.json`,
         json,

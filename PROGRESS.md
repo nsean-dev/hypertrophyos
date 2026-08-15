@@ -6,6 +6,11 @@
 
 ## 2026-08-14
 
+- **Export filename dates (2026-08-14):** changed JSON backup, program, and saved-template
+  downloads to stamp the user's local calendar date through `localDayKey`; the CSV interchange
+  format remains explicitly UTC. Added a timezone-pinned export test covering an evening local
+  timestamp so the old UTC filename behavior cannot regress.
+
 - **Exercise imagery coverage, fallbacks, and alt semantics (2026-08-14):** audited the bundled
   `app/src/data/exercises.json` catalog against `app/public/exercise-images/`. There are **875
   bundled exercises**; **873 resolve an image** (99.77%) and **2 intentionally fall back** (0.23%

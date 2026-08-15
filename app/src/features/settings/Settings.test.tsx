@@ -5,6 +5,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupRestoreResult, ImportResult } from '../../db/operations'
+import { localDateInputToMs, localDayKey } from '../../lib/date'
 import { initializePwaInstall } from '../../ui/pwaInstall'
 import Settings from './Settings'
 
@@ -109,12 +110,17 @@ describe('Settings backup controls', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
     vi.restoreAllMocks()
   })
 
-  it('exports a JSON backup and starts a dated download', async () => {
+  it('exports a JSON backup and starts a download dated with the local calendar date', async () => {
+    vi.stubEnv('TZ', 'America/Phoenix')
     vi.useFakeTimers({ toFake: ['Date'] })
-    vi.setSystemTime(new Date('2026-08-01T12:34:56.000Z'))
+    const localMidday = localDateInputToMs('2026-08-10')
+    if (localMidday == null) throw new Error('Expected a valid local test date')
+    const localEvening = localMidday + 6 * 60 * 60 * 1000
+    vi.setSystemTime(localEvening)
 
     const createObjectURL = vi.fn<(object: Blob | MediaSource) => string>(
       () => 'blob:hypertrophyos-backup',
@@ -146,7 +152,7 @@ describe('Settings backup controls', () => {
     expect(backupBlob.type).toBe('application/json')
     expect(await backupBlob.text()).toBe('{"app":"HypertrophyOS"}')
     const anchor = clickedAnchor!
-    expect(anchor.download).toBe('hypertrophyos-backup-2026-08-01.json')
+    expect(anchor.download).toBe(`hypertrophyos-backup-${localDayKey(localEvening)}.json`)
     expect(anchor.href).toBe('blob:hypertrophyos-backup')
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:hypertrophyos-backup')
   })
