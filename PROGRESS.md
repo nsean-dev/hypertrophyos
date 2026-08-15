@@ -4,6 +4,14 @@
 
 ---
 
+- **P4 — Body dashboard edge coverage (2026-08-15):** added test-only coverage for unresolved
+  composition and strength data, the existing composition empty-history and derived trend copy,
+  and returning from canonical Chest strength detail to the recovery body map. Hooks and live
+  queries remain mocked; no route contract, kg-internal value, or production behavior changed.
+  Verification: `npm --prefix app run lint`, `npm --prefix app run test` (**1017/1017 tests across
+  118 files**), `npm --prefix app run build`, and `git diff --check` pass. Build retains the known
+  large exercise-content chunk warning.
+
 - **P4 — Past-workout log date boundary coverage (2026-08-14):** added deterministic test-only UI
   coverage for the inclusive local-today date boundary, whitespace-padded workout naming, the
   existing invalid-date guard, and rejected creation retaining a recoverable form/error surface.

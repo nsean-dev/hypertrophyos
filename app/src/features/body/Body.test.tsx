@@ -81,11 +81,33 @@ describe('Body recovery and muscle navigation', () => {
     expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
   })
 
+  it('shows a loading state while body composition data is unresolved', () => {
+    vi.mocked(useLiveQuery).mockReturnValue(undefined)
+
+    renderBody({ initialEntry: '/body?view=composition' })
+
+    expect(screen.getByRole('status', { name: 'Loading body composition' })).toBeVisible()
+    expect(screen.queryByText('No body snapshots yet')).not.toBeInTheDocument()
+  })
+
+  it('shows a loading state while strength data is unresolved', () => {
+    renderBody({ initialEntry: '/body?view=strength' })
+
+    expect(screen.getByRole('status', { name: 'Loading strength' })).toBeVisible()
+    expect(screen.queryByText('Overall strength score')).not.toBeInTheDocument()
+  })
+
   it('opens directly on the composition view when requested by the dashboard', () => {
     renderBody({ initialEntry: '/body?view=composition' })
 
     expect(screen.getByRole('button', { name: 'composition' })).toHaveClass('bg-accent')
     expect(screen.getByText('Trends')).toBeVisible()
+    expect(screen.getByText('Not enough weight history')).toBeVisible()
+    expect(screen.getByText('Add another snapshot to see a weight trend.')).toBeVisible()
+    expect(screen.getByText('Not enough body-fat history')).toBeVisible()
+    expect(screen.getByText('Add another snapshot with body-fat data to see a trend.')).toBeVisible()
+    expect(screen.getByText('No body snapshots yet')).toBeVisible()
+    expect(screen.getByText('Your body history is empty because no snapshot has been saved.')).toBeVisible()
     expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
   })
 
@@ -159,6 +181,29 @@ describe('Body recovery and muscle navigation', () => {
     expect(
       screen.getByText('Based on recent weighted lifts for Chest, normalized to bodyweight and faded over time.'),
     ).toBeVisible()
+  })
+
+  it('returns from strength detail to the recovery body map', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useRecovery).mockReturnValue([recoveryState(1, 35)])
+    vi.mocked(useStrength).mockReturnValue({
+      overall: 71,
+      perMuscle: [{ muscleGroupId: 1, score: 71 }],
+      perExercise: new Map(),
+    })
+    vi.mocked(useStrengthSeries).mockReturnValue([])
+    vi.mocked(useMuscleScoreSeries).mockReturnValue([])
+
+    renderBody({ withMuscleDetail: true })
+    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('link', { name: /Chest.*71/ }))
+    expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    expect(screen.getByRole('button', { name: 'recovery' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('img', { name: 'Front muscle recovery' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Back muscle recovery' })).toBeVisible()
   })
 
   it('explains that weighted sets are needed when no muscle groups have a score', async () => {
