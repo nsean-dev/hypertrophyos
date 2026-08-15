@@ -4,6 +4,15 @@
 
 ---
 
+- **P4 — Content lookup and image URL edge coverage (2026-08-15):** added deterministic test-only
+  coverage for whitespace/punctuation-normalized exercise names, same-origin bundled image URL
+  resolution including remote-looking inputs kept inside the bundled boundary, and removal of
+  hydrated custom canonical/alias indexes while bundled lookup remains available. The 875-row
+  catalog, curated aliases, source JSON, and content implementation are unchanged. Verification:
+  `npm --prefix app run lint`, `npm --prefix app run test` (**1027/1027 tests across 118 files**),
+  `npm --prefix app run build`, and `git diff --check` pass. Build retains the known large
+  exercise-content chunk warning.
+
 - **P4 — Database normalization edge coverage (2026-08-15):** added deterministic test-only
   coverage for idempotent legacy migration across named in-memory stores, malformed optional
   `PlanConfig` arrays, persisted/default singleton preservation, and bounded muscle/exercise focus

@@ -30,6 +30,12 @@ describe('content / exercise matching', () => {
     expect(imageUrl('3_4_Sit-Up/0.jpg')).toBe('/exercise-images/3_4_Sit-Up/0.jpg')
   })
 
+  it('keeps remote-looking image paths inside the bundled URL boundary', () => {
+    expect(imageUrl('https://cdn.jsdelivr.net/exercises/3_4_Sit-Up/0.jpg')).toBe(
+      '/exercise-images/https%3A//cdn.jsdelivr.net/exercises/3_4_Sit-Up/0.jpg',
+    )
+  })
+
   it('keeps unsafe image path segments inside the bundled asset boundary', () => {
     expect(imageUrl('../outside.jpg')).toBe('/exercise-images/%2E%2E/outside.jpg')
     expect(imageUrl('nested/./photo?x=1#fragment')).toBe(
@@ -784,6 +790,12 @@ describe('content / exercise matching', () => {
     expect(findExerciseByName('Leg Extension')?.id).toBe('Leg_Extensions')
   })
 
+  it('normalizes whitespace and punctuation around canonical names', () => {
+    expect(findExerciseByName('  Barbell   Bench/Press -- Medium   Grip!!  ')?.id).toBe(
+      'Barbell_Bench_Press_-_Medium_Grip',
+    )
+  })
+
   it('returns undefined for genuinely unknown exercises', () => {
     expect(findExerciseByName('Underwater Basket Weaving')).toBeUndefined()
   })
@@ -826,6 +838,7 @@ describe('custom exercise content hydration', () => {
     const custom = buildCustomExerciseRecord(
       {
         name: 'Temporary Lift',
+        aliases: ['Temporary Lift Alias'],
         level: 'beginner',
         mechanic: 'isolation',
         primaryMuscleGroupId: 1,
@@ -837,6 +850,11 @@ describe('custom exercise content hydration', () => {
 
     expect(EXERCISES).toHaveLength(bundledCount)
     expect(getExercise(custom.id)).toBeUndefined()
+    expect(findExerciseByName('Temporary Lift')).toBeUndefined()
+    expect(findExerciseByName('Temporary Lift Alias')).toBeUndefined()
+    expect(findExerciseByName('Barbell Bench Press - Medium Grip')?.id).toBe(
+      'Barbell_Bench_Press_-_Medium_Grip',
+    )
     expect(EQUIPMENT).toEqual(bundledEquipment)
   })
 })
