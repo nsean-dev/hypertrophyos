@@ -6,6 +6,24 @@
 
 ## 2026-08-14
 
+- **Exercise imagery coverage, fallbacks, and alt semantics (2026-08-14):** audited the bundled
+  `app/src/data/exercises.json` catalog against `app/public/exercise-images/`. There are **875
+  bundled exercises**; **873 resolve an image** (99.77%) and **2 intentionally fall back** (0.23%
+  text-only rows). All 1,746 declared JPGs exist and resolve through the same-origin
+  `/exercise-images/` path, so no remote image dependency was added and the production service
+  worker's bundled offline-image contract remains intact. Library thumbnails now pass `alt=""`
+  because the same card already names the exercise and repeating that name is screen-reader noise;
+  Exercise Detail keeps distinct descriptive `start`/`end` alts because those two positions add
+  information not otherwise labeled. `ExerciseImage` applies the same decision to its fallback:
+  decorative placeholders are `aria-hidden`, while non-empty alts retain an accessible image role.
+  Library thumbnails explicitly reserve a square `64x64` box with `aspect-square h-16 w-16`.
+  Runtime observation at 375x812 showed the first eight row heights unchanged while scrolling
+  through 5,000px and after lazy images loaded; a forced failed request replaced the `<img>` with
+  the styled cross placeholder at the same 64x64 coordinates, never a browser broken-image icon.
+  No exercise data definitions were changed. Verification: the required gate
+  `npm --prefix app run test -- --run` passes (**964/964 tests across 117 files**); production build
+  including the public-build check and lint also pass.
+
 - **PWA status visibility and safe updates (2026-08-14):** verified that later service-worker
   versions wait for an explicit `SKIP_WAITING` message and that the old Settings-only control could
   reload an active workout route, losing unsubmitted form drafts. Added a shell-level status surface

@@ -161,10 +161,25 @@ describe('Library exercise entries', () => {
     expect(within(card).getByText('Triceps', { exact: true })).toBeVisible()
   })
 
-  it('shows the accessible image placeholder when an exercise has no image', () => {
+  it('uses decorative, fixed-size thumbnails because the card names the exercise', () => {
     renderLibrary()
 
-    expect(screen.getByRole('img', { name: 'Bodyweight Squat' })).toBeVisible()
+    const card = getExerciseCard('Incline Dumbbell Press')
+    const image = card.querySelector('img')
+
+    expect(image).toHaveAttribute('alt', '')
+    expect(image).toHaveClass('block', 'aspect-square', 'h-16', 'w-16', 'shrink-0')
+  })
+
+  it('uses a styled decorative placeholder when an exercise has no image', () => {
+    renderLibrary()
+
+    const card = getExerciseCard('Bodyweight Squat')
+    const placeholder = card.querySelector('[aria-hidden="true"]')
+
+    expect(placeholder).toBeVisible()
+    expect(placeholder).toHaveClass('flex', 'bg-surface-2', 'aspect-square', 'h-16', 'w-16')
+    expect(screen.queryByRole('img', { name: 'Bodyweight Squat' })).not.toBeInTheDocument()
   })
 
   it('drills into the exercise detail route when an exercise is selected', async () => {

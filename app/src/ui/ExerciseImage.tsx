@@ -1,7 +1,13 @@
 import { useState } from 'react'
 import { imageUrl } from '../db/content'
 
-/** Lazy bundled image with a graceful placeholder when offline / missing. */
+/**
+ * Lazy bundled image with a graceful placeholder when offline / missing.
+ *
+ * Callers pass an empty alt when nearby text already identifies the exercise. The
+ * placeholder follows that same decorative semantics; non-empty alts remain
+ * available for standalone images such as the detail view's start/end states.
+ */
 export default function ExerciseImage({
   path,
   alt,
@@ -12,11 +18,13 @@ export default function ExerciseImage({
   className?: string
 }) {
   const [failed, setFailed] = useState(false)
+  const decorative = alt === ''
   if (!path || failed) {
     return (
       <div
-        role="img"
-        aria-label={alt}
+        role={decorative ? undefined : 'img'}
+        aria-label={decorative ? undefined : alt}
+        aria-hidden={decorative ? true : undefined}
         className={`flex items-center justify-center bg-surface-2 ${className}`}
       >
         <span className="relative h-8 w-8 rounded-full border border-ink/10 bg-base-deep">
@@ -32,7 +40,7 @@ export default function ExerciseImage({
       alt={alt}
       loading="lazy"
       onError={() => setFailed(true)}
-      className={`bg-surface-2 object-cover ${className}`}
+      className={`block bg-surface-2 object-cover ${className}`}
     />
   )
 }

@@ -430,7 +430,11 @@ export default function Library({
               onClick={() => handleClick(e)}
               className="ol-card flex w-full items-center gap-4 p-3 text-left transition hover:border-ink/10 hover:shadow-md"
             >
-              <ExerciseImage path={e.images[0]} alt={e.name} className="h-16 w-16 shrink-0 rounded-lg" />
+              <ExerciseImage
+                path={e.images[0]}
+                alt=""
+                className="aspect-square h-16 w-16 shrink-0 rounded-lg"
+              />
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 break-words text-sm font-semibold text-ink">{e.name}</p>
