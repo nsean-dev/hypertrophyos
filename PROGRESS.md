@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-08-15
+
+- **A11y — 18 controls had an invisible focus ring (2026-08-15):** follow-up verification of the
+  keyboard-focus work (`baceacb`) found it was being silently defeated. `index.css` styles focus via
+  `:where(button, select, textarea, input, [role=button], a[href], summary):focus-visible`, and
+  `:where()` contributes **zero specificity**. Tailwind's `outline-none` compiles to
+  `outline: transparent solid 2px` at specificity (0,1,0), so every control carrying it resolved its
+  focus ring to *transparent*. 18 inputs shipped in that state; **four had no focus affordance of any
+  kind** (`Body.tsx` 210/389/570 and the workout card title), while the other 14 fell back to a
+  colour-only 1px `focus:border-accent`.
+  This was confirmed empirically, not inferred: the compiled rule was read out of the live CSSOM
+  (`.outline-none { outline: transparent solid 2px }`) alongside the global rule, and a probe element
+  carrying the class resolved to `outline-color: rgba(0,0,0,0)`.
+  `outline-none` was a workaround for the browser default ring, which the app now handles properly,
+  so it is obsolete: all 18 were removed and the global rule now supplies a consistent ring. Verified
+  afterwards that the inputs are targeted by the global rule and that no transparent-outline rule
+  matches them any more. *Caveat: real `:focus-visible` could not be triggered in this headless
+  automation, so the final step is cascade analysis rather than a visual confirmation of the ring.*
+  A guard (`ui/focusAffordance.test.ts`) now scans all `.tsx` via `import.meta.glob` and fails if
+  `outline-none` returns — mutation-tested (reintroducing it on `Body.tsx` turns the suite red and
+  names the file). It also asserts the glob matched >50 files, so the guard cannot go vacuously
+  green if the pattern ever stops matching.
+
+- **Verified the 2026-08-14 batch rather than trusting it (2026-08-15):** re-measured contrast in the
+  running app across all seven routes. `muted-deep` went **4.15:1 → 6.24:1**, and all seven routes
+  now report zero failures. Two apparent failures during that sweep were artefacts of my own
+  measurement, not app defects, and are recorded so the next pass does not chase them: resolving the
+  background to the nearest non-transparent ancestor treats a 5%-alpha tint as opaque, and passing
+  `el.parentElement` skips a button's own accent background. Both were corrected by compositing the
+  full ancestor chain with alpha. Tap targets re-confirmed at 0 controls under 44px after the Button
+  primitive refactor.
+
+
 - **P4 — Content lookup and image URL edge coverage (2026-08-15):** added deterministic test-only
   coverage for whitespace/punctuation-normalized exercise names, same-origin bundled image URL
   resolution including remote-looking inputs kept inside the bundled boundary, and removal of

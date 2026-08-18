@@ -138,7 +138,7 @@ export default function ExerciseFeedbackControl({
               onChange={(event) => setRestDraft(event.target.value)}
               placeholder="Use Settings default"
               disabled={saving}
-              className="mt-1 w-full rounded-md border border-ink/10 bg-canvas px-2 py-1.5 text-sm text-ink outline-none focus:border-accent disabled:opacity-40"
+              className="mt-1 w-full rounded-md border border-ink/10 bg-canvas px-2 py-1.5 text-sm text-ink focus:border-accent disabled:opacity-40"
             />
           </label>
           <button

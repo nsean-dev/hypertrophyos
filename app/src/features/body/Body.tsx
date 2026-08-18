@@ -207,7 +207,7 @@ function BodyMetricInputField({
           step={0.1}
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          className="min-w-0 flex-1 bg-transparent py-2 text-sm tabular-nums text-ink outline-none"
+          className="min-w-0 flex-1 bg-transparent py-2 text-sm tabular-nums text-ink"
         />
         <span className="ol-secondary shrink-0 text-muted-deep">{suffix}</span>
       </div>
@@ -386,7 +386,7 @@ function BodyCompositionView() {
           onChange={(e) => updateForm({ note: e.target.value })}
           placeholder="Add a note"
           rows={2}
-          className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep"
+          className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
         />
         <div className="flex items-center justify-between gap-3">
           <p className="min-h-4 text-xs text-muted-deep" aria-live="polite">
@@ -567,7 +567,7 @@ function ProgressPhotosView() {
           onChange={(e) => updateForm({ note: e.target.value })}
           placeholder="Add a note"
           rows={2}
-          className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none placeholder:text-muted-deep"
+          className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
         />
         <div className="flex items-center justify-between gap-3">
           <p className="min-h-4 text-xs text-muted-deep" aria-live="polite">

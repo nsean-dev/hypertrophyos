@@ -229,7 +229,7 @@ export default function Library({
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search exercises..."
-          className="w-full rounded-lg border border-ink/10 bg-base-deep px-4 py-3 text-sm text-ink outline-none placeholder:text-muted-deep focus:border-accent focus:ring-2 focus:ring-accent/20"
+          className="w-full rounded-lg border border-ink/10 bg-base-deep px-4 py-3 text-sm text-ink placeholder:text-muted-deep focus:border-accent focus:ring-2 focus:ring-accent/20"
         />
         {query && (
           <button
@@ -310,7 +310,7 @@ export default function Library({
           <select
             value={muscleId ?? ''}
             onChange={(e) => setMuscleId(e.target.value ? Number(e.target.value) : null)}
-            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
             <option value="">All muscles</option>
             {MUSCLE_GROUPS.map((m) => (
@@ -326,7 +326,7 @@ export default function Library({
           <select
             value={equipment ?? ''}
             onChange={(e) => setEquipment(e.target.value || null)}
-            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
             <option value="">All equipment</option>
             {EQUIPMENT.map((eq) => (
@@ -342,7 +342,7 @@ export default function Library({
           <select
             value={level ?? ''}
             onChange={(e) => setLevel(e.target.value as Exercise['level'] || null)}
-            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
             <option value="">All levels</option>
             {uniqueLevels.map((lvl) => (
@@ -358,7 +358,7 @@ export default function Library({
           <select
             value={mechanic ?? ''}
             onChange={(e) => setMechanic(e.target.value as Exercise['mechanic'] || null)}
-            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
             <option value="">All mechanics</option>
             {uniqueMechanics.map((mech) => (
@@ -374,7 +374,7 @@ export default function Library({
           <select
             value={force ?? ''}
             onChange={(e) => setForce(e.target.value as Exercise['force'] || null)}
-            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
             <option value="">All forces</option>
             {uniqueForces.map((frc) => (
@@ -390,7 +390,7 @@ export default function Library({
           <select
             value={category ?? ''}
             onChange={(e) => setCategory(e.target.value || null)}
-            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent focus:ring-2 focus:ring-accent/20"
+            className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
           >
             <option value="">All categories</option>
             {uniqueCategories.map((cat) => (

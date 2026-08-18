@@ -147,7 +147,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           onChange={(event) => setName(event.target.value)}
           required
           autoFocus
-          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent"
         />
       </label>
 
@@ -159,7 +159,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           onChange={(event) => setExerciseNote(event.target.value)}
           rows={2}
           placeholder="A cue or setup detail to remember while logging"
-          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent"
         />
         <span className="mt-1 block text-xs text-muted-deep">
           Shown on the exercise detail and active logging cards; per-set notes stay attached to logged sets.
@@ -201,7 +201,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
             value={equipment}
             onChange={(event) => setEquipment(event.target.value)}
             placeholder="e.g. landmine"
-            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+            className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent"
           />
           <datalist id="custom-exercise-equipment">
             {EQUIPMENT.map((item) => <option key={item} value={item} />)}
@@ -256,7 +256,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
               value={bodyweightPercent}
               onChange={(event) => setBodyweightPercent(event.target.value)}
               placeholder="Default"
-              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent"
             />
             <span className="mt-1 block text-xs text-muted-deep">
               Optional. Used for unloaded/body-only strength exercises; blank keeps the shared estimate.
@@ -279,7 +279,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           onChange={(event) => setAliases(event.target.value)}
           rows={3}
           placeholder="Names you may use when searching or importing CSV data"
-          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent"
         />
         <span className="mt-1 block text-xs text-muted-deep">
           Optional. The canonical name and exercise id stay unchanged; duplicate names are removed when saved.
@@ -351,7 +351,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
           value={instructions}
           onChange={(event) => setInstructions(event.target.value)}
           rows={4}
-          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink outline-none focus:border-accent"
+          className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent"
         />
       </label>
 

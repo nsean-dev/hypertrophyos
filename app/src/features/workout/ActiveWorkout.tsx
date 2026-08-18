@@ -254,7 +254,7 @@ export default function ActiveWorkout() {
           const name = e.target.value
           void surface(renameWorkout(workout.id, name), 'Could not rename workout', () => renameWorkout(workout.id, name))
         }}
-        className="ol-card-title bg-transparent text-ink outline-none"
+        className="ol-card-title bg-transparent text-ink"
       />
       <div className="flex gap-4 text-xs text-muted">
         <span>{executionExerciseList.length} exercises</span>
