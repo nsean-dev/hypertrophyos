@@ -41,24 +41,85 @@ The target rep counts are 3 and 10. These are presentation-only derived values; 
 
 Roll each muscle group's exercises up into one number.
 
-**Step 1 — pick the muscle's representative lifts.** For muscle `m`, take exercises where `m` is a **primary** mover and the user has recent history. Weight each exercise's contribution by involvement and recency.
+**Step 1 — pick the muscle's representative lifts.** The audit table names a
+primary lift candidate for each muscle so the ratio has a concrete movement
+to describe. In the current implementation, aggregation includes every
+recent exercise with a normalized link to `m`: primary links contribute 1.0
+and secondary links contribute 0.5. The named primary lift is therefore a
+calibration proxy, not an exclusion rule for secondary exercises.
 
 **Step 2 — normalize across exercises.** Raw 1RMs aren't comparable (a deadlift 1RM dwarfs a curl 1RM). Convert each to a **relative strength index** so they combine fairly:
 ```
 exercise_index = est_1rm(exercise) / bodyweight        (strength-to-bodyweight ratio)
 ```
-Optionally scale by standard strength-ratio references per lift so "intermediate bench" and "intermediate squat" land on a similar 0–100ish band. (Reference ratios live in config; start simple with bodyweight normalization and refine later.)
+The current implementation scales the index with the per-muscle proxy in §2.1
+so different load magnitudes land on a comparable 0–100ish band. These are
+config values, not published strength standards; the audit records that
+limitation rather than implying an intermediate classification.
 
 **Step 3 — aggregate.** The muscle score is the involvement-weighted average of its exercises' indices, mapped to a friendly scale (e.g. ×100):
 ```
 muscle_score(m) = scale × Σ (exercise_index × involvement × recency) / Σ (involvement × recency)
 ```
-- `involvement` = 1.0 primary (secondary lifts can contribute at 0.5 if desired).
+- `involvement` = 1.0 primary and 0.5 secondary in the current normalized content contract.
 - `recency` = decay weight so stale lifts fade (e.g. same exponential idea as recovery, but over weeks).
 
 This mirrors the reference screens: per-muscle scores (Chest 94, Shoulders 81…) that aggregate into push/pull/leg groupings.
 
 ---
+
+### 2.1 Current reference-ratio audit
+
+The implementation stores one `refRatio` per canonical muscle group, not one
+independently calibrated ratio per exercise. The ratio is dimensionless:
+
+```
+exercise_index = est_1rm_kg / bodyweight_kg
+score = min(scoreCap, round(scoreAnchor × exercise_index / refRatio[muscle]))
+```
+
+With the current `scoreAnchor = 90`, a representative lift exactly at its
+group's `refRatio` reads 90 before the cap. The engine then aggregates all
+normalized exercise-muscle links, so a group's value is a proxy for the
+weighted average of the user's logged primary and secondary exercises; it is
+not a claim that every exercise in the group shares the same strength
+standard.
+
+The audit below uses the bundled `app/src/data/exercises.json` primary-muscle
+labels after the project's canonical mapping. A “lift-like primary candidate”
+means a row in the `strength`, `powerlifting`, `olympic weightlifting`, or
+`strongman` category; stretching, mobility, and cardio rows were not treated
+as representative strength lifts. The app's normalization backfills
+secondary links but does not add new primary links.
+
+No public strength-standard source is currently cited for these values. The
+chest value has an internal derivation from the worked example in §6; the
+other values remain explicitly provisional. **No value changed in this audit.**
+
+| Muscle ID | Canonical group | `refRatio` | Representative primary lift intended by this proxy | Bundled-catalogue check | Basis and verdict |
+|---:|---|---:|---|---|---|
+| 1 | Chest | 1.10 | Barbell Bench Press - Medium Grip | Present; `strength`, primary `chest` | **Derived from the §6 worked example**, where 80 kg × 5 at 85 kg bodyweight gives 1.098, rounded to 1.10. This is not an external standard. **Verdict: leave unchanged; internally calibrated only.** |
+| 2 | Shoulders | 0.65 | Standing Military Press | Present; `strength`, primary `shoulders` | **Provisional, not yet sourced.** A primary overhead-press candidate exists, but no public standard or derivation supports 0.65. **Verdict: leave unchanged pending a source.** |
+| 3 | Triceps | 0.55 | Triceps Pushdown | Present; `strength`, primary `triceps` | **Provisional, not yet sourced.** This is an isolation proxy, not a cited bodyweight standard. **Verdict: leave unchanged pending a source or per-lift model.** |
+| 4 | Upper Back | 1.10 | Bent Over Barbell Row | Present; `strength`, primary `middle back` → Upper Back | **Provisional, not yet sourced.** A row candidate exists, but 1.10 is not derived from a published row standard. **Verdict: leave unchanged pending a source.** |
+| 5 | Lower Back | 1.60 | Barbell Deadlift | Present; `strength`, primary `lower back` | **Provisional, not yet sourced.** A deadlift candidate exists; 1.60 is not validated as an intermediate deadlift ratio. **Verdict: leave unchanged pending a source.** |
+| 6 | Traps | 1.10 | Barbell Shrug | Present; `strength`, primary `traps` | **Provisional, not yet sourced.** The value is not justified by a shrug standard; the expected difference between shrug loads and bench loads is an open calibration question. **Verdict: leave unchanged; do not describe as validated.** |
+| 7 | Biceps | 0.45 | Barbell Curl | Present; `strength`, primary `biceps` | **Provisional, not yet sourced.** A curl candidate exists, but 0.45 has no cited public basis. **Verdict: leave unchanged pending a source.** |
+| 8 | Forearms | 0.45 | Farmer's Walk is the closest loaded candidate; wrist-curl rows also exist | Present; `strongman`, primary `forearms`; multiple wrist-curl candidates | **Provisional, not yet sourced, with no single selected standard lift.** A candidate exists, but loaded carries and wrist curls do not provide one obvious comparable bodyweight-ratio anchor. **Verdict: leave unchanged, but treat the value as unvalidated rather than as a real forearm standard.** |
+| 9 | Quadriceps | 1.60 | Barbell Squat | Present; `strength`, primary `quadriceps` | **Provisional, not yet sourced.** A squat candidate exists; 1.60 is not tied to a cited squat standard. **Verdict: leave unchanged pending a source.** |
+| 10 | Hamstrings | 1.10 | No single lift: Romanian Deadlift and Lying Leg Curls are both primary candidates; Seated/Standing Leg Curl, Glute Ham Raise, Good Morning, and stiff-legged deadlift rows also exist | Present; multiple `strength`/`powerlifting`/`olympic weightlifting` primary rows | **Provisional, not yet sourced.** The catalogue contains both hinge and curl representatives, so 1.10 cannot honestly be called either a leg-curl anchor or an RDL anchor. The current per-muscle implementation also combines logged exercise links. **Verdict: leave unchanged; a future source should choose a pattern or move to per-lift ratios.** |
+| 11 | Glutes | 1.60 | Barbell Hip Thrust | Present; `powerlifting`, primary `glutes` | **Provisional, not yet sourced.** Hip thrust is a real primary candidate, but equality with the squat value is not a derivation and may not represent a hip-thrust standard. **Verdict: leave unchanged; do not describe as validated.** |
+| 12 | Calves | 1.60 | Standing Barbell Calf Raise | Present; `strength`, primary `calves` | **Provisional, not yet sourced.** A calf-raise candidate exists, but the identical 1.60 value used for squat/deadlift has no documented basis and may be copied. **Verdict: leave unchanged; do not describe as validated.** |
+| 13 | Hips / Adductors | 0.60 | Thigh Adductor | Present; `strength`, primary `adductors` → Hips / Adductors | **Provisional, not yet sourced.** A real primary adductor machine exists, but no public bodyweight-ratio standard has been selected. **Verdict: leave unchanged and explicitly provisional.** |
+| 14 | Abdominals | 0.55 | Weighted Crunches (Ab Crunch Machine is another primary candidate) | Present; `strength`, primary `abdominals` | **Provisional, not yet sourced.** A weighted ab exercise exists, but 0.55 has no cited public basis. **Verdict: leave unchanged pending a source.** |
+
+**Catalogue finding.** Every canonical group has at least one lift-like
+primary candidate, so this audit found no group whose ratio is impossible to
+associate with any primary strength row. That does not make the ratios valid:
+Hamstrings has materially different hinge and curl candidates, while Forearms
+and Hips / Adductors have candidates without a uniquely defensible
+bodyweight-ratio standard. Those are calibration gaps, not missing-content
+gaps.
 
 ## 3. Overall strength score
 
@@ -67,6 +128,33 @@ overall = Σ (muscle_score(m) × region_weight(m)) / Σ region_weight(m)
 ```
 - `region_weight` lets big movers (legs, back, chest) count more than small ones (forearms, calves), so the headline number reflects meaningful strength. Weights in config.
 - Maps to a single 0–100ish figure like the "Overall Strength 90" screen.
+
+### 3.1 Current region-weight audit
+
+`regionWeight` is an overall-score influence heuristic, not a strength
+standard, hypertrophy claim, or citation-backed physiological ranking. The
+weights were retained as product-level choices so major compound regions have
+more influence and small/accessory regions have less influence. **No value
+changed in this audit, and none of these weights is publicly sourced.** The
+basis is stated per entry so a future retune has an explicit decision to
+replace.
+
+| Muscle ID | Canonical group | `regionWeight` | Basis and verdict |
+|---:|---|---:|---|
+| 1 | Chest | 1.0 | **Provisional product heuristic:** baseline influence for a major push region. **Verdict: leave unchanged; not externally sourced.** |
+| 2 | Shoulders | 0.8 | **Provisional product heuristic:** substantial push influence, below the chest baseline. **Verdict: leave unchanged; not externally sourced.** |
+| 3 | Triceps | 0.5 | **Provisional product heuristic:** smaller direct/secondary push contribution. **Verdict: leave unchanged; not externally sourced.** |
+| 4 | Upper Back | 1.0 | **Provisional product heuristic:** baseline influence for a major pull region. **Verdict: leave unchanged; not externally sourced.** |
+| 5 | Lower Back | 0.8 | **Provisional product heuristic:** meaningful hinge-region influence without letting one region dominate. **Verdict: leave unchanged; not externally sourced.** |
+| 6 | Traps | 0.5 | **Provisional product heuristic:** supporting upper-back influence. **Verdict: leave unchanged; not externally sourced.** |
+| 7 | Biceps | 0.5 | **Provisional product heuristic:** smaller direct pull contribution. **Verdict: leave unchanged; not externally sourced.** |
+| 8 | Forearms | 0.3 | **Provisional product heuristic:** small/accessory and measurement-ambiguous contribution. **Verdict: leave unchanged; not externally sourced.** |
+| 9 | Quadriceps | 1.2 | **Provisional product heuristic:** slight extra lower-body compound influence. **Verdict: leave unchanged; not externally sourced.** |
+| 10 | Hamstrings | 1.0 | **Provisional product heuristic:** baseline influence for a major lower-body region. **Verdict: leave unchanged; not externally sourced.** |
+| 11 | Glutes | 1.0 | **Provisional product heuristic:** baseline influence for a major lower-body region. **Verdict: leave unchanged; not externally sourced.** |
+| 12 | Calves | 0.5 | **Provisional product heuristic:** smaller lower-leg contribution. **Verdict: leave unchanged; not externally sourced.** |
+| 13 | Hips / Adductors | 0.5 | **Provisional product heuristic:** smaller/accessory lower-body contribution. **Verdict: leave unchanged; not externally sourced.** |
+| 14 | Abdominals | 0.5 | **Provisional product heuristic:** core/accessory contribution. **Verdict: leave unchanged; not externally sourced.** |
 
 ---
 
@@ -111,8 +199,8 @@ Chest muscle score blends bench (primary, index 1.10), incline press (primary), 
 ## 7. Parameters to tune (one config)
 - 1RM formula choice (Epley default / Brzycki) and the rep cap (~12)
 - recency decay (weeks) for both representative lifts and series
-- per-lift reference strength ratios (optional normalization)
-- region weights for the overall score
+- per-muscle reference-ratio proxies (currently one proxy per canonical group; see §2.1)
+- region weights for the overall score (currently provisional product heuristics; see §3.1)
 - score scale factor and trailing-window length
 - secondary-muscle contribution to muscle scores (on/off, weight)
 

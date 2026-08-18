@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P3 — Strength-score reference-ratio audit (2026-08-18):** made the score's
+  calibration transparent in `Strength-Scoring-Spec.md` §2.1 and §3.1. The
+  complete `refRatio` and `regionWeight` tables now record the representative
+  lift, bundled-catalogue evidence, basis, and verdict for every canonical
+  muscle. No numeric value changed. The chest ratio (1.10) is derived from the
+  spec's existing 80 kg × 5 at 85 kg bodyweight example; **no ratio has a
+  public strength-standard citation**, and ratios 2–14 remain explicitly
+  provisional/not yet sourced. All 14 groups have at least one lift-like
+  primary catalogue candidate. Hamstrings has both hinge and curl primaries,
+  so 1.10 is not called a leg-curl or RDL standard; Forearms and Hips /
+  Adductors have real candidates but no uniquely defensible bodyweight-ratio
+  standard. The Traps, Calves, and Glutes values are retained but explicitly
+  marked unvalidated rather than justified by the similar/copy-looking
+  numbers. Region weights 1–14 remain provisional product influence
+  heuristics, not physiological standards. The existing chest calibration
+  test is unchanged. Verification: required `npm --prefix app run test --
+  strength.test.ts --run` (**23/23 tests**) and full `npm --prefix app run
+  test` (**1106/1106 tests across 120 files**); `git diff --check` passes.
+
 ---
 
 - **UI refactor — finished Button migration in the small directories (2026-08-18):** re-counted
