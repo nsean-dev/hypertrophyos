@@ -4,6 +4,56 @@
 
 ---
 
+## 2026-08-18
+
+- **UI refactor — Button primitive extended and migrated further (2026-08-18):** continues the
+  2026-08-14 work, which had migrated only `app/src/ui/widgets/` and listed eight directories still
+  holding raw buttons. Done in a separate git worktree so it could run alongside the dispatcher
+  without its `git reset --hard` / `git clean -fd app/` colliding with in-flight edits.
+  **The variants were derived from the codebase, not invented.** A parser over all 222 raw
+  `<button>` elements grouped them by style signature:
+
+  | count | signature | maps to |
+  | --- | --- | --- |
+  | 38 | `bg-accent` + `text-accent-ink` | `primary` (existed) |
+  | 29 | `text-muted hover:text-ink`, no background | `ghost` (existed) |
+  | 24 | `bg-base-deep` + `text-muted` | `subtle` (new) |
+  | 24 | `bg-surface-2` + `text-muted hover:text-ink` | `secondary` (existed) |
+  | 22 | `border border-ink/10` + `text-muted` | `outline` (new) |
+  | 6 | `bg-accent/15` + `ring-accent/40` | `selected` (new) |
+
+  Added `outline`, `subtle`, `selected` variants, a `radius` axis (`md`/`lg`/`card`/`full`), and an
+  `xs` size. `selected` is deliberately distinct from `primary`: it is the "on" state of a filter
+  chip - a tint with a ring - and a test asserts it never renders as the filled accent action, or
+  an active filter would be indistinguishable from the screen's main CTA.
+
+  **Why radius and size are real props rather than `className` overrides — measured, not assumed.**
+  This project has no `tailwind-merge`. Probed in the running app: an element with
+  `class="bg-accent bg-surface-2"` and one with the classes reversed *both* compute to
+  `rgb(44,38,35)`. Attribute order is irrelevant; the generated stylesheet's order decides. So a
+  per-call-site `className="px-2"` would silently lose to the size's `px-3` some of the time. Every
+  visual difference therefore has to live inside the primitive.
+
+  Migrated 21 buttons across onboarding, history, settings and body. Verified live at 375px: zero
+  controls under 44px, no horizontal overflow, and the 7-across weekday grid renders exactly 44x44
+  per cell with its right edge at 359px of 375 - which is what the new `xs` size was added for.
+
+  **One scare worth recording so it is not re-investigated:** a weekday button appeared to keep its
+  old background after toggling - class list said `bg-accent`, computed style said `bg-surface-2`,
+  2.5s after the click, with only two matching background rules in the CSSOM and no inline style.
+  Cloning that node and measuring the clone returned the correct accent colour from *identical*
+  classes, which proves it was a stale style recalculation in the headless browser, not an app or
+  CSS defect. Its six siblings were correct throughout.
+
+  Deliberately NOT migrated, with reasons: the onboarding "Bodyweight only" control is a card row
+  (`justify-between`, `p-4`, containing a toggle switch), not a centred action; `Calendar.tsx` uses
+  fixed `h-8 w-8` icon buttons whose geometry the primitive would fight. Remaining raw buttons:
+  `features/plan` 56, `features/workout` 85, `features/library` 27, `ui` 12, `settings` 10,
+  `history` 6, `body` 5, `onboarding` 1.
+  Gates: 1039 tests across 119 files, lint 0 errors on 240 files, production build incl.
+  `check:public-build`.
+
+
 ## 2026-08-15
 
 - **A11y — 18 controls had an invisible focus ring (2026-08-15):** follow-up verification of the
