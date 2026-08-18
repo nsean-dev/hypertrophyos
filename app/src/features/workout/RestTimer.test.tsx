@@ -267,9 +267,36 @@ describe('RestTimer', () => {
  * live only in a React ref - so locking the phone mid-rest lost the rest period with no trace. A
  * fresh mount with a persisted record is exactly what relaunch looks like.
  */
+/*
+ * These tests drive the component, which reads storage through `restTimerPersistence`'s default
+ * seam - i.e. the global `localStorage`. They cannot use the real one: under vitest 4 + jsdom 29
+ * the jsdom environment does not expose a working `Storage` (the global is a bare object with no
+ * setItem), so calling it throws "localStorage.setItem is not a function". Stubbing an in-memory
+ * Storage keeps the tests honest about what the component does at relaunch while respecting the
+ * module's own rule that "tests never touch a real Storage".
+ */
+function createMemoryStorage(): Storage {
+  const map = new Map<string, string>()
+  return {
+    get length() {
+      return map.size
+    },
+    clear: () => map.clear(),
+    getItem: (key: string) => map.get(key) ?? null,
+    key: (index: number) => [...map.keys()][index] ?? null,
+    removeItem: (key: string) => void map.delete(key),
+    setItem: (key: string, value: string) => void map.set(key, String(value)),
+  }
+}
+
 describe('RestTimer recovery after the app is terminated', () => {
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', createMemoryStorage())
+  })
+
   afterEach(() => {
     localStorage.clear()
+    vi.unstubAllGlobals()
   })
 
   it('resumes a rest period that was still running when the app was killed', () => {
