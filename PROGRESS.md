@@ -5,6 +5,35 @@
 ---
 
 
+- **P4 — the rest timer now survives app termination (2026-08-18):** closes the open P4 item
+  "reliable background timer delivery after page termination", and is explicit about the part that
+  is not deliverable.
+  The countdown was already correct while the page lived: it stores an absolute deadline and derives
+  the display from `Date.now()`, so background throttling cannot make it drift. **But the deadline
+  lived only in a React ref.** iOS routinely kills a backgrounded PWA, so locking the phone during a
+  3-minute rest destroyed the rest period outright - on relaunch the timer was simply absent, with no
+  sign it had ever run.
+  New `lib/restTimerPersistence.ts` persists `{deadlineMs, totalSeconds, workoutId}` and interprets
+  it on mount: resume with the true remaining time, or report that rest finished while the app was
+  closed. Verified live in the running app by seeding a record and performing a real page reload -
+  a running rest came back as `0:36 remaining`, and an elapsed one reported "Rest finished 3 minutes
+  ago while the app was closed" and consumed the record so it cannot repeat.
+  Decisions worth keeping: records are **scoped by `workoutId`** so an abandoned rest cannot
+  resurrect in a later session; a rest that ended more than 30 minutes ago is dropped rather than
+  reported; a deadline further out than the rest length is **clamped**, because that means the device
+  clock moved backwards (travel/DST) and trusting it would strand the user on an endless countdown;
+  the alarm is **not** replayed on restore, since buzzing about a rest that ended minutes ago is a
+  false cue; and every storage call is guarded because Safari private mode throws on access.
+  **What is NOT possible, documented rather than faked** (`Rest-Timer-Durability.md`): delivering an
+  alert while the app is terminated. No JS runs, so timers are irrelevant. The only two mechanisms
+  are Notification Triggers (`showTrigger`), which WebKit does not implement, and Web Push, which
+  needs a server and VAPID keys - and this app is local-first with no backend by design. Restoring on
+  relaunch is the honest ceiling. A "background notification" that silently worked only on Chromium
+  would be worse than a documented limit, because the user would learn to trust it.
+  Mutation-tested: disabling the restore turns both recovery tests red. 17 new tests (14 pure + 3
+  component). Lint 0 errors, production build incl. `check:public-build` green.
+
+
 - **Fix — a true 1-rep max was credited 3.3% heavier than it was lifted (2026-08-18):** found by
   checking the strength engine against its own spec rather than against its tests.
   `Strength-Scoring-Spec.md` §1 states, and `est1RM`'s own doc comment promises, a **low-rep guard**:

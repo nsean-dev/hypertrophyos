@@ -4,6 +4,7 @@ import {
   requestBrowserNotificationPermission,
   showBrowserNotification,
 } from '../../lib/browserNotifications'
+import { clearRestTimer, loadRestTimer, saveRestTimer } from '../../lib/restTimerPersistence'
 
 function beep() {
   try {
@@ -46,6 +47,16 @@ function fmt(s: number): string {
   return `${m}:${String(sec).padStart(2, '0')}`
 }
 
+/**
+ * Plain-language age for a rest period that ended while the app was terminated. Deliberately coarse:
+ * the user needs "did this just finish or ages ago", not a stopwatch reading.
+ */
+function describeElapsed(seconds: number): string {
+  if (seconds < 60) return 'just now'
+  const minutes = Math.round(seconds / 60)
+  return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`
+}
+
 const REST_ADJUSTMENT_SECONDS = 15
 
 /**
@@ -56,9 +67,12 @@ const REST_ADJUSTMENT_SECONDS = 15
 export default function RestTimer({
   seconds,
   startToken,
+  workoutId,
 }: {
   seconds: number
   startToken: number
+  /** Scopes the persisted rest period so it cannot resurrect inside a different workout. */
+  workoutId: string
 }) {
   const [remaining, setRemaining] = useState(0)
   const [running, setRunning] = useState(false)
@@ -66,6 +80,7 @@ export default function RestTimer({
   const [done, setDone] = useState(false)
   const [notificationPermission, setNotificationPermission] = useState(getBrowserNotificationPermission)
   const [requestingAlerts, setRequestingAlerts] = useState(false)
+  const [restoredElapsedSeconds, setRestoredElapsedSeconds] = useState<number | null>(null)
   const remainingRef = useRef(0)
   const secondsRef = useRef(seconds)
   const prescriptionSecondsRef = useRef(0)
@@ -86,7 +101,10 @@ export default function RestTimer({
     const initial = normalizeSeconds(duration)
     prescriptionSecondsRef.current = initial
     remainingRef.current = initial
-    deadlineRef.current = Date.now() + initial * 1000
+    const deadline = Date.now() + initial * 1000
+    deadlineRef.current = deadline
+    // Persist so an iOS PWA kill mid-rest does not silently lose the rest period.
+    saveRestTimer({ deadlineMs: deadline, totalSeconds: initial, workoutId })
     setRemaining(initial)
     setRunning(true)
     setPaused(false)
@@ -98,6 +116,7 @@ export default function RestTimer({
   }
 
   function completeCountdown() {
+    clearRestTimer()
     deadlineRef.current = null
     remainingRef.current = 0
     setRemaining(0)
@@ -111,9 +130,41 @@ export default function RestTimer({
     })
   }
 
+  /*
+   * Recover a rest period that outlived the page.
+   *
+   * Runs once on mount and before the start-token effect can fire, because the app being relaunched
+   * is exactly the case where `startToken` is still 0 and nothing else would start the timer. If the
+   * deadline is still ahead, the countdown resumes with the true remaining time; if it passed while
+   * the app was terminated, the user is told it finished rather than being shown nothing at all.
+   */
+  useEffect(() => {
+    const restored = loadRestTimer(workoutId, Date.now())
+    if (!restored) return
+    prescriptionSecondsRef.current = restored.totalSeconds
+    if (restored.status === 'running') {
+      remainingRef.current = restored.remainingSeconds
+      deadlineRef.current = Date.now() + restored.remainingSeconds * 1000
+      setRemaining(restored.remainingSeconds)
+      setRunning(true)
+      setPaused(false)
+      setDone(false)
+      return
+    }
+    // Finished while we were gone: surface the completed state, but do not replay the alarm -
+    // buzzing about a rest period that ended minutes ago is noise, not a cue.
+    clearRestTimer()
+    setRestoredElapsedSeconds(restored.agoSeconds)
+    remainingRef.current = 0
+    setRemaining(0)
+    setRunning(false)
+    setDone(true)
+  }, [workoutId])
+
   // Auto-start when a new set is logged.
   useEffect(() => {
     if (startToken === 0) return
+    setRestoredElapsedSeconds(null)
     startCountdown(secondsRef.current)
   }, [startToken])
 
@@ -150,7 +201,10 @@ export default function RestTimer({
     const next = Math.max(0, remainingFromClock() + delta)
     remainingRef.current = next
     setRemaining(next)
-    deadlineRef.current = running ? Date.now() + next * 1000 : null
+    const deadline = running ? Date.now() + next * 1000 : null
+    deadlineRef.current = deadline
+    if (deadline == null) clearRestTimer()
+    else saveRestTimer({ deadlineMs: deadline, totalSeconds: prescriptionSecondsRef.current || next, workoutId })
   }
 
   return (
@@ -167,7 +221,13 @@ export default function RestTimer({
         aria-live={done ? 'assertive' : 'polite'}
         aria-atomic="true"
       >
-        {done ? 'Rest complete.' : paused ? 'Rest paused' : 'Resting'}
+        {done
+          ? restoredElapsedSeconds != null
+            ? `Rest finished ${describeElapsed(restoredElapsedSeconds)} while the app was closed.`
+            : 'Rest complete.'
+          : paused
+            ? 'Rest paused'
+            : 'Resting'}
       </span>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {notificationPermission === 'default' && (

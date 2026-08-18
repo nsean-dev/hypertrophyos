@@ -695,7 +695,11 @@ export default function ActiveWorkout() {
         )}
       </div>
 
-      <RestTimer seconds={restSeconds ?? settings.defaultRestSeconds} startToken={restToken} />
+      <RestTimer
+        seconds={restSeconds ?? settings.defaultRestSeconds}
+        startToken={restToken}
+        workoutId={workoutId ?? ""}
+      />
     </div>
   )
 }

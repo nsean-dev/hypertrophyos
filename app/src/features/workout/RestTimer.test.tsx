@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RestTimer from './RestTimer'
+import { REST_TIMER_STORAGE_KEY } from '../../lib/restTimerPersistence'
 
 function stubAudioContext() {
   const oscillator = {
@@ -52,13 +53,13 @@ describe('RestTimer', () => {
   })
 
   it('renders nothing when startToken is zero', () => {
-    const { container } = render(<RestTimer seconds={60} startToken={0} />)
+    const { container } = render(<RestTimer seconds={60} startToken={0} workoutId="w_test" />)
 
     expect(container).toBeEmptyDOMElement()
   })
 
   it('starts the countdown from seconds when startToken is nonzero', () => {
-    render(<RestTimer seconds={5} startToken={1} />)
+    render(<RestTimer seconds={5} startToken={1} workoutId="w_test" />)
 
     expect(screen.getByText('Resting')).toBeVisible()
     expect(screen.getByText('0:05')).toBeVisible()
@@ -68,7 +69,7 @@ describe('RestTimer', () => {
 
   it('catches up from a wall-clock deadline after timer callbacks are delayed', () => {
     stubAudioContext()
-    render(<RestTimer seconds={5} startToken={1} />)
+    render(<RestTimer seconds={5} startToken={1} workoutId="w_test" />)
 
     act(() => {
       vi.setSystemTime(Date.now() + 5_000)
@@ -80,14 +81,14 @@ describe('RestTimer', () => {
   })
 
   it('does not restart or change the original restart prescription when seconds changes', () => {
-    const view = render(<RestTimer seconds={30} startToken={1} />)
+    const view = render(<RestTimer seconds={30} startToken={1} workoutId="w_test" />)
 
     act(() => {
       vi.advanceTimersByTime(1_000)
     })
     expect(screen.getByText('0:29')).toBeVisible()
 
-    view.rerender(<RestTimer seconds={90} startToken={1} />)
+    view.rerender(<RestTimer seconds={90} startToken={1} workoutId="w_test" />)
     expect(screen.getByText('0:29')).toBeVisible()
 
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
@@ -96,7 +97,7 @@ describe('RestTimer', () => {
   })
 
   it('adjusts running and paused time without changing the restart prescription', () => {
-    render(<RestTimer seconds={30} startToken={1} />)
+    render(<RestTimer seconds={30} startToken={1} workoutId="w_test" />)
 
     expect(screen.getByRole('button', { name: 'Remove 15 seconds' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Add 15 seconds' }))
@@ -120,7 +121,7 @@ describe('RestTimer', () => {
   })
 
   it('keeps removal disabled at the minimum adjustment boundary', () => {
-    render(<RestTimer seconds={15} startToken={1} />)
+    render(<RestTimer seconds={15} startToken={1} workoutId="w_test" />)
 
     expect(screen.getByRole('button', { name: 'Remove 15 seconds' })).toBeDisabled()
     fireEvent.click(screen.getByRole('button', { name: 'Add 15 seconds' }))
@@ -131,7 +132,7 @@ describe('RestTimer', () => {
   it('shows completion and invokes the audio path when the countdown reaches zero', () => {
     const audio = stubAudioContext()
     const vibrate = stubVibration()
-    render(<RestTimer seconds={2} startToken={1} />)
+    render(<RestTimer seconds={2} startToken={1} workoutId="w_test" />)
 
     act(() => {
       vi.advanceTimersByTime(2_000)
@@ -165,7 +166,7 @@ describe('RestTimer', () => {
     })
     vi.stubGlobal('Notification', NotificationMock)
 
-    render(<RestTimer seconds={1} startToken={1} />)
+    render(<RestTimer seconds={1} startToken={1} workoutId="w_test" />)
 
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Enable browser alerts' }))
@@ -184,7 +185,7 @@ describe('RestTimer', () => {
 
   it('pauses without losing the remaining time and resumes to completion', () => {
     const audio = stubAudioContext()
-    render(<RestTimer seconds={5} startToken={1} />)
+    render(<RestTimer seconds={5} startToken={1} workoutId="w_test" />)
 
     act(() => {
       vi.advanceTimersByTime(2_000)
@@ -211,7 +212,7 @@ describe('RestTimer', () => {
   })
 
   it('hides the running timer when Skip is clicked', () => {
-    render(<RestTimer seconds={5} startToken={1} />)
+    render(<RestTimer seconds={5} startToken={1} workoutId="w_test" />)
 
     fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
 
@@ -222,7 +223,7 @@ describe('RestTimer', () => {
 
   it('restarts a completed timer', () => {
     stubAudioContext()
-    render(<RestTimer seconds={2} startToken={1} />)
+    render(<RestTimer seconds={2} startToken={1} workoutId="w_test" />)
 
     act(() => {
       vi.advanceTimersByTime(2_000)
@@ -248,7 +249,7 @@ describe('RestTimer', () => {
     ['negative infinity', Number.NEGATIVE_INFINITY],
   ])('does not show a negative countdown for %s seconds', (_label, seconds) => {
     stubAudioContext()
-    render(<RestTimer seconds={seconds} startToken={1} />)
+    render(<RestTimer seconds={seconds} startToken={1} workoutId="w_test" />)
 
     expect(screen.getByText('0:00')).toBeVisible()
 
@@ -258,5 +259,53 @@ describe('RestTimer', () => {
 
     expect(screen.getByText('0:00')).toBeVisible()
     expect(screen.queryByText(/-\d/)).not.toBeInTheDocument()
+  })
+})
+
+/*
+ * Termination recovery. iOS routinely kills a backgrounded PWA, and the countdown deadline used to
+ * live only in a React ref - so locking the phone mid-rest lost the rest period with no trace. A
+ * fresh mount with a persisted record is exactly what relaunch looks like.
+ */
+describe('RestTimer recovery after the app is terminated', () => {
+  afterEach(() => {
+    localStorage.clear()
+  })
+
+  it('resumes a rest period that was still running when the app was killed', () => {
+    localStorage.setItem(
+      REST_TIMER_STORAGE_KEY,
+      JSON.stringify({ deadlineMs: Date.now() + 42_000, totalSeconds: 90, workoutId: 'w_test' }),
+    )
+
+    // startToken stays 0: on relaunch nothing logs a set, so only restore can start this timer.
+    render(<RestTimer seconds={90} startToken={0} workoutId="w_test" />)
+
+    expect(screen.getByText('Resting')).toBeVisible()
+    expect(screen.getByLabelText(/0:4[12] remaining/)).toBeVisible()
+  })
+
+  it('tells the user a rest period finished while the app was closed', () => {
+    localStorage.setItem(
+      REST_TIMER_STORAGE_KEY,
+      JSON.stringify({ deadlineMs: Date.now() - 120_000, totalSeconds: 90, workoutId: 'w_test' }),
+    )
+
+    render(<RestTimer seconds={90} startToken={0} workoutId="w_test" />)
+
+    expect(screen.getByText(/Rest finished 2 minutes ago while the app was closed\./)).toBeVisible()
+    // The record is consumed, so a second relaunch does not repeat the message.
+    expect(localStorage.getItem(REST_TIMER_STORAGE_KEY)).toBeNull()
+  })
+
+  it('does not resurrect a rest period from a different workout', () => {
+    localStorage.setItem(
+      REST_TIMER_STORAGE_KEY,
+      JSON.stringify({ deadlineMs: Date.now() + 42_000, totalSeconds: 90, workoutId: 'w_other' }),
+    )
+
+    const { container } = render(<RestTimer seconds={90} startToken={0} workoutId="w_test" />)
+
+    expect(container.firstChild).toBeNull()
   })
 })
