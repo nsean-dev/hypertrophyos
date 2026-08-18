@@ -46,14 +46,42 @@ describe('est1RM', () => {
   it('Epley: 80 x 5 -> ~93.3kg (spec worked example)', () => {
     expect(est1RM(80, 5, 12)).toBeCloseTo(93.33, 1)
   })
-  it('reps of 1 returns the weight', () => {
-    expect(est1RM(100, 1, 12)).toBeCloseTo(103.33, 1) // Epley still adds 1/30; ~equal at 1 rep
+  /*
+   * This test's NAME was always right and its assertion was always wrong: it expected 103.33 for a
+   * single, with a comment excusing the drift, while `Strength-Scoring-Spec.md` §1 states "For
+   * `reps = 1`, est_1rm = weight (correct)" and the function's own doc comment promises a low-rep
+   * guard. Raw Epley credits a true 100 kg single as 103.3 kg, so the app reported a PR the user
+   * never lifted. Corrected to the specified behaviour rather than the shipped behaviour.
+   */
+  it('reps of 1 returns the weight (spec: low-rep guard)', () => {
+    expect(est1RM(100, 1, 12)).toBe(100)
+    expect(est1RM(60, 1, 12)).toBe(60)
+  })
+  it('never reports an estimate below the weight actually lifted', () => {
+    for (const reps of [1, 2, 3, 5, 8, 12, 20]) {
+      expect(est1RM(100, reps, 12)).toBeGreaterThanOrEqual(100)
+    }
+  })
+  it('is monotonic in reps up to the cap, so more reps never estimate a weaker 1RM', () => {
+    let prev = 0
+    for (const reps of [1, 2, 3, 4, 5, 8, 12]) {
+      const v = est1RM(100, reps, 12)
+      expect(v).toBeGreaterThanOrEqual(prev)
+      prev = v
+    }
   })
   it('caps reps so endurance sets do not inflate 1RM', () => {
     expect(est1RM(50, 30, 12)).toBe(est1RM(50, 12, 12))
   })
   it('inverts the Epley estimate for a target rep count', () => {
     expect(workingWeightFromEst1RM(est1RM(80, 5, 12), 5)).toBeCloseTo(80, 5)
+  })
+  // The inverse must mirror the low-rep guard, or seeding a single-rep target would prescribe
+  // 3.2% BELOW the estimate it was derived from.
+  it('round-trips at every rep count including 1', () => {
+    for (const reps of [1, 2, 3, 5, 8, 12]) {
+      expect(workingWeightFromEst1RM(est1RM(80, reps, 12), reps)).toBeCloseTo(80, 5)
+    }
   })
 })
 

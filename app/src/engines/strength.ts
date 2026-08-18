@@ -71,6 +71,17 @@ export function recencyWeight(ageDays: number, halfLifeDays: number): number {
 /** Epley estimated 1-rep-max (kg) with a low-rep guard; reps are capped. */
 export function est1RM(weightKg: number, reps: number, repCap: number): number {
   if (weightKg <= 0 || reps <= 0) return 0
+  /*
+   * The low-rep guard the doc comment (and `Strength-Scoring-Spec.md` §1) has always promised:
+   * "For `reps = 1`, est_1rm = weight (correct)."
+   *
+   * Epley's w x (1 + r/30) returns 1.033w at r = 1, so a TRUE single was credited with 3.3% more
+   * than the user actually lifted. Nothing downstream is stored, which is exactly why this mattered
+   * everywhere at once: PR detection (`recentPRs`, `enhancedWorkoutReport`), the max-effort prompt,
+   * the Body-tab exercise history, and the generator's weight seeding all derive from this
+   * function. A 100 kg single registered as a 103.3 kg estimate - a PR the user never hit.
+   */
+  if (reps <= 1) return weightKg
   const r = Math.min(reps, repCap)
   return weightKg * (1 + r / EPLEY_REP_FACTOR)
 }
@@ -78,6 +89,9 @@ export function est1RM(weightKg: number, reps: number, repCap: number): number {
 /** Invert the Epley estimate for a target rep count when seeding a new lift. */
 export function workingWeightFromEst1RM(est1RMKg: number, reps: number): number {
   if (!Number.isFinite(est1RMKg) || est1RMKg <= 0 || !Number.isFinite(reps) || reps <= 0) return 0
+  // Mirrors the low-rep guard above so the two stay exact inverses at 1 rep. Without this, seeding
+  // a single-rep target from an est-1RM would prescribe 3.2% BELOW the estimate.
+  if (reps <= 1) return est1RMKg
   return est1RMKg / (1 + reps / EPLEY_REP_FACTOR)
 }
 

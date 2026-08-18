@@ -4,6 +4,32 @@
 
 ---
 
+
+- **Fix — a true 1-rep max was credited 3.3% heavier than it was lifted (2026-08-18):** found by
+  checking the strength engine against its own spec rather than against its tests.
+  `Strength-Scoring-Spec.md` §1 states, and `est1RM`'s own doc comment promises, a **low-rep guard**:
+  *"For `reps = 1`, est_1rm = weight (correct)."* It was never implemented - `repCap` is a HIGH-rep
+  cap, a different thing. Raw Epley is `w x (1 + r/30)`, which at r = 1 returns `1.033w`, so a
+  100 kg single was recorded as a 103.3 kg estimate.
+  **The existing test had the right name and the wrong assertion**: `it('reps of 1 returns the
+  weight')` asserted `103.33`, with a comment excusing the drift. A test can document a bug as
+  though it were the contract; the name is what gave it away.
+  Nothing downstream persists est-1RM, which is why one function mattered in five places at once:
+  PR detection (`recentPRs`, `enhancedWorkoutReport`), the max-effort prompt, the Body-tab exercise
+  history, and the generator's weight seeding. The user was shown a PR they never hit, and had
+  prescriptions seeded off it. No data migration is needed - every value is derived and recomputes.
+  `workingWeightFromEst1RM` got the mirrored guard so the two remain exact inverses at 1 rep;
+  without it, seeding a single-rep target would prescribe 3.2% BELOW the estimate it came from.
+  **Who this actually affected, stated honestly:** the app never *prompts* a single - the max-effort
+  prompt suggests 3-5 reps (`MAX_EFFORT_CONFIG.suggestedRepMin/Max`) and the generator's `strength`
+  band is [4,6] - so no generated or suggested work hit this path. It affected users who manually
+  log a true 1RM attempt, which is exactly the powerlifting / olympic / strongman audience the app
+  supports as first-class disciplines, and for whom that single IS the benchmark lift. Narrow
+  audience, maximum importance to that audience.
+  Added coverage for the guard, the inverse round-trip at every rep count, monotonicity in reps, and
+  "never estimates below the weight actually lifted". Mutation-tested: removing the guard turns two
+  tests red. Gates: 1072 tests across 119 files, lint 0 errors, build incl. `check:public-build`.
+
 ## 2026-08-18
 
 - **P4 — Workout-generator constraint matrix verification (2026-08-18):** expanded worked-example
