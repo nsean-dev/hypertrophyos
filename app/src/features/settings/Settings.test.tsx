@@ -86,6 +86,12 @@ function getBackupInput(container: HTMLElement): HTMLInputElement {
   return input
 }
 
+function getCsvInput(container: HTMLElement): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>('input[type="file"][accept=".csv,text/csv"]')
+  if (!input) throw new Error('CSV file input was not rendered')
+  return input
+}
+
 describe('Settings backup controls', () => {
   beforeEach(() => {
     mocks.exportBackup.mockReset()
@@ -277,6 +283,27 @@ describe('Settings backup controls', () => {
     expect(csv).not.toContain('WorkoutExport')
   })
 
+  it('returns focus to the CSV import trigger after a file is selected', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const trigger = screen.getByRole('button', { name: 'Import CSV' })
+    const input = getCsvInput(container)
+
+    trigger.focus()
+    await user.upload(
+      input,
+      new File(['Date,Exercise,Reps,Weight\n2026-08-18,Barbell Squat,8,80'], 'workouts.csv', {
+        type: 'text/csv',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(mocks.importCsv).toHaveBeenCalledOnce()
+      expect(document.activeElement).toBe(trigger)
+    })
+    expect(input.value).toBe('')
+  })
+
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {
     const confirmMock = vi.fn().mockReturnValue(false)
     vi.stubGlobal('confirm', confirmMock)
@@ -291,6 +318,10 @@ describe('Settings backup controls', () => {
     expect(confirmMock).toHaveBeenCalledOnce()
     expect(confirmMock).toHaveBeenCalledWith(RESTORE_CONFIRMATION)
     expect(mocks.restoreBackup).not.toHaveBeenCalled()
+    expect(getBackupInput(container).value).toBe('')
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore backup' }))
+    })
     expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()
     expect(screen.queryByText(/Restored \d+ sets/)).not.toBeInTheDocument()
   })
@@ -325,6 +356,7 @@ describe('Settings backup controls', () => {
       ),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore backup' }))
     expect(input.value).toBe('')
   })
 })

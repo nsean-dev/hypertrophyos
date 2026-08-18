@@ -32,6 +32,20 @@
 
 ## 2026-08-18
 
+- **P4 — Keyboard focus and modal return-path verification (2026-08-18):** audited Plan, Settings,
+  and Active Workout dialogs/confirmations, hidden file pickers, disclosure controls, and route
+  transitions. Added deterministic Testing Library keyboard coverage for visible labels,
+  Enter/Escape entry and cancellation, disabled-confirmation busy states, hidden file-input reset
+  and focus return, guided/superset disclosure state, and route-content focus. Fixed focus return to
+  file-picker triggers (including canceled backup re-selection), finish/discard Escape handling and
+  focus return, busy-dialog focus, guided-mode accessible name/state, and main-content focus on
+  route changes. Native browser prompt/confirm behavior remains browser-owned. No manual browser
+  check was run in this headless pass, so no browser-only behavior was changed. Verification:
+  focused UI suite (**81/81 tests across 4 files**), `npm --prefix app run lint`, full Vitest suite
+  (**1075/1075 tests across 119 files**), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` pass. Build retains the known large
+  exercise-content chunk warning.
+
 - **P4 — Workout-generator constraint matrix verification (2026-08-18):** expanded worked-example
   and boundary coverage across supported duration budgets, all split/goal/experience paths,
   equipment and movement limitations, recovery thresholds, focus/deprioritized muscles, exercise

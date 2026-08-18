@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig } from '../../ui/hooks'
 import { db, MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
@@ -190,6 +190,7 @@ function WeightListField({
       <input
         key={value.join(',')}
         defaultValue={value.join(', ')}
+        aria-label={label}
         onBlur={(e) => onSave(parseWeightList(e.target.value))}
         placeholder={placeholder}
         className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
@@ -373,7 +374,13 @@ function MachineStationEditor({
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button onClick={() => onChange(!on)} className="flex items-center justify-between py-1 text-left">
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={on}
+      onClick={() => onChange(!on)}
+      className="flex items-center justify-between py-1 text-left"
+    >
       <span className="text-sm text-ink">{label}</span>
       <span
         className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-accent' : 'bg-raised'}`}
@@ -388,6 +395,7 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 
 export default function PlanScreen() {
   const programFileRef = useRef<HTMLInputElement>(null)
+  const programImportTriggerRef = useRef<HTMLButtonElement>(null)
   const plan = usePlanConfig()
   // The selector options come from the mutable synchronous content view. Keep this live query as
   // an invalidation signal so create/restore/edit/delete operations in another live surface cause
@@ -400,6 +408,7 @@ export default function PlanScreen() {
   const [expandedProgram, setExpandedProgram] = useState<string | null>(null)
   const [editingProgramId, setEditingProgramId] = useState<string | null>(null)
   const [importingProgram, setImportingProgram] = useState(false)
+  const [programImportFocusRequest, setProgramImportFocusRequest] = useState(0)
   const [programMessage, setProgramMessage] = useState<string | null>(null)
   const [focusExerciseQuery, setFocusExerciseQuery] = useState('')
   void customExercises
@@ -423,6 +432,11 @@ export default function PlanScreen() {
       return selectedDifference !== 0 ? selectedDifference : a.name.localeCompare(b.name)
     })
     .slice(0, MAX_VISIBLE_FOCUS_EXERCISES)
+
+  useEffect(() => {
+    if (importingProgram || programImportFocusRequest === 0) return
+    programImportTriggerRef.current?.focus()
+  }, [importingProgram, programImportFocusRequest])
 
   function toggleScheduleDay(day: number) {
     const selected = plan.scheduleDays.includes(day)
@@ -500,8 +514,12 @@ export default function PlanScreen() {
     const input = e.target
     const file = input.files?.[0]
     if (!file) return
-    await importProgramFile(file)
-    input.value = ''
+    try {
+      await importProgramFile(file)
+    } finally {
+      input.value = ''
+      setProgramImportFocusRequest((request) => request + 1)
+    }
   }
 
   async function activateProgram(id: string) {
@@ -692,7 +710,9 @@ export default function PlanScreen() {
       >
         <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
           <Button
-            size="sm" className="self-start"
+            ref={programImportTriggerRef}
+            size="sm"
+            className="self-start"
             onClick={() => programFileRef.current?.click()}
             disabled={importingProgram}
           >
@@ -764,6 +784,8 @@ export default function PlanScreen() {
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1.5">
                         <button
+                          type="button"
+                          aria-expanded={expandedProgram === program.id}
                           onClick={() =>
                             setExpandedProgram(expandedProgram === program.id ? null : program.id)
                           }
@@ -773,6 +795,7 @@ export default function PlanScreen() {
                         </button>
                         <Button
                           variant="subtle" size="xs" radius="md"
+                          aria-expanded={editingProgramId === program.id}
                           onClick={() =>
                             setEditingProgramId(editingProgramId === program.id ? null : program.id)
                           }
@@ -959,6 +982,7 @@ export default function PlanScreen() {
         <Field label="Workouts per week">
           <input
             type="number"
+            aria-label="Workouts per week"
             min={1}
             max={14}
             defaultValue={plan.workoutsPerWeek}
@@ -969,6 +993,7 @@ export default function PlanScreen() {
         <Field label="Workout duration (minutes)">
           <input
             type="number"
+            aria-label="Workout duration (minutes)"
             min={10}
             max={180}
             step={5}
@@ -986,6 +1011,8 @@ export default function PlanScreen() {
             return (
               <button
                 key={day.value}
+                type="button"
+                aria-pressed={on}
                 onClick={() => toggleScheduleDay(day.value)}
                 className={`rounded-lg px-2 py-2 text-xs font-semibold ${
                   on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
@@ -1171,6 +1198,7 @@ export default function PlanScreen() {
       <Field label="Loading increment" hint="Used for generated targets and progression rounding.">
         <input
           type="number"
+          aria-label="Loading increment (kilograms)"
           min={0.25}
           max={50}
           step={0.25}
@@ -1186,6 +1214,7 @@ export default function PlanScreen() {
       >
         <input
           key={plan.availableWeightsKg.join(',')}
+          aria-label="Fallback exact loads"
           defaultValue={plan.availableWeightsKg.join(', ')}
           onBlur={(e) => save({ activeGymProfileId: null, availableWeightsKg: parseWeightList(e.target.value) })}
           placeholder="10, 12.5, 15, 17.5"
@@ -1240,6 +1269,7 @@ export default function PlanScreen() {
         <Field label="Bar weight" hint="Used by the plate calculator.">
           <input
             type="number"
+            aria-label="Bar weight (kilograms)"
             min={1}
             max={100}
             step={0.25}
@@ -1255,6 +1285,7 @@ export default function PlanScreen() {
         >
           <input
             key={plan.availablePlatesKg.join(',')}
+            aria-label="Plate denominations"
             defaultValue={plan.availablePlatesKg.join(', ')}
             onBlur={(e) => save({ activeGymProfileId: null, availablePlatesKg: parsePlateList(e.target.value) })}
             placeholder="25, 20, 15, 10, 5, 2.5, 1.25"
@@ -1273,6 +1304,8 @@ export default function PlanScreen() {
                 <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
+                    aria-label={`Remove focus point from ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points - 1)}
                     disabled={points === 0}
                     className="h-7 w-7 rounded bg-base-deep text-sm text-muted disabled:opacity-30"
@@ -1281,6 +1314,8 @@ export default function PlanScreen() {
                   </button>
                   <span className="w-4 text-center text-sm font-semibold text-ink">{points}</span>
                   <button
+                    type="button"
+                    aria-label={`Add focus point to ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points + 1)}
                     disabled={blocked}
                     className="h-7 w-7 rounded bg-base-deep text-sm text-muted disabled:opacity-30"
@@ -1305,6 +1340,8 @@ export default function PlanScreen() {
             return (
               <button
                 key={muscle.id}
+                type="button"
+                aria-pressed={on}
                 disabled={disabled}
                 onClick={() => toggleDeprioritized(muscle.id)}
                 className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
@@ -1349,6 +1386,7 @@ export default function PlanScreen() {
       <Field label="Injuries / limitations note" hint="Optional context for your own planning; it is not parsed as a safety rule.">
         <textarea
           key={plan.limitationNotes ?? ''}
+          aria-label="Injuries / limitations note"
           defaultValue={plan.limitationNotes ?? ''}
           rows={3}
           onBlur={(e) => save({ limitationNotes: e.target.value })}
@@ -1490,6 +1528,7 @@ function ProgramSettingsEditor({
                 key={day.value}
                 type="button"
                 aria-label={`Program ${program.name} training day ${day.label}`}
+                aria-pressed={selected}
                 onClick={() => toggleScheduleDay(day.value)}
                 disabled={disabled || (selected && scheduleDays.length <= 1)}
                 className={`rounded-lg px-2 py-2 text-xs font-semibold disabled:opacity-40 ${
@@ -1901,6 +1940,7 @@ function ProgramCreator({
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
         <Field label="New program">
           <input
+            aria-label="New program name"
             value={name}
             onChange={(e) => setName(e.target.value)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
@@ -1909,6 +1949,7 @@ function ProgramCreator({
         <Field label="Cycles">
           <input
             type="number"
+            aria-label="New program cycles"
             min={1}
             max={52}
             value={cycleCount}
@@ -1978,6 +2019,7 @@ function ProgramCreator({
         <Field label="Workouts per week">
           <input
             type="number"
+            aria-label="New program workouts per week"
             min={1}
             max={14}
             defaultValue={workoutsPerWeek}
@@ -1988,6 +2030,7 @@ function ProgramCreator({
         <Field label="Workout duration (minutes)">
           <input
             type="number"
+            aria-label="New program workout duration (minutes)"
             min={10}
             max={180}
             step={5}
@@ -2005,6 +2048,8 @@ function ProgramCreator({
             return (
               <button
                 key={day.value}
+                type="button"
+                aria-pressed={on}
                 onClick={() => toggleScheduleDay(day.value)}
                 className={`rounded-lg px-2 py-2 text-xs font-semibold ${
                   on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
@@ -2657,6 +2702,8 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5">
                     <button
+                      type="button"
+                      aria-expanded={expandedDayId === template.id}
                       onClick={() => setExpandedDayId((current) => current === template.id ? null : template.id)}
                       disabled={disabled}
                       className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"

@@ -37,8 +37,12 @@ export default function Settings() {
   const settings = useSettings()
   const fileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
+  const csvTriggerRef = useRef<HTMLButtonElement>(null)
+  const backupTriggerRef = useRef<HTMLButtonElement>(null)
   const [importing, setImporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
+  const [importFocusRequest, setImportFocusRequest] = useState(0)
+  const [restoreFocusRequest, setRestoreFocusRequest] = useState(0)
   const [clearingOfflinePhotos, setClearingOfflinePhotos] = useState(false)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [message, setMessage] = useState<string | null>(null)
@@ -59,6 +63,16 @@ export default function Settings() {
       mounted = false
     }
   }, [])
+
+  useEffect(() => {
+    if (importing || importFocusRequest === 0) return
+    csvTriggerRef.current?.focus()
+  }, [importFocusRequest, importing])
+
+  useEffect(() => {
+    if (restoring || restoreFocusRequest === 0) return
+    backupTriggerRef.current?.focus()
+  }, [restoreFocusRequest, restoring])
 
   function fail(context: string, err: unknown, action?: ErrorAction) {
     setResult(null)
@@ -91,8 +105,12 @@ export default function Settings() {
     const input = e.target
     const file = input.files?.[0]
     if (!file) return
-    await importFile(file)
-    input.value = '' // always reset so the same file can be re-selected
+    try {
+      await importFile(file)
+    } finally {
+      input.value = '' // always reset so the same file can be re-selected
+      setImportFocusRequest((request) => request + 1)
+    }
   }
 
   async function restoreBackup(text: string) {
@@ -132,9 +150,18 @@ export default function Settings() {
     const ok = confirm(
       'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.',
     )
-    if (!ok) return
-    await restoreBackupFile(file)
-    input.value = ''
+    if (!ok) {
+      input.value = ''
+      queueMicrotask(() => backupTriggerRef.current?.focus())
+      setRestoreFocusRequest((request) => request + 1)
+      return
+    }
+    try {
+      await restoreBackupFile(file)
+    } finally {
+      input.value = ''
+      setRestoreFocusRequest((request) => request + 1)
+    }
   }
 
   async function loadSample() {
@@ -227,6 +254,8 @@ export default function Settings() {
             {(['kg', 'lb'] as Units[]).map((u) => (
               <button
                 key={u}
+                type="button"
+                aria-pressed={settings.units === u}
                 onClick={() => surface(
                   updateSettings({ units: u }),
                   'Could not save setting',
@@ -245,6 +274,7 @@ export default function Settings() {
         <Row label="Default rest (seconds)">
           <input
             type="number"
+            aria-label="Default rest (seconds)"
             min={0}
             max={3600}
             step={5}
@@ -265,6 +295,7 @@ export default function Settings() {
           <input
             key={settings.units}
             type="number"
+            aria-label={`Bodyweight in ${settings.units === 'kg' ? 'kilograms' : 'pounds'}`}
             min={0}
             max={settings.units === 'kg' ? 1000 : 2205}
             step={0.5}
@@ -283,6 +314,7 @@ export default function Settings() {
 
         <Row label="Setup">
           <button
+            type="button"
             onClick={() =>
               surface(
                 updateSettings({ onboardingCompletedAt: null }),
@@ -306,21 +338,23 @@ export default function Settings() {
 
         <div className="flex flex-wrap gap-2">
           <Button
+            ref={csvTriggerRef}
             onClick={() => fileRef.current?.click()}
             disabled={importing}>
             {importing ? 'Importing...' : 'Import CSV'}
           </Button>
           <button
+            type="button"
             onClick={loadSample}
             disabled={importing}
             className="ol-card px-4 py-2 text-sm text-ink disabled:opacity-50"
           >
             Load sample export
           </button>
-          <button onClick={doExport} className="ol-card px-4 py-2 text-sm text-ink">
+          <button type="button" onClick={doExport} className="ol-card px-4 py-2 text-sm text-ink">
             Export CSV
           </button>
-          <button onClick={clearImported} className="ol-card px-4 py-2 text-sm text-rose-300">
+          <button type="button" onClick={clearImported} className="ol-card px-4 py-2 text-sm text-rose-300">
             Clear imported workouts
           </button>
         </div>
@@ -427,6 +461,8 @@ export default function Settings() {
             Export backup
           </Button>
           <button
+            ref={backupTriggerRef}
+            type="button"
             onClick={() => backupFileRef.current?.click()}
             disabled={restoring}
             className="ol-card px-4 py-2 text-sm text-ink disabled:opacity-50"

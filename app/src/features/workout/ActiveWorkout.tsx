@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
@@ -50,6 +50,11 @@ export default function ActiveWorkout() {
   const [selectedForSuperset, setSelectedForSuperset] = useState<string[]>([])
   const [supersetBusy, setSupersetBusy] = useState(false)
   const [supersetMessage, setSupersetMessage] = useState<string | null>(null)
+  const dialogReturnFocusRef = useRef<HTMLButtonElement | null>(null)
+  const finishCancelRef = useRef<HTMLButtonElement>(null)
+  const discardCancelRef = useRef<HTMLButtonElement>(null)
+  const dialogRef = useRef<HTMLElement>(null)
+  const dialogWasOpenRef = useRef(false)
 
   useEffect(() => {
     setSessionRestDraft('')
@@ -90,6 +95,40 @@ export default function ActiveWorkout() {
       setGuidedIndex(count - 1)
     }
   }, [executionExerciseList, guidedIndex])
+
+  useEffect(() => {
+    const dialogOpen = finishOpen || discardOpen
+    if (dialogOpen && !dialogWasOpenRef.current) {
+      const cancel = finishOpen ? finishCancelRef.current : discardCancelRef.current
+      cancel?.focus()
+    } else if (!dialogOpen && dialogWasOpenRef.current) {
+      const trigger = dialogReturnFocusRef.current
+      if (trigger?.isConnected && !trigger.disabled) trigger.focus()
+      dialogReturnFocusRef.current = null
+    }
+    dialogWasOpenRef.current = dialogOpen
+  }, [discardOpen, finishOpen])
+
+  useEffect(() => {
+    if ((finishOpen && finishing) || (discardOpen && discarding)) {
+      dialogRef.current?.focus()
+    }
+  }, [discardOpen, discarding, finishOpen, finishing])
+
+  useEffect(() => {
+    if ((!finishOpen && !discardOpen) || finishing || discarding) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      if (finishOpen) {
+        setFinishOpen(false)
+      } else {
+        setDiscardOpen(false)
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [discardOpen, discarding, finishOpen, finishing])
 
   if (!workout) return <LoadingState label="Loading active workout" />
 
@@ -250,6 +289,7 @@ export default function ActiveWorkout() {
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       <input
+        aria-label="Workout name"
         defaultValue={workout.name}
         onBlur={(e) => {
           const name = e.target.value
@@ -340,6 +380,9 @@ export default function ActiveWorkout() {
             )}
           </div>
           <button
+            type="button"
+            aria-pressed={guidedMode}
+            aria-label={guidedMode ? 'Disable guided mode' : 'Enable guided mode'}
             onClick={() => {
               setGuidedMode((value) => !value)
               setSupersetEditorOpen(false)
@@ -496,6 +539,7 @@ export default function ActiveWorkout() {
       </div>
 
       <button
+        type="button"
         onClick={() => navigate(`/library?pick=${workout.id}`)}
         className="rounded-card border border-dashed border-ink/10 py-3 text-sm font-medium text-muted"
       >
@@ -504,6 +548,7 @@ export default function ActiveWorkout() {
 
       <div className="flex items-center gap-2">
         <button
+          type="button"
           onClick={saveTemplate}
           disabled={savingTemplate || executionExerciseList.length === 0}
           className="rounded-card border border-ink/10 px-3 py-2 text-xs font-medium text-muted disabled:opacity-40"
@@ -515,8 +560,10 @@ export default function ActiveWorkout() {
 
       {discardOpen && !isCompleted && (
         <section
+          ref={dialogRef}
           role="dialog"
           aria-labelledby="discard-workout-title"
+          tabIndex={-1}
           className="rounded-card border border-rose-300/35 bg-rose-50/40 p-4"
         >
           <h2 id="discard-workout-title" className="ol-card-title text-ink">Discard this workout?</h2>
@@ -536,6 +583,7 @@ export default function ActiveWorkout() {
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
+              ref={discardCancelRef}
               onClick={() => setDiscardOpen(false)}
               disabled={discarding}
               className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
@@ -556,8 +604,10 @@ export default function ActiveWorkout() {
 
       {finishOpen && !isCompleted && (
         <section
+          ref={dialogRef}
           role="dialog"
           aria-labelledby="finish-workout-title"
+          tabIndex={-1}
           className="rounded-card border border-accent/35 bg-focus p-4"
         >
           <h2 id="finish-workout-title" className="ol-card-title text-ink">Finish this workout?</h2>
@@ -578,6 +628,7 @@ export default function ActiveWorkout() {
           <div className="mt-3 flex flex-wrap gap-2">
             <button
               type="button"
+              ref={finishCancelRef}
               onClick={() => setFinishOpen(false)}
               disabled={finishing}
               className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
@@ -600,7 +651,9 @@ export default function ActiveWorkout() {
         {!isCompleted && (
           <>
             <button
-              onClick={() => {
+              type="button"
+              onClick={(event) => {
+                dialogReturnFocusRef.current = event.currentTarget
                 setDiscardOpen(true)
                 setFinishOpen(false)
               }}
@@ -610,6 +663,7 @@ export default function ActiveWorkout() {
               Discard
             </button>
             <button
+              type="button"
               onClick={pause}
               disabled={finishOpen || discardOpen || finishing || discarding}
               className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
@@ -617,7 +671,9 @@ export default function ActiveWorkout() {
               Pause
             </button>
             <button
-              onClick={() => {
+              type="button"
+              onClick={(event) => {
+                dialogReturnFocusRef.current = event.currentTarget
                 setFinishOpen(true)
                 setDiscardOpen(false)
               }}
@@ -630,6 +686,7 @@ export default function ActiveWorkout() {
         )}
         {isCompleted && (
           <button
+            type="button"
             onClick={() => navigate(`/log/${workout.id}`)}
             className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
           >

@@ -321,8 +321,11 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('1 exercises')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+    const finishTrigger = screen.getByRole('button', { name: 'Finish workout' })
+    finishTrigger.focus()
+    await user.keyboard('{Enter}')
     expect(screen.getByRole('dialog')).toHaveTextContent('No working sets are logged.')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep editing' }))
     expect(mocks.completeWorkout).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Confirm finish' }))
@@ -332,6 +335,18 @@ describe('ActiveWorkout finish flow', () => {
       expect(mocks.navigate).toHaveBeenCalledWith(`/log/${workout.id}`)
     })
     expect(mocks.completeWorkout).toHaveBeenCalledOnce()
+  })
+
+  it('closes the finish confirmation with Escape and returns focus to its trigger', async () => {
+    const user = userEvent.setup()
+    renderWorkout()
+
+    const finishTrigger = screen.getByRole('button', { name: 'Finish workout' })
+    await user.click(finishTrigger)
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(finishTrigger)
   })
 
   it('summarizes logged working sets and lets the user keep editing', async () => {
@@ -360,17 +375,32 @@ describe('ActiveWorkout finish flow', () => {
     const user = userEvent.setup()
 
     renderWorkout()
-    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    const discardTrigger = screen.getByRole('button', { name: 'Discard' })
+    discardTrigger.focus()
+    await user.keyboard('{Enter}')
 
     expect(screen.getByRole('dialog')).toHaveTextContent(
       '2 logged sets, including warm-ups, and this workout will be permanently removed from this device.',
     )
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Keep workout' }))
     expect(mocks.deleteWorkout).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Keep workout' }))
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(mocks.deleteWorkout).not.toHaveBeenCalled()
+  })
+
+  it('closes the discard confirmation with Escape and returns focus to its trigger', async () => {
+    const user = userEvent.setup()
+    renderWorkout()
+
+    const discardTrigger = screen.getByRole('button', { name: 'Discard' })
+    await user.click(discardTrigger)
+    await user.keyboard('{Escape}')
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(discardTrigger)
   })
 
   it('guards discard confirmation against double taps', async () => {
@@ -412,6 +442,7 @@ describe('ActiveWorkout finish flow', () => {
 
     expect(mocks.completeWorkout).toHaveBeenCalledOnce()
     expect(confirmButton).toBeDisabled()
+    expect(document.activeElement).toBe(screen.getByRole('dialog'))
 
     resolveCompletion?.()
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith(`/log/${workout.id}`))
@@ -497,6 +528,8 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Exercise: overhead-press')).toBeVisible()
     expect(screen.queryByText('Guided exercise: bench-press')).not.toBeInTheDocument()
 
+    expect(screen.getByRole('button', { name: 'Enable guided mode' })).toHaveAttribute('aria-pressed', 'false')
+
     await user.click(guidedToggle())
 
     expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
@@ -504,6 +537,7 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
     expect(screen.queryByText('Exercise: bench-press')).not.toBeInTheDocument()
     expect(screen.queryByText('Exercise: overhead-press')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Disable guided mode' })).toHaveAttribute('aria-pressed', 'true')
 
     await user.click(guidedToggle())
 
@@ -600,6 +634,21 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByRole('button', { name: 'Bench Press cannot be grouped' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Select Overhead Press for superset' })).toBeEnabled()
     expect(screen.getByText(/warm-up plans stay separate/i)).toBeVisible()
+  })
+
+  it('opens and closes the superset editor from the keyboard', async () => {
+    const user = userEvent.setup()
+    renderWorkout()
+
+    const trigger = screen.getByRole('button', { name: 'Edit supersets' })
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('region', { name: 'Edit supersets' })).toBeVisible()
+    expect(document.activeElement).toBe(trigger)
+
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('region', { name: 'Edit supersets' })).not.toBeInTheDocument()
+    expect(document.activeElement).toBe(trigger)
   })
 
   it('keeps guided navigation on the superset execution order', async () => {

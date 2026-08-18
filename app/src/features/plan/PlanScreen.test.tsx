@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   listReplacementCandidates: vi.fn(),
   updateProgramTemplateExercisePrescription: vi.fn(),
   updateProgramSettings: vi.fn(),
+  importProgramJson: vi.fn(),
   plan: undefined as PlanConfig | undefined,
   exercises: [
     { id: 'bench', name: 'Barbell Bench Press', category: 'strength' },
@@ -77,7 +78,7 @@ vi.mock('../../db/operations', () => ({
   exportProgramJson: vi.fn(),
   getTemplateExercises: vi.fn(),
   getTemplateExercisesForProgramCycle: vi.fn(),
-  importProgramJson: vi.fn(),
+  importProgramJson: (...args: unknown[]) => mocks.importProgramJson(...args),
   listGymProfileSummaries: vi.fn(),
   listProgramDaySummaries: vi.fn(),
   listProgramSummaries: vi.fn(),
@@ -206,6 +207,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.updatePlanConfig.mockResolvedValue(undefined)
     mocks.savePlanAsGymProfile.mockReset()
     mocks.savePlanAsGymProfile.mockResolvedValue('profile-id')
+    mocks.importProgramJson.mockReset()
+    mocks.importProgramJson.mockResolvedValue(undefined)
     mocks.createGeneratedProgram.mockReset()
     mocks.createGeneratedProgram.mockResolvedValue('program-id')
     mocks.createProgramFromScratch.mockReset()
@@ -543,6 +546,28 @@ describe('PlanScreen plan input edges', () => {
     }
   })
 
+  it('returns focus to the program import trigger after a file is selected', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<PlanScreen />)
+    const trigger = screen.getByRole('button', { name: 'Import program' })
+    const input = container.querySelector<HTMLInputElement>(
+      'input[type="file"][accept=".json,application/json"]',
+    )
+    if (!input) throw new Error('Program file input was not rendered')
+
+    trigger.focus()
+    await user.upload(
+      input,
+      new File(['{"program":true}'], 'hypertrophyos-program.json', { type: 'application/json' }),
+    )
+
+    await waitFor(() => {
+      expect(mocks.importProgramJson).toHaveBeenCalledWith('{"program":true}')
+      expect(document.activeElement).toBe(trigger)
+    })
+    expect(input.value).toBe('')
+  })
+
   it('generates a multi-day program from the current plan without saved workouts', async () => {
     const user = userEvent.setup()
 
@@ -735,7 +760,9 @@ describe('PlanScreen plan input edges', () => {
 
     render(<PlanScreen />)
 
-    await user.click(screen.getByRole('button', { name: 'Days' }))
+    const daysTrigger = screen.getByRole('button', { name: 'Days' })
+    daysTrigger.focus()
+    await user.keyboard('{Enter}')
     expect(
       screen.getByText('Saved workouts need at least one exercise before they can become a program day.'),
     ).toBeVisible()
@@ -744,7 +771,9 @@ describe('PlanScreen plan input edges', () => {
     expect(mocks.addProgramDay).toHaveBeenCalledWith('prog-1', '')
     await user.click(screen.getByRole('button', { name: 'Add rest day' }))
     expect(mocks.addProgramRestDay).toHaveBeenCalledWith('prog-1', 'Rest day')
-    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    const editorTrigger = screen.getByRole('button', { name: 'Edit exercises' })
+    editorTrigger.focus()
+    await user.keyboard('{Enter}')
     await user.selectOptions(
       screen.getByRole('combobox', { name: 'Exercise to add to Scratch block wt-1' }),
       'bench',
