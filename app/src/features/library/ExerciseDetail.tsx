@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { getExercise, imageUrl } from '../../db/content'
 import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
 import { cacheImageUrls } from '../../lib/offlineImages'
+import { Button } from '../../ui'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
 import EmptyState from '../../ui/EmptyState'
@@ -32,13 +33,13 @@ export default function ExerciseDetail() {
         title="Exercise not found"
         description="This exercise is no longer available. Return to the library to choose another one."
         action={(
-          <button
+          <Button
+            size="sm"
             type="button"
             onClick={() => navigate('/library')}
-            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
           >
             Open exercise library
-          </button>
+          </Button>
         )}
       />
     )

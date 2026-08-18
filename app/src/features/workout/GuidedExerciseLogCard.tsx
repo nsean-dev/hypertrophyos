@@ -14,6 +14,7 @@ import {
   type WorkingSetType,
 } from '../../lib/setType'
 import { effectiveLoad } from '../../lib/volume'
+import { Button } from '../../ui'
 import { reportError } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
 import PlateBreakdown from './PlateBreakdown'
@@ -635,14 +636,14 @@ export default function GuidedExerciseLogCard({
                         >
                           Cancel
                         </button>
-                        <button
+                        <Button
+                          size="sm"
                           type="button"
                           onClick={() => void saveEditing(s)}
                           aria-label={`Save set ${i + 1}`}
-                          className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
                         >
                           Save
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}

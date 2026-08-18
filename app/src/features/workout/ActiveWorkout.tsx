@@ -11,6 +11,7 @@ import {
   pauseWorkout,
   ungroupWorkoutExercises,
 } from '../../db/operations'
+import { Button } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import LoadingState from '../../ui/LoadingState'
 import { useSettings } from '../../ui/hooks'
@@ -296,13 +297,13 @@ export default function ActiveWorkout() {
                   className="mt-1 w-32 rounded-lg border border-ink/10 bg-base-deep px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
-              <button
+              <Button
+                size="sm"
                 type="button"
                 onClick={applySessionRestOverride}
-                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
               >
                 Apply rest override
-              </button>
+              </Button>
               {sessionRestOverride != null && (
                 <button
                   type="button"
@@ -418,14 +419,14 @@ export default function ActiveWorkout() {
                 })}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
+                <Button
+                  size="sm"
                   type="button"
                   onClick={() => void groupSelectedExercises()}
                   disabled={supersetBusy || selectedForSuperset.length < 2}
-                  className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
                 >
                   {supersetBusy ? 'Saving...' : 'Group selected exercises'}
-                </button>
+                </Button>
                 {supersetGroups.map((group) => (
                   <button
                     key={group}

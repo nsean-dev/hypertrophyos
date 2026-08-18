@@ -38,6 +38,7 @@ import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
 import { listReplacementCandidates } from '../../engines/replacement'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
+import { Button } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
@@ -761,14 +762,14 @@ export default function WorkoutHome() {
                     Paused {workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'workout'}
                   </p>
                 </div>
-                <button
+                <Button
+                  size="sm" className="shrink-0"
                   type="button"
                   onClick={() => void resumePausedWorkout(workout.id)}
                   disabled={activeWorkout != null || resumingWorkout != null}
-                  className="shrink-0 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
                 >
                   {resumingWorkout === workout.id ? 'Resuming...' : 'Resume'}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -814,13 +815,13 @@ export default function WorkoutHome() {
             title="No saved workouts yet"
             description="Import a template to add your first reusable workout."
             action={(
-              <button
+              <Button
+                size="sm"
                 type="button"
                 onClick={() => templateFileRef.current?.click()}
-                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
               >
                 Import a template
-              </button>
+              </Button>
             )}
           />
         ) : (
@@ -946,14 +947,14 @@ export default function WorkoutHome() {
             title="No completed workouts yet"
             description="Generate a workout to create your first completed session."
             action={(
-              <button
+              <Button
+                size="sm"
                 type="button"
                 onClick={() => void generate()}
                 disabled={generating}
-                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
               >
                 {generating ? 'Generating...' : 'Generate a workout'}
-              </button>
+              </Button>
             )}
           />
         ) : (

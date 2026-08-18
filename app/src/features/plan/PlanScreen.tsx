@@ -255,14 +255,14 @@ function MachineStationEditor({
               {profiles.length} named station{profiles.length === 1 ? '' : 's'}
             </p>
           )}
-          <button
+          <Button
+            size="sm" className="self-start"
             type="button"
             onClick={addStation}
             disabled={machineExerciseOptions.length === 0 || profiles.length >= MAX_MACHINE_STATION_PROFILES}
-            className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
           >
             Add machine station
-          </button>
+          </Button>
         </div>
         {profiles.length > 0 && (
           <input
@@ -691,13 +691,13 @@ export default function PlanScreen() {
         hint="Structured programs stored on this device."
       >
         <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
-          <button
+          <Button
+            size="sm" className="self-start"
             onClick={() => programFileRef.current?.click()}
             disabled={importingProgram}
-            className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
           >
             {importingProgram ? 'Importing...' : 'Import program'}
-          </button>
+          </Button>
           <input
             ref={programFileRef}
             type="file"
@@ -1068,12 +1068,12 @@ export default function PlanScreen() {
         hint={plan.activeGymProfileId ? 'A saved profile is active for equipment and loading.' : 'Save and reuse equipment setups.'}
       >
         <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
-          <button
+          <Button
+            size="sm" className="self-start"
             onClick={saveCurrentGymProfile}
-            className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
           >
             Save current setup
-          </button>
+          </Button>
           {(gymProfiles ?? []).length === 0 ? (
             <EmptyState
               className="mt-2"
@@ -1503,7 +1503,8 @@ function ProgramSettingsEditor({
         </div>
       </Field>
       <div className="flex flex-wrap gap-2">
-        <button
+        <Button
+          size="sm"
           type="button"
           onClick={() => void onSave({
             cycleCount,
@@ -1517,10 +1518,9 @@ function ProgramSettingsEditor({
             focusExerciseIds,
           })}
           disabled={disabled}
-          className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
         >
           {disabled ? 'Saving...' : 'Save settings'}
-        </button>
+        </Button>
         <button
           type="button"
           onClick={onClose}
@@ -2069,17 +2069,17 @@ function ProgramCreator({
                   {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} minutes
                 </p>
                 <p className="mt-1 text-xs leading-5 text-muted-deep">{starter.description}</p>
-                <button
+                <Button
+                  size="sm" className="mt-2"
                   type="button"
                   onClick={() => {
                     void createStarter(starter.slug)
                   }}
                   disabled={creating}
                   aria-label={`Use starter: ${starter.name}`}
-                  className="mt-2 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
                 >
                   {creating ? 'Creating...' : 'Use starter'}
-                </button>
+                </Button>
               </div>
             ))}
           </div>
@@ -2090,41 +2090,41 @@ function ProgramCreator({
         <p className="mt-0.5 text-xs text-muted-deep">
           Creates an empty program shell. Add blank days and exercises, then set each future prescription before starting it.
         </p>
-        <button
+        <Button
+          size="sm" className="mt-2 self-start"
           type="button"
           onClick={() => {
             void createFromScratch()
           }}
           disabled={creating}
-          className="mt-2 self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
         >
           {creating ? 'Creating...' : 'Build from scratch'}
-        </button>
+        </Button>
       </div>
       <div className="rounded-lg border border-accent/20 bg-focus px-3 py-2.5">
         <p className="text-sm font-semibold text-ink">Generate from current plan</p>
         <p className="mt-0.5 text-xs text-muted-deep">
           Builds {plan.workoutsPerWeek} generated day{plan.workoutsPerWeek === 1 ? '' : 's'} from your current split, recovery, and training history. You can edit each day before starting it.
         </p>
-        <button
+        <Button
+          size="sm" className="mt-2 self-start"
           onClick={() => {
             void createFromCurrentPlan()
           }}
           disabled={creating}
-          className="mt-2 self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
         >
           {creating ? 'Generating...' : 'Generate from current plan'}
-        </button>
+        </Button>
       </div>
-      <button
+      <Button
+        size="sm" className="self-start"
         onClick={() => {
           void createFromTemplates()
         }}
         disabled={creating || selectedIdsInList.length === 0}
-        className="self-start rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
       >
         {creating ? 'Creating...' : `Create program${selectedIdsInList.length > 0 ? ` (${selectedIdsInList.length})` : ''}`}
-      </button>
+      </Button>
     </div>
   )
 }

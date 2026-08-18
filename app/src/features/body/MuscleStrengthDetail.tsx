@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { Button } from '../../ui'
 import { useMuscleScoreSeries, useStrength } from '../../ui/hooks'
 import { muscleGroupById, REGION_LABELS } from '../../lib/muscleMap'
 import TrendChart from '../../ui/TrendChart'
@@ -21,13 +22,13 @@ export default function MuscleStrengthDetail() {
         title="Muscle not found"
         description="This muscle is not available. Return to the Body tab to choose another one."
         action={(
-          <button
+          <Button
+            size="sm"
             type="button"
             onClick={() => navigate('/body')}
-            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
           >
             Open Body
-          </button>
+          </Button>
         )}
       />
     )

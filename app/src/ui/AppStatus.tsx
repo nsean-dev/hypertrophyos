@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useLocation } from 'react-router'
+import { Button } from './Button'
 import {
   applyPendingServiceWorkerUpdate,
   hasPendingServiceWorkerUpdate,
@@ -112,14 +113,14 @@ export default function AppStatus() {
           </div>
           <div className="flex flex-wrap gap-2">
             {!activeWorkout && (
-              <button
+              <Button
+                size="sm"
                 type="button"
                 onClick={() => void updateApp()}
                 disabled={updating}
-                className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-50"
               >
                 {updating ? 'Updating...' : 'Apply update'}
-              </button>
+              </Button>
             )}
             <button
               type="button"

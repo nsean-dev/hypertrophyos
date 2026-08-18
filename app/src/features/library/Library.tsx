@@ -5,6 +5,7 @@ import { EXERCISES, EQUIPMENT, imageUrl } from '../../db/content'
 import { listCustomExercises } from '../../db/operations'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { cacheImageUrls, LIBRARY_OFFLINE_EXERCISE_LIMIT } from '../../lib/offlineImages'
+import { Button } from '../../ui'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
 import { reportError } from '../../ui/errors'
@@ -169,13 +170,13 @@ export default function Library({
             Showing {Math.min(CAP, matchCount)} of {matchCount} exercises
           </span>
         </div>
-        <button
+        <Button
+          size="sm" className="uppercase tracking-label"
           type="button"
           onClick={() => setCreatingCustom((open) => !open)}
-          className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold uppercase tracking-label text-accent-ink"
         >
           {creatingCustom ? 'Close' : '+ Custom exercise'}
-        </button>
+        </Button>
       </div>
 
       {creatingCustom && (
@@ -482,15 +483,15 @@ export default function Library({
                   : 'The exercise library has no available records to browse.'
               }
               action={(debouncedQuery || hasActiveFilters) ? (
-                <button
+                <Button
+                  size="sm"
                   onClick={() => {
                     setQuery('')
                     clearAllFilters()
                   }}
-                  className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
                 >
                   Clear search and filters
-                </button>
+                </Button>
               ) : undefined}
             />
           </li>

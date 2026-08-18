@@ -156,7 +156,8 @@ export default function Log() {
         <h1 className="ol-screen-title text-ink">History</h1>
         <div className="flex items-center gap-2">
           <span className="text-xs text-muted-deep">{list.length} workouts</span>
-          <button
+          <Button
+            size="sm"
             type="button"
             aria-expanded={pastFormOpen}
             aria-controls="past-workout-form"
@@ -164,10 +165,9 @@ export default function Log() {
               setPastFormOpen((open) => !open)
               setPastError(null)
             }}
-            className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
           >
             {pastFormOpen ? 'Close' : '+ Add past workout'}
-          </button>
+          </Button>
         </div>
       </div>
 
