@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-08-18
+
+- **P4 — Database mutation atomicity verification (2026-08-18):** audited the highest-risk
+  Dexie mutation boundaries for generated/manual workout creation, set logging and completion,
+  workout deletion, template save, program-day creation/reordering, archived-program restore, and
+  full JSON backup replacement. Added deterministic one-shot failure injection with transactional
+  snapshots to the database operation tests and the Dexie test double. Failed writes now prove that
+  workouts, slots, sets, templates, programs, and the prior backup remain intact with no orphan
+  rows. The tests also rebuild recovery, strength, and weekly targets directly from surviving
+  `ExerciseSet` source rows; no persisted derived-row table was introduced. No production atomicity
+  defect was reproduced, so `operations.ts` and `db.ts` behavior remain unchanged. Verification:
+  `npm --prefix app run lint`, `npm --prefix app run test` (**1037/1037 tests across 119 files**),
+  `npm --prefix app run build`, and `git diff --check` pass. Build retains the known large
+  exercise-content chunk warning.
+
 ## 2026-08-15
 
 - **A11y — 18 controls had an invisible focus ring (2026-08-15):** follow-up verification of the

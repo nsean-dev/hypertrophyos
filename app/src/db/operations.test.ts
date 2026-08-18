@@ -1,5 +1,293 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+type AtomicMemoryRow = { id: string; [key: string]: unknown }
+
+interface FailureOwner {
+  consumeFailure(table: string, operation: string): void
+}
+
+const { atomicDb } = vi.hoisted(() => {
+class AtomicMemoryCollection {
+  private readonly table: AtomicMemoryTable
+  private readonly predicate: (row: AtomicMemoryRow) => boolean
+  private readonly sortKey: string | null
+  private readonly descending: boolean
+
+  constructor(
+    table: AtomicMemoryTable,
+    predicate: (row: AtomicMemoryRow) => boolean = () => true,
+    sortKey: string | null = null,
+    descending = false,
+  ) {
+    this.table = table
+    this.predicate = predicate
+    this.sortKey = sortKey
+    this.descending = descending
+  }
+
+  equals(value: unknown): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(
+      this.table,
+      (row) => this.predicate(row) && row[this.sortKey ?? ''] === value,
+    )
+  }
+
+  anyOf(values: readonly unknown[]): AtomicMemoryCollection {
+    const allowed = new Set(values)
+    return new AtomicMemoryCollection(
+      this.table,
+      (row) => this.predicate(row) && allowed.has(row[this.sortKey ?? '']),
+    )
+  }
+
+  aboveOrEqual(value: unknown): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(
+      this.table,
+      (row) => this.predicate(row) && (row[this.sortKey ?? ''] as number) >= (value as number),
+      this.sortKey,
+      this.descending,
+    )
+  }
+
+  filter(predicate: (row: AtomicMemoryRow) => boolean): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(this.table, (row) => this.predicate(row) && predicate(row))
+  }
+
+  sortBy(key: string): Promise<AtomicMemoryRow[]> {
+    return new AtomicMemoryCollection(this.table, this.predicate, key).toArray()
+  }
+
+  reverse(): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(
+      this.table,
+      this.predicate,
+      this.sortKey,
+      !this.descending,
+    )
+  }
+
+  async toArray(): Promise<AtomicMemoryRow[]> {
+    const rows = this.table.rowsMatching(this.predicate)
+    if (this.sortKey != null) {
+      rows.sort((left, right) => {
+        const leftValue = left[this.sortKey ?? '']
+        const rightValue = right[this.sortKey ?? '']
+        const result =
+          leftValue === rightValue ? 0 : leftValue == null ? -1 : rightValue == null ? 1 : leftValue < rightValue ? -1 : 1
+        return this.descending ? -result : result
+      })
+    }
+    return rows
+  }
+
+  async count(): Promise<number> {
+    return (await this.toArray()).length
+  }
+
+  async delete(): Promise<number> {
+    const rows = await this.toArray()
+    for (const row of rows) await this.table.delete(row.id)
+    return rows.length
+  }
+}
+
+class AtomicMemoryTable implements FailureOwner {
+  readonly rows = new Map<string, AtomicMemoryRow>()
+  private readonly owner: AtomicMemoryDatabase
+  readonly name: string
+
+  constructor(owner: AtomicMemoryDatabase, name: string) {
+    this.owner = owner
+    this.name = name
+  }
+
+  consumeFailure(table: string, operation: string): void {
+    this.owner.consumeFailure(table, operation)
+  }
+
+  async get(id: string): Promise<AtomicMemoryRow | undefined> {
+    const row = this.rows.get(id)
+    return row == null ? undefined : structuredClone(row)
+  }
+
+  async put<T extends { id: string }>(row: T): Promise<string> {
+    this.consumeFailure(this.name, 'put')
+    this.rows.set(row.id, structuredClone(row) as AtomicMemoryRow)
+    return row.id
+  }
+
+  async bulkPut<T extends { id: string }>(rows: T[]): Promise<void> {
+    this.consumeFailure(this.name, 'bulkPut')
+    for (const row of rows) this.rows.set(row.id, structuredClone(row) as AtomicMemoryRow)
+  }
+
+  async update(id: string, patch: Record<string, unknown>): Promise<number> {
+    this.consumeFailure(this.name, 'update')
+    const row = this.rows.get(id)
+    if (!row) return 0
+    this.rows.set(id, { ...row, ...structuredClone(patch) })
+    return 1
+  }
+
+  async delete(id: string): Promise<void> {
+    this.consumeFailure(this.name, 'delete')
+    this.rows.delete(id)
+  }
+
+  async bulkDelete(ids: string[]): Promise<void> {
+    this.consumeFailure(this.name, 'bulkDelete')
+    for (const id of ids) this.rows.delete(id)
+  }
+
+  async clear(): Promise<void> {
+    this.consumeFailure(this.name, 'clear')
+    this.rows.clear()
+  }
+
+  async toArray(): Promise<AtomicMemoryRow[]> {
+    return [...this.rows.values()].map((row) => structuredClone(row))
+  }
+
+  async count(): Promise<number> {
+    return this.rows.size
+  }
+
+  async bulkGet(ids: readonly string[]): Promise<(AtomicMemoryRow | undefined)[]> {
+    return Promise.all(ids.map((id) => this.get(id)))
+  }
+
+  where(keyOrObject: string | Record<string, unknown>): AtomicMemoryCollection {
+    if (typeof keyOrObject === 'string') {
+      return new AtomicMemoryCollection(this, () => true, keyOrObject)
+    }
+    return new AtomicMemoryCollection(this, (row) =>
+      Object.entries(keyOrObject).every(([key, value]) => row[key] === value),
+    )
+  }
+
+  orderBy(key: string): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(this, () => true, key)
+  }
+
+  toCollection(): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(this)
+  }
+
+  rowsMatching(predicate: (row: AtomicMemoryRow) => boolean): AtomicMemoryRow[] {
+    return [...this.rows.values()]
+      .filter(predicate)
+      .map((row) => structuredClone(row))
+  }
+
+  snapshot(): Map<string, AtomicMemoryRow> {
+    return new Map([...this.rows].map(([id, row]) => [id, structuredClone(row)]))
+  }
+
+  restore(snapshot: Map<string, AtomicMemoryRow>): void {
+    this.rows.clear()
+    for (const [id, row] of snapshot) this.rows.set(id, structuredClone(row))
+  }
+
+  reset(): void {
+    this.rows.clear()
+  }
+}
+
+class AtomicMemoryDatabase implements FailureOwner {
+  readonly workouts = new AtomicMemoryTable(this, 'workouts')
+  readonly workoutExercises = new AtomicMemoryTable(this, 'workoutExercises')
+  readonly exerciseSets = new AtomicMemoryTable(this, 'exerciseSets')
+  readonly settings = new AtomicMemoryTable(this, 'settings')
+  readonly planConfig = new AtomicMemoryTable(this, 'planConfig')
+  readonly bodyMetrics = new AtomicMemoryTable(this, 'bodyMetrics')
+  readonly progressPhotos = new AtomicMemoryTable(this, 'progressPhotos')
+  readonly gymProfiles = new AtomicMemoryTable(this, 'gymProfiles')
+  readonly gymEquipment = new AtomicMemoryTable(this, 'gymEquipment')
+  readonly programs = new AtomicMemoryTable(this, 'programs')
+  readonly workoutTemplates = new AtomicMemoryTable(this, 'workoutTemplates')
+  readonly templateExercises = new AtomicMemoryTable(this, 'templateExercises')
+  readonly programCycleOverrides = new AtomicMemoryTable(this, 'programCycleOverrides')
+  readonly exerciseFeedback = new AtomicMemoryTable(this, 'exerciseFeedback')
+  readonly customExercises = new AtomicMemoryTable(this, 'customExercises')
+  readonly transactionTables: string[][] = []
+  private failure: { table: string; operation: string } | null = null
+
+  private tables(): AtomicMemoryTable[] {
+    return [
+      this.workouts,
+      this.workoutExercises,
+      this.exerciseSets,
+      this.settings,
+      this.planConfig,
+      this.bodyMetrics,
+      this.progressPhotos,
+      this.gymProfiles,
+      this.gymEquipment,
+      this.programs,
+      this.workoutTemplates,
+      this.templateExercises,
+      this.programCycleOverrides,
+      this.exerciseFeedback,
+      this.customExercises,
+    ]
+  }
+
+  failNext(table: string, operation: string): void {
+    this.failure = { table, operation }
+  }
+
+  consumeFailure(table: string, operation: string): void {
+    if (!this.failure || this.failure.table !== table || this.failure.operation !== operation) return
+    this.failure = null
+    throw new Error(`Injected ${table}.${operation} failure`)
+  }
+
+  async transaction<T>(...args: unknown[]): Promise<T> {
+    const callback = args.at(-1)
+    if (typeof callback !== 'function') throw new Error('transaction callback missing')
+    const tableArgs = args.slice(1, -1).flatMap((arg) => Array.isArray(arg) ? arg : [arg])
+    this.transactionTables.push(
+      tableArgs.map((table) => (table as AtomicMemoryTable).name),
+    )
+    const snapshots = this.tables().map((table) => ({ table, snapshot: table.snapshot() }))
+    try {
+      return await (callback as () => Promise<T>)()
+    } catch (error) {
+      for (const { table, snapshot } of snapshots) table.restore(snapshot)
+      throw error
+    }
+  }
+
+  reset(): void {
+    for (const table of this.tables()) table.reset()
+    this.transactionTables.length = 0
+    this.failure = null
+  }
+}
+
+  return { atomicDb: new AtomicMemoryDatabase() }
+})
+
+vi.mock('./db', async () => {
+  const actual = await vi.importActual<typeof import('./db')>('./db')
+  return {
+    ...actual,
+    db: atomicDb,
+    getSettings: async () => (await atomicDb.settings.get('singleton')) ?? actual.DEFAULT_SETTINGS,
+    getPlanConfig: async () => (await atomicDb.planConfig.get('singleton')) ?? actual.DEFAULT_PLAN,
+    updateSettings: async (patch: Record<string, unknown>) => {
+      const current = (await atomicDb.settings.get('singleton')) ?? actual.DEFAULT_SETTINGS
+      await atomicDb.settings.put({ ...current, ...patch, id: 'singleton' })
+    },
+    updatePlanConfig: async (patch: Record<string, unknown>) => {
+      const current = (await atomicDb.planConfig.get('singleton')) ?? actual.DEFAULT_PLAN
+      await atomicDb.planConfig.put({ ...current, ...patch, id: 'singleton' })
+    },
+  }
+})
+
 import {
+  addProgramDayFromTemplate,
   assertProgramCanBeActivated,
   assertCustomExerciseNamesAvailable,
   advanceProgramPointer,
@@ -41,7 +329,13 @@ import {
   assertProgramCanBeRegenerated,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
+  completeWorkout,
+  createGeneratedWorkout,
+  createWorkout,
+  deleteWorkout,
+  logSet,
   recommendTemplateProgression,
+  moveProgramDay,
   moveProgramDayInList,
   moveTemplateExerciseInList,
   latestBodyweightMetricAt,
@@ -56,11 +350,14 @@ import {
   removeProgramDayFromList,
   removeProgramTemplateExerciseFromList,
   removeTemplateExerciseFromList,
+  restoreHypertrophyOSBackup,
+  restoreProgram,
   resumePausedWorkout,
+  saveWorkoutAsTemplate,
   sortPausedWorkouts,
 } from './operations'
 import { EXERCISES } from './content'
-import { DEFAULT_PLAN } from './db'
+import { DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import { listStarterPrograms } from '../lib/starterPrograms'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
@@ -74,7 +371,11 @@ import type {
   WorkoutTemplate,
   TemplateExercise,
   ProgramCycleOverride,
+  Program,
 } from '../types'
+import { computeRecovery } from '../engines/recovery'
+import { computeStrength } from '../engines/strength'
+import { computeWeeklyTargets, weekBounds } from '../engines/targets'
 
 function loggedSet(p: Partial<ExerciseSet> = {}): ExerciseSet {
   return {
@@ -197,6 +498,67 @@ function generatedWorkout(p: Partial<GeneratedWorkout> = {}): GeneratedWorkout {
   }
 }
 
+const ATOMIC_EXERCISE_ID =
+  EXERCISES.find((exercise) => exercise.category === 'strength' && exercise.equipment !== 'body only')?.id ??
+  EXERCISES[0].id
+
+function atomicWorkoutRecord(p: Partial<Workout> = {}): Workout {
+  return {
+    id: 'w-atomic',
+    name: 'Atomic workout',
+    status: 'in_progress',
+    source: 'manual',
+    startedAt: 1_700_000_000_000,
+    completedAt: null,
+    programId: null,
+    programTemplateId: null,
+    programCycleIndex: null,
+    generationReasons: [],
+    ...p,
+  }
+}
+
+function atomicProgramRecord(p: Partial<Program> = {}): Program {
+  return {
+    id: 'prog-atomic',
+    name: 'Atomic program',
+    notes: null,
+    status: 'library',
+    source: 'manual',
+    revision: 0,
+    cycleCount: 4,
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+    workoutsPerWeek: 3,
+    scheduleDays: [1, 3, 5],
+    sessionDurationMin: 45,
+    trainingSplit: 'full_body',
+    goal: 'build_muscle',
+    focusMuscleTargets: [],
+    deprioritizedMuscleGroupIds: [],
+    focusExerciseIds: [],
+    gymProfileId: null,
+    deloadMode: 'none',
+    createdAt: 1,
+    updatedAt: 2,
+    ...p,
+  }
+}
+
+function atomicSet(workoutExerciseId: string, loggedAt = 1_700_000_000_000 - 1_000): ExerciseSet {
+  return loggedSet({
+    id: `set-${workoutExerciseId}`,
+    workoutExerciseId,
+    loggedAt,
+    reps: 8,
+    weightKg: 60,
+  })
+}
+
+function atomicTransactionTables(): string[] {
+  return atomicDb.transactionTables.at(-1) ?? []
+}
+
 // EXERCISES[0].name is guaranteed to match exactly via findExerciseByName.
 const KNOWN = EXERCISES[0].name
 const FAKE = 'Zzz Nonexistent Lift 9000'
@@ -223,6 +585,182 @@ function row(p: Partial<ParsedSetRow> = {}): ParsedSetRow {
 function session(exercises: { name: string; rows: ParsedSetRow[] }[]): GroupedSession {
   return { dayKey: '2026-06-23', loggedAt: 1000, exercises }
 }
+
+describe('database mutation atomicity', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('does not leave a workout shell or slots when generated creation fails', async () => {
+    atomicDb.failNext('workoutExercises', 'bulkPut')
+
+    await expect(createGeneratedWorkout(generatedWorkout())).rejects.toThrow(
+      /injected workoutExercises\.bulkPut failure/i,
+    )
+
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.workoutExercises.count()).toBe(0)
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
+  })
+
+  it('keeps create, log, and finish source rows unchanged when their writes fail', async () => {
+    atomicDb.failNext('workouts', 'put')
+    await expect(createWorkout('Failed manual workout')).rejects.toThrow(
+      /injected workouts\.put failure/i,
+    )
+    expect(await atomicDb.workouts.count()).toBe(0)
+
+    const workout = atomicWorkoutRecord({ id: 'w-log-finish' })
+    const slot = we({ id: 'we-log-finish', workoutId: workout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(slot)
+
+    atomicDb.failNext('exerciseSets', 'put')
+    await expect(logSet(slot.id, { reps: 8, weightKg: 60 })).rejects.toThrow(
+      /injected exerciseSets\.put failure/i,
+    )
+    expect(await atomicDb.exerciseSets.toArray()).toEqual([])
+
+    atomicDb.failNext('workouts', 'update')
+    await expect(completeWorkout(workout.id)).rejects.toThrow(/injected workouts\.update failure/i)
+    expect((await atomicDb.workouts.get(workout.id))?.status).toBe('in_progress')
+
+    await expect(logSet(slot.id, { reps: 8, weightKg: 60 })).resolves.toMatch(/^s_/)
+    await completeWorkout(workout.id)
+    expect((await atomicDb.workouts.get(workout.id))?.status).toBe('completed')
+    expect(await atomicDb.exerciseSets.count()).toBe(1)
+  })
+
+  it('restores a deleted workout, slots, and sets when the final delete fails', async () => {
+    const workout = atomicWorkoutRecord({ id: 'w-delete' })
+    const firstSlot = we({ id: 'we-delete-a', workoutId: workout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const secondSlot = we({ id: 'we-delete-b', workoutId: workout.id, orderIndex: 1, exerciseId: ATOMIC_EXERCISE_ID })
+    const firstSet = atomicSet(firstSlot.id)
+    const secondSet = atomicSet(secondSlot.id)
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.bulkPut([firstSlot, secondSlot])
+    await atomicDb.exerciseSets.bulkPut([firstSet, secondSet])
+    const before = {
+      workouts: await atomicDb.workouts.toArray(),
+      workoutExercises: await atomicDb.workoutExercises.toArray(),
+      exerciseSets: await atomicDb.exerciseSets.toArray(),
+    }
+
+    atomicDb.failNext('workouts', 'delete')
+    await expect(deleteWorkout(workout.id)).rejects.toThrow(/injected workouts\.delete failure/i)
+
+    await expect(atomicDb.workouts.toArray()).resolves.toEqual(before.workouts)
+    await expect(atomicDb.workoutExercises.toArray()).resolves.toEqual(before.workoutExercises)
+    await expect(atomicDb.exerciseSets.toArray()).resolves.toEqual(before.exerciseSets)
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets'])
+
+    // The surviving ExerciseSet rows are enough to rebuild recovery, strength, and target
+    // progress; no persisted derived row is needed to make the failed delete recoverable.
+    const now = 1_700_000_000_000
+    const sourceSets = (await atomicDb.exerciseSets.toArray()) as unknown as ExerciseSet[]
+    const exerciseIdByWe = new Map([
+      [firstSlot.id, ATOMIC_EXERCISE_ID],
+      [secondSlot.id, ATOMIC_EXERCISE_ID],
+    ])
+    const recovery = computeRecovery(sourceSets, exerciseIdByWe, {
+      now,
+      bodyweightKg: 80,
+      experience: 'intermediate',
+    })
+    const strength = computeStrength(sourceSets, exerciseIdByWe, {
+      now,
+      bodyweightKg: 80,
+    })
+    const { start, end } = weekBounds(now)
+    const targets = computeWeeklyTargets(sourceSets, exerciseIdByWe, {
+      weekStart: start,
+      weekEnd: end,
+      goal: 'general',
+    })
+    expect(recovery.some((state) => state.fatigue > 0)).toBe(true)
+    expect(strength.perExercise.get(ATOMIC_EXERCISE_ID)).toBeGreaterThan(0)
+    expect(targets.muscles.some((muscle) => muscle.completed > 0)).toBe(true)
+  })
+
+  it('does not leave a template without its slots when template save fails', async () => {
+    const workout = atomicWorkoutRecord({ id: 'w-template', status: 'completed' })
+    const slot = we({ id: 'we-template', workoutId: workout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(slot)
+    atomicDb.failNext('templateExercises', 'bulkPut')
+
+    await expect(saveWorkoutAsTemplate(workout.id)).rejects.toThrow(
+      /injected templateExercises\.bulkPut failure/i,
+    )
+
+    expect(await atomicDb.workoutTemplates.count()).toBe(0)
+    expect(await atomicDb.templateExercises.count()).toBe(0)
+    expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises'])
+  })
+
+  it('rolls back program-day creation and reorder edits at their owning boundaries', async () => {
+    const program = atomicProgramRecord({ id: 'prog-add-day' })
+    const existingDay = tpl({
+      id: 'wt-existing-day',
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: 0,
+    })
+    const sourceDay = tpl({ id: 'wt-source-day' })
+    const sourceExercise = te({ id: 'te-source-day', templateId: sourceDay.id, exerciseId: ATOMIC_EXERCISE_ID })
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.bulkPut([existingDay, sourceDay])
+    await atomicDb.templateExercises.put(sourceExercise)
+
+    atomicDb.failNext('templateExercises', 'bulkPut')
+    await expect(addProgramDayFromTemplate(program.id, sourceDay.id)).rejects.toThrow(
+      /injected templateExercises\.bulkPut failure/i,
+    )
+    expect(await atomicDb.programs.toArray()).toEqual([program])
+    expect(await atomicDb.workoutTemplates.toArray()).toEqual([existingDay, sourceDay])
+    expect(await atomicDb.templateExercises.toArray()).toEqual([sourceExercise])
+    expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates', 'templateExercises'])
+
+    atomicDb.reset()
+    const reorderProgram = atomicProgramRecord({ id: 'prog-reorder' })
+    const firstDay = tpl({
+      id: 'wt-first-day',
+      programId: reorderProgram.id,
+      programOrderIndex: 0,
+      programRevision: 0,
+    })
+    const secondDay = tpl({
+      id: 'wt-second-day',
+      programId: reorderProgram.id,
+      programOrderIndex: 1,
+      programRevision: 0,
+    })
+    await atomicDb.programs.put(reorderProgram)
+    await atomicDb.workoutTemplates.bulkPut([firstDay, secondDay])
+    atomicDb.failNext('programs', 'put')
+
+    await expect(moveProgramDay(reorderProgram.id, secondDay.id, -1)).rejects.toThrow(
+      /injected programs\.put failure/i,
+    )
+    expect(await atomicDb.programs.toArray()).toEqual([reorderProgram])
+    expect(await atomicDb.workoutTemplates.toArray()).toEqual([firstDay, secondDay])
+    expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates'])
+  })
+
+  it('keeps an archived program archived when restore fails, then restores it normally', async () => {
+    const archived = atomicProgramRecord({ id: 'prog-restore', status: 'archived' })
+    await atomicDb.programs.put(archived)
+    atomicDb.failNext('programs', 'put')
+
+    await expect(restoreProgram(archived.id)).rejects.toThrow(/injected programs\.put failure/i)
+    expect(await atomicDb.programs.get(archived.id)).toEqual(archived)
+    expect(atomicTransactionTables()).toEqual(['programs'])
+
+    await restoreProgram(archived.id)
+    expect((await atomicDb.programs.get(archived.id))?.status).toBe('library')
+  })
+})
 
 describe('buildImportRecords', () => {
   it('skips a session where every exercise is unmatched (no ghost workout)', () => {
@@ -3672,5 +4210,97 @@ describe('HypertrophyOS JSON backup', () => {
     const f = v2Fixture()
     ;(f.data.templateExercises as { templateId: string }[])[0].templateId = 'missing'
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/missing template/i)
+  })
+
+  it('restores every source table atomically when a later backup write fails', async () => {
+    const oldWorkout = atomicWorkoutRecord({ id: 'w-old-restore' })
+    const oldSlot = we({ id: 'we-old-restore', workoutId: oldWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const oldSet = atomicSet(oldSlot.id)
+    const oldProgram = atomicProgramRecord({ id: 'prog-old-restore' })
+    const oldTemplate = tpl({ id: 'wt-old-restore', programId: oldProgram.id, programRevision: 0 })
+    const oldTemplateExercise = te({
+      id: 'te-old-restore',
+      templateId: oldTemplate.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    await atomicDb.settings.put({ ...DEFAULT_SETTINGS, bodyweightKg: 77 })
+    await atomicDb.planConfig.put(DEFAULT_PLAN)
+    await atomicDb.workouts.put(oldWorkout)
+    await atomicDb.workoutExercises.put(oldSlot)
+    await atomicDb.exerciseSets.put(oldSet)
+    await atomicDb.bodyMetrics.put({ id: 'bm-old-restore' })
+    await atomicDb.progressPhotos.put({ id: 'pp-old-restore' })
+    await atomicDb.gymProfiles.put({ id: 'gp-old-restore' })
+    await atomicDb.gymEquipment.put({ id: 'ge-old-restore' })
+    await atomicDb.programs.put(oldProgram)
+    await atomicDb.workoutTemplates.put(oldTemplate)
+    await atomicDb.templateExercises.put(oldTemplateExercise)
+    await atomicDb.programCycleOverrides.put({ id: 'pco-old-restore' })
+    await atomicDb.exerciseFeedback.put({ id: 'feedback-old-restore' })
+    await atomicDb.customExercises.put({ id: 'custom-old-restore' })
+    const before = await Promise.all([
+      atomicDb.settings.toArray(),
+      atomicDb.planConfig.toArray(),
+      atomicDb.workouts.toArray(),
+      atomicDb.workoutExercises.toArray(),
+      atomicDb.exerciseSets.toArray(),
+      atomicDb.bodyMetrics.toArray(),
+      atomicDb.progressPhotos.toArray(),
+      atomicDb.gymProfiles.toArray(),
+      atomicDb.gymEquipment.toArray(),
+      atomicDb.programs.toArray(),
+      atomicDb.workoutTemplates.toArray(),
+      atomicDb.templateExercises.toArray(),
+      atomicDb.programCycleOverrides.toArray(),
+      atomicDb.exerciseFeedback.toArray(),
+      atomicDb.customExercises.toArray(),
+    ])
+
+    const fixture = v4ProgramFixture()
+    fixture.data.exerciseSets[0].reps = 8
+    atomicDb.failNext('templateExercises', 'bulkPut')
+
+    await expect(restoreHypertrophyOSBackup(JSON.stringify(fixture))).rejects.toThrow(
+      /injected templateExercises\.bulkPut failure/i,
+    )
+
+    const after = await Promise.all([
+      atomicDb.settings.toArray(),
+      atomicDb.planConfig.toArray(),
+      atomicDb.workouts.toArray(),
+      atomicDb.workoutExercises.toArray(),
+      atomicDb.exerciseSets.toArray(),
+      atomicDb.bodyMetrics.toArray(),
+      atomicDb.progressPhotos.toArray(),
+      atomicDb.gymProfiles.toArray(),
+      atomicDb.gymEquipment.toArray(),
+      atomicDb.programs.toArray(),
+      atomicDb.workoutTemplates.toArray(),
+      atomicDb.templateExercises.toArray(),
+      atomicDb.programCycleOverrides.toArray(),
+      atomicDb.exerciseFeedback.toArray(),
+      atomicDb.customExercises.toArray(),
+    ])
+    expect(after).toEqual(before)
+    expect(await atomicDb.workouts.get('w_backup')).toBeUndefined()
+    expect(await atomicDb.workoutTemplates.get('wt_1')).toBeUndefined()
+    expect(await atomicDb.programs.get('prog_1')).toBeUndefined()
+    expect(atomicTransactionTables()).toEqual([
+      'settings',
+      'planConfig',
+      'workouts',
+      'workoutExercises',
+      'exerciseSets',
+      'bodyMetrics',
+      'progressPhotos',
+      'gymProfiles',
+      'gymEquipment',
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+      'exerciseFeedback',
+      'customExercises',
+    ])
   })
 })
