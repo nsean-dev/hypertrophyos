@@ -38,9 +38,15 @@ export default function MuscleStrengthDetail() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
+      <Button
+        variant="ghost"
+        size="sm"
+        radius="md"
+        className="self-start"
+        onClick={() => navigate(-1)}
+      >
         Back
-      </button>
+      </Button>
       <div>
         <p className="eyebrow">{REGION_LABELS[group.region]} · strength</p>
         <h1 className="ol-screen-title text-ink">{group.name}</h1>

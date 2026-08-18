@@ -365,9 +365,15 @@ export default function WorkoutDetail() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
+      <Button
+        variant="ghost"
+        size="sm"
+        radius="md"
+        className="self-start"
+        onClick={() => navigate(-1)}
+      >
         Back
-      </button>
+      </Button>
 
       <div>
         <h1 className="ol-screen-title text-ink">{workout.name}</h1>
@@ -390,12 +396,14 @@ export default function WorkoutDetail() {
           </details>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button
+          <Button
+            variant="primary"
+            size="sm"
+            radius="card"
             onClick={() => navigate(`/workout/${workout.id}`)}
-            className="rounded-card bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink"
           >
             Edit workout
-          </button>
+          </Button>
           <Button
             variant="outline" radius="card" size="sm"
             onClick={copyReport}>

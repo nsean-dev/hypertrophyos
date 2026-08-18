@@ -209,18 +209,20 @@ export default function Library({
               <p className="mt-1 text-xs text-rose-400">No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.</p>
             )}
           </div>
-          <button
+          <Button
+            variant="outline"
+            size="sm"
+            radius="md"
             type="button"
             onClick={() => void saveFilteredImagesOffline()}
             disabled={offlineImageStatus === 'saving'}
-            className="rounded-md border border-ink/10 px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
           >
             {offlineImageStatus === 'saving'
               ? 'Saving filtered photos...'
               : offlineImageStatus === 'saved'
                 ? 'Saved filtered photos offline'
                 : 'Save filtered photos offline'}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -233,72 +235,140 @@ export default function Library({
           className="w-full rounded-lg border border-ink/10 bg-base-deep px-4 py-3 text-sm text-ink placeholder:text-muted-deep focus:border-accent focus:ring-2 focus:ring-accent/20"
         />
         {query && (
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
+            radius="full"
             onClick={() => setQuery('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-deep hover:text-ink"
+            className="absolute right-3 top-1/2 w-11 -translate-y-1/2"
             aria-label="Clear search"
           >
             ✕
-          </button>
+          </Button>
         )}
       </div>
 
       {/* Filter Chips */}
       {hasActiveFilters && (
         <div className="flex flex-wrap gap-2">
-          <button
+          <Button
+            variant="selected"
+            size="xs"
+            radius="full"
             onClick={clearAllFilters}
-            className="rounded-full bg-accent/10 px-3 py-1 text-xs font-medium text-accent hover:bg-accent/20"
           >
             Clear all filters
-          </button>
+          </Button>
           
           {muscleId && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Muscle: {MUSCLE_GROUPS.find(m => m.id === muscleId)?.name}
-              <button onClick={() => setMuscleId(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear muscle filter"
+                onClick={() => setMuscleId(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
           
           {equipment && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Equipment: {equipment}
-              <button onClick={() => setEquipment(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear equipment filter"
+                onClick={() => setEquipment(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
           
           {level && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Level: {level}
-              <button onClick={() => setLevel(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear level filter"
+                onClick={() => setLevel(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
           
           {mechanic && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Mechanic: {mechanic}
-              <button onClick={() => setMechanic(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear mechanic filter"
+                onClick={() => setMechanic(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
           
           {force && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Force: {force}
-              <button onClick={() => setForce(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear force filter"
+                onClick={() => setForce(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
           
           {category && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Category: {category}
-              <button onClick={() => setCategory(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear category filter"
+                onClick={() => setCategory(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
           
           {region && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Region: {REGION_LABELS[region]}
-              <button onClick={() => setRegion(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="ghost"
+                size="xs"
+                radius="full"
+                className="ml-2 w-11"
+                aria-label="Clear movement pattern filter"
+                onClick={() => setRegion(null)}
+              >
+                ✕
+              </Button>
             </div>
           )}
         </div>
@@ -408,17 +478,16 @@ export default function Library({
         <label className="ol-row-label mb-2 block text-muted-deep">Movement pattern</label>
         <div className="flex flex-wrap gap-2">
           {(['push', 'pull', 'legs', 'core'] as Region[]).map((reg) => (
-            <button
+            <Button
               key={reg}
+              variant={region === reg ? 'primary' : 'secondary'}
+              size="sm"
+              radius="lg"
+              aria-pressed={region === reg}
               onClick={() => setRegion(region === reg ? null : reg)}
-              className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                region === reg
-                  ? 'bg-accent text-white'
-                  : 'bg-ink/5 text-ink hover:bg-ink/10'
-              }`}
             >
               {REGION_LABELS[reg]}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -427,9 +496,13 @@ export default function Library({
       <ul className="flex flex-col gap-3">
         {results.map((e) => (
           <li key={e.id}>
-            <button
+            <Button
               onClick={() => handleClick(e)}
-              className="ol-card flex w-full items-center gap-4 p-3 text-left transition hover:border-ink/10 hover:shadow-md"
+              variant="secondary"
+              size="md"
+              radius="card"
+              align="left"
+              className="w-full gap-4"
             >
               <ExerciseImage
                 path={e.images[0]}
@@ -470,7 +543,7 @@ export default function Library({
                 </div>
               </div>
               {picking && <span className="px-2 text-2xl font-bold text-accent">+</span>}
-            </button>
+            </Button>
           </li>
         ))}
         {results.length === 0 && (

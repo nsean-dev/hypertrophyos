@@ -252,8 +252,11 @@ export default function Settings() {
         <Row label="Units">
           <div className="flex overflow-hidden rounded-lg border border-ink/10">
             {(['kg', 'lb'] as Units[]).map((u) => (
-              <button
+              <Button
                 key={u}
+                variant={settings.units === u ? 'primary' : 'ghost'}
+                size="md"
+                radius="md"
                 type="button"
                 aria-pressed={settings.units === u}
                 onClick={() => surface(
@@ -261,12 +264,9 @@ export default function Settings() {
                   'Could not save setting',
                   () => updateSettings({ units: u }),
                 )}
-                className={`px-4 py-1.5 text-sm font-medium ${
-                  settings.units === u ? 'bg-accent text-accent-ink' : 'text-muted'
-                }`}
               >
                 {u === 'kg' ? 'Kilograms' : 'Pounds'}
-              </button>
+              </Button>
             ))}
           </div>
         </Row>
@@ -313,7 +313,10 @@ export default function Settings() {
         </Row>
 
         <Row label="Setup">
-          <button
+          <Button
+            variant="secondary"
+            size="sm"
+            radius="card"
             type="button"
             onClick={() =>
               surface(
@@ -322,10 +325,9 @@ export default function Settings() {
                 () => updateSettings({ onboardingCompletedAt: null }),
               )
             }
-            className="ol-card px-3 py-1.5 text-sm text-ink"
           >
             Run again
-          </button>
+          </Button>
         </Row>
       </section>
 
@@ -343,20 +345,34 @@ export default function Settings() {
             disabled={importing}>
             {importing ? 'Importing...' : 'Import CSV'}
           </Button>
-          <button
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
             type="button"
             onClick={loadSample}
             disabled={importing}
-            className="ol-card px-4 py-2 text-sm text-ink disabled:opacity-50"
           >
             Load sample export
-          </button>
-          <button type="button" onClick={doExport} className="ol-card px-4 py-2 text-sm text-ink">
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
+            type="button"
+            onClick={doExport}
+          >
             Export CSV
-          </button>
-          <button type="button" onClick={clearImported} className="ol-card px-4 py-2 text-sm text-rose-300">
+          </Button>
+          <Button
+            variant="danger"
+            size="md"
+            radius="card"
+            type="button"
+            onClick={clearImported}
+          >
             Clear imported workouts
-          </button>
+          </Button>
         </div>
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
 
@@ -401,18 +417,21 @@ export default function Settings() {
             <p className="text-sm font-medium text-ink">Local storage protection</p>
             <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
           </div>
-          <button
+          <Button
+            variant="outline"
+            size="sm"
+            radius="lg"
             type="button"
             onClick={() => void protectLocalData()}
             disabled={storageStatus === 'checking'}
-            className="self-start rounded-lg border border-ink/10 px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50"
+            className="self-start"
           >
             {storageStatus === 'checking'
               ? 'Checking...'
               : storageStatus === 'persistent'
                 ? 'Check again'
               : 'Protect local data'}
-          </button>
+          </Button>
           <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
             <div aria-live="polite">
               <p className="text-sm font-medium text-ink">Browser storage estimate</p>
@@ -420,14 +439,17 @@ export default function Settings() {
                 {storageEstimateMessage(storageEstimate)}
               </p>
             </div>
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              radius="lg"
               type="button"
               onClick={() => void refreshStorageEstimate()}
               disabled={storageEstimate === 'checking'}
-              className="shrink-0 rounded-lg border border-ink/10 px-3 py-1.5 text-xs font-medium text-ink disabled:opacity-50"
+              className="shrink-0"
             >
               {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
-            </button>
+            </Button>
           </div>
         </div>
       </section>
@@ -438,14 +460,17 @@ export default function Settings() {
           Bundled exercise photos work offline after installation. Optional runtime cache copies
           are separate from workouts and JSON backups; clear them here to reclaim browser storage.
         </p>
-        <button
+        <Button
+          variant="outline"
+          size="md"
+          radius="lg"
           type="button"
           onClick={() => void clearOfflinePhotos()}
           disabled={clearingOfflinePhotos}
-          className="self-start rounded-lg border border-ink/10 px-4 py-2 text-sm text-ink disabled:opacity-50"
+          className="self-start"
         >
           {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
-        </button>
+        </Button>
         {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
       </section>
 
@@ -460,15 +485,17 @@ export default function Settings() {
             onClick={doBackup}>
             Export backup
           </Button>
-          <button
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
             ref={backupTriggerRef}
             type="button"
             onClick={() => backupFileRef.current?.click()}
             disabled={restoring}
-            className="ol-card px-4 py-2 text-sm text-ink disabled:opacity-50"
           >
             {restoring ? 'Restoring...' : 'Restore backup'}
-          </button>
+          </Button>
         </div>
         <input
           ref={backupFileRef}
@@ -511,14 +538,17 @@ function PwaInstallControl() {
   return (
     <div className="flex flex-col gap-2">
       {installState.installEvent && (
-        <button
+        <Button
+          variant="primary"
+          size="md"
+          radius="lg"
           type="button"
           onClick={() => void install()}
           disabled={installing}
-          className="self-start rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
+          className="self-start"
         >
           {installing ? 'Installing...' : 'Install app'}
-        </button>
+        </Button>
       )}
       <p className="text-xs leading-5 text-muted-deep">
         On iPhone or iPad, use Share then Add to Home Screen. On Android, use your browser menu's

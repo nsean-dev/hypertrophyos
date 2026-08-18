@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { Button } from './Button'
 
 type Props = { children: ReactNode }
 
@@ -32,13 +33,16 @@ export default class AppErrorBoundary extends Component<Props, State> {
               This screen failed to load cleanly. Your local workout data is still stored in the
               browser. Reload the app and try again.
             </p>
-            <button
+            <Button
+              variant="primary"
+              size="md"
+              radius="lg"
               type="button"
               onClick={() => window.location.reload()}
-              className="mt-6 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
+              className="mt-6"
             >
               Reload app
-            </button>
+            </Button>
           </div>
         </main>
       )

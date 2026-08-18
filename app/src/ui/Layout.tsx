@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import AppStatus from './AppStatus'
 import ErrorToast from './ErrorToast'
+import { Button } from './Button'
 import './workoutLog.css'
 
 type IconProps = { className?: string }
@@ -70,12 +71,18 @@ export default function Layout() {
           status-bar-style black-translucent the header would otherwise render under the clock
           and battery. max() keeps the normal py-3 spacing on devices with no inset. */}
       <header className="flex items-center justify-between border-b border-ink/[0.07] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
-        <button onClick={() => navigate('/')} className="flex items-center gap-2">
+        <Button
+          variant="ghost"
+          size="md"
+          radius="md"
+          className="gap-2"
+          onClick={() => navigate('/')}
+        >
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-white">
             <IconDumbbell className="h-4 w-4" />
           </span>
           <span className="text-lg font-semibold tracking-tight text-ink">HypertrophyOS</span>
-        </button>
+        </Button>
         <div className="flex items-center gap-1">
           <NavLink
             to="/library"

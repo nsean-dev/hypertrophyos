@@ -1,5 +1,5 @@
 export { Button } from './Button'
-export type { ButtonProps, ButtonRadius, ButtonSize, ButtonVariant } from './Button'
+export type { ButtonAlign, ButtonProps, ButtonRadius, ButtonSize, ButtonVariant } from './Button'
 export { default as EmptyState } from './EmptyState'
 export type { EmptyStateProps } from './EmptyState'
 export { default as LoadingState } from './LoadingState'

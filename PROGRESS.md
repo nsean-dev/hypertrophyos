@@ -4,6 +4,26 @@
 
 ---
 
+- **UI refactor — finished Button migration in the small directories (2026-08-18):** re-counted
+  the current source before editing because the earlier census was stale, then migrated the
+  remaining action controls in `features/library` (**24 → 0**), `ui` root call sites outside the
+  primitive/widgets (**9 → 0**), `features/settings` (**10 → 0**), `features/history` (**5 → 2**),
+  and `features/body` (**4 → 0**). The onboarding count remains **1 → 1** deliberately: its
+  "Bodyweight only" control is a `justify-between`/`p-4` card row containing a toggle, not a
+  centred Button action. The two remaining history buttons are Calendar's fixed `h-8 w-8`
+  previous/next icon controls; the Button primitive's own native `<button>` remains by design.
+  Added the real `align="left"` primitive prop for compound library result cards, so no migrated
+  call site uses conflicting colour, padding, border, or radius utilities in `className`.
+  Live-checked onboarding goal/schedule/equipment/start states, Home (`/`), Body recovery
+  (`/body`), muscle detail (`/body/muscle/1`), History (`/log`), Library (`/library`), exercise
+  detail, exercise history, Settings, and the Plan shell at 375px with coarse pointer: every
+  report measured `scrollWidth === clientWidth === 375`, and every visible interactive control
+  had height **≥44px**. Verification: focused UI suite **144/144**, exact
+  `npm --prefix app run test -- --run` **1106/1106 tests across 120 files**, lint passed with
+  the existing RestTimer exhaustive-deps warning, production build including
+  `check:public-build` passed, and `git diff --check` passed. The build retains the known large
+  exercise-content chunk warning.
+
 - **P4 — Hardened the public-build artifact safety gate (2026-08-18):** audited the complete
   deploy tree under `app/dist/` after production build, the source image manifest at
   `app/src/data/exercises.json`, the allowlisted public inputs in `app/public/`, and the gate

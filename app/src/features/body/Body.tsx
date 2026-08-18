@@ -424,16 +424,18 @@ function BodyCompositionView() {
                     </p>
                     {m.note && <p className="mt-1 text-xs text-muted-deep">{m.note}</p>}
                   </div>
-                  <button
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    radius="md"
                     onClick={() => {
                       if (confirm('Delete this snapshot?')) {
                         surface(deleteBodyMetric(m.id), 'Could not delete body metric', () => deleteBodyMetric(m.id))
                       }
                     }}
-                    className="rounded-md border border-ink/10 px-2 py-1 text-xs text-rose-300"
                   >
                     Delete
-                  </button>
+                  </Button>
                 </div>
               </li>
             ))}
@@ -656,16 +658,18 @@ function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
           <p className="mt-1 text-xs text-muted">{formatPose(photo.pose)}</p>
           {photo.note && <p className="mt-1 text-xs text-muted-deep">{photo.note}</p>}
         </div>
-        <button
+        <Button
+          variant="danger"
+          size="sm"
+          radius="md"
           onClick={() => {
             if (confirm('Delete this photo?')) {
               surface(deleteProgressPhoto(photo.id), 'Could not delete progress photo', () => deleteProgressPhoto(photo.id))
             }
           }}
-          className="rounded-md border border-ink/10 px-2 py-1 text-xs text-rose-300"
         >
           Delete
-        </button>
+        </Button>
       </div>
     </li>
   )
@@ -821,15 +825,16 @@ export default function Body() {
         <h1 className="ol-screen-title text-ink">Body</h1>
         <div className="mt-3 inline-flex max-w-full rounded-xl bg-surface p-1">
           {(['recovery', 'strength', 'composition', 'photos'] as const).map((v) => (
-            <button
+            <Button
               key={v}
+              variant={view === v ? 'primary' : 'ghost'}
+              size="sm"
+              radius="lg"
+              aria-pressed={view === v}
               onClick={() => setView(v)}
-              className={`rounded-lg px-3 py-1.5 text-sm font-medium capitalize sm:px-4 ${
-                view === v ? 'bg-accent text-accent-ink' : 'text-muted'
-              }`}
             >
               {v}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

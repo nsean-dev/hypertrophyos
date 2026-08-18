@@ -10,6 +10,7 @@ export type ButtonVariant =
   | 'selected'
 export type ButtonSize = 'xs' | 'sm' | 'md'
 export type ButtonRadius = 'md' | 'lg' | 'card' | 'full'
+export type ButtonAlign = 'center' | 'left'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant
@@ -20,6 +21,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    * Folding radius into the variant would have required a variant per combination.
    */
   radius?: ButtonRadius
+  /** Text alignment for compound action rows that place a card's content inside the button. */
+  align?: ButtonAlign
 }
 
 /*
@@ -68,19 +71,33 @@ const radiusClasses: Record<ButtonRadius, string> = {
   full: 'rounded-full',
 }
 
+const alignClasses: Record<ButtonAlign, string> = {
+  center: 'text-center',
+  left: 'text-left',
+}
+
 const Button = forwardRef<HTMLButtonElement, ButtonProps>(
   (
-    { className, variant = 'primary', size = 'md', radius = 'lg', type = 'button', ...props },
+    {
+      className,
+      variant = 'primary',
+      size = 'md',
+      radius = 'lg',
+      align = 'center',
+      type = 'button',
+      ...props
+    },
     ref,
   ) => {
     const classes = [
-      'inline-flex items-center justify-center text-center transition-colors',
+      'inline-flex items-center justify-center transition-colors',
       'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink',
       'focus-visible:shadow-[0_0_0_5px_#15110F]',
       'disabled:cursor-not-allowed disabled:opacity-50',
       radiusClasses[radius],
       sizeClasses[size],
       variantClasses[variant],
+      alignClasses[align],
       className,
     ]
       .filter(Boolean)

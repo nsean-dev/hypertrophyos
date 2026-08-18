@@ -97,9 +97,15 @@ export default function ExerciseDetail() {
   if (exercise.isCustom && editing) {
     return (
       <div className="flex flex-col gap-4 px-4 py-4">
-        <button onClick={() => setEditing(false)} className="self-start text-sm text-muted">
+        <Button
+          variant="ghost"
+          size="sm"
+          radius="md"
+          className="self-start"
+          onClick={() => setEditing(false)}
+        >
           Cancel editing
-        </button>
+        </Button>
         <CustomExerciseForm
           initial={exercise}
           onSaved={() => setEditing(false)}
@@ -111,9 +117,15 @@ export default function ExerciseDetail() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
+      <Button
+        variant="ghost"
+        size="sm"
+        radius="md"
+        className="self-start"
+        onClick={() => navigate(-1)}
+      >
         Back
-      </button>
+      </Button>
 
       <div>
         <h1 className="ol-screen-title text-ink">{exercise.name}</h1>
@@ -130,21 +142,25 @@ export default function ExerciseDetail() {
         <div className="flex items-center justify-between gap-3 rounded-lg border border-accent/20 bg-accent/5 p-3">
           <p className="text-xs text-muted">Private custom exercise</p>
           <div className="flex gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              radius="md"
               type="button"
               onClick={() => setEditing(true)}
-              className="rounded-md border border-ink/10 px-3 py-1.5 text-xs font-semibold text-ink"
             >
               Edit
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              radius="md"
               type="button"
               onClick={() => void remove()}
               disabled={deleting}
-              className="rounded-md border border-rose-400/30 px-3 py-1.5 text-xs font-semibold text-rose-400 disabled:opacity-50"
             >
               {deleting ? 'Deleting...' : 'Delete'}
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -182,18 +198,20 @@ export default function ExerciseDetail() {
               <p className="mt-1 text-xs text-rose-400">No exercise photos were saved. Workouts and backups are safe. Check your connection and retry.</p>
             )}
           </div>
-          <button
+          <Button
+            variant="outline"
+            size="sm"
+            radius="md"
             type="button"
             onClick={() => void saveImagesOffline()}
             disabled={offlineImageStatus === 'saving'}
-            className="rounded-md border border-ink/10 px-3 py-1.5 text-xs font-semibold text-ink disabled:opacity-50"
           >
             {offlineImageStatus === 'saving'
               ? 'Saving...'
               : offlineImageStatus === 'saved'
                 ? 'Saved offline'
                 : 'Save photos offline'}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -209,19 +227,25 @@ export default function ExerciseDetail() {
       )}
 
       <div className="flex gap-2">
-        <button
+        <Button
+          variant="outline"
+          size="md"
+          radius="lg"
           onClick={() => navigate(`/exercise/${exercise.id}/history`)}
-          className="flex-1 rounded-lg border border-ink/10 py-2.5 text-sm font-medium text-ink"
+          className="flex-1"
         >
           View history
-        </button>
+        </Button>
         {pickWorkoutId && (
-          <button
+          <Button
+            variant="primary"
+            size="md"
+            radius="lg"
+            className="flex-1"
             onClick={add}
-            className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-ink"
           >
             Add to workout
-          </button>
+          </Button>
         )}
       </div>
     </div>

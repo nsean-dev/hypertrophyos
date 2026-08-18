@@ -111,9 +111,15 @@ export default function ExerciseHistory() {
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <button onClick={() => navigate(-1)} className="self-start text-sm text-muted">
+      <Button
+        variant="ghost"
+        size="sm"
+        radius="md"
+        className="self-start"
+        onClick={() => navigate(-1)}
+      >
         Back
-      </button>
+      </Button>
       <h1 className="ol-screen-title text-ink">{exercise.name}</h1>
       <p className="-mt-2 text-xs text-muted-deep">{list.length} logged workouts</p>
 
