@@ -16,8 +16,10 @@ HypertrophyOS is currently a local-first browser application.
   free-exercise-db Unlicense source and are included in the production service
   worker's offline shell. The browser may also create derived runtime-cache
   copies when you explicitly prepare photos from Exercise Detail or Library;
-  those copies are not included in backups. The normal app does not require a
-  third-party photo request.
+  those copies are not included in backups. A legacy exercise-photo cache
+  migration may use the pinned jsDelivr free-exercise-db path, but the normal
+  current catalog uses same-origin files and does not require a third-party photo
+  request.
 - There is no built-in analytics, advertising, social feed, or workout-data
   upload in the local-first app.
 

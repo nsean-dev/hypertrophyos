@@ -4,6 +4,27 @@
 
 ---
 
+- **P4 — Hardened the public-build artifact safety gate (2026-08-18):** audited the complete
+  deploy tree under `app/dist/` after production build, the source image manifest at
+  `app/src/data/exercises.json`, the allowlisted public inputs in `app/public/`, and the gate
+  itself at `app/scripts/check-public-build.mjs`. The prior check proved required PWA files and
+  that bundled exercise images existed, but it did not reject extra artifacts, source maps,
+  filesystem paths, credential-shaped literals, development-only files, or arbitrary remote URL
+  literals. The gate now walks the output deterministically, rejects those classes plus symlinks,
+  compares the deployed exercise-image set exactly to the dataset, and scans emitted text assets
+  without reading the 1,746 legitimate JPEGs as text. The current audit found **1,807 deploy files**
+  (**1,746 exercise images**) and no source maps, local paths, credential-shaped values,
+  development artifacts, unexpected remote resource references, or extra exercise assets. The
+  only allowed runtime remote path is the documented pinned jsDelivr exercise-photo migration
+  path; React/Dexie diagnostic and SVG namespace URLs are non-fetch literals. The check remains
+  offline and is still invoked by the production `build` script. Mutation probes for a source map,
+  local path, API-key-shaped value, arbitrary remote URL, and `__design.html` each failed closed;
+  the clean artifact passed again afterward. Verification: `npm --prefix app run lint` passed with
+  the existing RestTimer exhaustive-deps warning, full `npm --prefix app run test` passed (**1105
+  tests across 120 files**), production `npm --prefix app run build` including `check:public-build`
+  passed, and `git diff --check` passed. The build retains the known large exercise-content chunk
+  warning.
+
 
 - **P4 — Guided workout execution-state verification (2026-08-18):** added a pure source-row cursor
   derivation for guided mode. It selects the first incomplete ordered workout slot, excludes warm-ups
