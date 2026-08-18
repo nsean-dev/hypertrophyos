@@ -1,4 +1,5 @@
-import { NavLink, Outlet, useNavigate } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
 import AppStatus from './AppStatus'
 import ErrorToast from './ErrorToast'
 import './workoutLog.css'
@@ -56,6 +57,13 @@ const tabs = [
 
 export default function Layout() {
   const navigate = useNavigate()
+  const location = useLocation()
+  const mainRef = useRef<HTMLElement>(null)
+
+  useEffect(() => {
+    mainRef.current?.focus()
+  }, [location])
+
   return (
     <div className="mx-auto flex h-full w-full max-w-6xl flex-col bg-base">
       {/* pt uses the iOS safe-area inset (see viewport-fit=cover in index.html): with
@@ -95,7 +103,7 @@ export default function Layout() {
 
       <AppStatus />
 
-      <main className="flex-1 overflow-y-auto pb-2">
+      <main ref={mainRef} tabIndex={-1} className="flex-1 overflow-y-auto pb-2">
         <Outlet />
       </main>
 

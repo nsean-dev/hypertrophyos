@@ -139,10 +139,24 @@ describe('Layout', () => {
     expect(workoutLink).not.toHaveAttribute('aria-current')
     expect(workoutLink).toHaveClass('text-muted-deep')
 
-    await user.click(workoutLink)
+    workoutLink.focus()
+    await user.keyboard('{Enter}')
 
     expect(screen.getByRole('heading', { name: 'Workout screen' })).toBeVisible()
     expectOnlyTabActive('Workout')
+  })
+
+  it('moves keyboard focus to the new route content after navigation', async () => {
+    const user = userEvent.setup()
+    renderLayout('/workout/session-1')
+
+    const workoutLink = screen.getByRole('link', { name: 'Workout' })
+    workoutLink.focus()
+    await user.keyboard('{Enter}')
+
+    const main = screen.getByRole('main')
+    expect(main).toHaveAttribute('tabindex', '-1')
+    expect(document.activeElement).toBe(main)
   })
 })
 
