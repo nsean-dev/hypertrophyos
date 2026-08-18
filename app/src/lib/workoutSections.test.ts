@@ -3,6 +3,7 @@ import {
   buildGroupedWorkoutExercises,
   buildUngroupedWorkoutExercises,
   buildWorkoutSections,
+  deriveGuidedIndex,
 } from './workoutSections'
 import type { WorkoutExercise } from '../types'
 
@@ -63,6 +64,20 @@ describe('buildWorkoutSections', () => {
     ])
   })
 
+  it('sorts malformed order values after valid source rows without throwing', () => {
+    const sections = buildWorkoutSections([
+      exercise('invalid-order', Number.NaN, null),
+      exercise('second', 2, null),
+      exercise('first', 1, null),
+    ])
+
+    expect(sections.flatMap((section) => section.exercises.map((item) => item.exerciseId))).toEqual([
+      'first',
+      'second',
+      'invalid-order',
+    ])
+  })
+
   it('keeps a three-member circuit in one ordered execution section', () => {
     const sections = buildWorkoutSections([
       exercise('push', 0, 4),
@@ -117,5 +132,68 @@ describe('buildWorkoutSections', () => {
 
     expect(ungrouped.map((item) => item.orderIndex)).toEqual([0, 1, 2])
     expect(ungrouped.map((item) => item.supersetGroup)).toEqual([null, null, 3])
+  })
+})
+
+describe('deriveGuidedIndex', () => {
+  it('starts at the first required slot and never skips an untouched slot', () => {
+    const first = exercise('first', 0, 1)
+    const second = { ...exercise('second', 1, 1), targetSets: 1 }
+    const activity = {
+      ...exercise('activity', 2, null),
+      targetSets: 1,
+      targetReps: null,
+      targetDurationS: 30,
+    }
+    const execution = buildWorkoutSections([first, second, activity]).flatMap((section) => section.exercises)
+
+    expect(deriveGuidedIndex(execution, [])).toBe(0)
+    expect(deriveGuidedIndex(execution, [
+      { workoutExerciseId: first.id, isWarmup: true },
+      { workoutExerciseId: second.id, isWarmup: false },
+      { workoutExerciseId: 'removed-slot', isWarmup: false },
+    ])).toBe(0)
+    expect(deriveGuidedIndex(execution, [
+      { workoutExerciseId: first.id, isWarmup: false },
+      { workoutExerciseId: first.id, isWarmup: false },
+      { workoutExerciseId: first.id, isWarmup: false },
+      { workoutExerciseId: second.id, isWarmup: false },
+    ])).toBe(2)
+  })
+
+  it('keeps the last slot selected after every strength and activity slot is complete', () => {
+    const execution = [
+      exercise('strength', 0, null),
+      { ...exercise('activity', 1, null), targetSets: 1, targetReps: null, targetDurationS: 30 },
+    ]
+
+    expect(deriveGuidedIndex(execution, [
+      { workoutExerciseId: 'strength', isWarmup: false },
+      { workoutExerciseId: 'strength', isWarmup: false },
+      { workoutExerciseId: 'strength', isWarmup: false },
+      { workoutExerciseId: 'activity', isWarmup: false },
+    ])).toBe(1)
+  })
+
+  it('handles empty and malformed prescriptions defensively', () => {
+    expect(deriveGuidedIndex([], [])).toBe(0)
+
+    const malformed = [
+      { ...exercise('nan-target', 0, null), targetSets: Number.NaN },
+      { ...exercise('zero-target', 1, null), targetSets: 0 },
+      { ...exercise('missing-target', 2, null), targetSets: null },
+    ]
+
+    expect(deriveGuidedIndex(malformed, [
+      { workoutExerciseId: 'not-in-execution', isWarmup: false },
+    ])).toBe(0)
+    expect(deriveGuidedIndex(malformed, [
+      { workoutExerciseId: 'nan-target', isWarmup: false },
+    ])).toBe(1)
+    expect(deriveGuidedIndex(malformed, [
+      { workoutExerciseId: 'nan-target', isWarmup: false },
+      { workoutExerciseId: 'zero-target', isWarmup: false },
+      { workoutExerciseId: 'missing-target', isWarmup: false },
+    ])).toBe(2)
   })
 })

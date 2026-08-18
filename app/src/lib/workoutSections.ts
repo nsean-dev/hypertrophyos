@@ -1,4 +1,4 @@
-import type { WorkoutExercise } from '../types'
+import type { ExerciseSet, WorkoutExercise } from '../types'
 
 export interface WorkoutSection {
   /** Null for a standalone exercise; otherwise the persisted superset group id. */
@@ -7,7 +7,46 @@ export interface WorkoutSection {
 }
 
 function orderedExercises(exercises: readonly WorkoutExercise[]): WorkoutExercise[] {
-  return [...exercises].sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
+  return [...exercises].sort((a, b) => {
+    const aOrder = Number.isFinite(a.orderIndex) ? a.orderIndex : Number.POSITIVE_INFINITY
+    const bOrder = Number.isFinite(b.orderIndex) ? b.orderIndex : Number.POSITIVE_INFINITY
+    return aOrder - bOrder || a.id.localeCompare(b.id)
+  })
+}
+
+function requiredGuidedSetCount(exercise: Pick<WorkoutExercise, 'targetSets'>): number {
+  if (typeof exercise.targetSets !== 'number' || !Number.isFinite(exercise.targetSets)) return 1
+  return exercise.targetSets > 0 ? Math.max(1, Math.round(exercise.targetSets)) : 1
+}
+
+/**
+ * Selects the first execution slot that still needs a source logged set.
+ *
+ * The cursor is deliberately derived from ExerciseSet rows rather than from a
+ * persisted UI pointer. Warm-ups and sets belonging to removed/unknown slots
+ * cannot complete an execution slot. When every slot is complete, the last
+ * slot remains the useful editing position; an empty execution list returns 0.
+ */
+export function deriveGuidedIndex(
+  exercises: readonly WorkoutExercise[],
+  sets: readonly Pick<ExerciseSet, 'workoutExerciseId' | 'isWarmup'>[],
+): number {
+  if (exercises.length === 0) return 0
+
+  const workingSetCounts = new Map<string, number>()
+  for (const set of sets) {
+    if (set.isWarmup || typeof set.workoutExerciseId !== 'string') continue
+    workingSetCounts.set(
+      set.workoutExerciseId,
+      (workingSetCounts.get(set.workoutExerciseId) ?? 0) + 1,
+    )
+  }
+
+  const firstIncomplete = exercises.findIndex((exercise) => {
+    if (!exercise || typeof exercise.id !== 'string' || exercise.id.length === 0) return true
+    return (workingSetCounts.get(exercise.id) ?? 0) < requiredGuidedSetCount(exercise)
+  })
+  return firstIncomplete >= 0 ? firstIncomplete : exercises.length - 1
 }
 
 /**
@@ -64,8 +103,9 @@ export function buildUngroupedWorkoutExercises(
  * a standalone section because it cannot be executed as a group.
  */
 export function buildWorkoutSections(exercises: readonly WorkoutExercise[]): WorkoutSection[] {
+  const ordered = orderedExercises(exercises)
   const membersByGroup = new Map<number, WorkoutExercise[]>()
-  for (const exercise of exercises) {
+  for (const exercise of ordered) {
     if (exercise.supersetGroup == null) continue
     const members = membersByGroup.get(exercise.supersetGroup) ?? []
     members.push(exercise)
@@ -80,7 +120,7 @@ export function buildWorkoutSections(exercises: readonly WorkoutExercise[]): Wor
   const sections: WorkoutSection[] = []
   const sectionByGroup = new Map<number, WorkoutSection>()
 
-  for (const exercise of exercises) {
+  for (const exercise of ordered) {
     const group = exercise.supersetGroup
     if (group == null || !validGroups.has(group)) {
       sections.push({ supersetGroup: null, exercises: [exercise] })

@@ -5,6 +5,18 @@
 ---
 
 
+- **P4 — Guided workout execution-state verification (2026-08-18):** added a pure source-row cursor
+  derivation for guided mode. It selects the first incomplete ordered workout slot, excludes warm-ups
+  and orphan set rows, handles empty/completed/malformed prescriptions, and leaves manual previous/next
+  navigation transient. Active-workout coverage now verifies skipped untouched slots, mixed strength and
+  activity execution, superset flattening, route reload, pause/resume, completed-session editing, and
+  retention of prior logged-set history after remount. Guided-card coverage also verifies source rows are
+  re-read when returning to an earlier exercise. No persisted cursor or schema change was introduced.
+  Verification: focused guided suite (**62/62 tests across 3 files**), `npm --prefix app run lint`, full
+  Vitest suite (**1088/1088 tests across 119 files**), `npm --prefix app run build` including
+  `check:public-build`, and `git diff --check` pass. Build retains the known large exercise-content
+  chunk warning.
+
 - **Fix — a true 1-rep max was credited 3.3% heavier than it was lifted (2026-08-18):** found by
   checking the strength engine against its own spec rather than against its tests.
   `Strength-Scoring-Spec.md` §1 states, and `est1RM`'s own doc comment promises, a **low-rep guard**:

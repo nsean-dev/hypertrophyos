@@ -676,4 +676,23 @@ describe('GuidedExerciseLogCard', () => {
     await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
     expect(onPrevious).toHaveBeenCalledOnce()
   })
+
+  it('re-reads the source set history when returning to a prior guided exercise', () => {
+    setRows = [
+      makeSet({ id: 'prior-working-set', reps: 10, weightKg: 82.5, note: 'keep this cue' }),
+      makeSet({ id: 'prior-warmup-set', isWarmup: true, reps: 5, weightKg: 40 }),
+    ]
+
+    const view = renderCard()
+    const previousSets = screen.getByRole('heading', { name: 'Previous sets' }).parentElement?.parentElement
+    expect(previousSets).toHaveTextContent('82.5 kg')
+    expect(screen.getByText('10')).toBeVisible()
+
+    view.unmount()
+    renderCard()
+
+    expect(screen.getByRole('heading', { name: 'Previous sets' }).parentElement?.parentElement)
+      .toHaveTextContent('82.5 kg')
+    expect(screen.getByText('10')).toBeVisible()
+  })
 })
