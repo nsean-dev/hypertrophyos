@@ -3,19 +3,32 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { MockDexie } = vi.hoisted(() => {
+  interface FailureController {
+    consumeFailure(table: string, operation: string): void
+  }
+
   class MockTable<T extends { id: string }> {
     private readonly rows = new Map<string, T>()
+    private readonly owner: FailureController
+    private readonly tableName: string
+
+    constructor(owner: FailureController, tableName: string) {
+      this.owner = owner
+      this.tableName = tableName
+    }
 
     async get(id: string): Promise<T | undefined> {
       return this.rows.get(id)
     }
 
     async put(row: T): Promise<string> {
+      this.owner.consumeFailure(this.tableName, 'put')
       this.rows.set(row.id, row)
       return row.id
     }
 
     async bulkPut(rows: T[]): Promise<void> {
+      this.owner.consumeFailure(this.tableName, 'bulkPut')
       for (const row of rows) await this.put(row)
     }
 
@@ -30,6 +43,15 @@ const { MockDexie } = vi.hoisted(() => {
     async clear(): Promise<void> {
       this.rows.clear()
     }
+
+    snapshot(): Map<string, T> {
+      return new Map(this.rows)
+    }
+
+    restore(snapshot: Map<string, T>): void {
+      this.rows.clear()
+      for (const [id, row] of snapshot) this.rows.set(id, row)
+    }
   }
 
   class MockDexie {
@@ -39,21 +61,22 @@ const { MockDexie } = vi.hoisted(() => {
       return MockDexie.databases.has(name)
     }
 
-    workouts = new MockTable()
-    workoutExercises = new MockTable()
-    exerciseSets = new MockTable()
-    settings = new MockTable()
-    planConfig = new MockTable()
-    bodyMetrics = new MockTable()
-    progressPhotos = new MockTable()
-    gymProfiles = new MockTable()
-    gymEquipment = new MockTable()
-    programs = new MockTable()
-    workoutTemplates = new MockTable()
-    templateExercises = new MockTable()
-    programCycleOverrides = new MockTable()
-    exerciseFeedback = new MockTable()
-    customExercises = new MockTable()
+    workouts = new MockTable(this, 'workouts')
+    workoutExercises = new MockTable(this, 'workoutExercises')
+    exerciseSets = new MockTable(this, 'exerciseSets')
+    settings = new MockTable(this, 'settings')
+    planConfig = new MockTable(this, 'planConfig')
+    bodyMetrics = new MockTable(this, 'bodyMetrics')
+    progressPhotos = new MockTable(this, 'progressPhotos')
+    gymProfiles = new MockTable(this, 'gymProfiles')
+    gymEquipment = new MockTable(this, 'gymEquipment')
+    programs = new MockTable(this, 'programs')
+    workoutTemplates = new MockTable(this, 'workoutTemplates')
+    templateExercises = new MockTable(this, 'templateExercises')
+    programCycleOverrides = new MockTable(this, 'programCycleOverrides')
+    exerciseFeedback = new MockTable(this, 'exerciseFeedback')
+    customExercises = new MockTable(this, 'customExercises')
+    private failure: { table: string; operation: string } | null = null
 
     constructor(name: string) {
       const existing = MockDexie.databases.get(name)
@@ -95,12 +118,33 @@ const { MockDexie } = vi.hoisted(() => {
 
     static async clearAll(): Promise<void> {
       for (const database of MockDexie.databases.values()) {
+        database.clearFailure()
         await Promise.all(database.tableList().map((table) => table.clear()))
       }
     }
 
+    failNext(table: string, operation: string): void {
+      this.failure = { table, operation }
+    }
+
+    clearFailure(): void {
+      this.failure = null
+    }
+
+    consumeFailure(table: string, operation: string): void {
+      if (!this.failure || this.failure.table !== table || this.failure.operation !== operation) return
+      this.failure = null
+      throw new Error(`Injected ${table}.${operation} failure`)
+    }
+
     async transaction<T>(_mode: string, _tables: unknown, scope: () => Promise<T>): Promise<T> {
-      return scope()
+      const snapshots = this.tableList().map((table) => ({ table, snapshot: table.snapshot() }))
+      try {
+        return await scope()
+      } catch (error) {
+        for (const { table, snapshot } of snapshots) table.restore(snapshot)
+        throw error
+      }
     }
 
     close(): void {
@@ -224,6 +268,30 @@ describe('early database schema upgrades', () => {
 
     expect(put).not.toHaveBeenCalled()
     await expect(db.planConfig.get('singleton')).resolves.toEqual(persistedPlan)
+  })
+
+  it('rolls back every table in the mocked Dexie transaction after an injected write failure', async () => {
+    const testDb = db as unknown as InstanceType<typeof MockDexie>
+    await testDb.workouts.put({ id: 'w-existing' })
+    await testDb.workoutExercises.put({ id: 'we-existing' })
+    await testDb.exerciseSets.put({ id: 'set-existing' })
+    testDb.failNext('exerciseSets', 'bulkPut')
+
+    await expect(
+      testDb.transaction(
+        'rw',
+        [testDb.workouts, testDb.workoutExercises, testDb.exerciseSets],
+        async () => {
+          await testDb.workouts.put({ id: 'w-new' })
+          await testDb.workoutExercises.bulkPut([{ id: 'we-new' }])
+          await testDb.exerciseSets.bulkPut([{ id: 'set-new' }])
+        },
+      ),
+    ).rejects.toThrow(/injected exerciseSets\.bulkPut failure/i)
+
+    await expect(testDb.workouts.toArray()).resolves.toEqual([{ id: 'w-existing' }])
+    await expect(testDb.workoutExercises.toArray()).resolves.toEqual([{ id: 'we-existing' }])
+    await expect(testDb.exerciseSets.toArray()).resolves.toEqual([{ id: 'set-existing' }])
   })
 
   it('normalizes malformed optional plan arrays without throwing', async () => {
