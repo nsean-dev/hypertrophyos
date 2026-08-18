@@ -20,7 +20,7 @@ import { formatWeight } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { getExercise } from '../../db/content'
 import { activityModeForWorkoutExercise } from '../../lib/activity'
-import { buildWorkoutSections } from '../../lib/workoutSections'
+import { buildWorkoutSections, deriveGuidedIndex } from '../../lib/workoutSections'
 import type { WorkoutExercise } from '../../types'
 import ExerciseLogCard from './ExerciseLogCard'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
@@ -50,6 +50,7 @@ export default function ActiveWorkout() {
   const [selectedForSuperset, setSelectedForSuperset] = useState<string[]>([])
   const [supersetBusy, setSupersetBusy] = useState(false)
   const [supersetMessage, setSupersetMessage] = useState<string | null>(null)
+  const guidedInitializationKeyRef = useRef<string | null>(null)
   const dialogReturnFocusRef = useRef<HTMLButtonElement | null>(null)
   const finishCancelRef = useRef<HTMLButtonElement>(null)
   const discardCancelRef = useRef<HTMLButtonElement>(null)
@@ -79,6 +80,10 @@ export default function ActiveWorkout() {
     () => workoutSections.flatMap((section) => section.exercises),
     [workoutSections],
   )
+  const executionKey = useMemo(
+    () => executionExerciseList.map((exercise) => exercise.id).join('\u001f'),
+    [executionExerciseList],
+  )
   const supersetGroups = useMemo(
     () =>
       [...new Set(exerciseList.flatMap((exercise) =>
@@ -89,12 +94,20 @@ export default function ActiveWorkout() {
 
   useEffect(() => {
     const count = executionExerciseList.length
-    if (count === 0) {
-      setGuidedIndex(0)
-    } else if (guidedIndex >= count) {
-      setGuidedIndex(count - 1)
+    setGuidedIndex((current) => count === 0 ? 0 : Math.min(current, count - 1))
+  }, [executionExerciseList])
+
+  useEffect(() => {
+    if (!guidedMode) {
+      guidedInitializationKeyRef.current = null
+      return
     }
-  }, [executionExerciseList, guidedIndex])
+    if (allSets == null) return
+    const initializationKey = `${workoutId}:${executionKey}`
+    if (guidedInitializationKeyRef.current === initializationKey) return
+    guidedInitializationKeyRef.current = initializationKey
+    setGuidedIndex(deriveGuidedIndex(executionExerciseList, allSets))
+  }, [allSets, executionExerciseList, executionKey, guidedMode, workoutId])
 
   useEffect(() => {
     const dialogOpen = finishOpen || discardOpen

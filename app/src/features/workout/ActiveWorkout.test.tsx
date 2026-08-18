@@ -150,6 +150,7 @@ vi.mock('./GuidedExerciseLogCard', () => ({
   }) => (
     <div>
       <div>Guided exercise: {we.exerciseId}</div>
+      <div>Logged sets: {setRows.filter((set) => set.workoutExerciseId === we.id && !set.isWarmup).length}</div>
       <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
       <button onClick={onPrevious} disabled={isFirst}>
         ← Previous exercise
@@ -694,6 +695,132 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
     expect(screen.getByRole('button', { name: '← Previous exercise' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeEnabled()
+  })
+
+  it('initializes from source rows and returns to the first untouched slot after a skipped route reload', async () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, targetSets: 1 },
+      { ...secondWorkoutExercise, targetSets: 1 },
+      { ...workoutExercise, id: 'workout-exercise-3', exerciseId: 'deadlift', orderIndex: 2, targetSets: 1 },
+    ]
+    setRows = [makeSet({ id: 'completed-first', workoutExerciseId: workoutExercise.id })]
+    const user = userEvent.setup()
+
+    const view = renderWorkout()
+    await user.click(guidedToggle())
+    expect(screen.getByText('Exercise 2 of 3')).toBeVisible()
+    expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Next exercise →' }))
+    expect(screen.getByText('Guided exercise: deadlift')).toBeVisible()
+
+    view.unmount()
+    renderWorkout()
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Exercise 2 of 3')).toBeVisible()
+    expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+    expect(screen.queryByText('Guided exercise: deadlift')).not.toBeInTheDocument()
+  })
+
+  it('starts completed sessions at the last editable execution slot and retains prior set history', async () => {
+    workoutRow = completedWorkout
+    workoutExerciseRows = [
+      { ...workoutExercise, targetSets: 1 },
+      { ...secondWorkoutExercise, targetSets: 1 },
+    ]
+    setRows = [
+      makeSet({ id: 'completed-first', workoutExerciseId: workoutExercise.id }),
+      makeSet({ id: 'completed-second', workoutExerciseId: secondWorkoutExercise.id }),
+    ]
+    const user = userEvent.setup()
+
+    const view = renderWorkout()
+    await user.click(guidedToggle())
+    expect(screen.getByText('Exercise 2 of 2')).toBeVisible()
+    expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
+    expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
+    expect(screen.getByText('Logged sets: 1')).toBeVisible()
+
+    view.unmount()
+    renderWorkout()
+    await user.click(guidedToggle())
+    expect(screen.getByText('Exercise 2 of 2')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
+    expect(screen.getByText('Logged sets: 1')).toBeVisible()
+  })
+
+  it('preserves the source-derived cursor and logged history across pause and resume', async () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, targetSets: 1 },
+      { ...secondWorkoutExercise, targetSets: 1 },
+    ]
+    setRows = [makeSet({ id: 'paused-first', workoutExerciseId: workoutExercise.id })]
+    const user = userEvent.setup()
+
+    const view = renderWorkout()
+    await user.click(guidedToggle())
+    expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Pause' }))
+
+    await waitFor(() => {
+      expect(mocks.pauseWorkout).toHaveBeenCalledWith(workout.id)
+      expect(mocks.navigate).toHaveBeenCalledWith('/')
+    })
+
+    workoutRow = { ...workout, status: 'planned' }
+    view.unmount()
+    renderWorkout()
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
+    expect(screen.getByText('Logged sets: 1')).toBeVisible()
+  })
+
+  it('keeps mixed strength and activity slots in one source-derived guided sequence', async () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, targetSets: 1 },
+      { ...secondWorkoutExercise, exerciseId: 'treadmill', targetSets: 1, targetReps: null, targetDurationS: 30 },
+      { ...workoutExercise, id: 'workout-exercise-3', exerciseId: 'row', orderIndex: 2, targetSets: 1 },
+    ]
+    setRows = [
+      makeSet({ id: 'strength-set', workoutExerciseId: workoutExercise.id }),
+      makeSet({ id: 'activity-set', workoutExerciseId: secondWorkoutExercise.id, durationS: 30 }),
+    ]
+    mocks.getExercise.mockImplementation((id: string) => ({ category: id === 'treadmill' ? 'cardio' : 'strength' }))
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Exercise 3 of 3')).toBeVisible()
+    expect(screen.getByText('Guided exercise: row')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
+    expect(screen.getByText('Activity exercise: treadmill')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '← Previous exercise' }))
+    expect(screen.getByText('Logged sets: 1')).toBeVisible()
+  })
+
+  it('handles empty and malformed execution rows without losing valid source order', async () => {
+    workoutExerciseRows = []
+    const user = userEvent.setup()
+    const emptyView = renderWorkout()
+
+    expect(screen.queryByRole('button', { name: 'Enable guided mode' })).not.toBeInTheDocument()
+    emptyView.unmount()
+
+    workoutExerciseRows = [
+      { ...workoutExercise, id: 'invalid-order', exerciseId: 'invalid-order', orderIndex: Number.NaN, targetSets: 1 },
+      { ...secondWorkoutExercise, exerciseId: 'first-valid', orderIndex: 1, targetSets: 1 },
+    ]
+    renderWorkout()
+    await user.click(guidedToggle())
+
+    expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
+    expect(screen.getByText('Guided exercise: first-valid')).toBeVisible()
   })
 
   it('routes cardio slots through the activity card in standard and guided views', async () => {
