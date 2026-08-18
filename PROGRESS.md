@@ -33,6 +33,29 @@
   `npm --prefix app run lint`, `npm --prefix app run test` (**1037/1037 tests across 119 files**),
   `npm --prefix app run build`, and `git diff --check` pass. Build retains the known large
   exercise-content chunk warning.
+- **UI refactor — accent action button converged on `size="sm"` (2026-08-18):** grouping every
+  remaining raw `<button>` by style signature *with pure-layout utilities ignored* exposed the
+  single largest cluster left in the codebase: `bg-accent px-3 py-2 rounded-lg text-xs
+  font-semibold text-accent-ink` — 15 sites across 6 files, plus a `px-3 py-1.5` sibling in 4 more.
+
+  **The size scale could not express it.** `sm` matched the padding but not the type (0.875rem vs
+  0.75rem); `xs` matched the type but not the padding. That is a genuine gap, not an oversight in
+  the call sites, so the migration was blocked on a design decision rather than on effort. The
+  options were a fourth size sharing `sm`'s padding and differing only in type (pixel-exact, but
+  the scale stops being a progression), a separate type axis (most expressive, third prop on every
+  call site), or converging. **Sean chose to converge**, accepting the 0.75rem → 0.875rem label.
+  Converging is the point of the primitive and the larger action label is the better default.
+
+  20 call sites across 9 files now read `<Button size="sm">` — `variant="primary"` and
+  `radius="lg"` are already the defaults, so only genuine layout utilities remain in `className`.
+  Per-site `disabled:opacity-*` was dropped in favour of the component's, since two conflicting
+  opacity utilities on one element resolve by stylesheet order with no `tailwind-merge` present.
+  `AppStatus` imports from `./Button` rather than `../../ui`, being inside `ui/` itself.
+
+  Non-test raw `<button>` count: 192 → 172. Verified: `tsc -b` clean, `oxlint` clean, 1069/1069
+  tests pass. `PlanScreen.test.tsx` was re-run 5x in isolation after a single timeout failure, to
+  confirm it was contention from the dispatcher's concurrent full-suite gate and not a regression.
+
 - **UI refactor — Button primitive extended and migrated further (2026-08-18):** continues the
   2026-08-14 work, which had migrated only `app/src/ui/widgets/` and listed eight directories still
   holding raw buttons. Done in a separate git worktree so it could run alongside the dispatcher
