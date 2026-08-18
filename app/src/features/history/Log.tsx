@@ -15,6 +15,7 @@ import { localDateInputToMs, localDateInputValue, localDayKey } from '../../lib/
 import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { MedalIcon } from '../../ui/icons'
 import Calendar from './Calendar'
+import { Button } from '../../ui'
 
 interface Summary {
   id: string
@@ -201,13 +202,12 @@ export default function Log() {
             </label>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
+            <Button
+      size="sm"
               type="submit"
-              disabled={pastSaving}
-              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-50"
-            >
+              disabled={pastSaving}>
               {pastSaving ? 'Creating...' : 'Create past workout'}
-            </button>
+            </Button>
             {pastError && <p role="alert" className="text-xs text-rose-400">{pastError}</p>}
           </div>
         </form>
@@ -218,13 +218,12 @@ export default function Log() {
           title="No completed workouts yet"
           description="History stays empty until a workout is completed."
           action={(
-            <button
+            <Button
+      size="sm"
               type="button"
-              onClick={() => setPastFormOpen(true)}
-              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
-            >
+              onClick={() => setPastFormOpen(true)}>
               Add past workout
-            </button>
+            </Button>
           )}
         />
       ) : (

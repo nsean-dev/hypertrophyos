@@ -16,6 +16,7 @@ import TrendChart from '../../ui/TrendChart'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import type { ExerciseSet } from '../../types'
+import { Button } from '../../ui'
 
 interface Session {
   date: number
@@ -65,13 +66,12 @@ export default function ExerciseHistory() {
         title="Exercise not found"
         description="This exercise is no longer available. Return to the library and choose another one."
         action={(
-          <button
+          <Button
+      size="sm"
             type="button"
-            onClick={() => navigate('/library')}
-            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
-          >
+            onClick={() => navigate('/library')}>
             Open exercise library
-          </button>
+          </Button>
         )}
       />
     )
@@ -192,13 +192,12 @@ export default function ExerciseHistory() {
           title="No history for this exercise yet"
           description="Log this exercise in a workout to start building its history."
           action={(
-            <button
+            <Button
+      size="sm"
               type="button"
-              onClick={() => navigate('/')}
-              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
-            >
+              onClick={() => navigate('/')}>
               Open Workout
-            </button>
+            </Button>
           )}
         />
       ) : (

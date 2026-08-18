@@ -24,6 +24,7 @@ import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import BodyMap from './BodyMap'
 import type { BodyMetric, ProgressPhoto, ProgressPhotoPose, Region, Units } from '../../types'
+import { Button } from '../../ui'
 
 const DAY_MS = 86_400_000
 const MAX_PROGRESS_PHOTO_FILE_BYTES = 6_000_000
@@ -392,13 +393,11 @@ function BodyCompositionView() {
           <p className="min-h-4 text-xs text-muted-deep" aria-live="polite">
             {message}
           </p>
-          <button
+          <Button
             type="submit"
-            disabled={saving}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
-          >
+            disabled={saving}>
             {saving ? 'Saving...' : 'Save'}
-          </button>
+          </Button>
         </div>
       </form>
 
@@ -573,13 +572,11 @@ function ProgressPhotosView() {
           <p className="min-h-4 text-xs text-muted-deep" aria-live="polite">
             {message}
           </p>
-          <button
+          <Button
             type="submit"
-            disabled={saving}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
-          >
+            disabled={saving}>
             {saving ? 'Saving...' : 'Save'}
-          </button>
+          </Button>
         </div>
       </form>
 

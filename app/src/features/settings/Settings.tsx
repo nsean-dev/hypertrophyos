@@ -31,6 +31,7 @@ import {
   type PwaInstallState,
 } from '../../ui/pwaInstall'
 import type { Units } from '../../types'
+import { Button } from '../../ui'
 
 export default function Settings() {
   const settings = useSettings()
@@ -304,13 +305,11 @@ export default function Settings() {
         </p>
 
         <div className="flex flex-wrap gap-2">
-          <button
+          <Button
             onClick={() => fileRef.current?.click()}
-            disabled={importing}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
-          >
+            disabled={importing}>
             {importing ? 'Importing...' : 'Import CSV'}
-          </button>
+          </Button>
           <button
             onClick={loadSample}
             disabled={importing}
@@ -423,12 +422,10 @@ export default function Settings() {
         </p>
 
         <div className="flex flex-wrap gap-2">
-          <button
-            onClick={doBackup}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink"
-          >
+          <Button
+            onClick={doBackup}>
             Export backup
-          </button>
+          </Button>
           <button
             onClick={() => backupFileRef.current?.click()}
             disabled={restoring}

@@ -8,6 +8,7 @@ import { parseNonNegative } from '../../lib/num'
 import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingSplits'
 import { formatErrorMessage, reportError } from '../../ui/errors'
 import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit, Units } from '../../types'
+import { Button } from '../../ui'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 const DAY_OPTIONS = [
@@ -32,15 +33,14 @@ function Segmented<T extends string>({
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
-        <button
+        <Button
           key={o.value}
+          size="sm"
+          variant={value === o.value ? 'primary' : 'secondary'}
           onClick={() => onChange(o.value)}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-            value === o.value ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-          }`}
         >
           {o.label}
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -257,18 +257,16 @@ export default function Onboarding() {
                 {LIMITATION_OPTIONS.map((option) => {
                   const on = limitationTags.includes(option.value)
                   return (
-                    <button
+                    <Button
                       key={option.value}
-                      type="button"
+                      size="xs"
+                      variant={on ? 'selected' : 'secondary'}
                       aria-pressed={on}
                       title={option.detail}
                       onClick={() => toggleLimitation(option.value)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                        on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
-                      }`}
                     >
                       {option.label}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -322,15 +320,15 @@ export default function Onboarding() {
                 {DAY_OPTIONS.map((day) => {
                   const on = scheduleDays.includes(day.value)
                   return (
-                    <button
+                    <Button
                       key={day.value}
+                      size="xs"
+                      variant={on ? 'primary' : 'secondary'}
+                      aria-pressed={on}
                       onClick={() => toggleScheduleDay(day.value)}
-                      className={`rounded-lg px-2 py-2 text-xs font-semibold ${
-                        on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-                      }`}
                     >
                       {day.label}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -384,16 +382,16 @@ export default function Onboarding() {
                 {EQUIPMENT.map((item) => {
                   const on = equipment.includes(item)
                   return (
-                    <button
+                    <Button
                       key={item}
+                      size="xs"
+                      variant={on ? 'selected' : 'secondary'}
+                      aria-pressed={on}
                       disabled={bodyweightOnly}
                       onClick={() => toggleEquipment(item)}
-                      className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
-                        on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
-                      }`}
                     >
                       {item}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -434,20 +432,17 @@ export default function Onboarding() {
 
       <footer className="flex shrink-0 items-center gap-2 border-t border-ink/[0.07] pt-4">
         {canBack && (
-          <button
-            onClick={() => setStep((s) => s - 1)}
-            className="rounded-lg border border-ink/10 px-4 py-2 text-sm text-muted"
-          >
+          <Button variant="outline" onClick={() => setStep((s) => s - 1)}>
             Back
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          className="flex-1"
           onClick={() => (isLast ? finish() : setStep((s) => s + 1))}
           disabled={saving}
-          className="flex-1 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-accent-ink disabled:opacity-50"
         >
           {isLast ? (saving ? 'Saving...' : 'Start training') : 'Next'}
-        </button>
+        </Button>
       </footer>
       {error && <p className="mt-3 text-center text-xs text-rose-300">{error}</p>}
     </div>

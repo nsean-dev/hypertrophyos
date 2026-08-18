@@ -25,6 +25,7 @@ import { estimateCalories } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { WorkoutExercise } from '../../types'
+import { Button } from '../../ui'
 
 type CardFormat = 'svg' | 'png'
 
@@ -189,13 +190,12 @@ export default function WorkoutDetail() {
         title="Workout not found"
         description="This workout is no longer available on this device. Return to your history to choose another one."
         action={(
-          <button
+          <Button
+      size="sm"
             type="button"
-            onClick={() => navigate('/log')}
-            className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink"
-          >
+            onClick={() => navigate('/log')}>
             Open history
-          </button>
+          </Button>
         )}
       />
     )
@@ -396,39 +396,34 @@ export default function WorkoutDetail() {
           >
             Edit workout
           </button>
-          <button
-            onClick={copyReport}
-            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
-          >
+          <Button
+      variant="outline" radius="card" size="sm"
+            onClick={copyReport}>
             Copy report
-          </button>
-          <button
-            onClick={shareReport}
-            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted"
-          >
+          </Button>
+          <Button
+      variant="outline" radius="card" size="sm"
+            onClick={shareReport}>
             Share report
-          </button>
-          <button
+          </Button>
+          <Button
+      variant="outline" radius="card" size="sm"
             onClick={() => void exportCard('svg')}
-            disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}
-            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
-          >
+            disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}>
             {cardExporting && cardFormat === 'svg' ? 'Building card...' : 'Export card'}
-          </button>
-          <button
+          </Button>
+          <Button
+      variant="outline" radius="card" size="sm"
             onClick={() => void exportCard('png')}
-            disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}
-            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
-          >
+            disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}>
             {cardExporting && cardFormat === 'png' ? 'Building PNG...' : 'Export PNG'}
-          </button>
-          <button
+          </Button>
+          <Button
+      variant="outline" radius="card" size="sm"
             onClick={saveTemplate}
-            disabled={savingTemplate || blocks.length === 0}
-            className="rounded-card border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-40"
-          >
+            disabled={savingTemplate || blocks.length === 0}>
             {savingTemplate ? 'Saving...' : 'Save as template'}
-          </button>
+          </Button>
           {copyStatus && <span className="text-xs text-muted-deep">{copyStatus}</span>}
           {shareStatus && <span className="text-xs text-muted-deep">{shareStatus}</span>}
           {cardStatus && <span className="text-xs text-muted-deep">{cardStatus}</span>}
@@ -455,14 +450,13 @@ export default function WorkoutDetail() {
             from the report text or share card.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <button
+            <Button
+      radius="card" size="sm"
               type="button"
               onClick={() => void exportBackup()}
-              disabled={backupExporting}
-              className="rounded-card bg-accent px-3 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40"
-            >
+              disabled={backupExporting}>
               {backupExporting ? 'Exporting backup...' : 'Export full backup'}
-            </button>
+            </Button>
             <Link to="/settings" className="text-xs font-medium text-muted hover:text-ink">
               Backup settings
             </Link>
