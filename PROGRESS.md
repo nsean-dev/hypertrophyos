@@ -6,6 +6,21 @@
 
 ## 2026-08-18
 
+- **P4 — Workout-generator constraint matrix verification (2026-08-18):** expanded worked-example
+  and boundary coverage across supported duration budgets, all split/goal/experience paths,
+  equipment and movement limitations, recovery thresholds, focus/deprioritized muscles, exercise
+  feedback, variability, deterministic duplicate prevention, and history-aware loading. The new
+  fixtures verify that generated set/reps/load prescriptions stay within the budget and goal
+  contracts, with kg-only targets and exact equipment inventories. The audit found two explicit
+  generator/spec mismatches and fixed them: an active equipment allow-list no longer admits
+  unclassified (`null`) equipment rows, and initial/last-weight fallback targets now use the
+  configured exact load inventory before generic kg rounding. No design-doc change was needed;
+  the existing `Workout-Generator-Spec.md` already states both constraints. Verification: focused
+  generator/custom suites (**83/83 tests across 2 files**), `npm --prefix app run lint`, full
+  `npm --prefix app run test` (**1059/1059 tests across 119 files**), `npm --prefix app run build`
+  including `check:public-build`, and `git diff --check` pass. Build retains the known large
+  exercise-content chunk warning.
+
 - **P4 — Database mutation atomicity verification (2026-08-18):** audited the highest-risk
   Dexie mutation boundaries for generated/manual workout creation, set logging and completion,
   workout deletion, template save, program-day creation/reordering, archived-program restore, and

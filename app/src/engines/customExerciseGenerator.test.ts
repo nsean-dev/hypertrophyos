@@ -120,4 +120,29 @@ describe('custom exercise generator integration', () => {
     expect(generated.notes.join(' ')).toMatch(/Cardio skipped.*no eligible exercise/i)
     expect(generated.notes.join(' ')).toMatch(/Stretching skipped.*no eligible exercise/i)
   })
+
+  it('does not select a custom strength row outside the active equipment allow-list', () => {
+    const custom = buildCustomExerciseRecord(
+      {
+        name: 'Unsupported Rig Press',
+        level: 'beginner',
+        mechanic: 'compound',
+        equipment: 'custom-rig',
+        primaryMuscleGroupId: 1,
+      },
+      'custom_unsupported_rig_press',
+    )
+    hydrateCustomExercises([custom])
+
+    const generated = generateWorkout({
+      plan: { ...plan, equipment: ['landmine'] },
+      recovery,
+      bodyweightKg: 80,
+      lastWeightByExercise: new Map(),
+      recentExerciseIds: new Set(),
+      day: 'push',
+    })
+
+    expect(generated.exercises).toHaveLength(0)
+  })
 })

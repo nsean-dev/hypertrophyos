@@ -93,6 +93,10 @@ function strengthTargetSetTotal(gen: ReturnType<typeof generateWorkout>): number
   }, 0)
 }
 
+function totalTargetSetCount(gen: ReturnType<typeof generateWorkout>): number {
+  return gen.exercises.reduce((sum, item) => sum + item.targetSets, 0)
+}
+
 function compoundSecondarySetTotal(
   gen: ReturnType<typeof generateWorkout>,
   muscleGroupId: number,
@@ -174,6 +178,64 @@ describe('generator', () => {
       expect(slot.restSeconds).toBe(
         restSecondsForExercise(getExercise(slot.exerciseId), PLAN.experience),
       )
+    }
+  })
+
+  it.each([
+    ['beginner', 75],
+    ['intermediate', 90],
+    ['advanced', 120],
+  ] as const)('uses the supported %s rest base and level ceiling', (experience, baseRest) => {
+    const generated = generateWorkout(
+      input({
+        day: 'push',
+        plan: { ...PLAN, experience },
+      }),
+    )
+    const levelRank = { beginner: 0, intermediate: 1, advanced: 2, expert: 2 } as const
+    expect(generated.exercises.length).toBeGreaterThan(0)
+    for (const slot of generated.exercises) {
+      const exercise = getExercise(slot.exerciseId)
+      expect(exercise).toBeDefined()
+      expect(levelRank[exercise!.level]).toBeLessThanOrEqual(levelRank[experience] + 1)
+      expect(slot.restSeconds).toBe(restSecondsForExercise(exercise, experience))
+    }
+    expect(baseRest).toBe(GENERATOR_CONFIG.restSecondsByExperience[experience])
+  })
+
+  it.each([
+    [10, 3],
+    [180, 66],
+  ] as const)('keeps the %i-minute duration boundary inside its working-set budget', (duration, expectedBudget) => {
+    const plan = { ...PLAN, sessionDurationMin: duration }
+    const generated = generateWorkout(input({ day: 'push', plan }))
+
+    expect(setBudget(plan, GENERATOR_CONFIG)).toBe(expectedBudget)
+    expect(strengthTargetSetTotal(generated)).toBeGreaterThan(0)
+    expect(strengthTargetSetTotal(generated)).toBeLessThanOrEqual(expectedBudget)
+    expect(totalTargetSetCount(generated)).toBeLessThanOrEqual(expectedBudget)
+  })
+
+  it.each([
+    ['strength', 4, 6],
+    ['build_muscle', 8, 15],
+    ['endurance', 15, 20],
+    ['general', 8, 15],
+  ] as const)('prescribes the %s goal range with compound/isolation bias', (goal, lower, upper) => {
+    const generated = generateWorkout(input({ day: 'push', plan: { ...PLAN, goal } }))
+
+    expect(generated.exercises.length).toBeGreaterThan(0)
+    for (const slot of generated.exercises) {
+      const exercise = getExercise(slot.exerciseId)
+      expect(slot.targetSets).toBeGreaterThanOrEqual(1)
+      expect(slot.targetSets).toBeLessThanOrEqual(GENERATOR_CONFIG.maxSetsPerExercise)
+      expect(Number.isInteger(slot.targetSets)).toBe(true)
+      expect(slot.targetReps).toBeGreaterThanOrEqual(lower)
+      expect(slot.targetReps).toBeLessThanOrEqual(upper)
+      expect(Number.isInteger(slot.targetReps)).toBe(true)
+      expect(slot.targetWeightKg == null || Number.isFinite(slot.targetWeightKg)).toBe(true)
+      if (exercise?.mechanic === 'compound') expect(slot.targetReps).toBe(lower)
+      else expect(slot.targetReps).toBe(upper)
     }
   })
 
@@ -271,6 +333,33 @@ describe('generator', () => {
     expect(gen.generationReasons).toContain('Movement limits applied: Horizontal pressing.')
   })
 
+  it.each([
+    ['avoid_overhead', 'push'],
+    ['avoid_horizontal_press', 'push'],
+    ['avoid_knee_dominant', 'legs'],
+    ['avoid_hip_hinge', 'legs'],
+    ['avoid_spinal_flexion_rotation', 'legs'],
+    ['avoid_impact', 'legs'],
+  ] as const)('applies the %s limitation before selecting a %s workout', (tag, day) => {
+    const generated = generateWorkout(
+      input({ day, plan: { ...PLAN, limitationTags: [tag] } }),
+    )
+
+    expect(generated.exercises.length).toBeGreaterThan(0)
+    expect(generated.exercises.every((slot) => {
+      const exercise = getExercise(slot.exerciseId)
+      return exercise != null && !exerciseMatchesAnyLimitation(exercise, [tag])
+    })).toBe(true)
+  })
+
+  it('rejects strength rows with unknown or missing equipment when an allow-list is active', () => {
+    const generated = generateWorkout(
+      input({ day: 'push', plan: { ...PLAN, equipment: ['equipment-that-does-not-exist'] } }),
+    )
+
+    expect(generated.exercises).toHaveLength(0)
+  })
+
   it('setBudget: 45min intermediate -> 16 working sets', () => {
     expect(setBudget(PLAN, GENERATOR_CONFIG)).toBe(16) // floor(45*60*0.8 / (40+90))
   })
@@ -290,6 +379,25 @@ describe('generator', () => {
     expect(getExercise(gen.exercises[0].exerciseId)?.mechanic).toBe('compound')
     expect(gen.generationReasons.some((reason) => /Built for Push Day/.test(reason))).toBe(true)
     expect(gen.exercises.every((exercise) => exercise.selectionReasons.length > 0)).toBe(true)
+  })
+
+  it('does not repeat exercise ids and is stable at the deterministic tie-break boundary', () => {
+    const options = {
+      day: 'pull' as const,
+      plan: {
+        ...PLAN,
+        focusExercisesEnabled: false,
+        exerciseVariability: 'varied' as const,
+        equipment: ['barbell', 'dumbbell', 'cable', 'machine'],
+      },
+      recentExerciseIds: new Set(['Barbell_Bent-Over_Row', 'Pullups']) as Set<string>,
+    }
+    const first = generateWorkout(input(options))
+    const second = generateWorkout(input({ ...options, recentExerciseIds: new Set(options.recentExerciseIds) }))
+    const exerciseIds = first.exercises.map((exercise) => exercise.exerciseId)
+
+    expect(first).toEqual(second)
+    expect(new Set(exerciseIds).size).toBe(exerciseIds.length)
   })
 
   it('ranks primary chest presses above annotation-broad pullovers in the real candidate pool', () => {
@@ -631,6 +739,30 @@ describe('generator', () => {
     expect(hasChestPrimary).toBe(false)
   })
 
+  it('keeps all-fresh muscles eligible, drops all-fatigued muscles, and honors the threshold boundary', () => {
+    const allMuscleIds = Array.from({ length: 14 }, (_, index) => index + 1)
+    const fresh = generateWorkout(input({ muscleGroupIds: allMuscleIds }))
+    const fatigued = freshRecovery().map((state) => ({ ...state, recoveredPct: 20 }))
+    const noMuscles = generateWorkout(input({ muscleGroupIds: allMuscleIds, recovery: fatigued }))
+
+    expect(fresh.exercises.length).toBeGreaterThan(0)
+    expect(noMuscles.exercises).toHaveLength(0)
+    expect(noMuscles.notes).toHaveLength(14)
+    expect(noMuscles.generationReasons).toContain('No strength muscle met the current recovery and session-budget guards.')
+
+    const atThreshold = freshRecovery()
+    atThreshold.find((state) => state.muscleGroupId === 1)!.recoveredPct = GENERATOR_CONFIG.recoveryDropThreshold
+    const eligible = generateWorkout(input({ muscleGroupIds: [1], recovery: atThreshold }))
+    const belowThreshold = atThreshold.map((state) => ({
+      ...state,
+      recoveredPct: state.muscleGroupId === 1 ? GENERATOR_CONFIG.recoveryDropThreshold - 1 : state.recoveredPct,
+    }))
+    const dropped = generateWorkout(input({ muscleGroupIds: [1], recovery: belowThreshold }))
+
+    expect(primarySetTotal(eligible, 1)).toBeGreaterThan(0)
+    expect(primarySetTotal(dropped, 1)).toBe(0)
+  })
+
   it('uses plan focus points and deprioritized muscles when allocating sets', () => {
     const gen = generateWorkout(
       input({
@@ -644,6 +776,19 @@ describe('generator', () => {
     )
 
     expect(primarySetTotal(gen, 2)).toBeGreaterThan(primarySetTotal(gen, 1))
+  })
+
+  it('keeps focus emphasis within the five-point plan contract before generation', () => {
+    const plan = {
+      ...PLAN,
+      focusMuscleTargets: [{ muscleGroupId: 2, points: 5 }],
+      deprioritizedMuscleGroupIds: [1],
+    }
+    const generated = generateWorkout(input({ day: 'push', plan }))
+
+    expect(plan.focusMuscleTargets.reduce((sum, target) => sum + target.points, 0)).toBeLessThanOrEqual(5)
+    expect(generated.generationReasons).toContain('Extra emphasis was given to Shoulders from your weekly targets.')
+    expect(primarySetTotal(generated, 2)).toBeGreaterThan(primarySetTotal(generated, 1))
   })
 
   it('honors excluded exercise feedback when an eligible alternative exists', () => {
@@ -680,6 +825,46 @@ describe('generator', () => {
     const more = scoreExerciseFeedback(feedback, GENERATOR_CONFIG)
     expect(more).toBeGreaterThan(neutral)
     expect(more).toBe(GENERATOR_CONFIG.feedbackMoreBonus + GENERATOR_CONFIG.feedbackRatingWeight * 2)
+  })
+
+  it('penalizes recommend-less and low ratings, while excluded pools still produce a fallback', () => {
+    const less: ExerciseFeedback = {
+      id: 'feedback:less',
+      exerciseId: 'less',
+      rating: 3,
+      recommendation: 'less',
+      restSeconds: null,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const lowRating: ExerciseFeedback = { ...less, id: 'feedback:low', exerciseId: 'low', rating: 1, recommendation: null }
+    expect(scoreExerciseFeedback(less, GENERATOR_CONFIG)).toBe(-GENERATOR_CONFIG.feedbackLessPenalty)
+    expect(scoreExerciseFeedback(lowRating, GENERATOR_CONFIG)).toBe(-GENERATOR_CONFIG.feedbackRatingWeight * 2)
+
+    const chestCandidates = EXERCISES.filter((exercise) =>
+      ['strength', 'powerlifting', 'olympic weightlifting', 'strongman'].includes(exercise.category) &&
+      exercise.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )
+    const excluded = new Map<string, ExerciseFeedback>(chestCandidates.map((exercise) => [exercise.id, {
+      id: `feedback:${exercise.id}`,
+      exerciseId: exercise.id,
+      rating: null,
+      recommendation: 'exclude',
+      restSeconds: null,
+      createdAt: 1,
+      updatedAt: 1,
+    }]))
+    const generated = generateWorkout(input({
+      day: 'push',
+      plan: { ...PLAN, focusExercisesEnabled: false },
+      exerciseFeedbackById: excluded,
+    }))
+    const chestSlots = generated.exercises.filter((slot) =>
+      getExercise(slot.exerciseId)?.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )
+
+    expect(chestSlots.length).toBeGreaterThan(0)
+    expect(chestSlots.every((slot) => excluded.get(slot.exerciseId)?.recommendation === 'exclude')).toBe(true)
   })
 
   it('applies an exercise-specific rest preference to generated slots', () => {
@@ -766,6 +951,31 @@ describe('generator', () => {
     )
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
     expect(same.targetWeightKg).toBe(102.5) // round(100 * 1.025, 2.5)
+  })
+
+  it('keeps initial and last-weight fallback targets on the configured exact kg inventory', () => {
+    const plan = {
+      ...PLAN,
+      focusExercisesEnabled: false,
+      equipment: ['dumbbell'],
+      dumbbellWeightsKg: [10, 20, 30, 40],
+    }
+    const baseline = generateWorkout(input({ day: 'push', plan }))
+    const exactLoads = new Set(plan.dumbbellWeightsKg)
+
+    expect(baseline.exercises.length).toBeGreaterThan(0)
+    for (const slot of baseline.exercises) {
+      expect(slot.targetWeightKg).not.toBeNull()
+      expect(exactLoads.has(slot.targetWeightKg!)).toBe(true)
+    }
+
+    const first = baseline.exercises[0]
+    const progressed = generateWorkout(input({
+      day: 'push',
+      plan,
+      lastWeightByExercise: new Map([[first.exerciseId, 30]]),
+    }))
+    expect(progressed.exercises.find((slot) => slot.exerciseId === first.exerciseId)?.targetWeightKg).toBe(40)
   })
 
   it('uses detailed progression history before the last-weight fallback', () => {
