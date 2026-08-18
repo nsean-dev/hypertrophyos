@@ -524,7 +524,7 @@ function respectsPlanConstraints(ex: Exercise, plan: PlanConfig): boolean {
   if (LEVEL_RANK[ex.level] > EXP_RANK[plan.experience] + 1) return false
   if (exerciseMatchesAnyLimitation(ex, plan.limitationTags)) return false
   if (plan.bodyweightOnly) return ex.equipment === 'body only'
-  if (plan.equipment.length > 0 && ex.equipment != null && !plan.equipment.includes(ex.equipment)) {
+  if (plan.equipment.length > 0 && !plan.equipment.includes(ex.equipment ?? '')) {
     return false
   }
   return true
@@ -1144,6 +1144,39 @@ function round(weight: number, increment: number): number {
   return Math.max(increment, Math.round(weight / increment) * increment)
 }
 
+/** Round a generated fallback target through exact equipment loads when available. */
+function generatedWeightFromTarget(
+  targetKg: number,
+  loading: LoadingConstraints,
+  currentKg?: number,
+): number {
+  const barWeightKg = typeof loading.barWeightKg === 'number' &&
+    Number.isFinite(loading.barWeightKg) && loading.barWeightKg > 0
+    ? loading.barWeightKg
+    : 0
+  const availableWeightsKg = [...new Set(
+    (loading.availableWeightsKg ?? [])
+      .filter((weightKg) => Number.isFinite(weightKg) && weightKg > 0 && weightKg >= barWeightKg)
+      .sort((a, b) => a - b),
+  )]
+
+  if (availableWeightsKg.length > 0) {
+    if (typeof currentKg === 'number' && Number.isFinite(currentKg) && currentKg > 0) {
+      return availableWeightsKg.find((weightKg) => weightKg > currentKg && weightKg >= targetKg) ??
+        availableWeightsKg.find((weightKg) => weightKg > currentKg) ??
+        currentKg
+    }
+    return availableWeightsKg.reduce((closest, weightKg) => {
+      const closestDistance = Math.abs(closest - targetKg)
+      const distance = Math.abs(weightKg - targetKg)
+      return distance < closestDistance ? weightKg : closest
+    })
+  }
+
+  const increment = loading.incrementKg ?? GENERATOR_CONFIG.weightIncrementKg
+  return Math.max(barWeightKg, round(targetKg, increment))
+}
+
 /** Stage 5 — prescribe reps and weight for one chosen exercise. */
 function prescribe(
   ex: Exercise,
@@ -1178,7 +1211,7 @@ function prescribe(
   if (last != null && last > 0) {
     return {
       reps,
-      weightKg: round(last * (1 + cfg.progressionStep), loading.incrementKg ?? input.plan.loadingIncrementKg),
+      weightKg: generatedWeightFromTarget(last * (1 + cfg.progressionStep), loading, last),
     }
   }
   if (ex.equipment === 'body only') return { reps, weightKg: null }
@@ -1190,7 +1223,7 @@ function prescribe(
     )
     return {
       reps,
-      weightKg: round(estimatedWeight, loading.incrementKg ?? input.plan.loadingIncrementKg),
+      weightKg: generatedWeightFromTarget(estimatedWeight, loading),
       progressionReasons: [
         `No direct history; seeded from ${related.exercise.name} (${Math.round(related.est1RMKg * 10) / 10} kg est. 1RM) at a conservative ${Math.round(cfg.relatedLiftConservativeFactor * 100)}%.`,
       ],
@@ -1198,7 +1231,7 @@ function prescribe(
   }
   const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
     (ex.mechanic === 'compound' ? 1 : 0.4)
-  return { reps, weightKg: round(input.bodyweightKg * factor, loading.incrementKg ?? input.plan.loadingIncrementKg) }
+  return { reps, weightKg: generatedWeightFromTarget(input.bodyweightKg * factor, loading) }
 }
 
 function primaryMuscles(exerciseId: string): number[] {
