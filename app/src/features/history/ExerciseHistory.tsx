@@ -67,7 +67,7 @@ export default function ExerciseHistory() {
         description="This exercise is no longer available. Return to the library and choose another one."
         action={(
           <Button
-      size="sm"
+            size="sm"
             type="button"
             onClick={() => navigate('/library')}>
             Open exercise library
@@ -193,7 +193,7 @@ export default function ExerciseHistory() {
           description="Log this exercise in a workout to start building its history."
           action={(
             <Button
-      size="sm"
+              size="sm"
               type="button"
               onClick={() => navigate('/')}>
               Open Workout

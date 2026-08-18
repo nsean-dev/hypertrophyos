@@ -191,7 +191,7 @@ export default function WorkoutDetail() {
         description="This workout is no longer available on this device. Return to your history to choose another one."
         action={(
           <Button
-      size="sm"
+            size="sm"
             type="button"
             onClick={() => navigate('/log')}>
             Open history
@@ -397,29 +397,29 @@ export default function WorkoutDetail() {
             Edit workout
           </button>
           <Button
-      variant="outline" radius="card" size="sm"
+            variant="outline" radius="card" size="sm"
             onClick={copyReport}>
             Copy report
           </Button>
           <Button
-      variant="outline" radius="card" size="sm"
+            variant="outline" radius="card" size="sm"
             onClick={shareReport}>
             Share report
           </Button>
           <Button
-      variant="outline" radius="card" size="sm"
+            variant="outline" radius="card" size="sm"
             onClick={() => void exportCard('svg')}
             disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}>
             {cardExporting && cardFormat === 'svg' ? 'Building card...' : 'Export card'}
           </Button>
           <Button
-      variant="outline" radius="card" size="sm"
+            variant="outline" radius="card" size="sm"
             onClick={() => void exportCard('png')}
             disabled={cardExporting || blocks.length === 0 || workout.completedAt == null}>
             {cardExporting && cardFormat === 'png' ? 'Building PNG...' : 'Export PNG'}
           </Button>
           <Button
-      variant="outline" radius="card" size="sm"
+            variant="outline" radius="card" size="sm"
             onClick={saveTemplate}
             disabled={savingTemplate || blocks.length === 0}>
             {savingTemplate ? 'Saving...' : 'Save as template'}
@@ -451,7 +451,7 @@ export default function WorkoutDetail() {
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
-      radius="card" size="sm"
+              radius="card" size="sm"
               type="button"
               onClick={() => void exportBackup()}
               disabled={backupExporting}>

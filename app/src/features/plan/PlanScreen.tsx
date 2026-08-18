@@ -60,6 +60,7 @@ import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingS
 import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { reportError, surface } from '../../ui/errors'
+import { Button } from '../../ui'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from '../../ui/icons'
@@ -770,94 +771,94 @@ export default function PlanScreen() {
                         >
                           {expandedProgram === program.id ? 'Done' : 'Days'}
                         </button>
-                        <button
+                        <Button
+                          variant="subtle" size="xs" radius="md"
                           onClick={() =>
                             setEditingProgramId(editingProgramId === program.id ? null : program.id)
                           }
                           disabled={busyProgram != null}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
                           {editingProgramId === program.id ? 'Close settings' : 'Edit settings'}
-                        </button>
+                        </Button>
                         {program.source === 'generated' && (
-                          <button
+                          <Button
+                            variant="subtle" size="xs" radius="md"
                             onClick={() => {
                               void regenerateProgramUi(program.id, program.name)
                             }}
                             disabled={busyProgram != null}
-                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                           >
                             {busyProgram === `regenerate:${program.id}` ? 'Regenerating...' : 'Regenerate'}
-                          </button>
+                          </Button>
                         )}
                         {program.status === 'completed' ? (
-                          <button
+                          <Button
+                            variant="subtle" size="xs" radius="md"
                             onClick={() => {
                               void restartProgramUi(program.id, program.name)
                             }}
                             disabled={dayCount === 0 || busyProgram != null}
-                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                           >
                             {busyProgram === `restart:${program.id}` ? 'Restarting...' : 'Restart'}
-                          </button>
+                          </Button>
                         ) : (
-                          <button
+                          <Button
+                            variant="subtle" size="xs" radius="md"
                             onClick={() => {
                               void activateProgram(program.id)
                             }}
                             disabled={active || !canActivate || busyProgram != null}
-                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                           >
                             {active ? 'Active' : busyProgram === `use:${program.id}` ? 'Using...' : 'Use'}
-                          </button>
+                          </Button>
                         )}
-                        <button
+                        <Button
+                          variant="subtle" size="xs" radius="md"
                           onClick={() => {
                             void exportProgram(program.id, program.name)
                           }}
                           disabled={busyProgram != null}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
                           {busyProgram === `export:${program.id}` ? 'Exporting...' : 'Export'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="subtle" size="xs" radius="md"
                           onClick={() => {
                             void renameProgramUi(program.id, program.name)
                           }}
                           disabled={busyProgram != null}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
                           {busyProgram === `rename:${program.id}` ? 'Renaming...' : 'Rename'}
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="subtle" size="xs" radius="md"
                           onClick={() => {
                             void copyProgram(program.id)
                           }}
                           disabled={busyProgram != null}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
                           {busyProgram === `copy:${program.id}` ? 'Copying...' : 'Duplicate'}
-                        </button>
+                        </Button>
                         {program.status === 'archived' ? (
-                          <button
+                          <Button
+                            variant="subtle" size="xs" radius="md"
                             onClick={() => {
                               void restoreProgramUi(program.id)
                             }}
                             disabled={busyProgram != null}
-                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                           >
                             {busyProgram === `restore:${program.id}` ? 'Restoring...' : 'Restore'}
-                          </button>
+                          </Button>
                         ) : (
-                          <button
+                          <Button
+                            variant="subtle" size="xs" radius="md"
                             onClick={() => {
                               void archiveProgramUi(program.id, program.name)
                             }}
                             disabled={busyProgram != null}
-                            className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                           >
                             {busyProgram === `archive:${program.id}` ? 'Archiving...' : 'Archive'}
-                          </button>
+                          </Button>
                         )}
                         <button
                           onClick={() => {
@@ -1115,17 +1116,17 @@ export default function PlanScreen() {
                         </p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
-                        <button
+                        <Button
+                          variant="subtle" size="xs" radius="md"
                           onClick={() => surface(
                             applyGymProfile(profile.id),
                             'Could not apply gym profile',
                             () => applyGymProfile(profile.id),
                           )}
                           disabled={active}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted disabled:opacity-40"
                         >
                           {active ? 'Active' : 'Use'}
-                        </button>
+                        </Button>
                         <button
                           onClick={() => removeGymProfile(profile.id)}
                           className="rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300"

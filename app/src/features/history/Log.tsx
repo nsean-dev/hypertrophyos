@@ -203,7 +203,7 @@ export default function Log() {
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
-      size="sm"
+              size="sm"
               type="submit"
               disabled={pastSaving}>
               {pastSaving ? 'Creating...' : 'Create past workout'}
@@ -219,7 +219,7 @@ export default function Log() {
           description="History stays empty until a workout is completed."
           action={(
             <Button
-      size="sm"
+              size="sm"
               type="button"
               onClick={() => setPastFormOpen(true)}>
               Add past workout
