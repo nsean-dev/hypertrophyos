@@ -8,7 +8,8 @@ export type ButtonVariant =
   | 'outline'
   | 'subtle'
   | 'selected'
-export type ButtonSize = 'xs' | 'sm' | 'md'
+  | 'tertiary'
+export type ButtonSize = 'none' | 'xs' | 'sm' | 'md'
 export type ButtonRadius = 'md' | 'lg' | 'card' | 'full'
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
@@ -44,9 +45,22 @@ const variantClasses: Record<ButtonVariant, string> = {
   outline: 'border border-ink/10 bg-transparent text-muted hover:text-ink',
   subtle: 'bg-base-deep text-muted hover:text-ink',
   selected: 'bg-accent/15 text-accent ring-1 ring-accent/40',
+  /*
+   * `tertiary` is not a duplicate of `ghost`. The palette assigns `muted` to secondary text and
+   * `muted-deep` to tertiary text/icons, and ~18 text-only controls use the tertiary tone. Folding
+   * them into `ghost` would flatten a distinction the token set makes deliberately.
+   */
+  tertiary: 'bg-transparent text-muted-deep hover:text-ink',
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
+  /*
+   * `none` adds no padding and no type scale, for text-only controls that sit inline in a sentence
+   * or a dense row and own their own rhythm. Every other size bundles padding with a type step,
+   * which such controls must not inherit. The 44px touch floor is not lost: `index.css` applies
+   * `min-height: 44px` to every `button` under `pointer: coarse`, independent of this scale.
+   */
+  none: '',
   /*
    * `xs` exists for genuinely dense layouts - chip rows and the 7-across weekday grid, which do not
    * fit `sm`'s px-3 at 375px. It is a real size rather than a per-call-site padding override

@@ -134,4 +134,29 @@ describe('Button', () => {
     expect(button).toHaveClass('px-2', '[@media(pointer:coarse)]:min-h-11')
     expect(button).not.toHaveClass('px-3')
   })
+  // tertiary and ghost are different roles in the palette: `muted` is secondary text, `muted-deep`
+  // is tertiary. If tertiary ever collapsed onto ghost's tone the distinction would vanish
+  // silently, since both are transparent text buttons that look nearly identical in review.
+  it('keeps the tertiary tone distinct from ghost', () => {
+    render(
+      <>
+        <Button variant="tertiary">Tertiary</Button>
+        <Button variant="ghost">Ghost</Button>
+      </>,
+    )
+    const tertiary = screen.getByRole('button', { name: 'Tertiary' })
+    expect(tertiary).toHaveClass('text-muted-deep')
+    expect(tertiary).not.toHaveClass('text-muted')
+    expect(screen.getByRole('button', { name: 'Ghost' })).toHaveClass('text-muted')
+  })
+
+  // size="none" exists for text-only controls that own their own rhythm. If it ever gained padding
+  // or a type step it would silently reflow every inline control that opted into it.
+  it('adds no padding or type scale at size none', () => {
+    render(<Button size="none">Inline</Button>)
+    const button = screen.getByRole('button', { name: 'Inline' })
+    for (const cls of ['px-2', 'px-3', 'px-4', 'py-1', 'py-2', 'ol-secondary', 'ol-button-label']) {
+      expect(button).not.toHaveClass(cls)
+    }
+  })
 })

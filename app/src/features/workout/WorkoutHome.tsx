@@ -620,13 +620,13 @@ export default function WorkoutHome() {
                   </p>
                 </div>
                 {selectedMuscleIds.length > 0 && (
-                  <button
+                  <Button
+                    variant="tertiary" size="none" className="shrink-0 text-xs font-semibold uppercase tracking-label"
                     type="button"
                     onClick={() => setSelectedMuscleIds([])}
-                    className="shrink-0 text-xs font-semibold uppercase tracking-label text-muted-deep hover:text-ink"
                   >
                     Clear
-                  </button>
+                  </Button>
                 )}
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -846,32 +846,32 @@ export default function WorkoutHome() {
                     </p>
                   </button>
                   <div className="flex shrink-0 flex-wrap gap-3">
-                    <button
+                    <Button
+                      variant="tertiary" size="none" className="text-xs font-medium"
                       onClick={() => setExpandedTemplate(expandedTemplate === template.id ? null : template.id)}
-                      className="text-xs font-medium text-muted-deep hover:text-ink"
                     >
                       {expandedTemplate === template.id ? 'Done' : 'Edit'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="tertiary" size="none" className="text-xs font-medium"
                       onClick={() => exportTpl(template.id, template.name)}
                       disabled={exportingTemplate === template.id}
-                      className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
                     >
                       {exportingTemplate === template.id ? 'Exporting...' : 'Export'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="tertiary" size="none" className="text-xs font-medium"
                       onClick={() => duplicateTpl(template.id)}
                       disabled={duplicatingTemplate === template.id}
-                      className="text-xs font-medium text-muted-deep hover:text-ink disabled:opacity-50"
                     >
                       {duplicatingTemplate === template.id ? 'Duplicating...' : 'Duplicate'}
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="tertiary" size="none" className="text-xs font-medium"
                       onClick={() => renameTpl(template.id, template.name)}
-                      className="text-xs font-medium text-muted-deep hover:text-ink"
                     >
                       Rename
-                    </button>
+                    </Button>
                     <button
                       onClick={() => removeTpl(template.id, template.name)}
                       className="text-xs font-medium text-muted-deep hover:text-rose-400"

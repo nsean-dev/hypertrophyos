@@ -233,13 +233,13 @@ export default function Library({
           className="w-full rounded-lg border border-ink/10 bg-base-deep px-4 py-3 text-sm text-ink placeholder:text-muted-deep focus:border-accent focus:ring-2 focus:ring-accent/20"
         />
         {query && (
-          <button
+          <Button
+            variant="tertiary" size="none" className="absolute right-3 top-1/2 -translate-y-1/2"
             onClick={() => setQuery('')}
-            className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-deep hover:text-ink"
             aria-label="Clear search"
           >
             ✕
-          </button>
+          </Button>
         )}
       </div>
 
@@ -256,49 +256,56 @@ export default function Library({
           {muscleId && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Muscle: {MUSCLE_GROUPS.find(m => m.id === muscleId)?.name}
-              <button onClick={() => setMuscleId(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setMuscleId(null)}>✕</Button>
             </div>
           )}
           
           {equipment && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Equipment: {equipment}
-              <button onClick={() => setEquipment(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setEquipment(null)}>✕</Button>
             </div>
           )}
           
           {level && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Level: {level}
-              <button onClick={() => setLevel(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setLevel(null)}>✕</Button>
             </div>
           )}
           
           {mechanic && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Mechanic: {mechanic}
-              <button onClick={() => setMechanic(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setMechanic(null)}>✕</Button>
             </div>
           )}
           
           {force && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Force: {force}
-              <button onClick={() => setForce(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setForce(null)}>✕</Button>
             </div>
           )}
           
           {category && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Category: {category}
-              <button onClick={() => setCategory(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setCategory(null)}>✕</Button>
             </div>
           )}
           
           {region && (
             <div className="rounded-full bg-ink/5 px-3 py-1 text-xs text-ink">
               Region: {REGION_LABELS[region]}
-              <button onClick={() => setRegion(null)} className="ml-2 text-muted-deep hover:text-ink">✕</button>
+              <Button
+                variant="tertiary" size="none" className="ml-2" onClick={() => setRegion(null)}>✕</Button>
             </div>
           )}
         </div>

@@ -22,6 +22,7 @@ import {
   type WorkingSetType,
 } from '../../lib/setType'
 import { effectiveLoad } from '../../lib/volume'
+import { Button } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
 import EmptyState from '../../ui/EmptyState'
@@ -337,14 +338,14 @@ export default function ExerciseLogCard({
           )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <button
+          <Button
+            variant="tertiary" size="none" className="text-xs disabled:cursor-not-allowed"
             onClick={() => setReplaceOpen((open) => !open)}
             disabled={rows.length > 0}
             title={rows.length > 0 ? 'Replacement is disabled after a set is logged' : 'Choose a similar exercise'}
-            className="text-xs text-muted-deep hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
           >
             Replace
-          </button>
+          </Button>
           <button
             onClick={() => surface(
               removeWorkoutExercise(we.id),
@@ -370,13 +371,13 @@ export default function ExerciseLogCard({
         <div className="border-b border-ink/[0.07] bg-base-deep/50 px-3 py-2.5" aria-label="Replace exercise">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
-            <button
+            <Button
+              variant="tertiary" size="none" className="text-xs"
               onClick={() => setReplaceOpen(false)}
-              className="text-xs text-muted-deep hover:text-ink"
               aria-label="Close replacement picker"
             >
               Close
-            </button>
+            </Button>
           </div>
           {replacementCandidates.length === 0 ? (
             <EmptyState

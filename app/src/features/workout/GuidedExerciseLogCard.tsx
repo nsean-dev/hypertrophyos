@@ -488,14 +488,14 @@ export default function GuidedExerciseLogCard({
                       <span className="text-xs text-muted-deep">Editing</span>
                     ) : (
                       <div className="flex items-center justify-end gap-2">
-                        <button
+                        <Button
+                          variant="tertiary" size="none" className="text-xs"
                           type="button"
                           onClick={() => startEditing(s)}
                           aria-label={`Edit set ${i + 1}`}
-                          className="text-xs text-muted-deep hover:text-ink"
                         >
                           Edit
-                        </button>
+                        </Button>
                         <button
                           type="button"
                           onClick={() => {
