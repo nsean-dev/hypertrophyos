@@ -1,6 +1,7 @@
 import Sparkline from './Sparkline'
 import EmptyState from './EmptyState'
 import LoadingState from './LoadingState'
+import { Button } from './Button'
 import type { SeriesPoint } from '../engines/strength'
 
 const TIMEFRAMES = [
@@ -35,15 +36,15 @@ export default function TrendChart({
         <p className="eyebrow">{title}</p>
         <div className="inline-flex rounded-lg bg-base-deep p-0.5">
           {TIMEFRAMES.map((t) => (
-            <button
+            <Button
               key={t.weeks}
+              variant={weeks === t.weeks ? 'primary' : 'ghost'}
+              size="xs"
+              radius="md"
               onClick={() => onWeeks(t.weeks)}
-              className={`rounded-md px-2 py-0.5 text-eyebrow font-medium ${
-                weeks === t.weeks ? 'bg-accent text-accent-ink' : 'text-muted'
-              }`}
             >
               {t.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

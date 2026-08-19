@@ -287,7 +287,10 @@ vi.mock('./db', async () => {
 })
 
 import {
+  addProgramDay,
   addProgramDayFromTemplate,
+  addProgramRestDay,
+  addProgramTemplateExercise,
   assertProgramCanBeActivated,
   assertCustomExerciseNamesAvailable,
   advanceProgramPointer,
@@ -332,11 +335,19 @@ import {
   completeWorkout,
   createGeneratedWorkout,
   createWorkout,
+  deleteProgramDay,
   deleteWorkout,
+  duplicateProgramDay,
+  exportHypertrophyOSBackup,
+  importWorkoutCsv,
+  listBodyMetrics,
+  listProgramDaySummaries,
+  listProgressPhotos,
   logSet,
   recommendTemplateProgression,
   moveProgramDay,
   moveProgramDayInList,
+  moveProgramTemplateExercise,
   moveTemplateExerciseInList,
   latestBodyweightMetricAt,
   normalizeBodyMetricPatch,
@@ -348,20 +359,25 @@ import {
   parseProgramExportJson,
   parseWorkoutTemplateExportJson,
   removeProgramDayFromList,
+  removeProgramTemplateExercise,
   removeProgramTemplateExerciseFromList,
   removeTemplateExerciseFromList,
   restoreHypertrophyOSBackup,
   restoreProgram,
+  renameProgramDay,
+  replaceProgramTemplateExercise,
   resumePausedWorkout,
   saveWorkoutAsTemplate,
+  setProgramDayRestStatus,
   sortPausedWorkouts,
+  updateProgramTemplateExercisePrescription,
 } from './operations'
 import { EXERCISES } from './content'
 import { DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import { listStarterPrograms } from '../lib/starterPrograms'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
-import type { GroupedSession, ParsedSetRow } from '../lib/csv'
+import { toWorkoutCsv, type GroupedSession, type ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
 import type {
@@ -559,6 +575,134 @@ function atomicTransactionTables(): string[] {
   return atomicDb.transactionTables.at(-1) ?? []
 }
 
+async function programSourceSnapshot() {
+  return {
+    programs: await atomicDb.programs.toArray(),
+    workoutTemplates: await atomicDb.workoutTemplates.toArray(),
+    templateExercises: await atomicDb.templateExercises.toArray(),
+    programCycleOverrides: await atomicDb.programCycleOverrides.toArray(),
+  }
+}
+
+async function loggedSourceSnapshot() {
+  return {
+    workouts: await atomicDb.workouts.toArray(),
+    workoutExercises: await atomicDb.workoutExercises.toArray(),
+    exerciseSets: await atomicDb.exerciseSets.toArray(),
+  }
+}
+
+async function seedProgramDayEditorState() {
+  const program = atomicProgramRecord({
+    id: 'prog-editor',
+    revision: 3,
+    currentCycleIndex: 2,
+    currentTemplateIndex: 1,
+  })
+  const dayA = tpl({
+    id: 'wt-editor-a',
+    name: 'Upper day',
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: program.id,
+    programOrderIndex: 0,
+    programRevision: program.revision,
+  })
+  const dayB = tpl({
+    id: 'wt-editor-b',
+    name: 'Lower day',
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: program.id,
+    programOrderIndex: 1,
+    programRevision: program.revision,
+  })
+  const dayC = tpl({
+    id: 'wt-editor-c',
+    name: 'Accessory day',
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: program.id,
+    programOrderIndex: 2,
+    programRevision: program.revision,
+  })
+  const slotA1 = te({
+    id: 'te-editor-a1',
+    templateId: dayA.id,
+    orderIndex: 0,
+    exerciseId: ATOMIC_EXERCISE_ID,
+    targetSets: 4,
+    targetReps: 8,
+    targetWeightKg: 80,
+    warmupSets: [{ reps: 5, weightKg: 40 }],
+  })
+  const slotA2 = te({
+    id: 'te-editor-a2',
+    templateId: dayA.id,
+    orderIndex: 1,
+    exerciseId: EXERCISES[1].id,
+    targetSets: 3,
+    targetReps: 10,
+    targetWeightKg: 60,
+  })
+  const slotB = te({
+    id: 'te-editor-b1',
+    templateId: dayB.id,
+    orderIndex: 0,
+    exerciseId: EXERCISES[2].id,
+  })
+  const slotC = te({
+    id: 'te-editor-c1',
+    templateId: dayC.id,
+    orderIndex: 0,
+    exerciseId: EXERCISES[3].id,
+  })
+  const overrideA = buildProgramCycleOverrideRecord(
+    program.id,
+    program.currentCycleIndex,
+    slotA1.id,
+    { ...slotA1, targetSets: 5 },
+    { now: 30, makeId: () => 'pco-editor-a' },
+  )
+  const overrideB = buildProgramCycleOverrideRecord(
+    program.id,
+    program.currentCycleIndex,
+    slotB.id,
+    { ...slotB, targetReps: 12 },
+    { now: 31, makeId: () => 'pco-editor-b' },
+  )
+  const history = atomicWorkoutRecord({
+    id: 'w-editor-history',
+    name: 'Historical program workout',
+    status: 'completed',
+    source: 'program',
+    programId: program.id,
+    programTemplateId: dayA.id,
+    programCycleIndex: 1,
+    completedAt: 1_700_000_100_000,
+  })
+  const historySlot = we({
+    id: 'we-editor-history',
+    workoutId: history.id,
+    exerciseId: slotA1.exerciseId,
+    orderIndex: 0,
+    targetSets: 4,
+    targetReps: 8,
+    targetWeightKg: 80,
+  })
+  const historySet = atomicSet(historySlot.id, 1_700_000_000_500)
+
+  await atomicDb.programs.put(program)
+  await atomicDb.workoutTemplates.bulkPut([dayA, dayB, dayC])
+  await atomicDb.templateExercises.bulkPut([slotA1, slotA2, slotB, slotC])
+  await atomicDb.programCycleOverrides.bulkPut([overrideA, overrideB])
+  await atomicDb.workouts.put(history)
+  await atomicDb.workoutExercises.put(historySlot)
+  await atomicDb.exerciseSets.put(historySet)
+
+  return { program, dayA, dayB, dayC, slotA1, slotA2, slotB, slotC, overrideA, overrideB, history }
+}
+
 // EXERCISES[0].name is guaranteed to match exactly via findExerciseByName.
 const KNOWN = EXERCISES[0].name
 const FAKE = 'Zzz Nonexistent Lift 9000'
@@ -602,6 +746,30 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(await atomicDb.exerciseSets.count()).toBe(0)
     expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
+  })
+
+  it('keeps existing source rows when CSV import fails after creating its parent rows', async () => {
+    const oldWorkout = atomicWorkoutRecord({ id: 'w-old-import' })
+    const oldSlot = we({ id: 'we-old-import', workoutId: oldWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const oldSet = atomicSet(oldSlot.id)
+    await atomicDb.workouts.put(oldWorkout)
+    await atomicDb.workoutExercises.put(oldSlot)
+    await atomicDb.exerciseSets.put(oldSet)
+    const before = {
+      workouts: await atomicDb.workouts.toArray(),
+      workoutExercises: await atomicDb.workoutExercises.toArray(),
+      exerciseSets: await atomicDb.exerciseSets.toArray(),
+    }
+
+    atomicDb.failNext('workoutExercises', 'bulkPut')
+    await expect(importWorkoutCsv(toWorkoutCsv([row()]))).rejects.toThrow(
+      /injected workoutExercises\.bulkPut failure/i,
+    )
+
+    expect(await atomicDb.workouts.toArray()).toEqual(before.workouts)
+    expect(await atomicDb.workoutExercises.toArray()).toEqual(before.workoutExercises)
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before.exerciseSets)
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets'])
   })
 
   it('keeps create, log, and finish source rows unchanged when their writes fail', async () => {
@@ -759,6 +927,287 @@ describe('database mutation atomicity', () => {
 
     await restoreProgram(archived.id)
     expect((await atomicDb.programs.get(archived.id))?.status).toBe('library')
+  })
+})
+
+describe('structured program-day mutation invariants', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('keeps day order, ownership, the current day, and logged history stable across future edits', async () => {
+    const { program, dayA, dayB, dayC, slotA1, slotA2, slotB, overrideA } = await seedProgramDayEditorState()
+    const historyBefore = await loggedSourceSnapshot()
+    const replacementExerciseId = EXERCISES[4].id
+
+    const expectHistoryUnchanged = async () => {
+      expect(JSON.stringify(await loggedSourceSnapshot())).toBe(JSON.stringify(historyBefore))
+    }
+    const expectDayOrder = async (ids: string[]) => {
+      const summaries = await listProgramDaySummaries(program.id)
+      expect(summaries.map(({ template }) => template.id)).toEqual(ids)
+      expect(summaries.map(({ template }) => template.programOrderIndex)).toEqual(
+        ids.map((_, index) => index),
+      )
+      expect(summaries.every(({ template }) => (
+        template.programId === program.id && template.programRevision === program.revision
+      ))).toBe(true)
+    }
+    const expectCurrentDay = async (templateId: string) => {
+      const current = await atomicDb.programs.get(program.id)
+      const days = await listProgramDaySummaries(program.id)
+      const currentIndex = Number(current?.currentTemplateIndex ?? -1)
+      expect(days[currentIndex]?.template.id).toBe(templateId)
+    }
+
+    await expectDayOrder([dayA.id, dayB.id, dayC.id])
+    await expectCurrentDay(dayB.id)
+
+    const emptyDayId = await addProgramDay(program.id, '  Empty authoring day  ')
+    const emptyDay = await atomicDb.workoutTemplates.get(emptyDayId)
+    expect(emptyDay).toMatchObject({
+      name: 'Empty authoring day',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programRevision: program.revision,
+      programOrderIndex: 3,
+      isRestDay: false,
+    })
+    expect(await atomicDb.templateExercises.where('templateId').equals(emptyDayId).toArray()).toEqual([])
+    await expectDayOrder([dayA.id, dayB.id, dayC.id, emptyDayId])
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    const addedSlotId = await addProgramTemplateExercise(program.id, emptyDayId, replacementExerciseId)
+    const addedSlot = await atomicDb.templateExercises.get(addedSlotId)
+    expect(addedSlot).toMatchObject({
+      id: addedSlotId,
+      templateId: emptyDayId,
+      exerciseId: replacementExerciseId,
+      orderIndex: 0,
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: null,
+    })
+    await moveProgramTemplateExercise(program.id, addedSlotId, -1)
+    expect(await atomicDb.templateExercises.where('templateId').equals(emptyDayId).toArray()).toMatchObject([
+      { id: addedSlotId, orderIndex: 0 },
+    ])
+    await removeProgramTemplateExercise(program.id, addedSlotId)
+    expect(await atomicDb.templateExercises.where('templateId').equals(emptyDayId).toArray()).toEqual([])
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    await removeProgramTemplateExercise(program.id, slotB.id)
+    expect(await atomicDb.templateExercises.where('templateId').equals(dayB.id).toArray()).toEqual([])
+    expect(
+      (await atomicDb.programCycleOverrides.toArray()).some(
+        (override) => override.templateExerciseId === slotB.id,
+      ),
+    ).toBe(false)
+    await setProgramDayRestStatus(program.id, dayB.id, true)
+    expect(await atomicDb.workoutTemplates.get(dayB.id)).toMatchObject({
+      programId: program.id,
+      programRevision: program.revision,
+      programOrderIndex: 1,
+      isRestDay: true,
+    })
+    await setProgramDayRestStatus(program.id, dayB.id, false)
+    expect(await atomicDb.workoutTemplates.get(dayB.id)).toMatchObject({ isRestDay: false })
+    expect(await atomicDb.templateExercises.where('templateId').equals(dayB.id).toArray()).toEqual([])
+    await expectHistoryUnchanged()
+
+    const restDayId = await addProgramRestDay(program.id, 'Recovery')
+    expect(await atomicDb.workoutTemplates.get(restDayId)).toMatchObject({
+      name: 'Recovery',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programRevision: program.revision,
+      programOrderIndex: 4,
+      isRestDay: true,
+    })
+    expect(await atomicDb.templateExercises.where('templateId').equals(restDayId).toArray()).toEqual([])
+    await expectDayOrder([dayA.id, dayB.id, dayC.id, emptyDayId, restDayId])
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    await moveProgramDay(program.id, dayA.id, -1)
+    await moveProgramDay(program.id, restDayId, 1)
+    await expectDayOrder([dayA.id, dayB.id, dayC.id, emptyDayId, restDayId])
+    await expectCurrentDay(dayB.id)
+
+    await moveProgramDay(program.id, dayA.id, 1)
+    await expectDayOrder([dayB.id, dayA.id, dayC.id, emptyDayId, restDayId])
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    const copiedFirstDayId = await duplicateProgramDay(program.id, dayB.id)
+    await expectDayOrder([dayB.id, copiedFirstDayId, dayA.id, dayC.id, emptyDayId, restDayId])
+    await expectCurrentDay(dayB.id)
+    expect(await atomicDb.workoutTemplates.get(copiedFirstDayId)).toMatchObject({
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programRevision: program.revision,
+      programOrderIndex: 1,
+      isRestDay: false,
+    })
+    expect(await atomicDb.templateExercises.where('templateId').equals(copiedFirstDayId).toArray()).toEqual([])
+
+    const copiedDayId = await duplicateProgramDay(program.id, dayA.id)
+    await expectDayOrder([dayB.id, copiedFirstDayId, dayA.id, copiedDayId, dayC.id, emptyDayId, restDayId])
+    await expectCurrentDay(dayB.id)
+    const copiedDay = await atomicDb.workoutTemplates.get(copiedDayId)
+    expect(copiedDay).toMatchObject({
+      name: 'Upper day Copy',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programRevision: program.revision,
+      programOrderIndex: 3,
+      isRestDay: false,
+    })
+    const copiedSlots = await atomicDb.templateExercises.where('templateId').equals(copiedDayId).sortBy('orderIndex')
+    expect(copiedSlots.map((slot) => slot.orderIndex)).toEqual([0, 1])
+    expect(copiedSlots.every((slot) => slot.templateId === copiedDayId)).toBe(true)
+    const copiedOverride = (await atomicDb.programCycleOverrides.toArray()).find(
+      (override) => override.templateExerciseId === copiedSlots[0]?.id,
+    )
+    expect(copiedOverride).toMatchObject({
+      programId: program.id,
+      cycleIndex: program.currentCycleIndex,
+    })
+    expect(copiedOverride?.id).not.toBe(overrideA.id)
+
+    const copiedRestDayId = await duplicateProgramDay(program.id, restDayId)
+    await expectDayOrder([dayB.id, copiedFirstDayId, dayA.id, copiedDayId, dayC.id, emptyDayId, restDayId, copiedRestDayId])
+    await expectCurrentDay(dayB.id)
+    expect(await atomicDb.workoutTemplates.get(copiedRestDayId)).toMatchObject({
+      programId: program.id,
+      programRevision: program.revision,
+      isRestDay: true,
+      programOrderIndex: 7,
+    })
+    expect(await atomicDb.templateExercises.where('templateId').equals(copiedRestDayId).toArray()).toEqual([])
+    await expectHistoryUnchanged()
+
+    await renameProgramDay(program.id, copiedDayId, '  Renamed upper  ')
+    expect(await atomicDb.workoutTemplates.get(copiedDayId)).toMatchObject({
+      name: 'Renamed upper',
+      programId: program.id,
+      programRevision: program.revision,
+    })
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    await replaceProgramTemplateExercise(program.id, slotA1.id, replacementExerciseId)
+    const replaced = await atomicDb.templateExercises.get(slotA1.id)
+    expect(replaced).toMatchObject({
+      id: slotA1.id,
+      templateId: dayA.id,
+      exerciseId: replacementExerciseId,
+      orderIndex: 0,
+      targetSets: slotA1.targetSets,
+      targetReps: slotA1.targetReps,
+      targetWeightKg: null,
+      warmupSets: null,
+    })
+    expect(
+      (await atomicDb.programCycleOverrides.toArray()).some(
+        (override) => override.templateExerciseId === slotA1.id,
+      ),
+    ).toBe(false)
+    expect(
+      (await atomicDb.programCycleOverrides.toArray()).some(
+        (override) => override.templateExerciseId === copiedSlots[0]?.id,
+      ),
+    ).toBe(true)
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA2.id,
+      { targetSets: 5, targetWeightKg: 72.5 },
+      'this_day',
+    )
+    expect(await atomicDb.templateExercises.get(slotA2.id)).toMatchObject({
+      templateId: dayA.id,
+      targetSets: 5,
+      targetWeightKg: 72.5,
+    })
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+    await moveProgramTemplateExercise(program.id, slotA1.id, -1)
+    await moveProgramTemplateExercise(program.id, slotA2.id, 1)
+    expect(
+      (await atomicDb.templateExercises.where('templateId').equals(dayA.id).sortBy('orderIndex')).map(
+        (slot) => slot.id,
+      ),
+    ).toEqual([slotA1.id, slotA2.id])
+    await moveProgramTemplateExercise(program.id, slotA1.id, 1)
+    expect(
+      (await atomicDb.templateExercises.where('templateId').equals(dayA.id).sortBy('orderIndex')).map(
+        (slot) => slot.id,
+      ),
+    ).toEqual([slotA2.id, slotA1.id])
+    await expectCurrentDay(dayB.id)
+    await expectHistoryUnchanged()
+
+    await deleteProgramDay(program.id, copiedDayId)
+    await expectDayOrder([dayB.id, copiedFirstDayId, dayA.id, dayC.id, emptyDayId, restDayId, copiedRestDayId])
+    await expectCurrentDay(dayB.id)
+    expect(await atomicDb.templateExercises.where('templateId').equals(copiedDayId).toArray()).toEqual([])
+    await expectHistoryUnchanged()
+  })
+
+  it('rejects or rolls back day edits without leaving partial source rows', async () => {
+    const { program, dayA, slotA1, slotA2 } = await seedProgramDayEditorState()
+
+    const beforeRejectedRest = await programSourceSnapshot()
+    await expect(setProgramDayRestStatus(program.id, dayA.id, true)).rejects.toThrow(
+      /remove the exercises before marking this day as a rest day/i,
+    )
+    expect(await programSourceSnapshot()).toEqual(beforeRejectedRest)
+
+    const assertFailedEditRestoresSource = async (operation: () => Promise<unknown>) => {
+      const before = await programSourceSnapshot()
+      atomicDb.failNext('programs', 'put')
+      await expect(operation()).rejects.toThrow(/injected programs\.put failure/i)
+      expect(await programSourceSnapshot()).toEqual(before)
+    }
+
+    await assertFailedEditRestoresSource(() => addProgramDay(program.id, 'Failed empty day'))
+    await assertFailedEditRestoresSource(() => duplicateProgramDay(program.id, dayA.id))
+    await assertFailedEditRestoresSource(() => removeProgramTemplateExercise(program.id, slotA1.id))
+    await assertFailedEditRestoresSource(() => renameProgramDay(program.id, dayA.id, 'Failed rename'))
+    await assertFailedEditRestoresSource(() => replaceProgramTemplateExercise(
+      program.id,
+      slotA2.id,
+      EXERCISES[4].id,
+    ))
+
+    const beforeWrongOwner = await programSourceSnapshot()
+    await expect(replaceProgramTemplateExercise('wrong-program', slotA1.id, EXERCISES[4].id)).rejects.toThrow(
+      /template exercise does not belong to this program|program not found/i,
+    )
+    expect(await programSourceSnapshot()).toEqual(beforeWrongOwner)
+
+    atomicDb.reset()
+    const onlyProgram = atomicProgramRecord({ id: 'prog-only-day' })
+    const onlyDay = tpl({
+      id: 'wt-only-day',
+      programId: onlyProgram.id,
+      programOrderIndex: 0,
+      programRevision: onlyProgram.revision,
+    })
+    await atomicDb.programs.put(onlyProgram)
+    await atomicDb.workoutTemplates.put(onlyDay)
+    const beforeFinalDelete = await programSourceSnapshot()
+    await expect(deleteProgramDay(onlyProgram.id, onlyDay.id)).rejects.toThrow(/at least one day/i)
+    expect(await programSourceSnapshot()).toEqual(beforeFinalDelete)
   })
 })
 
@@ -3192,6 +3641,10 @@ describe('custom exercise name matching', () => {
 })
 
 describe('HypertrophyOS JSON backup', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   function backupFixture() {
     return {
       app: 'HypertrophyOS',
@@ -3317,6 +3770,144 @@ describe('HypertrophyOS JSON backup', () => {
       },
     }
   }
+
+  it('rejects wrong-format, malformed, missing-required, and malformed optional backups', async () => {
+    const wrongFormat = backupFixture()
+    wrongFormat.app = 'OtherApp'
+    expect(() => normalizeHypertrophyOSBackup(wrongFormat)).toThrow(/not a HypertrophyOS file/i)
+    expect(() => parseHypertrophyOSBackupJson('{nope')).toThrow(/not valid JSON/i)
+
+    for (const key of [
+      'settings',
+      'planConfig',
+      'workouts',
+      'workoutExercises',
+      'exerciseSets',
+      'bodyMetrics',
+    ]) {
+      const missing = backupFixture()
+      delete (missing.data as Record<string, unknown>)[key]
+      expect(() => normalizeHypertrophyOSBackup(missing)).toThrow(
+        new RegExp(`backup\\.data\\.${key}`),
+      )
+    }
+
+    const malformedOptional = backupFixture()
+    ;(malformedOptional.data as Record<string, unknown>).progressPhotos = null
+    expect(() => normalizeHypertrophyOSBackup(malformedOptional)).toThrow(
+      /backup\.data\.progressPhotos must be an array/i,
+    )
+
+    const oldWorkout = atomicWorkoutRecord({ id: 'w-before-invalid-backup' })
+    await atomicDb.workouts.put(oldWorkout)
+    await expect(restoreHypertrophyOSBackup(JSON.stringify(wrongFormat))).rejects.toThrow(
+      /not a HypertrophyOS file/i,
+    )
+    await expect(restoreHypertrophyOSBackup('{nope')).rejects.toThrow(/not valid JSON/i)
+    expect(await atomicDb.workouts.toArray()).toEqual([oldWorkout])
+    expect(atomicTransactionTables()).toEqual([])
+  })
+
+  it('round-trips an older backup with omitted optional arrays into current empty arrays', async () => {
+    const restored = await restoreHypertrophyOSBackup(JSON.stringify(backupFixture()))
+    expect(restored).toMatchObject({
+      workoutsRestored: 1,
+      workoutExercisesRestored: 1,
+      setsRestored: 1,
+      bodyMetricsRestored: 1,
+      progressPhotosRestored: 0,
+      programsRestored: 0,
+      templatesRestored: 0,
+      customExercisesRestored: 0,
+    })
+
+    const exported = JSON.parse(await exportHypertrophyOSBackup()) as {
+      version: number
+      data: Record<string, unknown>
+    }
+    expect(exported.version).toBe(8)
+    for (const key of [
+      'progressPhotos',
+      'gymProfiles',
+      'gymEquipment',
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+      'exerciseFeedback',
+      'customExercises',
+    ]) {
+      expect(exported.data[key]).toEqual([])
+    }
+    expect(exported.data.workouts).toEqual([
+      expect.objectContaining({ id: 'w_backup', source: 'manual' }),
+    ])
+    expect(exported.data.exerciseSets).toEqual([
+      expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
+    ])
+  })
+
+  it('keeps future source rows in the backup while excluding them from current body views', async () => {
+    const asOf = Date.now()
+    const future = asOf + 60_000
+    const fixture = v4Fixture() as ReturnType<typeof v4Fixture> & { data: Record<string, unknown> }
+    const bodyMetrics = fixture.data.bodyMetrics as Record<string, unknown>[]
+    bodyMetrics.push({
+      ...(bodyMetrics[0] as Record<string, unknown>),
+      id: 'bm_latest',
+      loggedAt: asOf - 1,
+      bodyweightKg: 83,
+    })
+    bodyMetrics.push({
+      ...(bodyMetrics[0] as Record<string, unknown>),
+      id: 'bm_future',
+      loggedAt: future,
+      bodyweightKg: 999,
+    })
+    const progressPhotos = fixture.data.progressPhotos as Record<string, unknown>[]
+    progressPhotos.push({
+      ...(progressPhotos[0] as Record<string, unknown>),
+      id: 'pp_future',
+      takenAt: future,
+      createdAt: future,
+    })
+    const workouts = fixture.data.workouts as Record<string, unknown>[]
+    workouts.push({
+      ...(workouts[0] as Record<string, unknown>),
+      id: 'w_future',
+      name: 'Future Workout',
+      startedAt: future,
+      completedAt: future + 1,
+    })
+    const workoutExercises = fixture.data.workoutExercises as Record<string, unknown>[]
+    workoutExercises.push({
+      ...(workoutExercises[0] as Record<string, unknown>),
+      id: 'we_future',
+      workoutId: 'w_future',
+    })
+    const exerciseSets = fixture.data.exerciseSets as Record<string, unknown>[]
+    exerciseSets.push({
+      ...(exerciseSets[0] as Record<string, unknown>),
+      id: 's_future',
+      workoutExerciseId: 'we_future',
+      loggedAt: future,
+      weightKg: 999,
+    })
+
+    await restoreHypertrophyOSBackup(JSON.stringify(fixture))
+
+    expect((await listBodyMetrics(asOf)).map((metric) => metric.id)).not.toContain('bm_future')
+    expect((await listProgressPhotos(asOf)).map((photo) => photo.id)).not.toContain('pp_future')
+    expect(await atomicDb.settings.get('singleton')).toMatchObject({ bodyweightKg: 83 })
+
+    const exported = JSON.parse(await exportHypertrophyOSBackup()) as {
+      data: Record<string, Array<Record<string, unknown>>>
+    }
+    expect(exported.data.bodyMetrics.map((metric) => metric.id)).toContain('bm_future')
+    expect(exported.data.progressPhotos.map((photo) => photo.id)).toContain('pp_future')
+    expect(exported.data.workouts.map((workout) => workout.id)).toContain('w_future')
+    expect(exported.data.exerciseSets.map((set) => set.id)).toContain('s_future')
+  })
 
   it('normalizes source-of-truth backup data and clamps unsafe values', () => {
     const backup = normalizeHypertrophyOSBackup(backupFixture())

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { subscribeError, type ErrorAction } from './errors'
+import { Button } from './Button'
 
 type ToastState = {
   message: string
@@ -33,25 +34,31 @@ export default function ErrorToast() {
         <span className="mt-0.5 shrink-0">!</span>
         <span className="min-w-0 flex-1 break-words">{toast.message}</span>
         {toast.action && (
-          <button
+          <Button
+            variant="ghost"
+            size="xs"
+            radius="md"
+            className="shrink-0"
             onClick={() => {
               const action = toast.action
               if (!action) return
               setToast(null)
               action.onClick()
             }}
-            className="shrink-0 font-semibold text-accent hover:text-ink"
           >
             {toast.action.label}
-          </button>
+          </Button>
         )}
-        <button
+        <Button
+          variant="ghost"
+          size="xs"
+          radius="full"
+          className="shrink-0 w-11"
           onClick={() => setToast(null)}
           aria-label="Dismiss"
-          className="shrink-0 text-muted hover:text-ink"
         >
           x
-        </button>
+        </Button>
       </div>
     </div>
   )

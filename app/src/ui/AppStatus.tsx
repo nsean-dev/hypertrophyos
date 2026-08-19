@@ -122,14 +122,16 @@ export default function AppStatus() {
                 {updating ? 'Updating...' : 'Apply update'}
               </Button>
             )}
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              radius="lg"
               type="button"
               onClick={() => setUpdateDismissed(true)}
               disabled={updating}
-              className="rounded-lg border border-ink/10 px-3 py-1.5 text-xs font-medium text-muted disabled:opacity-50"
             >
               Later
-            </button>
+            </Button>
           </div>
         </div>
       )}

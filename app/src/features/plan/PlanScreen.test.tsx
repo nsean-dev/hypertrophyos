@@ -20,7 +20,10 @@ const mocks = vi.hoisted(() => ({
   createGeneratedProgram: vi.fn(),
   createProgramFromScratch: vi.fn(),
   createStarterProgram: vi.fn(),
+  deleteProgramDay: vi.fn(),
+  duplicateProgramDay: vi.fn(),
   moveProgramTemplateExercise: vi.fn(),
+  moveProgramDay: vi.fn(),
   removeProgramTemplateExercise: vi.fn(),
   regenerateGeneratedProgram: vi.fn(),
   restartCompletedProgram: vi.fn(),
@@ -30,6 +33,7 @@ const mocks = vi.hoisted(() => ({
   updatePlanConfig: vi.fn(),
   replaceProgramCycleExercise: vi.fn(),
   replaceProgramTemplateExercise: vi.fn(),
+  renameProgramDay: vi.fn(),
   listReplacementCandidates: vi.fn(),
   updateProgramTemplateExercisePrescription: vi.fn(),
   updateProgramSettings: vi.fn(),
@@ -72,9 +76,9 @@ vi.mock('../../db/operations', () => ({
   createProgramFromTemplates: vi.fn(),
   deleteGymProfile: vi.fn(),
   deleteProgram: vi.fn(),
-  deleteProgramDay: vi.fn(),
+  deleteProgramDay: (...args: unknown[]) => mocks.deleteProgramDay(...args),
   duplicateProgram: vi.fn(),
-  duplicateProgramDay: vi.fn(),
+  duplicateProgramDay: (...args: unknown[]) => mocks.duplicateProgramDay(...args),
   exportProgramJson: vi.fn(),
   getTemplateExercises: vi.fn(),
   getTemplateExercisesForProgramCycle: vi.fn(),
@@ -84,10 +88,10 @@ vi.mock('../../db/operations', () => ({
   listProgramSummaries: vi.fn(),
   listTemplateSummaries: vi.fn(),
   moveProgramTemplateExercise: (...args: unknown[]) => mocks.moveProgramTemplateExercise(...args),
-  moveProgramDay: vi.fn(),
+  moveProgramDay: (...args: unknown[]) => mocks.moveProgramDay(...args),
   removeProgramTemplateExercise: (...args: unknown[]) => mocks.removeProgramTemplateExercise(...args),
   renameProgram: vi.fn(),
-  renameProgramDay: vi.fn(),
+  renameProgramDay: (...args: unknown[]) => mocks.renameProgramDay(...args),
   regenerateGeneratedProgram: (...args: unknown[]) => mocks.regenerateGeneratedProgram(...args),
   restartCompletedProgram: (...args: unknown[]) => mocks.restartCompletedProgram(...args),
   restoreProgram: vi.fn(),
@@ -215,6 +219,10 @@ describe('PlanScreen plan input edges', () => {
     mocks.createProgramFromScratch.mockResolvedValue('scratch-program-id')
     mocks.createStarterProgram.mockReset()
     mocks.createStarterProgram.mockResolvedValue('starter-program-id')
+    mocks.deleteProgramDay.mockReset()
+    mocks.deleteProgramDay.mockResolvedValue(undefined)
+    mocks.duplicateProgramDay.mockReset()
+    mocks.duplicateProgramDay.mockResolvedValue('duplicate-day-id')
     mocks.addProgramDay.mockReset()
     mocks.addProgramDay.mockResolvedValue('day-id')
     mocks.addProgramRestDay.mockReset()
@@ -223,6 +231,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.addProgramTemplateExercise.mockResolvedValue('slot-id')
     mocks.moveProgramTemplateExercise.mockReset()
     mocks.moveProgramTemplateExercise.mockResolvedValue(undefined)
+    mocks.moveProgramDay.mockReset()
+    mocks.moveProgramDay.mockResolvedValue(undefined)
     mocks.removeProgramTemplateExercise.mockReset()
     mocks.removeProgramTemplateExercise.mockResolvedValue(undefined)
     mocks.regenerateGeneratedProgram.mockReset()
@@ -237,6 +247,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.replaceProgramCycleExercise.mockResolvedValue(undefined)
     mocks.replaceProgramTemplateExercise.mockReset()
     mocks.replaceProgramTemplateExercise.mockResolvedValue(undefined)
+    mocks.renameProgramDay.mockReset()
+    mocks.renameProgramDay.mockResolvedValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([
       {
         exercise: { id: 'squat', name: 'Barbell Squat' },
@@ -781,6 +793,195 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Add exercise' }))
 
     expect(mocks.addProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'wt-1', 'bench')
+  })
+
+  it('keeps the selected day and boundary controls stable while days are copied, renamed, moved, deleted, and toggled', async () => {
+    const program: Program = {
+      id: 'prog-days',
+      name: 'Editable block',
+      notes: null,
+      status: 'library',
+      source: 'manual',
+      cycleCount: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 1,
+      workoutsPerWeek: 3,
+      scheduleDays: [1, 3, 5],
+      sessionDurationMin: 45,
+      trainingSplit: 'full_body',
+      goal: 'build_muscle',
+      gymProfileId: null,
+      deloadMode: 'none',
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    let daySummaries: Array<{ template: WorkoutTemplate; exerciseCount: number }> = [
+      {
+        template: {
+          id: 'wt-day-a',
+          name: 'Upper day',
+          notes: null,
+          source: 'manual',
+          sourceWorkoutId: null,
+          programId: program.id,
+          programOrderIndex: 0,
+          programRevision: 0,
+          isRestDay: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        exerciseCount: 1,
+      },
+      {
+        template: {
+          id: 'wt-day-b',
+          name: 'Lower day',
+          notes: null,
+          source: 'manual',
+          sourceWorkoutId: null,
+          programId: program.id,
+          programOrderIndex: 1,
+          programRevision: 0,
+          isRestDay: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        exerciseCount: 1,
+      },
+      {
+        template: {
+          id: 'wt-day-c',
+          name: 'Accessory day',
+          notes: null,
+          source: 'manual',
+          sourceWorkoutId: null,
+          programId: program.id,
+          programOrderIndex: 2,
+          programRevision: 0,
+          isRestDay: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        exerciseCount: 0,
+      },
+    ]
+    const compactDays = () => {
+      daySummaries = daySummaries.map((summary, index) => ({
+        ...summary,
+        template: { ...summary.template, programOrderIndex: index },
+      }))
+    }
+    mocks.moveProgramDay.mockImplementation(async (_programId: string, templateId: string, direction: -1 | 1) => {
+      const index = daySummaries.findIndex(({ template }) => template.id === templateId)
+      const nextIndex = index + direction
+      if (index < 0 || nextIndex < 0 || nextIndex >= daySummaries.length) return
+      const next = [...daySummaries]
+      const moving = next[index]
+      next[index] = next[nextIndex]
+      next[nextIndex] = moving
+      daySummaries = next
+      compactDays()
+    })
+    mocks.duplicateProgramDay.mockImplementation(async (_programId: string, templateId: string) => {
+      const index = daySummaries.findIndex(({ template }) => template.id === templateId)
+      const source = daySummaries[index]
+      const duplicate: typeof source = {
+        ...source,
+        template: {
+          ...source.template,
+          id: 'wt-day-b-copy',
+          name: `${source.template.name} Copy`,
+          programOrderIndex: index + 1,
+        },
+      }
+      daySummaries.splice(index + 1, 0, duplicate)
+      compactDays()
+      return duplicate.template.id
+    })
+    mocks.renameProgramDay.mockImplementation(async (_programId: string, templateId: string, name: string) => {
+      daySummaries = daySummaries.map((summary) => summary.template.id === templateId
+        ? { ...summary, template: { ...summary.template, name: name.trim() || 'Day' } }
+        : summary)
+    })
+    mocks.setProgramDayRestStatus.mockImplementation(async (_programId: string, templateId: string, isRestDay: boolean) => {
+      daySummaries = daySummaries.map((summary) => summary.template.id === templateId
+        ? { ...summary, template: { ...summary.template, isRestDay } }
+        : summary)
+    })
+    mocks.deleteProgramDay.mockImplementation(async (_programId: string, templateId: string) => {
+      daySummaries = daySummaries.filter(({ template }) => template.id !== templateId)
+      compactDays()
+    })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: daySummaries.length }]
+      if (source.includes('listProgramDaySummaries')) return daySummaries
+      if (source.includes('getTemplateExercisesForProgramCycle')) return []
+      if (source.includes('exerciseFeedback')) return []
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+    const promptMock = vi.fn().mockReturnValue(' Renamed lower ')
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('prompt', promptMock)
+    vi.stubGlobal('confirm', confirmMock)
+
+    try {
+      const view = render(<PlanScreen />)
+      await user.click(screen.getByRole('button', { name: 'Days' }))
+
+      const rowFor = (label: string) => {
+        const text = screen.getByText(label)
+        const row = text.closest('li')
+        if (!row) throw new Error(`Day row was not rendered for ${label}`)
+        return within(row)
+      }
+
+      expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move day up' })).toBeDisabled()
+      expect(rowFor('Day 3: Accessory day').getByRole('button', { name: 'Move day down' })).toBeDisabled()
+
+      await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Edit exercises' }))
+      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
+
+      await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Move day down' }))
+      await waitFor(() => expect(mocks.moveProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b', 1))
+      view.rerender(<PlanScreen />)
+      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move day up' })).toBeDisabled()
+      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Move day down' })).toBeDisabled()
+
+      await user.click(rowFor('Day 3: Lower day').getByRole('button', { name: 'Duplicate' }))
+      await waitFor(() => expect(mocks.duplicateProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b'))
+      view.rerender(<PlanScreen />)
+      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      expect(screen.getByText('Day 4: Lower day Copy')).toBeVisible()
+
+      await user.click(rowFor('Day 3: Lower day').getByRole('button', { name: 'Rename' }))
+      await waitFor(() => expect(mocks.renameProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b', ' Renamed lower '))
+      view.rerender(<PlanScreen />)
+      expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
+
+      await user.click(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark rest day' }))
+      await waitFor(() => expect(mocks.setProgramDayRestStatus).toHaveBeenCalledWith('prog-days', 'wt-day-c', true))
+      view.rerender(<PlanScreen />)
+      expect(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark training day' })).toBeVisible()
+      expect(rowFor('Day 2: Accessory day').getByText('Explicit rest day · no workout created')).toBeVisible()
+
+      await user.click(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark training day' }))
+      await waitFor(() => expect(mocks.setProgramDayRestStatus).toHaveBeenLastCalledWith('prog-days', 'wt-day-c', false))
+      view.rerender(<PlanScreen />)
+      expect(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark rest day' })).toBeVisible()
+
+      await user.click(rowFor('Day 4: Lower day Copy').getByRole('button', { name: 'Delete day' }))
+      await waitFor(() => expect(mocks.deleteProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b-copy'))
+      expect(confirmMock).toHaveBeenCalledWith('Delete day "Lower day Copy" from this program?')
+      view.rerender(<PlanScreen />)
+      expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      expect(screen.queryByText('Day 4: Lower day Copy')).not.toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('reorders and removes program exercises without using the saved-workout operations', async () => {

@@ -93,6 +93,12 @@ describe('Button', () => {
     )
   })
 
+  it('supports left alignment for compound action rows', () => {
+    render(<Button align="left">Compound action</Button>)
+
+    expect(screen.getByRole('button', { name: 'Compound action' })).toHaveClass('text-left')
+  })
+
   // Radius is a separate axis from variant because the same accent action appears as rounded-lg in
   // forms and rounded-card inside cards. Defaulting to lg keeps every already-migrated call site
   // byte-identical; only sites that ask for another radius change.

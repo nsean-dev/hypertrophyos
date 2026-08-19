@@ -8,6 +8,7 @@ import {
 import type { ExerciseFeedbackRecommendation } from '../../types'
 import { parseNonNegative } from '../../lib/num'
 import { reportError } from '../../ui/errors'
+import { Button } from '../../ui'
 
 const RATINGS = [1, 2, 3, 4, 5] as const
 const MAX_REST_SECONDS = 3600
@@ -85,19 +86,20 @@ export default function ExerciseFeedbackControl({
         {RATINGS.map((rating) => {
           const selected = feedback?.rating === rating
           return (
-            <button
+            <Button
               key={rating}
+              variant={selected ? 'primary' : 'outline'}
+              size="xs"
+              radius="md"
               type="button"
               aria-label={`${rating} of 5`}
               aria-pressed={selected}
               disabled={saving}
               onClick={() => save({ rating: selected ? null : rating })}
-              className={`h-7 min-w-7 rounded-md border px-1.5 text-xs font-semibold disabled:opacity-40 ${
-                selected ? 'border-accent bg-accent text-accent-ink' : 'border-ink/10 text-muted'
-              }`}
+              className="w-11"
             >
               {rating}
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -106,18 +108,18 @@ export default function ExerciseFeedbackControl({
         {RECOMMENDATIONS.map(({ value, label }) => {
           const selected = feedback?.recommendation === value
           return (
-            <button
+            <Button
               key={label}
+              variant={selected ? 'selected' : 'outline'}
+              size="xs"
+              radius="md"
               type="button"
               aria-pressed={selected}
               disabled={saving}
               onClick={() => save({ recommendation: selected ? null : value })}
-              className={`rounded-md border px-2 py-1 text-xs disabled:opacity-40 ${
-                selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/10 text-muted'
-              }`}
             >
               {label}
-            </button>
+            </Button>
           )
         })}
       </div>
@@ -141,14 +143,17 @@ export default function ExerciseFeedbackControl({
               className="mt-1 w-full rounded-md border border-ink/10 bg-canvas px-2 py-1.5 text-sm text-ink focus:border-accent disabled:opacity-40"
             />
           </label>
-          <button
+          <Button
+            variant="outline"
+            size="xs"
+            radius="md"
             type="button"
             onClick={saveRestPreference}
             disabled={saving}
-            className="mt-2 rounded-md border border-ink/10 px-2 py-1 text-xs text-muted disabled:opacity-40"
+            className="mt-2"
           >
             Save rest default
-          </button>
+          </Button>
           <p className="ol-secondary mt-1 leading-4 text-muted-deep">
             Used for generated or manually added slots without an explicit rest prescription.
             Saved, program, and on-demand slot targets remain authoritative.

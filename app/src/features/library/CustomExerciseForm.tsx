@@ -14,6 +14,7 @@ import {
   type CustomExerciseInput,
 } from '../../lib/customExercise'
 import { formatErrorMessage, reportError } from '../../ui/errors'
+import { Button } from '../../ui'
 import type { Exercise } from '../../types'
 
 interface CustomExerciseFormProps {
@@ -357,21 +358,26 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
 
       {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
       <div className="flex gap-2">
-        <button
+        <Button
+          variant="primary"
+          size="md"
+          radius="lg"
           type="submit"
           disabled={saving}
-          className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-50"
+          className="flex-1"
         >
           {saving ? 'Saving...' : initial ? 'Save changes' : 'Create exercise'}
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="outline"
+          size="md"
+          radius="lg"
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="rounded-lg border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-50"
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </form>
   )

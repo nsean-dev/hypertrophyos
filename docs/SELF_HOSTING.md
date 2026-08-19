@@ -21,6 +21,26 @@ Production builds copy an allowlisted set of app assets from `app/public/`.
 Local-only workout exports and design artifacts can remain on disk for development
 but are intentionally excluded from `dist/`.
 
+### Public-build safety gate
+
+`npm --prefix app run build` runs `check:public-build` after Vite finishes. The
+check is offline and deterministic: it reads only `app/dist/**` and the expected
+exercise-image paths in `app/src/data/exercises.json`; it does not fetch URLs,
+resolve packages, or contact a hosting service.
+
+The gate recursively inspects the deploy artifact and rejects source maps and
+source-map references, filesystem/development paths, credential-shaped values,
+private or development-only files, symbolic links, extra files, and unexpected
+remote URLs or resource tags. The expected JPEG exercise assets are matched by
+their exact dataset paths and are not text-scanned, so legitimate image bytes and
+exercise names cannot trigger the text checks. The only runtime remote path
+allowed by the gate is the documented pinned jsDelivr exercise-photo migration
+path; browser/library diagnostic URLs and SVG namespace URLs are allowlisted as
+non-fetch literals.
+
+Keep this gate green before copying `app/dist/` to a public host. It complements,
+but does not replace, the real-device launch checks below.
+
 ## Local Preview
 
 ```bash

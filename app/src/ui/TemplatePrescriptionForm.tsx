@@ -6,6 +6,7 @@ import type {
 import { parseFinite } from '../lib/num'
 import { SET_TYPE_LABELS, WORKING_SET_TYPE_VALUES, type WorkingSetType } from '../lib/setType'
 import { reportError, surface } from './errors'
+import { Button } from './Button'
 import type { ProgressionMode, TemplateExercise, WarmupSetPrescription } from '../types'
 
 interface TemplatePrescriptionDraft {
@@ -382,7 +383,10 @@ export function TemplatePrescriptionForm({
           <p className="ol-secondary font-semibold text-muted-deep">Warm-up plan</p>
           <p className="text-eyebrow text-muted-deep">Optional ramps · kilograms internally</p>
             </div>
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
               type="button"
               disabled={disabled || saving || draft.warmupSets.length >= 4}
               aria-label={draft.warmupSets.length >= 4 ? 'Warm-up plan is full' : 'Add warm-up ramp for ' + exerciseName}
@@ -390,10 +394,9 @@ export function TemplatePrescriptionForm({
                 ...current,
                 warmupSets: [...current.warmupSets, { reps: '5', weightKg: '' }],
               }))}
-              className="rounded bg-surface-2 px-2 py-1 ol-secondary font-medium text-muted hover:text-ink disabled:opacity-40"
             >
               Add ramp
-            </button>
+            </Button>
           </div>
           {draft.warmupSets.length === 0 ? (
             <p className="mt-1 text-eyebrow text-muted-deep">No authored ramps; generated or quick warm-ups remain unchanged.</p>
@@ -436,7 +439,10 @@ export function TemplatePrescriptionForm({
                       className="w-full rounded border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
                     />
                   </label>
-                  <button
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    radius="md"
                     type="button"
                     aria-label={'Remove warm-up ' + (index + 1) + ' for ' + exerciseName}
                     disabled={disabled || saving}
@@ -444,10 +450,9 @@ export function TemplatePrescriptionForm({
                       ...current,
                       warmupSets: current.warmupSets.filter((_, itemIndex) => itemIndex !== index),
                     }))}
-                    className="rounded bg-surface-2 px-2 py-1.5 ol-secondary text-muted hover:text-rose-300 disabled:opacity-40"
                   >
                     Remove
-                  </button>
+                  </Button>
                 </div>
               ))}
             </div>
@@ -512,14 +517,17 @@ export function TemplatePrescriptionForm({
           </select>
         </label>
       )}
-      <button
+      <Button
+        variant="primary"
+        size="xs"
+        radius="md"
         type="button"
         onClick={() => void save()}
         disabled={disabled || saving}
-        className="col-span-2 justify-self-start rounded bg-accent px-2.5 py-1.5 text-xs font-semibold text-accent-ink disabled:opacity-40 sm:col-span-12"
+        className="col-span-2 justify-self-start sm:col-span-12"
       >
         {saving ? 'Saving...' : 'Save prescription'}
-      </button>
+      </Button>
     </div>
   )
 }

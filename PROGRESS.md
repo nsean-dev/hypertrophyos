@@ -2,7 +2,101 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified structured program-day editor invariants (2026-08-18):** added focused
+  operation coverage for empty-day and rest-slot creation/toggling, starter-slot addition,
+  last-slot removal, first/last day copy and reorder boundaries, renaming, future prescription
+  edits, replacement, deletion, current-day pointer preservation, program/revision ownership,
+  and cycle-overlay copying/removal. Historical `Workout`, `WorkoutExercise`, and `ExerciseSet`
+  rows are compared byte-for-byte after the future-plan edits. Rejected non-empty rest toggles,
+  final-day deletion, wrong-owner mutations, and injected transaction failures verify that no
+  partially edited source day remains. Plan-screen coverage keeps the selected day open by
+  identity through reorder/copy/rename/rest-toggle/delete interactions and pins existing
+  accessible labels and boundary controls. Fixed one demonstrated defect: duplicating a legacy
+  training day now materializes the documented `isRestDay: false` default.
+  Verification: focused editor gate (**188/188 tests across 2 files**); full Vitest gate with
+  `npm --prefix app run test -- --reporter=dot` (**1118/1118 tests across 120 files**);
+  `npm --prefix app run lint` passed with the existing RestTimer exhaustive-deps warning;
+  `npm --prefix app run build` including `check:public-build` passed (**1,807 deploy files;
+  1,746 exercise images**), with the known large exercise-content chunk warning; and
+  `git diff --check` passed.
+
+- **P4 — Deepened local backup/restore contract coverage (2026-08-18):** tightened backup
+  validation so required settings and plan fields fail closed, while additive table arrays remain
+  backward-compatible when omitted and reject malformed present values. Restore validation happens
+  before any source rows are cleared, and newest-as-of bodyweight synchronization now stays inside
+  the restore transaction. Added regression coverage for wrong-format and malformed files, missing
+  required fields, older backups with omitted arrays, future source rows retained in exports but
+  excluded from current body views, transactional CSV-import failure, and deterministic CSV
+  downloads.
+  Settings now clears stale import success state and keeps rejected imports/restores actionable.
+  Verification: focused Settings/operations gate (**172/172 tests across 2 files**); full Vitest
+  gate with `--run --maxWorkers=1 --reporter=dot` (**1115/1115 tests across 120 files**);
+  `npm --prefix app run lint` passed with the existing RestTimer exhaustive-deps warning;
+  `npm --prefix app run build` including `check:public-build` passed (**1,807 deploy files;
+  1,746 exercise images**), with the known large exercise-content chunk warning; and
+  `git diff --check` passed.
+
+- **P3 — Strength-score reference-ratio audit (2026-08-18):** made the score's
+  calibration transparent in `Strength-Scoring-Spec.md` §2.1 and §3.1. The
+  complete `refRatio` and `regionWeight` tables now record the representative
+  lift, bundled-catalogue evidence, basis, and verdict for every canonical
+  muscle. No numeric value changed. The chest ratio (1.10) is derived from the
+  spec's existing 80 kg × 5 at 85 kg bodyweight example; **no ratio has a
+  public strength-standard citation**, and ratios 2–14 remain explicitly
+  provisional/not yet sourced. All 14 groups have at least one lift-like
+  primary catalogue candidate. Hamstrings has both hinge and curl primaries,
+  so 1.10 is not called a leg-curl or RDL standard; Forearms and Hips /
+  Adductors have real candidates but no uniquely defensible bodyweight-ratio
+  standard. The Traps, Calves, and Glutes values are retained but explicitly
+  marked unvalidated rather than justified by the similar/copy-looking
+  numbers. Region weights 1–14 remain provisional product influence
+  heuristics, not physiological standards. The existing chest calibration
+  test is unchanged. Verification: required `npm --prefix app run test --
+  strength.test.ts --run` (**23/23 tests**) and full `npm --prefix app run
+  test` (**1106/1106 tests across 120 files**); `git diff --check` passes.
+
 ---
+
+- **UI refactor — finished Button migration in the small directories (2026-08-18):** re-counted
+  the current source before editing because the earlier census was stale, then migrated the
+  remaining action controls in `features/library` (**24 → 0**), `ui` root call sites outside the
+  primitive/widgets (**9 → 0**), `features/settings` (**10 → 0**), `features/history` (**5 → 2**),
+  and `features/body` (**4 → 0**). The onboarding count remains **1 → 1** deliberately: its
+  "Bodyweight only" control is a `justify-between`/`p-4` card row containing a toggle, not a
+  centred Button action. The two remaining history buttons are Calendar's fixed `h-8 w-8`
+  previous/next icon controls; the Button primitive's own native `<button>` remains by design.
+  Added the real `align="left"` primitive prop for compound library result cards, so no migrated
+  call site uses conflicting colour, padding, border, or radius utilities in `className`.
+  Live-checked onboarding goal/schedule/equipment/start states, Home (`/`), Body recovery
+  (`/body`), muscle detail (`/body/muscle/1`), History (`/log`), Library (`/library`), exercise
+  detail, exercise history, Settings, and the Plan shell at 375px with coarse pointer: every
+  report measured `scrollWidth === clientWidth === 375`, and every visible interactive control
+  had height **≥44px**. Verification: focused UI suite **144/144**, exact
+  `npm --prefix app run test -- --run` **1106/1106 tests across 120 files**, lint passed with
+  the existing RestTimer exhaustive-deps warning, production build including
+  `check:public-build` passed, and `git diff --check` passed. The build retains the known large
+  exercise-content chunk warning.
+
+- **P4 — Hardened the public-build artifact safety gate (2026-08-18):** audited the complete
+  deploy tree under `app/dist/` after production build, the source image manifest at
+  `app/src/data/exercises.json`, the allowlisted public inputs in `app/public/`, and the gate
+  itself at `app/scripts/check-public-build.mjs`. The prior check proved required PWA files and
+  that bundled exercise images existed, but it did not reject extra artifacts, source maps,
+  filesystem paths, credential-shaped literals, development-only files, or arbitrary remote URL
+  literals. The gate now walks the output deterministically, rejects those classes plus symlinks,
+  compares the deployed exercise-image set exactly to the dataset, and scans emitted text assets
+  without reading the 1,746 legitimate JPEGs as text. The current audit found **1,807 deploy files**
+  (**1,746 exercise images**) and no source maps, local paths, credential-shaped values,
+  development artifacts, unexpected remote resource references, or extra exercise assets. The
+  only allowed runtime remote path is the documented pinned jsDelivr exercise-photo migration
+  path; React/Dexie diagnostic and SVG namespace URLs are non-fetch literals. The check remains
+  offline and is still invoked by the production `build` script. Mutation probes for a source map,
+  local path, API-key-shaped value, arbitrary remote URL, and `__design.html` each failed closed;
+  the clean artifact passed again afterward. Verification: `npm --prefix app run lint` passed with
+  the existing RestTimer exhaustive-deps warning, full `npm --prefix app run test` passed (**1105
+  tests across 120 files**), production `npm --prefix app run build` including `check:public-build`
+  passed, and `git diff --check` passed. The build retains the known large exercise-content chunk
+  warning.
 
 
 - **P4 — Guided workout execution-state verification (2026-08-18):** added a pure source-row cursor

@@ -21,9 +21,9 @@ export interface StrengthConfig {
   /** A strength-to-bodyweight ratio at this anchor reads ~this score. */
   scoreAnchor: number
   scoreCap: number
-  /** Per-muscle bw-ratio that should read ~scoreAnchor (the reference standard). */
+  /** Per-muscle bw-ratio proxy that should read ~scoreAnchor; see Strength-Scoring-Spec.md §2.1. */
   refRatio: Record<number, number>
-  /** Per-muscle weight in the overall score (big movers count more). */
+  /** Per-muscle overall-score influence heuristic; see Strength-Scoring-Spec.md §3.1. */
   regionWeight: Record<number, number>
 }
 
@@ -34,7 +34,9 @@ export const STRENGTH_CONFIG: StrengthConfig = {
   bodyweightFraction: 0.65,
   scoreAnchor: 90,
   scoreCap: 99,
-  // bw-ratio anchors per muscle id (rough intermediate standards; tunable)
+  // Per-muscle proxies documented in Strength-Scoring-Spec.md §2.1. The chest
+  // value is derived from that spec's worked example; all other ratios are
+  // explicitly provisional and no public strength-standard source is claimed.
   refRatio: {
     1: 1.1, // Chest (bench)
     2: 0.65, // Shoulders (OHP)
