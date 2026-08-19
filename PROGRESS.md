@@ -2,6 +2,28 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Test environment — `localStorage` repaired for Node 25 (2026-08-18):** three rest-timer
+  recovery tests were failing on master, so the dispatcher's full-suite gate was red for every task
+  it ran. Not a flake and not a feature regression. **Node 25 ships Web Storage as a built-in
+  global**, and started without a valid `--localstorage-file` it still defines
+  `globalThis.localStorage` — as a bare object with no `setItem`. That global shadows jsdom's, so
+  the failure read `localStorage.setItem is not a function`, blaming the test rather than the
+  runtime. Reproducible with no test runner involved:
+
+  ```
+  $ node -e "console.log(typeof localStorage, typeof localStorage.setItem)"
+  object undefined
+  Warning: `--localstorage-file` was provided without a valid path
+  ```
+
+  Setting jsdom's `url` was tried first and does not help, because the broken global never came
+  from jsdom. `app/src/testSetup.ts` (wired via `setupFiles`) now installs an in-memory Storage for
+  `localStorage`/`sessionStorage` **only when the ambient one is unusable**, so a correctly
+  configured runtime or a real browser keeps its own. Mutation-checked: skipping the repair turns
+  the guard red. Suite 1123/1123 across 121 files.
+
+  **If a storage-touching test ever fails this way again, check the runtime before the test.**
+
 - **P4 — Verified structured program-day editor invariants (2026-08-18):** added focused
   operation coverage for empty-day and rest-slot creation/toggling, starter-slot addition,
   last-slot removal, first/last day copy and reorder boundaries, renaming, future prescription
