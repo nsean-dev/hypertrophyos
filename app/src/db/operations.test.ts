@@ -330,13 +330,17 @@ import {
   applyProgramSettingsPatch,
   applyProgramTemplateExercisePrescriptionScope,
   assertProgramCanBeRegenerated,
+  archiveProgram,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
   completeWorkout,
   createGeneratedWorkout,
+  createWorkoutFromProgramNextDay,
   createWorkout,
+  deleteProgram,
   deleteProgramDay,
   deleteWorkout,
+  duplicateProgram,
   duplicateProgramDay,
   exportHypertrophyOSBackup,
   importWorkoutCsv,
@@ -362,12 +366,15 @@ import {
   removeProgramTemplateExercise,
   removeProgramTemplateExerciseFromList,
   removeTemplateExerciseFromList,
+  renameProgram,
   restoreHypertrophyOSBackup,
+  restartCompletedProgram,
   restoreProgram,
   renameProgramDay,
   replaceProgramTemplateExercise,
   resumePausedWorkout,
   saveWorkoutAsTemplate,
+  setActiveProgram,
   setProgramDayRestStatus,
   sortPausedWorkouts,
   updateProgramTemplateExercisePrescription,
@@ -703,6 +710,69 @@ async function seedProgramDayEditorState() {
   return { program, dayA, dayB, dayC, slotA1, slotA2, slotB, slotC, overrideA, overrideB, history }
 }
 
+async function seedLifecycleProgram(
+  programPatch: Partial<Program> = {},
+  { dayCount = 1, withHistory = false }: { dayCount?: number; withHistory?: boolean } = {},
+) {
+  const program = atomicProgramRecord({
+    id: 'prog-lifecycle',
+    ...programPatch,
+  })
+  const days = Array.from({ length: dayCount }, (_, index) =>
+    tpl({
+      id: `wt-${program.id}-${index}`,
+      name: `Lifecycle day ${index + 1}`,
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: index,
+      programRevision: program.revision,
+    }),
+  )
+  const slots = days.map((day, index) =>
+    te({
+      id: `te-${program.id}-${index}`,
+      templateId: day.id,
+      exerciseId: index === 0 ? ATOMIC_EXERCISE_ID : EXERCISES[index].id,
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 60,
+    }),
+  )
+  await atomicDb.programs.put(program)
+  if (days.length > 0) await atomicDb.workoutTemplates.bulkPut(days)
+  if (slots.length > 0) await atomicDb.templateExercises.bulkPut(slots)
+
+  let history: { workout: Workout; slot: WorkoutExercise; set: ExerciseSet } | null = null
+  if (withHistory && days[0] && slots[0]) {
+    const workout = atomicWorkoutRecord({
+      id: `w-${program.id}-history`,
+      name: 'Historical lifecycle workout',
+      status: 'completed',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: days[0].id,
+      programCycleIndex: program.currentCycleIndex,
+      completedAt: 1_700_000_100_000,
+    })
+    const slot = we({
+      id: `we-${program.id}-history`,
+      workoutId: workout.id,
+      exerciseId: slots[0].exerciseId,
+      targetSets: slots[0].targetSets,
+      targetReps: slots[0].targetReps,
+      targetWeightKg: slots[0].targetWeightKg,
+    })
+    const set = atomicSet(slot.id, 1_700_000_000_500)
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(slot)
+    await atomicDb.exerciseSets.put(set)
+    history = { workout, slot, set }
+  }
+
+  return { program, days, slots, history }
+}
+
 // EXERCISES[0].name is guaranteed to match exactly via findExerciseByName.
 const KNOWN = EXERCISES[0].name
 const FAKE = 'Zzz Nonexistent Lift 9000'
@@ -927,6 +997,278 @@ describe('database mutation atomicity', () => {
 
     await restoreProgram(archived.id)
     expect((await atomicDb.programs.get(archived.id))?.status).toBe('library')
+  })
+})
+
+describe('structured program lifecycle boundaries', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('activates a library program, demotes the previous active program, and rejects empty shells', async () => {
+    const current = await seedLifecycleProgram({ id: 'prog-current', status: 'active' })
+    const library = await seedLifecycleProgram({ id: 'prog-library', status: 'library' })
+
+    await setActiveProgram(library.program.id)
+
+    expect((await atomicDb.programs.get(current.program.id))?.status).toBe('library')
+    expect((await atomicDb.programs.get(library.program.id))?.status).toBe('active')
+    expect(await atomicDb.programs.where('status').equals('active').count()).toBe(1)
+    expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates'])
+    expect(await atomicDb.workoutTemplates.get(library.days[0].id)).toEqual(library.days[0])
+    expect(await atomicDb.templateExercises.get(library.slots[0].id)).toEqual(library.slots[0])
+
+    const empty = await seedLifecycleProgram(
+      { id: 'prog-empty-shell', status: 'library' },
+      { dayCount: 0 },
+    )
+    const beforeEmptyActivation = await programSourceSnapshot()
+    await expect(setActiveProgram(empty.program.id)).rejects.toThrow(/no workout days/i)
+    expect(await programSourceSnapshot()).toEqual(beforeEmptyActivation)
+    expect((await atomicDb.programs.get(library.program.id))?.status).toBe('active')
+  })
+
+  it('copies blank-named programs with fresh library provenance and allows blank renames', async () => {
+    const source = await seedLifecycleProgram(
+      { id: 'prog-copy-source', name: '   ', status: 'active' },
+      { withHistory: true },
+    )
+    const loggedBefore = await loggedSourceSnapshot()
+
+    const copiedId = await duplicateProgram(source.program.id)
+    const copied = await atomicDb.programs.get(copiedId)
+    const copiedDays = await atomicDb.workoutTemplates.where('programId').equals(copiedId).toArray()
+    const copiedSlots = await atomicDb.templateExercises.where('templateId').equals(copiedDays[0].id).toArray()
+
+    expect(copied).toMatchObject({
+      name: 'Program Copy',
+      status: 'library',
+      source: 'manual',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    })
+    expect(copied?.id).not.toBe(source.program.id)
+    expect(copiedDays).toHaveLength(1)
+    expect(copiedDays[0].id).not.toBe(source.days[0].id)
+    expect(copiedSlots).toHaveLength(1)
+    expect(copiedSlots[0].id).not.toBe(source.slots[0].id)
+    expect(copiedSlots[0].templateId).toBe(copiedDays[0].id)
+    expect(await loggedSourceSnapshot()).toEqual(loggedBefore)
+    expect((await atomicDb.programs.get(source.program.id))?.status).toBe('active')
+
+    await renameProgram(source.program.id, '   ')
+    await renameProgram(copiedId, 'Program')
+    expect((await atomicDb.programs.get(source.program.id))?.name).toBe('Program')
+    expect((await atomicDb.programs.get(copiedId))?.name).toBe('Program')
+  })
+
+  it('archives and restores a program without changing its days, workouts, or logged sets', async () => {
+    const seeded = await seedLifecycleProgram(
+      { id: 'prog-archive', status: 'active' },
+      { withHistory: true },
+    )
+    const loggedBefore = await loggedSourceSnapshot()
+    const templatesBefore = await atomicDb.workoutTemplates.toArray()
+    const slotsBefore = await atomicDb.templateExercises.toArray()
+
+    await archiveProgram(seeded.program.id)
+    expect((await atomicDb.programs.get(seeded.program.id))?.status).toBe('archived')
+    expect(await atomicDb.workoutTemplates.toArray()).toEqual(templatesBefore)
+    expect(await atomicDb.templateExercises.toArray()).toEqual(slotsBefore)
+    expect(await loggedSourceSnapshot()).toEqual(loggedBefore)
+
+    await restoreProgram(seeded.program.id)
+    expect((await atomicDb.programs.get(seeded.program.id))?.status).toBe('library')
+    expect(await atomicDb.workoutTemplates.toArray()).toEqual(templatesBefore)
+    expect(await atomicDb.templateExercises.toArray()).toEqual(slotsBefore)
+    expect(await loggedSourceSnapshot()).toEqual(loggedBefore)
+  })
+
+  it('completes the final started day with program provenance and no planned-set rows', async () => {
+    const seeded = await seedLifecycleProgram({
+      id: 'prog-completion',
+      status: 'active',
+      cycleCount: 1,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    })
+
+    const workoutId = await createWorkoutFromProgramNextDay(seeded.program.id)
+    const workout = await atomicDb.workouts.get(workoutId)
+    const completed = await atomicDb.programs.get(seeded.program.id)
+
+    expect(workout).toMatchObject({
+      id: workoutId,
+      source: 'program',
+      programId: seeded.program.id,
+      programTemplateId: seeded.days[0].id,
+      programCycleIndex: 0,
+      status: 'in_progress',
+    })
+    expect(completed).toMatchObject({
+      status: 'completed',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+      revision: seeded.program.revision,
+    })
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+  })
+
+  it('restarts a completed program in place, preserving revision and historical provenance', async () => {
+    const completed = await seedLifecycleProgram(
+      {
+        id: 'prog-restart',
+        status: 'completed',
+        revision: 4,
+        cycleCount: 1,
+        currentCycleIndex: 0,
+        currentTemplateIndex: 0,
+      },
+      { withHistory: true },
+    )
+    const otherActive = await seedLifecycleProgram({ id: 'prog-other-active', status: 'active' })
+    const loggedBefore = await loggedSourceSnapshot()
+
+    await restartCompletedProgram(completed.program.id)
+
+    const restarted = await atomicDb.programs.get(completed.program.id)
+    expect(restarted).toMatchObject({
+      id: completed.program.id,
+      status: 'active',
+      revision: 4,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    })
+    expect((await atomicDb.programs.get(otherActive.program.id))?.status).toBe('library')
+    expect(await atomicDb.workouts.get(completed.history?.workout.id ?? '')).toEqual(completed.history?.workout)
+    expect(await atomicDb.workoutExercises.get(completed.history?.slot.id ?? '')).toEqual(completed.history?.slot)
+    expect(await atomicDb.exerciseSets.get(completed.history?.set.id ?? '')).toEqual(completed.history?.set)
+    expect(await loggedSourceSnapshot()).toEqual(loggedBefore)
+
+    const newWorkoutId = await createWorkoutFromProgramNextDay(completed.program.id)
+    expect(await atomicDb.workouts.get(newWorkoutId)).toMatchObject({
+      source: 'program',
+      programId: completed.program.id,
+      programTemplateId: completed.days[0].id,
+      programCycleIndex: 0,
+    })
+    expect(await atomicDb.exerciseSets.get(completed.history?.set.id ?? '')).toEqual(completed.history?.set)
+  })
+
+  it('rejects starting or restarting programs with no days without changing active selection', async () => {
+    const active = await seedLifecycleProgram(
+      { id: 'prog-empty-active', status: 'active' },
+      { dayCount: 0 },
+    )
+    const completed = await seedLifecycleProgram(
+      { id: 'prog-empty-completed', status: 'completed' },
+      { dayCount: 0 },
+    )
+    const before = await programSourceSnapshot()
+
+    await expect(createWorkoutFromProgramNextDay(active.program.id)).rejects.toThrow(/no workout days/i)
+    await expect(restartCompletedProgram(completed.program.id)).rejects.toThrow(/no workout days/i)
+
+    expect(await programSourceSnapshot()).toEqual(before)
+    expect((await atomicDb.programs.get(active.program.id))?.status).toBe('active')
+    expect((await atomicDb.programs.get(completed.program.id))?.status).toBe('completed')
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+  })
+
+  it('deletes an unstarted program, refuses historical deletion, and rejects missing ids', async () => {
+    const unstarted = await seedLifecycleProgram({ id: 'prog-delete', status: 'library' })
+    await deleteProgram(unstarted.program.id)
+    expect(await atomicDb.programs.get(unstarted.program.id)).toBeUndefined()
+    expect(await atomicDb.workoutTemplates.where('programId').equals(unstarted.program.id).count()).toBe(0)
+    expect(await atomicDb.templateExercises.where('templateId').equals(unstarted.days[0].id).count()).toBe(0)
+
+    const historical = await seedLifecycleProgram(
+      { id: 'prog-delete-history', status: 'active' },
+      { withHistory: true },
+    )
+    const sourceBefore = await programSourceSnapshot()
+    const loggedBefore = await loggedSourceSnapshot()
+    await expect(deleteProgram(historical.program.id)).rejects.toThrow(/archive it instead/i)
+    expect(await programSourceSnapshot()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(loggedBefore)
+    expect((await atomicDb.programs.get(historical.program.id))?.status).toBe('active')
+
+    await expect(deleteProgram('prog-missing')).rejects.toThrow(/program not found/i)
+    expect(await programSourceSnapshot()).toEqual(sourceBefore)
+  })
+
+  it('rolls back activation and restart failures without changing the active selection', async () => {
+    const active = await seedLifecycleProgram({ id: 'prog-failure-active', status: 'active' })
+    const library = await seedLifecycleProgram({ id: 'prog-failure-library', status: 'library' })
+    const beforeActivation = await programSourceSnapshot()
+    atomicDb.failNext('programs', 'put')
+
+    await expect(setActiveProgram(library.program.id)).rejects.toThrow(/injected programs\.put failure/i)
+    expect(await programSourceSnapshot()).toEqual(beforeActivation)
+    expect((await atomicDb.programs.get(active.program.id))?.status).toBe('active')
+
+    atomicDb.reset()
+    const completed = await seedLifecycleProgram(
+      { id: 'prog-failure-completed', status: 'completed' },
+      { withHistory: true },
+    )
+    const otherActive = await seedLifecycleProgram({ id: 'prog-failure-other', status: 'active' })
+    const beforeRestart = await programSourceSnapshot()
+    atomicDb.failNext('programs', 'put')
+
+    await expect(restartCompletedProgram(completed.program.id)).rejects.toThrow(/injected programs\.put failure/i)
+    expect(await programSourceSnapshot()).toEqual(beforeRestart)
+    expect((await atomicDb.programs.get(completed.program.id))?.status).toBe('completed')
+    expect((await atomicDb.programs.get(otherActive.program.id))?.status).toBe('active')
+  })
+
+  it('rolls back copy, start, rename, archive, restore, and delete failures', async () => {
+    const source = await seedLifecycleProgram({ id: 'prog-failure-copy', status: 'library' })
+    const beforeCopy = await programSourceSnapshot()
+    atomicDb.failNext('templateExercises', 'bulkPut')
+    await expect(duplicateProgram(source.program.id)).rejects.toThrow(
+      /injected templateExercises\.bulkPut failure/i,
+    )
+    expect(await programSourceSnapshot()).toEqual(beforeCopy)
+
+    atomicDb.reset()
+    const active = await seedLifecycleProgram({ id: 'prog-failure-start', status: 'active' })
+    const beforeStart = await loggedSourceSnapshot()
+    const beforeStartProgram = await atomicDb.programs.get(active.program.id)
+    atomicDb.failNext('workoutExercises', 'bulkPut')
+    await expect(createWorkoutFromProgramNextDay(active.program.id)).rejects.toThrow(
+      /injected workoutExercises\.bulkPut failure/i,
+    )
+    expect(await loggedSourceSnapshot()).toEqual(beforeStart)
+    expect(await atomicDb.programs.get(active.program.id)).toEqual(beforeStartProgram)
+
+    atomicDb.reset()
+    const editable = await seedLifecycleProgram({ id: 'prog-failure-edits', status: 'library' })
+    const beforeRename = await programSourceSnapshot()
+    atomicDb.failNext('programs', 'put')
+    await expect(renameProgram(editable.program.id, 'Renamed')).rejects.toThrow(
+      /injected programs\.put failure/i,
+    )
+    expect(await programSourceSnapshot()).toEqual(beforeRename)
+
+    atomicDb.failNext('programs', 'put')
+    await expect(archiveProgram(editable.program.id)).rejects.toThrow(/injected programs\.put failure/i)
+    expect(await programSourceSnapshot()).toEqual(beforeRename)
+
+    await archiveProgram(editable.program.id)
+    const archivedBeforeRestore = await programSourceSnapshot()
+    atomicDb.failNext('programs', 'put')
+    await expect(restoreProgram(editable.program.id)).rejects.toThrow(
+      /injected programs\.put failure/i,
+    )
+    expect(await programSourceSnapshot()).toEqual(archivedBeforeRestore)
+
+    atomicDb.failNext('programs', 'delete')
+    await expect(deleteProgram(editable.program.id)).rejects.toThrow(
+      /injected programs\.delete failure/i,
+    )
+    expect(await programSourceSnapshot()).toEqual(archivedBeforeRestore)
   })
 })
 
