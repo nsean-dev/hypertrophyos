@@ -3128,6 +3128,7 @@ export function buildDuplicatedProgramDayRecords(
     sourceWorkoutId: null,
     programOrderIndex: index + 1,
     programRevision: templateProgramRevision(source),
+    isRestDay: source.isRestDay === true,
     createdAt: now,
     updatedAt: now,
   }

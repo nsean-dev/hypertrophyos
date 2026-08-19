@@ -2,6 +2,24 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified structured program-day editor invariants (2026-08-18):** added focused
+  operation coverage for empty-day and rest-slot creation/toggling, starter-slot addition,
+  last-slot removal, first/last day copy and reorder boundaries, renaming, future prescription
+  edits, replacement, deletion, current-day pointer preservation, program/revision ownership,
+  and cycle-overlay copying/removal. Historical `Workout`, `WorkoutExercise`, and `ExerciseSet`
+  rows are compared byte-for-byte after the future-plan edits. Rejected non-empty rest toggles,
+  final-day deletion, wrong-owner mutations, and injected transaction failures verify that no
+  partially edited source day remains. Plan-screen coverage keeps the selected day open by
+  identity through reorder/copy/rename/rest-toggle/delete interactions and pins existing
+  accessible labels and boundary controls. Fixed one demonstrated defect: duplicating a legacy
+  training day now materializes the documented `isRestDay: false` default.
+  Verification: focused editor gate (**188/188 tests across 2 files**); full Vitest gate with
+  `npm --prefix app run test -- --reporter=dot` (**1118/1118 tests across 120 files**);
+  `npm --prefix app run lint` passed with the existing RestTimer exhaustive-deps warning;
+  `npm --prefix app run build` including `check:public-build` passed (**1,807 deploy files;
+  1,746 exercise images**), with the known large exercise-content chunk warning; and
+  `git diff --check` passed.
+
 - **P4 — Deepened local backup/restore contract coverage (2026-08-18):** tightened backup
   validation so required settings and plan fields fail closed, while additive table arrays remain
   backward-compatible when omitted and reject malformed present values. Restore validation happens
