@@ -333,6 +333,10 @@ import {
   createGeneratedWorkout,
   createWorkout,
   deleteWorkout,
+  exportHypertrophyOSBackup,
+  importWorkoutCsv,
+  listBodyMetrics,
+  listProgressPhotos,
   logSet,
   recommendTemplateProgression,
   moveProgramDay,
@@ -361,7 +365,7 @@ import { DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
 import { listOnDemandWorkouts } from '../lib/onDemandWorkouts'
 import { listStarterPrograms } from '../lib/starterPrograms'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
-import type { GroupedSession, ParsedSetRow } from '../lib/csv'
+import { toWorkoutCsv, type GroupedSession, type ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
 import type {
@@ -602,6 +606,30 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(await atomicDb.exerciseSets.count()).toBe(0)
     expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
+  })
+
+  it('keeps existing source rows when CSV import fails after creating its parent rows', async () => {
+    const oldWorkout = atomicWorkoutRecord({ id: 'w-old-import' })
+    const oldSlot = we({ id: 'we-old-import', workoutId: oldWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const oldSet = atomicSet(oldSlot.id)
+    await atomicDb.workouts.put(oldWorkout)
+    await atomicDb.workoutExercises.put(oldSlot)
+    await atomicDb.exerciseSets.put(oldSet)
+    const before = {
+      workouts: await atomicDb.workouts.toArray(),
+      workoutExercises: await atomicDb.workoutExercises.toArray(),
+      exerciseSets: await atomicDb.exerciseSets.toArray(),
+    }
+
+    atomicDb.failNext('workoutExercises', 'bulkPut')
+    await expect(importWorkoutCsv(toWorkoutCsv([row()]))).rejects.toThrow(
+      /injected workoutExercises\.bulkPut failure/i,
+    )
+
+    expect(await atomicDb.workouts.toArray()).toEqual(before.workouts)
+    expect(await atomicDb.workoutExercises.toArray()).toEqual(before.workoutExercises)
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before.exerciseSets)
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets'])
   })
 
   it('keeps create, log, and finish source rows unchanged when their writes fail', async () => {
@@ -3192,6 +3220,10 @@ describe('custom exercise name matching', () => {
 })
 
 describe('HypertrophyOS JSON backup', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   function backupFixture() {
     return {
       app: 'HypertrophyOS',
@@ -3317,6 +3349,144 @@ describe('HypertrophyOS JSON backup', () => {
       },
     }
   }
+
+  it('rejects wrong-format, malformed, missing-required, and malformed optional backups', async () => {
+    const wrongFormat = backupFixture()
+    wrongFormat.app = 'OtherApp'
+    expect(() => normalizeHypertrophyOSBackup(wrongFormat)).toThrow(/not a HypertrophyOS file/i)
+    expect(() => parseHypertrophyOSBackupJson('{nope')).toThrow(/not valid JSON/i)
+
+    for (const key of [
+      'settings',
+      'planConfig',
+      'workouts',
+      'workoutExercises',
+      'exerciseSets',
+      'bodyMetrics',
+    ]) {
+      const missing = backupFixture()
+      delete (missing.data as Record<string, unknown>)[key]
+      expect(() => normalizeHypertrophyOSBackup(missing)).toThrow(
+        new RegExp(`backup\\.data\\.${key}`),
+      )
+    }
+
+    const malformedOptional = backupFixture()
+    ;(malformedOptional.data as Record<string, unknown>).progressPhotos = null
+    expect(() => normalizeHypertrophyOSBackup(malformedOptional)).toThrow(
+      /backup\.data\.progressPhotos must be an array/i,
+    )
+
+    const oldWorkout = atomicWorkoutRecord({ id: 'w-before-invalid-backup' })
+    await atomicDb.workouts.put(oldWorkout)
+    await expect(restoreHypertrophyOSBackup(JSON.stringify(wrongFormat))).rejects.toThrow(
+      /not a HypertrophyOS file/i,
+    )
+    await expect(restoreHypertrophyOSBackup('{nope')).rejects.toThrow(/not valid JSON/i)
+    expect(await atomicDb.workouts.toArray()).toEqual([oldWorkout])
+    expect(atomicTransactionTables()).toEqual([])
+  })
+
+  it('round-trips an older backup with omitted optional arrays into current empty arrays', async () => {
+    const restored = await restoreHypertrophyOSBackup(JSON.stringify(backupFixture()))
+    expect(restored).toMatchObject({
+      workoutsRestored: 1,
+      workoutExercisesRestored: 1,
+      setsRestored: 1,
+      bodyMetricsRestored: 1,
+      progressPhotosRestored: 0,
+      programsRestored: 0,
+      templatesRestored: 0,
+      customExercisesRestored: 0,
+    })
+
+    const exported = JSON.parse(await exportHypertrophyOSBackup()) as {
+      version: number
+      data: Record<string, unknown>
+    }
+    expect(exported.version).toBe(8)
+    for (const key of [
+      'progressPhotos',
+      'gymProfiles',
+      'gymEquipment',
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+      'exerciseFeedback',
+      'customExercises',
+    ]) {
+      expect(exported.data[key]).toEqual([])
+    }
+    expect(exported.data.workouts).toEqual([
+      expect.objectContaining({ id: 'w_backup', source: 'manual' }),
+    ])
+    expect(exported.data.exerciseSets).toEqual([
+      expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
+    ])
+  })
+
+  it('keeps future source rows in the backup while excluding them from current body views', async () => {
+    const asOf = Date.now()
+    const future = asOf + 60_000
+    const fixture = v4Fixture() as ReturnType<typeof v4Fixture> & { data: Record<string, unknown> }
+    const bodyMetrics = fixture.data.bodyMetrics as Record<string, unknown>[]
+    bodyMetrics.push({
+      ...(bodyMetrics[0] as Record<string, unknown>),
+      id: 'bm_latest',
+      loggedAt: asOf - 1,
+      bodyweightKg: 83,
+    })
+    bodyMetrics.push({
+      ...(bodyMetrics[0] as Record<string, unknown>),
+      id: 'bm_future',
+      loggedAt: future,
+      bodyweightKg: 999,
+    })
+    const progressPhotos = fixture.data.progressPhotos as Record<string, unknown>[]
+    progressPhotos.push({
+      ...(progressPhotos[0] as Record<string, unknown>),
+      id: 'pp_future',
+      takenAt: future,
+      createdAt: future,
+    })
+    const workouts = fixture.data.workouts as Record<string, unknown>[]
+    workouts.push({
+      ...(workouts[0] as Record<string, unknown>),
+      id: 'w_future',
+      name: 'Future Workout',
+      startedAt: future,
+      completedAt: future + 1,
+    })
+    const workoutExercises = fixture.data.workoutExercises as Record<string, unknown>[]
+    workoutExercises.push({
+      ...(workoutExercises[0] as Record<string, unknown>),
+      id: 'we_future',
+      workoutId: 'w_future',
+    })
+    const exerciseSets = fixture.data.exerciseSets as Record<string, unknown>[]
+    exerciseSets.push({
+      ...(exerciseSets[0] as Record<string, unknown>),
+      id: 's_future',
+      workoutExerciseId: 'we_future',
+      loggedAt: future,
+      weightKg: 999,
+    })
+
+    await restoreHypertrophyOSBackup(JSON.stringify(fixture))
+
+    expect((await listBodyMetrics(asOf)).map((metric) => metric.id)).not.toContain('bm_future')
+    expect((await listProgressPhotos(asOf)).map((photo) => photo.id)).not.toContain('pp_future')
+    expect(await atomicDb.settings.get('singleton')).toMatchObject({ bodyweightKg: 83 })
+
+    const exported = JSON.parse(await exportHypertrophyOSBackup()) as {
+      data: Record<string, Array<Record<string, unknown>>>
+    }
+    expect(exported.data.bodyMetrics.map((metric) => metric.id)).toContain('bm_future')
+    expect(exported.data.progressPhotos.map((photo) => photo.id)).toContain('pp_future')
+    expect(exported.data.workouts.map((workout) => workout.id)).toContain('w_future')
+    expect(exported.data.exerciseSets.map((set) => set.id)).toContain('s_future')
+  })
 
   it('normalizes source-of-truth backup data and clamps unsafe values', () => {
     const backup = normalizeHypertrophyOSBackup(backupFixture())

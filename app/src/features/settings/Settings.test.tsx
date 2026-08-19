@@ -11,6 +11,7 @@ import Settings from './Settings'
 
 const mocks = vi.hoisted(() => ({
   exportBackup: vi.fn<() => Promise<string>>(),
+  exportCsv: vi.fn<() => Promise<string>>(),
   importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
   clearOfflinePhotos: vi.fn<
@@ -35,7 +36,7 @@ vi.mock('../../db/db', () => ({
 vi.mock('../../db/operations', () => ({
   clearImportedWorkouts: vi.fn(),
   exportHypertrophyOSBackup: mocks.exportBackup,
-  exportWorkoutsCsv: vi.fn(),
+  exportWorkoutsCsv: mocks.exportCsv,
   importWorkoutCsv: mocks.importCsv,
   restoreHypertrophyOSBackup: mocks.restoreBackup,
 }))
@@ -95,6 +96,7 @@ function getCsvInput(container: HTMLElement): HTMLInputElement {
 describe('Settings backup controls', () => {
   beforeEach(() => {
     mocks.exportBackup.mockReset()
+    mocks.exportCsv.mockReset().mockResolvedValue('Date,Exercise\n')
     mocks.importCsv.mockReset().mockResolvedValue({
       workoutsCreated: 1,
       setsImported: 3,
@@ -174,7 +176,102 @@ describe('Settings backup controls', () => {
       await screen.findByText(
         'The backup was not exported. Your local data is still on this device; check browser downloads. Tap Retry.',
       ),
+      ).toBeVisible()
+  })
+
+  it('exports CSV through the deterministic download helper', async () => {
+    const createObjectURL = vi.fn<(object: Blob | MediaSource) => string>(() => 'blob:hypertrophyos-csv')
+    const revokeObjectURL = vi.fn<(url: string) => void>()
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
+
+    let clickedAnchor: HTMLAnchorElement | undefined
+    const createElement = document.createElement.bind(document)
+    vi.spyOn(document, 'createElement').mockImplementation((tagName, options) => {
+      const element = createElement(tagName, options)
+      if (tagName.toLowerCase() === 'a') clickedAnchor = element as HTMLAnchorElement
+      return element
+    })
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined)
+
+    const user = userEvent.setup()
+    render(<Settings />)
+    await user.click(screen.getByRole('button', { name: 'Export CSV' }))
+
+    expect(mocks.exportCsv).toHaveBeenCalledOnce()
+    const blob = createObjectURL.mock.calls[0]?.[0]
+    expect(blob).toBeInstanceOf(Blob)
+    expect((blob as Blob).type).toBe('text/csv')
+    expect(await (blob as Blob).text()).toBe('Date,Exercise\n')
+    expect(clickedAnchor?.download).toBe('hypertrophyos-workouts.csv')
+    expect(clickedAnchor?.href).toBe('blob:hypertrophyos-csv')
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:hypertrophyos-csv')
+  })
+
+  it('reports an actionable error when a CSV import is rejected', async () => {
+    mocks.importCsv.mockRejectedValue(new Error('CSV payload is malformed'))
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+
+    await user.upload(
+      getCsvInput(container),
+      new File(['not a workout export'], 'wrong-format.csv', { type: 'text/csv' }),
+    )
+
+    expect(
+      await screen.findByText(
+        'This CSV is not a valid HypertrophyOS workout export. No workouts were added. Choose a HypertrophyOS CSV export. Tap Retry.',
+      ),
     ).toBeVisible()
+  })
+
+  it('reports an actionable error when a JSON restore is rejected without showing success counts', async () => {
+    mocks.restoreBackup.mockRejectedValue(new Error('Backup file is not a HypertrophyOS file.'))
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+
+    await user.upload(
+      getBackupInput(container),
+      new File(['{"app":"OtherApp"}'], 'wrong-format.json', { type: 'application/json' }),
+    )
+
+    expect(
+      await screen.findByText(
+        'This file is not a valid HypertrophyOS backup. Nothing was replaced. Choose a JSON backup exported by HypertrophyOS. Tap Retry.',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByText(/Restored \d+ sets/)).not.toBeInTheDocument()
+  })
+
+  it('clears an earlier import result when a later import is rejected', async () => {
+    mocks.importCsv
+      .mockResolvedValueOnce({
+        workoutsCreated: 1,
+        setsImported: 3,
+        unmatchedExercises: [],
+        rowsSkipped: 0,
+      })
+      .mockRejectedValueOnce(new Error('CSV payload is malformed'))
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const input = getCsvInput(container)
+
+    await user.upload(
+      input,
+      new File(['first'], 'first.csv', { type: 'text/csv' }),
+    )
+    expect(await screen.findByText('Imported 3 sets across 1 workouts.')).toBeVisible()
+
+    await user.upload(
+      input,
+      new File(['second'], 'second.csv', { type: 'text/csv' }),
+    )
+    expect(
+      await screen.findByText(
+        'This CSV is not a valid HypertrophyOS workout export. No workouts were added. Choose a HypertrophyOS CSV export. Tap Retry.',
+      ),
+    ).toBeVisible()
+    expect(screen.queryByText('Imported 3 sets across 1 workouts.')).not.toBeInTheDocument()
   })
 
   it('shows local-first installation guidance and the browser-data backup reminder', () => {
@@ -203,6 +300,22 @@ describe('Settings backup controls', () => {
     expect(mocks.requestStoragePersistence).toHaveBeenCalledOnce()
     expect(await screen.findByText(/Persistent storage is enabled\./)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Check again' })).toBeVisible()
+  })
+
+  it('shows the advisory storage-protection error state after a rejected browser request', async () => {
+    mocks.requestStoragePersistence.mockResolvedValue('error')
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await screen.findByText(/This browser is using best-effort storage\./)
+    await user.click(screen.getByRole('button', { name: 'Protect local data' }))
+
+    expect(
+      await screen.findByText(
+        /The browser could not report storage protection\. Keep JSON backups before clearing browser data or moving devices\./,
+      ),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Protect local data' })).toBeEnabled()
   })
 
   it('shows the origin storage estimate and refreshes a low-space warning', async () => {

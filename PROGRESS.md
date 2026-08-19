@@ -2,6 +2,22 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened local backup/restore contract coverage (2026-08-18):** tightened backup
+  validation so required settings and plan fields fail closed, while additive table arrays remain
+  backward-compatible when omitted and reject malformed present values. Restore validation happens
+  before any source rows are cleared, and newest-as-of bodyweight synchronization now stays inside
+  the restore transaction. Added regression coverage for wrong-format and malformed files, missing
+  required fields, older backups with omitted arrays, future source rows retained in exports but
+  excluded from current body views, transactional CSV-import failure, and deterministic CSV
+  downloads.
+  Settings now clears stale import success state and keeps rejected imports/restores actionable.
+  Verification: focused Settings/operations gate (**172/172 tests across 2 files**); full Vitest
+  gate with `--run --maxWorkers=1 --reporter=dot` (**1115/1115 tests across 120 files**);
+  `npm --prefix app run lint` passed with the existing RestTimer exhaustive-deps warning;
+  `npm --prefix app run build` including `check:public-build` passed (**1,807 deploy files;
+  1,746 exercise images**), with the known large exercise-content chunk warning; and
+  `git diff --check` passed.
+
 - **P3 — Strength-score reference-ratio audit (2026-08-18):** made the score's
   calibration transparent in `Strength-Scoring-Spec.md` §2.1 and §3.1. The
   complete `refRatio` and `regionWeight` tables now record the representative

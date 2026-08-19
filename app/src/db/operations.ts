@@ -4950,6 +4950,24 @@ function tableArray<T>(
   return value.map((item, index) => mapper(item, `backup.data.${key}[${index}]`))
 }
 
+function requiredField(obj: Record<string, unknown>, key: string, label: string): unknown {
+  if (!Object.prototype.hasOwnProperty.call(obj, key) || obj[key] == null) {
+    throw new Error(`${label}.${key} is required.`)
+  }
+  return obj[key]
+}
+
+function optionalBackupTableArray<T>(
+  obj: Record<string, unknown>,
+  key: string,
+  mapper: (value: unknown, label: string) => T,
+): T[] {
+  // Older shipped backups omit additive tables. A present key must still have the documented
+  // array shape so malformed input cannot be silently interpreted as an empty table.
+  if (!Object.prototype.hasOwnProperty.call(obj, key)) return []
+  return tableArray(obj, key, mapper)
+}
+
 function optionalArrayField(
   obj: Record<string, unknown>,
   key: string,
@@ -6257,41 +6275,27 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
     version: BACKUP_VERSION,
     exportedAt: validLoggedAt(finiteNumberField(backup, 'exportedAt', 'backup')),
     data: {
-      settings: normalizeBackupSettings(data.settings ?? DEFAULT_SETTINGS),
-      planConfig: normalizeBackupPlan(data.planConfig ?? DEFAULT_PLAN),
+      settings: normalizeBackupSettings(requiredField(data, 'settings', 'backup.data')),
+      planConfig: normalizeBackupPlan(requiredField(data, 'planConfig', 'backup.data')),
       workouts: tableArray(data, 'workouts', normalizeBackupWorkout),
       workoutExercises: tableArray(data, 'workoutExercises', normalizeBackupWorkoutExercise),
       exerciseSets: tableArray(data, 'exerciseSets', normalizeBackupSet),
       bodyMetrics: tableArray(data, 'bodyMetrics', normalizeBackupBodyMetric),
-      progressPhotos: Array.isArray(data.progressPhotos)
-        ? tableArray(data, 'progressPhotos', normalizeBackupProgressPhoto)
-        : [],
-      gymProfiles: Array.isArray(data.gymProfiles)
-        ? tableArray(data, 'gymProfiles', normalizeBackupGymProfile)
-        : [],
-      gymEquipment: Array.isArray(data.gymEquipment)
-        ? tableArray(data, 'gymEquipment', normalizeBackupGymEquipment)
-        : [],
-      programs: Array.isArray(data.programs)
-        ? tableArray(data, 'programs', normalizeBackupProgram)
-        : [],
+      progressPhotos: optionalBackupTableArray(data, 'progressPhotos', normalizeBackupProgressPhoto),
+      gymProfiles: optionalBackupTableArray(data, 'gymProfiles', normalizeBackupGymProfile),
+      gymEquipment: optionalBackupTableArray(data, 'gymEquipment', normalizeBackupGymEquipment),
+      programs: optionalBackupTableArray(data, 'programs', normalizeBackupProgram),
       // Absent on v1 files — coalesce instead of using the strict tableArray (which throws on a
       // missing key) so older backups restore with no templates.
-      workoutTemplates: Array.isArray(data.workoutTemplates)
-        ? tableArray(data, 'workoutTemplates', normalizeBackupTemplate)
-        : [],
-      templateExercises: Array.isArray(data.templateExercises)
-        ? tableArray(data, 'templateExercises', normalizeBackupTemplateExercise)
-        : [],
-      programCycleOverrides: Array.isArray(data.programCycleOverrides)
-        ? tableArray(data, 'programCycleOverrides', normalizeBackupProgramCycleOverride)
-        : [],
-      exerciseFeedback: Array.isArray(data.exerciseFeedback)
-        ? tableArray(data, 'exerciseFeedback', normalizeBackupExerciseFeedback)
-        : [],
-      customExercises: Array.isArray(data.customExercises)
-        ? tableArray(data, 'customExercises', normalizeBackupCustomExercise)
-        : [],
+      workoutTemplates: optionalBackupTableArray(data, 'workoutTemplates', normalizeBackupTemplate),
+      templateExercises: optionalBackupTableArray(data, 'templateExercises', normalizeBackupTemplateExercise),
+      programCycleOverrides: optionalBackupTableArray(
+        data,
+        'programCycleOverrides',
+        normalizeBackupProgramCycleOverride,
+      ),
+      exerciseFeedback: optionalBackupTableArray(data, 'exerciseFeedback', normalizeBackupExerciseFeedback),
+      customExercises: optionalBackupTableArray(data, 'customExercises', normalizeBackupCustomExercise),
     },
   }
   ensureBackupLinks(normalized.data)
@@ -6449,6 +6453,15 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     exerciseFeedback,
     customExercises,
   } = backup.data
+  const latestBodyweightMetric = latestBodyweightMetricAt(
+    [...bodyMetrics].sort(
+      (a, b) => b.loggedAt - a.loggedAt || b.id.localeCompare(a.id),
+    ),
+    Date.now(),
+  )
+  const settingsToRestore = latestBodyweightMetric?.bodyweightKg == null
+    ? settings
+    : { ...settings, bodyweightKg: latestBodyweightMetric.bodyweightKg }
 
   await db.transaction(
     'rw',
@@ -6485,7 +6498,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       await db.workoutTemplates.clear()
       await db.settings.clear()
       await db.planConfig.clear()
-      await db.settings.put(settings)
+      await db.settings.put(settingsToRestore)
       await db.planConfig.put(planConfig)
       if (workouts.length > 0) await db.workouts.bulkPut(workouts)
       if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
@@ -6503,7 +6516,6 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     },
   )
   hydrateCustomExercises(customExercises)
-  await syncBodyweightSettingFromLatestMetric()
 
   return {
     workoutsRestored: workouts.length,

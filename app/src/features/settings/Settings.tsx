@@ -82,6 +82,7 @@ export default function Settings() {
 
   async function runImport(text: string) {
     setImporting(true)
+    setResult(null)
     setMessage(null)
     try {
       const res = await importWorkoutCsv(text)
