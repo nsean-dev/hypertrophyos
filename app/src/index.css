@@ -149,6 +149,39 @@ body {
   }
 }
 
+/*
+ * iOS zoom-on-focus.
+ *
+ * Mobile Safari zooms the whole viewport when a text-entry field is focused with a computed
+ * font-size below 16px, and it does NOT zoom back out. Measured in the running app at 375px, the
+ * active-workout logging grid renders 34 inputs and the reps, weight, rest-override and set-note
+ * fields were all 14px - so every tap into a reps box mid-set threw the layout into a zoomed state
+ * the lifter then had to pinch out of, one-handed, between sets.
+ *
+ * 16px is the exact threshold; 15.9px still zooms. Applied only on coarse pointers so the denser
+ * desktop form rhythm is unchanged.
+ *
+ * `select` is deliberately excluded: iOS opens a native picker for it rather than zooming, and
+ * enlarging select text would widen the dense filter rows for no benefit. Checkboxes and radios
+ * have no text to zoom.
+ */
+@media (pointer: coarse) {
+  input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea {
+    /*
+     * `!important` is load-bearing here, not laziness. 90 form controls carry an explicit
+     * `text-sm`/`text-xs`, and a Tailwind utility (specificity 0,1,0) beats a bare element selector
+     * (0,0,1) - the same trap that silently defeated the 44px touch-target floor and the focus ring.
+     * Editing 90 call sites would drift back within a release.
+     *
+     * Overriding them is safe because this is a platform constraint with an exact threshold, not a
+     * style preference: below 16px iOS zooms, full stop. There is no legitimate reason for a
+     * touch-device text field to opt out, so there is nothing valid to override.
+     */
+    font-size: 16px !important;
+  }
+}
+
 /* Hide number-input spinners for a cleaner log grid */
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {

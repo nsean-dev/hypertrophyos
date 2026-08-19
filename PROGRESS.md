@@ -4,6 +4,41 @@
 
 - **Test environment — `localStorage` repaired for Node 25 (2026-08-18):** three rest-timer
   recovery tests were failing on master, so the dispatcher's full-suite gate was red for every task
+
+- **iOS — every text field zoomed the viewport on focus (2026-08-18):** the most-used surface in the
+  app was unusable one-handed. Mobile Safari zooms the entire viewport when a text-entry field is
+  focused with a computed `font-size` below 16px, and it does **not** zoom back out. Measured live at
+  375px, the active-workout logging grid renders **34 inputs**, and reps, weight, rest-override and
+  set-note were all 14px - so every tap into a reps box mid-set threw the layout into a zoomed state
+  the lifter then had to pinch out of. `/settings`, `/library` and `/plan` had the same defect.
+  Fixed once in `index.css` under `@media (pointer: coarse)`. **`!important` is load-bearing here,
+  not laziness:** 90 form controls carry an explicit `text-sm`/`text-xs`, and a Tailwind utility
+  (0,1,0) beats a bare element selector (0,0,1) - the same trap that already defeated the 44px
+  touch-target floor and the focus ring. Overriding them is safe because this is a platform
+  constraint with an exact threshold rather than a style preference: below 16px iOS zooms, full
+  stop, so there is nothing legitimate to override. `select` is excluded (iOS opens a picker instead
+  of zooming, and enlarging it would widen dense filter rows for no benefit).
+  Verified on the **production build** across all seven routes plus the logging grid, at 375px and
+  again at 320px: zero fields below 16px, zero horizontal overflow, zero elements outside the
+  viewport. The dense grid absorbed 14px -> 16px without reflowing.
+
+- **iOS — screen titles now match the mockup's large title (2026-08-18):** `design/HypertrophyOS.html`
+  renders an iPhone frame (392x812, 54px corner radius) whose screen title measures **34px** with
+  -0.68px tracking - the iOS Large Title convention. The app's `screen-title` token was 30px.
+  Raised to `2.125rem` with the line box widened to 40px so descenders are not clipped. Verified on
+  the built artifact: all seven screen titles render at 34px, none clipped, none overflowing.
+  ("Exercise library" wraps to two lines, but it already did at 30px - not a regression.)
+  **Process note worth keeping:** the dev server kept serving a stale compilation of
+  `tailwind.config.js` across a restart, so the change appeared to do nothing. Three separate
+  measurements said 30px while the file said 34px. The production build was the arbiter - check the
+  built CSS before concluding a token change failed. A dev server that had lost port 5199 to a
+  surviving instance (`--strictPort` made the new one exit) was part of that confusion.
+
+  Checked and found already correct, so deliberately unchanged: `-webkit-tap-highlight-color` is
+  already transparent, `text-size-adjust` is pinned at 100%, the sticky rest bar clears the tab bar
+  (625-743 vs 751-812), and the manifest locks `orientation: portrait` so landscape side-insets
+  cannot apply. Top and bottom safe-area insets were already handled in `Layout.tsx`.
+
   it ran. Not a flake and not a feature regression. **Node 25 ships Web Storage as a built-in
   global**, and started without a valid `--localstorage-file` it still defines
   `globalThis.localStorage` — as a bare object with no `setItem`. That global shadows jsdom's, so

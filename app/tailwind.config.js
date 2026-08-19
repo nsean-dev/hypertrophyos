@@ -27,7 +27,10 @@ export default {
       // Role-keyed type tokens. Components consume these through the ol-* classes in index.css;
       // keeping the values here makes the scale inspectable without coupling call sites to px.
       fontSize: {
-        'screen-title': ['1.875rem', { lineHeight: '2.25rem' }],
+        // 34px matches the iOS Large Title convention and design/HypertrophyOS.html, whose
+        // phone-frame screen title measures 34px / -0.68px tracking. Line box widened to 40px so
+        // descenders are not clipped at the larger size.
+        'screen-title': ['2.125rem', { lineHeight: '2.5rem' }],
         'card-title': ['1.25rem', { lineHeight: '1.75rem' }],
         'row-label': ['0.875rem', { lineHeight: '1.25rem' }],
         secondary: ['0.75rem', { lineHeight: '1.25rem' }],
