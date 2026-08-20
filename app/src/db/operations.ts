@@ -3722,10 +3722,12 @@ export async function setProgramDeloadMode(
 }
 
 export async function setActiveProgram(programId: string): Promise<void> {
-  await db.transaction('rw', db.programs, async () => {
+  await db.transaction('rw', db.programs, db.workoutTemplates, async () => {
     const target = await db.programs.get(programId)
     if (!target) throw new Error('Program not found.')
     assertProgramCanBeActivated(target)
+    const dayCount = (await listCurrentProgramTemplates(target)).length
+    if (dayCount < 1) throw new Error('Program has no workout days.')
     const now = Date.now()
     const activePrograms = await db.programs.where('status').equals('active').toArray()
     const demoted = activePrograms
@@ -4223,6 +4225,8 @@ export async function deleteProgram(programId: string): Promise<void> {
     db.templateExercises,
     db.programCycleOverrides,
     async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
     const workouts = await db.workouts.toArray()
     const templates = await db.workoutTemplates.where('programId').equals(programId).toArray()
     const templateIds = templates.map((template) => template.id)

@@ -14,12 +14,14 @@ const mocks = vi.hoisted(() => ({
       toArray: vi.fn(),
     },
   },
+  archiveProgram: vi.fn(),
   addProgramDay: vi.fn(),
   addProgramRestDay: vi.fn(),
   addProgramTemplateExercise: vi.fn(),
   createGeneratedProgram: vi.fn(),
   createProgramFromScratch: vi.fn(),
   createStarterProgram: vi.fn(),
+  deleteProgram: vi.fn(),
   deleteProgramDay: vi.fn(),
   duplicateProgramDay: vi.fn(),
   moveProgramTemplateExercise: vi.fn(),
@@ -27,6 +29,10 @@ const mocks = vi.hoisted(() => ({
   removeProgramTemplateExercise: vi.fn(),
   regenerateGeneratedProgram: vi.fn(),
   restartCompletedProgram: vi.fn(),
+  restoreProgram: vi.fn(),
+  duplicateProgram: vi.fn(),
+  renameProgram: vi.fn(),
+  setActiveProgram: vi.fn(),
   setProgramDeloadMode: vi.fn(),
   setProgramDayRestStatus: vi.fn(),
   savePlanAsGymProfile: vi.fn(),
@@ -69,15 +75,15 @@ vi.mock('../../db/operations', () => ({
   addProgramRestDay: (...args: unknown[]) => mocks.addProgramRestDay(...args),
   addProgramTemplateExercise: (...args: unknown[]) => mocks.addProgramTemplateExercise(...args),
   applyGymProfile: vi.fn(),
-  archiveProgram: vi.fn(),
+  archiveProgram: (...args: unknown[]) => mocks.archiveProgram(...args),
   createGeneratedProgram: (...args: unknown[]) => mocks.createGeneratedProgram(...args),
   createProgramFromScratch: (...args: unknown[]) => mocks.createProgramFromScratch(...args),
   createStarterProgram: (...args: unknown[]) => mocks.createStarterProgram(...args),
   createProgramFromTemplates: vi.fn(),
   deleteGymProfile: vi.fn(),
-  deleteProgram: vi.fn(),
+  deleteProgram: (...args: unknown[]) => mocks.deleteProgram(...args),
   deleteProgramDay: (...args: unknown[]) => mocks.deleteProgramDay(...args),
-  duplicateProgram: vi.fn(),
+  duplicateProgram: (...args: unknown[]) => mocks.duplicateProgram(...args),
   duplicateProgramDay: (...args: unknown[]) => mocks.duplicateProgramDay(...args),
   exportProgramJson: vi.fn(),
   getTemplateExercises: vi.fn(),
@@ -90,16 +96,16 @@ vi.mock('../../db/operations', () => ({
   moveProgramTemplateExercise: (...args: unknown[]) => mocks.moveProgramTemplateExercise(...args),
   moveProgramDay: (...args: unknown[]) => mocks.moveProgramDay(...args),
   removeProgramTemplateExercise: (...args: unknown[]) => mocks.removeProgramTemplateExercise(...args),
-  renameProgram: vi.fn(),
+  renameProgram: (...args: unknown[]) => mocks.renameProgram(...args),
   renameProgramDay: (...args: unknown[]) => mocks.renameProgramDay(...args),
   regenerateGeneratedProgram: (...args: unknown[]) => mocks.regenerateGeneratedProgram(...args),
   restartCompletedProgram: (...args: unknown[]) => mocks.restartCompletedProgram(...args),
-  restoreProgram: vi.fn(),
+  restoreProgram: (...args: unknown[]) => mocks.restoreProgram(...args),
   replaceProgramCycleExercise: (...args: unknown[]) => mocks.replaceProgramCycleExercise(...args),
   replaceProgramTemplateExercise: (...args: unknown[]) =>
     mocks.replaceProgramTemplateExercise(...args),
   savePlanAsGymProfile: (...args: unknown[]) => mocks.savePlanAsGymProfile(...args),
-  setActiveProgram: vi.fn(),
+  setActiveProgram: (...args: unknown[]) => mocks.setActiveProgram(...args),
   setProgramDayRestStatus: (...args: unknown[]) => mocks.setProgramDayRestStatus(...args),
   setProgramDeloadMode: (...args: unknown[]) => mocks.setProgramDeloadMode(...args),
   updateProgramTemplateExercisePrescription: (...args: unknown[]) =>
@@ -190,6 +196,33 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
   }
 }
 
+function makeProgram(overrides: Partial<Program> = {}): Program {
+  return {
+    id: 'prog-test',
+    name: 'Test program',
+    notes: null,
+    status: 'library',
+    source: 'manual',
+    revision: 0,
+    cycleCount: 4,
+    currentCycleIndex: 0,
+    currentTemplateIndex: 0,
+    workoutsPerWeek: 3,
+    scheduleDays: [1, 3, 5],
+    sessionDurationMin: 45,
+    trainingSplit: 'full_body',
+    goal: 'build_muscle',
+    focusMuscleTargets: [],
+    deprioritizedMuscleGroupIds: [],
+    focusExerciseIds: [],
+    gymProfileId: null,
+    deloadMode: 'none',
+    createdAt: 1,
+    updatedAt: 2,
+    ...overrides,
+  }
+}
+
 function getMainSessionInput(): HTMLInputElement {
   const sessionLabels = screen.getAllByText('Workout duration (minutes)', { exact: true })
   const field = sessionLabels[1]?.parentElement
@@ -219,6 +252,18 @@ describe('PlanScreen plan input edges', () => {
     mocks.createProgramFromScratch.mockResolvedValue('scratch-program-id')
     mocks.createStarterProgram.mockReset()
     mocks.createStarterProgram.mockResolvedValue('starter-program-id')
+    mocks.archiveProgram.mockReset()
+    mocks.archiveProgram.mockResolvedValue(undefined)
+    mocks.deleteProgram.mockReset()
+    mocks.deleteProgram.mockResolvedValue(undefined)
+    mocks.duplicateProgram.mockReset()
+    mocks.duplicateProgram.mockResolvedValue('copied-program-id')
+    mocks.renameProgram.mockReset()
+    mocks.renameProgram.mockResolvedValue(undefined)
+    mocks.restoreProgram.mockReset()
+    mocks.restoreProgram.mockResolvedValue(undefined)
+    mocks.setActiveProgram.mockReset()
+    mocks.setActiveProgram.mockResolvedValue(undefined)
     mocks.deleteProgramDay.mockReset()
     mocks.deleteProgramDay.mockResolvedValue(undefined)
     mocks.duplicateProgramDay.mockReset()
@@ -1349,6 +1394,107 @@ describe('PlanScreen plan input edges', () => {
     await waitFor(() => {
       expect(mocks.setProgramDeloadMode).toHaveBeenCalledWith('prog-1', 'last_cycle')
     })
+  })
+
+  it('enables activation for a library program with days and disables empty shells', async () => {
+    const current = makeProgram({ id: 'prog-current', name: 'Current', status: 'active' })
+    const library = makeProgram({ id: 'prog-library', name: 'Library', status: 'library' })
+    const empty = makeProgram({ id: 'prog-empty', name: 'Empty shell', status: 'library' })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) {
+        return [
+          { program: current, dayCount: 1 },
+          { program: library, dayCount: 2 },
+          { program: empty, dayCount: 0 },
+        ]
+      }
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    const useButtons = screen.getAllByRole('button', { name: 'Use' })
+    expect(useButtons).toHaveLength(2)
+    expect(useButtons[0]).toBeEnabled()
+    expect(useButtons[1]).toBeDisabled()
+
+    await user.click(useButtons[0])
+    await waitFor(() => expect(mocks.setActiveProgram).toHaveBeenCalledWith('prog-library'))
+  })
+
+  it('routes duplicate, rename, archive, restore, and delete actions by program state', async () => {
+    const library = makeProgram({ id: 'prog-library-actions', name: 'Library actions', status: 'library' })
+    const archived = makeProgram({ id: 'prog-archived-actions', name: 'Archived actions', status: 'archived' })
+    const completed = makeProgram({ id: 'prog-completed-actions', name: 'Completed actions', status: 'completed' })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) {
+        return [
+          { program: library, dayCount: 1 },
+          { program: archived, dayCount: 1 },
+          { program: completed, dayCount: 1 },
+        ]
+      }
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const confirmMock = vi.fn().mockReturnValue(true)
+    const promptMock = vi.fn().mockReturnValue(' Renamed actions ')
+    vi.stubGlobal('confirm', confirmMock)
+    vi.stubGlobal('prompt', promptMock)
+    const user = userEvent.setup()
+    const cardFor = (name: string) => {
+      const heading = screen.getByText(name, { exact: true })
+      const card = heading.closest('div.rounded-lg')
+      if (!card) throw new Error(`Program card not found for ${name}`)
+      return card as HTMLElement
+    }
+
+    try {
+      render(<PlanScreen />)
+
+      await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Duplicate' }))
+      await waitFor(() => expect(mocks.duplicateProgram).toHaveBeenCalledWith(library.id))
+
+      await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Rename' }))
+      await waitFor(() => expect(mocks.renameProgram).toHaveBeenCalledWith(library.id, ' Renamed actions '))
+
+      await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Archive' }))
+      await waitFor(() => expect(mocks.archiveProgram).toHaveBeenCalledWith(library.id))
+
+      await user.click(within(cardFor(archived.name)).getByRole('button', { name: 'Restore' }))
+      await waitFor(() => expect(mocks.restoreProgram).toHaveBeenCalledWith(archived.id))
+
+      await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Delete' }))
+      await waitFor(() => expect(mocks.deleteProgram).toHaveBeenCalledWith(library.id))
+      expect(confirmMock).toHaveBeenCalledWith('Archive program "Library actions"?')
+      expect(confirmMock).toHaveBeenCalledWith(
+        'Delete program "Library actions"? Programs with workout history must be archived instead; deleting an unstarted program removes its source plan.',
+      )
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('keeps restart unavailable for a completed program with no days', async () => {
+    const completed = makeProgram({
+      id: 'prog-completed-empty',
+      name: 'Completed empty',
+      status: 'completed',
+    })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program: completed, dayCount: 0 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+
+    render(<PlanScreen />)
+
+    expect(screen.getByRole('button', { name: 'Restart' })).toBeDisabled()
   })
 
   it('restarts a completed program from its first day while preserving the existing program id', async () => {

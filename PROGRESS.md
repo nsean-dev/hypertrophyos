@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified structured program lifecycle boundaries (2026-08-18):** added operation and
+  Plan-screen coverage for active/library/completed/archived transitions: one-active activation,
+  empty-shell and missing-day guards, blank-name and duplicate-copy normalization, final-day
+  completion, archive/restore source and log preservation, same-revision restart provenance,
+  historical-delete refusal, and rollback of failed lifecycle mutations. Restart assertions
+  preserve prior `Workout`/`WorkoutExercise`/`ExerciseSet` rows and reuse the same
+  program/template provenance for new starts. Hardened activation to keep empty build-from-scratch
+  shells in the library and included `workoutTemplates` in that Dexie transaction; missing-program
+  deletion now fails explicitly. Verification: focused lifecycle suite (**203/203 tests across 3
+  files**); the default `npm --prefix app run test` worker invocation was stopped after hanging in
+  this WSL environment, while `npm --prefix app run test -- --maxWorkers=4 --reporter=dot` passed
+  (**120 files / 1,130 tests**); `npm --prefix app run lint` passed with the existing RestTimer
+  exhaustive-deps warning; `npm --prefix app run build` including `check:public-build` passed
+  (**1,807 deploy files; 1,746 exercise images**), with the known large exercise-content chunk
+  warning; and `git diff --check` passed.
 - **Test environment — `localStorage` repaired for Node 25 (2026-08-18):** three rest-timer
   recovery tests were failing on master, so the dispatcher's full-suite gate was red for every task
 
