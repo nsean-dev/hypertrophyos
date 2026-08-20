@@ -203,9 +203,11 @@ describe('generator', () => {
     expect(baseRest).toBe(GENERATOR_CONFIG.restSecondsByExperience[experience])
   })
 
+  // Budgets shrink (3 -> 2, 66 -> 48) now that warm-up time is charged up front; see the
+  // setBudget test above. The boundaries themselves are unchanged.
   it.each([
-    [10, 3],
-    [180, 66],
+    [10, 2],
+    [180, 48],
   ] as const)('keeps the %i-minute duration boundary inside its working-set budget', (duration, expectedBudget) => {
     const plan = { ...PLAN, sessionDurationMin: duration }
     const generated = generateWorkout(input({ day: 'push', plan }))
@@ -360,8 +362,22 @@ describe('generator', () => {
     expect(generated.exercises).toHaveLength(0)
   })
 
-  it('setBudget: 45min intermediate -> 16 working sets', () => {
-    expect(setBudget(PLAN, GENERATOR_CONFIG)).toBe(16) // floor(45*60*0.8 / (40+90))
+  /*
+   * 16 -> 12 because the budget now prices warm-up time, which it previously ignored entirely.
+   * A working set no longer costs just (set + rest); it also carries its share of the warm-up
+   * rungs its exercise drags along: (2 rungs / 3 working sets) x (25s + 45s) = 46.67s.
+   * The old figure described a session that did not fit: measured across the whole
+   * experience x duration x day matrix, the previous formula put 71 of 72 configurations over the
+   * requested length, the worst at 154%. This is a corrected expectation, not a loosened one.
+   */
+  it('setBudget: 45min intermediate -> 12 working sets, warm-ups included', () => {
+    expect(setBudget(PLAN, GENERATOR_CONFIG)).toBe(12) // floor(45*60*0.8 / (40+90+46.67))
+  })
+
+  it('hands the warm-up time back when warm-up sets are disabled', () => {
+    const noWarmups = { ...PLAN, warmupSetsEnabled: false }
+    expect(setBudget(noWarmups, GENERATOR_CONFIG)).toBe(16) // floor(45*60*0.8 / (40+90))
+    expect(setBudget(noWarmups, GENERATOR_CONFIG)).toBeGreaterThan(setBudget(PLAN, GENERATOR_CONFIG))
   })
 
   it('pickDay chooses the freshest split day', () => {

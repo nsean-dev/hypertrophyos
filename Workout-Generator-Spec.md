@@ -99,11 +99,26 @@ weights still affect allocation.
 Translate session length into a total number of **working sets** (the thing that actually consumes time).
 
 ```
-time_per_set ≈ avg_set_seconds + rest_seconds         (e.g. ~40s work + ~90s rest ≈ 130s)
+warmup_per_set  = warmup_enabled
+                  ? (warmup_rungs_per_exercise / sets_per_exercise) × (warmup_set_s + warmup_rest_s)
+                  : 0                                  (e.g. (2/3) × (25s + 45s) ≈ 46.7s)
+time_per_set    ≈ avg_set_seconds + rest_seconds + warmup_per_set   (~40s + ~90s + ~47s ≈ 177s)
 working_set_budget = floor( (duration_min × 60 × utilization) / time_per_set )
 ```
 - `utilization` ≈ 0.8 (accounts for setup/transitions).
-- Warm-up sets and rest between supersets/circuits are added after, then the budget is trimmed if the estimate overshoots `duration`.
+- **Warm-up time is priced into the budget up front, not trimmed afterwards.** Warm-up rungs are
+  real minutes; charging each working set its share of them is what keeps the session inside
+  `duration`. Before this, the budget counted working sets only and 71 of 72 configurations across
+  the experience × duration × day matrix ran over the requested length — the worst,
+  intermediate/45min/full-body, at **154%** (69 minutes for a 45-minute request). Pricing them up
+  front brings the worst case to 102%.
+- A post-hoc trim was implemented and then **rejected**: running after allocation, it necessarily
+  fights the allocation, breaking the equal-emphasis guarantee between two Pick Muscles targets and
+  collapsing the per-activity budget reservation on short sessions. Prevention beat correction.
+- `estimate_session_seconds()` remains the measurement of record (working sets + rest, warm-up
+  rungs, and activity slots priced at their reserved rate) and is guarded across the whole matrix
+  with a 1.10 tolerance — the slack `utilization` is there to absorb, since the budget cannot know
+  the compound/isolation mix before Stage 4 picks exercises.
 - `experience` supplies the base rest target. Generated rep-based strength slots then apply the
   centralized movement profile: compounds use `1.25×`, isolation work uses `0.75×`, and unknown
   movement types use `1×`; each result is rounded to the configured 15-second rest granularity.
@@ -246,7 +261,7 @@ Build the `Workout`:
 - ordered `WorkoutExercise` rows (order_index, is_focus, superset_group, target_sets/reps/weight,
   optional target_duration_s, optional warmup_sets, rest_seconds).
 - `source = generated`.
-- Re-estimate total time; if over `duration`, trim from the lowest-emphasis accessory sets until within budget.
+- Re-estimate total time with `estimate_session_seconds()` as a check on the promise. The budget already prices warm-up time (Stage 2), so this is verification rather than a trim step; see Stage 2 for why the trim was rejected.
 
 The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace exercise" action follows `Exercise-Replacement-Spec.md`: it filters and ranks a comparable exercise for the current slot, excludes the current pick, and is only writable before that slot has any logged sets. It preserves slot ordering and non-exercise-specific targets while clearing the old exercise's load/progression explanation. "Pick Muscles" / "Create from scratch" bypass Stage 1 and let the user define the muscle set directly.
 

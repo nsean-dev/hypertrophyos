@@ -4,6 +4,41 @@
 
 - **P4 — Verified structured program lifecycle boundaries (2026-08-18):** added operation and
   Plan-screen coverage for active/library/completed/archived transitions: one-active activation,
+
+- **Generator — sessions ran up to 54% longer than the user asked for (2026-08-18):** the app takes a
+  session length and promises a workout that fits it. It did not. `setBudget` priced a session in
+  **working sets only**, while the real session also spends time on warm-up rungs and on compound
+  rest (base × 1.25). Swept across the full experience × duration × day matrix (72 configurations),
+  **71 of 72 ran over**, the worst — intermediate / 45 min / full body — at **154%**: a 69-minute
+  session for a 45-minute request. For a lifter with a fixed lunch window that is the difference
+  between finishing and abandoning the session.
+  This is a **spec-conformance defect**, the same class as the est-1RM guard: `Workout-Generator-Spec.md`
+  already required the missing step twice — Stage 2 ("trimmed if the estimate overshoots `duration`")
+  and the output stage ("Re-estimate total time; if over `duration`, trim …"). Neither existed.
+  **Fixed by pricing warm-up time into the budget up front** rather than trimming afterwards: a
+  working set now also carries its share of the warm-up rungs its exercise drags along,
+  `(2 rungs / 3 sets) × (25s + 45s) ≈ 46.7s`. Worst case **154% → 102%**, every configuration now
+  83–102%. Charged only when `warmupSetsEnabled`, so turning warm-ups off returns the time.
+  **The post-hoc trim was built first, measured, and then deliberately rejected** — worth recording
+  so it is not re-attempted. Running after allocation, it necessarily fights the allocation: it
+  broke the equal-emphasis guarantee between two Pick Muscles targets (8 vs 7 sets where the test
+  demands symmetry) and collapsed the per-activity budget reservation on short sessions. Both are
+  real invariants with their own tests, and both survive intact under the budget fix. Prevention
+  beat correction.
+  `estimateSessionSeconds()` is kept and exported as the measurement of record — working sets +
+  rest, warm-up rungs, and activity slots priced at the `activityBudgetUnits` rate Stage 2 already
+  reserved for them, so the re-estimate cannot silently hand cardio's time back to strength work.
+  New guard `sessionDuration.test.ts` asserts the promise across all 72 configurations at a 1.10
+  tolerance (the slack `utilization` exists to absorb, since the budget cannot know the
+  compound/isolation mix before Stage 4). **Mutation-tested:** making warm-ups free again turns 4 of
+  its 5 tests red and names every offending configuration with its overrun.
+  Three tests hardcoded the old budget (16, 3, 66 → 12, 2, 48) and were updated with written
+  justification: they described a session that did not fit, so these are corrected expectations,
+  not loosened ones. A new test pins that disabling warm-ups returns the budget to 16.
+  Spec updated in the same change. Gates: 1141 tests across 122 files, build incl.
+  `check:public-build`. Lint reports one pre-existing `exhaustive-deps` warning in `RestTimer.tsx`
+  that is present on master and untouched here.
+
   empty-shell and missing-day guards, blank-name and duplicate-copy normalization, final-day
   completion, archive/restore source and log preservation, same-revision restart provenance,
   historical-delete refusal, and rollback of failed lifecycle mutations. Restart assertions

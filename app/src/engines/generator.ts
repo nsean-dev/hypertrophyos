@@ -182,6 +182,14 @@ interface DisciplineRankBonuses {
 export interface GeneratorConfig {
   utilization: number
   avgSetSeconds: number
+  /** Seconds to perform one warm-up set. */
+  warmupSetSeconds: number
+  /** Seconds of rest after one warm-up set. */
+  warmupRestSeconds: number
+  /** Expected warm-up rungs per loaded exercise, for budget pricing. */
+  expectedWarmupSetsPerExercise: number
+  /** Expected working sets per exercise, for budget pricing. */
+  expectedSetsPerExercise: number
   restSecondsByExperience: Record<Experience, number>
   /** Multipliers applied to experience rest defaults for generated movement types. */
   restSecondsByMovement: Record<RestMovement, number>
@@ -246,6 +254,15 @@ export type RestMovement = 'compound' | 'isolation' | 'other'
 export const GENERATOR_CONFIG: GeneratorConfig = {
   utilization: 0.8,
   avgSetSeconds: 40,
+  // A warm-up set is a few light reps with a short breather, not a working set. These are
+  // deliberately conservative: under-costing warm-ups is what let sessions overrun, but
+  // over-costing them would trim real training volume out of the session.
+  warmupSetSeconds: 25,
+  warmupRestSeconds: 45,
+  // Shape of a typical block, used only to price warm-up overhead into the budget up front.
+  // `warmupRamps` has two rungs, and allocation lands around three working sets per exercise.
+  expectedWarmupSetsPerExercise: 2,
+  expectedSetsPerExercise: 3,
   restSecondsByExperience: { beginner: 75, intermediate: 90, advanced: 120 },
   restSecondsByMovement: { compound: 1.25, isolation: 0.75, other: 1 },
   restGranularitySeconds: 15,
@@ -554,10 +571,62 @@ export function pickDay(plan: PlanConfig, recovery: MuscleRecoveryState[]): Spli
   return best
 }
 
+/**
+ * Estimate the wall-clock seconds a generated session will actually take.
+ *
+ * This is the measurement the spec's re-estimate clause asks for. It is exported and guarded by a
+ * test rather than wired into a post-hoc trim: pricing warm-ups into `setBudget` up front keeps
+ * sessions inside their duration far more accurately (worst case 154% -> 102%), while a trim that
+ * runs after allocation necessarily fights the allocation itself - it broke the equal-emphasis
+ * guarantee between two Pick Muscles targets and collapsed the per-activity budget reservation on
+ * short sessions. Prevention beat correction here, so this function's job is to prove the promise
+ * holds, not to patch it afterwards.
+ *
+ * Activity slots are excluded: the generator does not prescribe their duration (see
+ * Activity-Logging-Spec.md), so there is no honest number to add for them.
+ */
+export function estimateSessionSeconds(
+  exercises: readonly GeneratedExercise[],
+  cfg: GeneratorConfig = GENERATOR_CONFIG,
+): number {
+  let total = 0
+  for (const exercise of exercises) {
+    if (exercise.targetReps == null && exercise.targetDurationS == null) {
+      // Activity slots (cardio/stretching) carry no prescribed duration, so there is no honest
+      // per-slot number to add. Stage 2 already reserved `activityBudgetUnits` set-equivalents of
+      // time for each one; price them at exactly that rate so the reservation is not silently
+      // handed back to strength work by this re-estimate.
+      total += cfg.activityBudgetUnits * (cfg.avgSetSeconds + exercise.restSeconds)
+      continue
+    }
+    total += exercise.targetSets * (cfg.avgSetSeconds + exercise.restSeconds)
+    total += (exercise.warmupSets?.length ?? 0) * (cfg.warmupSetSeconds + cfg.warmupRestSeconds)
+  }
+  return total
+}
+
 /** Stage 2 — translate session length into a working-set budget. */
 export function setBudget(plan: PlanConfig, cfg: GeneratorConfig): number {
   const rest = cfg.restSecondsByExperience[plan.experience]
-  const timePerSet = cfg.avgSetSeconds + rest
+  /*
+   * Warm-up sets are real minutes in the gym and were previously invisible to this budget, which
+   * priced a session purely in working sets. Measured across the experience x duration x day
+   * matrix, that put 71 of 72 configurations over the requested session length - the worst,
+   * intermediate/45min/full-body, at 154% (69 minutes for a 45-minute request).
+   *
+   * Rather than fill an over-optimistic budget and trim afterwards, charge each working set its
+   * share of the warm-up time it drags along: a block of `expectedSetsPerExercise` working sets
+   * carries `expectedWarmupSetsPerExercise` rungs. Keeping the budget honest means "fill the
+   * budget" and "fit the clock" stop contradicting each other, so the proportional allocation and
+   * the activity reservation both survive intact.
+   *
+   * Only charged when the user actually gets warm-ups; disabling them returns the time.
+   */
+  const warmupPerSet = plan.warmupSetsEnabled
+    ? (cfg.expectedWarmupSetsPerExercise / cfg.expectedSetsPerExercise) *
+      (cfg.warmupSetSeconds + cfg.warmupRestSeconds)
+    : 0
+  const timePerSet = cfg.avgSetSeconds + rest + warmupPerSet
   return Math.max(0, Math.floor((plan.sessionDurationMin * 60 * cfg.utilization) / timePerSet))
 }
 
