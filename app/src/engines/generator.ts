@@ -500,6 +500,40 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
   }
 
   const reasons: string[] = []
+
+  /*
+   * Time-capacity check.
+   *
+   * The per-muscle cap below asks "could this muscle receive enough sets if the session had room?"
+   * It never asks whether the session HAS room. The binding constraint is usually the set budget
+   * shared across every muscle trained that day, not the 9-set ceiling on any one of them.
+   *
+   * Measured over a simulated week (4 sessions, warm-up-aware budget of 12 working sets), the
+   * generator delivers roughly 86 weighted target-sets against ~178 targeted - 12/14 muscles short
+   * on push/pull/legs, 14/14 on upper/lower, 13/14 on full body. The weekly-deficit emphasis
+   * cannot close that: it redistributes which muscles get sets, it does not create sets that the
+   * clock has no room for. Reporting a per-muscle cap as the only obstacle therefore tells the user
+   * the wrong thing about why their Targets tab never fills.
+   *
+   * `weightedCreditPerSet` is deliberately generous (2.0 vs the ~1.8 measured): a working set earns
+   * 1.0 for its primary muscle plus 0.5 per secondary. Over-estimating what a set delivers means
+   * this warns only when the shortfall is real and structural, never on a borderline schedule.
+   */
+  const weeklyWorkingSets = sessions * setBudget(plan, cfg)
+  const totalWeeklyTarget = MUSCLE_GROUPS.reduce((sum, group) => sum + (targets.get(group.id) ?? 0), 0)
+  const weightedCreditPerSet = 2
+  const deliverable = weeklyWorkingSets * weightedCreditPerSet
+  if (totalWeeklyTarget > 0 && deliverable < totalWeeklyTarget) {
+    const shortfallPct = Math.round((1 - deliverable / totalWeeklyTarget) * 100)
+    reasons.push(
+      `Weekly volume warning: ${sessions} sessions of ${plan.sessionDurationMin} minutes provide about ` +
+        `${weeklyWorkingSets} working sets, which covers at most ~${Math.round(deliverable)} of the ` +
+        `${totalWeeklyTarget} weekly target sets across all muscles (~${shortfallPct}% short). ` +
+        `Targets this size need more or longer sessions; the generator will prioritise whichever ` +
+        `muscles are furthest behind.`,
+    )
+  }
+
   if (capLimited.length > 0) {
     reasons.push(
       `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,

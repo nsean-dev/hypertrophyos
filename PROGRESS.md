@@ -4,6 +4,45 @@
 
 - **P4 — Re-verified structured program lifecycle boundaries (2026-08-19):** added status-matrix
   coverage for rejected activation/restart/restore transitions, independent copies from completed
+
+- **Generator — the app's own workouts cannot fill the app's own weekly targets (2026-08-20):**
+  follow-up to the session-duration fix, and a check on whether that fix made something else worse.
+  Simulated a full week (4 sessions, warm-up-aware budget of 12 working sets) and compared delivered
+  weighted sets against the Targets tab goal:
+
+  | split | muscles under target |
+  | --- | --- |
+  | push / pull / legs | 12 of 14 |
+  | upper / lower | **14 of 14** |
+  | full body | 13 of 14 |
+
+  The shortfall is **capacity, not distribution**: 4 x 12 = 48 working sets, ~86 after secondary
+  credit, against ~178 weighted target sets. The weekly-deficit emphasis redistributes which muscles
+  receive sets; it cannot create sets the clock has no room for. That is why this survives the
+  obvious objection that the simulation does not model the `targetDeficit` feedback loop.
+  **This predates the duration fix and was widened by it** (the budget fell 16 -> 12), which is worth
+  stating plainly: the targets engine and the generator budget were never reconciled with each other.
+  `targetReachabilityReasons` was supposed to catch exactly this, but it measured the wrong
+  constraint — `maxSetsPerMuscle` (9) x frequency, i.e. "could this muscle receive enough sets if the
+  session had room", never "does the session have room". So a user whose targets need far more
+  training time than their schedule provides was told nothing, and simply watched the Targets tab
+  never fill.
+  Added a time-capacity warning that compares `sessions x setBudget` against the summed weekly
+  target. `weightedCreditPerSet` is deliberately generous (2.0 against the ~1.8 measured) so it fires
+  only on real, structural shortfalls. Guarded both ways: it warns on 4x45min, and stays silent on
+  6x180min so it cannot cry wolf. **Mutation-tested** — inflating the credit per set turns the
+  warning test red.
+  Deliberately NOT changed: the target numbers themselves (they are evidence-based) and the budget
+  (it is time-based and now honest). The right resolution is to tell the user the truth about their
+  schedule, which is what this does.
+  Also audited and found **clean**, so they are not re-investigated: warm-up policy (attaches only to
+  the first compound per primary muscle, exactly as specified — the 19 minutes of warm-ups in a
+  full-body session is legitimate, not a bug), recovery constants (all 14 half-lives, decay formula,
+  `k` = 1.5 inside the specified 1.3–1.8, experience scaling, and both the 10-day fatigue and 42-day
+  capacity windows), and exercise replacement (clears all five spec-mandated fields plus four more).
+  Gates: 1147 tests across 122 files, lint 0 errors (one pre-existing `exhaustive-deps` warning in
+  `RestTimer.tsx`, present on master and untouched).
+
   and archived sources, multi-cycle completion pointers, and Plan-screen controls after activation
   failure. Existing assertions continue to verify blank-name normalization, duplicate names, active
   selection demotion, archive/restore source and log preservation, restart revision/provenance, and
