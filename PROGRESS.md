@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Re-verified structured program lifecycle boundaries (2026-08-19):** added status-matrix
+  coverage for rejected activation/restart/restore transitions, independent copies from completed
+  and archived sources, multi-cycle completion pointers, and Plan-screen controls after activation
+  failure. Existing assertions continue to verify blank-name normalization, duplicate names, active
+  selection demotion, archive/restore source and log preservation, restart revision/provenance, and
+  historical-delete refusal. No lifecycle rule or design doc changed. Verification: focused
+  lifecycle suites (**204/204 tests across 2 files**); `npm --prefix app run lint` passed with the
+  existing RestTimer exhaustive-deps warning; constrained `npm --prefix app run test --
+  --maxWorkers=4 --reporter=dot` passed (**121 files / 1,139 tests**); `npm --prefix app run build`
+  including `check:public-build` passed (**1,807 deploy files; 1,746 exercise images**) with the
+  known large exercise-content chunk warning; and `git diff --check` passed.
 - **P4 — Verified structured program lifecycle boundaries (2026-08-18):** added operation and
   Plan-screen coverage for active/library/completed/archived transitions: one-active activation,
   empty-shell and missing-day guards, blank-name and duplicate-copy normalization, final-day
