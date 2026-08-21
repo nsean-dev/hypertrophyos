@@ -9,7 +9,7 @@
     "check:public-build": "node scripts/check-public-build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "node scripts/run-tests.mjs run"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.9",
