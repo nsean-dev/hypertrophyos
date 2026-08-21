@@ -154,8 +154,27 @@
   Setting jsdom's `url` was tried first and does not help, because the broken global never came
   from jsdom. `app/src/testSetup.ts` (wired via `setupFiles`) now installs an in-memory Storage for
   `localStorage`/`sessionStorage` **only when the ambient one is unusable**, so a correctly
-  configured runtime or a real browser keeps its own. Mutation-checked: skipping the repair turns
-  the guard red. Suite 1123/1123 across 121 files.
+  configured runtime or a real browser keeps its own.
+
+  **That was the symptom fix, and it was replaced by a cause fix in the same session.** Swapping in
+  a hand-rolled Storage meant tests exercised a stand-in rather than the real thing. `npm test` now
+  runs through `app/scripts/run-tests.mjs`, which disables Node's implementation with
+  `--no-experimental-webstorage` and hands storage back to jsdom. Getting that flag to the worker
+  processes took measuring three routes, only one of which works:
+
+  | route | result |
+  | --- | --- |
+  | `poolOptions.forks.execArgv` | never arrives — vitest sets worker execArgv itself |
+  | `node --no-experimental-webstorage ./node_modules/vitest/vitest.mjs` | flag stays in the parent |
+  | `NODE_OPTIONS` | **works** — an env var, so every spawned child inherits it |
+
+  Inline `NODE_OPTIONS=` in the npm script is not portable to Windows `cmd`, hence the launcher.
+  It forwards arguments and re-raises the runner's exit code, verified both ways — a passing run
+  exits 0 and a deliberately failing test exits 1, under `npm test` and the dispatcher's
+  `npm --prefix app run test -- --run` form. Without that check a swallowed exit code would have
+  made every gate pass falsely, which is worse than the bug being fixed. `testSetup.ts` remains an
+  inert safety net for anyone bypassing the launcher with `npx vitest`. Suite 1147/1147 across 122
+  files.
 
   **If a storage-touching test ever fails this way again, check the runtime before the test.**
 
