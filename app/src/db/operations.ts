@@ -323,16 +323,26 @@ export async function renameWorkout(workoutId: string, name: string): Promise<vo
 }
 
 export async function completeWorkout(workoutId: string): Promise<void> {
-  await db.workouts.update(workoutId, {
-    status: 'completed',
-    completedAt: Date.now(),
+  await db.transaction('rw', db.workouts, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    if (workout.status === 'completed') throw new Error('Completed workouts cannot be finished.')
+    await db.workouts.update(workoutId, {
+      status: 'completed',
+      completedAt: Date.now(),
+    })
   })
 }
 
 export async function pauseWorkout(workoutId: string): Promise<void> {
-  await db.workouts.update(workoutId, {
-    status: 'planned',
-    completedAt: null,
+  await db.transaction('rw', db.workouts, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    if (workout.status === 'completed') throw new Error('Completed workouts cannot be paused.')
+    await db.workouts.update(workoutId, {
+      status: 'planned',
+      completedAt: null,
+    })
   })
 }
 
@@ -360,16 +370,26 @@ export async function resumeWorkout(workoutId: string): Promise<void> {
   await db.workouts.update(workoutId, { status: resumed.status, completedAt: resumed.completedAt })
 }
 
-export async function deleteWorkout(workoutId: string): Promise<void> {
-  const wes = await db.workoutExercises.where({ workoutId }).toArray()
-  const weIds = wes.map((w) => w.id)
+async function deleteWorkoutSourceRecords(workoutId: string, allowCompleted: boolean): Promise<void> {
   await db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    if (!allowCompleted && workout.status === 'completed') {
+      throw new Error('Completed workouts cannot be discarded.')
+    }
+    const wes = await db.workoutExercises.where({ workoutId }).toArray()
+    const weIds = wes.map((w) => w.id)
     for (const weId of weIds) {
       await db.exerciseSets.where({ workoutExerciseId: weId }).delete()
     }
     await db.workoutExercises.where({ workoutId }).delete()
     await db.workouts.delete(workoutId)
   })
+}
+
+/** Discard an unfinished workout and its child source rows atomically. */
+export async function deleteWorkout(workoutId: string): Promise<void> {
+  await deleteWorkoutSourceRecords(workoutId, false)
 }
 
 // ---- Custom exercise library ---------------------------------------------
@@ -6715,6 +6735,6 @@ export async function exportWorkoutsCsv(): Promise<string> {
 export async function clearImportedWorkouts(): Promise<number> {
   const imported = await db.workouts.where('status').equals('completed').toArray()
   const toDelete = imported.filter((w) => w.source === 'import')
-  for (const w of toDelete) await deleteWorkout(w.id)
+  for (const w of toDelete) await deleteWorkoutSourceRecords(w.id, true)
   return toDelete.length
 }

@@ -340,6 +340,7 @@ import {
   deleteProgram,
   deleteProgramDay,
   deleteWorkout,
+  groupWorkoutExercises,
   duplicateProgram,
   duplicateProgramDay,
   exportHypertrophyOSBackup,
@@ -370,13 +371,16 @@ import {
   restoreHypertrophyOSBackup,
   restartCompletedProgram,
   restoreProgram,
+  pauseWorkout,
   renameProgramDay,
   replaceProgramTemplateExercise,
   resumePausedWorkout,
+  resumeWorkout,
   saveWorkoutAsTemplate,
   setActiveProgram,
   setProgramDayRestStatus,
   sortPausedWorkouts,
+  ungroupWorkoutExercises,
   updateProgramTemplateExercisePrescription,
 } from './operations'
 import { EXERCISES } from './content'
@@ -921,11 +925,33 @@ describe('database mutation atomicity', () => {
     expect(targets.muscles.some((muscle) => muscle.completed > 0)).toBe(true)
   })
 
+  it('refuses to discard a completed workout and preserves every source row', async () => {
+    const workout = atomicWorkoutRecord({
+      id: 'w-completed-discard',
+      status: 'completed',
+      completedAt: 1_700_000_100_000,
+    })
+    const slot = we({ id: 'we-completed-discard', workoutId: workout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const set = atomicSet(slot.id)
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(slot)
+    await atomicDb.exerciseSets.put(set)
+    const before = await loggedSourceSnapshot()
+
+    await expect(deleteWorkout(workout.id)).rejects.toThrow(/completed workouts cannot be discarded/i)
+    await expect(completeWorkout(workout.id)).rejects.toThrow(/completed workouts cannot be finished/i)
+    await expect(pauseWorkout(workout.id)).rejects.toThrow(/completed workouts cannot be paused/i)
+
+    expect(await loggedSourceSnapshot()).toEqual(before)
+    expect(atomicTransactionTables()).toEqual(['workouts'])
+  })
+
   it('does not leave a template without its slots when template save fails', async () => {
     const workout = atomicWorkoutRecord({ id: 'w-template', status: 'completed' })
     const slot = we({ id: 'we-template', workoutId: workout.id, exerciseId: ATOMIC_EXERCISE_ID })
     await atomicDb.workouts.put(workout)
     await atomicDb.workoutExercises.put(slot)
+    const sourceBefore = await loggedSourceSnapshot()
     atomicDb.failNext('templateExercises', 'bulkPut')
 
     await expect(saveWorkoutAsTemplate(workout.id)).rejects.toThrow(
@@ -934,6 +960,7 @@ describe('database mutation atomicity', () => {
 
     expect(await atomicDb.workoutTemplates.count()).toBe(0)
     expect(await atomicDb.templateExercises.count()).toBe(0)
+    expect(await loggedSourceSnapshot()).toEqual(sourceBefore)
     expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises'])
   })
 
@@ -1710,6 +1737,10 @@ describe('buildImportRecords', () => {
 })
 
 describe('paused workout lifecycle', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   const paused: Workout = {
     id: 'w-paused',
     name: 'Evening session',
@@ -1741,6 +1772,78 @@ describe('paused workout lifecycle', () => {
   it('rejects an already active or completed workout', () => {
     expect(() => resumePausedWorkout({ ...paused, status: 'in_progress' })).toThrow(/not paused/i)
     expect(() => resumePausedWorkout({ ...paused, status: 'completed' })).toThrow(/not paused/i)
+  })
+
+  it('pauses and resumes in place without changing workout children or provenance', async () => {
+    const sourceWorkout = atomicWorkoutRecord({
+      id: 'w-pause-resume',
+      name: paused.name,
+      source: paused.source,
+      programId: paused.programId,
+      programTemplateId: paused.programTemplateId,
+      programCycleIndex: paused.programCycleIndex,
+      generationReasons: paused.generationReasons,
+    })
+    const slot = we({ id: 'we-pause-resume', workoutId: sourceWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const set = atomicSet(slot.id)
+    await atomicDb.workouts.put(sourceWorkout)
+    await atomicDb.workoutExercises.put(slot)
+    await atomicDb.exerciseSets.put(set)
+    const childrenBefore = {
+      workoutExercises: await atomicDb.workoutExercises.toArray(),
+      exerciseSets: await atomicDb.exerciseSets.toArray(),
+    }
+
+    await pauseWorkout(sourceWorkout.id)
+    expect(await atomicDb.workouts.get(sourceWorkout.id)).toEqual({
+      ...sourceWorkout,
+      status: 'planned',
+      completedAt: null,
+    })
+
+    await resumeWorkout(sourceWorkout.id)
+    expect(await atomicDb.workouts.get(sourceWorkout.id)).toEqual({
+      ...sourceWorkout,
+      status: 'in_progress',
+      completedAt: null,
+    })
+    expect({
+      workoutExercises: await atomicDb.workoutExercises.toArray(),
+      exerciseSets: await atomicDb.exerciseSets.toArray(),
+    }).toEqual(childrenBefore)
+  })
+})
+
+describe('active workout superset source boundaries', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('groups and ungroups slots without rewriting their logged source rows', async () => {
+    const workout = atomicWorkoutRecord({ id: 'w-superset-boundary' })
+    const first = we({ id: 'we-superset-first', workoutId: workout.id, orderIndex: 0, exerciseId: ATOMIC_EXERCISE_ID })
+    const second = we({ id: 'we-superset-second', workoutId: workout.id, orderIndex: 1, exerciseId: EXERCISES[1].id })
+    const third = we({ id: 'we-superset-third', workoutId: workout.id, orderIndex: 2, exerciseId: EXERCISES[2].id })
+    const sets = [atomicSet(first.id), atomicSet(second.id), atomicSet(third.id)]
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.bulkPut([first, second, third])
+    await atomicDb.exerciseSets.bulkPut(sets)
+
+    await groupWorkoutExercises(workout.id, [second.id, third.id])
+    expect(await atomicDb.workoutExercises.toArray()).toEqual([
+      { ...first, orderIndex: 0 },
+      { ...second, orderIndex: 1, supersetGroup: 1 },
+      { ...third, orderIndex: 2, supersetGroup: 1 },
+    ])
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(sets)
+
+    await ungroupWorkoutExercises(workout.id, 1)
+    expect(await atomicDb.workoutExercises.toArray()).toEqual([
+      { ...first, orderIndex: 0 },
+      { ...second, orderIndex: 1, supersetGroup: null },
+      { ...third, orderIndex: 2, supersetGroup: null },
+    ])
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(sets)
   })
 })
 

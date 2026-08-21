@@ -2,6 +2,24 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Hardened active-workout lifecycle recovery (2026-08-21):** active sessions now distinguish
+  an unresolved live query from a resolved missing workout, wait for exercise/set source rows before
+  exposing lifecycle actions, update guided mode from newly logged source rows, and guard pause
+  against double submission. Finish coverage now includes empty sessions, warm-ups only, mixed
+  strength/activity rows, and completed edit mode; template-save failures leave the session available
+  with a retry action. Completed workouts are terminal at the operation boundary and cannot be
+  finished, paused, or discarded; unfinished discard remains atomic, while explicit imported-history
+  cleanup retains its completed-row path. Superset grouping/ungrouping tests verify order changes do
+  not rewrite logged sets. No design or schema change was needed. Focused verification: **208/208
+  tests across 2 files**; isolated Settings verification **17/17 tests**. The unconstrained
+  `npm --prefix app run test` invocation reproduced the existing WSL worker hang and was stopped;
+  an initial constrained run exposed one unrelated parallel-suite focus flake in
+  `Settings.test.tsx`, while the final constrained gate passed (**122/122 files; 1,154/1,154
+  tests**) with `--maxWorkers=4 --reporter=dot`. `npm --prefix app run lint` passed with the
+  existing `RestTimer.tsx` exhaustive-deps warning; `npm --prefix app run build` including
+  `check:public-build` passed (**1,807 deploy files; 1,746 exercise images**); and
+  `git diff --check` passed.
+
 - **P4 — Re-verified structured program lifecycle boundaries (2026-08-19):** added status-matrix
   coverage for rejected activation/restart/restore transitions, independent copies from completed
   and archived sources, multi-cycle completion pointers, and Plan-screen controls after activation
