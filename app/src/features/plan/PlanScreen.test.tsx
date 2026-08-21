@@ -1468,6 +1468,11 @@ describe('PlanScreen plan input edges', () => {
       await user.click(within(cardFor(archived.name)).getByRole('button', { name: 'Restore' }))
       await waitFor(() => expect(mocks.restoreProgram).toHaveBeenCalledWith(archived.id))
 
+      expect(within(cardFor(archived.name)).getByRole('button', { name: 'Use' })).toBeDisabled()
+      expect(within(cardFor(archived.name)).queryByRole('button', { name: 'Archive' })).not.toBeInTheDocument()
+      expect(within(cardFor(completed.name)).queryByRole('button', { name: 'Use' })).not.toBeInTheDocument()
+      expect(within(cardFor(completed.name)).getByRole('button', { name: 'Restart' })).toBeEnabled()
+
       await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Delete' }))
       await waitFor(() => expect(mocks.deleteProgram).toHaveBeenCalledWith(library.id))
       expect(confirmMock).toHaveBeenCalledWith('Archive program "Library actions"?')
@@ -1477,6 +1482,36 @@ describe('PlanScreen plan input edges', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('keeps the active selection and library activation control after activation fails', async () => {
+    const current = makeProgram({ id: 'prog-failed-current', name: 'Current', status: 'active' })
+    const library = makeProgram({ id: 'prog-failed-library', name: 'Library', status: 'library' })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) {
+        return [
+          { program: current, dayCount: 1 },
+          { program: library, dayCount: 1 },
+        ]
+      }
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    mocks.setActiveProgram.mockRejectedValueOnce(new Error('activation failed'))
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    const libraryHeading = screen.getByText(library.name, { exact: true })
+    const libraryCard = libraryHeading.closest('div.rounded-lg')
+    if (!libraryCard) throw new Error('Library program card was not rendered')
+    const libraryCardElement = libraryCard as HTMLElement
+    await user.click(within(libraryCardElement).getByRole('button', { name: 'Use' }))
+
+    await waitFor(() => expect(mocks.setActiveProgram).toHaveBeenCalledWith(library.id))
+    await waitFor(() => expect(within(libraryCardElement).getByRole('button', { name: 'Use' })).toBeEnabled())
+    expect(screen.getByText(current.name, { exact: true })).toBeVisible()
   })
 
   it('keeps restart unavailable for a completed program with no days', async () => {

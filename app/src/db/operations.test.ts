@@ -1028,6 +1028,26 @@ describe('structured program lifecycle boundaries', () => {
     expect((await atomicDb.programs.get(library.program.id))?.status).toBe('active')
   })
 
+  it('rejects status-invalid lifecycle transitions without changing the active selection', async () => {
+    const active = await seedLifecycleProgram({ id: 'prog-status-active', status: 'active' })
+    const library = await seedLifecycleProgram({ id: 'prog-status-library', status: 'library' })
+    const completed = await seedLifecycleProgram({ id: 'prog-status-completed', status: 'completed' })
+    const archived = await seedLifecycleProgram({ id: 'prog-status-archived', status: 'archived' })
+    const before = await programSourceSnapshot()
+
+    await expect(setActiveProgram(completed.program.id)).rejects.toThrow(/duplicate/i)
+    await expect(setActiveProgram(archived.program.id)).rejects.toThrow(/restore/i)
+    await expect(restartCompletedProgram(active.program.id)).rejects.toThrow(/only completed/i)
+    await expect(restartCompletedProgram(library.program.id)).rejects.toThrow(/only completed/i)
+    await expect(restartCompletedProgram(archived.program.id)).rejects.toThrow(/only completed/i)
+    await expect(restoreProgram(active.program.id)).rejects.toThrow(/only archived/i)
+    await expect(restoreProgram(completed.program.id)).rejects.toThrow(/only archived/i)
+
+    expect(await programSourceSnapshot()).toEqual(before)
+    expect((await atomicDb.programs.get(active.program.id))?.status).toBe('active')
+    expect(await atomicDb.programs.where('status').equals('active').count()).toBe(1)
+  })
+
   it('copies blank-named programs with fresh library provenance and allows blank renames', async () => {
     const source = await seedLifecycleProgram(
       { id: 'prog-copy-source', name: '   ', status: 'active' },
@@ -1060,6 +1080,40 @@ describe('structured program lifecycle boundaries', () => {
     await renameProgram(copiedId, 'Program')
     expect((await atomicDb.programs.get(source.program.id))?.name).toBe('Program')
     expect((await atomicDb.programs.get(copiedId))?.name).toBe('Program')
+  })
+
+  it('copies completed and archived programs into independent library plans', async () => {
+    const active = await seedLifecycleProgram({ id: 'prog-copy-active', status: 'active', name: 'Shared name' })
+    const completed = await seedLifecycleProgram({
+      id: 'prog-copy-completed',
+      status: 'completed',
+      name: 'Shared name',
+      currentCycleIndex: 3,
+      currentTemplateIndex: 2,
+    })
+    const archived = await seedLifecycleProgram({ id: 'prog-copy-archived', status: 'archived', name: 'Shared name' })
+
+    const completedCopyId = await duplicateProgram(completed.program.id)
+    const archivedCopyId = await duplicateProgram(archived.program.id)
+
+    for (const [source, copyId] of [
+      [completed.program, completedCopyId],
+      [archived.program, archivedCopyId],
+    ] as const) {
+      const copy = await atomicDb.programs.get(copyId)
+      expect(copy).toMatchObject({
+        name: 'Shared name Copy',
+        status: 'library',
+        source: 'manual',
+        currentCycleIndex: 0,
+        currentTemplateIndex: 0,
+      })
+      expect(copy?.id).not.toBe(source.id)
+    }
+    expect((await atomicDb.programs.get(active.program.id))?.status).toBe('active')
+    expect((await atomicDb.programs.get(completed.program.id))?.status).toBe('completed')
+    expect((await atomicDb.programs.get(archived.program.id))?.status).toBe('archived')
+    expect(await atomicDb.programs.where('status').equals('active').count()).toBe(1)
   })
 
   it('archives and restores a program without changing its days, workouts, or logged sets', async () => {
@@ -1111,6 +1165,49 @@ describe('structured program lifecycle boundaries', () => {
       currentTemplateIndex: 0,
       revision: seeded.program.revision,
     })
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+  })
+
+  it('completes only after the final day of the final cycle and keeps each workout provenance', async () => {
+    const seeded = await seedLifecycleProgram({
+      id: 'prog-multi-cycle-completion',
+      status: 'active',
+      cycleCount: 2,
+      currentCycleIndex: 0,
+      currentTemplateIndex: 0,
+    }, { dayCount: 2 })
+
+    const first = await createWorkoutFromProgramNextDay(seeded.program.id)
+    expect(await atomicDb.programs.get(seeded.program.id)).toMatchObject({
+      status: 'active',
+      currentCycleIndex: 0,
+      currentTemplateIndex: 1,
+    })
+    const second = await createWorkoutFromProgramNextDay(seeded.program.id)
+    expect(await atomicDb.programs.get(seeded.program.id)).toMatchObject({
+      status: 'active',
+      currentCycleIndex: 1,
+      currentTemplateIndex: 0,
+    })
+    const third = await createWorkoutFromProgramNextDay(seeded.program.id)
+    expect(await atomicDb.programs.get(seeded.program.id)).toMatchObject({
+      status: 'active',
+      currentCycleIndex: 1,
+      currentTemplateIndex: 1,
+    })
+    const fourth = await createWorkoutFromProgramNextDay(seeded.program.id)
+    expect(await atomicDb.programs.get(seeded.program.id)).toMatchObject({
+      status: 'completed',
+      currentCycleIndex: 1,
+      currentTemplateIndex: 1,
+    })
+
+    expect(await atomicDb.workouts.bulkGet([first, second, third, fourth])).toMatchObject([
+      { programId: seeded.program.id, programTemplateId: seeded.days[0].id, programCycleIndex: 0 },
+      { programId: seeded.program.id, programTemplateId: seeded.days[1].id, programCycleIndex: 0 },
+      { programId: seeded.program.id, programTemplateId: seeded.days[0].id, programCycleIndex: 1 },
+      { programId: seeded.program.id, programTemplateId: seeded.days[1].id, programCycleIndex: 1 },
+    ])
     expect(await atomicDb.exerciseSets.count()).toBe(0)
   })
 
