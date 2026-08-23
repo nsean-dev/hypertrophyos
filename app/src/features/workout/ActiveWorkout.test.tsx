@@ -67,6 +67,7 @@ const secondWorkoutExercise: WorkoutExercise = {
 let workoutRow: Workout | undefined = workout
 let workoutExerciseRows: WorkoutExercise[] = [workoutExercise]
 let setRows: ExerciseSet[] = []
+let workoutQueryState: 'ready' | 'loading' | 'missing' = 'ready'
 
 vi.mock('react-router', () => ({
   useNavigate: () => mocks.navigate,
@@ -201,9 +202,12 @@ vi.mock('./RestTimer', () => ({
   ),
 }))
 
-function liveQueryResult(query: () => unknown) {
+function liveQueryResult(query: () => unknown, defaultResult?: unknown) {
   const source = String(query)
-  if (source.includes('db.workouts.get')) return workoutRow
+  if (source.includes('db.workouts.get')) {
+    if (workoutQueryState === 'loading') return defaultResult
+    return workoutQueryState === 'missing' ? undefined : workoutRow
+  }
   if (source.includes('db.workoutExercises.where')) return workoutExerciseRows
   if (source.includes('db.exerciseSets.where')) return setRows
   return undefined
@@ -245,6 +249,7 @@ describe('ActiveWorkout finish flow', () => {
     workoutRow = workout
     workoutExerciseRows = [workoutExercise]
     setRows = []
+    workoutQueryState = 'ready'
     mocks.completeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.deleteWorkout.mockReset().mockResolvedValue(undefined)
     mocks.groupWorkoutExercises.mockReset().mockResolvedValue(3)
@@ -258,7 +263,8 @@ describe('ActiveWorkout finish flow', () => {
     mocks.ungroupWorkoutExercises.mockReset().mockResolvedValue(undefined)
     vi.mocked(useLiveQuery)
       .mockReset()
-      .mockImplementation((query) => liveQueryResult(query as () => unknown) as never)
+      .mockImplementation((query, _deps, defaultResult) =>
+        liveQueryResult(query as () => unknown, defaultResult) as never)
   })
 
   afterEach(() => {
@@ -266,11 +272,21 @@ describe('ActiveWorkout finish flow', () => {
   })
 
   it('shows loading while the workout query is unresolved', () => {
-    workoutRow = undefined
+    workoutQueryState = 'loading'
 
     renderWorkout()
 
     expect(screen.getByRole('status', { name: 'Loading active workout' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
+  })
+
+  it('shows a recoverable not-found state after the workout query resolves without a row', () => {
+    workoutQueryState = 'missing'
+
+    renderWorkout()
+
+    expect(screen.getByText('Workout not found')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open Workout Home' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
   })
 
@@ -371,6 +387,38 @@ describe('ActiveWorkout finish flow', () => {
     expect(mocks.completeWorkout).not.toHaveBeenCalled()
   })
 
+  it('warns when only warm-ups are logged and still allows explicit finish', async () => {
+    setRows = [makeSet({ id: 'warmup-only', isWarmup: true })]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('No working sets are logged.')
+    expect(screen.getByRole('dialog')).toHaveTextContent('warm-ups do not count as working sets')
+    await user.click(screen.getByRole('button', { name: 'Confirm finish' }))
+
+    await waitFor(() => expect(mocks.completeWorkout).toHaveBeenCalledWith(workout.id))
+  })
+
+  it('counts mixed strength and activity source rows in the finish summary', async () => {
+    workoutExerciseRows = [
+      workoutExercise,
+      { ...secondWorkoutExercise, exerciseId: 'treadmill', targetReps: null, targetDurationS: 30 },
+    ]
+    setRows = [
+      makeSet({ id: 'strength-set' }),
+      makeSet({ id: 'activity-set', workoutExerciseId: secondWorkoutExercise.id, reps: null, weightKg: null, durationS: 30 }),
+    ]
+    mocks.getExercise.mockImplementation((id: string) => ({ category: id === 'treadmill' ? 'cardio' : 'strength' }))
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+
+    expect(screen.getByRole('dialog')).toHaveTextContent('2 working sets across 2 exercises will be saved to history.')
+  })
+
   it('requires explicit discard confirmation and keeps the session when canceled', async () => {
     setRows = [makeSet({ id: 'working-1' }), makeSet({ id: 'warmup-1', isWarmup: true })]
     const user = userEvent.setup()
@@ -461,6 +509,25 @@ describe('ActiveWorkout finish flow', () => {
     })
   })
 
+  it('guards pause against double taps while keeping the session recoverable', async () => {
+    let resolvePause: (() => void) | undefined
+    mocks.pauseWorkout.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        resolvePause = resolve
+      }),
+    )
+    const user = userEvent.setup()
+
+    renderWorkout()
+    const pauseButton = screen.getByRole('button', { name: 'Pause' })
+    await user.click(pauseButton)
+
+    expect(mocks.pauseWorkout).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Pausing...' })).toBeDisabled()
+    resolvePause?.()
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'))
+  })
+
   it('keeps a completed backfill in history while offering a done-editing return', async () => {
     workoutRow = completedWorkout
     const user = userEvent.setup()
@@ -470,6 +537,7 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByRole('button', { name: 'Done editing' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Done editing' }))
 
@@ -517,6 +585,26 @@ describe('ActiveWorkout finish flow', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Discard workout' })).toBeEnabled()
     expect(screen.getByRole('dialog')).toBeVisible()
+  })
+
+  it('reports a template-save failure while leaving the active session available', async () => {
+    const error = new Error('storage unavailable')
+    mocks.saveWorkoutAsTemplate.mockRejectedValue(error)
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Save as template' }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not save template',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+    })
+    expect(screen.getByRole('button', { name: 'Save as template' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Finish workout' })).toBeVisible()
+    expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
   it('switches between the standard all-exercise view and guided mode', async () => {
@@ -721,6 +809,27 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Exercise 2 of 3')).toBeVisible()
     expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
     expect(screen.queryByText('Guided exercise: deadlift')).not.toBeInTheDocument()
+  })
+
+  it('advances the guided cursor when newly logged source rows complete a slot', async () => {
+    workoutExerciseRows = [
+      { ...workoutExercise, targetSets: 1 },
+      { ...secondWorkoutExercise, targetSets: 1 },
+    ]
+    const user = userEvent.setup()
+    const view = renderWorkout()
+
+    await user.click(guidedToggle())
+    expect(screen.getByText('Exercise 1 of 2')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
+
+    setRows = [makeSet({ id: 'newly-logged', workoutExerciseId: workoutExercise.id })]
+    view.rerender(<ActiveWorkout />)
+
+    await waitFor(() => {
+      expect(screen.getByText('Exercise 2 of 2')).toBeVisible()
+      expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
+    })
   })
 
   it('starts completed sessions at the last editable execution slot and retains prior set history', async () => {

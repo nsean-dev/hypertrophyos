@@ -221,7 +221,7 @@ function copyWarmupPrescriptions(
 /** Normalize the numeric fields of a set patch so NaN/Infinity/negatives never persist. */
 function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   const out: Partial<ExerciseSet> = { ...p }
-  if ('reps' in out) out.reps = sanitizeNonNegative(out.reps)
+  if ('reps' in out) out.reps = sanitizeWholeNonNegative(out.reps)
   if ('weightKg' in out) out.weightKg = sanitizeNonNegative(out.weightKg)
   if ('durationS' in out) out.durationS = sanitizeNonNegative(out.durationS)
   if ('distanceM' in out) out.distanceM = sanitizeNonNegative(out.distanceM)
@@ -230,7 +230,7 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   if ('multiplier' in out) out.multiplier = sanitizeMultiplier(out.multiplier)
   if ('partialReps' in out) out.partialReps = sanitizeWholeNonNegative(out.partialReps)
   if ('side' in out) out.side = normalizeExerciseSetSide(out.side)
-  if ('rir' in out) out.rir = sanitizeRange(out.rir, 10)
+  if ('rir' in out) out.rir = sanitizeWholeRange(out.rir, 10)
   if ('hitFailure' in out) out.hitFailure = out.hitFailure === true
   if ('note' in out) out.note = sanitizeNote(out.note)
   if ('isWarmup' in out) out.isWarmup = out.isWarmup === true
@@ -240,6 +240,11 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
     if (setType != null) {
       out.isWarmup = setType === 'warmup'
       if (setType === 'warmup' || setType === 'timed') out.rir = null
+      if (setType === 'timed') {
+        out.reps = null
+        out.weightKg = null
+        out.partialReps = null
+      }
     }
   }
   return out
@@ -261,9 +266,13 @@ function sanitizeWholeNonNegative(v: number | null | undefined): number | null {
   return n == null ? null : Math.round(n)
 }
 
+function sanitizeWholeRange(v: number | null | undefined, max: number): number | null {
+  const n = sanitizeWholeNonNegative(v)
+  return n == null ? null : clamp(n, 0, max)
+}
+
 function sanitizeTargetRir(v: number | null | undefined): number | null {
-  const n = sanitizeRange(v, 10)
-  return n == null ? null : Math.round(n)
+  return sanitizeWholeRange(v, 10)
 }
 
 function sanitizeNote(v: string | null | undefined): string | null {
@@ -323,16 +332,26 @@ export async function renameWorkout(workoutId: string, name: string): Promise<vo
 }
 
 export async function completeWorkout(workoutId: string): Promise<void> {
-  await db.workouts.update(workoutId, {
-    status: 'completed',
-    completedAt: Date.now(),
+  await db.transaction('rw', db.workouts, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    if (workout.status === 'completed') throw new Error('Completed workouts cannot be finished.')
+    await db.workouts.update(workoutId, {
+      status: 'completed',
+      completedAt: Date.now(),
+    })
   })
 }
 
 export async function pauseWorkout(workoutId: string): Promise<void> {
-  await db.workouts.update(workoutId, {
-    status: 'planned',
-    completedAt: null,
+  await db.transaction('rw', db.workouts, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    if (workout.status === 'completed') throw new Error('Completed workouts cannot be paused.')
+    await db.workouts.update(workoutId, {
+      status: 'planned',
+      completedAt: null,
+    })
   })
 }
 
@@ -360,16 +379,26 @@ export async function resumeWorkout(workoutId: string): Promise<void> {
   await db.workouts.update(workoutId, { status: resumed.status, completedAt: resumed.completedAt })
 }
 
-export async function deleteWorkout(workoutId: string): Promise<void> {
-  const wes = await db.workoutExercises.where({ workoutId }).toArray()
-  const weIds = wes.map((w) => w.id)
+async function deleteWorkoutSourceRecords(workoutId: string, allowCompleted: boolean): Promise<void> {
   await db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    if (!allowCompleted && workout.status === 'completed') {
+      throw new Error('Completed workouts cannot be discarded.')
+    }
+    const wes = await db.workoutExercises.where({ workoutId }).toArray()
+    const weIds = wes.map((w) => w.id)
     for (const weId of weIds) {
       await db.exerciseSets.where({ workoutExerciseId: weId }).delete()
     }
     await db.workoutExercises.where({ workoutId }).delete()
     await db.workouts.delete(workoutId)
   })
+}
+
+/** Discard an unfinished workout and its child source rows atomically. */
+export async function deleteWorkout(workoutId: string): Promise<void> {
+  await deleteWorkoutSourceRecords(workoutId, false)
 }
 
 // ---- Custom exercise library ---------------------------------------------
@@ -4476,8 +4505,8 @@ export async function logSet(
     id,
     workoutExerciseId,
     setIndex: count,
-    reps: clean.reps ?? null,
-    weightKg: clean.weightKg ?? null,
+    reps: setType === 'timed' ? null : clean.reps ?? null,
+    weightKg: setType === 'timed' ? null : clean.weightKg ?? null,
     durationS: clean.durationS ?? null,
     distanceM: clean.distanceM ?? null,
     incline: clean.incline ?? null,
@@ -4487,7 +4516,7 @@ export async function logSet(
     isWarmup: setType === 'warmup',
     note: clean.note ?? null,
     multiplier: sanitizeMultiplier(data.multiplier),
-    partialReps: clean.partialReps ?? null,
+    partialReps: setType === 'timed' ? null : clean.partialReps ?? null,
     rir: setType === 'warmup' || setType === 'timed' ? null : clean.rir ?? null,
     hitFailure: clean.hitFailure ?? false,
     loggedAt: validLoggedAt(data.loggedAt),
@@ -5420,8 +5449,8 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     id: stringField(obj, 'id', label),
     workoutExerciseId: stringField(obj, 'workoutExerciseId', label),
     setIndex: Math.max(0, Math.round(finiteNumberField(obj, 'setIndex', label))),
-    reps: clean.reps ?? null,
-    weightKg: clean.weightKg ?? null,
+    reps: setType === 'timed' ? null : clean.reps ?? null,
+    weightKg: setType === 'timed' ? null : clean.weightKg ?? null,
     durationS: clean.durationS ?? null,
     distanceM: clean.distanceM ?? null,
     incline: clean.incline ?? null,
@@ -5431,7 +5460,7 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     isWarmup: setType === 'warmup',
     note: sanitizeNote(nullableStringField(obj, 'note', label)),
     multiplier: clean.multiplier ?? 1,
-    partialReps: clean.partialReps ?? null,
+    partialReps: setType === 'timed' ? null : clean.partialReps ?? null,
     rir: setType === 'warmup' || setType === 'timed' ? null : clean.rir ?? null,
     hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
     loggedAt: validLoggedAt(finiteNumberField(obj, 'loggedAt', label)),
@@ -6645,21 +6674,22 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
 function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet {
   // Re-sanitize at the DB boundary even though csv.ts already validated, so the
   // import path is consistent with logSet/updateSet and resilient to parser changes.
+  const setType = effectiveSetType(r)
   return {
     id: newId('s'),
     workoutExerciseId: weId,
     setIndex,
-    reps: sanitizeNonNegative(r.reps),
-    weightKg: sanitizeNonNegative(r.weightKg),
+    reps: setType === 'timed' ? null : sanitizeWholeNonNegative(r.reps),
+    weightKg: setType === 'timed' ? null : sanitizeNonNegative(r.weightKg),
     durationS: sanitizeNonNegative(r.durationS),
     distanceM: sanitizeNonNegative(r.distanceM),
     incline: sanitizeFinite(r.incline),
     resistance: sanitizeNonNegative(r.resistance),
-    setType: effectiveSetType(r),
-    isWarmup: effectiveSetType(r) === 'warmup',
+    setType,
+    isWarmup: setType === 'warmup',
     note: sanitizeNote(r.note),
     multiplier: sanitizeMultiplier(r.multiplier),
-    partialReps: sanitizeWholeNonNegative(r.partialReps),
+    partialReps: setType === 'timed' ? null : sanitizeWholeNonNegative(r.partialReps),
     side: normalizeExerciseSetSide(r.side),
     rir: null,
     hitFailure: false,
@@ -6715,6 +6745,6 @@ export async function exportWorkoutsCsv(): Promise<string> {
 export async function clearImportedWorkouts(): Promise<number> {
   const imported = await db.workouts.where('status').equals('completed').toArray()
   const toDelete = imported.filter((w) => w.source === 'import')
-  for (const w of toDelete) await deleteWorkout(w.id)
+  for (const w of toDelete) await deleteWorkoutSourceRecords(w.id, true)
   return toDelete.length
 }

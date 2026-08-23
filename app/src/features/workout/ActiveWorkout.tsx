@@ -11,7 +11,7 @@ import {
   pauseWorkout,
   ungroupWorkoutExercises,
 } from '../../db/operations'
-import { Button } from '../../ui'
+import { Button, EmptyState } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import LoadingState from '../../ui/LoadingState'
 import { useSettings } from '../../ui/hooks'
@@ -28,6 +28,7 @@ import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
+const UNRESOLVED_WORKOUT = Symbol('unresolved active workout')
 
 export default function ActiveWorkout() {
   const { workoutId } = useParams()
@@ -44,13 +45,13 @@ export default function ActiveWorkout() {
   const [finishing, setFinishing] = useState(false)
   const [discardOpen, setDiscardOpen] = useState(false)
   const [discarding, setDiscarding] = useState(false)
+  const [pausing, setPausing] = useState(false)
   const [guidedMode, setGuidedMode] = useState(false)
   const [guidedIndex, setGuidedIndex] = useState(0)
   const [supersetEditorOpen, setSupersetEditorOpen] = useState(false)
   const [selectedForSuperset, setSelectedForSuperset] = useState<string[]>([])
   const [supersetBusy, setSupersetBusy] = useState(false)
   const [supersetMessage, setSupersetMessage] = useState<string | null>(null)
-  const guidedInitializationKeyRef = useRef<string | null>(null)
   const dialogReturnFocusRef = useRef<HTMLButtonElement | null>(null)
   const finishCancelRef = useRef<HTMLButtonElement>(null)
   const discardCancelRef = useRef<HTMLButtonElement>(null)
@@ -63,13 +64,18 @@ export default function ActiveWorkout() {
     setSessionRestError(null)
   }, [workoutId])
 
-  const workout = useLiveQuery(() => (workoutId ? db.workouts.get(workoutId) : undefined), [workoutId])
+  const workoutQuery = useLiveQuery(
+    () => (workoutId ? db.workouts.get(workoutId) : undefined),
+    [workoutId],
+    UNRESOLVED_WORKOUT,
+  )
+  const workout = workoutQuery === UNRESOLVED_WORKOUT ? undefined : workoutQuery
   const exercises = useLiveQuery(
     () => (workoutId ? db.workoutExercises.where('workoutId').equals(workoutId).sortBy('orderIndex') : []),
     [workoutId],
   )
   const allSets = useLiveQuery(async () => {
-    if (!exercises) return []
+    if (exercises == null) return undefined
     const ids = exercises.map((e) => e.id)
     return db.exerciseSets.where('workoutExerciseId').anyOf(ids).toArray()
   }, [exercises])
@@ -79,10 +85,6 @@ export default function ActiveWorkout() {
   const executionExerciseList = useMemo(
     () => workoutSections.flatMap((section) => section.exercises),
     [workoutSections],
-  )
-  const executionKey = useMemo(
-    () => executionExerciseList.map((exercise) => exercise.id).join('\u001f'),
-    [executionExerciseList],
   )
   const supersetGroups = useMemo(
     () =>
@@ -99,15 +101,11 @@ export default function ActiveWorkout() {
 
   useEffect(() => {
     if (!guidedMode) {
-      guidedInitializationKeyRef.current = null
       return
     }
     if (allSets == null) return
-    const initializationKey = `${workoutId}:${executionKey}`
-    if (guidedInitializationKeyRef.current === initializationKey) return
-    guidedInitializationKeyRef.current = initializationKey
     setGuidedIndex(deriveGuidedIndex(executionExerciseList, allSets))
-  }, [allSets, executionExerciseList, executionKey, guidedMode, workoutId])
+  }, [allSets, executionExerciseList, guidedMode])
 
   useEffect(() => {
     const dialogOpen = finishOpen || discardOpen
@@ -143,7 +141,23 @@ export default function ActiveWorkout() {
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [discardOpen, discarding, finishOpen, finishing])
 
-  if (!workout) return <LoadingState label="Loading active workout" />
+  if (workoutQuery === UNRESOLVED_WORKOUT) return <LoadingState label="Loading active workout" />
+  if (!workout) {
+    return (
+      <EmptyState
+        title="Workout not found"
+        description="This workout is no longer available on this device. Return to Workout Home to choose another session."
+        action={(
+          <Button size="sm" type="button" onClick={() => navigate('/')}>
+            Open Workout Home
+          </Button>
+        )}
+      />
+    )
+  }
+  if (exercises === undefined || allSets === undefined) {
+    return <LoadingState label="Loading active workout" />
+  }
 
   const isCompleted = workout.status === 'completed'
   const canUpdateProgram =
@@ -195,12 +209,16 @@ export default function ActiveWorkout() {
   }
 
   async function pause() {
+    if (pausing) return
+    setPausing(true)
     try {
       await pauseWorkout(workout!.id)
     } catch (err) {
       reportError(err, 'Could not pause workout', { label: 'Retry', onClick: () => void pause() })
+      setPausing(false)
       return
     }
+    setPausing(false)
     navigate('/')
   }
 
@@ -670,7 +688,7 @@ export default function ActiveWorkout() {
                 setDiscardOpen(true)
                 setFinishOpen(false)
               }}
-              disabled={finishOpen || discardOpen || finishing || discarding}
+              disabled={finishOpen || discardOpen || finishing || discarding || pausing}
               className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
             >
               Discard
@@ -678,10 +696,10 @@ export default function ActiveWorkout() {
             <button
               type="button"
               onClick={pause}
-              disabled={finishOpen || discardOpen || finishing || discarding}
+              disabled={finishOpen || discardOpen || finishing || discarding || pausing}
               className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
             >
-              Pause
+              {pausing ? 'Pausing...' : 'Pause'}
             </button>
             <button
               type="button"
@@ -690,7 +708,7 @@ export default function ActiveWorkout() {
                 setFinishOpen(true)
                 setDiscardOpen(false)
               }}
-              disabled={finishOpen || discardOpen || finishing || discarding}
+              disabled={finishOpen || discardOpen || finishing || discarding || pausing}
               className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-40"
             >
               Finish workout
