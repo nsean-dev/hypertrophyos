@@ -279,11 +279,17 @@ describe('generator', () => {
     expect(full.get(12)).toBe(0) // calves are not a direct Full Body candidate today
   })
 
+  /*
+   * Session length raised to 180 minutes so this still tests what it was written to test.
+   * The generator now reports the BINDING constraint only: at the default 45 minutes, total
+   * training time is what stops the user, so the per-muscle cap warning is deliberately suppressed
+   * as duplicate noise. Giving the plan ample time isolates the cap as the real obstacle.
+   */
   it('warns when the split frequency and session cap cannot reach weekly targets', () => {
     const gen = generateWorkout(
       input({
         day: 'push',
-        plan: { ...PLAN, workoutsPerWeek: 3 },
+        plan: { ...PLAN, workoutsPerWeek: 3, sessionDurationMin: 180 },
       }),
     )
 

@@ -5,6 +5,42 @@
 - **P4 — Re-verified structured program lifecycle boundaries (2026-08-19):** added status-matrix
   coverage for rejected activation/restart/restore transitions, independent copies from completed
 
+- **Generator — report the binding constraint, not every constraint (2026-08-21):** checking my own
+  previous change for side effects, by printing what a user actually reads. A standard 4x45min
+  push/pull/legs plan produced **two overlapping warnings** that said the same thing, the second a
+  400-character wall enumerating ten muscles:
+
+  > Weekly volume warning: 4 sessions of 45 minutes provide about 48 working sets … (~46% short)
+  > Weekly target warning: Push/Pull/Legs … can only provide Upper Back (1 x 9 = 9 max vs 17 target),
+  > Lower Back (…), Traps (…), Biceps (…), Quadriceps (…) … under the 9-set per-muscle session cap.
+
+  The second is worse than silence. A 12-set session shared across several muscles never hands any
+  one of them the 9 sets that cap allows, so the cap was never what stopped the user — and its advice
+  ("choose a split that trains them more often") points away from the real fix, which is more or
+  longer sessions. The per-muscle cap warning is now emitted only when nothing else already explains
+  the shortfall. A typical user goes from 6 reasons to 5, with one actionable warning.
+  **Care taken not to make the cap warning unreachable:** it still fires when the cap genuinely binds
+  (ample time, low frequency — 3 x 180min, where a once-weekly muscle cannot reach a 17-set target).
+  The pre-existing test for it broke, because at 45 minutes time was also the constraint; it was
+  given ample session length so it still tests the cap rather than being deleted or loosened.
+
+- **Rest timer — recorded why `startCountdown` must not join the effect deps (2026-08-21):** the
+  `exhaustive-deps` warning there is a false positive, but acting on it would break the timer.
+  `startCountdown` is redefined every render, so listing it re-runs the effect on every render and
+  restarts the rest period continuously; `useCallback` is not a fix either, since its identity would
+  then change with `workoutId` and restart a rest period on a workout switch. Staleness is already
+  handled — `secondsRef` is resynced each render and `workoutId` is captured fresh in the render where
+  `startToken` changes. Documented in place with a scoped disable so the next reader does not "fix"
+  it. Lint is now clean at **0 warnings**.
+
+  Also checked and deliberately left alone: progression returns `blocked` when an increase is earned
+  but no heavier load exists, leaving the user on the same weight and reps indefinitely.
+  `Progression-Rules-Spec.md` line 77 specifies exactly that ("if no heavier load exists when an
+  increase is earned, return `blocked`"), so it is intended behaviour, not a defect. Whether a
+  fixed-equipment lifter should instead progress by adding a set is a product decision and is not
+  mine to make unilaterally.
+
+
 - **Generator — the app's own workouts cannot fill the app's own weekly targets (2026-08-20):**
   follow-up to the session-duration fix, and a check on whether that fix made something else worse.
   Simulated a full week (4 sessions, warm-up-aware budget of 12 working sets) and compared delivered

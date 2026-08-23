@@ -534,7 +534,17 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
     )
   }
 
-  if (capLimited.length > 0) {
+  /*
+   * Report the BINDING constraint, not every constraint.
+   *
+   * When total training time is the limit, the per-muscle cap is not what is stopping the user -
+   * a 12-set session shared across several muscles never hands any single muscle the 9 it allows.
+   * Emitting both produced two warnings that said the same thing, the second a 400-character wall
+   * enumerating ten muscles and blaming a cap that was never reached. That is worse than silence:
+   * it points the user at "choose a split that trains them more often" when the actual fix is more
+   * or longer sessions.
+   */
+  if (capLimited.length > 0 && reasons.length === 0) {
     reasons.push(
       `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,
     )
