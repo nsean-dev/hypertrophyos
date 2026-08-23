@@ -291,6 +291,7 @@ import {
   addProgramDayFromTemplate,
   addProgramRestDay,
   addProgramTemplateExercise,
+  applyProgramReplacementFromWorkout,
   assertProgramCanBeActivated,
   assertCustomExerciseNamesAvailable,
   advanceProgramPointer,
@@ -381,7 +382,9 @@ import {
   setProgramDayRestStatus,
   sortPausedWorkouts,
   ungroupWorkoutExercises,
+  replaceWorkoutExercise,
   updateProgramTemplateExercisePrescription,
+  updateSet,
 } from './operations'
 import { EXERCISES } from './content'
 import { DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
@@ -1024,6 +1027,251 @@ describe('database mutation atomicity', () => {
 
     await restoreProgram(archived.id)
     expect((await atomicDb.programs.get(archived.id))?.status).toBe('library')
+  })
+})
+
+describe('logged-set validation and source boundaries', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  async function seedSlot(
+    slotPatch: Partial<WorkoutExercise> = {},
+  ): Promise<WorkoutExercise> {
+    const slot = we({ id: 'we-validation', ...slotPatch })
+    await atomicDb.workoutExercises.put(slot)
+    return slot
+  }
+
+  it('normalizes count fields while preserving zero, decimal load, and note boundaries', async () => {
+    const slot = await seedSlot()
+
+    await logSet(slot.id, {
+      reps: 8.5,
+      weightKg: 82.5,
+      partialReps: 2.6,
+      rir: 2.6,
+      multiplier: 2.5,
+      note: '  controlled eccentric  ',
+      loggedAt: 1_700_000_000_001,
+    })
+    await logSet(slot.id, {
+      reps: 0,
+      weightKg: 0,
+      partialReps: 0,
+      rir: 0,
+      multiplier: 1,
+      loggedAt: 1_700_000_000_002,
+    })
+    await logSet(slot.id, {
+      reps: -1,
+      weightKg: -5,
+      partialReps: -2,
+      rir: -1,
+      multiplier: 0,
+      note: '   ',
+      loggedAt: 1_700_000_000_003,
+    })
+
+    const rows = (await atomicDb.exerciseSets.toArray()) as unknown as ExerciseSet[]
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toMatchObject({
+      reps: 9,
+      weightKg: 82.5,
+      partialReps: 3,
+      rir: 3,
+      multiplier: 2.5,
+      note: 'controlled eccentric',
+    })
+    expect(rows[1]).toMatchObject({
+      reps: 0,
+      weightKg: 0,
+      partialReps: 0,
+      rir: 0,
+      multiplier: 1,
+      note: null,
+    })
+    expect(rows[2]).toMatchObject({
+      reps: null,
+      weightKg: null,
+      partialReps: null,
+      rir: null,
+      multiplier: 1,
+      note: null,
+    })
+  })
+
+  it('canonicalizes warm-up, back-off, AMRAP, and timed rows at the write boundary', async () => {
+    const slot = await seedSlot()
+
+    const warmupId = await logSet(slot.id, {
+      reps: 5,
+      weightKg: 40,
+      partialReps: 1,
+      rir: 4,
+      setType: 'warmup',
+      isWarmup: false,
+    })
+    const backoffId = await logSet(slot.id, {
+      reps: 10,
+      weightKg: 70,
+      partialReps: 2,
+      rir: 2,
+      setType: 'backoff',
+    })
+    const amrapId = await logSet(slot.id, {
+      reps: 15,
+      weightKg: 65,
+      rir: 0,
+      setType: 'amrap',
+    })
+    const timedId = await logSet(slot.id, {
+      durationS: 30,
+      reps: 10,
+      weightKg: 20,
+      partialReps: 2,
+      rir: 3,
+    })
+
+    await expect(atomicDb.exerciseSets.get(warmupId)).resolves.toMatchObject({
+      setType: 'warmup',
+      isWarmup: true,
+      rir: null,
+    })
+    await expect(atomicDb.exerciseSets.get(backoffId)).resolves.toMatchObject({
+      setType: 'backoff',
+      isWarmup: false,
+      partialReps: 2,
+      rir: 2,
+    })
+    await expect(atomicDb.exerciseSets.get(amrapId)).resolves.toMatchObject({
+      setType: 'amrap',
+      isWarmup: false,
+      rir: 0,
+    })
+    await expect(atomicDb.exerciseSets.get(timedId)).resolves.toMatchObject({
+      setType: 'timed',
+      isWarmup: false,
+      reps: null,
+      weightKg: null,
+      partialReps: null,
+      rir: null,
+    })
+  })
+
+  it('does not create a set when validation or persistence fails, and preserves prior performance', async () => {
+    const slot = await seedSlot()
+    const prior = loggedSet({
+      id: 'prior-validation-set',
+      workoutExerciseId: slot.id,
+      setIndex: 0,
+      reps: 8,
+      weightKg: 80,
+      note: 'prior performance',
+      loggedAt: 1_700_000_000_000,
+    })
+    await atomicDb.exerciseSets.put(prior)
+    const before = await atomicDb.exerciseSets.toArray()
+
+    await expect(logSet(slot.id, { setType: 'drop' as never, reps: 10 })).rejects.toThrow(
+      /setType must be one of/i,
+    )
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
+
+    atomicDb.failNext('exerciseSets', 'put')
+    await expect(logSet(slot.id, { reps: 10, weightKg: 85 })).rejects.toThrow(
+      /injected exerciseSets\.put failure/i,
+    )
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
+
+    atomicDb.failNext('exerciseSets', 'update')
+    await expect(updateSet(prior.id, { reps: 12, weightKg: 90 })).rejects.toThrow(
+      /injected exerciseSets\.update failure/i,
+    )
+    await expect(atomicDb.exerciseSets.get(prior.id)).resolves.toEqual(prior)
+  })
+
+  it('rejects replacement after logging and keeps the logged history unchanged', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const workout = atomicWorkoutRecord({ id: 'w-replacement-history' })
+    const slot = await seedSlot({
+      id: 'we-replacement-history',
+      workoutId: workout.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    const prior = atomicSet(slot.id)
+    await atomicDb.workouts.put(workout)
+    await atomicDb.exerciseSets.put(prior)
+    const before = await loggedSourceSnapshot()
+
+    await expect(replaceWorkoutExercise(slot.id, replacementId)).rejects.toThrow(
+      /after a set has been logged/i,
+    )
+    expect(await loggedSourceSnapshot()).toEqual(before)
+  })
+
+  it('applies an approved future program replacement without rewriting historical logs', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const program = atomicProgramRecord({ id: 'prog-replacement-history', revision: 1 })
+    const template = tpl({
+      id: 'wt-replacement-history',
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    const source = te({
+      id: 'te-replacement-history',
+      templateId: template.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 0,
+    })
+    const currentWorkout = atomicWorkoutRecord({
+      id: 'w-replacement-current',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+    })
+    const currentSlot = we({
+      id: 'we-replacement-current',
+      workoutId: currentWorkout.id,
+      exerciseId: replacementId,
+      orderIndex: 0,
+    })
+    const historicalWorkout = atomicWorkoutRecord({
+      id: 'w-replacement-historical',
+      status: 'completed',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+      completedAt: 1_700_000_100_000,
+    })
+    const historicalSlot = we({
+      id: 'we-replacement-historical',
+      workoutId: historicalWorkout.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 0,
+    })
+    const historicalSet = atomicSet(historicalSlot.id, 1_700_000_000_500)
+
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(source)
+    await atomicDb.workouts.bulkPut([currentWorkout, historicalWorkout])
+    await atomicDb.workoutExercises.bulkPut([currentSlot, historicalSlot])
+    await atomicDb.exerciseSets.put(historicalSet)
+    const beforeHistory = await loggedSourceSnapshot()
+
+    await applyProgramReplacementFromWorkout(currentSlot.id, ATOMIC_EXERCISE_ID)
+
+    await expect(atomicDb.templateExercises.get(source.id)).resolves.toMatchObject({
+      exerciseId: replacementId,
+    })
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(beforeHistory.exerciseSets)
+    expect(await atomicDb.workoutExercises.get(historicalSlot.id)).toEqual(historicalSlot)
   })
 })
 

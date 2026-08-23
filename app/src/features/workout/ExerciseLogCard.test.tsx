@@ -167,13 +167,13 @@ const onSetLogged = vi.fn()
 
 function renderCard(
   overrides: Partial<WorkoutExercise> = {},
-  options: { canUpdateProgram?: boolean } = {},
+  options: { canUpdateProgram?: boolean; units?: Units } = {},
 ) {
   return render(
     <MemoryRouter>
       <ExerciseLogCard
         we={{ ...workoutExercise, ...overrides }}
-        units={'kg' as Units}
+        units={options.units ?? 'kg'}
         onSetLogged={onSetLogged}
         canUpdateProgram={options.canUpdateProgram}
       />
@@ -312,7 +312,49 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByText('Reps')).toBeVisible()
   })
 
-  it('logs the selected side for a unilateral custom strength exercise', async () => {
+  it('keeps both reps and decimal kg load available for a custom reps-tracked exercise', async () => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-reps-press',
+      isCustom: true,
+      trackingMetric: 'reps' as const,
+    }
+    mocks.getExercise.mockReturnValue(customExercise)
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard({ exerciseId: customExercise.id })
+    expect(screen.getByText('Primary tracking metric: Reps')).toBeVisible()
+
+    await user.type(screen.getByPlaceholderText('8'), '9')
+    await user.type(screen.getByPlaceholderText('80'), '82.5')
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 9,
+      weightKg: 82.5,
+    })))
+  })
+
+  it.each([
+    { units: 'kg' as const, input: '82.5', expectedKg: 82.5, placeholder: '80' },
+    { units: 'lb' as const, input: '220.5', expectedKg: 220.5 * 0.45359237, placeholder: '176.4' },
+  ])('stores $units entry as kg while retaining display conversion', async ({ units, input, expectedKg, placeholder }) => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard({}, { units })
+    await user.type(screen.getByPlaceholderText('8'), '8')
+    await user.type(screen.getByPlaceholderText(placeholder), input)
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 8,
+      weightKg: expect.closeTo(expectedKg, 8),
+    })))
+  })
+
+  it.each(['left', 'right'] as const)('logs the selected %s side for a unilateral custom strength exercise', async (selectedSide) => {
     const customExercise = {
       ...exercise,
       id: 'custom-unilateral-press',
@@ -324,7 +366,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard({ exerciseId: customExercise.id })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new set' }), 'right')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new set' }), selectedSide)
     await user.clear(screen.getByPlaceholderText('8'))
     await user.type(screen.getByPlaceholderText('8'), '10')
     await user.clear(screen.getByPlaceholderText('80'))
@@ -334,8 +376,29 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
       reps: 10,
       weightKg: 85,
-      side: 'right',
+      side: selectedSide,
     })))
+  })
+
+  it('does not log a unilateral set until a side is selected', async () => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-unilateral-required-side',
+      isCustom: true,
+      laterality: 'unilateral' as const,
+    }
+    mocks.getExercise.mockReturnValue(customExercise)
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard({ exerciseId: customExercise.id })
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Choose left or right before logging a unilateral set.' }),
+      'Could not log set',
+    ))
+    expect(mocks.logSet).not.toHaveBeenCalled()
   })
 
   it('shows why the generator selected the exercise', async () => {
@@ -559,20 +622,41 @@ describe('ExerciseLogCard generated warm-ups', () => {
     })
   })
 
-  it('logs a non-normal working set type without changing the warm-up marker', async () => {
+  it.each(['backoff', 'amrap'] as const)('logs a %s working set without changing the warm-up marker', async (setType) => {
     vi.mocked(useLiveQuery).mockReturnValue([])
     const user = userEvent.setup()
 
     renderCard()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), 'backoff')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), setType)
     await user.click(screen.getByRole('button', { name: '+' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
         isWarmup: false,
-        setType: 'backoff',
+        setType,
       }))
     })
+  })
+
+  it('logs a checked warm-up as a warm-up row even when a working type is selected', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), 'amrap')
+    await user.click(screen.getByRole('checkbox', { name: 'Warm-up set' }))
+    await user.type(screen.getByTitle('reps in reserve'), '4')
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+      reps: null,
+      weightKg: null,
+      isWarmup: true,
+      multiplier: 1,
+      rir: null,
+      hitFailure: false,
+      note: null,
+    }))
   })
 
   it('uses the default feedback values when a working set is logged without them', async () => {
@@ -631,6 +715,79 @@ describe('ExerciseLogCard generated warm-ups', () => {
         note: 'steady bar path',
       })
     })
+  })
+
+  it('prefills from the latest current working row, skipping later warm-up and timed rows', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({
+        id: 'working-row',
+        setIndex: 0,
+        reps: 8,
+        weightKg: 80,
+        note: 'working cue',
+        multiplier: 2,
+        rir: 2,
+        setType: 'backoff',
+      }),
+      makeSet({
+        id: 'warmup-row',
+        setIndex: 1,
+        reps: 5,
+        weightKg: 40,
+        isWarmup: true,
+        setType: 'warmup',
+      }),
+      makeSet({
+        id: 'timed-row',
+        setIndex: 2,
+        reps: null,
+        weightKg: null,
+        durationS: 30,
+        setType: 'timed',
+        note: 'do not copy timed rows into strength logging',
+      }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+    const copyButton = screen.getByRole('button', { name: 'Copy' })
+    await user.click(copyButton)
+    const entryControls = copyButton.parentElement
+    if (!entryControls) throw new Error('Entry controls were not rendered')
+
+    expect(screen.getByPlaceholderText('8')).toHaveValue('8')
+    expect(screen.getByPlaceholderText('80')).toHaveValue('80')
+    expect(within(entryControls).getByTitle('multiplier')).toHaveValue('2')
+    expect(within(entryControls).getByTitle('reps in reserve')).toHaveValue('2')
+    expect(within(entryControls).getByLabelText('Set note')).toHaveValue('working cue')
+    expect(screen.getByRole('combobox', { name: 'Working set type' })).toHaveValue('backoff')
+  })
+
+  it('keeps a draft and prior row intact when saving a new set fails', async () => {
+    const prior = makeSet({ id: 'prior-row', reps: 8, weightKg: 80, note: 'saved cue' })
+    vi.mocked(useLiveQuery).mockReturnValue([prior])
+    mocks.logSet.mockRejectedValueOnce(new Error('storage write failed'))
+    const user = userEvent.setup()
+
+    renderCard()
+    const repsInput = screen.getByPlaceholderText('8')
+    const weightInput = screen.getByPlaceholderText('80')
+    await user.type(repsInput, '10')
+    await user.type(weightInput, '85')
+    await user.type(screen.getByLabelText('Set note'), ' retry this save ')
+    await user.click(screen.getByRole('button', { name: '+' }))
+
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Could not log set',
+      expect.objectContaining({ label: 'Retry' }),
+    ))
+    expect(repsInput).toHaveValue('10')
+    expect(weightInput).toHaveValue('85')
+    expect(screen.getByLabelText('Set note')).toHaveValue(' retry this save ')
+    expect(screen.getByDisplayValue('8')).toBeVisible()
+    expect(screen.getByDisplayValue('80')).toBeVisible()
+    expect(screen.getByDisplayValue('saved cue')).toBeVisible()
   })
 
   it('saves edited RIR and no-more-reps feedback on an existing set', async () => {

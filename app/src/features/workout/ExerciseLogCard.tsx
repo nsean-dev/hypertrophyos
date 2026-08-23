@@ -84,7 +84,10 @@ export default function ExerciseLogCard({
 
   if (!exercise) return null
   const rows = sets ?? []
-  const lastWorking = [...rows].reverse().find((s) => !s.isWarmup)
+  const lastWorking = [...rows].reverse().find((s) => {
+    const setType = effectiveSetType(s)
+    return setType !== 'warmup' && setType !== 'timed'
+  })
   const hasWarmups = rows.some((s) => s.isWarmup)
   const hasWorkingSets = rows.some((s) => !s.isWarmup)
   const visibleRows = showWarmups ? rows : rows.filter((s) => !s.isWarmup)
