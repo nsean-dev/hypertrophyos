@@ -162,10 +162,18 @@ export default function RestTimer({
   }, [workoutId])
 
   // Auto-start when a new set is logged.
+  //
+  // `startCountdown` is deliberately NOT a dependency, and must not become one. It is a plain
+  // function redefined on every render, so listing it would re-run this effect on every render and
+  // restart the rest period continuously. Staleness is already handled without it: `secondsRef` is
+  // resynced each render, and `workoutId` is captured fresh in the render where `startToken`
+  // changes. Wrapping it in `useCallback` is not a fix either - its identity would then change with
+  // `workoutId`, restarting a rest period on a workout switch.
   useEffect(() => {
     if (startToken === 0) return
     setRestoredElapsedSeconds(null)
     startCountdown(secondsRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startToken])
 
   useEffect(() => {
