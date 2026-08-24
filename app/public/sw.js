@@ -61,14 +61,21 @@ async function precacheShell() {
   const cache = await caches.open(SHELL_CACHE)
   await cache.addAll(CORE_SHELL)
 
+  // Batched rather than one Promise per image: firing ~1,750 requests simultaneously is how a
+  // large install starts timing out and failing photos that would otherwise have cached fine.
+  // The browser's own connection limit would queue them anyway; batching just keeps the pending
+  // set small enough that a slow connection does not collapse under it.
+  const IMAGE_BATCH_SIZE = 24
   let cached = 0
-  const results = await Promise.allSettled(
-    EXERCISE_IMAGE_SHELL.map(async (path) => {
-      await cache.add(path)
-      cached += 1
-    }),
-  )
-  const failed = results.length - cached
+  let attempted = 0
+  for (let start = 0; start < EXERCISE_IMAGE_SHELL.length; start += IMAGE_BATCH_SIZE) {
+    const batch = EXERCISE_IMAGE_SHELL.slice(start, start + IMAGE_BATCH_SIZE)
+    attempted += batch.length
+    const settled = await Promise.allSettled(batch.map((path) => cache.add(path)))
+    cached += settled.filter((result) => result.status === 'fulfilled').length
+  }
+  const results = { length: attempted }
+  const failed = attempted - cached
   if (failed > 0) {
     // Surfaced rather than swallowed: a large number here means the install ran out of quota or
     // connectivity, and those exercises will simply fetch their photos on first view instead.

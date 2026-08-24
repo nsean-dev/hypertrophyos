@@ -73,7 +73,11 @@ describe('service worker runtime', () => {
  * away offline support for the WHOLE app, including the handful of shell files that are what let it
  * launch without a network at all. Images are optional reference photos; the shell is not.
  */
-function loadInstallHandler(options: { failImages?: boolean } = {}) {
+function loadInstallHandler(options: { failImages?: boolean; imageCount?: number } = {}) {
+  const imagePaths = Array.from(
+    { length: options.imageCount ?? 2 },
+    (_, i) => `/exercise-images/e${i}/0.jpg`,
+  )
   const listeners = new Map<string, (event: { waitUntil: (p: Promise<unknown>) => void }) => void>()
   const added: string[] = []
   const addedAll: string[][] = []
@@ -107,7 +111,7 @@ function loadInstallHandler(options: { failImages?: boolean } = {}) {
    */
   const withImages = SERVICE_WORKER_SOURCE.replace(
     'const EXERCISE_IMAGE_SHELL = []',
-    "const EXERCISE_IMAGE_SHELL = ['/exercise-images/a/0.jpg', '/exercise-images/b/1.jpg']",
+    `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(imagePaths)}`,
   )
   if (withImages === SERVICE_WORKER_SOURCE) {
     throw new Error('exercise-image shell marker is missing; this test would be vacuous')
@@ -136,7 +140,7 @@ describe('service worker install', () => {
     expect(addedAll).toHaveLength(1)
     expect(addedAll[0]).toContain('/')
     expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
-    expect(added).toEqual(['/exercise-images/a/0.jpg', '/exercise-images/b/1.jpg'])
+    expect(added).toEqual(['/exercise-images/e0/0.jpg', '/exercise-images/e1/0.jpg'])
   })
 
   it('still installs when bundled images fail, so the app keeps working offline', async () => {
@@ -148,5 +152,22 @@ describe('service worker install', () => {
     await expect(pending).resolves.not.toThrow()
     expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
     expect(self.skipWaiting).toHaveBeenCalled()
+  })
+
+  /*
+   * Images are cached in batches so a large install does not open ~1,750 requests at once. The
+   * loop must still cover every image: an off-by-one here would silently drop whole batches from
+   * the offline set, which nothing else would notice until a lifter opened one in a basement gym.
+   */
+  it('caches every image across batch boundaries', async () => {
+    const imageCount = 77 // deliberately not a multiple of the batch size
+    const { handler, added } = loadInstallHandler({ imageCount })
+    let pending: Promise<unknown> = Promise.resolve()
+    handler({ waitUntil: (p) => { pending = p } })
+    await pending
+
+    expect(added).toHaveLength(imageCount)
+    expect(new Set(added).size).toBe(imageCount)
+    expect(added).toContain('/exercise-images/e76/0.jpg')
   })
 })
