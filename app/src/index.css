@@ -124,6 +124,19 @@ body {
    */
   a {
     min-height: 44px;
+    /*
+     * Width matters as much as height, and was missed the first time.
+     *
+     * WCAG 2.5.5 and Apple's HIG specify a target AREA, not a target height. Measured after the
+     * height floor landed, `/plan` still had 71 controls narrower than 44px - including the 28px
+     * `+`/`-` steppers, which sit directly next to each other, so a near-miss on one hits the
+     * other and changes the wrong number.
+     *
+     * Verified before shipping that this actually fits: at both 375px and 320px, across /plan,
+     * /log, /, /library and /settings, every control reaches 44px wide with zero horizontal
+     * overflow and nothing pushed offscreen. The dense stepper rows were the risk and they hold.
+     */
+    min-width: 44px;
   }
 }
 

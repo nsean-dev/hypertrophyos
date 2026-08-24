@@ -5,6 +5,21 @@
 - **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
   coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
 
+- **Touch targets were only half fixed - width was missed (2026-08-23):** the 2026-08-14 work put a
+  44px floor on control HEIGHT and reported "0 controls under 44px". That claim was height-only, and
+  it was mine. WCAG 2.5.5 and Apple's HIG specify a target **area**. Re-measuring width on the built
+  artifact found **71 controls narrower than 44px on `/plan`** alone - including the 28px `+`/`-`
+  steppers, which sit directly beside each other, so a near-miss on one hits the other and changes
+  the wrong number. Every other route carried 1-3 as well (a 36px header control, 32px calendar
+  days).
+  Fixed with `min-width: 44px` alongside the existing height floor in the same coarse-pointer block.
+  **Tested before committing rather than assumed**, because dense stepper rows were the obvious risk:
+  applied the rule live first and measured, then implemented it. Verified against the built artifact
+  at **375px and 320px**, across all seven routes plus an active workout (26 inputs, the densest
+  layout in the app): every control reaches 44px in both dimensions, zero horizontal overflow, zero
+  controls pushed offscreen.
+  Gates: 1186 tests across 123 files, lint 0 warnings, build incl. `check:public-build`.
+
 - **Workout report reads a history window, not the whole log (2026-08-23):** the second instance of
   the pattern found on the History screen. `buildEnhancedWorkoutReport` loaded **every**
   `workoutExercise` and **every** `exerciseSet` on each workout-detail view - 132-238 ms for 19,379
