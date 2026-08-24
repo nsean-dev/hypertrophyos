@@ -33,6 +33,7 @@ describe('activity helpers', () => {
 
   it('normalizes positive timer input and rejects invalid values', () => {
     expect(activityDurationFromInput(65.9)).toBe(65)
+    expect(activityDurationFromInput(0.1)).toBe(1)
     expect(activityDurationFromInput(0)).toBeNull()
     expect(activityDurationFromInput(-1)).toBeNull()
     expect(activityDurationFromInput(Number.NaN)).toBeNull()
