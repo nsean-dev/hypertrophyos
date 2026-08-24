@@ -144,3 +144,50 @@ describe('Log past-workout flow', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
 })
+
+/*
+ * The history list renders a capped window rather than the whole log. Measured with three years of
+ * training seeded in (625 workouts / 15,000 sets), rendering every row produced 4,559 DOM nodes and
+ * grew linearly with training history - on the one screen a long-term lifter opens most. Capping
+ * brought that to 537.
+ *
+ * The header stats and calendar deliberately keep using the FULL list, so counts, streaks and
+ * marked days stay correct; only the mounted rows are limited.
+ */
+describe('Log history windowing', () => {
+  const many = Array.from({ length: 120 }, (_, i) => ({
+    ...summary,
+    id: `w-${i}`,
+    name: `Session ${i}`,
+    date: summary.date - i * 86_400_000,
+  }))
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(FIXED_NOW)
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(many)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('mounts only the most recent window and says how many it is showing', () => {
+    render(<Log />)
+
+    expect(screen.getByText('Session 0')).toBeVisible()
+    expect(screen.getByText('Session 49')).toBeVisible()
+    expect(screen.queryByText('Session 50')).toBeNull()
+    expect(screen.getByText(/Showing your 50 most recent workouts of 120/)).toBeVisible()
+  })
+
+  it('reveals the next window on request', () => {
+    render(<Log />)
+
+    fireEvent.click(screen.getByRole('button', { name: /Show 50 more/ }))
+
+    expect(screen.getByText('Session 50')).toBeVisible()
+    expect(screen.getByText('Session 99')).toBeVisible()
+    expect(screen.queryByText('Session 100')).toBeNull()
+  })
+})

@@ -4,6 +4,26 @@
 
 - **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
   coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
+
+- **History screen renders a capped window (2026-08-23):** seeded three years of training into the
+  running app (625 workouts / 3,753 slots / 15,000 sets) and measured what the History screen does.
+  It reads **all** workouts, **all** workoutExercises and **all** sets unfiltered, then mounted every
+  row: **4,559 DOM nodes**, growing linearly with training history, on the one screen a long-term
+  lifter opens most. Now capped at 50 with a "Show more", the same idiom the Library already uses
+  for its 875-exercise catalog. **537 nodes** after. Header stats and the calendar deliberately keep
+  using the full list, so counts, streaks and marked days stay correct.
+  **Correcting a claim made mid-investigation:** the first measurement appeared to show ~1,070 ms to
+  render History at that scale, and that number is wrong. Running the control - the same measurement
+  with an EMPTY database - also returned ~1,005 ms, and so did `/targets`, `/body` and `/library`.
+  The ~1 s is a fixed artifact of the measurement harness (synthetic `popstate` plus a polling
+  loop), not a property of the screen or of the dataset. **The windowing is justified by DOM weight
+  and memory, not by a latency fix**, and no latency improvement should be claimed for it.
+  What IS measured and real: reading the whole log at three-year scale costs **132-238 ms** for
+  19,379 rows, against **16 ms** for the 42-day indexed window the engines use. The engines and the
+  generator were checked and are already windowed with indexed range queries (`useRecovery` and
+  `getCurrentGeneratorInput`), so this pattern is confined to the History screen.
+  Guarded by tests that assert only the first 50 mount, the count line is honest about the total,
+  and the next window appears on request.
   catch-up after a throttling-style jump, blank/zero/negative duration rejection, scheduled
   per-round durations and rest, actual-duration logging versus timed prescriptions, repeated-round
   final auto-advance, cardio metadata, and failed-save preservation of the current form and prior
