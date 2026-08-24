@@ -4,6 +4,39 @@
 
 - **P4 — Hardened active-workout lifecycle recovery (2026-08-21):** active sessions now distinguish
   an unresolved live query from a resolved missing workout, wait for exercise/set source rows before
+
+- **Perf — 78% of the cold-start catalog was instruction text nobody had asked for (2026-08-23):**
+  measured the built artifact, which had never been checked. The largest chunk was **983 KB raw /
+  202 KB gzip**, three times the entry bundle, and `modulepreload`ed from `index.html` - so every
+  cold start paid for it before the app was usable. Its name (`LoadingState-*.js`) is a red herring:
+  Rollup names a shared chunk after one of its members. What it actually held was the exercise
+  catalog.
+  `src/data/exercises.json` is 980 KB over 875 records, and `instructions` is **571 KB of the 737 KB
+  of field data (77.6%)**. Exactly one screen renders it - Exercise Detail. Deferring the import in
+  `App.tsx` would not have helped: `WorkoutHome.tsx`, `ui/hooks.ts` and two home widgets all reach
+  `db/content`, so the catalog loads to render the first route regardless. The split had to happen
+  in the data.
+  `scripts/split-exercise-instructions.mjs` now derives a lean catalog and an on-demand instructions
+  file from the single source, runs in `prebuild` so they cannot drift, and emits stable key order so
+  a rebuild is byte-identical. `content.ts` fills steps **in place** on first use, so `EXERCISES`,
+  `getExercise()` and the copy helpers used by custom-exercise duplication and portable export all
+  see them afterwards - **no engine accessor became async**.
+  **Result: the preloaded chunk went 202 KB gzip -> 70 KB.** Note this is a critical-path saving,
+  not a pure byte saving: the 127 KB gzip instructions file is still fetched, by the service worker
+  during precache and on demand by Exercise Detail, just not before first paint.
+  **The offline promise was the hard part, and two guards caught me building it.** `sw.js` precaches
+  with `cache.addAll()`, which is ATOMIC - one missing asset rejects the entire shell precache and
+  the app loses offline support completely, not just instructions. The asset was missing from
+  vite's `PUBLIC_ASSETS` allowlist (a deliberate anti-leak list) and then from
+  `check-public-build.mjs`'s expected artifacts. Both now include it, and a new test asserts every
+  same-origin path in `APP_SHELL` appears in both lists - mutation-tested by removing the asset from
+  the allowlist, which turns it red with the precise diagnostic. That class of mistake cannot recur
+  silently.
+  The `content.test.ts` completeness guard ("no exercise reaches a user with nothing to read") was
+  preserved rather than dropped: it now asserts coverage across the eager `INSTRUCTION_BACKFILL`
+  rows plus the on-demand dataset. Verified in the built app: Exercise Detail renders all 5 steps of
+  Barbell Bench Press. Gates: 1176 tests across 123 files, lint 0 warnings, build incl.
+  `check:public-build` (1808 files).
   exposing lifecycle actions, update guided mode from newly logged source rows, and guard pause
   against double submission. Finish coverage now includes empty sessions, warm-ups only, mixed
   strength/activity rows, and completed edit mode; template-save failures leave the session available

@@ -1,4 +1,5 @@
 import { afterEach, describe, it, expect } from 'vitest'
+import bundledInstructions from '../../public/exercise-instructions.json'
 import {
   EXERCISES,
   EQUIPMENT,
@@ -87,7 +88,20 @@ describe('content / exercise matching', () => {
     expect(getExercise('Push_Press')?.instructions.length).toBeGreaterThan(0)
     expect(getExercise('Side_Bridge')?.instructions.length).toBeGreaterThan(0)
     expect(getExercise('Side_Jackknife')?.instructions.length).toBeGreaterThan(0)
-    expect(EXERCISES.filter((exercise) => exercise.instructions.length === 0)).toEqual([])
+    /*
+     * Completeness is still guaranteed, but it now lives in two places rather than one: the five
+     * source rows that ship without steps are covered eagerly by INSTRUCTION_BACKFILL (asserted
+     * above), and every other exercise is covered by the on-demand dataset that
+     * `scripts/split-exercise-instructions.mjs` generates. Asserting against the dataset keeps the
+     * original promise - no exercise can reach a user with nothing to read - while allowing the
+     * 571 KB of instruction text to stay off the cold-start path.
+     */
+    const uncovered = EXERCISES.filter(
+      (exercise) =>
+        exercise.instructions.length === 0 &&
+        !(bundledInstructions as Record<string, string[]>)[exercise.id]?.length,
+    )
+    expect(uncovered).toEqual([])
   })
 
   it('preserves null for source values that do not have a single safe classification', () => {

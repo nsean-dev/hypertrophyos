@@ -38,6 +38,11 @@ vi.mock('react-router', () => ({
 vi.mock('../../db/content', () => ({
   getExercise: (...args: unknown[]) => mocks.getExercise(...args),
   imageUrl: (path: string) => `/test-images/${path}`,
+  // Instruction steps are fetched on demand rather than bundled. These fixtures already provide
+  // `instructions` on the exercise itself, so the loader is reported as already-satisfied and the
+  // screen renders them straight away without a network round trip.
+  bundledInstructionsLoaded: () => true,
+  loadBundledInstructions: () => Promise.resolve(),
 }))
 
 vi.mock('../../db/operations', () => ({

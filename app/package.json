@@ -9,7 +9,9 @@
     "check:public-build": "node scripts/check-public-build.mjs",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "node scripts/run-tests.mjs run"
+    "test": "node scripts/run-tests.mjs run",
+    "split:content": "node scripts/split-exercise-instructions.mjs",
+    "prebuild": "node scripts/split-exercise-instructions.mjs"
   },
   "dependencies": {
     "@fontsource/fraunces": "^5.2.9",

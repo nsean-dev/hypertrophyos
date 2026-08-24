@@ -10,6 +10,11 @@ const OFFLINE_NAVIGATION_BODY =
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
+  // Exercise instructions are fetched on demand rather than bundled (they were 77.6% of the
+  // catalog and cost ~202 KB gzip on every cold start). Precaching them here is what keeps the
+  // offline promise: without this a lifter who never opened an exercise while online would find
+  // the instructions panel empty in a basement gym.
+  '/exercise-instructions.json',
   '/favicon.svg',
   '/apple-touch-icon.png',
   '/icon-192.png',

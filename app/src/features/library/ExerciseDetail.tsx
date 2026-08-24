@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { getExercise, imageUrl } from '../../db/content'
+import { bundledInstructionsLoaded, getExercise, imageUrl, loadBundledInstructions } from '../../db/content'
 import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
 import { cacheImageUrls } from '../../lib/offlineImages'
 import { Button } from '../../ui'
@@ -15,6 +15,27 @@ export default function ExerciseDetail() {
   const { exerciseId } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  /*
+   * Instruction text is not in the eager bundle (see `loadBundledInstructions`), so fetch it when
+   * this screen - the only one that renders it - actually opens. `instructionsReady` re-renders
+   * once the steps have been written into the exercise records in place.
+   */
+  const [instructionsReady, setInstructionsReady] = useState(bundledInstructionsLoaded())
+  useEffect(() => {
+    if (instructionsReady) return
+    let active = true
+    loadBundledInstructions()
+      .then(() => {
+        if (active) setInstructionsReady(true)
+      })
+      .catch((error) => {
+        // Reference material, not training data: surface it but leave the screen usable.
+        reportError(error, 'Could not load exercise instructions')
+      })
+    return () => {
+      active = false
+    }
+  }, [instructionsReady])
   const pickWorkoutId = params.get('pick')
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
