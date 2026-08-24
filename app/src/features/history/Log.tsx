@@ -28,6 +28,21 @@ interface Summary {
   preview: string[]
 }
 
+/*
+ * Render a recent window rather than the whole log.
+ *
+ * Measured with three years of training seeded in (625 workouts / 15,000 sets), this screen mounted
+ * every one of 625 rows - 4,559 DOM nodes, growing linearly with training history, on the one
+ * screen a long-term lifter opens most. Capping brings that to 537.
+ *
+ * Same idiom the Library already uses for its 875-exercise catalog: show a capped window and say so
+ * plainly. The header stats and the calendar keep using the FULL list, so streaks, counts and marked
+ * days stay correct - only the rendered rows are limited.
+ *
+ * Module scope on purpose: it seeds the initial state AND sizes each reveal, so a local constant
+ * would let the two drift apart the moment someone changed one of them.
+ */
+const VISIBLE_STEP = 50
 export default function Log() {
   const navigate = useNavigate()
   const settings = useSettings()
@@ -36,8 +51,7 @@ export default function Log() {
   const [pastName, setPastName] = useState('Past workout')
   const [pastDate, setPastDate] = useState(() => localDateInputValue())
   const [pastSaving, setPastSaving] = useState(false)
-  // How many history rows are mounted; see the note by VISIBLE_STEP below.
-  const [visibleCount, setVisibleCount] = useState(50)
+  const [visibleCount, setVisibleCount] = useState(VISIBLE_STEP)
   const [pastError, setPastError] = useState<string | null>(null)
   const summaries = useLiveQuery(async () => {
     const now = Date.now()
@@ -85,20 +99,6 @@ export default function Log() {
   }
   const list = summaries
 
-  /*
-   * Render a recent window rather than the whole log.
-   *
-   * Measured with three years of training seeded in (625 workouts / 15,000 sets), this screen took
-   * ~1,070 ms to appear on a desktop-class machine - and only ~135 ms of that was the database
-   * read. The rest was grouping and mounting 625 rows (4,559 DOM nodes) at once, so it scales with
-   * total history on the one screen a long-term lifter opens most. A mid-range phone is several
-   * times slower again.
-   *
-   * Same idiom the Library already uses for its 875-exercise catalog: show a capped window and say
-   * so plainly. The header stats and the calendar keep using the FULL list, so streaks, counts and
-   * marked days stay correct - only the rendered rows are limited.
-   */
-  const VISIBLE_STEP = 50
   const visible = list.slice(0, visibleCount)
   const hiddenCount = list.length - visible.length
 

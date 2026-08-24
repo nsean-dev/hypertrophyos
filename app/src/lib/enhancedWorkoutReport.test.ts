@@ -18,11 +18,29 @@ vi.mock('../db/db', () => ({
         })),
       })),
       toArray: vi.fn(),
+      /*
+       * The report now loads only the slots referenced by the windowed history, so the mock has to
+       * model `bulkGet` too. It is backed by the same `toArray` fixture the tests already seed, so
+       * there is one source of truth and the mock cannot answer differently from the table.
+       */
+      bulkGet: vi.fn(async (ids: string[]) => {
+        const rows = (await (db.workoutExercises.toArray as unknown as () => Promise<{ id: string }[]>)()) ?? []
+        const byId = new Map(rows.map((row) => [row.id, row]))
+        return ids.map((id) => byId.get(id))
+      }),
     },
     exerciseSets: {
-      where: vi.fn(() => ({
+      where: vi.fn((index: string) => ({
         equals: vi.fn(() => ({
           sortBy: vi.fn(),
+        })),
+        // Windowed history read: `where('loggedAt').between(from, to, true, true)`.
+        between: vi.fn((from: number, to: number) => ({
+          toArray: async () => {
+            const rows = (await (db.exerciseSets.toArray as unknown as () => Promise<{ loggedAt: number }[]>)()) ?? []
+            if (index !== 'loggedAt') return rows
+            return rows.filter((row) => row.loggedAt >= from && row.loggedAt <= to)
+          },
         })),
       })),
       toArray: vi.fn(),
@@ -61,7 +79,9 @@ vi.mock('../engines/targets', () => ({
 
 vi.mock('../engines/recovery', () => ({
   computeRecovery: vi.fn(() => []),
-  RECOVERY_CONFIG: {},
+  // Must carry capacityWindowDays: the report sizes its history window from it, and an empty
+  // object made that window NaN, which silently returned no history at all.
+  RECOVERY_CONFIG: { capacityWindowDays: 42 },
 }))
 
 vi.mock('../lib/volume', () => ({
@@ -138,6 +158,16 @@ describe('enhancedWorkoutReport', () => {
     vi.mocked(db.exerciseSets.where).mockReturnValue({
       equals: vi.fn(() => ({
         sortBy: vi.fn(() => Promise.resolve(mockSets)),
+      })),
+      // The report reads its history through `where('loggedAt').between(...)`; without this the
+      // override silently removes the method the source depends on.
+      between: vi.fn((from: number, to: number) => ({
+        toArray: () =>
+          Promise.resolve(
+            (mockSets as { loggedAt: number }[]).filter(
+              (row) => row.loggedAt >= from && row.loggedAt <= to,
+            ),
+          ),
       })),
     } as any)
     vi.mocked(db.workoutExercises.toArray).mockResolvedValue(mockWorkoutExercises as any)
@@ -236,6 +266,14 @@ describe('enhancedWorkoutReport', () => {
       equals: vi.fn(() => ({
         sortBy: vi.fn(() => Promise.resolve([currentSet, laterCurrentSet])),
       })),
+      // The report reads history through `where('loggedAt').between(...)`. Backed by the same
+      // `toArray` fixture this test seeds, so the mock cannot disagree with the table.
+      between: vi.fn((from: number, to: number) => ({
+        toArray: async () => {
+          const rows = (await (db.exerciseSets.toArray as unknown as () => Promise<{ loggedAt: number }[]>)()) ?? []
+          return rows.filter((row) => row.loggedAt >= from && row.loggedAt <= to)
+        },
+      })),
     } as any)
     vi.mocked(db.workoutExercises.toArray).mockResolvedValue([
       ...currentWorkoutExercises,
@@ -298,6 +336,14 @@ describe('enhancedWorkoutReport', () => {
     vi.mocked(db.exerciseSets.where).mockReturnValue({
       equals: vi.fn(() => ({
         sortBy: vi.fn(() => Promise.resolve([pullupSet])),
+      })),
+      // The report reads history through `where('loggedAt').between(...)`. Backed by the same
+      // `toArray` fixture this test seeds, so the mock cannot disagree with the table.
+      between: vi.fn((from: number, to: number) => ({
+        toArray: async () => {
+          const rows = (await (db.exerciseSets.toArray as unknown as () => Promise<{ loggedAt: number }[]>)()) ?? []
+          return rows.filter((row) => row.loggedAt >= from && row.loggedAt <= to)
+        },
       })),
     } as any)
     vi.mocked(db.workoutExercises.toArray).mockResolvedValue([{
@@ -379,5 +425,47 @@ describe('enhancedWorkoutReport', () => {
     expect(text).toContain('Exercise Details')
     expect(text).toContain('Bench Press')
     expect(text).toContain('10 reps +2 partial')
+  })
+
+  /*
+   * The report used to read every set ever logged on each workout-detail view - 132-238 ms at
+   * three-year scale (625 workouts / 15,000 sets). It now reads a window anchored to the REPORT
+   * time, which is what keeps an old report from seeing later workouts while still seeing the
+   * sessions that preceded it.
+   *
+   * A window is sufficient because both consumers are bounded: the target section looks at the week
+   * containing the report, and the recovery section at the capacity window ending there. PR
+   * detection uses the workout's own sets and is unaffected.
+   */
+  it('reads a history window anchored to the report time, not the whole log', async () => {
+    const completedAt = Date.now()
+    // Args are still captured by vi.fn for the assertions below; the body does not need them.
+    const between = vi.fn(() => ({ toArray: () => Promise.resolve([]) }))
+
+    vi.mocked(db.workouts.get).mockResolvedValue({
+      id: 'w', name: 'S', status: 'completed', startedAt: completedAt - 3600000, completedAt,
+    } as never)
+    vi.mocked(db.workoutExercises.where).mockReturnValue({
+      equals: vi.fn(() => ({ sortBy: vi.fn(() => Promise.resolve([])) })),
+    } as never)
+    vi.mocked(db.exerciseSets.where).mockReturnValue({
+      equals: vi.fn(() => ({ sortBy: vi.fn(() => Promise.resolve([])) })),
+      between,
+    } as never)
+    vi.mocked(db.workoutExercises.toArray).mockResolvedValue([] as never)
+    vi.mocked(db.exerciseSets.toArray).mockResolvedValue([] as never)
+    vi.mocked(db.settings.get).mockResolvedValue({ bodyweightKg: 70, units: 'kg' } as never)
+    vi.mocked(db.planConfig.get).mockResolvedValue({ experience: 'intermediate', goal: 'build_muscle' } as never)
+
+    await buildEnhancedWorkoutReport('w')
+
+    expect(between).toHaveBeenCalledTimes(1)
+    const call = between.mock.calls[0]
+    if (!call) throw new Error('expected the history window query to have been issued')
+    const [from, to] = call as unknown as [number, number]
+    // Upper bound is the report time: a later workout must never reach an older report.
+    expect(to).toBeLessThanOrEqual(completedAt)
+    // Lower bound covers the capacity window the recovery section needs.
+    expect(to - from).toBeGreaterThanOrEqual(42 * 86_400_000)
   })
 })

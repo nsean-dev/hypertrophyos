@@ -5,6 +5,30 @@
 - **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
   coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
 
+- **Workout report reads a history window, not the whole log (2026-08-23):** the second instance of
+  the pattern found on the History screen. `buildEnhancedWorkoutReport` loaded **every**
+  `workoutExercise` and **every** `exerciseSet` on each workout-detail view - 132-238 ms for 19,379
+  rows at three-year scale, against ~16 ms for an indexed window.
+  Safe to window because both consumers are bounded: the target section looks at the week containing
+  the report, and the recovery section at the capacity window ending there. `detectPRs` uses the
+  workout's OWN sets and is untouched. The window is anchored to **`reportAt`, not now**, which is
+  what preserves the existing guarantee that opening an old report neither applies later workouts to
+  its recovery state nor loses the sessions before it. The slot lookup now `bulkGet`s only the slots
+  those sets reference instead of reading the whole table.
+  **Two unfaithful mocks were hiding behind the old full-table reads**, and both had to be fixed
+  before the change could even be evaluated: `where()` was modelled with only `.equals()`, so the
+  source's `.between()` did not exist in tests; and `RECOVERY_CONFIG` was mocked as `{}`, so
+  `capacityWindowDays` was `undefined` and the derived window silently became `NaN` - a query that
+  would have returned nothing at all. A mock that cannot answer like the real table is not a test of
+  the real behaviour.
+  Added a contract test pinning what the window actually promises: exactly one range query, upper
+  bound at or before the report time, and a span at least as wide as the capacity window. The
+  pre-existing test named "uses complete logged history through the report time" still passes - its
+  fixture sits inside the window - but the new test is the one that documents the real bound.
+  Also hoisted the History screen's `VISIBLE_STEP` to module scope: it seeds the initial state AND
+  sizes each reveal, and a local constant let the two drift.
+  Gates: 1186 tests across 123 files, lint 0 warnings, build incl. `check:public-build`.
+
 - **History screen renders a capped window (2026-08-23):** seeded three years of training into the
   running app (625 workouts / 3,753 slots / 15,000 sets) and measured what the History screen does.
   It reads **all** workouts, **all** workoutExercises and **all** sets unfiltered, then mounted every
