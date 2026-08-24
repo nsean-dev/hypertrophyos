@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi } from 'vitest'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import swSource from '../../public/sw.js?raw'
+import viteConfigSource from '../../vite.config.ts?raw'
+import deployGuardSource from '../../scripts/check-public-build.mjs?raw'
+import leanCatalog from '../data/exercisesLean.json'
+import fullCatalog from '../data/exercises.json'
+import bundledInstructions from '../../public/exercise-instructions.json'
 import { EXERCISES, bundledInstructionsLoaded, getExercise, loadBundledInstructions } from './content'
 
-const REPO_APP = resolve(__dirname, '../..')
+const instructionsById = bundledInstructions as Record<string, string[]>
 
 describe('on-demand exercise instructions', () => {
   /*
@@ -12,49 +16,39 @@ describe('on-demand exercise instructions', () => {
    * screen renders it, yet it rode in a `modulepreload`ed chunk on every cold start.
    */
   it('keeps instruction text out of the eagerly imported catalog', () => {
-    const lean = readFileSync(resolve(REPO_APP, 'src/data/exercisesLean.json'), 'utf8')
-    expect(lean).not.toContain('"instructions"')
+    expect(JSON.stringify(leanCatalog)).not.toContain('"instructions"')
 
-    const source = JSON.parse(readFileSync(resolve(REPO_APP, 'src/data/exercises.json'), 'utf8'))
-    const lite = JSON.parse(lean)
     // The split must lose nothing but the steps themselves.
-    expect(lite).toHaveLength(source.length)
-    expect(lite.map((e: { id: string }) => e.id)).toEqual(source.map((e: { id: string }) => e.id))
+    const lean = leanCatalog as { id: string }[]
+    const full = fullCatalog as { id: string }[]
+    expect(lean).toHaveLength(full.length)
+    expect(lean.map((e) => e.id)).toEqual(full.map((e) => e.id))
   })
 
   it('covers every exercise that has no eagerly backfilled steps', () => {
-    const byId = JSON.parse(
-      readFileSync(resolve(REPO_APP, 'public/exercise-instructions.json'), 'utf8'),
-    ) as Record<string, string[]>
     const uncovered = EXERCISES.filter(
-      (exercise) => exercise.instructions.length === 0 && !byId[exercise.id]?.length,
+      (exercise) => exercise.instructions.length === 0 && !instructionsById[exercise.id]?.length,
     )
     expect(uncovered).toEqual([])
   })
 
   /*
-   * sw.js precaches same-origin paths with cache.addAll(), which is ATOMIC: one missing asset
-   * rejects the whole shell precache and the app loses offline support entirely - not just the
-   * missing file. This caught a real mistake twice while the split was being built (the asset was
-   * not in vite's PUBLIC_ASSETS allowlist, then not in the deploy guard's expected set), so it is
-   * pinned rather than left to a future reviewer.
+   * sw.js precaches same-origin paths, and one missing asset is enough to lose offline support.
+   * This caught a real mistake twice while the split was being built - the asset was absent from
+   * vite's PUBLIC_ASSETS allowlist, then from the deploy guard's expected set - so it is pinned
+   * rather than left to a future reviewer.
    */
   it('precaches only assets the build is allowed to emit', () => {
-    const sw = readFileSync(resolve(REPO_APP, 'public/sw.js'), 'utf8')
-    const viteConfig = readFileSync(resolve(REPO_APP, 'vite.config.ts'), 'utf8')
-    const deployGuard = readFileSync(resolve(REPO_APP, 'scripts/check-public-build.mjs'), 'utf8')
-
-    const shellBlock = sw.slice(sw.indexOf('const APP_SHELL = ['), sw.indexOf(']', sw.indexOf('const APP_SHELL = [')))
+    const shellStart = swSource.indexOf('const APP_SHELL = [')
+    const shellBlock = swSource.slice(shellStart, swSource.indexOf(']', shellStart))
     const precached = [...shellBlock.matchAll(/'\/([^']+)'/g)].map((m) => m[1]).filter(Boolean)
     expect(precached.length).toBeGreaterThan(0)
 
     for (const asset of precached) {
-      expect(viteConfig, `${asset} is precached but not in vite's PUBLIC_ASSETS allowlist`).toContain(
-        `'${asset}'`,
-      )
-      expect(deployGuard, `${asset} is precached but not an expected deploy artifact`).toContain(
-        `'${asset}'`,
-      )
+      expect(viteConfigSource, `${asset} is precached but not in vite's PUBLIC_ASSETS allowlist`)
+        .toContain(`'${asset}'`)
+      expect(deployGuardSource, `${asset} is precached but not an expected deploy artifact`)
+        .toContain(`'${asset}'`)
     }
   })
 })

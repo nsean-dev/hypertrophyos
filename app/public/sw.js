@@ -20,12 +20,20 @@ const APP_SHELL = [
   '/icon-192.png',
   '/icon-512.png',
   '/icon-maskable-512.png',
-  ...EXERCISE_IMAGE_SHELL,
 ]
+
+// Everything the app needs to launch offline. Small, and required - precached atomically.
+const CORE_SHELL = [...APP_SHELL]
+
+// The union is what `removeStaleShellEntries` compares against, so a successfully cached image is
+// not pruned on the next activation.
+const ALL_SHELL_ENTRIES = [...APP_SHELL, ...EXERCISE_IMAGE_SHELL]
 
 async function removeStaleShellEntries() {
   const cache = await caches.open(SHELL_CACHE)
-  const expectedShellUrls = new Set(APP_SHELL.map((path) => new URL(path, self.location.origin).href))
+  const expectedShellUrls = new Set(
+    ALL_SHELL_ENTRIES.map((path) => new URL(path, self.location.origin).href),
+  )
   const cachedRequests = await cache.keys()
 
   await Promise.all(
@@ -35,16 +43,46 @@ async function removeStaleShellEntries() {
   )
 }
 
+/*
+ * Install in two tiers, because the app shell and the exercise photos are not equally important.
+ *
+ * `cache.addAll()` is ATOMIC. Precaching all 1,746 bundled images together with the shell meant a
+ * single flaky image request - or an origin quota refusal on ~99 MB - rejected the whole install,
+ * so the user lost offline support for the ENTIRE app, including the few kilobytes of shell that
+ * are what actually make it launch without a network. The optional was holding the essential
+ * hostage.
+ *
+ * The shell stays atomic: if those files cannot be cached there is genuinely no offline app, and
+ * the install SHOULD fail so the browser retries. Images are then added best-effort and
+ * individually. A photo that fails here is not lost - `cacheFirst` fetches and caches it the first
+ * time that exercise is opened online.
+ */
+async function precacheShell() {
+  const cache = await caches.open(SHELL_CACHE)
+  await cache.addAll(CORE_SHELL)
+
+  let cached = 0
+  const results = await Promise.allSettled(
+    EXERCISE_IMAGE_SHELL.map(async (path) => {
+      await cache.add(path)
+      cached += 1
+    }),
+  )
+  const failed = results.length - cached
+  if (failed > 0) {
+    // Surfaced rather than swallowed: a large number here means the install ran out of quota or
+    // connectivity, and those exercises will simply fetch their photos on first view instead.
+    console.warn(`[sw] ${failed}/${results.length} bundled exercise images were not precached`)
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches
-      .open(SHELL_CACHE)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => {
-        // Activate the first install immediately; later versions wait for the user to apply them.
-        if (!self.registration.active) return self.skipWaiting()
-        return undefined
-      }),
+    precacheShell().then(() => {
+      // Activate the first install immediately; later versions wait for the user to apply them.
+      if (!self.registration.active) return self.skipWaiting()
+      return undefined
+    }),
   )
 })
 

@@ -5,6 +5,29 @@
 - **P4 — Hardened active-workout lifecycle recovery (2026-08-21):** active sessions now distinguish
   an unresolved live query from a resolved missing workout, wait for exercise/set source rows before
 
+- **Service worker — one flaky photo could cost the user offline support entirely (2026-08-23):**
+  the install precached the app shell and all **1,746 bundled exercise images (99 MB)** in a single
+  `cache.addAll()`. That call is **atomic**: one failed image request, or an origin quota refusal on
+  99 MB, rejected the whole install, so the user lost offline support for the ENTIRE app - including
+  the few kilobytes of shell that are what actually let it launch without a network. The optional
+  was holding the essential hostage.
+  `Offline-Content-Spec.md` does intend the images to be precached (§ "generated image list into the
+  service worker's shell precache"), and it already flags that "install, quota, update, and eviction
+  testing remains separate launch work" - so the blanket precache is deliberate and was left in
+  place. What was NOT intended is coupling it atomically to the shell.
+  Install is now two-tier: the launch-critical shell stays atomic (if it cannot be cached there is
+  genuinely no offline app, and the install should fail so the browser retries), then images are
+  added individually with `Promise.allSettled` and a count of failures warned. Nothing is lost when
+  one fails - `cacheFirst` already fetches and caches a missing photo the first time that exercise
+  is opened online.
+  **The first version of this guard was fake, and the mutation run is the only reason that was
+  caught.** `public/sw.js` ships `const EXERCISE_IMAGE_SHELL = []`, the marker vite replaces at
+  build time, so running the source as-is made every image assertion vacuously true - the test
+  passed against both the fixed AND the broken implementation. The harness now injects a stand-in
+  image list and throws if the marker is missing, so it can never go vacuous again. Re-mutated:
+  restoring the atomic `addAll` turns both install tests red.
+  Gates: 1178 tests across 123 files, lint 0 warnings, build incl. `check:public-build`.
+
 - **Perf — 78% of the cold-start catalog was instruction text nobody had asked for (2026-08-23):**
   measured the built artifact, which had never been checked. The largest chunk was **983 KB raw /
   202 KB gzip**, three times the entry bundle, and `modulepreload`ed from `index.html` - so every
