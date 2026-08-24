@@ -132,6 +132,7 @@ describe('ActivityLogCard', () => {
   afterEach(() => {
     cleanup()
     vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
   it('logs cardio duration and optional machine metrics through the existing set operation', async () => {
@@ -313,15 +314,18 @@ describe('ActivityLogCard', () => {
     expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('45')
     expect(screen.getByText(/target 45s/)).toBeVisible()
 
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '38' } })
+
     await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(
         timedWorkoutExercise.id,
-        expect.objectContaining({ durationS: 45 }),
+        expect.objectContaining({ durationS: 38 }),
       )
       expect(onSetLogged).toHaveBeenCalledWith(20)
       expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
+      expect(screen.getByText(/target 45s/)).toBeVisible()
     })
   })
 
@@ -351,19 +355,49 @@ describe('ActivityLogCard', () => {
     })
   })
 
-  it('counts down, pauses, and resets the optional timer', () => {
+  it('starts, pauses, resumes, completes, and resets the optional timer', () => {
     vi.useFakeTimers()
     renderCard()
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '10' } })
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
     expect(screen.getByText('0:10')).toBeVisible()
 
-    act(() => vi.advanceTimersByTime(1000))
-    expect(screen.getByText('0:09')).toBeVisible()
+    act(() => vi.advanceTimersByTime(2_000))
+    expect(screen.getByText('0:08')).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Pause timer' }))
     expect(screen.getByRole('button', { name: 'Resume timer' })).toBeEnabled()
+    act(() => vi.advanceTimersByTime(3_000))
+    expect(screen.getByText('0:08')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume timer' }))
+    expect(screen.getByRole('button', { name: 'Pause timer' })).toBeVisible()
+    act(() => vi.advanceTimersByTime(7_000))
+    expect(screen.getByText('0:01')).toBeVisible()
+    act(() => vi.advanceTimersByTime(1_000))
+    expect(screen.getByText('0:00')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start timer' })).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
+    act(() => vi.advanceTimersByTime(1_000))
     fireEvent.click(screen.getByRole('button', { name: 'Reset timer' }))
     expect(screen.getByText('0:00')).toBeVisible()
+  })
+
+  it.each([
+    ['blank', ''],
+    ['zero', '0'],
+    ['negative', '-1'],
+  ])('rejects %s duration when starting the timer without saving activity', (_label, value) => {
+    vi.useFakeTimers()
+    renderCard()
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
+
+    expect(screen.getByText('Enter a positive duration in seconds before starting the timer. No activity was saved.')).toBeVisible()
+    expect(screen.getByText('0:00')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start timer' })).toBeVisible()
+    expect(mocks.logSet).not.toHaveBeenCalled()
   })
 
   it('catches up from a wall-clock deadline after timer callbacks are delayed', () => {
@@ -379,6 +413,41 @@ describe('ActivityLogCard', () => {
 
     expect(screen.getByText('0:00')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Start timer' })).toBeVisible()
+  })
+
+  it('preserves the current round and previous rows when an activity save fails', async () => {
+    setRows = [makeSet({ id: 'previous-round', durationS: 120, note: 'previous row' })]
+    mocks.getExercise.mockReturnValue(timedStrength)
+    const saveError = new Error('storage unavailable')
+    mocks.logSet.mockRejectedValueOnce(saveError)
+    const onSetLogged = vi.fn()
+    const onNext = vi.fn()
+    const timedWorkoutExercise = {
+      ...workoutExercise,
+      exerciseId: timedStrength.id,
+      targetSets: 3,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 45,
+    }
+    const user = userEvent.setup()
+    renderCard({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false })
+
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '31' } })
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        saveError,
+        'Could not log activity',
+        expect.objectContaining({ label: 'Retry' }),
+      )
+    })
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('31')
+    expect(screen.getByDisplayValue('120')).toBeVisible()
+    expect(screen.getByDisplayValue('previous row')).toBeVisible()
+    expect(onSetLogged).not.toHaveBeenCalled()
+    expect(onNext).not.toHaveBeenCalled()
   })
 
   it('copies and edits the last activity row', async () => {

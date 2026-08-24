@@ -48,5 +48,5 @@ export function formatActivityDuration(seconds: number): string {
 
 export function activityDurationFromInput(value: number | null): number | null {
   if (value == null || !Number.isFinite(value) || value <= 0) return null
-  return Math.min(Math.floor(value), ACTIVITY_CONFIG.maxTimerSeconds)
+  return Math.min(Math.max(1, Math.floor(value)), ACTIVITY_CONFIG.maxTimerSeconds)
 }

@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
+  coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
+  catch-up after a throttling-style jump, blank/zero/negative duration rejection, scheduled
+  per-round durations and rest, actual-duration logging versus timed prescriptions, repeated-round
+  final auto-advance, cardio metadata, and failed-save preservation of the current form and prior
+  rows. Activity timers restore fake timers/browser globals after each test and do not exercise
+  notification behavior. Positive sub-second inputs now normalize to one second instead of
+  becoming a zero-second activity record. No schema, backup, or design contract changed.
+  Verification: focused activity helper/card coverage (**23/23 tests across 2 files**),
+  `npm --prefix app run lint`, constrained `npm --prefix app test -- --maxWorkers=4 --reporter=dot`
+  (**122 files / 1,175 tests**), `npm --prefix app run build` including `check:public-build`
+  (**1,807 deploy files; 1,746 exercise images**), and `git diff --check` passed. The build
+  retains the known large exercise-content chunk warning.
+
 - **P4 — Hardened active-workout lifecycle recovery (2026-08-21):** active sessions now distinguish
   an unresolved live query from a resolved missing workout, wait for exercise/set source rows before
   exposing lifecycle actions, update guided mode from newly logged source rows, and guard pause
