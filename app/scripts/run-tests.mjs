@@ -55,13 +55,64 @@ function resolveVitest() {
 
 const vitestBin = resolveVitest()
 
+/*
+ * A SUITE THAT DID NOT RUN MUST NOT REPORT SUCCESS.
+ *
+ * Observed on this machine: under load, vitest could not start forks workers for 64 of the 123
+ * test files - `[vitest-pool]: Failed to start forks worker ... Timeout waiting for worker to
+ * respond` - reported `59 passed`, printed "Vitest caught 64 unhandled errors ... This might cause
+ * false positive tests", and then **exited 0**.
+ *
+ * That exit code is what the dispatcher gates every task on, so a run where half the suite never
+ * executed would be accepted as green. Silence about untested code is worse than a red run: a red
+ * run gets looked at.
+ *
+ * Output is streamed through rather than inherited so it can be scanned. A rolling tail is kept
+ * across chunk boundaries so a marker split across two writes is still caught, and nothing is
+ * buffered beyond that window.
+ */
+const FAILURE_MARKERS = [
+  /Failed to start forks worker/,
+  /Vitest caught \d+ unhandled error/,
+]
+const TAIL_BYTES = 4096
+let tail = ''
+let sawFailureMarker = false
+
+function scan(chunk, sink) {
+  sink.write(chunk)
+  tail = (tail + chunk.toString('utf8')).slice(-TAIL_BYTES)
+  if (!sawFailureMarker && FAILURE_MARKERS.some((marker) => marker.test(tail))) {
+    sawFailureMarker = true
+  }
+}
+
 const child = spawn(process.execPath, [vitestBin, ...process.argv.slice(2)], {
-  stdio: 'inherit',
+  stdio: ['inherit', 'pipe', 'pipe'],
   env: { ...process.env, NODE_OPTIONS: nodeOptions },
 })
 
+child.stdout.on('data', (chunk) => scan(chunk, process.stdout))
+child.stderr.on('data', (chunk) => scan(chunk, process.stderr))
+
 child.on('exit', (code, signal) => {
-  // Preserve the runner's own result: the dispatcher gates on this exit code.
-  if (signal) process.kill(process.pid, signal)
-  else process.exit(code ?? 1)
+  if (signal) {
+    process.kill(process.pid, signal)
+    return
+  }
+  if (code === 0 && sawFailureMarker) {
+    for (const line of [
+      '',
+      '[run-tests] Vitest exited 0, but some test files never ran (worker startup failed, or',
+      '[run-tests] unhandled errors were reported). Treating this as a FAILURE: a suite that did',
+      '[run-tests] not execute must not gate a change as green. Re-run when the machine is quieter.',
+      '',
+    ]) {
+      process.stderr.write(line + String.fromCharCode(10))
+    }
+    process.exit(1)
+    return
+  }
+  // Otherwise preserve the runner's own result: the dispatcher gates on this exit code.
+  process.exit(code ?? 1)
 })

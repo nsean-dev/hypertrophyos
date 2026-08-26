@@ -5,6 +5,33 @@
 - **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
   coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
 
+- **The test gate could pass a suite that never ran (2026-08-26):** chasing a suspicious
+  "59 passed" showed vitest had failed to start forks workers for **64 of the 123 test files**
+  (`[vitest-pool]: Failed to start forks worker ... Timeout waiting for worker to respond`), printed
+  *"Vitest caught 64 unhandled errors ... This might cause false positive tests"*, and then
+  **exited 0**. That exit code is what the dispatcher gates every task on, so a run where half the
+  suite never executed would be accepted as green.
+  It reproduces, and it is not only a load artefact - in every case `passed + errors = 123`, i.e.
+  the missing files never ran at all:
+
+  | run | files passed | errors | exit |
+  | --- | --- | --- | --- |
+  | under load, 8 workers | 59 | 64 | 0 |
+  | quiet, 8 workers | 116 | 7 | 0 |
+  | quiet, 4 workers | 110 | 13 | 0 |
+
+  **A hypothesis was tested and discarded rather than shipped:** worker-count contention. Lowering
+  `maxWorkers` to 4 made it *worse* (13 errors vs 7), so no worker-count change was made. The
+  machine has 32 CPUs and 23 GB free; the cost is DrvFs I/O latency loading modules across `/mnt/c`
+  during per-worker startup, which is why the dispatcher already carries worker-startup retry logic.
+  `run-tests.mjs` now streams vitest's output instead of inheriting it, scans for the worker-startup
+  and unhandled-error markers across a rolling 4 KB tail (so a marker split across two writes still
+  registers), and turns a "successful" truncated run into a failure with an explanatory message.
+  Verified on all three paths: unhandled-errors -> exit 1, worker-startup -> exit 1, healthy run ->
+  exit 0 (no false positive), plus an in-situ run through the real launcher.
+  This makes the flakiness **visible**, it does not cure it. The underlying DrvFs latency remains,
+  and a genuinely complete run is still the bar for gating a change.
+
 - **Touch targets were only half fixed - width was missed (2026-08-23):** the 2026-08-14 work put a
   44px floor on control HEIGHT and reported "0 controls under 44px". That claim was height-only, and
   it was mine. WCAG 2.5.5 and Apple's HIG specify a target **area**. Re-measuring width on the built
