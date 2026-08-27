@@ -439,21 +439,20 @@ export default function WorkoutHome() {
               {gymProfileList.map(({ profile }) => {
                 const active = plan.activeGymProfileId === profile.id
                 return (
-                  <button
+                  <Button
+                    variant={active ? 'selected' : 'outline'}
+                    size="xs"
+                    radius="lg"
                     key={profile.id}
                     type="button"
                     aria-label={active ? `${profile.name} active` : `Use ${profile.name}`}
                     aria-pressed={active}
                     onClick={() => void switchGymProfile(profile.id)}
                     disabled={active || switchingProfile != null}
-                    className={
-                      active
-                        ? 'rounded-lg border border-accent/40 bg-focus px-3 py-2 text-xs font-semibold text-accent disabled:opacity-100'
-                        : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2 text-xs font-semibold text-muted hover:border-accent/50 hover:text-ink disabled:opacity-50'
-                    }
+                    className={active ? 'disabled:opacity-100' : undefined}
                   >
                     {switchingProfile === profile.id ? 'Switching...' : active ? 'Active' : profile.name}
-                  </button>
+                  </Button>
                 )
               })}
             </div>
@@ -475,26 +474,26 @@ export default function WorkoutHome() {
               </p>
             </div>
             <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Dashboard analytics scope">
-              <button
+              <Button
+                variant={analyticsScope === 'all_workouts' ? 'selected' : 'outline'}
+                size="xs"
+                radius="lg"
                 type="button"
                 aria-pressed={analyticsScope === 'all_workouts'}
                 onClick={() => setAnalyticsScope('all_workouts')}
-                className={analyticsScope === 'all_workouts'
-                  ? 'rounded-lg border border-accent/40 bg-focus px-3 py-2 text-xs font-semibold text-accent'
-                  : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2 text-xs font-semibold text-muted hover:border-accent/50 hover:text-ink'}
               >
                 All logged workouts
-              </button>
-              <button
+              </Button>
+              <Button
+                variant={analyticsScope === 'active_program' ? 'selected' : 'outline'}
+                size="xs"
+                radius="lg"
                 type="button"
                 aria-pressed={analyticsScope === 'active_program'}
                 onClick={() => setAnalyticsScope('active_program')}
-                className={analyticsScope === 'active_program'
-                  ? 'rounded-lg border border-accent/40 bg-focus px-3 py-2 text-xs font-semibold text-accent'
-                  : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2 text-xs font-semibold text-muted hover:border-accent/50 hover:text-ink'}
               >
                 Active program
-              </button>
+              </Button>
             </div>
           </div>
           <p className="mt-3 text-xs text-muted-deep">
@@ -530,8 +529,10 @@ export default function WorkoutHome() {
         <BodyCompositionWidget />
       </div>
 
+      {/* Deliberate raw exception: the in-progress workout is a full card row with nested content. */}
       {activeWorkout ? (
         <button
+          type="button"
           onClick={() => navigate(`/workout/${activeWorkout.id}`)}
           className="rounded-card border border-accent/40 bg-focus p-4 text-left"
         >
@@ -565,7 +566,11 @@ export default function WorkoutHome() {
                     {formatProgramProgress(activeProgram.program, activeProgram.dayCount)}
                   </p>
                 </div>
-                <button
+                <Button
+                  variant="primary"
+                  size="sm"
+                  radius="lg"
+                  type="button"
                   onClick={() => {
                     if (activeProgramDay?.template.isRestDay === true) {
                       void skipCurrentProgramRestDay(activeProgram.program.id)
@@ -582,7 +587,7 @@ export default function WorkoutHome() {
                     activeProgramDay == null ||
                     activeProgramDayNeedsExercises
                   }
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2 text-xs font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-50"
+                  className="min-h-11 gap-2 uppercase tracking-label"
                 >
                   {activeProgramDay?.template.isRestDay === true
                     ? skippingProgram === activeProgram.program.id ? 'Skipping...' : 'Skip rest day'
@@ -590,26 +595,33 @@ export default function WorkoutHome() {
                         <PlayIcon className="h-4 w-4" />
                         {startingProgram === activeProgram.program.id ? 'Starting...' : 'Start next'}
                       </>}
-                </button>
+                </Button>
               </div>
             </section>
           )}
-          <button
+          <Button
+            variant="primary"
+            size="md"
+            radius="card"
+            type="button"
             onClick={generate}
             disabled={generating}
-            className="rounded-card bg-accent py-4 text-center text-sm font-bold uppercase tracking-label text-accent-ink shadow-lg shadow-accent/20 disabled:opacity-60"
+            className="w-full uppercase tracking-label"
           >
             {generating ? 'Generating...' : 'Generate workout'}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant={musclePickerOpen ? 'selected' : 'outline'}
+            size="md"
+            radius="card"
             type="button"
             onClick={() => setMusclePickerOpen((open) => !open)}
             disabled={generating}
             aria-expanded={musclePickerOpen}
-            className="rounded-card border border-accent/30 bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-accent disabled:opacity-60"
+            className="w-full uppercase tracking-label"
           >
             {musclePickerOpen ? 'Hide muscle picker' : 'Pick muscles'}
-          </button>
+          </Button>
           {musclePickerOpen && (
             <section className="rounded-card border border-ink/[0.07] bg-surface p-4">
               <div className="flex items-start justify-between gap-3">
@@ -633,19 +645,19 @@ export default function WorkoutHome() {
                 {MUSCLE_GROUPS.map((muscle) => {
                   const selected = selectedMuscleIds.includes(muscle.id)
                   return (
-                    <button
+                    <Button
+                      variant={selected ? 'selected' : 'outline'}
+                      size="sm"
+                      radius="lg"
+                      align="left"
                       key={muscle.id}
                       type="button"
                       aria-pressed={selected}
                       onClick={() => toggleMuscle(muscle.id)}
-                      className={
-                        selected
-                          ? 'rounded-lg border border-accent bg-accent/10 px-3 py-2.5 text-left text-sm font-semibold text-accent'
-                          : 'rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2.5 text-left text-sm font-semibold text-muted hover:border-accent/50 hover:text-ink'
-                      }
+                      className="w-full"
                     >
                       {muscle.name}
-                    </button>
+                    </Button>
                   )
                 })}
               </div>
@@ -688,20 +700,18 @@ export default function WorkoutHome() {
                     {sessionEquipmentOptions.map((equipment) => {
                       const selected = sessionEquipment.includes(equipment)
                       return (
-                        <button
+                        <Button
+                          variant={selected ? 'selected' : 'secondary'}
+                          size="xs"
+                          radius="lg"
                           key={equipment}
                           type="button"
                           aria-pressed={selected}
                           aria-label={`${selected ? 'Remove' : 'Select'} ${equipment} for this workout`}
                           onClick={() => toggleSessionEquipment(equipment)}
-                          className={
-                            selected
-                              ? 'rounded-lg bg-accent/15 px-2.5 py-1.5 text-xs font-semibold text-accent ring-1 ring-accent/40'
-                              : 'rounded-lg bg-surface-2 px-2.5 py-1.5 text-xs font-medium text-muted hover:text-ink'
-                          }
                         >
                           {equipment}
-                        </button>
+                        </Button>
                       )
                     })}
                   </div>
@@ -711,11 +721,14 @@ export default function WorkoutHome() {
                 These controls apply only to the generated workout; your saved plan and gym profile stay unchanged.
               </p>
               {sessionOverrideError && <p className="mt-2 text-xs text-rose-400" role="alert">{sessionOverrideError}</p>}
-              <button
+              <Button
+                variant="primary"
+                size="md"
+                radius="lg"
                 type="button"
                 onClick={() => void generateForMuscles()}
                 disabled={generating || selectedMuscleIds.length === 0 || (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0)}
-                className="mt-3 w-full rounded-lg bg-accent py-3 text-xs font-bold uppercase tracking-label text-accent-ink disabled:opacity-50"
+                className="mt-3 w-full uppercase tracking-label"
               >
                 {generating
                   ? 'Generating...'
@@ -724,16 +737,20 @@ export default function WorkoutHome() {
                     : sessionEquipmentMode === 'custom' && sessionEquipment.length === 0
                       ? 'Choose equipment'
                     : `Generate ${selectedMuscleIds.length} muscle${selectedMuscleIds.length === 1 ? '' : 's'}`}
-              </button>
+              </Button>
             </section>
           )}
           <div className="flex gap-2.5">
-            <button
+            <Button
+              variant="secondary"
+              size="md"
+              radius="card"
+              type="button"
               onClick={start}
-              className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-xs font-semibold uppercase tracking-label text-muted"
+              className="flex-1 uppercase tracking-label"
             >
               + Start blank
-            </button>
+            </Button>
             <NavLink
               to="/plan"
               className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-muted"
@@ -788,13 +805,17 @@ export default function WorkoutHome() {
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <p className="eyebrow">Saved workouts</p>
-          <button
+          <Button
+            variant="outline"
+            size="xs"
+            radius="lg"
+            type="button"
             onClick={() => templateFileRef.current?.click()}
             disabled={importingTemplate}
-            className="rounded-lg border border-ink/[0.07] bg-surface px-3 py-1.5 text-xs font-semibold uppercase tracking-label text-muted disabled:opacity-50"
+            className="uppercase tracking-label"
           >
             {importingTemplate ? 'Importing...' : 'Import'}
-          </button>
+          </Button>
         </div>
         <input
           ref={templateFileRef}
@@ -829,6 +850,7 @@ export default function WorkoutHome() {
             {templateList.map(({ template, exerciseCount }) => (
               <li key={template.id} className="ol-card p-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  {/* Deliberate raw exception: the saved workout starter is a full card row with nested copy. */}
                   <button
                     type="button"
                     onClick={() => startFromTemplateWithOptions(template.id, templateOptions[template.id] || {})}
@@ -872,12 +894,15 @@ export default function WorkoutHome() {
                     >
                       Rename
                     </Button>
-                    <button
+                    <Button
+                      variant="tertiary"
+                      size="none"
+                      radius="md"
+                      type="button"
                       onClick={() => removeTpl(template.id, template.name)}
-                      className="text-xs font-medium text-muted-deep hover:text-rose-400"
                     >
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 </div>
                 {expandedTemplate === template.id && (
@@ -961,7 +986,9 @@ export default function WorkoutHome() {
           <ul className="flex flex-col gap-2">
             {recentSorted.map((w) => (
               <li key={w.id}>
+                {/* Deliberate raw exception: recent workout history is presented as a full card row. */}
                 <button
+                  type="button"
                   onClick={() => navigate(`/log/${w.id}`)}
                   className="ol-card w-full p-3 text-left"
                 >
@@ -1087,6 +1114,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                     />
                   ) : (
                     <div className="mt-1.5 grid gap-1.5">
+                      {/* Deliberate raw exception: replacement candidates are multi-line cards with custom layout. */}
                       {replacementCandidates.map((candidate) => (
                         <button
                           key={candidate.exercise.id}
@@ -1108,16 +1136,20 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 </div>
               )}
             </div>
+            {/* Deliberate raw exceptions: these icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
             <div className="flex shrink-0 gap-1.5">
-              <button
+              <Button
+                variant="subtle"
+                size="xs"
+                radius="md"
                 type="button"
                 onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
                 disabled={disabled}
-                className="rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
               >
                 {replacementSlot === slot.id ? 'Close' : 'Replace'}
-              </button>
+              </Button>
               <button
+                type="button"
                 onClick={() => {
                   void moveSlot(slot.id, -1)
                 }}
@@ -1129,6 +1161,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 <ChevronUpIcon className="h-4 w-4" />
               </button>
               <button
+                type="button"
                 onClick={() => {
                   void moveSlot(slot.id, 1)
                 }}
@@ -1140,6 +1173,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 <ChevronDownIcon className="h-4 w-4" />
               </button>
               <button
+                type="button"
                 onClick={() => {
                   void removeSlot(slot.id)
                 }}
@@ -1160,7 +1194,8 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button onClick={() => onChange(!on)} className="flex items-center justify-between py-1 text-left">
+    /* Deliberate raw exception: the full-row toggle owns custom switch geometry and layout. */
+    <button type="button" onClick={() => onChange(!on)} className="flex items-center justify-between py-1 text-left">
       <span className="text-sm text-ink">{label}</span>
       <span
         className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-accent' : 'bg-raised'}`}

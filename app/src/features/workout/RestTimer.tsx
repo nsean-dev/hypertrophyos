@@ -5,6 +5,7 @@ import {
   showBrowserNotification,
 } from '../../lib/browserNotifications'
 import { clearRestTimer, loadRestTimer, saveRestTimer } from '../../lib/restTimerPersistence'
+import { Button } from '../../ui'
 
 function beep() {
   try {
@@ -239,14 +240,16 @@ export default function RestTimer({
       </span>
       <div className="flex flex-wrap items-center justify-end gap-2">
         {notificationPermission === 'default' && (
-          <button
+          <Button
+            variant="secondary"
+            size="xs"
+            radius="md"
             type="button"
             onClick={() => void enableBrowserAlerts()}
             disabled={requestingAlerts}
-            className="rounded-md bg-surface-2 px-2 py-1 text-xs disabled:opacity-50"
           >
             {requestingAlerts ? 'Enabling alerts...' : 'Enable browser alerts'}
-          </button>
+          </Button>
         )}
         {notificationPermission === 'granted' && (
           <span className="ol-secondary text-muted-deep" aria-label="Browser alerts enabled">
@@ -255,41 +258,50 @@ export default function RestTimer({
         )}
         {!done && (
           <>
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
               type="button"
               onClick={() => adjustRemaining(-REST_ADJUSTMENT_SECONDS)}
               disabled={remaining <= REST_ADJUSTMENT_SECONDS}
-              className="rounded-md bg-surface-2 px-2 py-1 text-xs disabled:opacity-40"
               aria-label="Remove 15 seconds"
             >
               −15 seconds
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
               type="button"
               onClick={() => adjustRemaining(REST_ADJUSTMENT_SECONDS)}
-              className="rounded-md bg-surface-2 px-2 py-1 text-xs"
               aria-label="Add 15 seconds"
             >
               +15 seconds
-            </button>
+            </Button>
           </>
         )}
         <span className="ol-numeric-readout font-mono" aria-label={`${fmt(remaining)} remaining`}>
           {fmt(remaining)}
         </span>
         {done ? (
-          <button
+          <Button
+            variant="primary"
+            size="xs"
+            radius="md"
             type="button"
             onClick={() => {
               restartCountdown()
             }}
-            className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink"
           >
             Restart
-          </button>
+          </Button>
         ) : (
           <>
-            <button
+            <Button
+              variant="primary"
+              size="xs"
+              radius="md"
               type="button"
               onClick={() => {
                 if (running) {
@@ -309,22 +321,26 @@ export default function RestTimer({
                   setPaused(false)
                 }
               }}
-              className="rounded-md bg-accent px-2 py-1 text-xs font-semibold text-accent-ink"
             >
               {running ? 'Pause' : 'Resume'}
-            </button>
+            </Button>
             {!running && (
-              <button
+              <Button
+                variant="secondary"
+                size="xs"
+                radius="md"
                 type="button"
                 onClick={() => {
                   restartCountdown()
                 }}
-                className="rounded-md bg-surface-2 px-2 py-1 text-xs"
               >
                 Restart
-              </button>
+              </Button>
             )}
-            <button
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
               type="button"
               onClick={() => {
                 setRunning(false)
@@ -333,10 +349,9 @@ export default function RestTimer({
                 remainingRef.current = 0
                 setRemaining(0)
               }}
-              className="rounded-md bg-surface-2 px-2 py-1 text-xs"
             >
               Skip
-            </button>
+            </Button>
           </>
         )}
       </div>

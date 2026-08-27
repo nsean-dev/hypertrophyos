@@ -418,17 +418,20 @@ export default function GuidedExerciseLogCard({
               {we.warmupSets?.length ? 'Warm-up plan:' : 'Quick warm-ups:'}
             </span>
             {warmupPrescriptions.map((warmup, index) => (
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
+                radius="lg"
+                type="button"
                 key={`${warmup.reps}-${warmup.weightKg ?? 'bodyweight'}-${index}`}
                 onClick={() => addWarmupSet(warmup)}
                 disabled={isUnilateral && !side}
                 title={isUnilateral && !side ? 'Choose a side before logging a unilateral warm-up' : undefined}
-                className="rounded-lg bg-surface-2 px-3 py-2 text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {warmup.reps} @ {warmup.weightKg == null
                   ? 'bodyweight'
                   : `${Number(kgToDisplay(warmup.weightKg, units).toFixed(1))} ${units}`}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -496,7 +499,10 @@ export default function GuidedExerciseLogCard({
                         >
                           Edit
                         </Button>
-                        <button
+                        <Button
+                          variant="tertiary"
+                          size="none"
+                          radius="md"
                           type="button"
                           onClick={() => {
                             setEditingSetId(null)
@@ -504,10 +510,10 @@ export default function GuidedExerciseLogCard({
                             setDeleteConfirmId(s.id)
                           }}
                           aria-label={`Delete set ${i + 1}`}
-                          className="text-xs text-muted-deep hover:text-rose-400"
+                          className="text-xs"
                         >
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -628,14 +634,16 @@ export default function GuidedExerciseLogCard({
                         />
                       </label>
                       <div className="mt-3 flex justify-end gap-2">
-                        <button
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          radius="lg"
                           type="button"
                           onClick={cancelEditing}
                           aria-label={`Cancel editing set ${i + 1}`}
-                          className="rounded-lg border border-ink/10 px-3 py-1.5 text-xs text-muted-deep hover:text-ink"
                         >
                           Cancel
-                        </button>
+                        </Button>
                         <Button
                           size="sm"
                           type="button"
@@ -651,22 +659,26 @@ export default function GuidedExerciseLogCard({
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-400/10 px-3 py-2 text-xs">
                       <span className="text-muted-deep">Delete this logged set? Derived totals will rebuild from the remaining rows.</span>
                       <div className="flex items-center gap-2">
-                        <button
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          radius="lg"
                           type="button"
                           onClick={() => void deleteLoggedSet(s)}
                           aria-label={`Confirm delete set ${i + 1}`}
-                          className="rounded-lg bg-rose-400/20 px-3 py-1.5 font-semibold text-rose-400"
                         >
                           Delete set
-                        </button>
-                        <button
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          radius="lg"
                           type="button"
                           onClick={() => setDeleteConfirmId(null)}
                           aria-label={`Keep set ${i + 1}`}
-                          className="rounded-lg border border-ink/10 px-3 py-1.5 text-muted-deep hover:text-ink"
                         >
                           Keep set
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   )}
@@ -683,38 +695,54 @@ export default function GuidedExerciseLogCard({
       <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
         <h3 className="ol-card-title mb-3 text-ink">Quick log</h3>
         <div className="grid grid-cols-2 gap-3">
-          <button
+          <Button
+            variant="selected"
+            size="md"
+            radius="lg"
+            type="button"
             onClick={() => quickAdd(we.targetReps || 8, targetWeightDisplay || undefined)}
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
-            className="rounded-lg bg-accent/20 py-3 text-sm font-semibold text-accent hover:bg-accent/30 disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full"
           >
             Target: {we.targetReps || 8} reps
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="lg"
+            type="button"
             onClick={() => quickAdd(we.targetReps || 8)}
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
-            className="rounded-lg bg-surface-2 py-3 text-sm font-semibold text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full"
           >
             {we.targetReps || 8} reps (no weight)
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="lg"
+            type="button"
             onClick={() => quickAdd(5)}
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
-            className="rounded-lg bg-surface-2 py-3 text-sm font-semibold text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full"
           >
             5 reps
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="lg"
+            type="button"
             onClick={() => quickAdd(10)}
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
-            className="rounded-lg bg-surface-2 py-3 text-sm font-semibold text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
+            className="w-full"
           >
             10 reps
-          </button>
+          </Button>
         </div>
 
         {/* Manual entry */}
@@ -811,14 +839,17 @@ export default function GuidedExerciseLogCard({
 
         <div className="mt-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <button
+            <Button
+              variant="outline"
+              size="xs"
+              radius="lg"
+              type="button"
               onClick={prefillFromLast}
               disabled={!lastWorking}
               title="Copy last set"
-              className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted-deep disabled:opacity-30"
             >
               Copy last
-            </button>
+            </Button>
             <div className="flex items-center gap-2">
               <input
                 type="checkbox"
@@ -840,31 +871,42 @@ export default function GuidedExerciseLogCard({
               <span className="text-xs text-muted-deep">Warm-up</span>
             </div>
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="md"
+            radius="lg"
+            type="button"
             onClick={() => add()}
-            className="rounded-lg bg-accent px-6 py-3 text-sm font-bold text-accent-ink"
           >
             Log Set
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Navigation */}
       <div className="grid grid-cols-2 gap-3">
-        <button
+        <Button
+          variant={isFirst ? 'outline' : 'secondary'}
+          size="md"
+          radius="card"
+          type="button"
           onClick={onPrevious}
           disabled={isFirst}
-          className={`rounded-card px-4 py-3 text-sm font-medium ${isFirst ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+          className="w-full"
         >
           ← Previous exercise
-        </button>
-        <button
+        </Button>
+        <Button
+          variant={isLast ? 'outline' : 'secondary'}
+          size="md"
+          radius="card"
+          type="button"
           onClick={onNext}
           disabled={isLast}
-          className={`rounded-card px-4 py-3 text-sm font-medium ${isLast ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+          className="w-full"
         >
           Next exercise →
-        </button>
+        </Button>
       </div>
 
       <ExerciseFeedbackControl exerciseId={exercise.id} compact />

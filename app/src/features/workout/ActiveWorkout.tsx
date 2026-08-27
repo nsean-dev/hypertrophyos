@@ -376,13 +376,15 @@ export default function ActiveWorkout() {
                 Apply rest override
               </Button>
               {sessionRestOverride != null && (
-                <button
+                <Button
+                  variant="outline"
+                  size="xs"
+                  radius="lg"
                   type="button"
                   onClick={clearSessionRestOverride}
-                  className="rounded-lg border border-ink/10 px-3 py-1.5 text-xs text-muted hover:text-ink"
                 >
                   Use exercise rest targets
-                </button>
+                </Button>
               )}
             </div>
           </div>
@@ -410,6 +412,7 @@ export default function ActiveWorkout() {
               </>
             )}
           </div>
+          {/* Deliberate raw exception: the switch has fixed h-6/w-11 track-and-knob geometry. */}
           <button
             type="button"
             aria-pressed={guidedMode}
@@ -432,6 +435,7 @@ export default function ActiveWorkout() {
 
       {!guidedMode && executionExerciseList.length > 0 && (
         <div className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2">
+          {/* Deliberate raw exception: this is a full-width card-row disclosure, not a centered action. */}
           <button
             type="button"
             onClick={() => {
@@ -466,6 +470,7 @@ export default function ActiveWorkout() {
                     exercise != null &&
                     activityModeForWorkoutExercise(exercise, we) == null &&
                     (we.warmupSets?.length ?? 0) === 0
+                  // Deliberate raw exception: selectable exercise cards own their border, padding, and row layout.
                   return (
                     <button
                       key={we.id}
@@ -502,15 +507,17 @@ export default function ActiveWorkout() {
                   {supersetBusy ? 'Saving...' : 'Group selected exercises'}
                 </Button>
                 {supersetGroups.map((group) => (
-                  <button
+                  <Button
                     key={group}
+                    variant="outline"
+                    size="xs"
+                    radius="lg"
                     type="button"
                     onClick={() => void ungroup(group)}
                     disabled={supersetBusy}
-                    className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted disabled:opacity-40"
                   >
                     Ungroup S{group}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {supersetMessage && <p role="status" className="mt-2 text-xs text-muted-deep">{supersetMessage}</p>}
@@ -569,23 +576,28 @@ export default function ActiveWorkout() {
         )}
       </div>
 
-      <button
+      <Button
+        variant="outline"
+        size="md"
+        radius="card"
         type="button"
         onClick={() => navigate(`/library?pick=${workout.id}`)}
-        className="rounded-card border border-dashed border-ink/10 py-3 text-sm font-medium text-muted"
+        className="w-full border-dashed"
       >
         + Add exercise
-      </button>
+      </Button>
 
       <div className="flex items-center gap-2">
-        <button
+        <Button
+          variant="outline"
+          size="xs"
+          radius="card"
           type="button"
           onClick={saveTemplate}
           disabled={savingTemplate || executionExerciseList.length === 0}
-          className="rounded-card border border-ink/10 px-3 py-2 text-xs font-medium text-muted disabled:opacity-40"
         >
           {savingTemplate ? 'Saving...' : 'Save as template'}
-        </button>
+        </Button>
         {templateStatus && <span className="text-xs text-muted-deep">{templateStatus}</span>}
       </div>
 
@@ -612,23 +624,27 @@ export default function ActiveWorkout() {
           )}
           <p className="mt-2 text-xs text-muted-deep">Pause instead if you may want to return to this workout.</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              radius="card"
               type="button"
               ref={discardCancelRef}
               onClick={() => setDiscardOpen(false)}
               disabled={discarding}
-              className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
             >
               Keep workout
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              radius="card"
               type="button"
               onClick={() => void discard()}
               disabled={discarding}
-              className="rounded-card bg-rose-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-40"
             >
               {discarding ? 'Discarding...' : 'Discard workout'}
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -657,23 +673,27 @@ export default function ActiveWorkout() {
             </p>
           )}
           <div className="mt-3 flex flex-wrap gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              radius="card"
               type="button"
               ref={finishCancelRef}
               onClick={() => setFinishOpen(false)}
               disabled={finishing}
-              className="rounded-card border border-ink/10 px-3 py-2 text-sm text-muted disabled:opacity-40"
             >
               Keep editing
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              radius="card"
               type="button"
               onClick={() => void finish()}
               disabled={finishing}
-              className="rounded-card bg-accent px-3 py-2 text-sm font-semibold text-accent-ink disabled:opacity-40"
             >
               {finishing ? 'Finishing...' : 'Confirm finish'}
-            </button>
+            </Button>
           </div>
         </section>
       )}
@@ -681,7 +701,10 @@ export default function ActiveWorkout() {
       <div className="mt-2 flex gap-2">
         {!isCompleted && (
           <>
-            <button
+            <Button
+              variant="outline"
+              size="sm"
+              radius="card"
               type="button"
               onClick={(event) => {
                 dialogReturnFocusRef.current = event.currentTarget
@@ -689,19 +712,23 @@ export default function ActiveWorkout() {
                 setFinishOpen(false)
               }}
               disabled={finishOpen || discardOpen || finishing || discarding || pausing}
-              className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
             >
               Discard
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              radius="card"
               type="button"
               onClick={pause}
               disabled={finishOpen || discardOpen || finishing || discarding || pausing}
-              className="rounded-card border border-ink/10 px-4 py-2.5 text-sm text-muted disabled:opacity-40"
             >
               {pausing ? 'Pausing...' : 'Pause'}
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="primary"
+              size="md"
+              radius="card"
               type="button"
               onClick={(event) => {
                 dialogReturnFocusRef.current = event.currentTarget
@@ -709,20 +736,23 @@ export default function ActiveWorkout() {
                 setDiscardOpen(false)
               }}
               disabled={finishOpen || discardOpen || finishing || discarding || pausing}
-              className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink disabled:opacity-40"
+              className="flex-1"
             >
               Finish workout
-            </button>
+            </Button>
           </>
         )}
         {isCompleted && (
-          <button
+          <Button
+            variant="primary"
+            size="md"
+            radius="card"
             type="button"
             onClick={() => navigate(`/log/${workout.id}`)}
-            className="flex-1 rounded-card bg-accent py-2.5 text-sm font-semibold text-accent-ink"
+            className="flex-1"
           >
             Done editing
-          </button>
+          </Button>
         )}
       </div>
 

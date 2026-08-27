@@ -325,17 +325,20 @@ export default function ExerciseLogCard({
             <div className="ol-secondary mt-2 flex flex-wrap items-center gap-1.5 text-muted-deep">
               <span>{we.warmupSets?.length ? 'Warm-up plan' : 'Warm-ups'}</span>
               {warmupPrescriptions.map((warmup, index) => (
-                <button
+                <Button
+                  variant="secondary"
+                  size="xs"
+                  radius="md"
+                  type="button"
                   key={`${warmup.reps}-${warmup.weightKg ?? 'bodyweight'}-${index}`}
                   onClick={() => addWarmupSet(warmup)}
                   disabled={isUnilateral && !side}
                   title={isUnilateral && !side ? 'Choose a side before logging a unilateral warm-up' : undefined}
-                  className="rounded bg-surface-2 px-2 py-1 text-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-40"
                 >
                   {warmup.reps} @ {warmup.weightKg == null
                     ? 'bodyweight'
                     : `${Number(kgToDisplay(warmup.weightKg, units).toFixed(1))} ${units}`}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -349,16 +352,20 @@ export default function ExerciseLogCard({
           >
             Replace
           </Button>
-          <button
+          <Button
+            variant="tertiary"
+            size="none"
+            radius="md"
+            type="button"
             onClick={() => surface(
               removeWorkoutExercise(we.id),
               'Could not remove exercise',
               () => removeWorkoutExercise(we.id),
             )}
-            className="text-xs text-muted-deep hover:text-rose-400"
+            className="shrink-0 text-xs"
           >
             Remove
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -390,9 +397,11 @@ export default function ExerciseLogCard({
             />
           ) : (
             <div className="mt-2 grid gap-1.5">
+              {/* Deliberate raw exception: replacement candidates are multi-line cards with custom layout. */}
               {replacementCandidates.map((candidate) => (
                 <button
                   key={candidate.exercise.id}
+                  type="button"
                   onClick={() => void replaceWith(candidate.exercise.id)}
                   disabled={replaceBusy}
                   className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
@@ -447,14 +456,18 @@ export default function ExerciseLogCard({
       )}
 
       <div className={`workout-log-grid ${isUnilateral ? 'workout-log-grid--unilateral' : ''} items-center border-t border-ink/[0.07] px-3 py-2 tabular-nums`}>
-        <button
+        <Button
+          variant="tertiary"
+          size="none"
+          radius="md"
+          type="button"
           onClick={prefillFromLast}
           disabled={!lastWorking}
           title="Copy last set"
-          className="workout-log-copy text-xs text-muted-deep disabled:opacity-30"
+          className="workout-log-copy text-xs"
         >
           Copy
-        </button>
+        </Button>
         {isUnilateral && (
           <label className="workout-log-field workout-log-side">
             <span data-label="Side" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
@@ -545,12 +558,16 @@ export default function ExerciseLogCard({
             className="mx-auto h-4 w-4 accent-brand"
           />
         </label>
-        <button
+        <Button
+          variant="primary"
+          size="xs"
+          radius="md"
+          type="button"
           onClick={add}
-          className="workout-log-add rounded-md bg-accent py-1.5 text-sm font-bold text-accent-ink"
+          className="workout-log-add"
         >
           +
-        </button>
+        </Button>
         <label className="workout-log-field workout-log-note text-xs text-muted-deep">
           <span data-label="Note (optional)" className="workout-log-field-label" />
           <input
@@ -722,7 +739,9 @@ function SetRow({
       <span className="workout-log-warmup text-center text-eyebrow text-muted-deep" title={`${Math.round(load)} kg-reps`}>
         {set.isWarmup ? 'W' : ''}
       </span>
+      {/* Deliberate raw exception: the x delete control occupies a fixed dense logging-grid slot. */}
       <button
+        type="button"
         onClick={() => surface(deleteSet(set.id), 'Could not delete set', () => deleteSet(set.id))}
         className="workout-log-delete text-xs text-muted-deep hover:text-rose-400"
       >

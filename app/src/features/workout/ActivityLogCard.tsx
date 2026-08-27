@@ -12,6 +12,7 @@ import {
   type ActivityMode,
 } from '../../lib/activity'
 import { parseNonNegative } from '../../lib/num'
+import { Button } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import type { ExerciseSet, WorkoutExercise } from '../../types'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
@@ -277,16 +278,20 @@ export default function ActivityLogCard({
             </details>
           )}
         </div>
-        <button
+        <Button
+          variant="tertiary"
+          size="none"
+          radius="md"
+          type="button"
           onClick={() => surface(
             removeWorkoutExercise(we.id),
             'Could not remove exercise',
             () => removeWorkoutExercise(we.id),
           )}
-          className="shrink-0 text-xs text-muted-deep hover:text-rose-400"
+          className="shrink-0 text-xs"
         >
           Remove
-        </button>
+        </Button>
       </div>
 
       {rows.length > 0 && (
@@ -395,19 +400,25 @@ export default function ActivityLogCard({
           <span className="ol-numeric-readout rounded-lg bg-base-deep px-3 py-2 font-mono text-ink">
             {formatActivityDuration(timerRemaining)}
           </span>
-          <button
+          <Button
+            variant="outline"
+            size="xs"
+            radius="lg"
+            type="button"
             onClick={startOrPauseTimer}
-            className="rounded-lg border border-ink/10 px-3 py-2 text-xs font-medium text-muted hover:text-ink"
           >
             {timerRunning ? 'Pause timer' : timerRemaining > 0 ? 'Resume timer' : 'Start timer'}
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="outline"
+            size="xs"
+            radius="lg"
+            type="button"
             onClick={resetTimer}
             disabled={timerRemaining === 0 && !timerRunning}
-            className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted disabled:opacity-30"
           >
             Reset timer
-          </button>
+          </Button>
           <span className="ol-secondary text-muted-deep">
             {isStrengthTimedInterval
               ? 'Timer starts from the target; logging uses the actual duration.'
@@ -419,13 +430,16 @@ export default function ActivityLogCard({
 
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <button
+            <Button
+              variant="outline"
+              size="xs"
+              radius="lg"
+              type="button"
               onClick={prefillFromLast}
               disabled={!lastWorking}
-              className="rounded-lg border border-ink/10 px-3 py-2 text-xs text-muted-deep disabled:opacity-30"
             >
               Copy last
-            </button>
+            </Button>
             <label className="flex items-center gap-1.5 text-xs text-muted-deep">
               <input
                 type="checkbox"
@@ -436,32 +450,43 @@ export default function ActivityLogCard({
               Warm-up
             </label>
           </div>
-          <button
+          <Button
+            variant="primary"
+            size="md"
+            radius="lg"
+            type="button"
             onClick={add}
-            className="rounded-lg bg-accent px-5 py-2.5 text-sm font-bold text-accent-ink"
           >
             Log {activityLabel}
-          </button>
+          </Button>
         </div>
       </div>
       <ExerciseFeedbackControl exerciseId={exercise.id} compact />
 
       {onPrevious && onNext && (
         <div className="grid grid-cols-2 gap-3 px-3 pb-3">
-          <button
+          <Button
+            variant={isFirst ? 'outline' : 'secondary'}
+            size="md"
+            radius="card"
+            type="button"
             onClick={onPrevious}
             disabled={isFirst}
-            className={`rounded-card px-4 py-3 text-sm font-medium ${isFirst ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+            className="w-full"
           >
             ← Previous exercise
-          </button>
-          <button
+          </Button>
+          <Button
+            variant={isLast ? 'outline' : 'secondary'}
+            size="md"
+            radius="card"
+            type="button"
             onClick={onNext}
             disabled={isLast}
-            className={`rounded-card px-4 py-3 text-sm font-medium ${isLast ? 'border border-ink/10 text-muted opacity-40' : 'bg-surface-2 text-ink'}`}
+            className="w-full"
           >
             Next exercise →
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -533,7 +558,9 @@ function ActivitySetRow({
           />
         </>
       )}
+      {/* Deliberate raw exception: the x delete control occupies a fixed dense logging-grid slot. */}
       <button
+        type="button"
         onClick={() => surface(deleteSet(set.id), 'Could not delete activity', () => deleteSet(set.id))}
         className="text-xs text-muted-deep hover:text-rose-400"
         aria-label={`Delete set ${index + 1}`}

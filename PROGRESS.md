@@ -2,6 +2,34 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **UI refactor — migrated Workout screens to the shared Button primitive (2026-08-26):** migrated
+  57 eligible action and chip call sites across `features/workout`, reducing production raw
+  `<button>` call sites from **71 to 14** (`ActiveWorkout` 15→3, `ActivityLogCard` 8→1,
+  `ExerciseLogCard` 6→2, `GuidedExerciseLogCard` 13→0, `RestTimer` 7→0,
+  `WarmupVisibilityToggle` 1→0, and `WorkoutHome` 21→8). Migrated controls now express visual
+  differences through Button variants, sizes, radii, and alignment; their `className` overrides are
+  limited to layout or non-conflicting presentation concerns. The seven raw buttons in
+  `ActiveWorkout.test.tsx` remain test-only mocked child controls and are not production screen
+  call sites.
+
+  Deliberate raw production exceptions are: the ActiveWorkout guided-mode switch (fixed
+  track-and-knob geometry); the ActiveWorkout superset-editor disclosure (full-width card row); the
+  ActiveWorkout superset-selection exercise cards (custom border, padding, and row layout); the
+  ActivityLogCard and ExerciseLogCard dense-grid `x` delete controls; WorkoutHome's in-progress,
+  saved-workout starter, and recent-history card rows; the WorkoutHome and ExerciseLogCard
+  multi-line replacement-candidate cards; WorkoutHome's three fixed `h-8 w-8` icon-only
+  reorder/remove controls; and the WorkoutHome full-row custom switch. These account for all 14
+  remaining production raw call sites.
+
+  Live verification used an actual generated three-exercise workout with a coarse pointer at both
+  phone widths. At **375px** and **320px**, each measured **92 interactive controls**, minimum
+  width/height **44×44px**, **0** controls below 44px, **0** horizontally offscreen controls, and
+  no horizontal overflow (`scrollWidth/clientWidth` **375/375** and **320/320**). Each had **20
+  text-entry inputs** with minimum computed font-size **16px**, and **0** below 16px. The RestTimer
+  tests passed unchanged. Focused workout tests passed **156/156 across 9 files**; the exact required
+  `npm --prefix app run test -- --run` gate passed **1,186/1,186 across 123 files**; lint and
+  production build including `check:public-build` passed.
+
 - **UI refactor — migrated PlanScreen to the shared Button primitive (2026-08-25):** migrated 21
   eligible action and chip call sites in `features/plan`, reducing raw `<button>` call sites from
   **38 to 17** and leaving 39 primitive-backed call sites. Visual differences now use the primitive's
