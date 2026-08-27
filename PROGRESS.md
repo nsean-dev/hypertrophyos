@@ -5,6 +5,28 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **Measured the query batching that was previously only claimed structurally (2026-08-27):** the
+  two performance commits earlier today (`a3a41a4`, `ab5efe8`) each carried the caveat that the
+  improvement was structural and the wall-clock gain unmeasured, because the test environment has
+  no fake-indexeddb. That caveat was too pessimistic: the **browser has real IndexedDB**, so the
+  measurement was possible all along.
+  Seeded ~2 years of realistic training through the app's own CSV import - **4,997 sets / 1,669
+  workout-exercises / 419 workouts** - giving 418 historical slots for a single exercise. Timing the
+  two query shapes against that real database:
+
+  | query shape | time |
+  | --- | --- |
+  | old: one `workouts.get` + one `exerciseSets` index query per occurrence | **142 ms** |
+  | new: batched key lookups + batched index reads | **36 ms** |
+
+  ~4x faster - and that cost is paid *per exercise card, on every logged set*, so a 5-card screen
+  was spending most of a second re-reading history between sets.
+  End-to-end on the real screen with that data: the previous-performance block renders in **506 ms**
+  and correctly surfaces the most recent of 418 candidate sessions (63 kg).
+  **Stated limits:** the A/B is a raw-IndexedDB approximation of the two access patterns rather than
+  Dexie itself, and both numbers come from this machine's WSL/DrvFs checkout. The ratio is the
+  meaningful part, not the absolute milliseconds.
+
 - **Pinned the CSV date round-trip after a false alarm (2026-08-27):** importing a hand-written CSV
   dated `2026-08-20` displayed the session as **8/19/2026** in the running app at UTC-7. That looked
   like the UTC-vs-local class this project has already fixed twice (recovery day buckets, export
