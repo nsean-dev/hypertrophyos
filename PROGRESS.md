@@ -5,6 +5,35 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **Catalog search missed exercises when punctuation was typed differently (2026-08-27, task 413):**
+  the task asked for a baseline before optimizing, so the catalog was measured in the running app
+  against the real 875-exercise library first. **Rendering is not a problem**: toggling a filter
+  re-renders 400 -> 298 rows in **17 ms**, and the search debounce is 300 ms.
+  *An earlier reading of ~1000 ms per keystroke was my own instrument*: the automation tab is
+  backgrounded (`document.hidden === true`), where browsers clamp `setTimeout` to ~1 s - a
+  `setTimeout(50)` measured 855 ms. No optimization was made, because there is no measured issue.
+  What the baseline *did* expose is a correctness bug. Search lowercased and trimmed but never
+  equalized separators between query and stored name, so punctuation typed differently found
+  nothing:
+
+  | query | before | after |
+  | --- | --- | --- |
+  | `close grip` | **0** | 15 |
+  | `Close-Grip` | 15 | 15 |
+  | `bench-press` | **0** | 21 |
+  | `  bench   press  ` | **0** | 21 |
+  | `qqzzxx` | 0 | 0 |
+
+  A user typing "close grip bench press" - the natural spelling - saw an empty library while 15
+  matching exercises existed. Fixed with `normalizeSearchText`, applied to both sides of the
+  comparison. It is deliberately **not** `normalizeExerciseName`: that one sorts its tokens, which
+  makes a multi-word query impossible to match as a contiguous phrase, and a test pins that
+  distinction (`press bench` must not match `Barbell Bench Press`).
+  The Library test's `db/content` mock needed the real normalizer added - stubbing it would have let
+  a broken implementation pass. **Mutation-tested**: restoring the lowercase-only behaviour reddens
+  two tests with exact assertions. Verified live afterwards on the real catalog.
+  Gates: 1213 tests across 124 files, lint 0, build incl. `check:public-build`.
+
 - **Recovery model validated against real history, not fixtures (2026-08-27):** the earlier audit
   confirmed the recovery constants matched `Recovery-Model-Spec.md` (all 14 half-lives, the decay
   formula, `k`, both windows) but could not confirm the *behaviour*. With ~2 years seeded through

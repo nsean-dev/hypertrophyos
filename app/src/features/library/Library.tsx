@@ -1,7 +1,7 @@
 import { useMemo, useState, useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router'
-import { EXERCISES, EQUIPMENT, imageUrl } from '../../db/content'
+import { EQUIPMENT, EXERCISES, imageUrl, normalizeSearchText } from '../../db/content'
 import { listCustomExercises } from '../../db/operations'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { cacheImageUrls, LIBRARY_OFFLINE_EXERCISE_LIMIT } from '../../lib/offlineImages'
@@ -60,9 +60,9 @@ export default function Library({
 
   const CAP = 400
   const { results, matchCount } = useMemo(() => {
-    const q = debouncedQuery.trim().toLowerCase()
+    const q = normalizeSearchText(debouncedQuery)
     const matched = libraryExercises.filter((e) => {
-      if (q && ![e.name, ...(e.aliases ?? [])].some((name) => name.toLowerCase().includes(q))) return false
+      if (q && ![e.name, ...(e.aliases ?? [])].some((name) => normalizeSearchText(name).includes(q))) return false
       if (equipment && e.equipment !== equipment) return false
       if (muscleId != null && !e.muscles.some((m) => m.muscleGroupId === muscleId)) return false
       if (level && e.level !== level) return false

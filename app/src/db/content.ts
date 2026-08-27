@@ -148,6 +148,19 @@ const BY_ALIAS_NORM = new Map<string, Exercise>()
 export const EQUIPMENT: string[] = []
 
 /**
+ * Normalize free text for SUBSTRING search: lowercase, turn any run of non-alphanumerics into a
+ * single space, and trim.
+ *
+ * Deliberately separate from `normalizeExerciseName`, which sorts its tokens - sorting makes
+ * multi-word queries impossible to match as a phrase ("bench press" is not contiguous inside
+ * "barbell bench grip medium pres"). This one preserves word order and only equalizes the
+ * separators, so a user typing the punctuation differently still finds the exercise:
+ * measured in the running app, `Close-Grip` returned 15 results while `close grip` returned 0.
+ */
+export function normalizeSearchText(text: string): string {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+}
+/**
  * Normalize a name to a token multiset: lowercase, strip punctuation,
  * singularize trailing 's', sort tokens. Makes "Leg Extension" == "Leg Extensions"
  * and "Dumbbell Incline Bench Press" == "Incline Dumbbell Bench Press".

@@ -77,6 +77,9 @@ vi.mock('../../db/content', () => ({
   EQUIPMENT: testData.equipment,
   EXERCISES: testData.exercises,
   imageUrl: (path: string) => `/test-images/${path}`,
+  // Real implementation, not a stub: these tests assert real search behaviour, so faking the
+  // normalizer would let a broken one pass.
+  normalizeSearchText: (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(),
 }))
 
 vi.mock('../../db/operations', () => ({

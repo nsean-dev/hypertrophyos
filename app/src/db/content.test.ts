@@ -1,13 +1,6 @@
 import { afterEach, describe, it, expect } from 'vitest'
 import bundledInstructions from '../../public/exercise-instructions.json'
-import {
-  EXERCISES,
-  EQUIPMENT,
-  findExerciseByName,
-  getExercise,
-  hydrateCustomExercises,
-  imageUrl,
-} from './content'
+import { EQUIPMENT, EXERCISES, findExerciseByName, getExercise, hydrateCustomExercises, imageUrl, normalizeSearchText } from './content'
 import rawExercises from '../data/exercises.json'
 import {
   FORCE_BACKFILL,
@@ -870,5 +863,42 @@ describe('custom exercise content hydration', () => {
       'Barbell_Bench_Press_-_Medium_Grip',
     )
     expect(EQUIPMENT).toEqual(bundledEquipment)
+  })
+})
+
+/*
+ * Measured in the running app against the real catalog: `Close-Grip` returned 15 exercises while
+ * `close grip` - the way a person actually types it - returned none, and `bench-press` and
+ * `bench   press` both returned none against 21 real matches. Library search lowercased and
+ * trimmed but never equalized the separators between the query and the stored name.
+ *
+ * This normalizer is deliberately NOT `normalizeExerciseName`: that one sorts its tokens, which
+ * makes a multi-word query impossible to match as a contiguous phrase.
+ */
+describe('normalizeSearchText', () => {
+  it('equalizes the separators a user might type', () => {
+    expect(normalizeSearchText('Close-Grip')).toBe('close grip')
+    expect(normalizeSearchText('close grip')).toBe('close grip')
+    expect(normalizeSearchText('  bench   press  ')).toBe('bench press')
+    expect(normalizeSearchText('bench-press')).toBe('bench press')
+    expect(normalizeSearchText('BENCH PRESS')).toBe('bench press')
+  })
+
+  it('lets a hyphenated catalog name be found by a spaced query and vice versa', () => {
+    const stored = normalizeSearchText('Close-Grip Barbell Bench Press')
+    expect(stored.includes(normalizeSearchText('close grip'))).toBe(true)
+    expect(stored.includes(normalizeSearchText('Close-Grip'))).toBe(true)
+    expect(stored.includes(normalizeSearchText('bench press'))).toBe(true)
+  })
+
+  it('preserves word order so a phrase query stays a phrase', () => {
+    // The sorting normalizer would make this pass for any word order; substring search must not.
+    const stored = normalizeSearchText('Barbell Bench Press - Medium Grip')
+    expect(stored.includes('bench press')).toBe(true)
+    expect(stored.includes('press bench')).toBe(false)
+  })
+
+  it('does not match unrelated queries', () => {
+    expect(normalizeSearchText('Close-Grip Barbell Bench Press').includes(normalizeSearchText('qqzzxx'))).toBe(false)
   })
 })
