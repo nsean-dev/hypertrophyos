@@ -106,12 +106,16 @@ function makeSet(overrides: Partial<ExerciseSet> = {}): ExerciseSet {
 
 let setRows: ExerciseSet[] = []
 
-function renderCard(overrides: Partial<ComponentProps<typeof ActivityLogCard>> = {}) {
-  return render(
+function cardElement(overrides: Partial<ComponentProps<typeof ActivityLogCard>> = {}) {
+  return (
     <MemoryRouter>
       <ActivityLogCard we={workoutExercise} onSetLogged={vi.fn()} {...overrides} />
-    </MemoryRouter>,
+    </MemoryRouter>
   )
+}
+
+function renderCard(overrides: Partial<ComponentProps<typeof ActivityLogCard>> = {}) {
+  return render(cardElement(overrides))
 }
 
 describe('ActivityLogCard', () => {
@@ -329,6 +333,81 @@ describe('ActivityLogCard', () => {
     })
   })
 
+  it('uses actual duration while advancing scheduled targets and rest for every round', async () => {
+    mocks.getExercise.mockReturnValue(timedStrength)
+    const timedWorkoutExercise = {
+      ...workoutExercise,
+      exerciseId: timedStrength.id,
+      targetSets: 3,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45, 60],
+      roundRestSeconds: [15, 20, 25],
+    }
+    const onSetLogged = vi.fn()
+    const onNext = vi.fn()
+    mocks.logSet.mockImplementation(async (_workoutExerciseId, input) => {
+      const setIndex = setRows.length
+      const id = `round-${setIndex + 1}`
+      setRows = [...setRows, makeSet({ id, setIndex, durationS: input.durationS })]
+      return id
+    })
+    const user = userEvent.setup()
+    const view = renderCard({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false })
+
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+    expect(screen.getByText(/target 30s/)).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '22' } })
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenNthCalledWith(
+        1,
+        timedWorkoutExercise.id,
+        expect.objectContaining({ durationS: 22 }),
+      )
+      expect(onSetLogged).toHaveBeenNthCalledWith(1, 15)
+    })
+
+    view.rerender(cardElement({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false }))
+    expect(screen.getByText('1 of 3 rounds logged · 2 remaining')).toBeVisible()
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('45')
+    expect(screen.getByText(/target 45s/)).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '39' } })
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenNthCalledWith(
+        2,
+        timedWorkoutExercise.id,
+        expect.objectContaining({ durationS: 39 }),
+      )
+      expect(onSetLogged).toHaveBeenNthCalledWith(2, 20)
+    })
+
+    view.rerender(cardElement({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false }))
+    expect(screen.getByText('2 of 3 rounds logged · 1 remaining')).toBeVisible()
+    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
+    expect(screen.getByText(/target 60s/)).toBeVisible()
+
+    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '54' } })
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenNthCalledWith(
+        3,
+        timedWorkoutExercise.id,
+        expect.objectContaining({ durationS: 54 }),
+      )
+      expect(onSetLogged).toHaveBeenNthCalledWith(3, 25)
+      expect(onNext).toHaveBeenCalledOnce()
+    })
+
+    view.rerender(cardElement({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false }))
+    expect(screen.getByText('3 of 3 rounds logged · 0 remaining')).toBeVisible()
+    expect(onNext).toHaveBeenCalledOnce()
+  })
+
   it('auto-advances guided activity after the final planned round', async () => {
     mocks.getExercise.mockReturnValue(timedStrength)
     const timedWorkoutExercise = {
@@ -407,7 +486,14 @@ describe('ActivityLogCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
 
     act(() => {
-      vi.setSystemTime(Date.now() + 5_000)
+      vi.setSystemTime(Date.now() + 3_000)
+      vi.advanceTimersByTime(1_000)
+    })
+
+    expect(screen.getByText('0:01')).toBeVisible()
+
+    act(() => {
+      vi.setSystemTime(Date.now() + 10_000)
       vi.advanceTimersByTime(1_000)
     })
 

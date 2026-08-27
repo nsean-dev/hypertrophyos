@@ -17,6 +17,9 @@ describe('activity helpers', () => {
   it('routes a generated strength duration target through timed logging', () => {
     expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: 30 })).toBe('timed')
     expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: null })).toBeNull()
+    expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: 0 })).toBeNull()
+    expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: -1 })).toBeNull()
+    expect(activityModeForWorkoutExercise({ category: 'strength' }, { targetDurationS: Number.POSITIVE_INFINITY })).toBeNull()
     expect(activityModeForWorkoutExercise({ category: 'cardio' }, { targetDurationS: 30 })).toBe('cardio')
   })
 
@@ -27,8 +30,12 @@ describe('activity helpers', () => {
 
   it('formats duration as minutes and seconds', () => {
     expect(formatActivityDuration(0)).toBe('0:00')
+    expect(formatActivityDuration(-1)).toBe('0:00')
+    expect(formatActivityDuration(59.9)).toBe('0:59')
+    expect(formatActivityDuration(60)).toBe('1:00')
     expect(formatActivityDuration(65.9)).toBe('1:05')
     expect(formatActivityDuration(Number.NaN)).toBe('0:00')
+    expect(formatActivityDuration(Number.POSITIVE_INFINITY)).toBe('0:00')
   })
 
   it('normalizes positive timer input and rejects invalid values', () => {

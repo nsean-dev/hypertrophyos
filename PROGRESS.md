@@ -2,6 +2,22 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
+  regressions to drive all three authored timed rounds with distinct actual durations, per-round
+  rest targets, target-duration carry-forward, final progress, and guided auto-advance. The timer
+  coverage also checks the one-second deadline boundary before a delayed callback overshoots to zero;
+  helper coverage rejects non-positive/non-finite interval targets and formats negative/infinite
+  remaining values safely. Fake timers are restored after each card test, browser globals are
+  unstubbed, and no notification APIs or real waits are used. No schema, backup, or design contract
+  changed.
+  Verification: focused activity helper/card coverage (**24/24 tests across 2 files**); full
+  constrained Vitest coverage (**1,187/1,187 tests across 123 files**) in a clean temporary copy;
+  the project `npm test` launcher exited 0 there; `npm --prefix app run lint`; `npm --prefix app run
+  build` including `check:public-build` (**1,808 deploy files; 1,746 exercise images**); and
+  `git diff --check` passed. The exact mounted-workspace `npm --prefix app run test` attempt reached
+  the Vitest banner but was stopped after the known WSL/DrvFs worker-startup stall (exit 130); no
+  test assertion failure occurred.
+
 - **UI refactor — migrated Workout screens to the shared Button primitive (2026-08-26):** migrated
   57 eligible action and chip call sites across `features/workout`, reducing production raw
   `<button>` call sites from **71 to 14** (`ActiveWorkout` 15→3, `ActivityLogCard` 8→1,
@@ -57,6 +73,17 @@
 
 - **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
   coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
+  catch-up after a throttling-style jump, blank/zero/negative duration rejection, scheduled
+  per-round durations and rest, actual-duration logging versus timed prescriptions, repeated-round
+  final auto-advance, cardio metadata, and failed-save preservation of the current form and prior
+  rows. Activity timers restore fake timers/browser globals after each test and do not exercise
+  notification behavior. Positive sub-second inputs now normalize to one second instead of
+  becoming a zero-second activity record. No schema, backup, or design contract changed.
+  Verification: focused activity helper/card coverage (**23/23 tests across 2 files**),
+  `npm --prefix app run lint`, constrained `npm --prefix app test -- --maxWorkers=4 --reporter=dot`
+  (**122 files / 1,175 tests**), `npm --prefix app run build` including `check:public-build`
+  (**1,807 deploy files; 1,746 exercise images**), and `git diff --check` passed. The build
+  retains the known large exercise-content chunk warning.
 
 - **The test gate could pass a suite that never ran (2026-08-26):** chasing a suspicious
   "59 passed" showed vitest had failed to start forks workers for **64 of the 123 test files**
@@ -143,17 +170,6 @@
   `getCurrentGeneratorInput`), so this pattern is confined to the History screen.
   Guarded by tests that assert only the first 50 mount, the count line is honest about the total,
   and the next window appears on request.
-  catch-up after a throttling-style jump, blank/zero/negative duration rejection, scheduled
-  per-round durations and rest, actual-duration logging versus timed prescriptions, repeated-round
-  final auto-advance, cardio metadata, and failed-save preservation of the current form and prior
-  rows. Activity timers restore fake timers/browser globals after each test and do not exercise
-  notification behavior. Positive sub-second inputs now normalize to one second instead of
-  becoming a zero-second activity record. No schema, backup, or design contract changed.
-  Verification: focused activity helper/card coverage (**23/23 tests across 2 files**),
-  `npm --prefix app run lint`, constrained `npm --prefix app test -- --maxWorkers=4 --reporter=dot`
-  (**122 files / 1,175 tests**), `npm --prefix app run build` including `check:public-build`
-  (**1,807 deploy files; 1,746 exercise images**), and `git diff --check` passed. The build
-  retains the known large exercise-content chunk warning.
 
 - **P4 — Hardened active-workout lifecycle recovery (2026-08-21):** active sessions now distinguish
   an unresolved live query from a resolved missing workout, wait for exercise/set source rows before
