@@ -147,11 +147,11 @@ describe('buildPreviousExerciseCandidates', () => {
   it('excludes workouts that are not completed, and slots that were not fetched', () => {
     const candidates = buildPreviousExerciseCandidates(
       [
-        { id: 'we_active', workoutId: 'w_active' },
+        { id: 'we_in_progress', workoutId: 'w_in_progress' },
         { id: 'we_missing', workoutId: 'w_missing' },
       ],
-      new Map([['w_active', { ...baseWorkout, id: 'w_active', status: 'active' as const }]]),
-      new Map([['we_active', [setFor('s1', 'we_active', 10)]]]),
+      new Map([['w_in_progress', { ...baseWorkout, id: 'w_in_progress', status: 'in_progress' as const }]]),
+      new Map([['we_in_progress', [setFor('s1', 'we_in_progress', 10)]]]),
       current,
     )
     expect(candidates).toEqual([])
