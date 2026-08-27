@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, extname, join, relative, sep } from 'node:path'
+import { dirname, extname, join, posix, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -268,7 +268,10 @@ assert(
   'service worker must serve bundled exercise images from the shell cache first',
 )
 for (const imagePath of expectedExerciseImages) {
-  requireFile(join('exercise-images', imagePath))
+  // requireFile validates deploy-relative URL paths, which always use `/` even when this checker
+  // runs under Windows. Native path.join would create a backslash and then correctly fail safety
+  // validation before the actual file check.
+  requireFile(posix.join('exercise-images', imagePath))
 }
 assert(
   serviceWorker.includes('EXERCISE_CDN_PATH_PREFIX') &&
