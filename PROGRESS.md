@@ -5,6 +5,23 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **Progression safety boundaries pinned at the exact edge (2026-08-27, task 410):** the engine had
+  20 tests covering each decision, but none at the precise edge where a decision flips - and these
+  are the edges that matter physically. One rep either side of `severeMissReps` decides whether a
+  lifter is told to hold or to strip 10% off the bar; one RIR either side of `highRirThreshold`
+  decides whether their effort counted at all.
+  Eight tests added, expressed **through `PROGRESSION_CONFIG` rather than literals**, so tuning the
+  config moves the tests with it instead of silently invalidating them:
+    - hold one rep above the severe-miss edge, deload exactly at it (7 vs 6 with lo=8);
+    - the single worst set decides a severe miss - two strong sets must not mask one failed set;
+    - proceed one RIR below the threshold, hold exactly at it (2 vs 3);
+    - `rir: 0` is failure, not spare capacity, so it must never trigger the high-RIR hold;
+    - a severe miss outranks the incomplete-session guard (order in the engine matters);
+    - an incomplete session with no severe miss holds and never increases load.
+  **Mutation-tested at both edges**: shifting `severeMiss` from `<=` to `<` reddens three tests,
+  and shifting the RIR compare from `>=` to `>` reddens one - each with an exact assertion.
+  No production code changed; no spec conflict found. Gates: 1221 tests across 124 files, lint 0.
+
 - **Exercise metadata audit: no gaps to fill (2026-08-27, task 414):** measured inventory of the
   875-row catalog before touching anything, as the task required. Raw-source gaps and how each is
   accounted for after normalization:

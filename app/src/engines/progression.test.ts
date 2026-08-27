@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  PROGRESSION_CONFIG,
   applyScheduledDeloadRecommendation,
   recommendProgression,
   selectProgressionBase,
+  type LoadingConstraints,
   type ProgressionPrescription,
   type ProgressionSetPerformance,
-  type LoadingConstraints,
 } from './progression'
 
 const BASE: ProgressionPrescription = {
@@ -327,5 +328,69 @@ describe('progression', () => {
       source: null,
       reasons: ['No usable progression base is available.'],
     })
+  })
+})
+
+/*
+ * Exact decision boundaries, expressed through PROGRESSION_CONFIG rather than literals so a config
+ * change moves the tests with it instead of silently invalidating them.
+ *
+ * These are the safety-critical edges: one rep either side of `severeMissReps` decides whether a
+ * lifter is told to hold or to strip 10% off the bar, and one RIR either side of
+ * `highRirThreshold` decides whether effort counted at all.
+ */
+describe('progression safety boundaries', () => {
+  const [lo] = BASE.repRange
+  const severeAt = lo - PROGRESSION_CONFIG.severeMissReps      // 6 with lo=8, severeMissReps=2
+  const justAbove = severeAt + 1                                // 7 - a miss, but not a severe one
+
+  it('holds one rep above the severe-miss edge', () => {
+    const rec = recommendProgression({ prescription: BASE, performance: sets([justAbove, lo, lo]) })
+    expect(rec.action).toBe('hold')
+    expect(rec.targetWeightKg).toBe(BASE.weightKg)
+  })
+
+  it('deloads exactly at the severe-miss edge', () => {
+    const rec = recommendProgression({ prescription: BASE, performance: sets([severeAt, lo, lo]) })
+    expect(rec.action).toBe('deload')
+    // the load must come DOWN, never up, when someone is failing
+    expect(rec.targetWeightKg).toBeLessThan(BASE.weightKg as number)
+  })
+
+  it('treats the single worst set as the severe miss, not the average', () => {
+    // Two strong sets must not mask one badly failed set.
+    const rec = recommendProgression({ prescription: BASE, performance: sets([12, 12, severeAt]) })
+    expect(rec.action).toBe('deload')
+  })
+
+  it('proceeds one RIR below the high-RIR threshold', () => {
+    const rir = PROGRESSION_CONFIG.highRirThreshold - 1
+    const rec = recommendProgression({ prescription: BASE, performance: sets([lo, lo, lo], { rir }) })
+    expect(rec.action).not.toBe('hold')
+  })
+
+  it('holds exactly at the high-RIR threshold', () => {
+    const rir = PROGRESSION_CONFIG.highRirThreshold
+    const rec = recommendProgression({ prescription: BASE, performance: sets([lo, lo, lo], { rir }) })
+    expect(rec.action).toBe('hold')
+  })
+
+  it('does not read RIR 0 as spare capacity', () => {
+    // 0 means the set went to failure. Counting it as "far from failure" would hold a lifter who
+    // could not have worked harder.
+    const rec = recommendProgression({ prescription: BASE, performance: sets([lo, lo, lo], { rir: 0 }) })
+    expect(rec.action).not.toBe('hold')
+  })
+
+  it('deloads on a severe miss even when fewer sets than prescribed were completed', () => {
+    // Order matters: an incomplete session normally just holds, but a severe miss outranks that.
+    const rec = recommendProgression({ prescription: BASE, performance: sets([severeAt]) })
+    expect(rec.action).toBe('deload')
+  })
+
+  it('holds - never increases - when an incomplete session had no severe miss', () => {
+    const rec = recommendProgression({ prescription: BASE, performance: sets([12]) })
+    expect(rec.action).toBe('hold')
+    expect(rec.targetWeightKg).toBe(BASE.weightKg)
   })
 })
