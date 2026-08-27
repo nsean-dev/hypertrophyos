@@ -366,7 +366,7 @@ describe('progression safety boundaries', () => {
   it('proceeds one RIR below the high-RIR threshold', () => {
     const rir = PROGRESSION_CONFIG.highRirThreshold - 1
     const rec = recommendProgression({ prescription: BASE, performance: sets([lo, lo, lo], { rir }) })
-    expect(rec.action).not.toBe('hold')
+    expect(rec.action).toBe('add_reps')
   })
 
   it('holds exactly at the high-RIR threshold', () => {
@@ -375,11 +375,25 @@ describe('progression safety boundaries', () => {
     expect(rec.action).toBe('hold')
   })
 
-  it('does not read RIR 0 as spare capacity', () => {
-    // 0 means the set went to failure. Counting it as "far from failure" would hold a lifter who
-    // could not have worked harder.
+  it('holds after zero RIR instead of rewarding failure with more reps', () => {
     const rec = recommendProgression({ prescription: BASE, performance: sets([lo, lo, lo], { rir: 0 }) })
-    expect(rec.action).not.toBe('hold')
+    expect(rec.action).toBe('hold')
+    expect(rec.targetReps).toBe(BASE.reps)
+    expect(rec.targetWeightKg).toBe(BASE.weightKg)
+    expect(rec.reasons.join(' ')).toMatch(/failure or zero RIR/i)
+  })
+
+  it('holds at the top of the rep range when a set explicitly hit failure', () => {
+    const prescription = { ...BASE, reps: BASE.repRange[1] }
+    const rec = recommendProgression({
+      prescription,
+      performance: sets([12, 12, 12], { hitFailure: true }),
+    })
+
+    expect(rec.action).toBe('hold')
+    expect(rec.targetReps).toBe(prescription.reps)
+    expect(rec.targetWeightKg).toBe(prescription.weightKg)
+    expect(rec.reasons.join(' ')).toMatch(/failure or zero RIR/i)
   })
 
   it('deloads on a severe miss even when fewer sets than prescribed were completed', () => {

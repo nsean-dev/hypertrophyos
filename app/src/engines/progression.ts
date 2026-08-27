@@ -365,6 +365,12 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
     ])
   }
 
+  if (hitFailure) {
+    return baseRecommendation(prescription, 'hold', [
+      'A working set reached failure or zero RIR, so the target stays unchanged.',
+    ])
+  }
+
   if (mode === 'weight_first') {
     if (allAtLowerBound) return increaseWeight(prescription, lo, input)
     return baseRecommendation(prescription, 'hold', [
@@ -385,9 +391,7 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
   }
 
   return baseRecommendation(prescription, 'hold', [
-    hitFailure
-      ? 'The target was held because the latest work included a failure or zero-RIR set.'
-      : 'The current target was not completed across all working sets.',
+    'The current target was not completed across all working sets.',
   ])
 }
 
