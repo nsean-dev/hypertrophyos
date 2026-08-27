@@ -469,7 +469,9 @@ describe('Settings backup controls', () => {
       ),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore backup' }))
+    await waitFor(() => {
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore backup' }))
+    })
     expect(input.value).toBe('')
   })
 })
