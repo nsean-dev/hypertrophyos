@@ -2,7 +2,7 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
-- **Primary closeout review fixed three gate-level defects (2026-08-27):** final review of the
+- **Primary closeout review fixed four gate-level defects (2026-08-27):** final review of the
   consolidated primary found and fixed issues that narrower task assertions had missed:
     - `dd2f923` makes catalog search Unicode-aware, lets unaccented input match Latin diacritics,
       preserves non-Latin names, and treats a nonblank punctuation-only query as no matches instead
@@ -14,6 +14,10 @@
     - `3dc861a` keeps deploy-relative image paths POSIX-style inside the public-build verifier. The
       previous native `path.join` produced backslashes on Windows, then the safety gate rejected its
       own generated path before checking the artifact.
+    - `d6543bd` removes a Settings focus-test race exposed only by an exact-state full-suite rerun.
+      The production restore path already returned focus in a React effect, but the success test
+      asserted before that effect while the cancellation test correctly waited. The corrected test
+      passed five consecutive focused runs before the full suite was repeated.
   Final primary gates: **1,226/1,226 tests across 124/124 scheduled files** with
   `unhandled=0`; lint **0 warnings / 0 errors**; production/public build **1,808 deploy files and
   1,746 exercise images**; and `git diff --check` passed.
