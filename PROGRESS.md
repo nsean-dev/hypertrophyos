@@ -17,6 +17,26 @@
   `git diff --check` passed. The exact mounted-workspace `npm --prefix app run test` attempt reached
   the Vitest banner but was stopped after the known WSL/DrvFs worker-startup stall (exit 130); no
   test assertion failure occurred.
+- **Test infrastructure — complete-suite execution is now enforced, not inferred (2026-08-26):**
+  closed the remaining DrvFS/Vitest integrity gap documented below. Vitest 4.1.9's default `forks`
+  pool starts a fresh child process for every isolated test file; on this `/mnt/c` checkout those
+  processes can exceed Vitest's fixed worker handshake timeout and leave files unexecuted. The test
+  config now uses worker threads, preserving per-file isolation without the cross-filesystem process
+  startup path. In a sequential isolated-worktree control, threads completed **1,186/1,186 across
+  123 files in 439.35s**; forks also completed that particular control but took **653.54s**. Runtime
+  varies with cache/load, so speed is not the acceptance claim—the prior three truncated fork runs
+  remain the reliability evidence.
+
+  The launcher now also injects a machine-checkable reporter that records every scheduled module and
+  every `onTestModuleEnd`; any missing module, unexpected module, or unhandled runner error sets a
+  failing process exit even if Vitest reports zero. Its rolling output fallback is pool-independent,
+  detects markers split across stream chunks, and keeps the failure sticky after the marker leaves
+  the bounded tail. Machine-readable JSON/TAP stdout remains valid because integrity evidence goes
+  to stderr; a real JSON reporter run was parsed successfully. Focused integrity coverage passed
+  **10/10**; the final full thread-pool gate passed **1,196/1,196 across 124/124 files** with the
+  reporter independently confirming `files=124/124 unhandled=0`; lint, production build including
+  `check:public-build`, and `git diff --check` passed. No application runtime, persistence, or design
+  contract changed.
 
 - **UI refactor — migrated Workout screens to the shared Button primitive (2026-08-26):** migrated
   57 eligible action and chip call sites across `features/workout`, reducing production raw

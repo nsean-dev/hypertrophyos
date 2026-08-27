@@ -31,6 +31,7 @@ import { existsSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createTestOutputScanner } from './test-run-output.mjs'
 
 const FLAG = '--no-experimental-webstorage'
 const require = createRequire(import.meta.url)
@@ -54,6 +55,7 @@ function resolveVitest() {
 }
 
 const vitestBin = resolveVitest()
+const integrityReporter = fileURLToPath(new URL('./test-integrity-reporter.mjs', import.meta.url))
 
 /*
  * A SUITE THAT DID NOT RUN MUST NOT REPORT SUCCESS.
@@ -67,27 +69,24 @@ const vitestBin = resolveVitest()
  * executed would be accepted as green. Silence about untested code is worse than a red run: a red
  * run gets looked at.
  *
- * Output is streamed through rather than inherited so it can be scanned. A rolling tail is kept
- * across chunk boundaries so a marker split across two writes is still caught, and nothing is
- * buffered beyond that window.
+ * The injected integrity reporter compares every scheduled module with the modules that actually
+ * reach run-end. Output is also streamed through a pool-independent scanner as a fallback. Its
+ * rolling tail crosses chunk boundaries, and its failure bit stays sticky after a marker scrolls
+ * out of that bounded window.
  */
-const FAILURE_MARKERS = [
-  /Failed to start forks worker/,
-  /Vitest caught \d+ unhandled error/,
-]
-const TAIL_BYTES = 4096
-let tail = ''
-let sawFailureMarker = false
+const outputScanner = createTestOutputScanner()
 
 function scan(chunk, sink) {
   sink.write(chunk)
-  tail = (tail + chunk.toString('utf8')).slice(-TAIL_BYTES)
-  if (!sawFailureMarker && FAILURE_MARKERS.some((marker) => marker.test(tail))) {
-    sawFailureMarker = true
-  }
+  outputScanner.push(chunk)
 }
 
-const child = spawn(process.execPath, [vitestBin, ...process.argv.slice(2)], {
+const vitestArgs = process.argv.slice(2)
+const hasUserReporter = vitestArgs.some((arg) => arg === '--reporter' || arg.startsWith('--reporter='))
+const reporterArgs = hasUserReporter ? [] : ['--reporter=default']
+reporterArgs.push(`--reporter=${integrityReporter}`)
+
+const child = spawn(process.execPath, [vitestBin, ...vitestArgs, ...reporterArgs], {
   stdio: ['inherit', 'pipe', 'pipe'],
   env: { ...process.env, NODE_OPTIONS: nodeOptions },
 })
@@ -100,7 +99,7 @@ child.on('exit', (code, signal) => {
     process.kill(process.pid, signal)
     return
   }
-  if (code === 0 && sawFailureMarker) {
+  if (code === 0 && outputScanner.hasFailure()) {
     for (const line of [
       '',
       '[run-tests] Vitest exited 0, but some test files never ran (worker startup failed, or',
