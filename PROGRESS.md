@@ -5,6 +5,31 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **Recovery model validated against real history, not fixtures (2026-08-27):** the earlier audit
+  confirmed the recovery constants matched `Recovery-Model-Spec.md` (all 14 half-lives, the decay
+  formula, `k`, both windows) but could not confirm the *behaviour*. With ~2 years seeded through
+  the app's own CSV import - 419 sessions of bench / deadlift / squat / curl, last one 2 days prior
+  - the engine produces a picture that matches what those four lifts would actually do:
+
+  | muscle | recovered | expected from that programme |
+  | --- | --- | --- |
+  | Lower Back | **12%** | deadlift + squat, and the longest half-life in the table (60 h) |
+  | Quads / Hamstrings / Glutes | **32%** | squat + deadlift, equally loaded |
+  | Chest | 44% | bench, primary |
+  | Upper Back | 47% | deadlift, secondary |
+  | Triceps / Biceps | 64 / 66% | secondary only; curl is just 3 sets |
+  | Forearms / Calves | 77% | light secondary involvement |
+  | Hips / Adductors, Abdominals | **100%** | never trained by those four lifts |
+
+  The primary/secondary weighting, the per-muscle half-lives and the capacity model therefore agree
+  with each other on real data, not just on fixtures. Lower Back being *both* the most-loaded and
+  the slowest-decaying muscle landing lowest is the half-life table doing its job.
+  **Not verified:** the hand-off into generation. `recoveryDropThreshold` is 35%, so Lower Back and
+  the leg group should be skipped by a session generated now; today is a scheduled rest day so no
+  generate path was offered, and forcing one would have meant mutating the plan. The skip rule
+  itself is unit-tested (`drops a severely fatigued muscle and notes it`); only the pass-through
+  between the two is unexercised end to end.
+
 - **Measured the query batching that was previously only claimed structurally (2026-08-27):** the
   two performance commits earlier today (`a3a41a4`, `ab5efe8`) each carried the caveat that the
   improvement was structural and the wall-clock gain unmeasured, because the test environment has
