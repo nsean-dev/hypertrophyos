@@ -12,7 +12,7 @@ const testData = vi.hoisted(() => {
   const press = {
     id: 'incline-dumbbell-press',
     name: 'Incline Dumbbell Press',
-    aliases: ['DB Press'],
+    aliases: ['DB Press', 'Élévation DB'],
     force: 'push',
     level: 'intermediate',
     mechanic: 'compound',
@@ -73,14 +73,17 @@ vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }))
 
-vi.mock('../../db/content', () => ({
-  EQUIPMENT: testData.equipment,
-  EXERCISES: testData.exercises,
-  imageUrl: (path: string) => `/test-images/${path}`,
-  // Real implementation, not a stub: these tests assert real search behaviour, so faking the
-  // normalizer would let a broken one pass.
-  normalizeSearchText: (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(),
-}))
+vi.mock('../../db/content', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../db/content')>()
+  return {
+    EQUIPMENT: testData.equipment,
+    EXERCISES: testData.exercises,
+    imageUrl: (path: string) => `/test-images/${path}`,
+    // Search behavior must exercise the production normalizer rather than a duplicate in this
+    // test, otherwise implementation regressions can pass behind a matching test stub.
+    normalizeSearchText: actual.normalizeSearchText,
+  }
+})
 
 vi.mock('../../db/operations', () => ({
   listCustomExercises: vi.fn().mockResolvedValue([]),
@@ -136,6 +139,16 @@ describe('Library exercise entries', () => {
     expect(await screen.findByText('No exercises match these filters')).toBeVisible()
     expect(screen.getByText('Try a different search or clear the filters to browse the library.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear search and filters' })).toBeVisible()
+  })
+
+  it('treats a punctuation-only search as a real query with no matches', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.type(screen.getByPlaceholderText('Search exercises...'), '---')
+
+    expect(await screen.findByText('No exercises match these filters')).toBeVisible()
+    expect(screen.queryByText('Showing 3 of 3 exercises')).toBeNull()
   })
 
   it('applies active equipment and category filters to the result list', async () => {
@@ -199,6 +212,17 @@ describe('Library exercise entries', () => {
     renderLibrary()
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'db press')
+    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
+
+    expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()
+  })
+
+  it('searches diacritic-bearing aliases with an unaccented query', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.type(screen.getByPlaceholderText('Search exercises...'), 'elevation db')
     await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
 
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()

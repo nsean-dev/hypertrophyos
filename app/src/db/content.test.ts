@@ -898,6 +898,15 @@ describe('normalizeSearchText', () => {
     expect(stored.includes('press bench')).toBe(false)
   })
 
+  it('folds Latin diacritics without erasing non-Latin exercise names', () => {
+    expect(normalizeSearchText('Élévation-Latérale')).toBe('elevation laterale')
+    expect(normalizeSearchText('上半身 ストレッチ')).toBe('上半身 ストレッチ')
+  })
+
+  it('normalizes punctuation-only text to an empty query', () => {
+    expect(normalizeSearchText('---')).toBe('')
+  })
+
   it('does not match unrelated queries', () => {
     expect(normalizeSearchText('Close-Grip Barbell Bench Press').includes(normalizeSearchText('qqzzxx'))).toBe(false)
   })

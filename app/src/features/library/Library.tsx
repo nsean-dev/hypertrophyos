@@ -60,9 +60,14 @@ export default function Library({
 
   const CAP = 400
   const { results, matchCount } = useMemo(() => {
+    const hasTextQuery = debouncedQuery.trim().length > 0
     const q = normalizeSearchText(debouncedQuery)
     const matched = libraryExercises.filter((e) => {
-      if (q && ![e.name, ...(e.aliases ?? [])].some((name) => normalizeSearchText(name).includes(q))) return false
+      if (
+        hasTextQuery
+        && (!q || ![e.name, ...(e.aliases ?? [])]
+          .some((name) => normalizeSearchText(name).includes(q)))
+      ) return false
       if (equipment && e.equipment !== equipment) return false
       if (muscleId != null && !e.muscles.some((m) => m.muscleGroupId === muscleId)) return false
       if (level && e.level !== level) return false
