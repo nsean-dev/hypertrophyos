@@ -20,16 +20,12 @@ import {
   type WeeklyTargetSummary,
 } from '../engines/targets'
 import { computeAchievements, type Achievements } from '../engines/achievements'
-import {
-  selectPreviousExercisePerformance,
-  type PreviousExerciseCandidate,
-  type PreviousExercisePerformance,
-} from '../lib/previousPerformance'
+import { buildPreviousExerciseCandidates, selectPreviousExercisePerformance, type PreviousExercisePerformance } from '../lib/previousPerformance'
 import { selectAnalyticsSets } from '../lib/analyticsScope'
 import { filterSetsAt } from '../lib/historyTime'
 import { summarizeTopExercises, type TopExerciseSummary } from '../lib/exerciseInsights'
 import { summarizeVolumeMix, type VolumeMixSummary } from '../lib/volume'
-import type { Settings, MuscleRecoveryState, PlanConfig, ExerciseSet, WorkoutExercise } from '../types'
+import type { ExerciseSet, MuscleRecoveryState, PlanConfig, Settings, Workout, WorkoutExercise } from '../types'
 
 const DAY_MS = 86_400_000
 
@@ -91,20 +87,42 @@ export function usePreviousExercisePerformance(
       .where('exerciseId')
       .equals(workoutExercise.exerciseId)
       .toArray()
-    const candidatesByWorkout = new Map<string, PreviousExerciseCandidate>()
 
-    for (const slot of relatedSlots) {
-      if (slot.id === workoutExercise.id || slot.workoutId === workoutExercise.workoutId) continue
-      const workout = await db.workouts.get(slot.workoutId)
-      if (!workout || workout.status !== 'completed') continue
-      const sets = await db.exerciseSets.where('workoutExerciseId').equals(slot.id).sortBy('setIndex')
-      if (sets.length === 0) continue
-      const existing = candidatesByWorkout.get(workout.id)
-      if (existing) existing.sets.push(...sets)
-      else candidatesByWorkout.set(workout.id, { workout, sets: [...sets] })
+    /*
+     * Fetch in three queries, not two per historical occurrence.
+     *
+     * This hook renders on every ExerciseLogCard, so an active workout runs it once per exercise,
+     * and it is a live query over `exerciseSets` - it re-runs every time a set is logged. It used
+     * to loop over every past slot for the exercise issuing a `workouts.get` and an
+     * `exerciseSets.where(...)` for each, so the query count was 2N per card and N grows with
+     * every session the user has ever logged. Someone who has benched 200 times paid 400
+     * round-trips per card, per logged set, to display one line of history.
+     */
+    const candidateSlots = relatedSlots.filter(
+      (slot) => slot.id !== workoutExercise.id && slot.workoutId !== workoutExercise.workoutId,
+    )
+    const workoutIds = [...new Set(candidateSlots.map((slot) => slot.workoutId))]
+    const slotIds = candidateSlots.map((slot) => slot.id)
+    const [workoutRows, setRows] = await Promise.all([
+      db.workouts.bulkGet(workoutIds),
+      slotIds.length > 0
+        ? db.exerciseSets.where('workoutExerciseId').anyOf(slotIds).toArray()
+        : Promise.resolve([]),
+    ])
+
+    const workoutsById = new Map<string, Workout>()
+    for (const workout of workoutRows) if (workout) workoutsById.set(workout.id, workout)
+    const setsBySlotId = new Map<string, ExerciseSet[]>()
+    for (const set of setRows) {
+      const bucket = setsBySlotId.get(set.workoutExerciseId)
+      if (bucket) bucket.push(set)
+      else setsBySlotId.set(set.workoutExerciseId, [set])
     }
 
-    const candidates = [...candidatesByWorkout.values()]
+    const candidates = buildPreviousExerciseCandidates(candidateSlots, workoutsById, setsBySlotId, {
+      id: workoutExercise.id,
+      workoutId: workoutExercise.workoutId,
+    })
     for (const candidate of candidates) {
       candidate.sets.sort((a, b) => a.loggedAt - b.loggedAt || a.setIndex - b.setIndex)
     }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ExerciseSet, Workout } from '../types'
-import { selectPreviousExercisePerformance } from './previousPerformance'
+import { buildPreviousExerciseCandidates, selectPreviousExercisePerformance } from './previousPerformance'
 
 const baseWorkout: Workout = {
   id: 'workout',
@@ -97,5 +97,104 @@ describe('selectPreviousExercisePerformance', () => {
       date: asOf,
       sets: [current.sets[0]],
     })
+  })
+})
+
+/*
+ * The hook that feeds this had no coverage, which is how it kept issuing two queries per
+ * historical occurrence - on every ExerciseLogCard, re-running on every logged set. Batching the
+ * reads is only safe if the exclusions survive exactly, so these pin the rules rather than the
+ * shape.
+ */
+describe('buildPreviousExerciseCandidates', () => {
+  const current = { id: 'we_current', workoutId: 'w_current' }
+  const done = (id: string): Workout => ({ ...baseWorkout, id, status: 'completed' })
+  const setFor = (id: string, slot: string, loggedAt: number): ExerciseSet => ({
+    ...set,
+    id,
+    workoutExerciseId: slot,
+    loggedAt,
+  })
+
+  it('groups sets from past completed sessions', () => {
+    const candidates = buildPreviousExerciseCandidates(
+      [{ id: 'we_a', workoutId: 'w_a' }],
+      new Map([['w_a', done('w_a')]]),
+      new Map([['we_a', [setFor('s1', 'we_a', 10)]]]),
+      current,
+    )
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].workout.id).toBe('w_a')
+    expect(candidates[0].sets).toHaveLength(1)
+  })
+
+  it('excludes the slot being viewed and its whole workout', () => {
+    const candidates = buildPreviousExerciseCandidates(
+      [
+        { id: 'we_current', workoutId: 'w_current' },
+        { id: 'we_sibling', workoutId: 'w_current' },
+      ],
+      new Map([['w_current', done('w_current')]]),
+      new Map([
+        ['we_current', [setFor('s1', 'we_current', 10)]],
+        ['we_sibling', [setFor('s2', 'we_sibling', 11)]],
+      ]),
+      current,
+    )
+    expect(candidates).toEqual([])
+  })
+
+  it('excludes workouts that are not completed, and slots that were not fetched', () => {
+    const candidates = buildPreviousExerciseCandidates(
+      [
+        { id: 'we_active', workoutId: 'w_active' },
+        { id: 'we_missing', workoutId: 'w_missing' },
+      ],
+      new Map([['w_active', { ...baseWorkout, id: 'w_active', status: 'active' as const }]]),
+      new Map([['we_active', [setFor('s1', 'we_active', 10)]]]),
+      current,
+    )
+    expect(candidates).toEqual([])
+  })
+
+  it('excludes a slot with no logged sets', () => {
+    const candidates = buildPreviousExerciseCandidates(
+      [{ id: 'we_empty', workoutId: 'w_a' }],
+      new Map([['w_a', done('w_a')]]),
+      new Map([['we_empty', []]]),
+      current,
+    )
+    expect(candidates).toEqual([])
+  })
+
+  it('merges two slots from the same session into one candidate', () => {
+    const candidates = buildPreviousExerciseCandidates(
+      [
+        { id: 'we_a1', workoutId: 'w_a' },
+        { id: 'we_a2', workoutId: 'w_a' },
+      ],
+      new Map([['w_a', done('w_a')]]),
+      new Map([
+        ['we_a1', [setFor('s1', 'we_a1', 10)]],
+        ['we_a2', [setFor('s2', 'we_a2', 11)]],
+      ]),
+      current,
+    )
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0].sets).toHaveLength(2)
+  })
+
+  it('does not mutate the caller-supplied set arrays', () => {
+    const slotSets = [setFor('s1', 'we_a1', 10)]
+    buildPreviousExerciseCandidates(
+      [
+        { id: 'we_a1', workoutId: 'w_a' },
+        { id: 'we_a2', workoutId: 'w_a' },
+      ],
+      new Map([['w_a', done('w_a')]]),
+      new Map([['we_a1', slotSets], ['we_a2', [setFor('s2', 'we_a2', 11)]]]),
+      current,
+    )
+    expect(slotSets).toHaveLength(1)
   })
 })

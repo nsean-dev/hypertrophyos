@@ -5,6 +5,29 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **The active workout screen re-queried your whole training history on every logged set
+  (2026-08-27):** `usePreviousExercisePerformance` renders the "last time you did this" line on
+  every `ExerciseLogCard`, so an active workout runs it once per exercise. It loaded every
+  historical slot for that exercise and then **looped, issuing a `workouts.get` and an
+  `exerciseSets.where(...)` for each one** - `2N` round-trips per card, where N grows with every
+  session ever logged. Worse, it is a `useLiveQuery` over `exerciseSets`, so it re-ran on **every
+  logged set**. Someone who has benched 200 times paid roughly 400 round-trips per card, per set,
+  to display one line of history.
+  Now three queries regardless of history: `workouts.bulkGet`, one `exerciseSets.anyOf`, and
+  in-memory grouping. Found by sweeping for the same `N x query-in-a-loop` shape as the
+  `latest_logged` fix earlier the same day - that pattern rarely appears only once.
+  **The hook's DB logic had no coverage** (every caller mocks the hook), so the assembly was
+  extracted as pure `buildPreviousExerciseCandidates` and pinned with six tests: the viewed slot,
+  its whole workout, non-completed workouts, slots that were not fetched, empty-set slots,
+  same-session merging, and input immutability. **Mutation-tested** - dropping the completed-status
+  guard reddens the exclusion test.
+  **Two candidates from the same sweep were rejected rather than "fixed":** a `db.settings.get`
+  that only looked in-loop because the search window straddled the loop's closing brace, and the
+  CSV export loop, which already caches per distinct workout-exercise. Only genuine cases changed.
+  **Honest limit:** as with the earlier fix, the improvement is structural (2N+1 queries -> 3) and
+  no wall-clock figure is claimed; there is no fake-indexeddb in the test environment to measure
+  Dexie round-trips.
+
 - **Starting a saved workout got slower the longer you used the app (2026-08-27):** the
   `latest_logged` weight-adaptation branch looped over the template's slots and called a helper
   that materialised **all of `exerciseSets` and all of `workoutExercises` on every call**. An
