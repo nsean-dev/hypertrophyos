@@ -5,6 +5,33 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **Exercise metadata audit: no gaps to fill (2026-08-27, task 414):** measured inventory of the
+  875-row catalog before touching anything, as the task required. Raw-source gaps and how each is
+  accounted for after normalization:
+
+  | field | raw nulls | filled by rule | reviewed null | unaccounted |
+  | --- | --- | --- | --- | --- |
+  | secondaryMuscles | 272 | 199 | 73 | **0** |
+  | mechanic | 87 | 6 | 81 | **0** |
+  | equipment | 77 | 77 | 0 | **0** |
+  | force | 30 | 8 | 22 | **0** |
+  | instructions | 5 | 5 | 0 | **0** |
+  | images | 2 | - | 2 | **0** |
+
+  **Nothing was changed, because nothing is missing.** Every null is either filled by an explicit
+  per-id rule carrying its own rationale, or recorded in a `*_NO_LINK_REVIEW` list as a deliberate
+  reviewed-null outcome - and existing tests already pin each invariant, including
+  `records every remaining force and mechanic gap as a reviewed null outcome` and
+  `backfills equipment for every normalized exercise`.
+  Worth recording for the next auditor: the raw counts are misleading in two ways. First, 83 of 87
+  mechanic nulls and 71 of 77 equipment nulls are stretching/cardio/plyometrics rows, where
+  compound-vs-isolation is not a meaningful classification. Second - **an error I made mid-audit** -
+  cross-referencing only `contentBackfill.ts` (the file this task names) showed equipment as 77
+  *unreviewed* gaps, and I nearly reported that. The equipment rules live in a separate
+  `equipmentBackfill.ts`: exactly 77 entries for exactly 77 nulls. A `null` in the raw JSON is also
+  not "needs no equipment" - that case is already spelled `body only` (111 rows).
+  Gates: 1213 tests across 124 files, lint 0, build incl. `check:public-build`.
+
 - **Catalog search missed exercises when punctuation was typed differently (2026-08-27, task 413):**
   the task asked for a baseline before optimizing, so the catalog was measured in the running app
   against the real 875-exercise library first. **Rendering is not a problem**: toggling a filter
