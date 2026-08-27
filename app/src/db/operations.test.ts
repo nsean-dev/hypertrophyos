@@ -319,6 +319,7 @@ import {
   buildProgramRecordsFromTemplates,
   buildProgressPhotoRecord,
   filterProgressPhotosAt,
+  adaptTemplateExercisesToLatestLogged,
   latestLoggedWeightAt,
   latestProgressionPerformanceByExerciseAt,
   buildExerciseFeedbackRecord,
@@ -5683,5 +5684,70 @@ describe('HypertrophyOS JSON backup', () => {
       'exerciseFeedback',
       'customExercises',
     ])
+  })
+})
+
+/*
+ * The `latest_logged` weight-adaptation path had no coverage at all, which is how it kept a
+ * per-exercise full-table read for so long: the loop called a helper that materialised every
+ * `ExerciseSet` and every `WorkoutExercise` once per template slot, so the cost grew with the
+ * user's entire logging history. Reading once and mapping is only safe if the selection rules are
+ * unchanged, so these pin the behaviour rather than the shape.
+ */
+describe('adaptTemplateExercisesToLatestLogged', () => {
+  const asOf = 1_000
+  const workoutExercises = [
+    { id: 'we_old', exerciseId: 'bench' },
+    { id: 'we_new', exerciseId: 'bench' },
+    { id: 'we_future', exerciseId: 'bench' },
+    { id: 'we_squat_warmup', exerciseId: 'squat' },
+  ]
+  const sets = [
+    loggedSet({ id: 'a', workoutExerciseId: 'we_old', loggedAt: 100, weightKg: 60 }),
+    loggedSet({ id: 'b', workoutExerciseId: 'we_new', loggedAt: 500, weightKg: 80 }),
+    loggedSet({ id: 'c', workoutExerciseId: 'we_future', loggedAt: 5_000, weightKg: 999 }),
+    loggedSet({ id: 'd', workoutExerciseId: 'we_squat_warmup', loggedAt: 400, weightKg: 40, isWarmup: true }),
+  ]
+
+  it('uses the most recent working weight for each slot', () => {
+    const adapted = adaptTemplateExercisesToLatestLogged(
+      [{ exerciseId: 'bench', targetWeightKg: 50 }],
+      sets,
+      workoutExercises,
+      asOf,
+    )
+    expect(adapted[0].targetWeightKg).toBe(80)
+  })
+
+  it('ignores sets logged after the asOf boundary', () => {
+    const adapted = adaptTemplateExercisesToLatestLogged(
+      [{ exerciseId: 'bench', targetWeightKg: 50 }],
+      sets,
+      workoutExercises,
+      asOf,
+    )
+    // 999kg was logged in the future relative to asOf and must not leak into the prescription.
+    expect(adapted[0].targetWeightKg).not.toBe(999)
+  })
+
+  it('keeps the authored target when a slot has no usable history', () => {
+    // squat has only a warm-up set, which is not a working weight.
+    const adapted = adaptTemplateExercisesToLatestLogged(
+      [{ exerciseId: 'squat', targetWeightKg: 70 }],
+      sets,
+      workoutExercises,
+      asOf,
+    )
+    expect(adapted[0].targetWeightKg).toBe(70)
+  })
+
+  it('adapts every slot in one pass and does not mutate the input', () => {
+    const input = [
+      { exerciseId: 'bench', targetWeightKg: 50 },
+      { exerciseId: 'squat', targetWeightKg: 70 },
+    ]
+    const adapted = adaptTemplateExercisesToLatestLogged(input, sets, workoutExercises, asOf)
+    expect(adapted.map((a) => a.targetWeightKg)).toEqual([80, 70])
+    expect(input.map((a) => a.targetWeightKg)).toEqual([50, 70])
   })
 })

@@ -4,6 +4,25 @@
 
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
+
+- **Starting a saved workout got slower the longer you used the app (2026-08-27):** the
+  `latest_logged` weight-adaptation branch looped over the template's slots and called a helper
+  that materialised **all of `exerciseSets` and all of `workoutExercises` on every call**. An
+  N-slot template therefore cost `N x (entire logging history)` reads, so the delay grew with every
+  workout ever logged - worst precisely for the committed users with the most history.
+  The `current_recommendation` branch ten lines below already did it correctly: read once, resolve
+  per exercise. This now matches it, reusing the same pure `latestLoggedWeightAt` helper so the
+  selection rules (warm-up exclusion, the `asOf` boundary) are untouched. The dead per-exercise
+  helper was deleted rather than left to be reused.
+  **The path had no test coverage at all**, which is how it survived. Rather than ship an unverified
+  rewrite, the mapping was extracted as a pure `adaptTemplateExercisesToLatestLogged` - matching how
+  this file already exposes `latestLoggedWeightAt` and `latestProgressionPerformanceByExerciseAt` -
+  and pinned with four tests: most-recent working weight wins, future sets stay out, a slot with
+  only warm-ups keeps its authored target, and the input is not mutated. **Mutation-tested**:
+  blanking the no-history fallback turns two of them red with exact assertions.
+  **Honest limit:** the improvement is structural and certain (N full table reads -> 1), but the
+  wall-clock gain is *unmeasured*. The test environment has no fake-indexeddb, so Dexie read cost
+  could not be benchmarked there, and no number is claimed.
   rest targets, target-duration carry-forward, final progress, and guided auto-advance. The timer
   coverage also checks the one-second deadline boundary before a delayed callback overshoots to zero;
   helper coverage rejects non-positive/non-finite interval targets and formats negative/infinite

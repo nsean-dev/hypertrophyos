@@ -2172,6 +2172,24 @@ export async function createWorkoutFromOnDemand(slug: string): Promise<string> {
 }
 
 /** Get the most recent non‑warmup logged weight (kg) for an exercise. */
+/**
+ * Apply each template slot's most recent logged working weight, reading the logging tables once.
+ *
+ * Pure so the wiring is testable: the DB path supplies the two tables, and the selection rules
+ * (warm-up exclusion, the `asOf` boundary) stay in `latestLoggedWeightAt`. A slot with no usable
+ * history keeps its authored target rather than being blanked.
+ */
+export function adaptTemplateExercisesToLatestLogged<T extends { exerciseId: string; targetWeightKg: number | null }>(
+  templateExercises: readonly T[],
+  sets: readonly ExerciseSet[],
+  workoutExercises: readonly Pick<WorkoutExercise, 'id' | 'exerciseId'>[],
+  asOf: number,
+): T[] {
+  return templateExercises.map((te) => {
+    const latestWeight = latestLoggedWeightAt(sets, workoutExercises, te.exerciseId, asOf)
+    return { ...te, targetWeightKg: latestWeight !== null ? latestWeight : te.targetWeightKg }
+  })
+}
 export function latestLoggedWeightAt(
   sets: readonly ExerciseSet[],
   workoutExercises: readonly Pick<WorkoutExercise, 'id' | 'exerciseId'>[],
@@ -2195,13 +2213,6 @@ export function latestLoggedWeightAt(
   return latestWeight
 }
 
-async function getLatestLoggedWeight(exerciseId: string, asOf = Date.now()): Promise<number | null> {
-  const [sets, workoutExercises] = await Promise.all([
-    db.exerciseSets.toArray(),
-    db.workoutExercises.toArray(),
-  ])
-  return latestLoggedWeightAt(sets, workoutExercises, exerciseId, asOf)
-}
 
 /**
  * Find the most recent logged exercise session for each requested exercise. A session is kept only
@@ -2404,16 +2415,24 @@ export async function createWorkoutFromTemplateWithOptions(
   let progressionByTemplateExerciseId: ReadonlyMap<string, ProgressionRecommendation> | undefined
   if (options.weightAdaptation && options.weightAdaptation !== 'original_template') {
     if (options.weightAdaptation === 'latest_logged') {
-      // Create a new array with updated weights
-      adaptedExercises = []
-      for (const te of tes) {
-        let targetWeightKg = te.targetWeightKg
-        const latestWeight = await getLatestLoggedWeight(te.exerciseId, asOf)
-        if (latestWeight !== null) {
-          targetWeightKg = latestWeight
-        }
-        adaptedExercises.push({ ...te, targetWeightKg })
-      }
+      /*
+       * Read the two logging tables ONCE for the whole template, not once per exercise.
+       *
+       * This loop previously called a per-exercise helper that materialised all of `exerciseSets`
+       * and all of `workoutExercises` on every call, costing N x (entire logging history) reads for
+       * an N-exercise template. That grows with every workout the user logs, so starting a saved
+       * workout with `latest_logged` got slower the longer someone used the app - worst exactly
+       * for the committed users with the most history.
+       *
+       * The `current_recommendation` branch below already reads once and resolves per exercise;
+       * this now matches it, reusing the same pure `latestLoggedWeightAt` helper so the selection
+       * rules (warm-up exclusion, the `asOf` boundary) stay identical.
+       */
+      const [allSets, allWorkoutExercises] = await Promise.all([
+        db.exerciseSets.toArray(),
+        db.workoutExercises.toArray(),
+      ])
+      adaptedExercises = adaptTemplateExercisesToLatestLogged(tes, allSets, allWorkoutExercises, asOf)
     }
     if (options.weightAdaptation === 'current_recommendation') {
       const plan = await getPlanConfig()
