@@ -2,6 +2,31 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **UI refactor — migrated PlanScreen to the shared Button primitive (2026-08-25):** migrated 21
+  eligible action and chip call sites in `features/plan`, reducing raw `<button>` call sites from
+  **38 to 17** and leaving 39 primitive-backed call sites. Visual differences now use the primitive's
+  `primary`/`secondary`/`subtle`/`danger`/`selected` variants plus its `xs`/`sm` sizes and explicit
+  radii; no migrated Button passes conflicting color, padding, or radius utilities through
+  `className` (the only Button class overrides are layout margins/alignment).
+
+  Deliberate raw exceptions remain: the custom full-row `Toggle` switch (its fixed switch geometry
+  and `justify-between` layout); the three Plan/program-settings/program-creator seven-cell
+  training-day grids (grid-cell geometry); the Plan and program focus-exercise choice grids (their
+  `justify-between` card rows and custom border/padding); the two focus-muscle `+`/`−` stepper pairs
+  (fixed `h-7 w-7` controls); the three program-day exercise reorder/remove icon controls (fixed
+  `h-7 w-7` geometry); the multi-line replacement-candidate card buttons (custom surface, border,
+  padding, and text layout); and the three program-day reorder/delete icon controls (fixed
+  `h-8 w-8` geometry). These account for all 17 remaining raw call sites.
+
+  Live Vite/Chrome verification at 375px and 320px with a coarse pointer measured 263 visible
+  interactive controls at each width: minimum width and height **44px**, zero controls below 44px,
+  zero offscreen controls, and `documentElement.scrollWidth === clientWidth` (**375/375** and
+  **320/320**). Focused Plan tests passed **35/35**; the constrained full suite passed **1,186/1,186
+  across 123 files**; lint and production build including `check:public-build` passed. The required
+  exact `npm --prefix app run test -- --run` invocation was also attempted but its unconstrained WSL
+  worker pool stalled at the Vitest banner after about five minutes; the constrained worker gate is
+  the completed full-suite result.
+
 - **P4 — Activity timer-boundary verification (2026-08-23):** expanded timed/cardio activity
   coverage for fake-timer start/pause/resume/reset and elapsed callbacks, wall-clock deadline
 

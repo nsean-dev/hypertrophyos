@@ -145,18 +145,18 @@ function Segmented<T extends string>({
   return (
     <div className="flex flex-wrap gap-1.5">
       {options.map((o) => (
-        <button
+        <Button
           key={o.value}
           type="button"
+          variant={value === o.value ? 'primary' : 'secondary'}
+          size="sm"
+          radius="lg"
           onClick={() => onChange(o.value)}
           disabled={disabled}
           aria-label={ariaLabel ? `${ariaLabel}: ${o.label}` : undefined}
-          className={`rounded-lg px-3 py-1.5 text-sm font-medium ${
-            value === o.value ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-          } disabled:opacity-40`}
         >
           {o.label}
-        </button>
+        </Button>
       ))}
     </div>
   )
@@ -294,14 +294,17 @@ function MachineStationEditor({
                   className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
                 />
               </div>
-              <button
+              <Button
                 type="button"
+                variant="danger"
+                size="xs"
+                radius="md"
                 onClick={() => update(profiles.filter((item) => item.id !== profile.id))}
                 aria-label={`Remove ${profile.name}`}
-                className="mt-5 rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300"
+                className="mt-5"
               >
                 Remove
-              </button>
+              </Button>
             </div>
             <label className="mt-3 block text-xs font-semibold text-ink" htmlFor={`machine-station-exercises-${profile.id}`}>
               Machine exercises
@@ -783,16 +786,18 @@ export default function PlanScreen() {
                         </label>
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1.5">
-                        <button
+                        <Button
                           type="button"
+                          variant="subtle"
+                          size="xs"
+                          radius="md"
                           aria-expanded={expandedProgram === program.id}
                           onClick={() =>
                             setExpandedProgram(expandedProgram === program.id ? null : program.id)
                           }
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted"
                         >
                           {expandedProgram === program.id ? 'Done' : 'Days'}
-                        </button>
+                        </Button>
                         <Button
                           variant="subtle" size="xs" radius="md"
                           aria-expanded={editingProgramId === program.id}
@@ -883,15 +888,17 @@ export default function PlanScreen() {
                             {busyProgram === `archive:${program.id}` ? 'Archiving...' : 'Archive'}
                           </Button>
                         )}
-                        <button
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          radius="md"
                           onClick={() => {
                             void removeProgram(program.id, program.name)
                           }}
                           disabled={busyProgram != null}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300 disabled:opacity-40"
                         >
                           {busyProgram === `delete:${program.id}` ? 'Deleting...' : 'Delete'}
-                        </button>
+                        </Button>
                       </div>
                     </div>
                     {editingProgramId === program.id && (
@@ -1154,12 +1161,14 @@ export default function PlanScreen() {
                         >
                           {active ? 'Active' : 'Use'}
                         </Button>
-                        <button
+                        <Button
+                          variant="danger"
+                          size="xs"
+                          radius="md"
                           onClick={() => removeGymProfile(profile.id)}
-                          className="rounded bg-base-deep px-2 py-1 text-xs text-muted hover:text-rose-300"
                         >
                           Delete
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </div>
@@ -1175,8 +1184,11 @@ export default function PlanScreen() {
           {EQUIPMENT.map((eq) => {
             const on = plan.equipment.includes(eq)
             return (
-              <button
+              <Button
                 key={eq}
+                variant={on ? 'selected' : 'secondary'}
+                size="xs"
+                radius="lg"
                 disabled={plan.bodyweightOnly}
                 onClick={() =>
                   save({
@@ -1184,12 +1196,9 @@ export default function PlanScreen() {
                     equipment: on ? plan.equipment.filter((x) => x !== eq) : [...plan.equipment, eq],
                   })
                 }
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
-                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
-                }`}
               >
                 {eq}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -1338,18 +1347,18 @@ export default function PlanScreen() {
             const on = plan.deprioritizedMuscleGroupIds.includes(muscle.id)
             const disabled = !on && (plan.deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscle.id) > 0)
             return (
-              <button
+              <Button
                 key={muscle.id}
                 type="button"
+                variant={on ? 'selected' : 'secondary'}
+                size="xs"
+                radius="lg"
                 aria-pressed={on}
                 disabled={disabled}
                 onClick={() => toggleDeprioritized(muscle.id)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
-                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
-                }`}
               >
                 {muscle.name}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -1363,18 +1372,18 @@ export default function PlanScreen() {
           {LIMITATION_OPTIONS.map((option) => {
             const on = limitationTags.includes(option.value)
             return (
-              <button
+              <Button
                 key={option.value}
                 type="button"
+                variant={on ? 'selected' : 'secondary'}
+                size="xs"
+                radius="lg"
                 aria-pressed={on}
                 title={option.detail}
                 onClick={() => toggleLimitation(option.value)}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium ${
-                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-surface-2 text-muted'
-                }`}
               >
                 {option.label}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -1560,14 +1569,16 @@ function ProgramSettingsEditor({
         >
           {disabled ? 'Saving...' : 'Save settings'}
         </Button>
-        <button
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
+          radius="lg"
           onClick={onClose}
           disabled={disabled}
-          className="rounded-lg bg-surface-2 px-3 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-40"
         >
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   )
@@ -1684,18 +1695,18 @@ function ProgramEmphasisFields({
               (deprioritizedMuscleGroupIds.length >= PROGRAM_DEPRIORITIZED_LIMIT ||
                 focusPointsFor(muscle.id) > 0)
             return (
-              <button
+              <Button
                 key={muscle.id}
                 type="button"
+                variant={on ? 'selected' : 'subtle'}
+                size="xs"
+                radius="lg"
                 aria-pressed={on}
                 onClick={() => toggleDeprioritized(muscle.id)}
                 disabled={disabled || blocked}
-                className={`rounded-lg px-2.5 py-1 text-xs font-medium disabled:opacity-40 ${
-                  on ? 'bg-accent/15 text-accent ring-1 ring-accent/40' : 'bg-base-deep text-muted'
-                }`}
               >
                 {muscle.name}
-              </button>
+              </Button>
             )
           })}
         </div>
@@ -2317,14 +2328,16 @@ function ProgramDayEditor({
               </option>
             ))}
           </select>
-          <button
+          <Button
             type="button"
+            variant="primary"
+            size="sm"
+            radius="md"
             onClick={() => void addExercise()}
             disabled={exerciseBusy || replacementBusy != null || structuralBusy != null || !selectedExerciseId}
-            className="min-h-11 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
           >
             {exerciseBusy ? 'Adding...' : 'Add exercise'}
-          </button>
+          </Button>
         </div>
         {exerciseOptions.length === 0 && (
           <EmptyState
@@ -2354,15 +2367,17 @@ function ProgramDayEditor({
                 <div className="flex items-start justify-between gap-2">
                   <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
                   <div className="flex shrink-0 gap-1.5">
-                    <button
+                    <Button
                       type="button"
+                      variant="subtle"
+                      size="xs"
+                      radius="md"
                       onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
                       disabled={disabled}
                       aria-label={`Replace ${exerciseName}`}
-                      className="rounded bg-base-deep px-2 py-1 text-xs font-semibold text-muted hover:text-ink disabled:opacity-30"
                     >
                       {replacementSlot === slot.id ? 'Close' : 'Replace'}
-                    </button>
+                    </Button>
                     <button
                       type="button"
                       onClick={() => void moveSlot(slot.id, -1)}
@@ -2418,32 +2433,28 @@ function ProgramDayEditor({
                       aria-label={`Replacement scope for ${exerciseName}`}
                     >
                       <span className="ol-secondary text-muted-deep">Apply to:</span>
-                      <button
+                      <Button
                         type="button"
+                        variant={replacementScope === 'program' ? 'primary' : 'subtle'}
+                        size="xs"
+                        radius="md"
                         aria-pressed={replacementScope === 'program'}
                         onClick={() => setReplacementScope('program')}
                         disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
-                        className={`rounded px-2 py-1 text-eyebrow font-semibold disabled:opacity-40 ${
-                          replacementScope === 'program'
-                            ? 'bg-accent text-accent-ink'
-                            : 'bg-base-deep text-muted hover:text-ink'
-                        }`}
                       >
                         Future program workouts
-                      </button>
-                      <button
+                      </Button>
+                      <Button
                         type="button"
+                        variant={replacementScope === 'current_cycle' ? 'primary' : 'subtle'}
+                        size="xs"
+                        radius="md"
                         aria-pressed={replacementScope === 'current_cycle'}
                         onClick={() => setReplacementScope('current_cycle')}
                         disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
-                        className={`rounded px-2 py-1 text-eyebrow font-semibold disabled:opacity-40 ${
-                          replacementScope === 'current_cycle'
-                            ? 'bg-accent text-accent-ink'
-                            : 'bg-base-deep text-muted hover:text-ink'
-                        }`}
                       >
                         Cycle {cycleIndex + 1} only
-                      </button>
+                      </Button>
                     </div>
                     {replacementCandidates.length === 0 ? (
                       <EmptyState
@@ -2625,22 +2636,26 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
           disabled={busyDay != null}
           className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
         />
-        <button
+        <Button
           type="button"
+          variant="primary"
+          size="sm"
+          radius="md"
           onClick={() => void addBlankDay()}
           disabled={busyDay != null}
-          className="min-h-11 rounded bg-accent px-3 py-2 text-xs font-semibold text-accent-ink disabled:opacity-40"
         >
           {busyDay === 'add-blank' ? 'Adding...' : 'Add blank day'}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
+          variant="secondary"
+          size="sm"
+          radius="md"
           onClick={() => void addRestDay()}
           disabled={busyDay != null}
-          className="min-h-11 rounded bg-surface-2 px-3 py-2 text-xs font-semibold text-muted hover:text-ink disabled:opacity-40"
         >
           {busyDay === 'add-rest' ? 'Adding...' : 'Add rest day'}
-        </button>
+        </Button>
       </div>
       {templates === undefined ? (
         <LoadingState label="Loading saved workouts" variant="skeleton" className="border-0 bg-transparent p-0" />
@@ -2659,16 +2674,18 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
               </option>
             ))}
           </select>
-          <button
+          <Button
             type="button"
+            variant="secondary"
+            size="sm"
+            radius="md"
             onClick={() => {
               void addDay()
             }}
             disabled={busyDay != null || !selectedTemplateId}
-            className="min-h-11 rounded bg-surface-2 px-3 py-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
           >
             {busyDay?.startsWith('add:') ? 'Adding...' : 'Add day'}
-          </button>
+          </Button>
         </div>
       ) : templateList.length > 0 ? (
         <p className="text-xs text-muted-deep">
@@ -2701,28 +2718,32 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-1.5">
-                    <button
+                    <Button
                       type="button"
+                      variant="secondary"
+                      size="xs"
+                      radius="md"
                       aria-expanded={expandedDayId === template.id}
                       onClick={() => setExpandedDayId((current) => current === template.id ? null : template.id)}
                       disabled={disabled}
-                      className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
                     >
                       {expandedDayId === template.id
                         ? 'Close editor'
                         : template.isRestDay === true ? 'View rest day' : 'Edit exercises'}
-                    </button>
+                    </Button>
                     {(template.isRestDay === true || exerciseCount === 0) && (
-                      <button
+                      <Button
                         type="button"
+                        variant="secondary"
+                        size="xs"
+                        radius="md"
                         onClick={() => void toggleRestDay(template.id, template.isRestDay === true)}
                         disabled={disabled}
-                        className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
                       >
                         {busyDay === `rest:${template.id}`
                           ? 'Saving...'
                           : template.isRestDay === true ? 'Mark training day' : 'Mark rest day'}
-                      </button>
+                      </Button>
                     )}
                   <button
                     onClick={() => {
@@ -2746,24 +2767,28 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                   >
                     <ChevronDownIcon className="h-4 w-4" />
                   </button>
-                  <button
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    radius="md"
                     onClick={() => {
                       void copyDay(template.id)
                     }}
                     disabled={disabled}
-                    className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
                   >
                     {busyDay === `copy:${template.id}` ? 'Copying...' : 'Duplicate'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    radius="md"
                     onClick={() => {
                       void renameDay(template.id, template.name)
                     }}
                     disabled={disabled}
-                    className="h-8 rounded bg-surface-2 px-2 text-xs font-medium text-muted hover:text-ink disabled:opacity-30"
                   >
                     {busyDay === `rename:${template.id}` ? 'Renaming...' : 'Rename'}
-                  </button>
+                  </Button>
                   <button
                     onClick={() => {
                       void removeDay(template.id, template.name)
