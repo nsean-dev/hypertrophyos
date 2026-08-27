@@ -1,12 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import {
-  parseWorkoutCsv,
-  parseWorkoutCsvWithStats,
-  toWorkoutCsv,
-  parseExportDate,
-  groupRowsIntoSessions,
-  type ParsedSetRow,
-} from './csv'
+import { formatExportDate, groupRowsIntoSessions, parseExportDate, parseWorkoutCsv, parseWorkoutCsvWithStats, toWorkoutCsv, type ParsedSetRow } from './csv'
 
 /** Build a row directly so we can test export-time guards on values the parser
  *  would otherwise trim (e.g. a leading space before a formula). */
@@ -127,6 +120,36 @@ garbage-date,Bench, 5,60,0,0,0,0,false,, 1`
     const reparsed = parseWorkoutCsv(toWorkoutCsv(rows))
     expect(reparsed.map((r) => r.exercise)).toEqual(rows.map((r) => r.exercise))
     expect(reparsed[1].note).toBe('felt strong')
+  })
+
+  /*
+   * The existing round-trip test above checks the exercise and note columns but never asserted
+   * that the logged INSTANT survives, which is the column users would actually lose sleep over:
+   * it is their training history's dates through an export/import cycle.
+   *
+   * `formatExportDate` writes an explicit UTC stamp (`YYYY-MM-DD HH:MM:SS +0000`) precisely so the
+   * value is unambiguous. That matters because a bare `YYYY-MM-DD` is spec-mandated to parse as UTC
+   * midnight, which renders as the PREVIOUS day for every user west of UTC - observed live at
+   * UTC-7, where an imported `2026-08-20` session displayed as 8/19/2026. The app never emits that
+   * ambiguous form; this pins that it never starts to.
+   */
+  it('preserves the logged instant exactly through serialize/parse', () => {
+    // A non-midnight instant on purpose: UTC midnight would survive even a bare-date format,
+    // so testing with it would make this assertion unable to fail.
+    const loggedAt = Date.parse('2026-08-20T14:37:05Z')
+    const row = mkRow('', { date: formatExportDate(loggedAt), loggedAt })
+
+    const reparsed = parseWorkoutCsv(toWorkoutCsv([row]))
+
+    expect(reparsed).toHaveLength(1)
+    expect(reparsed[0].loggedAt).toBe(loggedAt)
+  })
+
+  it('writes an unambiguous UTC stamp rather than a bare date', () => {
+    // A bare `2026-08-20` would parse as UTC midnight and display a day early west of UTC.
+    const serialized = formatExportDate(Date.parse('2026-08-20T00:00:00Z'))
+    expect(serialized).toBe('2026-08-20 00:00:00 +0000')
+    expect(serialized).not.toMatch(/^\d{4}-\d{2}-\d{2}$/)
   })
 
   it('round-trips embedded commas and escaped quotes in free-text fields', () => {

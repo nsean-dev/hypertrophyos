@@ -5,6 +5,26 @@
 - **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
   regressions to drive all three authored timed rounds with distinct actual durations, per-round
 
+- **Pinned the CSV date round-trip after a false alarm (2026-08-27):** importing a hand-written CSV
+  dated `2026-08-20` displayed the session as **8/19/2026** in the running app at UTC-7. That looked
+  like the UTC-vs-local class this project has already fixed twice (recovery day buckets, export
+  filenames) - but it is **not a bug in the app**. `formatExportDate` writes an explicit
+  `YYYY-MM-DD HH:MM:SS +0000` stamp, the parser reads that exactly, and the shipped sample export
+  uses the same helper, so the app's own export -> import round-trip is lossless. The day shift came
+  from *my* bare `YYYY-MM-DD`, which ECMAScript mandates parsing as UTC midnight.
+  The investigation did surface a genuine gap: the existing `round-trips through serialize/parse`
+  test asserts the exercise and note columns but **never asserted that the logged instant survives**
+  - the one column that is the user's actual training history. Two tests now pin it.
+  **Mutation testing caught a flaw in my own first attempt.** Making `formatExportDate` emit a bare
+  date failed the format guard but *passed* the round-trip test, because I had used UTC midnight -
+  an instant that survives even the ambiguous form. The test could not have failed for the reason it
+  existed. Rewritten against `14:37:05Z`, both tests now go red, the round-trip one reporting the
+  exact 14h37m loss (`1787184000000` vs `1787236625000`).
+  Product note, deliberately not changed: a third-party CSV using bare dates will still shift a day
+  west of UTC, since the lenient fallback accepts that form. Interpreting a bare date as *local*
+  midnight would match intent better, but it would reinterpret existing imports and is a product
+  decision rather than a defect.
+
 - **The active workout screen re-queried your whole training history on every logged set
   (2026-08-27):** `usePreviousExercisePerformance` renders the "last time you did this" line on
   every `ExerciseLogCard`, so an active workout runs it once per exercise. It loaded every
