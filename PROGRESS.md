@@ -2,8 +2,24 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
-- **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
-  regressions to drive all three authored timed rounds with distinct actual durations, per-round
+- **Primary consolidation and gate/dispatcher integrity (2026-08-27):** the repository is back to a
+  single clean `master` worktree; the old button-migration worktree had no unique commits and was
+  removed, and the isolated test-runner worktree was integrated and retired. Commit `46ca657`
+  replaces Vitest's per-file process pool with worker threads on WSL/DrvFS and injects independent
+  scheduled-module accounting, so a zero exit can no longer hide omitted files or unhandled runner
+  errors. The exact current primary passed **1,221/1,221 tests across 124/124 files**, with the
+  reporter confirming `files=124/124 unhandled=0`; lint reported **0 warnings / 0 errors**; the
+  production/public build passed with **1,808 deploy files and 1,746 exercise images**; and
+  `git diff --check` passed.
+
+  Integration exposed a separate local dispatcher bug: task 401 inspected `dispatch.sh`, putting the
+  detector's own `401 Unauthorized` literal into a successful transcript; the old whole-transcript
+  scan disabled healthy `codex-a` and requeued the already-committed task. The ignored local
+  `.agents/dispatch` control plane now requires both a non-zero worker exit and an auth phrase in the
+  final 40 lines. Five shell regressions pass, including the exact self-match shape; `codex-a` was
+  re-enabled against a fresh successful usage snapshot, and task 401 was reconciled to `done` at
+  commit `8431fcc`. A no-assertion metadata token probe left by interrupted work was executed once,
+  then preserved byte-for-byte under `.agents/dispatch/recovered-probes/` instead of being deleted.
 
 - **Progression safety boundaries pinned at the exact edge (2026-08-27, task 410):** the engine had
   20 tests covering each decision, but none at the precise edge where a decision flips - and these
@@ -201,6 +217,9 @@
   **Honest limit:** the improvement is structural and certain (N full table reads -> 1), but the
   wall-clock gain is *unmeasured*. The test environment has no fake-indexeddb, so Dexie read cost
   could not be benchmarked there, and no number is claimed.
+
+- **P4 — Activity timer-boundary verification hardening (2026-08-26):** expanded the activity-card
+  regressions to drive all three authored timed rounds with distinct actual durations, per-round
   rest targets, target-duration carry-forward, final progress, and guided auto-advance. The timer
   coverage also checks the one-second deadline boundary before a delayed callback overshoots to zero;
   helper coverage rejects non-positive/non-finite interval targets and formats negative/infinite
@@ -214,6 +233,7 @@
   `git diff --check` passed. The exact mounted-workspace `npm --prefix app run test` attempt reached
   the Vitest banner but was stopped after the known WSL/DrvFs worker-startup stall (exit 130); no
   test assertion failure occurred.
+
 - **Test infrastructure — complete-suite execution is now enforced, not inferred (2026-08-26):**
   closed the remaining DrvFS/Vitest integrity gap documented below. Vitest 4.1.9's default `forks`
   pool starts a fresh child process for every isolated test file; on this `/mnt/c` checkout those
