@@ -24,11 +24,26 @@
   The primary/secondary weighting, the per-muscle half-lives and the capacity model therefore agree
   with each other on real data, not just on fixtures. Lower Back being *both* the most-loaded and
   the slowest-decaying muscle landing lowest is the half-life table doing its job.
-  **Not verified:** the hand-off into generation. `recoveryDropThreshold` is 35%, so Lower Back and
-  the leg group should be skipped by a session generated now; today is a scheduled rest day so no
-  generate path was offered, and forcing one would have meant mutating the plan. The skip rule
-  itself is unit-tested (`drops a severely fatigued muscle and notes it`); only the pass-through
-  between the two is unexercised end to end.
+  **Update - the hand-off into generation is now verified too.** The earlier entry recorded this as
+  unverified because forcing a generate meant editing the plan; that caution was misplaced on a
+  throwaway instance holding only seeded data. Enabling today as a training day and generating gave:
+
+  ```
+  Built for Leg Day using the split and current recovery.
+    Quadriceps skipped - only 33% recovered
+    Hamstrings skipped - only 32% recovered
+    Glutes     skipped - only 32% recovered
+  Recovery kept these muscles eligible:
+    Calves 77%, Hips / Adductors 100%, Abdominals 100%
+  ```
+
+  The whole chain therefore holds on real data: 419 imported sessions -> genuine per-muscle fatigue
+  -> the generator drops everything under the 35% `recoveryDropThreshold`, names each one with its
+  exact percentage, and builds a 4-exercise session from the muscles that programme never trains.
+  Two setup notes for the next person: writing `scheduleDays` and closing a stale in-progress
+  workout directly in IndexedDB (then reloading so React re-reads) took one step each after the UI
+  route had cost many; and `window.confirm` is auto-dismissed in the automation browser, so any
+  confirm-gated action looks inert until it is stubbed.
 
 - **Measured the query batching that was previously only claimed structurally (2026-08-27):** the
   two performance commits earlier today (`a3a41a4`, `ab5efe8`) each carried the caveat that the
