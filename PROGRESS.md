@@ -2,6 +2,22 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Primary closeout review fixed three gate-level defects (2026-08-27):** final review of the
+  consolidated primary found and fixed issues that narrower task assertions had missed:
+    - `dd2f923` makes catalog search Unicode-aware, lets unaccented input match Latin diacritics,
+      preserves non-Latin names, and treats a nonblank punctuation-only query as no matches instead
+      of silently revealing the full catalog. Library tests now import the production normalizer
+      rather than duplicating its implementation.
+    - `d2aa07c` moves the failure/zero-RIR guard ahead of both progression paths. A completed set at
+      zero RIR or with `hitFailure` now holds the prescription and cannot earn added reps or load;
+      severe rep misses still outrank that guard and deload as specified.
+    - `3dc861a` keeps deploy-relative image paths POSIX-style inside the public-build verifier. The
+      previous native `path.join` produced backslashes on Windows, then the safety gate rejected its
+      own generated path before checking the artifact.
+  Final primary gates: **1,226/1,226 tests across 124/124 scheduled files** with
+  `unhandled=0`; lint **0 warnings / 0 errors**; production/public build **1,808 deploy files and
+  1,746 exercise images**; and `git diff --check` passed.
+
 - **Primary consolidation and gate/dispatcher integrity (2026-08-27):** the repository is back to a
   single clean `master` worktree; the old button-migration worktree had no unique commits and was
   removed, and the isolated test-runner worktree was integrated and retired. Commit `46ca657`
@@ -26,17 +42,20 @@
   are the edges that matter physically. One rep either side of `severeMissReps` decides whether a
   lifter is told to hold or to strip 10% off the bar; one RIR either side of `highRirThreshold`
   decides whether their effort counted at all.
-  Eight tests added, expressed **through `PROGRESSION_CONFIG` rather than literals**, so tuning the
-  config moves the tests with it instead of silently invalidating them:
+  Nine tests now cover these boundaries, expressed **through `PROGRESSION_CONFIG` rather than
+  literals**, so tuning the config moves the tests with it instead of silently invalidating them:
     - hold one rep above the severe-miss edge, deload exactly at it (7 vs 6 with lo=8);
     - the single worst set decides a severe miss - two strong sets must not mask one failed set;
-    - proceed one RIR below the threshold, hold exactly at it (2 vs 3);
-    - `rir: 0` is failure, not spare capacity, so it must never trigger the high-RIR hold;
+    - one RIR below the threshold earns the expected rep step, while the threshold holds (2 vs 3);
+    - `rir: 0` and explicit `hitFailure` both hold, including at the top of the range where load
+      would otherwise increase;
     - a severe miss outranks the incomplete-session guard (order in the engine matters);
     - an incomplete session with no severe miss holds and never increases load.
   **Mutation-tested at both edges**: shifting `severeMiss` from `<=` to `<` reddens three tests,
-  and shifting the RIR compare from `>=` to `>` reddens one - each with an exact assertion.
-  No production code changed; no spec conflict found. Gates: 1221 tests across 124 files, lint 0.
+  and shifting the RIR compare from `>=` to `>` reddens one - each with an exact assertion. Final
+  primary review found that task 410's original zero-RIR assertion only excluded the high-RIR hold
+  and therefore allowed both progression actions despite the spec. The production guard and exact
+  no-increase assertions were corrected in `d2aa07c`.
 
 - **Exercise metadata audit: no gaps to fill (2026-08-27, task 414):** measured inventory of the
   875-row catalog before touching anything, as the task required. Raw-source gaps and how each is
@@ -88,11 +107,12 @@
   matching exercises existed. Fixed with `normalizeSearchText`, applied to both sides of the
   comparison. It is deliberately **not** `normalizeExerciseName`: that one sorts its tokens, which
   makes a multi-word query impossible to match as a contiguous phrase, and a test pins that
-  distinction (`press bench` must not match `Barbell Bench Press`).
-  The Library test's `db/content` mock needed the real normalizer added - stubbing it would have let
-  a broken implementation pass. **Mutation-tested**: restoring the lowercase-only behaviour reddens
-  two tests with exact assertions. Verified live afterwards on the real catalog.
-  Gates: 1213 tests across 124 files, lint 0, build incl. `check:public-build`.
+  distinction (`press bench` must not match `Barbell Bench Press`). Final primary review found two
+  more edge cases in the first fix: its ASCII-only character class erased non-Latin names, while a
+  punctuation-only query normalized to empty and displayed everything. It also found that the
+  Library test duplicated the normalizer rather than importing the production function. `dd2f923`
+  fixes all three and adds exact UI/content regressions for punctuation-only, diacritic, and
+  non-Latin input.
 
 - **Recovery model validated against real history, not fixtures (2026-08-27):** the earlier audit
   confirmed the recovery constants matched `Recovery-Model-Spec.md` (all 14 half-lives, the decay
