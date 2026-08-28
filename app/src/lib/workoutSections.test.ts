@@ -197,3 +197,132 @@ describe('deriveGuidedIndex', () => {
     ])).toBe(2)
   })
 })
+
+/*
+ * Task acceptance: a block holds exactly the selected exercises in source order, never absorbs an
+ * unrelated one, and grouping/ungrouping is presentation-only - it must never touch a logged set or
+ * change which exercise a slot points at.
+ */
+describe('superset grouping invariants', () => {
+  const roster = () => [
+    exercise('a', 0, null),
+    exercise('b', 1, null),
+    exercise('c', 2, null),
+    exercise('d', 3, null),
+  ]
+
+  it('never absorbs the exercise sitting between two selected slots', () => {
+    const next = buildGroupedWorkoutExercises(roster(), new Set(['a', 'c']), 1)
+
+    const sections = buildWorkoutSections(next)
+    expect(sections.map((section) => section.exercises.map((item) => item.id))).toEqual([
+      ['a', 'c'],
+      ['b'],
+      ['d'],
+    ])
+    // 'b' moved aside, but it is still ungrouped and still its own section.
+    expect(next.find((item) => item.id === 'b')?.supersetGroup).toBeNull()
+  })
+
+  it('places the block at the first selected position when the selection spans the whole list', () => {
+    const next = buildGroupedWorkoutExercises(roster(), new Set(['b', 'd']), 7)
+
+    expect(next.map((item) => item.id)).toEqual(['a', 'b', 'd', 'c'])
+    expect(next.map((item) => item.orderIndex)).toEqual([0, 1, 2, 3])
+  })
+
+  it('groups the final two slots without disturbing the ones before them', () => {
+    const next = buildGroupedWorkoutExercises(roster(), new Set(['c', 'd']), 2)
+
+    expect(next.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
+    expect(next.filter((item) => item.supersetGroup === 2).map((item) => item.id)).toEqual(['c', 'd'])
+  })
+
+  it('refuses a group id that is already in use so a block cannot swallow another group', () => {
+    const rows = [
+      exercise('a', 0, 4),
+      exercise('b', 1, 4),
+      exercise('c', 2, null),
+      exercise('d', 3, null),
+    ]
+
+    expect(() => buildGroupedWorkoutExercises(rows, new Set(['c', 'd']), 4)).toThrow(/already in use/)
+  })
+
+  it('refuses an empty selection', () => {
+    expect(() => buildGroupedWorkoutExercises(roster(), new Set([]), 1)).toThrow(/at least two/)
+  })
+
+  it('compacts order indices that arrive with gaps', () => {
+    const sparse = [
+      exercise('a', 0, null),
+      exercise('b', 5, null),
+      exercise('c', 40, null),
+    ]
+
+    const next = buildGroupedWorkoutExercises(sparse, new Set(['a', 'c']), 1)
+
+    expect(next.map((item) => item.orderIndex)).toEqual([0, 1, 2])
+    expect(next.map((item) => item.id)).toEqual(['a', 'c', 'b'])
+  })
+
+  it('leaves every other group untouched when ungrouping an id that is not present', () => {
+    const rows = [
+      exercise('a', 0, 1),
+      exercise('b', 1, 1),
+      exercise('c', 2, 2),
+      exercise('d', 3, 2),
+    ]
+
+    const next = buildUngroupedWorkoutExercises(rows, 99)
+
+    expect(next.map((item) => item.supersetGroup)).toEqual([1, 1, 2, 2])
+    expect(next.map((item) => item.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
+  it('survives grouping and ungrouping the same slots repeatedly', () => {
+    const start = roster()
+
+    let next = buildGroupedWorkoutExercises(start, new Set(['a', 'c']), 1)
+    next = buildUngroupedWorkoutExercises(next, 1)
+    expect(next.every((item) => item.supersetGroup === null)).toBe(true)
+
+    // Re-grouping the same pair must be accepted again, and land in the same shape.
+    const regrouped = buildGroupedWorkoutExercises(next, new Set(['a', 'c']), 1)
+    expect(regrouped.map((item) => item.id)).toEqual(['a', 'c', 'b', 'd'])
+    expect(regrouped.filter((item) => item.supersetGroup === 1).map((item) => item.id)).toEqual(['a', 'c'])
+  })
+
+  it('changes only supersetGroup and orderIndex - never the slot or the exercise it points at', () => {
+    const before = roster()
+    const after = buildGroupedWorkoutExercises(before, new Set(['b', 'd']), 3)
+
+    expect([...after.map((item) => item.id)].sort()).toEqual([...before.map((item) => item.id)].sort())
+    expect(after).toHaveLength(before.length)
+
+    for (const item of after) {
+      const original = before.find((candidate) => candidate.id === item.id)!
+      // Everything the workout is actually executed from must be byte-identical.
+      expect({ ...item, supersetGroup: null, orderIndex: 0 }).toEqual({
+        ...original,
+        supersetGroup: null,
+        orderIndex: 0,
+      })
+      expect(item.exerciseId).toBe(original.exerciseId)
+      expect(item.targetSets).toBe(original.targetSets)
+      expect(item.targetReps).toBe(original.targetReps)
+      expect(item.targetWeightKg).toBe(original.targetWeightKg)
+      expect(item.restSeconds).toBe(original.restSeconds)
+    }
+  })
+
+  it('does not mutate the array it was given', () => {
+    const before = roster()
+    const snapshot = JSON.stringify(before)
+
+    buildGroupedWorkoutExercises(before, new Set(['a', 'c']), 1)
+    buildUngroupedWorkoutExercises(before, 1)
+
+    expect(JSON.stringify(before)).toBe(snapshot)
+  })
+})

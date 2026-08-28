@@ -2,6 +2,61 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Proved the superset ordering and grouping invariants (2026-08-27, task 417):** the pure
+  section builder was already well covered, and `ActiveWorkout` already tested the alternating
+  block, the circuit label, group/ungroup, warm-up exclusion and guided traversal. What was NOT
+  enforced was the spec's requirement that grouping **"assigns a fresh group id"**: only the caller
+  guaranteed it (`operations.ts` uses `max(existing) + 1`), and a reused id fails silently rather
+  than loudly - it merges the new block into the existing group of that number, so the rendered
+  superset would contain slots the user never selected. Since the entire contract of that function
+  is "a block holds exactly the selected exercises", the precondition now lives in the function.
+  Ten tests added for the acceptance criteria that had no coverage: a block never absorbing the
+  exercise sitting between two selected slots, block placement when the selection spans the whole
+  list or the final two slots, empty selections, `orderIndex` gaps being compacted, ungrouping an id
+  that is not present, repeated group/ungroup/regroup cycles, and - the important one - that
+  grouping changes ONLY `supersetGroup` and `orderIndex`, leaving the slot id, exercise id, target
+  sets/reps/weight and rest prescription byte-identical, with the input array never mutated.
+  Mutation-tested: removing the freshness guard reddens one test, and making grouping rewrite
+  `restSeconds` reddens the preservation test. Gates: 1292 tests / 124 files, lint 0, build green.
+
+- **P4 — Hardened gym equipment + limitation filtering (2026-08-27, task 420):** the limitation
+  guard matched raw instruction text, and instructions are prose - prose uses movement words in
+  senses that are not the movement. Measured across the shipped 875-exercise catalog, this removed
+  a great deal of work that is safe for exactly the person who selected the limitation, and in one
+  case inverted the feature outright: **selecting "High impact" removed every low-impact cardio
+  machine in the app** (treadmill walking, elliptical, recumbent bike, stairmaster, step mill),
+  because their shared console boilerplate reads *"you can select a program to run"*, with the
+  Stairmaster additionally blocked by the sentence saying it has *"less impact than running
+  outside"*. Also found: 11 exercises blocked as knee-dominant for hanging on *"a squat rack"*
+  (Barbell Shoulder Press, Ankle Circles); 21 blocked as a hip hinge for *"swing your arms"*; 6
+  blocked by the NEGATIVE cue *"do not swing the weight"*; 17 blocked as horizontal pressing for the
+  Olympic *"dip under the bar"*; seated stretches blocked as spinal flexion for *"sit up straight"*;
+  and a rear-delt row blocked as a bench press because its notes say it *"should resemble a bench
+  press in reverse"*. Instructions now pass through a non-movement-prose strip. Each pattern is a
+  word SENSE rather than a per-exercise patch, and **the exercise name is never stripped**, so every
+  name-based match is untouched and remains the backstop when a strip goes too far.
+  Auditing the reverse direction found the more dangerous half. Seven overhead presses (Arnold,
+  Anti-Gravity, Seesaw and the standing dumbbell presses) and five back-extension movements
+  (Reverse Hyperextension, Superman, Hip Extension with Bands...) were guarded by **nothing at
+  all**, and `Jogging, Treadmill` / `Rope Jumping` matched only through their instructions because
+  `\bjogs?\b` does not match "Jogging". Those markers are now complete, with the overhead addition
+  anchored on "standing" so an incline or flat dumbbell press is not mistaken for overhead work.
+  23 tests added, each named after the catalog sentence that produced it, plus catalog-level tests
+  asserting the user-facing outcome (low-impact cardio survives "High impact"; genuinely
+  high-impact work does not; every limitation leaves at least one usable cardio option) - the
+  synthetic fixtures alone would never have surfaced this. Mutation-tested: disabling the strip
+  reddens 15 tests, reverting the -ing markers 1, the hyperextension markers 1, and loosening the
+  overhead marker fails in BOTH directions. **One of the new tests was itself vacuous on the first
+  attempt** - its fixture kept a second marker, so it stayed green while the thing it guarded was
+  broken - and was rewritten until it went red.
+  The equipment half was audited and needed no change: the backfill already asserts every curated
+  id maps to a genuinely null row inside the equipment vocabulary, and the generator already covers
+  unknown/missing equipment under an allow-list, mapped machine stations, and transient overrides
+  not mutating the saved plan. The one real gap there was that the station normalizer's two SILENT
+  truncations (a 13th station, a 21st exercise per station) were unpinned; both are now asserted
+  through the exported constants, along with the 80-character name truncation and malformed input.
+  Gates: 1292 tests / 124 files, lint 0, build green.
+
 - **P4 — Verified generated-program regeneration provenance (2026-08-27, task 404):** explicit
   regeneration now normalizes omitted legacy focus/deprioritization/focus-lift intent to empty
   stored intent instead of inheriting the current My Plan, while retaining the existing pure

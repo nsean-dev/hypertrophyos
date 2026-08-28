@@ -65,6 +65,17 @@ export function buildGroupedWorkoutExercises(
   if (selected.some((exercise) => exercise.supersetGroup != null)) {
     throw new Error('Selected exercises must be ungrouped.')
   }
+  /*
+   * The spec requires this operation to assign a FRESH group id, and until now only the caller
+   * enforced it (`operations.ts` uses max(existing) + 1). Nothing stopped a reused id, and a reused
+   * id does not fail loudly - it silently merges the new block with the existing group of that
+   * number, so the rendered superset would contain exercises the user never selected. Since the
+   * whole point of this function is that a block holds exactly the selected slots, the precondition
+   * belongs here rather than in one of its callers.
+   */
+  if (ordered.some((exercise) => exercise.supersetGroup === supersetGroup)) {
+    throw new Error('A superset needs a group id that is not already in use.')
+  }
 
   const firstSelectedIndex = ordered.findIndex((exercise) => selectedIds.has(exercise.id))
   const next: WorkoutExercise[] = []
