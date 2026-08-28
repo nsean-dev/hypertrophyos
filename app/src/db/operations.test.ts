@@ -337,6 +337,7 @@ import {
   buildWorkoutRecordsFromTemplate,
   completeWorkout,
   createGeneratedWorkout,
+  createProgressPhoto,
   createWorkoutFromProgramNextDay,
   createWorkout,
   deleteProgram,
@@ -357,6 +358,7 @@ import {
   moveProgramTemplateExercise,
   moveTemplateExerciseInList,
   latestBodyweightMetricAt,
+  MAX_PROGRESS_PHOTO_FILE_BYTES,
   normalizeBodyMetricPatch,
   normalizeProgramFocusExerciseIds,
   normalizeHypertrophyOSBackup,
@@ -785,6 +787,12 @@ async function seedLifecycleProgram(
 const KNOWN = EXERCISES[0].name
 const FAKE = 'Zzz Nonexistent Lift 9000'
 const TINY_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo='
+
+function imageDataUrlForBytes(bytes: number): string {
+  const padding = bytes % 3 === 0 ? '' : bytes % 3 === 1 ? '==' : '='
+  const payloadLength = Math.ceil(bytes / 3) * 4
+  return `data:image/png;base64,${'A'.repeat(payloadLength - padding.length)}${padding}`
+}
 
 function row(p: Partial<ParsedSetRow> = {}): ParsedSetRow {
   return {
@@ -2118,6 +2126,10 @@ describe('past workout backfill', () => {
 })
 
 describe('body metric records', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   it('sanitizes and clamps body-composition fields', () => {
     const patch = normalizeBodyMetricPatch({
       loggedAt: -1,
@@ -2160,9 +2172,46 @@ describe('body metric records', () => {
 
     expect(latestBodyweightMetricAt(metrics, 10)).toEqual(metrics[1])
   })
+
+  it('preserves zero and decimal metrics while dropping negative and malformed values', () => {
+    expect(normalizeBodyMetricPatch({
+      bodyweightKg: 0,
+      bodyFatPct: 12.5,
+      chestCm: -1,
+      waistCm: Number.POSITIVE_INFINITY,
+      hipsCm: '82 cm' as never,
+    })).toEqual({
+      bodyweightKg: 0,
+      bodyFatPct: 12.5,
+      chestCm: null,
+      waistCm: null,
+      hipsCm: null,
+    })
+  })
+
+  it('includes an exact local-today boundary and leaves future metrics in local source storage', async () => {
+    const asOf = 10_000
+    const past = buildBodyMetricRecord({ loggedAt: 9_000, bodyweightKg: 80 }, 'past')
+    const boundary = buildBodyMetricRecord({ loggedAt: asOf, bodyweightKg: 81 }, 'boundary')
+    const future = buildBodyMetricRecord({ loggedAt: asOf + 1, bodyweightKg: 99 }, 'future')
+    await atomicDb.bodyMetrics.bulkPut([past, boundary, future])
+
+    expect((await listBodyMetrics(asOf)).map((metric) => metric.id)).toEqual(['boundary', 'past'])
+    expect(await atomicDb.bodyMetrics.get('future')).toEqual(future)
+  })
+
+  it('returns an empty current metric history without treating future rows as current', async () => {
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 11, bodyweightKg: 80 }, 'future-only'))
+
+    await expect(listBodyMetrics(10)).resolves.toEqual([])
+  })
 })
 
 describe('progress photo records', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   it('sanitizes photo metadata and builds a deterministic local record', () => {
     const photo = buildProgressPhotoRecord(
       {
@@ -2193,6 +2242,36 @@ describe('progress photo records', () => {
     ).toThrow(/png, jpeg, webp, or gif/i)
   })
 
+  it.each([
+    'data:image/png;base64,',
+    'data:image/png;base64,AA=A',
+    'data:image/png;base64,A===',
+    `data:image/png;base64,${'='.repeat(256)}`,
+  ])('rejects an empty or malformed base64 payload without mutating a record (%s)', (imageDataUrl) => {
+    expect(() => buildProgressPhotoRecord({ imageDataUrl })).toThrow(/png, jpeg, webp, or gif/i)
+  })
+
+  it('accepts the exact 6 MB boundary and rejects the first byte over it', () => {
+    const atLimit = imageDataUrlForBytes(MAX_PROGRESS_PHOTO_FILE_BYTES)
+    expect(buildProgressPhotoRecord({ imageDataUrl: atLimit }).imageDataUrl).toBe(atLimit)
+
+    expect(() =>
+      buildProgressPhotoRecord({ imageDataUrl: imageDataUrlForBytes(MAX_PROGRESS_PHOTO_FILE_BYTES + 1) }),
+    ).toThrow(/too large/i)
+  })
+
+  it('rejects invalid photo data before the database write can mutate local storage', async () => {
+    await expect(createProgressPhoto({ imageDataUrl: 'data:image/svg+xml;base64,AAAA' })).rejects.toThrow(
+      /png, jpeg, webp, or gif/i,
+    )
+    expect(await atomicDb.progressPhotos.toArray()).toEqual([])
+
+    await expect(
+      createProgressPhoto({ imageDataUrl: imageDataUrlForBytes(MAX_PROGRESS_PHOTO_FILE_BYTES + 1) }),
+    ).rejects.toThrow(/too large/i)
+    expect(await atomicDb.progressPhotos.toArray()).toEqual([])
+  })
+
   it('keeps future photo dates out of the current gallery boundary', () => {
     const photos = [
       buildProgressPhotoRecord({ takenAt: 11, imageDataUrl: TINY_PNG_DATA_URL }, 'future', 11),
@@ -2200,6 +2279,16 @@ describe('progress photo records', () => {
     ]
 
     expect(filterProgressPhotosAt(photos, 10)).toEqual([photos[1]])
+  })
+
+  it('includes the exact photo boundary, excludes future photos, and keeps an empty gallery empty', async () => {
+    const boundary = buildProgressPhotoRecord({ takenAt: 10, imageDataUrl: TINY_PNG_DATA_URL }, 'boundary', 10)
+    const future = buildProgressPhotoRecord({ takenAt: 11, imageDataUrl: TINY_PNG_DATA_URL }, 'future', 11)
+    await atomicDb.progressPhotos.bulkPut([boundary, future])
+
+    expect((await listProgressPhotos(10)).map((photo) => photo.id)).toEqual(['boundary'])
+    expect(await atomicDb.progressPhotos.get('future')).toEqual(future)
+    expect(await listProgressPhotos(9)).toEqual([])
   })
 })
 

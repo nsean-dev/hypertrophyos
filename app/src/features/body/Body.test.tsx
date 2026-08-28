@@ -1,15 +1,42 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMuscleScoreSeries, useRecovery, useStrength, useStrengthSeries } from '../../ui/hooks'
-import type { MuscleRecoveryState } from '../../types'
+import {
+  createBodyMetric,
+  createProgressPhoto,
+  deleteProgressPhoto,
+  MAX_PROGRESS_PHOTO_FILE_BYTES,
+} from '../../db/operations'
+import { reportError, surface } from '../../ui/errors'
+import { localDayKey } from '../../lib/date'
+import type { BodyMetric, MuscleRecoveryState, ProgressPhoto } from '../../types'
 import Body from './Body'
 import MuscleStrengthDetail from './MuscleStrengthDetail'
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
+
+beforeEach(() => {
+  vi.mocked(useLiveQuery).mockReset().mockReturnValue([])
+  vi.mocked(useRecovery).mockReset().mockReturnValue([])
+  vi.mocked(useStrength).mockReset().mockReturnValue(undefined)
+  vi.mocked(useStrengthSeries).mockReset().mockReturnValue(undefined)
+  vi.mocked(useMuscleScoreSeries).mockReset().mockReturnValue(undefined)
+  vi.mocked(createBodyMetric).mockReset().mockResolvedValue('bm-test')
+  vi.mocked(createProgressPhoto).mockReset().mockResolvedValue('pp-test')
+  vi.mocked(deleteProgressPhoto).mockReset().mockResolvedValue(undefined)
+  vi.mocked(reportError).mockReset()
+  vi.mocked(surface).mockReset()
+})
 
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
@@ -24,7 +51,11 @@ vi.mock('../../db/operations', () => ({
   createProgressPhoto: vi.fn(),
   deleteBodyMetric: vi.fn(),
   deleteProgressPhoto: vi.fn(),
+  filterProgressPhotosAt: vi.fn((photos: Array<{ takenAt: number }>, asOf: number) =>
+    photos.filter((photo) => photo.takenAt <= asOf),
+  ),
   listProgressPhotos: vi.fn(),
+  MAX_PROGRESS_PHOTO_FILE_BYTES: 6_000_000,
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -48,6 +79,56 @@ function recoveryState(muscleGroupId: number, recoveredPct: number): MuscleRecov
   }
 }
 
+function metric(id: string, loggedAt: number, bodyweightKg: number | null, bodyFatPct: number | null = null): BodyMetric {
+  return {
+    id,
+    loggedAt,
+    bodyweightKg,
+    bodyFatPct,
+    chestCm: null,
+    waistCm: null,
+    hipsCm: null,
+    armCm: null,
+    thighCm: null,
+    note: null,
+  }
+}
+
+const TINY_PNG_DATA_URL = 'data:image/png;base64,iVBORw0KGgo='
+
+function photo(
+  id: string,
+  takenAt: number,
+  pose: ProgressPhoto['pose'] = 'front',
+  createdAt = takenAt,
+  imageDataUrl = TINY_PNG_DATA_URL,
+): ProgressPhoto {
+  return {
+    id,
+    takenAt,
+    pose,
+    imageDataUrl,
+    note: null,
+    createdAt,
+  }
+}
+
+function fileWithSize(type: string, size: number): File {
+  const file = new File(['photo'], 'photo', { type })
+  Object.defineProperty(file, 'size', { configurable: true, value: size })
+  return file
+}
+
+function progressPhotoInput(): HTMLInputElement {
+  return document.querySelector('input[type="file"]') as HTMLInputElement
+}
+
+function mockCompositionQueries(rows: BodyMetric[], units: 'kg' | 'lb'): void {
+  vi.mocked(useLiveQuery).mockImplementation((query) =>
+    String(query).includes('bodyMetrics') ? rows : ({ units } as never),
+  )
+}
+
 function renderBody({ withMuscleDetail = false, initialEntry = '/body' }: { withMuscleDetail?: boolean; initialEntry?: string } = {}) {
   return render(
     <MemoryRouter initialEntries={[initialEntry]}>
@@ -63,14 +144,6 @@ function renderBody({ withMuscleDetail = false, initialEntry = '/body' }: { with
 }
 
 describe('Body recovery and muscle navigation', () => {
-  beforeEach(() => {
-    vi.mocked(useLiveQuery).mockReset().mockReturnValue([])
-    vi.mocked(useRecovery).mockReset().mockReturnValue([])
-    vi.mocked(useStrength).mockReset().mockReturnValue(undefined)
-    vi.mocked(useStrengthSeries).mockReset().mockReturnValue(undefined)
-    vi.mocked(useMuscleScoreSeries).mockReset().mockReturnValue(undefined)
-  })
-
   it('shows a loading state while recovery data is unresolved', () => {
     vi.mocked(useRecovery).mockReturnValue(undefined)
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
@@ -229,5 +302,192 @@ describe('Body recovery and muscle navigation', () => {
 
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
     expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('—')
+  })
+})
+
+describe('Body metric and date input boundaries', () => {
+  it('does not save a blank metric form', async () => {
+    const user = userEvent.setup()
+    mockCompositionQueries([], 'kg')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    expect(createBodyMetric).not.toHaveBeenCalled()
+    expect(screen.getByText('Add a value first.')).toBeVisible()
+  })
+
+  it('does not save malformed metric input and gives safe validation copy', () => {
+    mockCompositionQueries([], 'kg')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+    const input = screen.getAllByRole('spinbutton')[0] as HTMLInputElement
+    input.setAttribute('type', 'text')
+    fireEvent.change(input, { target: { value: '82 kg' } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+
+    expect(createBodyMetric).not.toHaveBeenCalled()
+    expect(screen.getByText('Use non-negative numbers for body metrics.')).toBeVisible()
+  })
+
+  it('saves zero and decimal values while converting a pound entry to kilograms', async () => {
+    const morning = new Date(2026, 7, 27, 8).getTime()
+    vi.spyOn(Date, 'now').mockReturnValue(morning)
+    const user = userEvent.setup()
+    mockCompositionQueries([], 'lb')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+    const inputs = screen.getAllByRole('spinbutton')
+    await user.type(inputs[0] as HTMLElement, '220.5')
+    await user.type(inputs[1] as HTMLElement, '0')
+    await user.type(inputs[2] as HTMLElement, '82.5')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(createBodyMetric).toHaveBeenCalledTimes(1))
+    const input = vi.mocked(createBodyMetric).mock.calls[0]?.[0]
+    expect(input?.bodyweightKg).toBeCloseTo(220.5 * 0.45359237, 5)
+    expect(input?.bodyFatPct).toBe(0)
+    expect(input?.chestCm).toBe(82.5)
+    expect(input?.loggedAt).toBe(morning)
+    expect(localDayKey(input?.loggedAt ?? 0)).toBe(localDayKey(morning))
+  })
+
+  it('does not save a negative metric and gives safe validation copy', async () => {
+    mockCompositionQueries([], 'kg')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+    const input = screen.getAllByRole('spinbutton')[1] as HTMLInputElement
+    fireEvent.change(input, { target: { value: '-5' } })
+    fireEvent.submit(input.closest('form') as HTMLFormElement)
+
+    expect(createBodyMetric).not.toHaveBeenCalled()
+    expect(screen.getByText('Use non-negative numbers for body metrics.')).toBeVisible()
+  })
+
+  it('keeps local-today metrics visible while excluding future rows from composition', () => {
+    const now = Date.now()
+    mockCompositionQueries([
+      metric('future', now + 60_000, 99),
+      metric('today', now, 80),
+    ], 'kg')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+
+    expect(screen.getByText('Entries').nextElementSibling).toHaveTextContent('1')
+    expect(screen.getAllByText('80 kg')).toHaveLength(2)
+    expect(screen.queryByText('99 kg')).not.toBeInTheDocument()
+  })
+})
+
+describe('Body progress photos', () => {
+  it('shows the empty gallery and no comparison when there are no photos', () => {
+    renderBody({ initialEntry: '/body?view=photos' })
+
+    expect(screen.getByText('No progress photos yet')).toBeVisible()
+    expect(screen.getByText('No front comparison yet')).toBeVisible()
+    expect(screen.queryByRole('img', { name: /progress photo/ })).not.toBeInTheDocument()
+  })
+
+  it('shows one photo without offering a before/after comparison and deletes it locally', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useLiveQuery).mockReturnValue([photo('only', 100)])
+    vi.stubGlobal('confirm', vi.fn(() => true))
+
+    renderBody({ initialEntry: '/body?view=photos' })
+
+    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('1')
+    expect(screen.getByRole('img', { name: /^Front progress photo from/ })).toBeVisible()
+    expect(screen.getByText('No front comparison yet')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(deleteProgressPhoto).toHaveBeenCalledWith('only')
+    expect(surface).toHaveBeenCalledWith(expect.anything(), 'Could not delete progress photo', expect.any(Function))
+  })
+
+  it('compares the oldest and newest visible photos in the selected pose', async () => {
+    const user = userEvent.setup()
+    const newestFront = photo('new-front', 300, 'front', 300, 'data:image/png;base64,new')
+    const side = photo('side', 250, 'side')
+    const oldestFront = photo('old-front', 100, 'front', 100, 'data:image/png;base64,old')
+    const future = photo('future-front', Date.now() + 60_000)
+    vi.mocked(useLiveQuery).mockReturnValue([newestFront, side, oldestFront, future])
+
+    renderBody({ initialEntry: '/body?view=photos' })
+
+    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('3')
+    expect(screen.getByRole('img', { name: 'Before front progress photo' })).toHaveAttribute('src', 'data:image/png;base64,old')
+    expect(screen.getByRole('img', { name: 'After front progress photo' })).toHaveAttribute('src', 'data:image/png;base64,new')
+
+    await user.selectOptions(screen.getAllByRole('combobox')[1] as HTMLElement, 'side')
+
+    expect(screen.getByText('No side comparison yet')).toBeVisible()
+    expect(screen.queryByRole('img', { name: 'Before side progress photo' })).not.toBeInTheDocument()
+  })
+
+  it('rejects unsupported and over-limit files before any local save', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderBody({ initialEntry: '/body?view=photos' })
+    const input = progressPhotoInput()
+
+    await user.upload(input, fileWithSize('image/png', 1))
+    await user.upload(input, fileWithSize('image/svg+xml', 1))
+    expect(screen.getByText('Choose a PNG, JPEG, WebP, or GIF image. No photo was saved.')).toBeVisible()
+    expect(createProgressPhoto).not.toHaveBeenCalled()
+    expect(input).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Choose a photo first. No photo was saved.')).toBeVisible()
+    expect(createProgressPhoto).not.toHaveBeenCalled()
+
+    await user.upload(input, fileWithSize('image/png', MAX_PROGRESS_PHOTO_FILE_BYTES + 1))
+    expect(screen.getByText('Choose an image 6 MB or smaller. No photo was saved.')).toBeVisible()
+    expect(createProgressPhoto).not.toHaveBeenCalled()
+    expect(input).toHaveValue('')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+    expect(screen.getByText('Choose a photo first. No photo was saved.')).toBeVisible()
+    expect(createProgressPhoto).not.toHaveBeenCalled()
+  })
+
+  it('accepts a file exactly at the 6 MB boundary and cleans up after saving', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderBody({ initialEntry: '/body?view=photos' })
+    const input = progressPhotoInput()
+
+    await user.upload(input, fileWithSize('image/png', MAX_PROGRESS_PHOTO_FILE_BYTES))
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(createProgressPhoto).toHaveBeenCalledTimes(1))
+    expect(input).toHaveValue('')
+    expect(screen.getByText('Saved photo.')).toBeVisible()
+  })
+
+  it('reports a read failure safely without creating a photo or exposing the raw error', async () => {
+    const user = userEvent.setup({ applyAccept: false })
+    renderBody({ initialEntry: '/body?view=photos' })
+    const input = progressPhotoInput()
+    await user.upload(input, fileWithSize('image/png', 1))
+
+    const reader = {
+      result: null as string | null,
+      onerror: null as (() => void) | null,
+      onload: null as (() => void) | null,
+      readAsDataURL: vi.fn(),
+    }
+    reader.readAsDataURL.mockImplementation(() => reader.onerror?.())
+    vi.stubGlobal('FileReader', vi.fn(function MockFileReader() {
+      return reader
+    }))
+
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() =>
+      expect(reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        'Could not save progress photo',
+        expect.objectContaining({ label: 'Retry' }),
+      ),
+    )
+    expect(createProgressPhoto).not.toHaveBeenCalled()
+    expect(screen.queryByText('Could not read photo file.')).not.toBeInTheDocument()
   })
 })

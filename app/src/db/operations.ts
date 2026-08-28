@@ -4638,8 +4638,11 @@ export async function latestBodyMetric(asOf = Date.now()): Promise<BodyMetric | 
 // ---- Progress photos -------------------------------------------------------
 
 const PROGRESS_PHOTO_POSES: readonly ProgressPhotoPose[] = ['front', 'side', 'back', 'other']
-const MAX_PROGRESS_PHOTO_DATA_URL_LENGTH = 8_000_000
-const PROGRESS_PHOTO_DATA_URL_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/i
+/** Decimal bytes; this is also the browser-file boundary enforced by the Body view. */
+export const MAX_PROGRESS_PHOTO_FILE_BYTES = 6_000_000
+const MAX_PROGRESS_PHOTO_DATA_URL_LENGTH =
+  'data:image/jpeg;base64,'.length + Math.ceil(MAX_PROGRESS_PHOTO_FILE_BYTES / 3) * 4
+const PROGRESS_PHOTO_DATA_URL_PREFIX_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,/i
 
 export type ProgressPhotoInput = Pick<ProgressPhoto, 'imageDataUrl'> &
   Partial<Omit<ProgressPhoto, 'id' | 'imageDataUrl' | 'createdAt'>>
@@ -4656,8 +4659,24 @@ function sanitizeProgressPhotoDataUrl(value: unknown): string {
   if (dataUrl.length > MAX_PROGRESS_PHOTO_DATA_URL_LENGTH) {
     throw new Error('Progress photo image data is too large.')
   }
-  if (!PROGRESS_PHOTO_DATA_URL_RE.test(dataUrl)) {
+  if (!PROGRESS_PHOTO_DATA_URL_PREFIX_RE.test(dataUrl)) {
     throw new Error('Progress photo must be a PNG, JPEG, WebP, or GIF image.')
+  }
+  const payload = dataUrl.slice(dataUrl.indexOf(',') + 1)
+  const paddingBytes = payload.endsWith('==') ? 2 : payload.endsWith('=') ? 1 : 0
+  const content = payload.slice(0, payload.length - paddingBytes)
+  const validPadding = paddingBytes === 0 || content.length % 4 === 4 - paddingBytes
+  if (
+    content.length === 0 ||
+    !/^[A-Za-z0-9+/]+$/.test(content) ||
+    payload.length % 4 !== 0 ||
+    !validPadding
+  ) {
+    throw new Error('Progress photo must be a PNG, JPEG, WebP, or GIF image.')
+  }
+  const decodedBytes = (payload.length / 4) * 3 - paddingBytes
+  if (decodedBytes > MAX_PROGRESS_PHOTO_FILE_BYTES) {
+    throw new Error('Progress photo image data is too large.')
   }
   return dataUrl
 }

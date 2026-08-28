@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Body metrics and local progress-photo boundaries hardened (2026-08-27, task 402):** the Body
+  surfaces now match the `BodyMetric` and `ProgressPhoto` history contracts instead of relying on
+  browser-native constraints or query order. Blank, malformed, zero, negative, decimal, and lb/kg
+  metric inputs are covered; a date-only snapshot entered before local noon is stamped at the
+  current instant so today's row is visible immediately; and future rows are excluded before
+  latest-value, trend, count, gallery, or same-pose comparison selection. Photo selection accepts
+  only PNG/JPEG/WebP/GIF, clears stale valid files after a rejected replacement, preserves a stable
+  timestamp through retry, and reports read failures without exposing raw errors or writing a row.
+  The UI and database now share the exact **6,000,000-byte** limit. Database validation checks the
+  decoded base64 size, rejects empty/internal/excess-padding payloads in constant time, and accepts
+  the exact boundary while rejecting the first byte over it before local mutation. Before/after
+  comparison is explicitly sorted by `takenAt`, `createdAt`, and id, then chooses the oldest and
+  newest visible rows for the selected pose.
+  Final gates: focused body/operations coverage **211/211**; full suite **1,247/1,247 tests across
+  124/124 scheduled files** with `unhandled=0`; lint **0 warnings / 0 errors**; production/public
+  build **1,808 deploy files and 1,746 exercise images**; and `git diff --check` passed. The full
+  suite still emits the pre-existing React `act(...)` warnings in WorkoutDetail/Settings tests;
+  they are outside this slice and did not produce unhandled runner errors.
+
 - **Primary closeout review fixed four gate-level defects (2026-08-27):** final review of the
   consolidated primary found and fixed issues that narrower task assertions had missed:
     - `dd2f923` makes catalog search Unicode-aware, lets unaccented input match Latin diacritics,

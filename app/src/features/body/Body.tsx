@@ -8,13 +8,15 @@ import {
   createProgressPhoto,
   deleteBodyMetric,
   deleteProgressPhoto,
+  filterProgressPhotosAt,
   listProgressPhotos,
+  MAX_PROGRESS_PHOTO_FILE_BYTES,
   type BodyMetricInput,
   type ProgressPhotoInput,
 } from '../../db/operations'
 import { FRESH_THRESHOLD } from '../../engines/recovery'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
-import { localDayKey } from '../../lib/date'
+import { localDateInputToMs, localDayKey } from '../../lib/date'
 import { filterRowsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
@@ -27,8 +29,8 @@ import type { BodyMetric, ProgressPhoto, ProgressPhotoPose, Region, Units } from
 import { Button } from '../../ui'
 
 const DAY_MS = 86_400_000
-const MAX_PROGRESS_PHOTO_FILE_BYTES = 6_000_000
 const REGIONS: Region[] = ['push', 'pull', 'legs', 'core']
+const PROGRESS_PHOTO_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 const PHOTO_POSES: { value: ProgressPhotoPose; label: string }[] = [
   { value: 'front', label: 'Front' },
   { value: 'side', label: 'Side' },
@@ -104,10 +106,13 @@ function Bar({ name, pct, label }: { name: string; pct: number; label: string })
   )
 }
 
-function dateInputToMs(value: string): number {
-  const [year, month, day] = value.split('-').map(Number)
-  if (!year || !month || !day) return Date.now()
-  return new Date(year, month - 1, day, 12).getTime()
+function dateInputToMs(value: string, now = Date.now()): number | null {
+  const parsed = localDateInputToMs(value)
+  if (parsed == null) return null
+  // A date-only entry for today must not be future-dated during the morning. Keep historical and
+  // future dates at local midday (the shared date helper's DST-safe representation), but stamp
+  // today's entry at the current instant so it is immediately visible at the inclusive boundary.
+  return localDayKey(parsed) === localDayKey(now) ? now : parsed
 }
 
 function formatDate(ms: number): string {
@@ -120,7 +125,8 @@ function formatDelta(delta: number, suffix = ''): string {
 }
 
 function numberValue(metric: BodyMetric, key: BodyMetricNumberKey): number | null {
-  return metric[key]
+  const value = metric[key]
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 function latestPair(metrics: BodyMetric[], key: BodyMetricNumberKey): [number | null, number | null] {
@@ -228,7 +234,9 @@ function BodyCompositionView() {
     return <LoadingState label="Loading body composition" />
   }
 
-  const metrics = filterRowsAt(metricRows, Date.now())
+  const metrics = filterRowsAt(metricRows, Date.now()).sort(
+    (a, b) => b.loggedAt - a.loggedAt || b.id.localeCompare(a.id),
+  )
 
   const [latestWeightKg, previousWeightKg] = latestPair(metrics, 'bodyweightKg')
   const [latestBodyFat, previousBodyFat] = latestPair(metrics, 'bodyFatPct')
@@ -260,9 +268,19 @@ function BodyCompositionView() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
+    const loggedAt = dateInputToMs(form.loggedAt)
+    if (loggedAt == null) {
+      setMessage('Choose a valid snapshot date.')
+      return
+    }
+    const metricValues = [form.weight, form.bodyFat, form.chest, form.waist, form.hips, form.arm, form.thigh]
+    if (metricValues.some((value) => value.trim() !== '' && parseMetric(value) == null)) {
+      setMessage('Use non-negative numbers for body metrics.')
+      return
+    }
     const bodyweightKg = displayWeightInputToKg(form.weight, units)
     const input: BodyMetricInput = {
-      loggedAt: dateInputToMs(form.loggedAt),
+      loggedAt,
       bodyweightKg,
       bodyFatPct: parseMetric(form.bodyFat),
       chestCm: parseMetric(form.chest),
@@ -459,8 +477,11 @@ function ProgressPhotosView() {
     return <LoadingState label="Loading progress photos" />
   }
 
-  const latest = photos[0]
-  const comparePhotos = photos.filter((photo) => photo.pose === comparePose)
+  const visiblePhotos = [...filterProgressPhotosAt(photos, Date.now())].sort(
+    (a, b) => b.takenAt - a.takenAt || b.createdAt - a.createdAt || b.id.localeCompare(a.id),
+  )
+  const latest = visiblePhotos[0]
+  const comparePhotos = visiblePhotos.filter((photo) => photo.pose === comparePose)
   const beforePhoto = comparePhotos[comparePhotos.length - 1] ?? null
   const afterPhoto = comparePhotos[0] ?? null
 
@@ -470,26 +491,33 @@ function ProgressPhotosView() {
   }
 
   function onFileChange(file: File | null) {
-    setSelectedFile(file)
     setMessage(null)
-    if (!file) return
-    if (!file.type.startsWith('image/')) {
-      setMessage('Choose an image file. No photo was saved.')
+    if (!file) {
       setSelectedFile(null)
+      if (fileRef.current) fileRef.current.value = ''
+      return
+    }
+    const mimeType = file.type.trim().toLowerCase()
+    if (!PROGRESS_PHOTO_MIME_TYPES.has(mimeType)) {
+      setSelectedFile(null)
+      setMessage('Choose a PNG, JPEG, WebP, or GIF image. No photo was saved.')
+      if (fileRef.current) fileRef.current.value = ''
       return
     }
     if (file.size > MAX_PROGRESS_PHOTO_FILE_BYTES) {
-      setMessage('Choose an image under 6 MB. No photo was saved.')
+      setMessage('Choose an image 6 MB or smaller. No photo was saved.')
       setSelectedFile(null)
       if (fileRef.current) fileRef.current.value = ''
+      return
     }
+    setSelectedFile(file)
   }
 
-  async function savePhoto(file: File, photoForm: ProgressPhotoFormState) {
+  async function savePhoto(file: File, photoForm: ProgressPhotoFormState, takenAt: number) {
     setSaving(true)
     try {
       const input: ProgressPhotoInput = {
-        takenAt: dateInputToMs(photoForm.takenAt),
+        takenAt,
         pose: photoForm.pose,
         imageDataUrl: await readFileAsDataUrl(file),
         note: photoForm.note,
@@ -502,7 +530,7 @@ function ProgressPhotosView() {
     } catch (err) {
       reportError(err, 'Could not save progress photo', {
         label: 'Retry',
-        onClick: () => void savePhoto(file, photoForm),
+        onClick: () => void savePhoto(file, photoForm, takenAt),
       })
     } finally {
       setSaving(false)
@@ -515,7 +543,12 @@ function ProgressPhotosView() {
       setMessage('Choose a photo first. No photo was saved.')
       return
     }
-    await savePhoto(selectedFile, form)
+    const takenAt = dateInputToMs(form.takenAt)
+    if (takenAt == null) {
+      setMessage('Choose a valid photo date.')
+      return
+    }
+    await savePhoto(selectedFile, form, takenAt)
   }
 
   return (
@@ -523,7 +556,7 @@ function ProgressPhotosView() {
       <div className="grid grid-cols-2 gap-3">
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Photos</p>
-          <p className="ol-numeric-readout text-ink">{photos.length}</p>
+          <p className="ol-numeric-readout text-ink">{visiblePhotos.length}</p>
           <p className="mt-1 text-xs text-muted-deep">{latest ? formatDate(latest.takenAt) : 'Add a photo to begin'}</p>
         </div>
         <div className="ol-card p-4">
@@ -611,7 +644,7 @@ function ProgressPhotosView() {
         )}
       </section>
 
-      {photos.length === 0 ? (
+      {visiblePhotos.length === 0 ? (
         <EmptyState
           title="No progress photos yet"
           description="Your photo timeline is empty because no photo has been saved."
@@ -619,7 +652,7 @@ function ProgressPhotosView() {
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {photos.map((photo) => (
+          {visiblePhotos.map((photo) => (
             <ProgressPhotoCard key={photo.id} photo={photo} />
           ))}
         </ul>
