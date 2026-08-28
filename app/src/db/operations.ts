@@ -3551,6 +3551,13 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
   const nextRevision = programRevisionOf(initialProgram) + (requiresNewRevision ? 1 : 0)
 
   const generatorInput = await getCurrentGeneratorInput()
+  // Program intent is a snapshot. Optional fields on legacy rows mean "no stored intent", not
+  // "inherit the current My Plan" during an explicit regeneration. Normalize once here so the
+  // shared generation-plan builder can keep its creation-time fallback semantics unchanged.
+  const storedEmphasis = normalizeProgramEmphasis({
+    focusMuscleTargets: initialProgram.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: initialProgram.deprioritizedMuscleGroupIds,
+  })
   const generationPlan = buildProgramGenerationPlan(generatorInput.plan, {
     workoutsPerWeek: initialProgram.workoutsPerWeek,
     scheduleDays: initialProgram.scheduleDays,
@@ -3558,9 +3565,9 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
     trainingSplit: initialProgram.trainingSplit,
     goal: initialProgram.goal,
     gymProfileId: initialProgram.gymProfileId,
-    focusMuscleTargets: initialProgram.focusMuscleTargets,
-    deprioritizedMuscleGroupIds: initialProgram.deprioritizedMuscleGroupIds,
-    focusExerciseIds: initialProgram.focusExerciseIds,
+    focusMuscleTargets: storedEmphasis.focusMuscleTargets,
+    deprioritizedMuscleGroupIds: storedEmphasis.deprioritizedMuscleGroupIds,
+    focusExerciseIds: normalizeProgramFocusExerciseIds(initialProgram.focusExerciseIds),
   })
   const generatedWorkouts = splitDaysForTrainingSplit(
     generationPlan.trainingSplit,

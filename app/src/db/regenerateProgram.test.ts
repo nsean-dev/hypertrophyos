@@ -42,12 +42,12 @@ const mocks = vi.hoisted(() => ({
   settings: { bodyweightKg: 80 },
   db: {
     programs: { get: vi.fn(), put: vi.fn() },
-    workouts: { toArray: vi.fn() },
+    workouts: { toArray: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     workoutTemplates: { where: vi.fn(), bulkPut: vi.fn(), bulkDelete: vi.fn() },
     templateExercises: { where: vi.fn(), toArray: vi.fn(), bulkPut: vi.fn() },
-    programCycleOverrides: { where: vi.fn() },
-    exerciseSets: { where: vi.fn() },
-    workoutExercises: { bulkGet: vi.fn() },
+    programCycleOverrides: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
+    exerciseSets: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
+    workoutExercises: { bulkGet: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     exerciseFeedback: { toArray: vi.fn() },
     transaction: vi.fn(),
   },
@@ -193,6 +193,24 @@ describe('regenerateGeneratedProgram', () => {
     mocks.db.programs.get.mockReset().mockResolvedValue(program)
     mocks.db.programs.put.mockReset().mockResolvedValue(undefined)
     mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
+    for (const mutation of [
+      mocks.db.workouts.put,
+      mocks.db.workouts.bulkPut,
+      mocks.db.workouts.delete,
+      mocks.db.workouts.bulkDelete,
+      mocks.db.workoutExercises.put,
+      mocks.db.workoutExercises.bulkPut,
+      mocks.db.workoutExercises.delete,
+      mocks.db.workoutExercises.bulkDelete,
+      mocks.db.exerciseSets.put,
+      mocks.db.exerciseSets.bulkPut,
+      mocks.db.exerciseSets.delete,
+      mocks.db.exerciseSets.bulkDelete,
+      mocks.db.programCycleOverrides.put,
+      mocks.db.programCycleOverrides.bulkPut,
+      mocks.db.programCycleOverrides.delete,
+      mocks.db.programCycleOverrides.bulkDelete,
+    ]) mutation.mockReset()
     mocks.db.exerciseFeedback.toArray.mockReset().mockResolvedValue([])
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
       aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
@@ -257,6 +275,134 @@ describe('regenerateGeneratedProgram', () => {
     expect(mocks.db.workouts.toArray).toHaveBeenCalled()
   })
 
+  it('uses stored cadence and goal intent over the current plan while keeping live context', async () => {
+    const livePlan = {
+      ...mocks.plan,
+      workoutsPerWeek: 6,
+      scheduleDays: [0, 2, 4, 6],
+      sessionDurationMin: 20,
+      trainingSplit: 'push_pull_legs' as const,
+      goal: 'strength' as const,
+      activeGymProfileId: 'live-gym',
+      focusExerciseIds: ['live-focus'],
+      focusMuscleTargets: [{ muscleGroupId: 9, points: 1 }],
+      deprioritizedMuscleGroupIds: [10],
+    }
+    const storedProgram: Program = {
+      ...program,
+      workoutsPerWeek: 2,
+      scheduleDays: [1, 3],
+      sessionDurationMin: 75,
+      trainingSplit: 'upper_lower',
+      goal: 'endurance',
+      gymProfileId: 'stored-gym',
+      focusMuscleTargets: [{ muscleGroupId: 1, points: 2 }],
+      deprioritizedMuscleGroupIds: [4],
+      focusExerciseIds: ['bench'],
+    }
+    const livePlanBefore = structuredClone(livePlan)
+    mocks.getPlanConfig.mockResolvedValue(livePlan)
+    mocks.db.programs.get.mockResolvedValue(storedProgram)
+    mocks.splitDaysForTrainingSplit.mockReturnValue(['upper', 'lower'])
+    let nextId = 0
+    mocks.newId.mockImplementation((prefix: string) => `${prefix}-generated-${++nextId}`)
+
+    await regenerateGeneratedProgram(storedProgram.id)
+
+    expect(mocks.splitDaysForTrainingSplit).toHaveBeenCalledWith('upper_lower', 2)
+    expect(mocks.generateWorkout).toHaveBeenCalledTimes(2)
+    for (const [input] of mocks.generateWorkout.mock.calls) {
+      expect((input as GeneratorInput).plan).toMatchObject({
+        workoutsPerWeek: 2,
+        scheduleDays: [1, 3],
+        sessionDurationMin: 75,
+        trainingSplit: 'upper_lower',
+        goal: 'endurance',
+        activeGymProfileId: 'stored-gym',
+        focusExerciseIds: ['bench'],
+        focusMuscleTargets: [{ muscleGroupId: 1, points: 2 }],
+        deprioritizedMuscleGroupIds: [4],
+      })
+    }
+    expect(livePlan).toEqual(livePlanBefore)
+    expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({
+      id: storedProgram.id,
+      workoutsPerWeek: 2,
+      scheduleDays: [1, 3],
+      sessionDurationMin: 75,
+      trainingSplit: 'upper_lower',
+      goal: 'endurance',
+      gymProfileId: 'stored-gym',
+    }))
+  })
+
+  it('treats missing optional stored intent as empty instead of inheriting the live plan', async () => {
+    const livePlan = {
+      ...mocks.plan,
+      focusExercisesEnabled: true,
+      focusExerciseIds: ['live-focus'],
+      focusMuscleTargets: [{ muscleGroupId: 9, points: 3 }],
+      deprioritizedMuscleGroupIds: [10],
+    }
+    const legacyProgram: Program = {
+      ...program,
+      status: 'active',
+      focusMuscleTargets: undefined,
+      deprioritizedMuscleGroupIds: undefined,
+      focusExerciseIds: undefined,
+    }
+    const before = structuredClone(legacyProgram)
+    mocks.getPlanConfig.mockResolvedValue(livePlan)
+    mocks.db.programs.get.mockResolvedValue(legacyProgram)
+
+    await regenerateGeneratedProgram(legacyProgram.id)
+
+    const [generatorCall] = mocks.generateWorkout.mock.calls
+    if (!generatorCall) throw new Error('Generator was not called.')
+    const generationPlan = (generatorCall[0] as GeneratorInput).plan
+    expect(generationPlan.focusExercisesEnabled).toBe(false)
+    expect(generationPlan.focusExerciseIds).toEqual([])
+    expect(generationPlan.focusMuscleTargets).toEqual([])
+    expect(generationPlan.deprioritizedMuscleGroupIds).toEqual([])
+    expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({
+      focusExerciseIds: [],
+      focusMuscleTargets: [],
+      deprioritizedMuscleGroupIds: [],
+    }))
+    expect(legacyProgram).toEqual(before)
+    expect(livePlan.focusExerciseIds).toEqual(['live-focus'])
+    expect(livePlan.focusMuscleTargets).toEqual([{ muscleGroupId: 9, points: 3 }])
+  })
+
+  it.each([
+    ['trainingSplit', 'not-a-split', /invalid program training split/i],
+    ['goal', 'not-a-goal', /invalid program goal/i],
+  ] as const)('rejects an invalid stored %s before committing a replacement', async (field, value, message) => {
+    const invalidProgram = { ...program, status: 'active', [field]: value } as unknown as Program
+    const before = structuredClone(invalidProgram)
+    mocks.db.programs.get.mockResolvedValue(invalidProgram)
+
+    await expect(regenerateGeneratedProgram(invalidProgram.id)).rejects.toThrow(message)
+
+    expect(mocks.db.transaction).not.toHaveBeenCalled()
+    expect(mocks.db.programs.put).not.toHaveBeenCalled()
+    expect(mocks.generateWorkout).not.toHaveBeenCalled()
+    expect(invalidProgram).toEqual(before)
+  })
+
+  it('rejects an empty generated result while leaving the active program untouched', async () => {
+    const activeProgram = { ...program, status: 'active' as const }
+    const before = structuredClone(activeProgram)
+    mocks.db.programs.get.mockResolvedValue(activeProgram)
+    mocks.splitDaysForTrainingSplit.mockReturnValue([])
+
+    await expect(regenerateGeneratedProgram(activeProgram.id)).rejects.toThrow(/at least one program day/i)
+
+    expect(mocks.db.transaction).not.toHaveBeenCalled()
+    expect(mocks.db.programs.put).not.toHaveBeenCalled()
+    expect(activeProgram).toEqual(before)
+  })
+
   it('creates a new revision after a program workout without mutating source rows', async () => {
     mocks.db.workouts.toArray.mockResolvedValue([programWorkout])
 
@@ -294,6 +440,91 @@ describe('regenerateGeneratedProgram', () => {
       expect.objectContaining({ programRevision: 1 }),
     ])
     expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({ revision: 1 }))
+  })
+
+  it('retains prior source and workout provenance across repeated regeneration', async () => {
+    const activeProgram: Program = { ...program, status: 'active', revision: 0 }
+    const historicalWorkout = structuredClone(programWorkout)
+    const historicalTemplate = structuredClone(oldTemplate)
+    const historicalTemplateExercise = { id: 'te-old', templateId: historicalTemplate.id }
+    let storedProgram = structuredClone(activeProgram)
+    let templateRows = [historicalTemplate]
+    let templateExerciseRows = [historicalTemplateExercise]
+    let nextId = 0
+
+    mocks.newId.mockImplementation((prefix: string) => `${prefix}-${++nextId}`)
+    mocks.db.programs.get.mockImplementation(async () => structuredClone(storedProgram))
+    mocks.db.programs.put.mockImplementation(async (next: Program) => {
+      storedProgram = structuredClone(next)
+    })
+    mocks.db.workouts.toArray.mockResolvedValue([historicalWorkout])
+    mocks.db.workoutTemplates.where.mockImplementation((key: unknown) => {
+      if (key !== 'programId') return { delete: vi.fn().mockResolvedValue(1) }
+      return {
+        equals: vi.fn().mockImplementation((programId: string) => ({
+          toArray: vi.fn().mockResolvedValue(
+            templateRows
+              .filter((template) => template.programId === programId)
+              .map((template) => structuredClone(template)),
+          ),
+        })),
+      }
+    })
+    mocks.db.templateExercises.toArray.mockImplementation(async () =>
+      templateExerciseRows.map((exercise) => structuredClone(exercise)),
+    )
+    mocks.db.workoutTemplates.bulkPut.mockImplementation(async (rows: WorkoutTemplate[]) => {
+      templateRows = [
+        ...templateRows.filter((existing) => !rows.some((row) => row.id === existing.id)),
+        ...rows.map((row) => structuredClone(row)),
+      ]
+    })
+    mocks.db.templateExercises.bulkPut.mockImplementation(async (rows: Array<{ id: string; templateId: string }>) => {
+      templateExerciseRows = [
+        ...templateExerciseRows.filter((existing) => !rows.some((row) => row.id === existing.id)),
+        ...rows.map((row) => structuredClone(row)),
+      ]
+    })
+
+    await regenerateGeneratedProgram(activeProgram.id)
+    await regenerateGeneratedProgram(activeProgram.id)
+
+    expect(storedProgram.revision).toBe(2)
+    expect(mocks.db.programs.put.mock.calls.map(([row]) => (row as Program).revision)).toEqual([1, 2])
+    expect(templateRows.find((template) => template.id === historicalTemplate.id)).toEqual(historicalTemplate)
+    expect(templateRows.map((template) => template.id)).toEqual(['wt-old', 'wt-1', 'wt-3'])
+    expect(templateRows.map((template) => template.programRevision ?? 0)).toEqual([0, 1, 2])
+    expect(templateExerciseRows.find((exercise) => exercise.id === historicalTemplateExercise.id)).toEqual(
+      historicalTemplateExercise,
+    )
+    expect(historicalWorkout).toEqual(programWorkout)
+    expect(
+      templateRows
+        .filter((template) => (template.programRevision ?? 0) === storedProgram.revision)
+        .map((template) => template.id),
+    ).toEqual(['wt-3'])
+    expect(mocks.db.workoutTemplates.bulkDelete).not.toHaveBeenCalled()
+    expect(mocks.db.templateExercises.where).not.toHaveBeenCalledWith({ templateId: historicalTemplate.id })
+    for (const mutation of [
+      mocks.db.workouts.put,
+      mocks.db.workouts.bulkPut,
+      mocks.db.workouts.delete,
+      mocks.db.workouts.bulkDelete,
+      mocks.db.workoutExercises.put,
+      mocks.db.workoutExercises.bulkPut,
+      mocks.db.workoutExercises.delete,
+      mocks.db.workoutExercises.bulkDelete,
+      mocks.db.exerciseSets.put,
+      mocks.db.exerciseSets.bulkPut,
+      mocks.db.exerciseSets.delete,
+      mocks.db.exerciseSets.bulkDelete,
+      mocks.db.programCycleOverrides.put,
+      mocks.db.programCycleOverrides.bulkPut,
+      mocks.db.programCycleOverrides.delete,
+      mocks.db.programCycleOverrides.bulkDelete,
+    ]) {
+      expect(mutation).not.toHaveBeenCalled()
+    }
   })
 
   it('ignores future-dated history when rebuilding generator input', async () => {

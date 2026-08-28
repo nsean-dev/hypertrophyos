@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified generated-program regeneration provenance (2026-08-27, task 404):** explicit
+  regeneration now normalizes omitted legacy focus/deprioritization/focus-lift intent to empty
+  stored intent instead of inheriting the current My Plan, while retaining the existing pure
+  generator contract and revision-safe transaction. Added focused coverage for stored cadence/goal
+  settings versus live context, missing intent, invalid split/goal rejection, empty generation,
+  repeated revision creation, prior template/slot/workout provenance, current-cycle overlays,
+  prior performance, and future-dated history. The tests assert that failures before commit leave
+  an active program unchanged and that regeneration never mutates workout, workout-exercise, set,
+  or overlay rows. Verification: focused regeneration suite **10/10**, lint **0 warnings / 0
+  errors**, production/public build passed (**1,808 deploy files and 1,746 exercise images**),
+  `git diff --check` passed, and the required full suite passed (**1,282/1,282 tests across
+  124/124 files**, `unhandled=0`).
+
 - **Body metrics and local progress-photo boundaries hardened (2026-08-27, task 402):** the Body
   surfaces now match the `BodyMetric` and `ProgressPhoto` history contracts instead of relying on
   browser-native constraints or query order. Blank, malformed, zero, negative, decimal, and lb/kg
