@@ -121,13 +121,20 @@ import type {
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 8
+/*
+ * Exported so the compatibility matrix in the tests is driven by the real values rather than by
+ * copies of them. The pairing of these two constants is the load-bearing part: export always writes
+ * BACKUP_VERSION, and restore accepts only ACCEPTED_BACKUP_VERSIONS, so if the two ever drift apart
+ * the app starts producing backups it cannot itself restore - the failure only shows up later, when
+ * a user tries to recover.
+ */
+export const BACKUP_VERSION = 8
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
 // photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises; v1-v6
 // files predate generator explanations; v1-v7 files predate cycle-only exercise replacements.
 // Missing arrays and optional fields normalize to their documented empty/null defaults.
-const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+export const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'

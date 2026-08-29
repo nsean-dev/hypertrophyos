@@ -361,6 +361,8 @@ import {
   MAX_PROGRESS_PHOTO_FILE_BYTES,
   normalizeBodyMetricPatch,
   normalizeProgramFocusExerciseIds,
+  ACCEPTED_BACKUP_VERSIONS,
+  BACKUP_VERSION,
   normalizeHypertrophyOSBackup,
   normalizeProgramExport,
   normalizeWorkoutTemplateExport,
@@ -5618,8 +5620,134 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('rejects an unsupported backup version', () => {
     const f = v4Fixture()
-    f.version = 9
+    // Derived, not hardcoded: a literal 9 silently stops testing a rejection the day the current
+    // version becomes 9.
+    f.version = BACKUP_VERSION + 1
     expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
+  })
+
+  /*
+   * BACKUP VERSION COMPATIBILITY MATRIX.
+   *
+   * The individual version behaviours are covered by the tests above (v1 empty templates, v3 gym
+   * profiles, v5 feedback rest targets, v7 explanations, and so on). What none of them covered is
+   * the RELATIONSHIP between the two constants that govern the whole scheme:
+   *
+   *   export always writes BACKUP_VERSION; restore accepts only ACCEPTED_BACKUP_VERSIONS.
+   *
+   * If those ever drift apart, the app starts writing backups it cannot itself restore. Nothing
+   * fails at export time, nothing fails in CI, and the damage only surfaces when a user actually
+   * needs their data back - which is the single worst moment to discover it. These tests are driven
+   * by the real constants so that adding a version without supporting it turns the suite red.
+   */
+  describe('backup version compatibility matrix', () => {
+    it('accepts the exact version that export writes', () => {
+      expect(ACCEPTED_BACKUP_VERSIONS as readonly number[]).toContain(BACKUP_VERSION)
+    })
+
+    it('treats the current version as the newest supported one', () => {
+      expect(Math.max(...ACCEPTED_BACKUP_VERSIONS)).toBe(BACKUP_VERSION)
+    })
+
+    it('supports an unbroken range from the first shipped version', () => {
+      // A gap would mean some shipped release wrote a version nothing can read back.
+      expect([...ACCEPTED_BACKUP_VERSIONS]).toEqual(
+        Array.from({ length: BACKUP_VERSION }, (_unused, index) => index + 1),
+      )
+    })
+
+    it.each(ACCEPTED_BACKUP_VERSIONS.map((version) => [version]))(
+      'restores a v%i backup without losing its required source records',
+      (version) => {
+        const fixture = backupFixture()
+        fixture.version = version
+
+        const backup = normalizeHypertrophyOSBackup(fixture)
+
+        // The required tables survive on every accepted version...
+        expect(backup.data.workouts).toEqual([expect.objectContaining({ id: 'w_backup' })])
+        expect(backup.data.workoutExercises).toEqual([
+          expect.objectContaining({ id: 'we_backup', workoutId: 'w_backup' }),
+        ])
+        expect(backup.data.exerciseSets).toEqual([
+          expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
+        ])
+        expect(backup.data.settings.id).toBe('singleton')
+        expect(backup.data.planConfig.id).toBe('singleton')
+        // ...and every additive table absent from an older file normalizes to empty, never
+        // undefined, so downstream code can iterate it without a guard.
+        for (const table of [
+          backup.data.progressPhotos,
+          backup.data.gymProfiles,
+          backup.data.gymEquipment,
+          backup.data.programs,
+          backup.data.workoutTemplates,
+          backup.data.templateExercises,
+          backup.data.programCycleOverrides,
+          backup.data.exerciseFeedback,
+          backup.data.customExercises,
+        ]) {
+          expect(Array.isArray(table)).toBe(true)
+          expect(table).toEqual([])
+        }
+      },
+    )
+
+    it('stamps the current version on every restored backup regardless of its source version', () => {
+      for (const version of ACCEPTED_BACKUP_VERSIONS) {
+        const fixture = backupFixture()
+        fixture.version = version
+        expect(normalizeHypertrophyOSBackup(fixture).version).toBe(BACKUP_VERSION)
+      }
+    })
+
+    it('refuses every unsupported version shape with an actionable message', () => {
+      const rejected: unknown[] = [
+        BACKUP_VERSION + 1,
+        0,
+        -1,
+        1.5,
+        String(BACKUP_VERSION), // a number-like string is still not a number
+        null,
+        undefined,
+        Number.NaN,
+        Number.POSITIVE_INFINITY,
+        [BACKUP_VERSION],
+      ]
+
+      for (const version of rejected) {
+        const fixture = backupFixture() as Record<string, unknown>
+        fixture.version = version
+        expect(
+          () => normalizeHypertrophyOSBackup(fixture),
+          `version ${String(version)} must be refused`,
+        ).toThrow(/unsupported.*version/i)
+      }
+    })
+
+    it('names the offending version in the error so the user can act on it', () => {
+      const fixture = backupFixture() as Record<string, unknown>
+      fixture.version = 999
+      expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/999/)
+    })
+
+    it('round-trips an exported backup through the parser it will be restored with', async () => {
+      const exported = await exportHypertrophyOSBackup()
+      const reparsed = parseHypertrophyOSBackupJson(exported)
+
+      // The end-to-end guarantee: whatever export produced today is restorable today.
+      expect(JSON.parse(exported).version).toBe(BACKUP_VERSION)
+      expect(JSON.parse(exported).app).toBe('HypertrophyOS')
+      expect(reparsed.version).toBe(BACKUP_VERSION)
+      expect(typeof reparsed.exportedAt).toBe('number')
+      for (const key of [
+        'settings', 'planConfig', 'workouts', 'workoutExercises', 'exerciseSets', 'bodyMetrics',
+        'progressPhotos', 'gymProfiles', 'gymEquipment', 'programs', 'workoutTemplates',
+        'templateExercises', 'programCycleOverrides', 'exerciseFeedback', 'customExercises',
+      ] as const) {
+        expect(reparsed.data, `exported backup is missing ${key}`).toHaveProperty(key)
+      }
+    })
   })
 
   it('rejects duplicate source-record ids before restore can overwrite rows', () => {
