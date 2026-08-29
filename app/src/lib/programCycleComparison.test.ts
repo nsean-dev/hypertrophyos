@@ -125,6 +125,49 @@ describe('program cycle comparison', () => {
     })
   })
 
+  it('skips empty cycle gaps and compares cycles with unequal sessions and set counts', () => {
+    const result = summarizeProgramCycleComparison(
+      'program-1',
+      [
+        workout({ id: 'cycle-0', programCycleIndex: 0 }),
+        workout({ id: 'cycle-1-empty', programCycleIndex: 1 }),
+        workout({ id: 'cycle-2-a', programCycleIndex: 2 }),
+        workout({ id: 'cycle-2-b', programCycleIndex: 2, status: 'in_progress', completedAt: null }),
+      ],
+      [
+        slot({ id: 'slot-0', workoutId: 'cycle-0' }),
+        slot({ id: 'slot-1-empty', workoutId: 'cycle-1-empty' }),
+        slot({ id: 'slot-2-a', workoutId: 'cycle-2-a' }),
+        slot({ id: 'slot-2-b', workoutId: 'cycle-2-b' }),
+      ],
+      [
+        set({ id: 'cycle-0-set', workoutExerciseId: 'slot-0' }),
+        set({ id: 'cycle-1-warmup', workoutExerciseId: 'slot-1-empty', isWarmup: true }),
+        set({ id: 'cycle-2-a-1', workoutExerciseId: 'slot-2-a', reps: 6, weightKg: 100 }),
+        set({ id: 'cycle-2-a-2', workoutExerciseId: 'slot-2-a', reps: 6, weightKg: 100 }),
+        set({ id: 'cycle-2-b-1', workoutExerciseId: 'slot-2-b', reps: 10, weightKg: 50 }),
+      ],
+      80,
+    )
+
+    expect(result).toEqual({
+      latest: {
+        cycleIndex: 2,
+        workoutCount: 2,
+        workingSets: 3,
+        reps: 22,
+        volumeKg: 1700,
+      },
+      previous: {
+        cycleIndex: 0,
+        workoutCount: 1,
+        workingSets: 1,
+        reps: 8,
+        volumeKg: 640,
+      },
+    })
+  })
+
   it('ignores future workout and set rows while keeping the exact boundary', () => {
     const asOf = 100
     const result = summarizeProgramCycleComparison(

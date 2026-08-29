@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified program-cycle override scope and comparison boundaries (2026-08-28, task 405):**
+  closed a nondeterministic local-data path where duplicate overlays for the same program/cycle/slot
+  silently used whichever row was returned last. Effective-cycle reads, current-cycle prescription
+  edits, and cycle-only exercise replacements now reject the ambiguous rows before any write; direct
+  cycle reads also reject negative, fractional, and out-of-range indexes instead of silently reading
+  a different cycle. Transaction-level coverage now proves missing-overlay creation and composition,
+  exact prior/current/future isolation, redundant current-row deletion, cycle-only replacement and
+  source-movement return, selected-day and all-matching-slot behavior, invalid day/slot inputs, and
+  byte-stable completed workouts/logged sets. Cycle comparison coverage proves that empty cycle gaps
+  are skipped, unequal session/set counts aggregate correctly, active logged work counts, and the
+  existing inclusive as-of boundary keeps future workout/set rows out. The documented model already
+  required unique valid cycle overlays, so no schema, backup, or design-doc change was needed.
+  Mutation check: disabling the duplicate guard reddened both the pure merge and database-level
+  regression. Verification: focused operations/comparison/widget tests 218/218, lint 0, full suite
+  1317/1317 across 124 files (`unhandled=0`), production build green, public artifact check green
+  (1808 files; 1746 exercise images), and `git diff --check` green.
+
 - **P4 — Corrected generated-program context resolution (2026-08-28, task 404 review):**
   independent review found that stored cadence/goal/gym fields reached the final generation plan, but
   live My Plan still supplied two earlier inputs: weekly-target deficits plus progression rep ranges

@@ -347,6 +347,7 @@ import {
   duplicateProgram,
   duplicateProgramDay,
   exportHypertrophyOSBackup,
+  getTemplateExercisesForProgramCycle,
   importWorkoutCsv,
   listBodyMetrics,
   listProgramDaySummaries,
@@ -377,6 +378,7 @@ import {
   restoreProgram,
   pauseWorkout,
   renameProgramDay,
+  replaceProgramCycleExercise,
   replaceProgramTemplateExercise,
   resumePausedWorkout,
   resumeWorkout,
@@ -1954,6 +1956,302 @@ describe('structured program-day mutation invariants', () => {
   })
 })
 
+describe('program cycle override scope boundaries', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('creates and composes only the current-cycle override while preserving adjacent cycles and history', async () => {
+    const { program, dayA, slotA2 } = await seedProgramDayEditorState()
+    const prior = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex - 1,
+      slotA2.id,
+      { ...slotA2, targetSets: 6 },
+      { now: 20, makeId: () => 'pco-scope-prior' },
+    )
+    const future = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex + 1,
+      slotA2.id,
+      { ...slotA2, targetSets: 7 },
+      { now: 40, makeId: () => 'pco-scope-future' },
+    )
+    await atomicDb.programCycleOverrides.bulkPut([prior, future])
+    const sourceBefore = await atomicDb.templateExercises.toArray()
+    const historyBefore = await loggedSourceSnapshot()
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA2.id,
+      { targetSets: 8 },
+      'current_cycle',
+    )
+    const created = (await atomicDb.programCycleOverrides.toArray()).find(
+      (override) =>
+        override.templateExerciseId === slotA2.id &&
+        override.cycleIndex === program.currentCycleIndex,
+    )
+    expect(created).toMatchObject({ targetSets: 8, targetReps: slotA2.targetReps })
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA2.id,
+      { targetReps: 6 },
+      'current_cycle',
+    )
+    const composed = (await atomicDb.programCycleOverrides.toArray()).find(
+      (override) =>
+        override.templateExerciseId === slotA2.id &&
+        override.cycleIndex === program.currentCycleIndex,
+    )
+    expect(composed).toMatchObject({
+      id: created?.id,
+      createdAt: created?.createdAt,
+      targetSets: 8,
+      targetReps: 6,
+    })
+    expect(await atomicDb.programCycleOverrides.get(prior.id)).toEqual(prior)
+    expect(await atomicDb.programCycleOverrides.get(future.id)).toEqual(future)
+    expect(await atomicDb.templateExercises.toArray()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+
+    const priorCycle = await getTemplateExercisesForProgramCycle(
+      program.id,
+      dayA.id,
+      program.currentCycleIndex - 1,
+    )
+    const currentCycle = await getTemplateExercisesForProgramCycle(
+      program.id,
+      dayA.id,
+      program.currentCycleIndex,
+    )
+    const futureCycle = await getTemplateExercisesForProgramCycle(
+      program.id,
+      dayA.id,
+      program.currentCycleIndex + 1,
+    )
+    expect(priorCycle.find((slot) => slot.id === slotA2.id)?.targetSets).toBe(6)
+    expect(currentCycle.find((slot) => slot.id === slotA2.id)).toMatchObject({
+      targetSets: 8,
+      targetReps: 6,
+    })
+    expect(futureCycle.find((slot) => slot.id === slotA2.id)?.targetSets).toBe(7)
+    expect(atomicTransactionTables()).toEqual([
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+    ])
+  })
+
+  it('deletes only a redundant current-cycle overlay when its prescription resets to the source', async () => {
+    const { program, dayA, slotA1, overrideA, overrideB } = await seedProgramDayEditorState()
+    const prior = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex - 1,
+      slotA1.id,
+      { ...slotA1, targetSets: 6 },
+      { now: 20, makeId: () => 'pco-reset-prior' },
+    )
+    const future = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex + 1,
+      slotA1.id,
+      { ...slotA1, targetSets: 7 },
+      { now: 40, makeId: () => 'pco-reset-future' },
+    )
+    await atomicDb.programCycleOverrides.bulkPut([prior, future])
+    const sourceBefore = await atomicDb.templateExercises.toArray()
+    const historyBefore = await loggedSourceSnapshot()
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA1.id,
+      { targetSets: slotA1.targetSets },
+      'current_cycle',
+    )
+
+    expect(await atomicDb.programCycleOverrides.get(overrideA.id)).toBeUndefined()
+    expect(await atomicDb.programCycleOverrides.get(prior.id)).toEqual(prior)
+    expect(await atomicDb.programCycleOverrides.get(future.id)).toEqual(future)
+    expect(await atomicDb.programCycleOverrides.get(overrideB.id)).toEqual(overrideB)
+    expect(await atomicDb.templateExercises.toArray()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+    const effective = await getTemplateExercisesForProgramCycle(
+      program.id,
+      dayA.id,
+      program.currentCycleIndex,
+    )
+    expect(effective.find((slot) => slot.id === slotA1.id)).toEqual(slotA1)
+  })
+
+  it('keeps cycle-only exercise replacements scoped while allowing a return to the source movement', async () => {
+    const { program, dayA, slotA1, overrideA } = await seedProgramDayEditorState()
+    const replacementExerciseId = EXERCISES.find((exercise) => exercise.id !== slotA1.exerciseId)?.id
+    if (!replacementExerciseId) throw new Error('Expected a replacement exercise fixture.')
+    const prior = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex - 1,
+      slotA1.id,
+      { ...slotA1, targetSets: 6 },
+      { now: 20, makeId: () => 'pco-replace-prior' },
+    )
+    const future = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex + 1,
+      slotA1.id,
+      { ...slotA1, targetSets: 7 },
+      { now: 40, makeId: () => 'pco-replace-future' },
+    )
+    await atomicDb.programCycleOverrides.bulkPut([prior, future])
+    const sourceBefore = await atomicDb.templateExercises.toArray()
+    const historyBefore = await loggedSourceSnapshot()
+
+    await replaceProgramCycleExercise(program.id, slotA1.id, replacementExerciseId)
+    expect(await atomicDb.programCycleOverrides.get(overrideA.id)).toMatchObject({
+      cycleIndex: program.currentCycleIndex,
+      exerciseId: replacementExerciseId,
+      targetSets: 5,
+      targetWeightKg: null,
+    })
+    expect(await atomicDb.programCycleOverrides.get(prior.id)).toEqual(prior)
+    expect(await atomicDb.programCycleOverrides.get(future.id)).toEqual(future)
+
+    await replaceProgramCycleExercise(program.id, slotA1.id, slotA1.exerciseId)
+    const returned = await atomicDb.programCycleOverrides.get(overrideA.id)
+    expect(returned).toMatchObject({
+      exerciseId: null,
+      targetSets: 5,
+      targetWeightKg: null,
+    })
+    expect(await atomicDb.templateExercises.toArray()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+    const effective = await getTemplateExercisesForProgramCycle(
+      program.id,
+      dayA.id,
+      program.currentCycleIndex,
+    )
+    expect(effective.find((slot) => slot.id === slotA1.id)).toMatchObject({
+      exerciseId: slotA1.exerciseId,
+      targetSets: 5,
+      targetWeightKg: null,
+    })
+  })
+
+  it('applies selected-day and all-matching-slot edits without deleting any cycle overlay', async () => {
+    const { program, dayA, slotA1, slotA2, slotC } = await seedProgramDayEditorState()
+    const matchingSlot = {
+      ...slotC,
+      exerciseId: slotA1.exerciseId,
+      targetSets: 2,
+      targetReps: 6,
+    }
+    await atomicDb.templateExercises.put(matchingSlot)
+    const matchingOverride = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex,
+      matchingSlot.id,
+      { ...matchingSlot, targetSets: 7 },
+      { now: 35, makeId: () => 'pco-scope-matching' },
+    )
+    await atomicDb.programCycleOverrides.put(matchingOverride)
+    const overlaysBefore = await atomicDb.programCycleOverrides.toArray()
+    const historyBefore = await loggedSourceSnapshot()
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA1.id,
+      { targetSets: 6 },
+      'this_day',
+    )
+    expect(await atomicDb.templateExercises.get(slotA1.id)).toMatchObject({ ...slotA1, targetSets: 6 })
+    expect(await atomicDb.templateExercises.get(matchingSlot.id)).toEqual(matchingSlot)
+    expect(await atomicDb.programCycleOverrides.toArray()).toEqual(overlaysBefore)
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA1.id,
+      { targetReps: 12 },
+      'all_program',
+    )
+    expect(await atomicDb.templateExercises.get(slotA1.id)).toMatchObject({
+      ...slotA1,
+      targetSets: 6,
+      targetReps: 12,
+    })
+    expect(await atomicDb.templateExercises.get(matchingSlot.id)).toMatchObject({
+      ...matchingSlot,
+      targetReps: 12,
+    })
+    expect(await atomicDb.templateExercises.get(slotA2.id)).toEqual(slotA2)
+    expect(await atomicDb.programCycleOverrides.toArray()).toEqual(overlaysBefore)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+
+    const effective = await getTemplateExercisesForProgramCycle(
+      program.id,
+      dayA.id,
+      program.currentCycleIndex,
+    )
+    expect(effective.find((slot) => slot.id === slotA1.id)).toMatchObject({
+      targetSets: 5,
+      targetReps: slotA1.targetReps,
+    })
+    expect(atomicDb.transactionTables.slice(-2)).toEqual([
+      ['programs', 'workoutTemplates', 'templateExercises', 'programCycleOverrides'],
+      ['programs', 'workoutTemplates', 'templateExercises', 'programCycleOverrides'],
+    ])
+  })
+
+  it('rejects invalid cycle, day, slot, and duplicate-override inputs without changing source rows', async () => {
+    const { program, dayA, slotA1, overrideA } = await seedProgramDayEditorState()
+    const beforeInvalid = await programSourceSnapshot()
+    const historyBefore = await loggedSourceSnapshot()
+
+    for (const invalidCycle of [-1, 1.5, program.cycleCount, Number.NaN]) {
+      await expect(
+        getTemplateExercisesForProgramCycle(program.id, dayA.id, invalidCycle),
+      ).rejects.toThrow(/program cycle not found/i)
+    }
+    await expect(
+      getTemplateExercisesForProgramCycle(program.id, 'missing-day', 0),
+    ).rejects.toThrow(/program day not found/i)
+    await expect(
+      updateProgramTemplateExercisePrescription(program.id, 'missing-slot', { targetSets: 5 }),
+    ).rejects.toThrow(/template exercise not found/i)
+    await expect(
+      replaceProgramCycleExercise(program.id, 'missing-slot', EXERCISES[1].id),
+    ).rejects.toThrow(/template exercise not found/i)
+    expect(await programSourceSnapshot()).toEqual(beforeInvalid)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+
+    await atomicDb.programCycleOverrides.put({
+      ...overrideA,
+      id: 'pco-duplicate-current',
+      targetSets: 9,
+    })
+    const beforeDuplicate = await programSourceSnapshot()
+    await expect(
+      getTemplateExercisesForProgramCycle(program.id, dayA.id, program.currentCycleIndex),
+    ).rejects.toThrow(/duplicate program cycle override/i)
+    await expect(
+      updateProgramTemplateExercisePrescription(
+        program.id,
+        slotA1.id,
+        { targetSets: 6 },
+        'current_cycle',
+      ),
+    ).rejects.toThrow(/duplicate program cycle override/i)
+    const replacementExerciseId = EXERCISES.find((exercise) => exercise.id !== slotA1.exerciseId)?.id
+    if (!replacementExerciseId) throw new Error('Expected a replacement exercise fixture.')
+    await expect(
+      replaceProgramCycleExercise(program.id, slotA1.id, replacementExerciseId),
+    ).rejects.toThrow(/duplicate program cycle override/i)
+    expect(await programSourceSnapshot()).toEqual(beforeDuplicate)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+  })
+})
+
 describe('buildImportRecords', () => {
   it('skips a session where every exercise is unmatched (no ghost workout)', () => {
     const r = buildImportRecords([
@@ -2750,6 +3048,19 @@ describe('program cycle prescription overlays', () => {
       expect.objectContaining({ id: first.id, targetSets: 6 }),
       second,
     ])
+  })
+
+  it('rejects duplicate overlays for one slot instead of depending on array order', () => {
+    const source = te({ id: 'te_duplicate_overlay' })
+    const first = {
+      ...buildProgramCycleOverrideRecord('prog_1', 0, source.id, { ...source, targetSets: 4 }),
+      id: 'pco_duplicate_first',
+    }
+    const second = { ...first, id: 'pco_duplicate_second', targetSets: 5 }
+
+    expect(() => applyProgramCycleOverrides([source], [first, second])).toThrow(
+      /duplicate program cycle override/i,
+    )
   })
 
   it('carries cycle-specific warm-up plans and inherits source plans for legacy overlays', () => {

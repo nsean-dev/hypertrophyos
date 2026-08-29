@@ -1910,14 +1910,27 @@ export function applyProgramCycleOverride(
   }
 }
 
+function indexProgramCycleOverrides(
+  overrides: ProgramCycleOverride[],
+): Map<string, ProgramCycleOverride> {
+  const overrideByTemplateExerciseId = new Map<string, ProgramCycleOverride>()
+  for (const override of overrides) {
+    if (overrideByTemplateExerciseId.has(override.templateExerciseId)) {
+      throw new Error(
+        `Duplicate program cycle override for template exercise ${override.templateExerciseId}.`,
+      )
+    }
+    overrideByTemplateExerciseId.set(override.templateExerciseId, override)
+  }
+  return overrideByTemplateExerciseId
+}
+
 /** Merge all valid overlays for a cycle while preserving base template order and metadata. */
 export function applyProgramCycleOverrides(
   sourceExercises: TemplateExercise[],
   overrides: ProgramCycleOverride[],
 ): TemplateExercise[] {
-  const overrideByTemplateExerciseId = new Map(
-    overrides.map((override) => [override.templateExerciseId, override]),
-  )
+  const overrideByTemplateExerciseId = indexProgramCycleOverrides(overrides)
   return sourceExercises.map((source) => {
     const override = overrideByTemplateExerciseId.get(source.id)
     return override ? applyProgramCycleOverride(source, override) : source
@@ -2117,17 +2130,16 @@ export async function getTemplateExercisesForProgramCycle(
   if (!template || !isCurrentProgramTemplate(program, template)) {
     throw new Error('Program day not found.')
   }
-  const safeCycleIndex = clamp(
-    Math.round(cycleIndex),
-    0,
-    clamp(Math.round(program.cycleCount), 1, 52) - 1,
-  )
+  const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
+  if (!Number.isInteger(cycleIndex) || cycleIndex < 0 || cycleIndex >= cycleCount) {
+    throw new Error('Program cycle not found.')
+  }
   const sourceExercises = await getTemplateExercises(templateId)
   const currentExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
   const overrides = (await db.programCycleOverrides
     .where('programId')
     .equals(programId)
-    .filter((override) => override.cycleIndex === safeCycleIndex)
+    .filter((override) => override.cycleIndex === cycleIndex)
     .toArray())
     .filter((override) => currentExerciseIds.has(override.templateExerciseId))
   return applyProgramCycleOverrides(sourceExercises, overrides)
@@ -2629,17 +2641,16 @@ export async function updateProgramTemplateExercisePrescription(
     if (scope === 'current_cycle') {
       const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
       const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
-      const existing = (
-        await db.programCycleOverrides
-          .where('programId')
-          .equals(program.id)
-          .filter(
-            (override) =>
-              override.cycleIndex === cycleIndex &&
-              override.templateExerciseId === templateExerciseId,
-          )
-          .toArray()
-      )[0]
+      const existingOverrides = await db.programCycleOverrides
+        .where('programId')
+        .equals(program.id)
+        .filter(
+          (override) =>
+            override.cycleIndex === cycleIndex &&
+            override.templateExerciseId === templateExerciseId,
+        )
+        .toArray()
+      const existing = indexProgramCycleOverrides(existingOverrides).get(templateExerciseId)
       const effective = existing ? applyProgramCycleOverride(row, existing) : row
       const updated = applyTemplateExercisePrescription(effective, patch)
       if (sameProgramCycleOverrideFields(
@@ -2768,17 +2779,16 @@ export async function replaceProgramCycleExercise(
       }
       const cycleCount = clamp(Math.round(program.cycleCount), 1, 52)
       const cycleIndex = clamp(Math.round(program.currentCycleIndex), 0, cycleCount - 1)
-      const existing = (
-        await db.programCycleOverrides
-          .where('programId')
-          .equals(program.id)
-          .filter(
-            (override) =>
-              override.cycleIndex === cycleIndex &&
-              override.templateExerciseId === templateExerciseId,
-          )
-          .toArray()
-      )[0]
+      const existingOverrides = await db.programCycleOverrides
+        .where('programId')
+        .equals(program.id)
+        .filter(
+          (override) =>
+            override.cycleIndex === cycleIndex &&
+            override.templateExerciseId === templateExerciseId,
+        )
+        .toArray()
+      const existing = indexProgramCycleOverrides(existingOverrides).get(templateExerciseId)
       const effective = existing ? applyProgramCycleOverride(row, existing) : row
       if (replacement.id === effective.exerciseId) {
         throw new Error('Replacement exercise must differ from the current cycle exercise.')
