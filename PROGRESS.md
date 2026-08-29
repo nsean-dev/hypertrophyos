@@ -2,6 +2,27 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified workout-report aggregation boundaries (2026-08-29, task 407):**
+  corrected a long-standing PR semantic defect: the enhanced report passed only the selected
+  session's sets to the running-max engine, so the first loaded set for every exercise could be
+  labeled a personal record even when prior history was heavier. Report PR candidates still come
+  only from the selected workout, but qualification now uses targeted indexed same-exercise history
+  through the report completion boundary; future rows cannot rewrite an older report and the prior
+  whole-log performance regression remains avoided. A shared report predicate now keeps warm-ups
+  and timed/cardio rows visible as source detail while excluding them from rep/load PR, target, and
+  calorie inputs. Completed-exercise totals count distinct slots with non-warm-up logged work (timed
+  activity counts; empty and warm-up-only slots do not) without hiding partial detail, and the same
+  count plus timed-row handling now drives text, SVG, and PNG-card source summaries. Reports now
+  normalize non-finite/negative legacy metrics, return 100% rather than `NaN` for an empty recovery
+  state, use calendar-safe local week bounds, choose the most-behind muscle deterministically, sort
+  duplicate/malformed source indexes with id tie-breaks, and refuse malformed superset group ids
+  instead of merging unrelated rows. `Workout-Reports-Spec.md` now pins PR qualification and the
+  completed-count contract; no schema or backup version changed. Mutation checks: removing prior
+  PR history, admitting timed rows, or accepting malformed group ids each reddened its regression.
+  Verification: focused report/card/UI tests 70/70, lint 0, full suite 1339/1339 across 124 files
+  (`unhandled=0`), production build green, public artifact
+  check green (1808 files; 1746 exercise images), and `git diff --check` green.
+
 - **P4 — Verified schedule and adherence boundaries (2026-08-29, task 406):**
   hardened the two read-only schedule summaries against malformed local records: missing schedule-day
   arrays now behave as an empty schedule, duplicate/out-of-range/fractional day indexes are ignored,

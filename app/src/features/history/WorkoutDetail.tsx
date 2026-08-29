@@ -205,6 +205,11 @@ export default function WorkoutDetail() {
   const generationReasons = workout.generationReasons ?? []
   const allSets = blocks.flatMap((b) => b.sets)
   const volume = totalVolumeKg(allSets)
+  const completedExerciseCount = new Set(
+    allSets
+      .filter((set) => !set.isWarmup && set.setType !== 'warmup')
+      .map((set) => set.workoutExerciseId),
+  ).size
   const durationMin =
     workout.startedAt && workout.completedAt && workout.completedAt > workout.startedAt
       ? (workout.completedAt - workout.startedAt) / 60000
@@ -294,6 +299,7 @@ export default function WorkoutDetail() {
       const svg = buildWorkoutCardSvg({
         workoutName: workout.name,
         completedLabel: workout.completedAt ? new Date(workout.completedAt).toLocaleDateString() : '',
+        completedExerciseCount,
         durationMin,
         volumeKg: volume,
         calories,
@@ -306,6 +312,8 @@ export default function WorkoutDetail() {
             isWarmup: set.isWarmup,
             multiplier: set.multiplier,
             partialReps: set.partialReps,
+            durationS: set.durationS,
+            setType: set.setType,
             rir: set.rir,
             hitFailure: set.hitFailure,
           })),

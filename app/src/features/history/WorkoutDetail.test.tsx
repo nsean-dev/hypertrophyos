@@ -559,7 +559,32 @@ describe('WorkoutDetail', () => {
   })
 
   it('builds and downloads a local SVG workout card', async () => {
-    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    vi.mocked(useLiveQuery).mockReturnValue({
+      workout: WORKOUT,
+      blocks: [
+        {
+          we: COMPLETED_BENCH_WE,
+          exercise: BENCH,
+          sets: [exerciseSet('card-warmup', BENCH_WE.id, 0, {
+            reps: 5,
+            weightKg: 40,
+            isWarmup: true,
+            setType: 'warmup',
+          })],
+        },
+        { we: ROW_WE, exercise: ROW, sets: [] },
+        {
+          we: TREADMILL_WE,
+          exercise: TREADMILL,
+          sets: [exerciseSet('card-activity', TREADMILL_WE.id, 0, {
+            reps: null,
+            weightKg: null,
+            durationS: 120,
+            setType: 'timed',
+          })],
+        },
+      ],
+    })
     const createObjectURL = vi.fn().mockReturnValue('blob:workout-card')
     const revokeObjectURL = vi.fn()
     vi.stubGlobal('URL', { createObjectURL, revokeObjectURL })
@@ -575,15 +600,20 @@ describe('WorkoutDetail', () => {
     expect(mocks.buildWorkoutCardSvg).toHaveBeenCalledWith(expect.objectContaining({
       workoutName: WORKOUT.name,
       units: SETTINGS.units,
-      volumeKg: 980,
+      volumeKg: 0,
+      completedExerciseCount: 1,
       exercises: [
         expect.objectContaining({
           name: BENCH.name,
           sets: expect.arrayContaining([
-            expect.objectContaining({ reps: 8, weightKg: 60, isWarmup: false }),
+            expect.objectContaining({ reps: 5, weightKg: 40, isWarmup: true, setType: 'warmup' }),
           ]),
         }),
         expect.objectContaining({ name: ROW.name }),
+        expect.objectContaining({
+          name: TREADMILL.name,
+          sets: [expect.objectContaining({ durationS: 120, setType: 'timed' })],
+        }),
       ],
     }))
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))

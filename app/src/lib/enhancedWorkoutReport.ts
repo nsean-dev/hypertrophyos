@@ -7,9 +7,11 @@ import { findPRSetIds, setEst1RM, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets } from '../engines/targets'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { muscleName } from './muscleMap'
-import { effectiveSetType, SET_TYPE_LABELS } from './setType'
+import { inferSetType, parseSetType, SET_TYPE_LABELS } from './setType'
 import { filterSetsAt, workoutReportAsOf } from './historyTime'
-import type { Units, ExerciseSet, WorkoutExercise } from '../types'
+import type { Units, ExerciseSet, SetType, WorkoutExercise } from '../types'
+
+const DAY_MS = 86_400_000
 
 export interface EnhancedWorkoutReport {
   workoutId: string
@@ -19,6 +21,8 @@ export interface EnhancedWorkoutReport {
   volumeKg: number
   calories: number
   units: Units
+  /** Additive derived count; older in-memory fixtures/reports fall back to detail length. */
+  completedExerciseCount?: number
   
   // Enhanced sections
   prs: PRSection[]
@@ -94,6 +98,80 @@ export interface ExerciseSummary {
   }[]
 }
 
+function finitePositive(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+}
+
+function finiteNonNegative(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+function positiveWhole(value: number | null | undefined): number | null {
+  const finite = finitePositive(value)
+  if (finite == null) return null
+  const rounded = Math.round(finite)
+  return rounded > 0 ? rounded : null
+}
+
+function reportSetType(set: Pick<ExerciseSet, 'setType' | 'isWarmup' | 'durationS'>): SetType {
+  return parseSetType(set.setType) ?? inferSetType({
+    isWarmup: set.isWarmup === true,
+    durationS: finiteNonNegative(set.durationS) ?? null,
+  })
+}
+
+/** Rows eligible for rep/load-derived report sections. Timed and warm-up detail remains visible. */
+function isReportWorkingSet(set: ExerciseSet): boolean {
+  const type = reportSetType(set)
+  return type !== 'warmup' && type !== 'timed' && positiveWhole(set.reps) != null
+}
+
+function sourceOrder(value: number): number {
+  return Number.isInteger(value) && value >= 0 ? value : Number.POSITIVE_INFINITY
+}
+
+function compareWorkoutExercises(a: WorkoutExercise, b: WorkoutExercise): number {
+  const aOrder = sourceOrder(a.orderIndex)
+  const bOrder = sourceOrder(b.orderIndex)
+  return aOrder - bOrder || a.id.localeCompare(b.id)
+}
+
+function compareExerciseSets(a: ExerciseSet, b: ExerciseSet): number {
+  const aIndex = sourceOrder(a.setIndex)
+  const bIndex = sourceOrder(b.setIndex)
+  const aLoggedAt = Number.isFinite(a.loggedAt) ? a.loggedAt : Number.POSITIVE_INFINITY
+  const bLoggedAt = Number.isFinite(b.loggedAt) ? b.loggedAt : Number.POSITIVE_INFINITY
+  return aIndex - bIndex || aLoggedAt - bLoggedAt || a.id.localeCompare(b.id)
+}
+
+function safeWorkoutVolume(sets: ExerciseSet[]): number {
+  return sets.reduce((sum, set) => {
+    const contribution = totalVolumeKg([set])
+    return sum + (finiteNonNegative(contribution) ?? 0)
+  }, 0)
+}
+
+function safeWorkoutDuration(startedAt: number | null, completedAt: number | null): number | undefined {
+  if (
+    !Number.isFinite(startedAt) ||
+    !Number.isFinite(completedAt) ||
+    startedAt == null ||
+    completedAt == null ||
+    completedAt <= startedAt
+  ) return undefined
+  return (completedAt - startedAt) / 60_000
+}
+
+function localWeekBounds(now: number): { start: number; end: number } {
+  const startDate = new Date(now)
+  startDate.setHours(0, 0, 0, 0)
+  const dayFromMon = (startDate.getDay() + 6) % 7
+  startDate.setDate(startDate.getDate() - dayFromMon)
+  const endDate = new Date(startDate)
+  endDate.setDate(endDate.getDate() + 7)
+  return { start: startDate.getTime(), end: endDate.getTime() }
+}
+
 /**
  * Build an enhanced workout report with PRs, muscle target progress, recovery impact,
  * and next-session hints.
@@ -111,13 +189,15 @@ export async function buildEnhancedWorkoutReport(
   if (!workout) {
     throw new Error(`Workout ${workoutId} not found`)
   }
-  const reportAt = workoutReportAsOf(workout, Date.now())
+  const reportAtCandidate = workoutReportAsOf(workout, Date.now())
+  const reportAt = Number.isFinite(reportAtCandidate) ? reportAtCandidate : Date.now()
 
   // Fetch workout exercises and sets
-  const workoutExercises = await db.workoutExercises
+  const workoutExercises = (await db.workoutExercises
     .where('workoutId')
     .equals(workoutId)
-    .sortBy('orderIndex')
+    .sortBy('orderIndex'))
+    .sort(compareWorkoutExercises)
 
   const allSets: ExerciseSet[] = []
   const exerciseIdByWe = new Map<string, string>()
@@ -132,7 +212,7 @@ export async function buildEnhancedWorkoutReport(
       .where('workoutExerciseId')
       .equals(we.id)
       .sortBy('setIndex')
-    const sets = filterSetsAt(queriedSets, reportAt)
+    const sets = filterSetsAt(queriedSets, reportAt).sort(compareExerciseSets)
     
     allSets.push(...sets)
     exerciseIdByWe.set(we.id, we.exerciseId)
@@ -150,7 +230,8 @@ export async function buildEnhancedWorkoutReport(
   /*
    * Windowed, not the whole log. Both consumers of this history are bounded: the target section
    * looks at the week containing `reportAt`, and the recovery section at the capacity window ending
-   * there. `detectPRs` uses the workout's OWN sets, so it is unaffected.
+   * there. PR qualification uses its own indexed same-exercise history read below, so it does not
+   * expand this shared target/recovery window.
    *
    * The window is anchored to `reportAt` rather than to now, which is what preserves the behaviour
    * the comment above describes: opening an old report must not apply later workouts to its
@@ -160,11 +241,12 @@ export async function buildEnhancedWorkoutReport(
    * 132-238 ms on every workout-detail view, against ~16 ms for the indexed window.
    */
   const historyWindowDays = Math.max(RECOVERY_CONFIG.capacityWindowDays, 7)
-  const historyFrom = reportAt - historyWindowDays * 86_400_000
-  const historySets = await db.exerciseSets
+  const historyFrom = reportAt - historyWindowDays * DAY_MS
+  const historySets = (await db.exerciseSets
     .where('loggedAt')
     .between(historyFrom, reportAt, true, true)
-    .toArray()
+    .toArray())
+    .sort(compareExerciseSets)
   // Only the slots those sets belong to, instead of every slot ever logged.
   const historyWeIds = [...new Set(historySets.map((set) => set.workoutExerciseId))]
   const historyWorkoutExercises = await db.workoutExercises.bulkGet(historyWeIds)
@@ -175,28 +257,83 @@ export async function buildEnhancedWorkoutReport(
   }
   const historySetsAtReport = filterSetsAt(historySets, reportAt)
 
+  /*
+   * A report may DISPLAY only PR sets from the selected workout, but "personal" still means the
+   * set beat that exercise's prior history. Load only the indexed histories for exercises present
+   * in this session; this avoids the old whole-database scan while preventing the first set in
+   * every workout from being mislabeled as a PR. The as-of boundary also keeps a later set from
+   * rewriting an older report.
+   */
+  const currentWorkingSets = allSets.filter(isReportWorkingSet)
+  const currentExerciseIds = [...new Set(
+    currentWorkingSets.flatMap((set) => {
+      const exerciseId = exerciseIdByWe.get(set.workoutExerciseId)
+      return exerciseId == null ? [] : [exerciseId]
+    }),
+  )]
+  let prHistorySets: ExerciseSet[] = []
+  const prExerciseIdByWe = new Map(exerciseIdByWe)
+  if (currentExerciseIds.length > 0) {
+    const relatedSlots = (await db.workoutExercises
+      .where('exerciseId')
+      .anyOf(currentExerciseIds)
+      .toArray())
+      .sort(compareWorkoutExercises)
+    const relatedSlotIds = [...new Set(relatedSlots.map((slot) => slot.id))]
+    for (const slot of relatedSlots) prExerciseIdByWe.set(slot.id, slot.exerciseId)
+    if (relatedSlotIds.length > 0) {
+      prHistorySets = filterSetsAt(
+        await db.exerciseSets.where('workoutExerciseId').anyOf(relatedSlotIds).toArray(),
+        reportAt,
+      ).sort(compareExerciseSets)
+    }
+  }
+  // Defensive fallback for an inconsistent secondary index: current source rows must remain
+  // eligible even if their slot was absent from the indexed history query.
+  const prHistoryById = new Map(prHistorySets.map((set) => [set.id, set]))
+  for (const set of currentWorkingSets) prHistoryById.set(set.id, set)
+  prHistorySets = [...prHistoryById.values()].sort(compareExerciseSets)
+
   // Get user settings
   const settings = await db.settings.get('singleton')
   const plan = await db.planConfig.get('singleton')
   
-  const bodyweightKg = options?.bodyweightKg ?? settings?.bodyweightKg ?? 70
-  const experience = options?.experience ?? plan?.experience ?? 'intermediate'
-  const goal = options?.goal ?? plan?.goal ?? 'build_muscle'
-  const units = settings?.units ?? 'kg'
+  const requestedBodyweightKg = options?.bodyweightKg ?? settings?.bodyweightKg
+  const bodyweightKg = finitePositive(requestedBodyweightKg) ?? 70
+  const requestedExperience = options?.experience ?? plan?.experience
+  const experience = requestedExperience === 'beginner' || requestedExperience === 'advanced'
+    ? requestedExperience
+    : 'intermediate'
+  const requestedGoal = options?.goal ?? plan?.goal
+  const goal = requestedGoal === 'strength' || requestedGoal === 'endurance' || requestedGoal === 'general'
+    ? requestedGoal
+    : 'build_muscle'
+  const units: Units = settings?.units === 'lb' ? 'lb' : 'kg'
 
   // Calculate basic metrics
-  const volumeKg = totalVolumeKg(allSets)
-  const durationMin = workout.startedAt && workout.completedAt && workout.completedAt > workout.startedAt
-    ? (workout.completedAt - workout.startedAt) / 60000
-    : undefined
-  const calories = estimateCalories(allSets, bodyweightKg, durationMin)
+  const volumeKg = safeWorkoutVolume(allSets)
+  const durationMin = safeWorkoutDuration(workout.startedAt, workout.completedAt)
+  const completedExerciseCount = new Set(
+    allSets
+      .filter((set) => reportSetType(set) !== 'warmup')
+      .map((set) => set.workoutExerciseId),
+  ).size
+  const calories = finiteNonNegative(
+    estimateCalories(currentWorkingSets, bodyweightKg, durationMin),
+  ) ?? 0
 
   // 1. Detect PRs
-  const prs = await detectPRs(allSets, exerciseIdByWe, bodyweightKg)
+  const prs = await detectPRs(
+    currentWorkingSets,
+    exerciseIdByWe,
+    prHistorySets,
+    prExerciseIdByWe,
+    bodyweightKg,
+  )
 
   // 2. Compute muscle target progress for current week
   const muscleTargetProgress = await computeMuscleTargetProgress(
-    historySetsAtReport,
+    historySetsAtReport.filter(isReportWorkingSet),
     historyExerciseIdByWe,
     reportAt,
     goal
@@ -221,16 +358,19 @@ export async function buildEnhancedWorkoutReport(
   // Build exercise summaries (compatible with existing format)
   const exercises: ExerciseSummary[] = exerciseBlocks.map(({ exercise, sets }) => ({
     name: exercise?.name ?? 'Unknown Exercise',
-    sets: sets.map(s => ({
-      reps: s.reps,
-      weightKg: s.weightKg,
-      isWarmup: s.isWarmup,
-      multiplier: s.multiplier,
-      partialReps: s.partialReps,
-      setType: effectiveSetType(s),
-      rir: s.rir,
-      hitFailure: s.hitFailure,
-    })),
+    sets: sets.map((set) => {
+      const setType = reportSetType(set)
+      return {
+        reps: positiveWhole(set.reps),
+        weightKg: finiteNonNegative(set.weightKg),
+        isWarmup: set.isWarmup || setType === 'warmup',
+        multiplier: finitePositive(set.multiplier) ?? 1,
+        partialReps: positiveWhole(set.partialReps),
+        setType,
+        rir: finiteNonNegative(set.rir),
+        hitFailure: set.hitFailure === true,
+      }
+    }),
   }))
 
   return {
@@ -241,6 +381,7 @@ export async function buildEnhancedWorkoutReport(
     volumeKg,
     calories,
     units,
+    completedExerciseCount,
     prs,
     muscleTargetProgress,
     recoveryImpact,
@@ -253,53 +394,61 @@ export async function buildEnhancedWorkoutReport(
  * Detect personal records (PRs) from workout sets
  */
 async function detectPRs(
-  sets: ExerciseSet[],
-  exerciseIdByWe: Map<string, string>,
-  bodyweightKg: number
+  currentSets: ExerciseSet[],
+  currentExerciseIdByWe: Map<string, string>,
+  historySets: ExerciseSet[],
+  historyExerciseIdByWe: Map<string, string>,
+  bodyweightKg: number,
 ): Promise<PRSection[]> {
   const prs: PRSection[] = []
-  
-  // Group sets by exercise
-  const setsByExercise = new Map<string, ExerciseSet[]>()
-  for (const set of sets) {
-    const exId = exerciseIdByWe.get(set.workoutExerciseId)
-    if (!exId || set.isWarmup) continue
-    
-    if (!setsByExercise.has(exId)) {
-      setsByExercise.set(exId, [])
-    }
-    setsByExercise.get(exId)!.push(set)
+
+  const historyByExercise = new Map<string, ExerciseSet[]>()
+  for (const set of historySets) {
+    if (!isReportWorkingSet(set)) continue
+    const exerciseId = historyExerciseIdByWe.get(set.workoutExerciseId)
+    if (!exerciseId) continue
+    const exerciseSets = historyByExercise.get(exerciseId) ?? []
+    exerciseSets.push(set)
+    historyByExercise.set(exerciseId, exerciseSets)
   }
 
-  // For each exercise, find PRs
-  for (const [exerciseId, exerciseSets] of setsByExercise) {
+  const prSetIdsByExercise = new Map<string, Set<string>>()
+  for (const [exerciseId, exerciseSets] of historyByExercise) {
     const exercise = getExercise(exerciseId)
     if (!exercise) continue
-
-    // Use findPRSetIds to detect est1RM PRs
-    const prSetIds = findPRSetIds(exerciseSets, exerciseId, bodyweightKg, STRENGTH_CONFIG)
-    
-    // Find the PR sets
-    const prSets = exerciseSets.filter(s => prSetIds.has(s.id))
-    
-    for (const prSet of prSets) {
-      // Display the same canonical est-1RM that identified the PR, including
-      // bodyweight proxy loads and the configured rep cap.
-      const est1RM = setEst1RM(prSet, exerciseId, bodyweightKg, STRENGTH_CONFIG)
-      if (est1RM <= 0) continue
-      
-      prs.push({
+    prSetIdsByExercise.set(
+      exerciseId,
+      findPRSetIds(
+        [...exerciseSets].sort((a, b) =>
+          a.loggedAt - b.loggedAt || a.setIndex - b.setIndex || a.id.localeCompare(b.id)),
         exerciseId,
-        exerciseName: exercise.name,
-        prType: 'est1RM',
-        value: est1RM,
-        setDetails: {
-          reps: prSet.reps,
-          weightKg: prSet.weightKg,
-          multiplier: prSet.multiplier || 1,
-        },
-      })
-    }
+        bodyweightKg,
+        STRENGTH_CONFIG,
+      ),
+    )
+  }
+
+  const emittedSetIds = new Set<string>()
+  for (const set of currentSets) {
+    if (!isReportWorkingSet(set) || emittedSetIds.has(set.id)) continue
+    const exerciseId = currentExerciseIdByWe.get(set.workoutExerciseId)
+    if (!exerciseId || !prSetIdsByExercise.get(exerciseId)?.has(set.id)) continue
+    const exercise = getExercise(exerciseId)
+    if (!exercise) continue
+    const estimatedOneRepMax = setEst1RM(set, exerciseId, bodyweightKg, STRENGTH_CONFIG)
+    if (!Number.isFinite(estimatedOneRepMax) || estimatedOneRepMax <= 0) continue
+    emittedSetIds.add(set.id)
+    prs.push({
+      exerciseId,
+      exerciseName: exercise.name,
+      prType: 'est1RM',
+      value: estimatedOneRepMax,
+      setDetails: {
+        reps: positiveWhole(set.reps),
+        weightKg: finiteNonNegative(set.weightKg),
+        multiplier: finitePositive(set.multiplier) ?? 1,
+      },
+    })
   }
 
   return prs
@@ -314,15 +463,10 @@ async function computeMuscleTargetProgress(
   now: number,
   goal: 'build_muscle' | 'strength' | 'endurance' | 'general'
 ): Promise<MuscleTargetProgressSection> {
-  // Calculate week bounds (Monday to Monday)
-  const date = new Date(now)
-  date.setHours(0, 0, 0, 0)
-  const dayFromMon = (date.getDay() + 6) % 7 // Monday = 0
-  const weekStart = date.getTime() - dayFromMon * 86400000
-  const weekEnd = weekStart + 7 * 86400000
+  const { start: weekStart, end: weekEnd } = localWeekBounds(now)
 
   // Compute weekly targets
-  const { muscles: targetMuscles, overallPct } = computeWeeklyTargets(
+  const { muscles: targetMuscles, overallPct: derivedOverallPct } = computeWeeklyTargets(
     sets,
     exerciseIdByWe,
     { weekStart, weekEnd, goal }
@@ -330,23 +474,26 @@ async function computeMuscleTargetProgress(
 
   // Format muscle progress data
   const muscles = targetMuscles.map(muscle => {
-    const progressPct = muscle.target > 0 ? Math.min(100, (muscle.completed / muscle.target) * 100) : 0
+    const target = finiteNonNegative(muscle.target) ?? 0
+    const completed = finiteNonNegative(muscle.completed) ?? 0
+    const progressPct = target > 0 ? Math.min(100, (completed / target) * 100) : 0
     let status: 'behind' | 'met' | 'exceeded' = 'behind'
-    if (muscle.completed >= muscle.target) {
-      status = muscle.completed > muscle.target ? 'exceeded' : 'met'
+    if (target > 0 && completed >= target) {
+      status = completed > target ? 'exceeded' : 'met'
     }
 
     return {
       muscleGroupId: muscle.muscleGroupId,
       muscleName: muscleName(muscle.muscleGroupId),
-      target: muscle.target,
-      completed: muscle.completed,
+      target,
+      completed,
       progressPct,
       status,
     }
-  })
+  }).sort((a, b) => a.muscleGroupId - b.muscleGroupId || a.muscleName.localeCompare(b.muscleName))
 
   const goalsHit = muscles.filter(m => m.status === 'met' || m.status === 'exceeded').length
+  const overallPct = Math.min(100, finiteNonNegative(derivedOverallPct) ?? 0)
 
   return {
     weekStart,
@@ -378,10 +525,12 @@ async function computeRecoveryImpact(
 
   // Format recovery data
   const muscles = recoveryStates.map(state => {
+    const recoveredPct = Math.min(100, finiteNonNegative(state.recoveredPct) ?? 100)
+    const fatigue = finiteNonNegative(state.fatigue) ?? 0
     let status: 'fresh' | 'recovering' | 'fatigued' = 'fresh'
-    if (state.recoveredPct >= 90) {
+    if (recoveredPct >= 90) {
       status = 'fresh'
-    } else if (state.recoveredPct >= 70) {
+    } else if (recoveredPct >= 70) {
       status = 'recovering'
     } else {
       status = 'fatigued'
@@ -390,28 +539,28 @@ async function computeRecoveryImpact(
     return {
       muscleGroupId: state.muscleGroupId,
       muscleName: muscleName(state.muscleGroupId),
-      recoveredPct: state.recoveredPct,
-      fatigue: state.fatigue,
+      recoveredPct,
+      fatigue,
       status,
-      lastTrainedAt: state.lastTrainedAt,
+      lastTrainedAt: finiteNonNegative(state.lastTrainedAt),
     }
-  })
+  }).sort((a, b) => a.muscleGroupId - b.muscleGroupId || a.muscleName.localeCompare(b.muscleName))
 
   // Calculate overall recovery (average of all muscles)
-  const overallRecovery = Math.round(
-    muscles.reduce((sum, m) => sum + m.recoveredPct, 0) / muscles.length
-  )
+  const overallRecovery = muscles.length === 0
+    ? 100
+    : Math.round(muscles.reduce((sum, m) => sum + m.recoveredPct, 0) / muscles.length)
 
   // Identify most fatigued and fresh muscles
   const mostFatiguedMuscles = muscles
     .filter(m => m.status === 'fatigued')
-    .sort((a, b) => a.recoveredPct - b.recoveredPct)
+    .sort((a, b) => a.recoveredPct - b.recoveredPct || a.muscleGroupId - b.muscleGroupId)
     .slice(0, 3)
     .map(m => m.muscleName)
 
   const mostFreshMuscles = muscles
     .filter(m => m.status === 'fresh')
-    .sort((a, b) => b.recoveredPct - a.recoveredPct)
+    .sort((a, b) => b.recoveredPct - a.recoveredPct || a.muscleGroupId - b.muscleGroupId)
     .slice(0, 3)
     .map(m => m.muscleName)
 
@@ -436,7 +585,7 @@ function generateNextSessionHints(
   // Hint 1: Muscle focus based on weekly targets
   const behindMuscles = muscleTargetProgress.muscles
     .filter(m => m.status === 'behind')
-    .sort((a, b) => b.progressPct - a.progressPct) // Most behind first
+    .sort((a, b) => a.progressPct - b.progressPct || a.muscleGroupId - b.muscleGroupId)
 
   if (behindMuscles.length > 0) {
     const topMuscle = behindMuscles[0]
@@ -490,35 +639,49 @@ function generateNextSessionHints(
  * Convert enhanced report to plain text format (backward compatibility)
  */
 export function enhancedReportToText(report: EnhancedWorkoutReport): string {
+  const completedAt = finiteNonNegative(report.completedAt)
+  const volumeKg = finiteNonNegative(report.volumeKg) ?? 0
+  const completedExerciseCount = Math.min(
+    report.exercises.length,
+    Math.round(finiteNonNegative(report.completedExerciseCount) ?? report.exercises.length),
+  )
   const lines: string[] = [
     report.workoutName,
-    report.completedAt ? new Date(report.completedAt).toLocaleString() : 'Not completed',
-    `${report.exercises.length} exercises - ${formatWeight(report.volumeKg, report.units, 0)} volume`,
+    completedAt == null ? 'Not completed' : new Date(completedAt).toLocaleString(),
+    `${completedExerciseCount} exercises - ${formatWeight(volumeKg, report.units, 0)} volume`,
   ]
 
-  if (report.durationMin && report.durationMin > 0) {
-    lines.push(`${Math.round(report.durationMin)} min`)
+  const durationMin = positiveWhole(report.durationMin)
+  if (durationMin != null) {
+    lines.push(`${durationMin} min`)
   }
-  if (report.calories > 0) {
-    lines.push(`${report.calories} kcal`)
+  const calories = positiveWhole(report.calories)
+  if (calories != null) {
+    lines.push(`${calories} kcal`)
   }
 
   // PRs section
   if (report.prs.length > 0) {
     lines.push('', '🏆 Personal Records:')
     report.prs.forEach(pr => {
-      const weight = pr.setDetails.weightKg != null 
-        ? ` x ${Number(kgToDisplay(pr.setDetails.weightKg, report.units).toFixed(1))} ${report.units}` 
+      const weightKg = finiteNonNegative(pr.setDetails.weightKg)
+      const weight = weightKg != null
+        ? ` x ${Number(kgToDisplay(weightKg, report.units).toFixed(1))} ${report.units}`
         : ''
-      const reps = pr.setDetails.reps != null ? `${pr.setDetails.reps} reps` : '-'
-      lines.push(`  ${pr.exerciseName}: ${reps}${weight} (est 1RM: ${formatWeight(pr.value, report.units, 1)})`)
+      const repsValue = positiveWhole(pr.setDetails.reps)
+      const reps = repsValue == null ? '-' : `${repsValue} reps`
+      const prValue = finiteNonNegative(pr.value) ?? 0
+      lines.push(`  ${pr.exerciseName}: ${reps}${weight} (est 1RM: ${formatWeight(prValue, report.units, 1)})`)
     })
   }
 
   // Muscle target progress section
   lines.push('', '🎯 Weekly Muscle Targets:')
-  lines.push(`  Overall: ${report.muscleTargetProgress.overallPct}% complete`)
-  lines.push(`  Goals hit: ${report.muscleTargetProgress.goalsHit}/${report.muscleTargetProgress.totalMuscles} muscles`)
+  const targetOverall = Math.min(100, finiteNonNegative(report.muscleTargetProgress.overallPct) ?? 0)
+  const goalsHit = Math.round(finiteNonNegative(report.muscleTargetProgress.goalsHit) ?? 0)
+  const totalMuscles = Math.round(finiteNonNegative(report.muscleTargetProgress.totalMuscles) ?? 0)
+  lines.push(`  Overall: ${targetOverall}% complete`)
+  lines.push(`  Goals hit: ${goalsHit}/${totalMuscles} muscles`)
   
   const behindMuscles = report.muscleTargetProgress.muscles.filter(m => m.status === 'behind')
   if (behindMuscles.length > 0) {
@@ -527,7 +690,8 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
 
   // Recovery impact section
   lines.push('', '💪 Recovery Impact:')
-  lines.push(`  Overall recovery: ${report.recoveryImpact.overallRecovery}%`)
+  const overallRecovery = Math.min(100, finiteNonNegative(report.recoveryImpact.overallRecovery) ?? 100)
+  lines.push(`  Overall recovery: ${overallRecovery}%`)
   
   if (report.recoveryImpact.mostFatiguedMuscles.length > 0) {
     lines.push(`  Most fatigued: ${report.recoveryImpact.mostFatiguedMuscles.join(', ')}`)
@@ -553,17 +717,23 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
   for (const exercise of report.exercises) {
     lines.push('', exercise.name)
     exercise.sets.forEach((set, index) => {
-      const slot = set.isWarmup ? `W${index + 1}` : `${index + 1}`
-      const reps = set.reps == null ? '-' : `${set.reps} reps`
-      const partialReps = set.partialReps != null ? ` +${set.partialReps} partial` : ''
-      const weight = set.weightKg != null && set.weightKg > 0
-        ? ` x ${Number(kgToDisplay(set.weightKg, report.units).toFixed(1))} ${report.units}`
+      const setType = parseSetType(set.setType) ?? (set.isWarmup ? 'warmup' : 'normal')
+      const slot = set.isWarmup || setType === 'warmup' ? `W${index + 1}` : `${index + 1}`
+      const repCount = positiveWhole(set.reps)
+      const reps = repCount == null ? '-' : `${repCount} reps`
+      const partialCount = positiveWhole(set.partialReps)
+      const partialReps = partialCount == null ? '' : ` +${partialCount} partial`
+      const weightKg = finitePositive(set.weightKg)
+      const weight = weightKg != null
+        ? ` x ${Number(kgToDisplay(weightKg, report.units).toFixed(1))} ${report.units}`
         : ''
-      const multiplier = set.multiplier !== 1 ? ` (x${set.multiplier})` : ''
-      const typeLabel = set.setType && set.setType !== 'normal' ? ` · ${SET_TYPE_LABELS[set.setType]}` : ''
+      const multiplierValue = finitePositive(set.multiplier) ?? 1
+      const multiplier = multiplierValue !== 1 ? ` (x${multiplierValue})` : ''
+      const typeLabel = setType !== 'normal' ? ` · ${SET_TYPE_LABELS[setType]}` : ''
+      const rir = finiteNonNegative(set.rir)
       const effort = [
-        set.rir != null ? `RIR ${set.rir}` : '',
-        set.hitFailure ? 'failure' : '',
+        rir != null ? `RIR ${Math.round(rir)}` : '',
+        set.hitFailure === true ? 'failure' : '',
       ].filter(Boolean)
       lines.push(`  ${slot}. ${reps}${partialReps}${weight}${multiplier}${typeLabel}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
     })

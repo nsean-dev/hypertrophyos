@@ -20,6 +20,11 @@ For a completed workout, the report presents:
   including overall recovery and the most fatigued/fresh muscles;
 - next-session hints produced from the existing report helper.
 
+The completed exercise count is the number of distinct workout slots with at least one logged
+non-warm-up row. A timed/cardio row therefore counts as completed work, while an empty slot or a
+warm-up-only slot does not. Those partial and warm-up-only slots remain visible in the detailed
+source rows even when they do not increase the completed count.
+
 The existing exercise/set detail remains available below the report so users can inspect the exact
 logged rows, including optional partial-rep counts on rep-based sets. Warm-ups remain visible there
 but are not included in PR, volume, or target math. When a slot carries persisted progression
@@ -76,9 +81,12 @@ workout untouched and surface a short status message.
 - Completed reports are rebuilt from logged sets and current derived engines whenever the completed
   workout detail is opened. Planned/in-progress summaries are rebuilt from the stored prescription
   rows and do not require the enhanced report engine.
-- Session-local metrics and PRs use only the selected workout. Weekly targets and recovery use the
-  complete logged history available up to that workout's completion time, with the corresponding
-  `WorkoutExercise` rows resolving exercise muscle involvement.
+- Session-local metrics and the PR candidates shown use only the selected workout. A candidate is
+  qualified against indexed same-exercise history through that workout's completion time, so the
+  first set in a session is not automatically mislabeled as a personal record and later sets cannot
+  rewrite an older report. Weekly targets and recovery use the complete logged history available up
+  to that workout's completion time, with the corresponding `WorkoutExercise` rows resolving
+  exercise muscle involvement.
 - A report failure must not hide the basic workout detail or prevent local history access.
 
 ## Tests

@@ -60,4 +60,36 @@ describe('buildWorkoutCardSvg', () => {
     expect(svg).not.toContain('0 kcal')
     expect(svg).toContain('1 timed entry')
   })
+
+  it('uses completed exercise count while retaining partial detail rows', () => {
+    const svg = buildWorkoutCardSvg(input({ completedExerciseCount: 1 }))
+
+    expect(svg).toContain('1 exercises')
+    expect(svg).toContain('Barbell Bench Press')
+    expect(svg).toContain('Treadmill')
+    expect(svg).not.toContain('2 exercises')
+  })
+
+  it('keeps malformed metrics finite and timed rows out of rep/load summaries', () => {
+    const svg = buildWorkoutCardSvg(input({
+      durationMin: Number.POSITIVE_INFINITY,
+      volumeKg: Number.NaN,
+      calories: Number.POSITIVE_INFINITY,
+      exercises: [{
+        name: 'Intervals',
+        sets: [{
+          reps: 99,
+          weightKg: Number.POSITIVE_INFINITY,
+          durationS: 60,
+          setType: 'timed',
+          isWarmup: false,
+          multiplier: 1,
+        }],
+      }],
+    }))
+
+    expect(svg).toContain('0 kg')
+    expect(svg).toContain('1 timed entry')
+    expect(svg).not.toMatch(/NaN|Infinity|top /)
+  })
 })

@@ -1,5 +1,5 @@
 import { formatWeight, kgToDisplay } from './units'
-import { effectiveSetType, SET_TYPE_LABELS } from './setType'
+import { inferSetType, parseSetType, SET_TYPE_LABELS } from './setType'
 import type { SetType, Units } from '../types'
 
 export interface WorkoutReportSet {
@@ -22,6 +22,8 @@ export interface WorkoutReportExercise {
 export interface WorkoutReportInput {
   workoutName: string
   completedLabel: string
+  /** Slots with at least one logged non-warm-up row; detail may still include partial/empty slots. */
+  completedExerciseCount?: number
   durationMin?: number
   volumeKg: number
   calories: number
@@ -52,40 +54,72 @@ export interface PlannedWorkoutReportInput {
   exercises: PlannedWorkoutReportExercise[]
 }
 
-function setLabel(set: WorkoutReportSet, index: number, units: Units): string {
-  const slot = set.isWarmup ? `W${index + 1}` : `${index + 1}`
-  const reps = set.reps == null ? '-' : `${set.reps} reps`
-  const partialReps = set.partialReps != null ? ` +${set.partialReps} partial` : ''
-  const weight =
-    set.weightKg != null && set.weightKg > 0
-      ? ` x ${Number(kgToDisplay(set.weightKg, units).toFixed(1))} ${units}`
-      : ''
-  const multiplier = set.multiplier !== 1 ? ` (x${set.multiplier})` : ''
-  const setType = effectiveSetType({
-    setType: set.setType,
-    isWarmup: set.isWarmup,
-    durationS: set.durationS ?? null,
+function positiveFinite(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+}
+
+function positiveWhole(value: number | null | undefined): number | null {
+  const finite = positiveFinite(value)
+  if (finite == null) return null
+  const rounded = Math.round(finite)
+  return rounded > 0 ? rounded : null
+}
+
+function nonNegativeFinite(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : null
+}
+
+function boundedExerciseCount(value: number | null | undefined, detailCount: number): number {
+  const finite = nonNegativeFinite(value)
+  return finite == null ? detailCount : Math.min(detailCount, Math.round(finite))
+}
+
+function reportSetType(set: WorkoutReportSet): SetType {
+  return parseSetType(set.setType) ?? inferSetType({
+    isWarmup: set.isWarmup === true,
+    durationS: nonNegativeFinite(set.durationS) ?? null,
   })
+}
+
+function setLabel(set: WorkoutReportSet, index: number, units: Units): string {
+  const setType = reportSetType(set)
+  const slot = set.isWarmup || setType === 'warmup' ? `W${index + 1}` : `${index + 1}`
+  const repCount = positiveWhole(set.reps)
+  const reps = repCount == null ? '-' : `${repCount} reps`
+  const partialCount = positiveWhole(set.partialReps)
+  const partialReps = partialCount == null ? '' : ` +${partialCount} partial`
+  const weightKg = positiveFinite(set.weightKg)
+  const weight =
+    weightKg != null
+      ? ` x ${Number(kgToDisplay(weightKg, units).toFixed(1))} ${units}`
+      : ''
+  const multiplierValue = positiveFinite(set.multiplier) ?? 1
+  const multiplier = multiplierValue !== 1 ? ` (x${multiplierValue})` : ''
   const typeLabel = setType !== 'normal' ? ` · ${SET_TYPE_LABELS[setType]}` : ''
+  const rir = nonNegativeFinite(set.rir)
   const effort = [
-    set.rir != null ? `RIR ${set.rir}` : '',
-    set.hitFailure ? 'failure' : '',
+    rir != null ? `RIR ${Math.round(rir)}` : '',
+    set.hitFailure === true ? 'failure' : '',
   ].filter(Boolean)
   return `${slot}. ${reps}${partialReps}${weight}${multiplier}${typeLabel}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`
 }
 
 export function buildWorkoutReport(input: WorkoutReportInput): string {
+  const volumeKg = nonNegativeFinite(input.volumeKg) ?? 0
+  const exerciseCount = boundedExerciseCount(input.completedExerciseCount, input.exercises.length)
   const lines = [
     input.workoutName,
     input.completedLabel,
-    `${input.exercises.length} exercises - ${formatWeight(input.volumeKg, input.units, 0)} volume`,
+    `${exerciseCount} exercises - ${formatWeight(volumeKg, input.units, 0)} volume`,
   ]
 
-  if (input.durationMin != null && input.durationMin > 0) {
-    lines.push(`${Math.round(input.durationMin)} min`)
+  const durationMin = positiveWhole(input.durationMin)
+  if (durationMin != null) {
+    lines.push(`${durationMin} min`)
   }
-  if (input.calories > 0) {
-    lines.push(`${input.calories} kcal`)
+  const calories = positiveWhole(input.calories)
+  if (calories != null) {
+    lines.push(`${calories} kcal`)
   }
 
   for (const exercise of input.exercises) {
@@ -94,10 +128,6 @@ export function buildWorkoutReport(input: WorkoutReportInput): string {
   }
 
   return lines.join('\n')
-}
-
-function positiveWhole(value: number | null | undefined): number | null {
-  return value != null && Number.isFinite(value) && value > 0 ? Math.round(value) : null
 }
 
 function plannedPrescriptionLabel(
@@ -135,8 +165,9 @@ function plannedPrescriptionLabel(
       parts.push('reps open')
     }
 
-    if (exercise.targetWeightKg != null && exercise.targetWeightKg > 0) {
-      parts.push(`@ ${formatWeight(exercise.targetWeightKg, units, 1)}`)
+    const targetWeightKg = positiveFinite(exercise.targetWeightKg)
+    if (targetWeightKg != null) {
+      parts.push(`@ ${formatWeight(targetWeightKg, units, 1)}`)
     }
   }
 

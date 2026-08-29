@@ -67,6 +67,8 @@ describe('buildWorkoutSections', () => {
   it('sorts malformed order values after valid source rows without throwing', () => {
     const sections = buildWorkoutSections([
       exercise('invalid-order', Number.NaN, null),
+      exercise('negative-order', -1, null),
+      exercise('fractional-order', 1.5, null),
       exercise('second', 2, null),
       exercise('first', 1, null),
     ])
@@ -74,7 +76,9 @@ describe('buildWorkoutSections', () => {
     expect(sections.flatMap((section) => section.exercises.map((item) => item.exerciseId))).toEqual([
       'first',
       'second',
+      'fractional-order',
       'invalid-order',
+      'negative-order',
     ])
   })
 
@@ -88,6 +92,41 @@ describe('buildWorkoutSections', () => {
     expect(sections).toHaveLength(1)
     expect(sections[0].supersetGroup).toBe(4)
     expect(sections[0].exercises.map((item) => item.exerciseId)).toEqual(['push', 'legs', 'core'])
+  })
+
+  it('keeps malformed group ids standalone instead of merging unrelated rows', () => {
+    const sections = buildWorkoutSections([
+      exercise('nan-a', 0, Number.NaN),
+      exercise('nan-b', 1, Number.NaN),
+      exercise('infinite-a', 2, Number.POSITIVE_INFINITY),
+      exercise('infinite-b', 3, Number.POSITIVE_INFINITY),
+      exercise('negative-a', 4, -1),
+      exercise('negative-b', 5, -1),
+      exercise('valid-a', 6, 2),
+      exercise('valid-b', 7, 2),
+    ])
+
+    expect(sections.map((section) => section.supersetGroup)).toEqual([
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      2,
+    ])
+    expect(sections.at(-1)?.exercises.map((item) => item.id)).toEqual(['valid-a', 'valid-b'])
+  })
+
+  it('rejects a malformed new group id before changing source rows', () => {
+    const rows = [exercise('a', 0, null), exercise('b', 1, null)]
+    const snapshot = JSON.stringify(rows)
+
+    expect(() => buildGroupedWorkoutExercises(rows, new Set(['a', 'b']), Number.NaN)).toThrow(
+      /group id/i,
+    )
+    expect(() => buildGroupedWorkoutExercises(rows, new Set(['a', 'b']), -1)).toThrow(/group id/i)
+    expect(JSON.stringify(rows)).toBe(snapshot)
   })
 
   it('groups selected slots at the first selected position and compacts order indices', () => {

@@ -6,6 +6,10 @@ const CARD_HEIGHT = 1350
 const MAX_EXERCISES = 8
 const MAX_TEXT_LENGTH = 44
 
+function finitePositive(value: number | null | undefined): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null
+}
+
 export const WORKOUT_CARD_DIMENSIONS = {
   width: CARD_WIDTH,
   height: CARD_HEIGHT,
@@ -40,27 +44,44 @@ function exerciseSummary(
   exercise: WorkoutReportInput['exercises'][number],
   units: WorkoutReportInput['units'],
 ): string {
-  const workingSets = exercise.sets.filter((set) => !set.isWarmup)
-  const timedSets = workingSets.filter((set) => set.reps == null && set.weightKg == null).length
-  if (workingSets.length === 0) return 'No working sets recorded'
-  if (timedSets === workingSets.length) {
-    return `${workingSets.length} timed ${workingSets.length === 1 ? 'entry' : 'entries'}`
+  const loggedSets = exercise.sets.filter((set) => !set.isWarmup && set.setType !== 'warmup')
+  const isTimed = (set: typeof loggedSets[number]) =>
+    set.setType === 'timed' || finitePositive(set.durationS) != null ||
+    (set.reps == null && set.weightKg == null)
+  const timedSetCount = loggedSets.filter(isTimed).length
+  const workingSets = loggedSets.filter((set) => !isTimed(set) && finitePositive(set.reps) != null)
+  if (loggedSets.length === 0) return 'No working sets recorded'
+  if (timedSetCount === loggedSets.length) {
+    return `${timedSetCount} timed ${timedSetCount === 1 ? 'entry' : 'entries'}`
   }
   const topWeightKg = workingSets.reduce(
-    (max, set) => Math.max(max, set.weightKg ?? 0),
+    (max, set) => Math.max(max, finitePositive(set.weightKg) ?? 0),
     0,
   )
   const topWeight = topWeightKg > 0 ? ` · top ${formatWeight(topWeightKg, units, 1)}` : ''
-  return `${workingSets.length} ${workingSets.length === 1 ? 'working set' : 'working sets'}${topWeight}`
+  const timed = timedSetCount > 0 ? ` · ${timedSetCount} timed` : ''
+  return `${workingSets.length} ${workingSets.length === 1 ? 'working set' : 'working sets'}${topWeight}${timed}`
 }
 
 /** Build a bounded, self-contained SVG card from derived workout-report values. */
 export function buildWorkoutCardSvg(input: WorkoutReportInput): string {
+  const completedExerciseCount =
+    typeof input.completedExerciseCount === 'number' &&
+    Number.isFinite(input.completedExerciseCount) &&
+    input.completedExerciseCount >= 0
+      ? Math.min(input.exercises.length, Math.round(input.completedExerciseCount))
+      : input.exercises.length
+  const volumeKg =
+    typeof input.volumeKg === 'number' && Number.isFinite(input.volumeKg) && input.volumeKg >= 0
+      ? input.volumeKg
+      : 0
+  const durationMin = finitePositive(input.durationMin)
+  const calories = finitePositive(input.calories)
   const metricLines = [
-    `${input.exercises.length} exercises`,
-    formatWeight(input.volumeKg, input.units, 0),
-    ...(input.durationMin != null && input.durationMin > 0 ? [`${Math.round(input.durationMin)} min`] : []),
-    ...(input.calories > 0 ? [`${input.calories} kcal`] : []),
+    `${completedExerciseCount} exercises`,
+    formatWeight(volumeKg, input.units, 0),
+    ...(durationMin != null ? [`${Math.round(durationMin)} min`] : []),
+    ...(calories != null ? [`${Math.round(calories)} kcal`] : []),
   ]
   const visibleExercises = input.exercises.slice(0, MAX_EXERCISES)
   const lines: string[] = [

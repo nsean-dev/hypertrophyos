@@ -8,8 +8,12 @@ export interface WorkoutSection {
 
 function orderedExercises(exercises: readonly WorkoutExercise[]): WorkoutExercise[] {
   return [...exercises].sort((a, b) => {
-    const aOrder = Number.isFinite(a.orderIndex) ? a.orderIndex : Number.POSITIVE_INFINITY
-    const bOrder = Number.isFinite(b.orderIndex) ? b.orderIndex : Number.POSITIVE_INFINITY
+    const aOrder = Number.isInteger(a.orderIndex) && a.orderIndex >= 0
+      ? a.orderIndex
+      : Number.POSITIVE_INFINITY
+    const bOrder = Number.isInteger(b.orderIndex) && b.orderIndex >= 0
+      ? b.orderIndex
+      : Number.POSITIVE_INFINITY
     return aOrder - bOrder || a.id.localeCompare(b.id)
   })
 }
@@ -17,6 +21,10 @@ function orderedExercises(exercises: readonly WorkoutExercise[]): WorkoutExercis
 function requiredGuidedSetCount(exercise: Pick<WorkoutExercise, 'targetSets'>): number {
   if (typeof exercise.targetSets !== 'number' || !Number.isFinite(exercise.targetSets)) return 1
   return exercise.targetSets > 0 ? Math.max(1, Math.round(exercise.targetSets)) : 1
+}
+
+function validSupersetGroup(value: number | null): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
 }
 
 /**
@@ -58,6 +66,9 @@ export function buildGroupedWorkoutExercises(
   selectedIds: ReadonlySet<string>,
   supersetGroup: number,
 ): WorkoutExercise[] {
+  if (validSupersetGroup(supersetGroup) == null) {
+    throw new Error('A superset needs a finite non-negative whole group id.')
+  }
   const ordered = orderedExercises(exercises)
   const selected = ordered.filter((exercise) => selectedIds.has(exercise.id))
   if (selected.length !== selectedIds.size) throw new Error('Every selected exercise must belong to the workout.')
@@ -117,10 +128,11 @@ export function buildWorkoutSections(exercises: readonly WorkoutExercise[]): Wor
   const ordered = orderedExercises(exercises)
   const membersByGroup = new Map<number, WorkoutExercise[]>()
   for (const exercise of ordered) {
-    if (exercise.supersetGroup == null) continue
-    const members = membersByGroup.get(exercise.supersetGroup) ?? []
+    const group = validSupersetGroup(exercise.supersetGroup)
+    if (group == null) continue
+    const members = membersByGroup.get(group) ?? []
     members.push(exercise)
-    membersByGroup.set(exercise.supersetGroup, members)
+    membersByGroup.set(group, members)
   }
 
   const validGroups = new Set(
@@ -132,7 +144,7 @@ export function buildWorkoutSections(exercises: readonly WorkoutExercise[]): Wor
   const sectionByGroup = new Map<number, WorkoutSection>()
 
   for (const exercise of ordered) {
-    const group = exercise.supersetGroup
+    const group = validSupersetGroup(exercise.supersetGroup)
     if (group == null || !validGroups.has(group)) {
       sections.push({ supersetGroup: null, exercises: [exercise] })
       continue
