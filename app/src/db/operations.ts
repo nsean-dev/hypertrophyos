@@ -537,14 +537,20 @@ export interface GenerateWorkoutOptions extends GeneratorSessionOverrides {
 }
 
 type CurrentGeneratorInput = Omit<GeneratorInput, 'day' | 'muscleGroupIds'>
+type CurrentGeneratorPlanResolver = (sourcePlan: PlanConfig) => PlanConfig | Promise<PlanConfig>
 
 /** Gather the current source-of-truth inputs shared by one generated session or program block. */
-async function getCurrentGeneratorInput(): Promise<CurrentGeneratorInput> {
-  const [plan, settings, feedbackRows] = await Promise.all([
+async function getCurrentGeneratorInput(
+  resolvePlan: CurrentGeneratorPlanResolver = (sourcePlan) => sourcePlan,
+): Promise<CurrentGeneratorInput> {
+  const [sourcePlan, settings, feedbackRows] = await Promise.all([
     getPlanConfig(),
     getSettings(),
     db.exerciseFeedback.toArray(),
   ])
+  // Resolve program-specific goal and gym intent before deriving any goal/equipment-sensitive
+  // context below. One-off sessions use the current plan unchanged.
+  const plan = await resolvePlan(sourcePlan)
   const exerciseFeedbackById = new Map(feedbackRows.map((feedback) => [feedback.exerciseId, feedback]))
   const now = Date.now()
   const historyDays = Math.max(RECOVERY_CONFIG.capacityWindowDays, STRENGTH_CONFIG.recencyWindowDays)
@@ -3039,21 +3045,23 @@ export interface ProgramDaySummary {
   exerciseCount: number
 }
 
+type ProgramGenerationPlanInput = Pick<
+  GeneratedProgramInput,
+  | 'workoutsPerWeek'
+  | 'scheduleDays'
+  | 'sessionDurationMin'
+  | 'trainingSplit'
+  | 'goal'
+  | 'gymProfileId'
+  | 'focusMuscleTargets'
+  | 'deprioritizedMuscleGroupIds'
+  | 'focusExerciseIds'
+>
+
 /** Build the copied plan used for one generated program; never mutates the saved My Plan. */
 export function buildProgramGenerationPlan(
   sourcePlan: PlanConfig,
-  input: Pick<
-    GeneratedProgramInput,
-    | 'workoutsPerWeek'
-    | 'scheduleDays'
-    | 'sessionDurationMin'
-    | 'trainingSplit'
-    | 'goal'
-    | 'gymProfileId'
-    | 'focusMuscleTargets'
-    | 'deprioritizedMuscleGroupIds'
-    | 'focusExerciseIds'
-  >,
+  input: ProgramGenerationPlanInput,
 ): PlanConfig {
   const trainingSplit = input.trainingSplit ?? sourcePlan.trainingSplit
   if (!SPLIT_VALUES.includes(trainingSplit)) throw new Error('Invalid program training split.')
@@ -3089,6 +3097,66 @@ export function buildProgramGenerationPlan(
       input.deprioritizedMuscleGroupIds ?? configuredPlan.deprioritizedMuscleGroupIds,
   })
   return applyProgramEmphasisToPlan(configuredPlan, emphasis)
+}
+
+type GymProfilePlanPatch = Pick<
+  PlanConfig,
+  | 'activeGymProfileId'
+  | 'bodyweightOnly'
+  | 'equipment'
+  | 'loadingIncrementKg'
+  | 'availableWeightsKg'
+  | 'dumbbellWeightsKg'
+  | 'kettlebellWeightsKg'
+  | 'cableWeightsKg'
+  | 'machineWeightsKg'
+  | 'bandResistanceKg'
+  | 'machineStationProfiles'
+  | 'barWeightKg'
+  | 'availablePlatesKg'
+>
+
+function gymProfilePlanPatch(
+  profile: GymProfile,
+  equipmentRows: readonly GymEquipment[],
+): GymProfilePlanPatch {
+  const bodyweightOnly = profile.bodyweightOnly === true
+  return {
+    activeGymProfileId: profile.id,
+    bodyweightOnly,
+    equipment: bodyweightOnly
+      ? []
+      : sanitizeEquipmentList(equipmentRows.map((row) => row.equipment)),
+    loadingIncrementKg: sanitizeLoadingIncrement(profile.loadingIncrementKg),
+    availableWeightsKg: sanitizeWeightList(profile.availableWeightsKg),
+    dumbbellWeightsKg: sanitizeWeightList(profile.dumbbellWeightsKg),
+    kettlebellWeightsKg: sanitizeWeightList(profile.kettlebellWeightsKg),
+    cableWeightsKg: sanitizeWeightList(profile.cableWeightsKg),
+    machineWeightsKg: sanitizeWeightList(profile.machineWeightsKg),
+    bandResistanceKg: sanitizeWeightList(profile.bandResistanceKg),
+    machineStationProfiles: normalizeMachineStationProfiles(profile.machineStationProfiles),
+    barWeightKg: sanitizeBarWeight(profile.barWeightKg),
+    availablePlatesKg: sanitizePlateList(profile.availablePlatesKg),
+  }
+}
+
+async function resolveProgramGenerationPlan(
+  sourcePlan: PlanConfig,
+  input: ProgramGenerationPlanInput,
+): Promise<PlanConfig> {
+  const generationPlan = buildProgramGenerationPlan(sourcePlan, input)
+  // Undefined inherits the already-applied live plan snapshot; null deliberately keeps those live
+  // inline equipment fields without naming a profile. A stored/selected id must resolve to its own
+  // source rows so changing My Plan cannot silently change the program's gym intent.
+  if (input.gymProfileId == null) return generationPlan
+
+  const profile = await db.gymProfiles.get(input.gymProfileId)
+  if (!profile) throw new Error(`Gym profile ${input.gymProfileId} was not found.`)
+  const equipmentRows = await db.gymEquipment
+    .where('gymProfileId')
+    .equals(profile.id)
+    .sortBy('equipment')
+  return { ...generationPlan, ...gymProfilePlanPatch(profile, equipmentRows) }
 }
 
 export function normalizeProgramFocusExerciseIds(values: string[] | null | undefined): string[] {
@@ -3498,9 +3566,10 @@ export async function createProgramFromScratch(input: ProgramInput): Promise<str
 
 /** Generate and persist a weekly program block from the current plan snapshot. */
 export async function createGeneratedProgram(input: GeneratedProgramInput): Promise<string> {
-  const generatorInput = await getCurrentGeneratorInput()
-  const sourcePlan = generatorInput.plan
-  const generationPlan = buildProgramGenerationPlan(sourcePlan, input)
+  const generatorInput = await getCurrentGeneratorInput((sourcePlan) =>
+    resolveProgramGenerationPlan(sourcePlan, input),
+  )
+  const generationPlan = generatorInput.plan
   const generatedWorkouts = splitDaysForTrainingSplit(generationPlan.trainingSplit, generationPlan.workoutsPerWeek)
     .map((day) => generateWorkout({ ...generatorInput, plan: generationPlan, day }))
   const { program, workoutTemplates, templateExercises } = buildGeneratedProgramRecords(
@@ -3550,7 +3619,6 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
     initialOverrides.length > 0
   const nextRevision = programRevisionOf(initialProgram) + (requiresNewRevision ? 1 : 0)
 
-  const generatorInput = await getCurrentGeneratorInput()
   // Program intent is a snapshot. Optional fields on legacy rows mean "no stored intent", not
   // "inherit the current My Plan" during an explicit regeneration. Normalize once here so the
   // shared generation-plan builder can keep its creation-time fallback semantics unchanged.
@@ -3558,7 +3626,7 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
     focusMuscleTargets: initialProgram.focusMuscleTargets,
     deprioritizedMuscleGroupIds: initialProgram.deprioritizedMuscleGroupIds,
   })
-  const generationPlan = buildProgramGenerationPlan(generatorInput.plan, {
+  const storedGenerationIntent: ProgramGenerationPlanInput = {
     workoutsPerWeek: initialProgram.workoutsPerWeek,
     scheduleDays: initialProgram.scheduleDays,
     sessionDurationMin: initialProgram.sessionDurationMin,
@@ -3568,7 +3636,11 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
     focusMuscleTargets: storedEmphasis.focusMuscleTargets,
     deprioritizedMuscleGroupIds: storedEmphasis.deprioritizedMuscleGroupIds,
     focusExerciseIds: normalizeProgramFocusExerciseIds(initialProgram.focusExerciseIds),
-  })
+  }
+  const generatorInput = await getCurrentGeneratorInput((sourcePlan) =>
+    resolveProgramGenerationPlan(sourcePlan, storedGenerationIntent),
+  )
+  const generationPlan = generatorInput.plan
   const generatedWorkouts = splitDaysForTrainingSplit(
     generationPlan.trainingSplit,
     generationPlan.workoutsPerWeek,
@@ -4868,21 +4940,7 @@ export async function applyGymProfile(profileId: string): Promise<void> {
   const profile = await db.gymProfiles.get(profileId)
   if (!profile) throw new Error('Gym profile not found.')
   const equipment = await db.gymEquipment.where('gymProfileId').equals(profileId).sortBy('equipment')
-  await updatePlanConfig({
-    activeGymProfileId: profile.id,
-    bodyweightOnly: profile.bodyweightOnly,
-    equipment: profile.bodyweightOnly ? [] : equipment.map((row) => row.equipment),
-    loadingIncrementKg: profile.loadingIncrementKg,
-    availableWeightsKg: profile.availableWeightsKg,
-    dumbbellWeightsKg: profile.dumbbellWeightsKg,
-    kettlebellWeightsKg: profile.kettlebellWeightsKg,
-    cableWeightsKg: profile.cableWeightsKg,
-    machineWeightsKg: profile.machineWeightsKg,
-    bandResistanceKg: profile.bandResistanceKg ?? [],
-    machineStationProfiles: normalizeMachineStationProfiles(profile.machineStationProfiles),
-    barWeightKg: profile.barWeightKg,
-    availablePlatesKg: profile.availablePlatesKg,
-  })
+  await updatePlanConfig(gymProfilePlanPatch(profile, equipment))
 }
 
 export async function deleteGymProfile(profileId: string): Promise<void> {

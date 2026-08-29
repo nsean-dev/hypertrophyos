@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Corrected generated-program context resolution (2026-08-28, task 404 review):**
+  independent review found that stored cadence/goal/gym fields reached the final generation plan, but
+  live My Plan still supplied two earlier inputs: weekly-target deficits plus progression rep ranges
+  and mode. Stored `gymProfileId` also changed only the id while silently retaining the live gym's
+  equipment/loading fields. Program creation and regeneration now resolve their effective plan before
+  any goal- or equipment-sensitive generator context is derived. A non-null selected/stored gym id
+  rehydrates the named profile's equipment, exact load inventories, machine stations, bar, and plates;
+  a missing profile rejects before generation/transaction, while null deliberately keeps live inline
+  equipment without attaching a profile. The normal Apply Gym Profile action shares the same
+  normalized field mapping. Updated `Data-Model.md` and `Workout-Generator-Spec.md`; no schema or backup
+  version change. Verification: focused regeneration + operations tests 219/219, lint 0, full suite
+  1310/1310 across 124 files, production build green, and public artifact check green (1808 files;
+  1746 exercise images).
+
 - **P4 — Backup version compatibility matrix (2026-08-28, task 411):** replaced the
   self-referential, parser-only matrix with an explicit copy of the documented v1-v8 format history.
   Each historical fixture now passes through the real database restore and current re-export path,

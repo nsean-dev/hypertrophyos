@@ -54,7 +54,11 @@ The generated-program entry point reuses the same single-session pipeline for an
 block. It expands the configured split pattern to `PlanConfig.workoutsPerWeek` days (repeating the
 single Full Body day, alternating Upper/Lower, or cycling Push/Pull/Legs) and snapshots each pure
 generator result into a program template. It uses one current recovery/history context for the
-block; no generated workout or logged set is persisted until the user starts a program day.
+block; stored program goal intent is applied before goal-sensitive weekly-target and progression
+context is derived. Regeneration rehydrates a non-null stored gym profile's equipment and loading
+inventory, rejects a missing stored profile, and uses current inline plan equipment when the stored
+profile id is null. No generated workout or logged set is persisted until the user starts a program
+day.
 
 Combine the **training split** (what's nominally scheduled) with **recovery** (what's actually ready).
 

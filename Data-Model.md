@@ -525,8 +525,12 @@ program template block automatically.
 
 An explicit `regenerateGeneratedProgram` operation rebuilds a generated, non-archived, non-completed
 program from the stored cadence, split, goal, gym, emphasis, and focus-lift intent over the current
-generator context. With no program workout and no current-revision overlay it replaces the unstarted
-block in place. Otherwise it increments `Program.revision`, retains the prior program-owned templates
+generator context. The stored goal becomes effective before weekly-target deficits and detailed
+progression context are derived. A non-null stored gym id rehydrates equipment and loading fields from
+that `GymProfile`; a missing profile rejects regeneration, while null keeps the current inline plan
+equipment without attaching a named profile. With no program workout and no current-revision overlay
+it replaces the unstarted block in place. Otherwise it increments `Program.revision`, retains the
+prior program-owned templates
 and slots so historical `Workout.program_template_id` links remain valid, creates a new current block,
 and resets the pointer to cycle/day zero. Current-revision future edits are superseded but retained with
 their old slots for full-backup fidelity; portable program export includes only the current revision.

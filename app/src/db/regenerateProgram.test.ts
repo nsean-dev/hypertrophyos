@@ -2,7 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GeneratedWorkout, GeneratorInput } from '../engines/generator'
-import type { Program, Workout, WorkoutTemplate } from '../types'
+import type { GymProfile, Program, Workout, WorkoutTemplate } from '../types'
 
 const mocks = vi.hoisted(() => ({
   plan: {
@@ -49,6 +49,8 @@ const mocks = vi.hoisted(() => ({
     exerciseSets: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     workoutExercises: { bulkGet: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     exerciseFeedback: { toArray: vi.fn() },
+    gymProfiles: { get: vi.fn() },
+    gymEquipment: { where: vi.fn() },
     transaction: vi.fn(),
   },
   getPlanConfig: vi.fn(),
@@ -108,7 +110,7 @@ vi.mock('../engines/generator', () => ({
   splitDaysForTrainingSplit: (...args: unknown[]) => mocks.splitDaysForTrainingSplit(...args),
 }))
 
-const { regenerateGeneratedProgram } = await import('./operations')
+const { createGeneratedProgram, regenerateGeneratedProgram } = await import('./operations')
 
 const program: Program = {
   id: 'prog-generated',
@@ -132,6 +134,35 @@ const program: Program = {
   createdAt: 10,
   updatedAt: 20,
 }
+
+const storedGymProfile: GymProfile = {
+  id: 'stored-gym',
+  name: 'Stored gym',
+  bodyweightOnly: false,
+  loadingIncrementKg: 1.25,
+  availableWeightsKg: [40, 50],
+  dumbbellWeightsKg: [10, 12.5],
+  kettlebellWeightsKg: [16],
+  cableWeightsKg: [5, 10],
+  machineWeightsKg: [20, 30],
+  bandResistanceKg: [8],
+  machineStationProfiles: [{
+    id: 'station-leg-press',
+    name: 'Leg press',
+    exerciseIds: ['leg-press'],
+    availableWeightsKg: [40, 60],
+    loadingIncrementKg: 5,
+  }],
+  barWeightKg: 15,
+  availablePlatesKg: [10, 5, 2.5],
+  createdAt: 5,
+  updatedAt: 6,
+}
+
+const storedGymEquipment = [
+  { id: 'ge-machine', gymProfileId: storedGymProfile.id, equipment: 'machine' },
+  { id: 'ge-dumbbell', gymProfileId: storedGymProfile.id, equipment: 'dumbbell' },
+]
 
 const oldTemplate: WorkoutTemplate = {
   id: 'wt-old',
@@ -178,7 +209,7 @@ const programWorkout: Workout = {
   programCycleIndex: 0,
 }
 
-describe('regenerateGeneratedProgram', () => {
+describe('generated program creation and regeneration', () => {
   beforeEach(() => {
     mocks.getPlanConfig.mockReset().mockResolvedValue(mocks.plan)
     mocks.getSettings.mockReset().mockResolvedValue(mocks.settings)
@@ -212,6 +243,12 @@ describe('regenerateGeneratedProgram', () => {
       mocks.db.programCycleOverrides.bulkDelete,
     ]) mutation.mockReset()
     mocks.db.exerciseFeedback.toArray.mockReset().mockResolvedValue([])
+    mocks.db.gymProfiles.get.mockReset().mockResolvedValue(storedGymProfile)
+    mocks.db.gymEquipment.where.mockReset().mockReturnValue({
+      equals: vi.fn().mockReturnValue({
+        sortBy: vi.fn().mockResolvedValue(storedGymEquipment),
+      }),
+    })
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
       aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
     })
@@ -244,6 +281,28 @@ describe('regenerateGeneratedProgram', () => {
       if (typeof callback !== 'function') throw new Error('transaction callback missing')
       return callback()
     })
+  })
+
+  it('hydrates an explicitly selected gym profile when creating a generated program', async () => {
+    const programId = await createGeneratedProgram({
+      name: 'Profile-backed block',
+      cycleCount: 4,
+      gymProfileId: storedGymProfile.id,
+    })
+
+    expect(programId).toBe('prog-fresh')
+    const generatorInput = mocks.generateWorkout.mock.calls[0]?.[0] as GeneratorInput
+    expect(generatorInput.plan).toMatchObject({
+      activeGymProfileId: storedGymProfile.id,
+      equipment: ['dumbbell', 'machine'],
+      loadingIncrementKg: storedGymProfile.loadingIncrementKg,
+      availableWeightsKg: storedGymProfile.availableWeightsKg,
+    })
+    expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({
+      id: 'prog-fresh',
+      source: 'generated',
+      gymProfileId: storedGymProfile.id,
+    }))
   })
 
   it('replaces only the unstarted source block and preserves the program id', async () => {
@@ -334,6 +393,158 @@ describe('regenerateGeneratedProgram', () => {
       goal: 'endurance',
       gymProfileId: 'stored-gym',
     }))
+  })
+
+  it('derives weekly targets and progression from the stored goal before generation', async () => {
+    const now = 1_700_000_000_000
+    const dateNow = vi.spyOn(Date, 'now').mockReturnValue(now)
+    const currentSet = {
+      id: 'stored-goal-set',
+      workoutExerciseId: 'we-stored-goal',
+      setIndex: 0,
+      reps: 14,
+      weightKg: 40,
+      durationS: null,
+      distanceM: null,
+      incline: null,
+      resistance: null,
+      isWarmup: false,
+      note: null,
+      multiplier: 1,
+      rir: 2,
+      hitFailure: false,
+      loggedAt: now - 3_600_000,
+    }
+    const livePlan = { ...mocks.plan, goal: 'strength' as const }
+    const enduranceProgram = { ...program, goal: 'endurance' as const, gymProfileId: null }
+    const deficit = new Map([[1, 1.5]])
+    mocks.getPlanConfig.mockResolvedValue(livePlan)
+    mocks.db.programs.get.mockResolvedValue(enduranceProgram)
+    mocks.db.exerciseSets.where.mockReturnValue({
+      aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([currentSet]) }),
+    })
+    mocks.db.workoutExercises.bulkGet.mockResolvedValue([{
+      id: 'we-stored-goal',
+      exerciseId: 'bench',
+      targetSets: 3,
+      targetReps: null,
+      targetWeightKg: 40,
+    }])
+    mocks.targetDeficitMultipliers.mockReturnValue(deficit)
+
+    try {
+      await regenerateGeneratedProgram(enduranceProgram.id)
+    } finally {
+      dateNow.mockRestore()
+    }
+
+    expect(mocks.computeWeeklyTargets).toHaveBeenCalledWith(
+      [currentSet],
+      expect.any(Map),
+      expect.objectContaining({ goal: 'endurance' }),
+    )
+    const generatorInput = mocks.generateWorkout.mock.calls[0]?.[0] as GeneratorInput
+    expect(generatorInput.plan.goal).toBe('endurance')
+    expect(generatorInput.targetDeficit).toBe(deficit)
+    expect(generatorInput.progressionByExercise?.get('bench')).toMatchObject({
+      prescription: { reps: 12, repRange: [12, 20] },
+      mode: 'reps_first',
+    })
+  })
+
+  it('rehydrates stored gym equipment and loading inventory without changing My Plan', async () => {
+    const livePlan = {
+      ...mocks.plan,
+      activeGymProfileId: 'live-gym',
+      equipment: ['barbell'],
+      loadingIncrementKg: 5,
+      availableWeightsKg: [100],
+      dumbbellWeightsKg: [30],
+      kettlebellWeightsKg: [32],
+      cableWeightsKg: [25],
+      machineWeightsKg: [80],
+      bandResistanceKg: [20],
+      barWeightKg: 20,
+      availablePlatesKg: [25, 20],
+    }
+    const storedProgram = { ...program, gymProfileId: storedGymProfile.id }
+    const livePlanBefore = structuredClone(livePlan)
+    const storedProfileBefore = structuredClone(storedGymProfile)
+    const sortBy = vi.fn().mockResolvedValue(storedGymEquipment)
+    const equals = vi.fn().mockReturnValue({ sortBy })
+    mocks.getPlanConfig.mockResolvedValue(livePlan)
+    mocks.db.programs.get.mockResolvedValue(storedProgram)
+    mocks.db.gymEquipment.where.mockReturnValue({ equals })
+
+    await regenerateGeneratedProgram(storedProgram.id)
+
+    const generatorInput = mocks.generateWorkout.mock.calls[0]?.[0] as GeneratorInput
+    expect(generatorInput.plan).toMatchObject({
+      activeGymProfileId: storedGymProfile.id,
+      bodyweightOnly: false,
+      equipment: ['dumbbell', 'machine'],
+      loadingIncrementKg: 1.25,
+      availableWeightsKg: [40, 50],
+      dumbbellWeightsKg: [10, 12.5],
+      kettlebellWeightsKg: [16],
+      cableWeightsKg: [5, 10],
+      machineWeightsKg: [20, 30],
+      bandResistanceKg: [8],
+      machineStationProfiles: storedGymProfile.machineStationProfiles,
+      barWeightKg: 15,
+      availablePlatesKg: [10, 5, 2.5],
+    })
+    expect(mocks.db.gymProfiles.get).toHaveBeenCalledWith(storedGymProfile.id)
+    expect(mocks.db.gymEquipment.where).toHaveBeenCalledWith('gymProfileId')
+    expect(equals).toHaveBeenCalledWith(storedGymProfile.id)
+    expect(sortBy).toHaveBeenCalledWith('equipment')
+    expect(livePlan).toEqual(livePlanBefore)
+    expect(storedGymProfile).toEqual(storedProfileBefore)
+  })
+
+  it('keeps live inline equipment when the stored program has no named gym profile', async () => {
+    const livePlan = {
+      ...mocks.plan,
+      activeGymProfileId: 'live-gym',
+      equipment: ['barbell', 'dumbbell'],
+      loadingIncrementKg: 2.5,
+      availableWeightsKg: [25, 50],
+      dumbbellWeightsKg: [12.5, 20],
+      availablePlatesKg: [20, 10, 5],
+    }
+    const inlineProgram = { ...program, gymProfileId: null }
+    mocks.getPlanConfig.mockResolvedValue(livePlan)
+    mocks.db.programs.get.mockResolvedValue(inlineProgram)
+
+    await regenerateGeneratedProgram(inlineProgram.id)
+
+    const generatorInput = mocks.generateWorkout.mock.calls[0]?.[0] as GeneratorInput
+    expect(generatorInput.plan).toMatchObject({
+      activeGymProfileId: null,
+      equipment: ['barbell', 'dumbbell'],
+      loadingIncrementKg: 2.5,
+      availableWeightsKg: [25, 50],
+      dumbbellWeightsKg: [12.5, 20],
+      availablePlatesKg: [20, 10, 5],
+    })
+    expect(mocks.db.gymProfiles.get).not.toHaveBeenCalled()
+    expect(mocks.db.gymEquipment.where).not.toHaveBeenCalled()
+  })
+
+  it('rejects a missing stored gym profile before generation or replacement', async () => {
+    const missingGymProgram = { ...program, gymProfileId: 'missing-gym' }
+    mocks.db.programs.get.mockResolvedValue(missingGymProgram)
+    mocks.db.gymProfiles.get.mockResolvedValue(undefined)
+
+    await expect(regenerateGeneratedProgram(missingGymProgram.id)).rejects.toThrow(
+      /gym profile missing-gym was not found/i,
+    )
+
+    expect(mocks.db.gymEquipment.where).not.toHaveBeenCalled()
+    expect(mocks.computeWeeklyTargets).not.toHaveBeenCalled()
+    expect(mocks.generateWorkout).not.toHaveBeenCalled()
+    expect(mocks.db.transaction).not.toHaveBeenCalled()
+    expect(mocks.db.programs.put).not.toHaveBeenCalled()
   })
 
   it('treats missing optional stored intent as empty instead of inheriting the live plan', async () => {
