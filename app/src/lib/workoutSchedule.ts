@@ -21,10 +21,15 @@ export interface WorkoutScheduleContext {
   sessionDurationMin: number
 }
 
-function validScheduleDays(scheduleDays: number[]): number[] {
+function validScheduleDays(scheduleDays: number[] | null | undefined): number[] {
+  if (!Array.isArray(scheduleDays)) return []
   return [...new Set(scheduleDays.filter((day) => Number.isInteger(day) && day >= 0 && day <= 6))].sort(
     (a, b) => a - b,
   )
+}
+
+function nonNegativeWhole(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0
 }
 
 /** Derive the current local-day schedule context without persisting calendar state. */
@@ -53,6 +58,6 @@ export function getWorkoutScheduleContext(
     nextTrainingDayLabel:
       nextTrainingDay == null ? null : WORKOUT_WEEKDAY_LABELS[nextTrainingDay],
     scheduledDayCount: days.length,
-    sessionDurationMin: Math.max(0, Math.round(source.sessionDurationMin)),
+    sessionDurationMin: nonNegativeWhole(source.sessionDurationMin),
   }
 }

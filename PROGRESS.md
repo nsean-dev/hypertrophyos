@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified schedule and adherence boundaries (2026-08-29, task 406):**
+  hardened the two read-only schedule summaries against malformed local records: missing schedule-day
+  arrays now behave as an empty schedule, duplicate/out-of-range/fractional day indexes are ignored,
+  non-finite session durations resolve to zero, and non-finite or extreme weekly cadence resolves to
+  the supported 1-14 range instead of leaking `NaN` or an unbounded goal. Explicit offset-bearing
+  regressions now pin the local-midnight rotation, the inclusive four-week start and as-of edges, the
+  first excluded future millisecond, Sunday week rows across an offset-change date, completed versus
+  planned/in-progress rows, skipped versus upcoming scheduled days, local rest days, prior-week streak
+  grace, cycle transitions, duplicate/missing schedules, and empty history. Existing program specs
+  already define Sunday-based local weeks and inclusive as-of visibility, so no schema, backup, or
+  design-doc change was needed. Mutation check: removing the finite/array guards reddened both the
+  malformed-cadence and missing-schedule regressions. Verification: focused schedule/adherence/widget
+  tests 17/17, lint 0, full suite 1324/1324 across 124 files (`unhandled=0`), production build green,
+  public artifact check green (1808 files; 1746 exercise images), and `git diff --check` green.
+
 - **P4 — Verified program-cycle override scope and comparison boundaries (2026-08-28, task 405):**
   closed a nondeterministic local-data path where duplicate overlays for the same program/cycle/slot
   silently used whichever row was returned last. Effective-cycle reads, current-cycle prescription

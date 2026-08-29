@@ -5,6 +5,8 @@ import { isWorkoutVisibleAt } from './historyTime'
 const DAY_MS = 86_400_000
 const DAYS_PER_WEEK = 7
 const ADHERENCE_WEEKS = 4
+const MIN_WEEKLY_GOAL = 1
+const MAX_WEEKLY_GOAL = 14
 
 export const PROGRAM_ADHERENCE_DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const
 
@@ -48,6 +50,18 @@ function calendarDaysBetween(laterMs: number, earlierMs: number): number {
   return Math.max(0, Math.round((startOfLocalDay(laterMs) - startOfLocalDay(earlierMs)) / DAY_MS))
 }
 
+function normalizedWeeklyGoal(value: number): number {
+  if (!Number.isFinite(value)) return MIN_WEEKLY_GOAL
+  return Math.min(MAX_WEEKLY_GOAL, Math.max(MIN_WEEKLY_GOAL, Math.round(value)))
+}
+
+function validScheduleDays(scheduleDays: number[] | null | undefined): Set<number> {
+  if (!Array.isArray(scheduleDays)) return new Set()
+  return new Set(
+    scheduleDays.filter((day) => Number.isInteger(day) && day >= 0 && day < DAYS_PER_WEEK),
+  )
+}
+
 function completedProgramWorkouts(
   program: Pick<Program, 'id'>,
   workouts: Workout[],
@@ -87,10 +101,8 @@ export function computeProgramAdherence(
   workouts: Workout[],
   opts: { now: number },
 ): ProgramAdherenceSummary {
-  const weeklyGoal = Math.max(1, Math.round(program.workoutsPerWeek))
-  const scheduledDays = new Set(
-    program.scheduleDays.filter((day) => Number.isInteger(day) && day >= 0 && day < DAYS_PER_WEEK),
-  )
+  const weeklyGoal = normalizedWeeklyGoal(program.workoutsPerWeek)
+  const scheduledDays = validScheduleDays(program.scheduleDays)
   const completed = completedProgramWorkouts(program, workouts, opts.now)
   const currentWeekStart = startOfLocalWeekSunday(opts.now)
   const windowStart = addLocalDays(currentWeekStart, -(ADHERENCE_WEEKS - 1) * DAYS_PER_WEEK)
