@@ -1196,6 +1196,9 @@ export default function PlanScreen() {
                     equipment: on ? plan.equipment.filter((x) => x !== eq) : [...plan.equipment, eq],
                   })
                 }
+                // Matches the capitalization every equipment-displaying screen already uses; the
+                // stored value stays the dataset's lowercase id.
+                className="capitalize"
               >
                 {eq}
               </Button>

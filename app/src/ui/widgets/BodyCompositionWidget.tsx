@@ -79,7 +79,7 @@ export function BodyCompositionWidget() {
         <Link
           to="/body?view=composition"
           aria-label="Open body composition"
-          className="shrink-0 text-xs font-semibold uppercase tracking-label text-accent"
+          className="ol-text-action shrink-0"
         >
           Open body
         </Link>

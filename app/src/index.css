@@ -46,6 +46,23 @@ body {
   .eyebrow {
     @apply text-eyebrow font-semibold uppercase tracking-label text-muted;
   }
+  /*
+   * Inline text action (a link that navigates, not a filled button).
+   *
+   * Accent uppercase micro-type is ALSO the app's "live context" eyebrow - TODAY, IN PROGRESS,
+   * ACTIVE PROGRAM, REPORT and a dozen others are inert `.eyebrow text-accent` labels. The three
+   * tappable text links were using the same accent color, uppercase, 600 weight and label tracking,
+   * differing only by one pixel of font size, so nothing marked them as tappable. "GYM PROFILE" (a
+   * label) and "EDIT PLAN" (a link) sit inside the same card and were indistinguishable, and on a
+   * touch device there is no hover state to reveal the difference.
+   *
+   * The underline is the affordance rather than a chevron: it is the universal link signal, it
+   * survives without color perception, and unlike `::after` generated content it cannot leak a
+   * stray glyph into the accessible name. Offset so it clears the descenders on letter-spaced caps.
+   */
+  .ol-text-action {
+    @apply text-xs font-semibold uppercase tracking-label text-accent underline decoration-accent/40 underline-offset-4;
+  }
   .ol-numeric-readout {
     @apply font-display text-numeric-readout tabular-nums;
   }

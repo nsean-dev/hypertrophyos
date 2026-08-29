@@ -57,10 +57,8 @@ function Field({
 }) {
   return (
     <label className="flex flex-col gap-1.5">
-      <span className="ol-row-label text-ink">
-        {label}
-        {hint && <span className="ml-1 text-xs font-normal text-muted">{hint}</span>}
-      </span>
+      <span className="ol-row-label text-ink">{label}</span>
+      {hint && <span className="ol-secondary font-normal text-muted">{hint}</span>}
       {children}
     </label>
   )
@@ -77,10 +75,8 @@ function ChoiceField({
 }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="ol-row-label text-ink">
-        {label}
-        {hint && <span className="ml-1 text-xs font-normal text-muted">{hint}</span>}
-      </span>
+      <span className="ol-row-label text-ink">{label}</span>
+      {hint && <span className="ol-secondary font-normal text-muted">{hint}</span>}
       {children}
     </div>
   )
@@ -297,7 +293,14 @@ export default function Onboarding() {
 
         {step === 1 && (
           <section className="flex flex-col gap-5">
-            <div className="grid grid-cols-2 gap-4">
+            {/*
+              Stacked on a phone, side by side once there is room. At 375px these two share 164px
+              columns, which is too narrow for "Workout duration (minutes)": it wrapped to a second
+              line while "Workouts per week" did not, so the two inputs sat 20px apart vertically.
+              Aligning them by shortening the copy would only hold until the next longer label, and
+              this step has plenty of unused height, so the fields get the full width instead.
+            */}
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <NumberField
                 label="Workouts per week"
                 value={workoutsPerWeek}
@@ -389,6 +392,14 @@ export default function Onboarding() {
                       aria-pressed={on}
                       disabled={bodyweightOnly}
                       onClick={() => toggleEquipment(item)}
+                      /*
+                       * Equipment ids come from the dataset lowercase ("barbell", "medicine ball").
+                       * Every screen that DISPLAYS equipment already capitalizes it; only the two
+                       * pickers rendered the raw value, so the setup flow showed lowercase chips
+                       * next to Title Case ones in every other group on the same screen. Presented
+                       * only - the stored value is untouched.
+                       */
+                      className="capitalize"
                     >
                       {item}
                     </Button>

@@ -399,7 +399,7 @@ export default function WorkoutHome() {
           </span>
           <NavLink
             to="/plan"
-            className="text-xs font-semibold uppercase tracking-label text-accent"
+            className="ol-text-action"
           >
             Edit schedule
           </NavLink>
@@ -422,7 +422,7 @@ export default function WorkoutHome() {
             </div>
             <NavLink
               to="/plan"
-              className="shrink-0 text-xs font-semibold uppercase tracking-label text-accent"
+              className="ol-text-action shrink-0"
             >
               Edit plan
             </NavLink>

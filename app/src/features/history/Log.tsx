@@ -171,11 +171,19 @@ export default function Log() {
 
       <Calendar workoutDays={workoutDays} />
 
-      <div className="flex items-baseline justify-between gap-3">
+      {/*
+        The 34px serif "History" leaves roughly 120px beside it at 375px, which is not enough for
+        the count and the button: the count stacked into "0" over "workouts" and the button label
+        broke across two lines. `flex-wrap` plus `whitespace-nowrap` on both children lets the pair
+        drop to its own line instead of shredding their text, and they stay inline once there is
+        room for them.
+      */}
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
         <h1 className="ol-screen-title text-ink">History</h1>
         <div className="flex items-center gap-2">
-          <span className="text-xs text-muted-deep">{list.length} workouts</span>
+          <span className="whitespace-nowrap text-xs text-muted-deep">{list.length} workouts</span>
           <Button
+            className="whitespace-nowrap"
             size="sm"
             type="button"
             aria-expanded={pastFormOpen}
