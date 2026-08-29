@@ -361,8 +361,6 @@ import {
   MAX_PROGRESS_PHOTO_FILE_BYTES,
   normalizeBodyMetricPatch,
   normalizeProgramFocusExerciseIds,
-  ACCEPTED_BACKUP_VERSIONS,
-  BACKUP_VERSION,
   normalizeHypertrophyOSBackup,
   normalizeProgramExport,
   normalizeWorkoutTemplateExport,
@@ -608,6 +606,26 @@ async function loggedSourceSnapshot() {
     workouts: await atomicDb.workouts.toArray(),
     workoutExercises: await atomicDb.workoutExercises.toArray(),
     exerciseSets: await atomicDb.exerciseSets.toArray(),
+  }
+}
+
+async function backupSourceSnapshot() {
+  return {
+    settings: await atomicDb.settings.toArray(),
+    planConfig: await atomicDb.planConfig.toArray(),
+    workouts: await atomicDb.workouts.toArray(),
+    workoutExercises: await atomicDb.workoutExercises.toArray(),
+    exerciseSets: await atomicDb.exerciseSets.toArray(),
+    bodyMetrics: await atomicDb.bodyMetrics.toArray(),
+    progressPhotos: await atomicDb.progressPhotos.toArray(),
+    gymProfiles: await atomicDb.gymProfiles.toArray(),
+    gymEquipment: await atomicDb.gymEquipment.toArray(),
+    programs: await atomicDb.programs.toArray(),
+    workoutTemplates: await atomicDb.workoutTemplates.toArray(),
+    templateExercises: await atomicDb.templateExercises.toArray(),
+    programCycleOverrides: await atomicDb.programCycleOverrides.toArray(),
+    exerciseFeedback: await atomicDb.exerciseFeedback.toArray(),
+    customExercises: await atomicDb.customExercises.toArray(),
   }
 }
 
@@ -5266,6 +5284,13 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v8CycleReplacementFixture() {
+    const f = v7ExplainabilityFixture()
+    f.version = 8
+    ;(f.data.programCycleOverrides as Record<string, unknown>[])[0].exerciseId = EXERCISES[1].id
+    return f
+  }
+
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
     expect(backup.version).toBe(8)
@@ -5618,101 +5643,188 @@ describe('HypertrophyOS JSON backup', () => {
     expect(fixture).toEqual(source)
   })
 
-  it('rejects an unsupported backup version', () => {
-    const f = v4Fixture()
-    // Derived, not hardcoded: a literal 9 silently stops testing a rejection the day the current
-    // version becomes 9.
-    f.version = BACKUP_VERSION + 1
-    expect(() => normalizeHypertrophyOSBackup(f)).toThrow(/unsupported.*version/i)
-  })
+  const DOCUMENTED_BACKUP_VERSION = 8
+  const SHIPPED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+
+  type NormalizedBackup = ReturnType<typeof normalizeHypertrophyOSBackup>
+  const backupVersionCases: Array<{
+    version: number
+    history: string
+    fixture: () => unknown
+    verifyIntroducedData: (backup: NormalizedBackup) => void
+  }> = [
+    {
+      version: 1,
+      history: 'core logs and body metrics',
+      fixture: backupFixture,
+      verifyIntroducedData: (backup) => {
+        expect({
+          progressPhotos: backup.data.progressPhotos,
+          gymProfiles: backup.data.gymProfiles,
+          gymEquipment: backup.data.gymEquipment,
+          programs: backup.data.programs,
+          workoutTemplates: backup.data.workoutTemplates,
+          templateExercises: backup.data.templateExercises,
+          programCycleOverrides: backup.data.programCycleOverrides,
+          exerciseFeedback: backup.data.exerciseFeedback,
+          customExercises: backup.data.customExercises,
+        }).toEqual({
+          progressPhotos: [],
+          gymProfiles: [],
+          gymEquipment: [],
+          programs: [],
+          workoutTemplates: [],
+          templateExercises: [],
+          programCycleOverrides: [],
+          exerciseFeedback: [],
+          customExercises: [],
+        })
+      },
+    },
+    {
+      version: 2,
+      history: 'saved workout templates',
+      fixture: v2Fixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.workoutTemplates).toEqual([
+          expect.objectContaining({ id: 'wt_1', sourceWorkoutId: 'w_backup' }),
+        ])
+        expect(backup.data.templateExercises).toEqual([
+          expect.objectContaining({ id: 'te_1', templateId: 'wt_1', targetWeightKg: null }),
+        ])
+      },
+    },
+    {
+      version: 3,
+      history: 'gym profiles and equipment',
+      fixture: v3Fixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
+        expect(backup.data.gymProfiles).toEqual([
+          expect.objectContaining({ id: 'gp_1', name: 'Home', availableWeightsKg: [20, 30.123] }),
+        ])
+        expect(backup.data.gymEquipment.map((row) => row.id)).toEqual(['ge_1', 'ge_2'])
+      },
+    },
+    {
+      version: 4,
+      history: 'progress photos, programs, and cycle overrides',
+      fixture: v4ProgramFixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.progressPhotos).toEqual([
+          expect.objectContaining({ id: 'pp_1', imageDataUrl: TINY_PNG_DATA_URL }),
+        ])
+        expect(backup.data.programs).toEqual([
+          expect.objectContaining({ id: 'prog_1', goal: 'strength', gymProfileId: 'gp_1' }),
+        ])
+        expect(backup.data.workoutTemplates[0]).toMatchObject({ id: 'wt_1', programId: 'prog_1' })
+        expect(backup.data.workouts[0]).toMatchObject({
+          id: 'w_backup',
+          programId: 'prog_1',
+          programTemplateId: 'wt_1',
+        })
+        expect(backup.data.programCycleOverrides).toEqual([
+          expect.objectContaining({ id: 'pco_1', exerciseId: null }),
+        ])
+      },
+    },
+    {
+      version: 5,
+      history: 'exercise feedback',
+      fixture: v5FeedbackFixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.exerciseFeedback).toEqual([
+          expect.objectContaining({
+            id: `feedback:${EXERCISES[0].id}`,
+            exerciseId: EXERCISES[0].id,
+            restSeconds: null,
+          }),
+        ])
+      },
+    },
+    {
+      version: 6,
+      history: 'custom exercises',
+      fixture: v6CustomFixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.customExercises).toEqual([
+          expect.objectContaining({ id: 'custom_landmine_press', name: 'Landmine Press' }),
+        ])
+      },
+    },
+    {
+      version: 7,
+      history: 'generator explanations',
+      fixture: v7ExplainabilityFixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.workouts[0].generationReasons).toEqual([
+          'Built for Push Day using the split and current recovery.',
+        ])
+        expect(backup.data.workoutExercises[0].selectionReasons).toEqual([
+          'Primary mover for Chest.',
+        ])
+      },
+    },
+    {
+      version: 8,
+      history: 'cycle-only exercise replacements',
+      fixture: v8CycleReplacementFixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.programCycleOverrides).toEqual([
+          expect.objectContaining({ id: 'pco_1', exerciseId: EXERCISES[1].id }),
+        ])
+      },
+    },
+  ]
 
   /*
-   * BACKUP VERSION COMPATIBILITY MATRIX.
-   *
-   * The individual version behaviours are covered by the tests above (v1 empty templates, v3 gym
-   * profiles, v5 feedback rest targets, v7 explanations, and so on). What none of them covered is
-   * the RELATIONSHIP between the two constants that govern the whole scheme:
-   *
-   *   export always writes BACKUP_VERSION; restore accepts only ACCEPTED_BACKUP_VERSIONS.
-   *
-   * If those ever drift apart, the app starts writing backups it cannot itself restore. Nothing
-   * fails at export time, nothing fails in CI, and the damage only surfaces when a user actually
-   * needs their data back - which is the single worst moment to discover it. These tests are driven
-   * by the real constants so that adding a version without supporting it turns the suite red.
+   * This matrix deliberately copies the documented format history instead of importing private
+   * implementation constants. A new export version or a changed accepted range must therefore be
+   * accompanied by an explicit fixture and assertion for the data that version introduced.
    */
   describe('backup version compatibility matrix', () => {
-    it('accepts the exact version that export writes', () => {
-      expect(ACCEPTED_BACKUP_VERSIONS as readonly number[]).toContain(BACKUP_VERSION)
+    it('enumerates every documented shipped version exactly once', () => {
+      expect(backupVersionCases.map(({ version }) => version)).toEqual(SHIPPED_BACKUP_VERSIONS)
     })
 
-    it('treats the current version as the newest supported one', () => {
-      expect(Math.max(...ACCEPTED_BACKUP_VERSIONS)).toBe(BACKUP_VERSION)
-    })
+    it.each(backupVersionCases)(
+      'restores v$version ($history) through the database without losing introduced records',
+      async ({ fixture, verifyIntroducedData }) => {
+        const result = await restoreHypertrophyOSBackup(JSON.stringify(fixture()))
+        expect(result).toMatchObject({
+          workoutsRestored: 1,
+          workoutExercisesRestored: 1,
+          setsRestored: 1,
+          bodyMetricsRestored: 1,
+        })
 
-    it('supports an unbroken range from the first shipped version', () => {
-      // A gap would mean some shipped release wrote a version nothing can read back.
-      expect([...ACCEPTED_BACKUP_VERSIONS]).toEqual(
-        Array.from({ length: BACKUP_VERSION }, (_unused, index) => index + 1),
-      )
-    })
-
-    it.each(ACCEPTED_BACKUP_VERSIONS.map((version) => [version]))(
-      'restores a v%i backup without losing its required source records',
-      (version) => {
-        const fixture = backupFixture()
-        fixture.version = version
-
-        const backup = normalizeHypertrophyOSBackup(fixture)
-
-        // The required tables survive on every accepted version...
-        expect(backup.data.workouts).toEqual([expect.objectContaining({ id: 'w_backup' })])
-        expect(backup.data.workoutExercises).toEqual([
+        const current = parseHypertrophyOSBackupJson(await exportHypertrophyOSBackup())
+        expect(current.version).toBe(DOCUMENTED_BACKUP_VERSION)
+        expect(current.data.workouts).toEqual([expect.objectContaining({ id: 'w_backup' })])
+        expect(current.data.workoutExercises).toEqual([
           expect.objectContaining({ id: 'we_backup', workoutId: 'w_backup' }),
         ])
-        expect(backup.data.exerciseSets).toEqual([
+        expect(current.data.exerciseSets).toEqual([
           expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
         ])
-        expect(backup.data.settings.id).toBe('singleton')
-        expect(backup.data.planConfig.id).toBe('singleton')
-        // ...and every additive table absent from an older file normalizes to empty, never
-        // undefined, so downstream code can iterate it without a guard.
-        for (const table of [
-          backup.data.progressPhotos,
-          backup.data.gymProfiles,
-          backup.data.gymEquipment,
-          backup.data.programs,
-          backup.data.workoutTemplates,
-          backup.data.templateExercises,
-          backup.data.programCycleOverrides,
-          backup.data.exerciseFeedback,
-          backup.data.customExercises,
-        ]) {
-          expect(Array.isArray(table)).toBe(true)
-          expect(table).toEqual([])
-        }
+        expect(current.data.settings.id).toBe('singleton')
+        expect(current.data.planConfig.id).toBe('singleton')
+        verifyIntroducedData(current)
       },
     )
 
-    it('stamps the current version on every restored backup regardless of its source version', () => {
-      for (const version of ACCEPTED_BACKUP_VERSIONS) {
-        const fixture = backupFixture()
-        fixture.version = version
-        expect(normalizeHypertrophyOSBackup(fixture).version).toBe(BACKUP_VERSION)
-      }
-    })
-
     it('refuses every unsupported version shape with an actionable message', () => {
       const rejected: unknown[] = [
-        BACKUP_VERSION + 1,
+        DOCUMENTED_BACKUP_VERSION + 1,
         0,
         -1,
         1.5,
-        String(BACKUP_VERSION), // a number-like string is still not a number
+        String(DOCUMENTED_BACKUP_VERSION), // a number-like string is still not a number
         null,
         undefined,
         Number.NaN,
         Number.POSITIVE_INFINITY,
-        [BACKUP_VERSION],
+        [DOCUMENTED_BACKUP_VERSION],
       ]
 
       for (const version of rejected) {
@@ -5731,22 +5843,37 @@ describe('HypertrophyOS JSON backup', () => {
       expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/999/)
     })
 
-    it('round-trips an exported backup through the parser it will be restored with', async () => {
+    it('exports the current stable shape and restores that exported file end to end', async () => {
+      await restoreHypertrophyOSBackup(JSON.stringify(v8CycleReplacementFixture()))
       const exported = await exportHypertrophyOSBackup()
-      const reparsed = parseHypertrophyOSBackupJson(exported)
+      const raw = JSON.parse(exported) as {
+        app: string
+        version: number
+        exportedAt: number
+        data: Record<string, unknown>
+      }
 
-      // The end-to-end guarantee: whatever export produced today is restorable today.
-      expect(JSON.parse(exported).version).toBe(BACKUP_VERSION)
-      expect(JSON.parse(exported).app).toBe('HypertrophyOS')
-      expect(reparsed.version).toBe(BACKUP_VERSION)
-      expect(typeof reparsed.exportedAt).toBe('number')
-      for (const key of [
-        'settings', 'planConfig', 'workouts', 'workoutExercises', 'exerciseSets', 'bodyMetrics',
+      expect(Object.keys(raw)).toEqual(['app', 'version', 'exportedAt', 'data'])
+      expect(raw.app).toBe('HypertrophyOS')
+      expect(raw.version).toBe(DOCUMENTED_BACKUP_VERSION)
+      expect(typeof raw.exportedAt).toBe('number')
+      expect(Object.keys(raw.data)).toEqual([
+        'settings',
+        'planConfig',
+        'workouts',
+        'workoutExercises',
+        'exerciseSets',
+        'bodyMetrics',
         'progressPhotos', 'gymProfiles', 'gymEquipment', 'programs', 'workoutTemplates',
         'templateExercises', 'programCycleOverrides', 'exerciseFeedback', 'customExercises',
-      ] as const) {
-        expect(reparsed.data, `exported backup is missing ${key}`).toHaveProperty(key)
-      }
+      ])
+      expect(raw.data.programCycleOverrides).toEqual([
+        expect.objectContaining({ id: 'pco_1', exerciseId: EXERCISES[1].id }),
+      ])
+
+      const result = await restoreHypertrophyOSBackup(exported)
+      expect(result.programCycleOverridesRestored).toBe(1)
+      expect((await atomicDb.programCycleOverrides.get('pco_1'))?.exerciseId).toBe(EXERCISES[1].id)
     })
   })
 
@@ -5760,6 +5887,47 @@ describe('HypertrophyOS JSON backup', () => {
     const templates = duplicateTemplate.data.workoutTemplates as Record<string, unknown>[]
     templates.push({ ...templates[0] })
     expect(() => normalizeHypertrophyOSBackup(duplicateTemplate)).toThrow(/duplicate workout template/i)
+  })
+
+  it.each([
+    {
+      failure: 'duplicate source ids',
+      fixture: () => {
+        const duplicate = v4Fixture()
+        const workouts = duplicate.data.workouts as Record<string, unknown>[]
+        workouts.push({ ...workouts[0] })
+        return duplicate
+      },
+      error: /duplicate workout/i,
+    },
+    {
+      failure: 'program/template ownership mismatches',
+      fixture: () => {
+        const mismatched = v4ProgramFixture()
+        ;(mismatched.data.workoutTemplates as Record<string, unknown>[])[0].programId = null
+        return mismatched
+      },
+      error: /outside its program template/i,
+    },
+  ])('rejects $failure before a transaction and preserves every local source table', async ({ fixture, error }) => {
+    const oldWorkout = atomicWorkoutRecord({ id: 'w-before-invalid-restore' })
+    const oldSlot = we({
+      id: 'we-before-invalid-restore',
+      workoutId: oldWorkout.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    await atomicDb.settings.put({ ...DEFAULT_SETTINGS, bodyweightKg: 77 })
+    await atomicDb.planConfig.put(DEFAULT_PLAN)
+    await atomicDb.workouts.put(oldWorkout)
+    await atomicDb.workoutExercises.put(oldSlot)
+    await atomicDb.exerciseSets.put(atomicSet(oldSlot.id))
+    await atomicDb.bodyMetrics.put({ id: 'bm-before-invalid-restore', loggedAt: 1, bodyweightKg: 77 })
+    const before = await backupSourceSnapshot()
+
+    await expect(restoreHypertrophyOSBackup(JSON.stringify(fixture()))).rejects.toThrow(error)
+
+    expect(await backupSourceSnapshot()).toEqual(before)
+    expect(atomicTransactionTables()).toEqual([])
   })
 
   it('rejects broken gym profile links', () => {

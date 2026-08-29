@@ -2,35 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
-- **P4 — Backup version compatibility matrix (2026-08-27, task 411):** the per-version behaviours
-  were already well covered - v1 files restoring with empty template arrays, v3 gym profiles, v4
-  photos and programs, v5 feedback rest targets, v6 custom exercises, v7 explanations, duplicate
-  ids, broken parent-child links, ownership mismatches and atomic restore. What nothing covered was
-  the RELATIONSHIP between the two constants the whole scheme rests on: **export always writes
-  `BACKUP_VERSION`, restore accepts only `ACCEPTED_BACKUP_VERSIONS`.** If those ever drift apart the
-  app starts writing backups it cannot itself restore - export does not fail, the suite does not
-  fail, and the damage surfaces only when a user actually needs their data back, which is the worst
-  possible moment to find out. Both constants are now exported so the matrix is driven by the real
-  values instead of copies, and the tests assert: the current version is accepted, it is the
-  newest accepted one, the accepted range is unbroken from 1 (a gap would mean some shipped release
-  wrote a version nothing can read), every accepted version restores its required source records
-  while additive tables normalize to `[]` rather than `undefined`, every restore is stamped with the
-  current version regardless of source, and an exported backup round-trips through the very parser
-  that will restore it. Unsupported versions are refused across ten shapes (next version, 0, -1,
-  1.5, a number-like string, null, undefined, NaN, Infinity, an array) with the offending value
-  named in the message. The existing "rejects an unsupported version" test hardcoded `9`, which
-  would have quietly stopped testing a rejection the day the current version became 9; it now
-  derives from `BACKUP_VERSION + 1`.
-  Verified while auditing rather than assumed: `bodyMetrics` uses the STRICT `tableArray` while
-  every later table is optional, which is correct - the four strict tables (workouts,
-  workoutExercises, exerciseSets, bodyMetrics) are exactly the ones present since v1.
-  Mutation-tested: setting `BACKUP_VERSION` to 9 without extending the accepted list reddens four
-  matrix tests including the end-to-end round trip, and dropping 4 from the accepted list reddens
-  the unbroken-range test. Gates: 1307 tests / 124 files, lint 0, build green.
-  Built in a git worktree (`claude/411-backup-versions`) rather than the shared master tree: an
-  earlier task in this session left files uncommitted in the tree the dispatcher was using, which
-  its commit-on-behalf step correctly read as undeclared changes and marked a passing task failed.
-  Working off a branch removes that class of collision entirely.
+- **P4 — Backup version compatibility matrix (2026-08-28, task 411):** replaced the
+  self-referential, parser-only matrix with an explicit copy of the documented v1-v8 format history.
+  Each historical fixture now passes through the real database restore and current re-export path,
+  then proves that the records introduced in that version survive: v1 core logs/body metrics, v2
+  templates, v3 gym profiles/equipment, v4 photos/programs/cycle overrides, v5 feedback, v6 custom
+  exercises, v7 generator explanations, and v8 cycle-only exercise replacements. The current export
+  asserts its exact top-level and source-table key shape, version 8 stamp, replacement field, and
+  ability to restore its own output. Duplicate ids and program/template ownership mismatches are also
+  sent through restore prevalidation; both preserve a full local source-table snapshot and open no
+  replacement transaction. Backup constants remain private so the documented test matrix cannot
+  silently copy an implementation mistake. Mutation check: dropping v4 from restore support made the
+  explicit v4 restore row fail as intended. Verification: focused operations tests 204/204, lint 0,
+  full suite 1305/1305 across 124 files, production build green, and public artifact check green
+  (1808 files; 1746 exercise images).
 
 - **P4 — Proved the superset ordering and grouping invariants (2026-08-27, task 417):** the pure
   section builder was already well covered, and `ActiveWorkout` already tested the alternating
