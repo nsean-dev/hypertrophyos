@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Consolidated status/danger tokens and retired the design worktree (2026-08-30):**
+  reviewed and fast-forwarded the design pass after rebasing it onto the normalization
+  work. Added palette-owned `danger`, `danger-ink`, `danger-surface`, and `warning` roles; migrated
+  destructive controls, error surfaces, recovery/target/adherence states, PR accents, and volume
+  indicators away from raw Tailwind colors. The discard-workout warning now uses a dark danger well,
+  the exercise-history tiles use the defined raised-surface token instead of the nonexistent
+  `surface-muted`, and low-contrast history/strength captions now use `muted-deep`. The Library title
+  and custom-exercise action wrap as separate units at narrow phone widths, bodyweight labels use the
+  same parenthetical-unit pattern as the rest of Settings, and the active-workout rest override has
+  enough width for its placeholder at the iOS 16px input floor without horizontal overflow. Review
+  found no data, engine, or schema changes. The design branch was clean, its rebased patches were
+  preserved byte-for-byte, and the final phone follow-up was committed directly on primary at
+  `45d1b01`; the preview process was stopped and the design checkout was removed from Git's worktree
+  registry while its branch remains available. Verification: full suite 1396/1396 across 124 files
+  (`unhandled=0`), lint 0, production build green, public artifact check green (1808 files; 1746
+  exercise images), raw legacy color scan empty, and `git diff --check` green.
+
 - **P4 — Verified runtime type-normalization contracts (2026-08-30, task 430):**
   audited every persisted `Settings`, `PlanConfig`, workout, slot, set, body, photo, gym, program,
   template, override, feedback, and custom-exercise field against `Data-Model.md`. Live settings and
