@@ -259,9 +259,9 @@ describe('ExerciseHistory', () => {
     const warmupChip = within(sessionCard).getByText('5 x 50')
     const topWeightChip = within(sessionCard).getByText('8 x 100')
     const backoffChip = within(sessionCard).getByText('10 x 90')
-    expect(warmupChip).toHaveClass('bg-amber-500/10', 'text-amber-300/70')
-    expect(topWeightChip).toHaveClass('bg-emerald-500/15', 'text-emerald-300')
-    expect(backoffChip).toHaveClass('bg-slate-800', 'text-slate-300')
+    expect(warmupChip).toHaveClass('bg-warning/10', 'text-warning/80')
+    expect(topWeightChip).toHaveClass('bg-success/15', 'text-success')
+    expect(backoffChip).toHaveClass('bg-surface-2', 'text-muted')
   })
 
   it('renders a timed activity chip instead of a rep/load chip', () => {

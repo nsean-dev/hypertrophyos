@@ -393,7 +393,7 @@ export default function ActiveWorkout() {
               ? `Using each exercise's rest target; the Settings default of ${settings.defaultRestSeconds} seconds applies when one is blank.`
               : `Subsequent non-warm-up sets use ${sessionRestOverride} seconds. The current timer is unchanged.`}
           </p>
-          {sessionRestError && <p className="mt-1 text-xs text-rose-400" role="alert">{sessionRestError}</p>}
+          {sessionRestError && <p className="mt-1 text-xs text-danger" role="alert">{sessionRestError}</p>}
         </section>
       )}
 
@@ -607,7 +607,7 @@ export default function ActiveWorkout() {
           role="dialog"
           aria-labelledby="discard-workout-title"
           tabIndex={-1}
-          className="rounded-card border border-rose-300/35 bg-rose-50/40 p-4"
+          className="rounded-card border border-danger/35 bg-danger-surface p-4"
         >
           <h2 id="discard-workout-title" className="ol-card-title text-ink">Discard this workout?</h2>
           {!setsReady ? (

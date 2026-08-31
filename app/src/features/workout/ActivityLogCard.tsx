@@ -426,7 +426,7 @@ export default function ActivityLogCard({
           </span>
         </div>
 
-        {error && <p className="mt-2 text-xs text-rose-400">{error}</p>}
+        {error && <p className="mt-2 text-xs text-danger">{error}</p>}
 
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -562,7 +562,7 @@ function ActivitySetRow({
       <button
         type="button"
         onClick={() => surface(deleteSet(set.id), 'Could not delete activity', () => deleteSet(set.id))}
-        className="text-xs text-muted-deep hover:text-rose-400"
+        className="text-xs text-muted-deep hover:text-danger"
         aria-label={`Delete set ${index + 1}`}
       >
         x

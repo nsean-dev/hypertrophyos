@@ -94,7 +94,7 @@ describe('WeeklyTargetWidget', () => {
     render(<WeeklyTargetWidget />)
 
     expect(screen.getByText('2/14 muscles complete')).toBeVisible()
-    expect(screen.getByText('51%', { exact: true })).toHaveClass('text-rose-500')
+    expect(screen.getByText('51%', { exact: true })).toHaveClass('text-danger')
     expect(screen.getByText('51% of weekly volume')).toBeVisible()
 
     const top = targetList('Top performers')
@@ -123,7 +123,7 @@ describe('WeeklyTargetWidget', () => {
     render(<WeeklyTargetWidget />)
 
     for (const label of screen.getAllByText('Chest', { exact: true })) {
-      expect(indicatorFor(label)).toHaveClass('bg-rose-500')
+      expect(indicatorFor(label)).toHaveClass('bg-danger')
     }
     expect(document.body.innerHTML).not.toMatch(/NaN|Infinity/)
   })

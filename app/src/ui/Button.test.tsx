@@ -15,7 +15,7 @@ describe('Button', () => {
     ['primary', 'bg-accent', 'text-accent-ink'],
     ['secondary', 'bg-surface-2', 'text-muted'],
     ['ghost', 'bg-transparent', 'text-muted'],
-    ['danger', 'bg-rose-600', 'text-white'],
+    ['danger', 'bg-danger', 'text-danger-ink'],
     ['outline', 'border-ink/10', 'text-muted'],
     ['subtle', 'bg-base-deep', 'text-muted'],
     ['selected', 'bg-accent/15', 'text-accent'],

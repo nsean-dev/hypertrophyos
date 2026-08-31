@@ -19,6 +19,28 @@ export default {
         success: '#5BD58A', // green — goal met / positive
         brand: '#E85D00', // orange — logo, focus / intensity accents
         focus: '#2F3037', // blue-tinted surface for the focus card
+        /*
+         * Destructive / error. This family was the one gap in the token set: the danger button was
+         * `bg-rose-600 text-white`, error text was `text-rose-400` in some places and `text-rose-300`
+         * in others, and the discard-workout dialog used `bg-rose-50/40` - a near-WHITE pink from
+         * the light end of Tailwind's default ramp - which composited to rgb(118,110,109) over the
+         * dark base and left its body text at 1.74:1 contrast. Those are stock Tailwind values, not
+         * this palette: `rose-600` is far more saturated than the deliberately soft `accent` and
+         * `success`, and `text-white` is harsher than `ink`. Tuned to the same lightness family as
+         * the other accents so a destructive control reads as urgent without being the loudest
+         * thing on the screen.
+         */
+        danger: '#FF8F8B', // soft red — destructive actions, error text
+        'danger-ink': '#3A1113', // text on a danger fill
+        'danger-surface': '#2A1A19', // red-tinted well, the danger counterpart of `focus`
+        /*
+         * The middle of the status scale. Six widgets rendered a traffic light with raw Tailwind
+         * (`emerald-500` / `amber-500` / `rose-500`) even though `success` was already defined here,
+         * so the app showed two different greens for "good": the soft mint of this palette and
+         * emerald-500's harder, more saturated green. With `danger` above and `warning` here the
+         * whole scale resolves to tokens.
+         */
+        warning: '#F5C26B', // soft amber — partial progress, needs attention
       },
       fontFamily: {
         display: ['Fraunces', 'ui-serif', 'Georgia', 'serif'],

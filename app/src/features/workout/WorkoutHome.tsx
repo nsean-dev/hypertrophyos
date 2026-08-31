@@ -720,7 +720,7 @@ export default function WorkoutHome() {
               <p className="mt-3 text-xs text-muted-deep">
                 These controls apply only to the generated workout; your saved plan and gym profile stay unchanged.
               </p>
-              {sessionOverrideError && <p className="mt-2 text-xs text-rose-400" role="alert">{sessionOverrideError}</p>}
+              {sessionOverrideError && <p className="mt-2 text-xs text-danger" role="alert">{sessionOverrideError}</p>}
               <Button
                 variant="primary"
                 size="md"
@@ -812,7 +812,6 @@ export default function WorkoutHome() {
             type="button"
             onClick={() => templateFileRef.current?.click()}
             disabled={importingTemplate}
-            className="uppercase tracking-label"
           >
             {importingTemplate ? 'Importing...' : 'Import'}
           </Button>
@@ -1180,7 +1179,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 disabled={disabled || exercises.length <= 1}
                 aria-label="Remove exercise"
                 title="Remove exercise"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-rose-400 disabled:opacity-30"
+                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-danger disabled:opacity-30"
               >
                 <TrashIcon className="h-4 w-4" />
               </button>

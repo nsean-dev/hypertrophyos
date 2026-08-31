@@ -102,8 +102,8 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
             {recentPRs.length} personal record{recentPRs.length !== 1 ? 's' : ''} set
           </p>
         </div>
-        <div className="h-10 w-10 rounded-full bg-amber-500/10 flex items-center justify-center">
-          <MedalIcon className="h-5 w-5 text-amber-500" />
+        <div className="h-10 w-10 rounded-full bg-warning/10 flex items-center justify-center">
+          <MedalIcon className="h-5 w-5 text-warning" />
         </div>
       </div>
 
@@ -112,8 +112,8 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
           <div key={set.id} className="flex items-center justify-between p-2 rounded-lg bg-ink/5">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <div className="h-6 w-6 rounded-full bg-amber-500/20 flex items-center justify-center">
-                  <span className="text-xs font-bold text-amber-500">{index + 1}</span>
+                <div className="h-6 w-6 rounded-full bg-warning/20 flex items-center justify-center">
+                  <span className="text-xs font-bold text-warning">{index + 1}</span>
                 </div>
                 <p className="text-sm font-medium text-ink truncate">
                   {exerciseName}

@@ -226,7 +226,7 @@ export default function ExerciseHistory() {
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-medium">
                     {s.workoutName}
-                    {isPR && <span className="ml-1.5 text-amber-400" title="Personal record">PR</span>}
+                    {isPR && <span className="ml-1.5 text-warning" title="Personal record">PR</span>}
                   </span>
                   <span className="text-xs text-slate-500">{new Date(s.date).toLocaleDateString()}</span>
                 </div>
@@ -241,10 +241,10 @@ export default function ExerciseHistory() {
                       key={x.id}
                       className={`rounded-md px-2 py-0.5 text-xs ${
                         x.isWarmup
-                          ? 'bg-amber-500/10 text-amber-300/70'
+                          ? 'bg-warning/10 text-warning/80'
                           : x.weightKg === topWeight && topWeight > 0
-                            ? 'bg-emerald-500/15 text-emerald-300'
-                            : 'bg-slate-800 text-slate-300'
+                            ? 'bg-success/15 text-success'
+                            : 'bg-surface-2 text-muted'
                       }`}
                     >
                       {x.durationS != null

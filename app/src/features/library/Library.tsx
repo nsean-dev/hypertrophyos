@@ -166,7 +166,12 @@ export default function Library({
 
   return (
     <div className="flex flex-col gap-4 px-4 py-4">
-      <div className="flex items-start justify-between gap-3">
+      {/*
+        Wraps rather than compressing: at 375px "Exercise library" already takes two lines of 34px
+        serif, and the action beside it had nowhere to go. `whitespace-nowrap` keeps the button's
+        label intact so the row breaks between the two instead of inside the button.
+      */}
+      <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
         <div>
           <h1 className="ol-screen-title text-ink">
             {picking ? 'Add exercise' : 'Exercise library'}
@@ -175,8 +180,14 @@ export default function Library({
             Showing {Math.min(CAP, matchCount)} of {matchCount} exercises
           </span>
         </div>
+        {/*
+          Sentence case like the other 209 buttons in the app. Uppercase + label tracking was used
+          on exactly two of them, and here it was also what made the label too wide to fit beside
+          the title, so it wrapped mid-phrase.
+        */}
         <Button
-          size="sm" className="uppercase tracking-label"
+          size="sm"
+          className="whitespace-nowrap"
           type="button"
           onClick={() => setCreatingCustom((open) => !open)}
         >
@@ -205,13 +216,13 @@ export default function Library({
               {offlineImageUrls.length} {offlineImageUrls.length === 1 ? 'photo' : 'photos'} in total.
             </p>
             {offlineImageStatus === 'partial' && (
-              <p className="mt-1 text-xs text-amber-500">Some filtered photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
+              <p className="mt-1 text-xs text-warning">Some filtered photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
             )}
             {offlineImageStatus === 'unsupported' && (
               <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
             )}
             {offlineImageStatus === 'error' && (
-              <p className="mt-1 text-xs text-rose-400">No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.</p>
+              <p className="mt-1 text-xs text-danger">No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.</p>
             )}
           </div>
           <Button

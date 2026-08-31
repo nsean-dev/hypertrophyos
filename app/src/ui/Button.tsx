@@ -44,7 +44,7 @@ const variantClasses: Record<ButtonVariant, string> = {
   primary: 'bg-accent text-accent-ink',
   secondary: 'bg-surface-2 text-muted hover:text-ink',
   ghost: 'bg-transparent text-muted hover:text-ink',
-  danger: 'bg-rose-600 text-white hover:bg-rose-700',
+  danger: 'bg-danger text-danger-ink hover:bg-danger/90',
   outline: 'border border-ink/10 bg-transparent text-muted hover:text-ink',
   subtle: 'bg-base-deep text-muted hover:text-ink',
   selected: 'bg-accent/15 text-accent ring-1 ring-accent/40',

@@ -743,7 +743,7 @@ function SetRow({
       <button
         type="button"
         onClick={() => surface(deleteSet(set.id), 'Could not delete set', () => deleteSet(set.id))}
-        className="workout-log-delete text-xs text-muted-deep hover:text-rose-400"
+        className="workout-log-delete text-xs text-muted-deep hover:text-danger"
       >
         x
       </button>

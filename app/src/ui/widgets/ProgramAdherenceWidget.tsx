@@ -36,20 +36,20 @@ export function ProgramAdherenceWidget() {
   const adherence = computeProgramAdherence(activeProgram, completedWorkouts, { now: Date.now() })
 
   const getAdherenceColor = (rate: number) => {
-    if (rate >= 90) return 'text-emerald-500'
-    if (rate >= 70) return 'text-amber-500'
-    return 'text-rose-500'
+    if (rate >= 90) return 'text-success'
+    if (rate >= 70) return 'text-warning'
+    return 'text-danger'
   }
 
   const getAdherenceBgColor = (rate: number) => {
-    if (rate >= 90) return 'bg-emerald-500'
-    if (rate >= 70) return 'bg-amber-500'
-    return 'bg-rose-500'
+    if (rate >= 90) return 'bg-success'
+    if (rate >= 70) return 'bg-warning'
+    return 'bg-danger'
   }
 
   const getStreakColor = (streak: number) => {
-    if (streak >= 8) return 'text-emerald-500'
-    if (streak >= 4) return 'text-amber-500'
+    if (streak >= 8) return 'text-success'
+    if (streak >= 4) return 'text-warning'
     return 'text-ink'
   }
 
@@ -125,7 +125,7 @@ export function ProgramAdherenceWidget() {
                 </div>
                 <div className={`mt-1 h-6 w-6 rounded-full flex items-center justify-center ${
                   hasWorkout
-                    ? 'bg-emerald-500/20 text-emerald-500'
+                    ? 'bg-success/20 text-success'
                     : day.scheduled
                       ? 'bg-accent/10 text-accent'
                       : 'bg-ink/5 text-muted-deep'

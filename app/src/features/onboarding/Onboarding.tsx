@@ -347,7 +347,7 @@ export default function Onboarding() {
               />
             </Field>
             <NumberField
-              label={`Bodyweight in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
+              label={`Bodyweight (${units === 'kg' ? 'kilograms' : 'pounds'})`}
               value={bodyweightDisplay()}
               min={0}
               max={units === 'kg' ? 1000 : 2205}
@@ -455,7 +455,7 @@ export default function Onboarding() {
           {isLast ? (saving ? 'Saving...' : 'Start training') : 'Next'}
         </Button>
       </footer>
-      {error && <p className="mt-3 text-center text-xs text-rose-300">{error}</p>}
+      {error && <p className="mt-3 text-center text-xs text-danger">{error}</p>}
     </div>
   )
 }

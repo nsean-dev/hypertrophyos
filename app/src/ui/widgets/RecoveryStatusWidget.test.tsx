@@ -65,13 +65,13 @@ describe('RecoveryStatusWidget', () => {
     const card = screen.getByText('Recovery status').closest('.rounded-card')!
     const overall = card.querySelector('span.font-display')!
     expect(overall).toHaveTextContent('65%')
-    expect(overall).toHaveClass('text-amber-500')
+    expect(overall).toHaveClass('text-warning')
 
     expect(screen.getByText('Chest 40%', { exact: true })).toBeVisible()
-    expect(screen.getByText('Chest 40%', { exact: true }).previousElementSibling).toHaveClass('bg-rose-500')
+    expect(screen.getByText('Chest 40%', { exact: true }).previousElementSibling).toHaveClass('bg-danger')
 
     expect(screen.getByText('Upper Back 90%', { exact: true })).toBeVisible()
-    expect(screen.getByText('Upper Back 90%', { exact: true }).previousElementSibling).toHaveClass('bg-emerald-500')
+    expect(screen.getByText('Upper Back 90%', { exact: true }).previousElementSibling).toHaveClass('bg-success')
   })
 
   // First-run regression: with no logged training every muscle sits at 100%, so the most-fatigued
@@ -114,10 +114,10 @@ describe('RecoveryStatusWidget', () => {
       const bar = label.nextElementSibling?.querySelector('div')
       expect(bar).toHaveClass(
         muscle.id === muscleId('Chest') || muscle.id === muscleId('Traps')
-          ? 'bg-rose-500'
+          ? 'bg-danger'
           : muscle.id === muscleId('Shoulders') || muscle.id === muscleId('Lower Back') || muscle.id === muscleId('Biceps')
-            ? 'bg-amber-500'
-            : 'bg-emerald-500',
+            ? 'bg-warning'
+            : 'bg-success',
       )
     }
   })

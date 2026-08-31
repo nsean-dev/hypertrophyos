@@ -210,13 +210,13 @@ export default function ExerciseDetail() {
               Save these photos on this device for offline use.
             </p>
             {offlineImageStatus === 'partial' && (
-              <p className="mt-1 text-xs text-amber-500">Some exercise photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
+              <p className="mt-1 text-xs text-warning">Some exercise photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
             )}
             {offlineImageStatus === 'unsupported' && (
               <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
             )}
             {offlineImageStatus === 'error' && (
-              <p className="mt-1 text-xs text-rose-400">No exercise photos were saved. Workouts and backups are safe. Check your connection and retry.</p>
+              <p className="mt-1 text-xs text-danger">No exercise photos were saved. Workouts and backups are safe. Check your connection and retry.</p>
             )}
           </div>
           <Button

@@ -2407,7 +2407,7 @@ function ProgramDayEditor({
                       disabled={disabled}
                       aria-label={`Remove ${exerciseName} from program day`}
                       title="Remove exercise"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-rose-400 disabled:opacity-30"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-danger disabled:opacity-30"
                     >
                       <TrashIcon className="h-4 w-4" />
                     </button>
@@ -2799,7 +2799,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                     disabled={disabled || days.length <= 1}
                     aria-label="Delete day"
                     title="Delete day"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-rose-300 disabled:opacity-30"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-danger disabled:opacity-30"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>

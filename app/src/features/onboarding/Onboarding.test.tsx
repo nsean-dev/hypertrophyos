@@ -68,7 +68,7 @@ describe('Onboarding defaults and completion', () => {
     expect(screen.getByRole('button', { name: 'Tue' })).not.toHaveClass('bg-accent')
     expect(screen.getByText('Kilograms', { exact: true })).toHaveClass('bg-accent')
     expect(screen.getByText('Pounds', { exact: true })).not.toHaveClass('bg-accent')
-    expect(screen.getByRole('spinbutton', { name: 'Bodyweight in kilograms' })).toHaveValue(80)
+    expect(screen.getByRole('spinbutton', { name: 'Bodyweight (kilograms)' })).toHaveValue(80)
     expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
     expect(mocks.updateSettings).not.toHaveBeenCalled()
   })

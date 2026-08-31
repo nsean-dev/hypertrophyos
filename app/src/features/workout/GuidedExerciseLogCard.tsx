@@ -656,7 +656,7 @@ export default function GuidedExerciseLogCard({
                     </div>
                   )}
                   {deleteConfirmId === s.id && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-rose-400/10 px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger/10 px-3 py-2 text-xs">
                       <span className="text-muted-deep">Delete this logged set? Derived totals will rebuild from the remaining rows.</span>
                       <div className="flex items-center gap-2">
                         <Button

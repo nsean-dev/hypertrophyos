@@ -61,7 +61,7 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
             aria-label={`${Math.round(externalPct)}% external load and ${Math.round(bodyweightPct)}% bodyweight proxy volume`}
           >
             <div className="bg-accent" style={{ width: `${externalPct}%` }} />
-            <div className="bg-emerald-400" style={{ width: `${bodyweightPct}%` }} />
+            <div className="bg-success" style={{ width: `${bodyweightPct}%` }} />
           </div>
 
           <div className="mt-3 grid grid-cols-2 gap-3">
@@ -77,7 +77,7 @@ export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMix
             </div>
             <div className="rounded-lg bg-base-deep p-3">
               <div className="flex items-center gap-2 text-xs font-medium text-muted">
-                <span className="h-2 w-2 rounded-full bg-emerald-400" />
+                <span className="h-2 w-2 rounded-full bg-success" />
                 Bodyweight proxy
               </div>
               <p className="ol-numeric-readout mt-1 text-ink">

@@ -235,7 +235,7 @@ export default function Log() {
               disabled={pastSaving}>
               {pastSaving ? 'Creating...' : 'Create past workout'}
             </Button>
-            {pastError && <p role="alert" className="text-xs text-rose-400">{pastError}</p>}
+            {pastError && <p role="alert" className="text-xs text-danger">{pastError}</p>}
           </div>
         </form>
       )}

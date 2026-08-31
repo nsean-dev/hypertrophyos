@@ -292,11 +292,11 @@ export default function Settings() {
           />
         </Row>
 
-        <Row label={`Bodyweight in ${settings.units === 'kg' ? 'kilograms' : 'pounds'}`}>
+        <Row label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}>
           <input
             key={settings.units}
             type="number"
-            aria-label={`Bodyweight in ${settings.units === 'kg' ? 'kilograms' : 'pounds'}`}
+            aria-label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}
             min={0}
             max={settings.units === 'kg' ? 1000 : 2205}
             step={0.5}

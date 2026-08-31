@@ -49,8 +49,8 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
   const sparklineValues = strengthSeries.map(point => point.overall)
 
   const getTrendColor = (value: number) => {
-    if (value > 0) return 'text-emerald-500'
-    if (value < 0) return 'text-rose-500'
+    if (value > 0) return 'text-success'
+    if (value < 0) return 'text-danger'
     return 'text-muted'
   }
 

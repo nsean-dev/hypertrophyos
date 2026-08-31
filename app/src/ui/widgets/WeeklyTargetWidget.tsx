@@ -50,15 +50,15 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
     .slice(0, 3)
 
   const getCompletionColor = (pct: number) => {
-    if (pct >= 100) return 'text-emerald-500'
-    if (pct >= 75) return 'text-amber-500'
-    return 'text-rose-500'
+    if (pct >= 100) return 'text-success'
+    if (pct >= 75) return 'text-warning'
+    return 'text-danger'
   }
 
   const getBgColor = (pct: number) => {
-    if (pct >= 100) return 'bg-emerald-500'
-    if (pct >= 75) return 'bg-amber-500'
-    return 'bg-rose-500'
+    if (pct >= 100) return 'bg-success'
+    if (pct >= 75) return 'bg-warning'
+    return 'bg-danger'
   }
 
   return (

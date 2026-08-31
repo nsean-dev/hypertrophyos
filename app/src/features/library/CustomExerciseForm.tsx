@@ -356,7 +356,7 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
         />
       </label>
 
-      {error && <p role="alert" className="text-xs text-rose-400">{error}</p>}
+      {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <div className="flex gap-2">
         <Button
           variant="primary"
