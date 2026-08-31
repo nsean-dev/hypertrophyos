@@ -365,7 +365,14 @@ export default function ActiveWorkout() {
                   onChange={(e) => setSessionRestDraft(e.target.value)}
                   aria-label="Workout rest override (seconds)"
                   placeholder="Exercise targets"
-                  className="mt-1 w-32 rounded-lg border border-ink/10 bg-base-deep px-2.5 py-1.5 text-sm text-ink"
+                  /*
+                   * w-40, not w-32. On a coarse pointer index.css raises every text input to the
+                   * 16px iOS zoom floor, and at 16px this placeholder needs 110px against the 106px
+                   * that w-32 leaves inside its padding - so it rendered visibly clipped on a phone
+                   * while looking fine on a desktop pointer. The row has width to spare, so the
+                   * field grows rather than the placeholder losing a word.
+                   */
+                  className="mt-1 w-40 rounded-lg border border-ink/10 bg-base-deep px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <Button
