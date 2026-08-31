@@ -135,15 +135,15 @@ export default function ExerciseHistory() {
             <p className="text-xs text-muted-deep">From best logged set</p>
           </div>
           <div className="mt-3 grid grid-cols-3 gap-2">
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">1RM</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.oneRmKg)}</p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">3RM</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.threeRmKg)}</p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">10RM</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{e1(repMaxes.tenRmKg)}</p>
             </div>
@@ -158,29 +158,29 @@ export default function ExerciseHistory() {
             <p className="text-xs text-muted-deep">Full reps · working sets</p>
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">Total volume</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{volume(metrics.totalVolumeKg)}</p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">Best set volume</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{volume(metrics.bestSetVolumeKg)}</p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">Heaviest weight</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">
                 {metrics.heaviestWeightKg > 0 ? e1(metrics.heaviestWeightKg) : '—'}
               </p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">Total reps</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{metrics.totalReps}</p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">Best set reps</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{metrics.bestSetReps}</p>
             </div>
-            <div className="rounded-lg bg-surface-muted px-2 py-2">
+            <div className="rounded-lg bg-surface-2 px-2 py-2">
               <p className="text-xs text-muted-deep">Total sets</p>
               <p className="mt-0.5 text-sm font-semibold text-ink">{metrics.totalSets}</p>
             </div>
@@ -222,16 +222,16 @@ export default function ExerciseHistory() {
             )
             const isPR = s.sets.some((x) => prIds.has(x.id))
             return (
-              <li key={i} className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+              <li key={i} className="rounded-xl border border-ink/[0.07] bg-surface p-3">
                 <div className="flex items-baseline justify-between">
                   <span className="text-sm font-medium">
                     {s.workoutName}
                     {isPR && <span className="ml-1.5 text-warning" title="Personal record">PR</span>}
                   </span>
-                  <span className="text-xs text-slate-500">{new Date(s.date).toLocaleDateString()}</span>
+                  <span className="text-xs text-muted-deep">{new Date(s.date).toLocaleDateString()}</span>
                 </div>
                 {best1RM > 0 && (
-                  <p className="mt-0.5 text-xs text-slate-500">
+                  <p className="mt-0.5 text-xs text-muted-deep">
                     Est. 1RM {Number(kgToDisplay(best1RM, settings.units).toFixed(1))} {settings.units}
                   </p>
                 )}

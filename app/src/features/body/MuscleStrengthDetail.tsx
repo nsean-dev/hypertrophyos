@@ -59,7 +59,7 @@ export default function MuscleStrengthDetail() {
 
       <TrendChart title="Strength score over time" series={series} weeks={weeks} onWeeks={setWeeks} />
 
-      <p className="text-center text-xs text-slate-600">
+      <p className="text-center text-xs text-muted-deep">
         Based on recent weighted lifts for {group.name}, normalized to bodyweight and faded over time.
       </p>
     </div>
