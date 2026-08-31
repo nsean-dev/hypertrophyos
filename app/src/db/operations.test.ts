@@ -5198,6 +5198,151 @@ describe('HypertrophyOS JSON backup', () => {
     expect(normalizeHypertrophyOSBackup(withPlannedAmrap).data.workoutExercises[0].setType).toBe('amrap')
   })
 
+  it('is idempotent and does not mutate an already-normalized current backup', () => {
+    const once = normalizeHypertrophyOSBackup(v8CycleReplacementFixture())
+    const snapshot = structuredClone(once)
+
+    const twice = normalizeHypertrophyOSBackup(once)
+
+    expect(twice).toEqual(once)
+    expect(once).toEqual(snapshot)
+  })
+
+  it.each([
+    ['settings singleton', () => backupFixture(), (fixture: ReturnType<typeof backupFixture>) => {
+      ;(fixture.data.settings as Record<string, unknown>).id = 'not-singleton'
+    }],
+    ['plan singleton', () => backupFixture(), (fixture: ReturnType<typeof backupFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).id = 'not-singleton'
+    }],
+    ['workout', () => backupFixture(), (fixture: ReturnType<typeof backupFixture>) => {
+      ;(fixture.data.workouts[0] as Record<string, unknown>).id = '   '
+    }],
+    ['workout exercise', () => backupFixture(), (fixture: ReturnType<typeof backupFixture>) => {
+      ;(fixture.data.workoutExercises[0] as Record<string, unknown>).id = '   '
+    }],
+    ['exercise set', () => backupFixture(), (fixture: ReturnType<typeof backupFixture>) => {
+      ;(fixture.data.exerciseSets[0] as Record<string, unknown>).id = '   '
+    }],
+    ['body metric', () => backupFixture(), (fixture: ReturnType<typeof backupFixture>) => {
+      ;(fixture.data.bodyMetrics[0] as Record<string, unknown>).id = '   '
+    }],
+    ['progress photo', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.progressPhotos as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['gym profile', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.gymProfiles as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['gym equipment', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.gymEquipment as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['program', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.programs as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['workout template', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['template exercise', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.templateExercises as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['program cycle override', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.programCycleOverrides as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['exercise feedback', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.exerciseFeedback as Record<string, unknown>[])[0].id = '   '
+    }],
+    ['custom exercise', () => v8CycleReplacementFixture(), (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0].id = '   '
+    }],
+  ])('rejects an invalid required %s id', (_label, makeFixture, mutate) => {
+    const fixture = makeFixture()
+    mutate(fixture as never)
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/id|singleton/i)
+  })
+
+  it.each([
+    ['settings units', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.settings as Record<string, unknown>).units = 'stone'
+    }],
+    ['plan experience', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).experience = 'elite'
+    }],
+    ['plan split', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).trainingSplit = 'bro_split'
+    }],
+    ['plan goal', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).goal = 'invalid_goal'
+    }],
+    ['plan variability', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).exerciseVariability = 'chaotic'
+    }],
+    ['plan fitness discipline', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.planConfig as Record<string, unknown>).fitnessDiscipline = 'cross_training'
+    }],
+    ['workout status', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.workouts as Record<string, unknown>[])[0].status = 'deleted'
+    }],
+    ['workout source', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.workouts as Record<string, unknown>[])[0].source = 'cloud'
+    }],
+    ['slot progression action', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.workoutExercises as Record<string, unknown>[])[0].progressionAction = 'jump_load'
+    }],
+    ['slot progression mode', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.workoutExercises as Record<string, unknown>[])[0].progressionMode = 'linear'
+    }],
+    ['logged set type', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.exerciseSets as Record<string, unknown>[])[0].setType = 'drop'
+    }],
+    ['template source', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].source = 'cloud'
+    }],
+    ['program status', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.programs as Record<string, unknown>[])[0].status = 'paused'
+    }],
+    ['program source', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.programs as Record<string, unknown>[])[0].source = 'cloud'
+    }],
+    ['program deload mode', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.programs as Record<string, unknown>[])[0].deloadMode = 'middle_cycle'
+    }],
+    ['feedback recommendation', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
+      ;(fixture.data.exerciseFeedback as Record<string, unknown>[])[0].recommendation = 'sometimes'
+    }],
+  ])('rejects an unsupported %s enum', (_label, mutate) => {
+    const fixture = v8CycleReplacementFixture()
+    mutate(fixture)
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/unsupported|must be one/i)
+  })
+
+  it('canonicalizes an unsupported progress-photo pose to the documented other bucket', () => {
+    const fixture = v8CycleReplacementFixture()
+    ;(fixture.data.progressPhotos as Record<string, unknown>[])[0].pose = 'three-quarter'
+
+    expect(normalizeHypertrophyOSBackup(fixture).data.progressPhotos[0].pose).toBe('other')
+  })
+
+  it('rejects non-string plan equipment instead of coercing it into a runtime label', () => {
+    const fixture = backupFixture()
+    ;(fixture.data.planConfig as Record<string, unknown>).equipment = ['dumbbell', { bad: true }]
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/equipment\[1\].*string/i)
+  })
+
+  it('clears a non-positive timed target instead of leaking a zero-duration slot', () => {
+    const fixture = v8CycleReplacementFixture()
+    ;(fixture.data.workoutExercises as Record<string, unknown>[])[0].targetDurationS = 0
+    ;(fixture.data.templateExercises as Record<string, unknown>[])[0].targetDurationS = 0
+    ;(fixture.data.programCycleOverrides as Record<string, unknown>[])[0].targetDurationS = 0
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.data.workoutExercises[0].targetDurationS).toBeNull()
+    expect(backup.data.workoutExercises[0].progressionMode).toBe('weight_first')
+    expect(backup.data.templateExercises[0].targetDurationS).toBeNull()
+    expect(backup.data.programCycleOverrides[0].targetDurationS).toBeNull()
+  })
+
   it('normalizes durable exercise feedback records', () => {
     expect(normalizeExerciseFeedbackPatch({ rating: 8, recommendation: 'exclude' })).toEqual({
       rating: 5,
@@ -5602,6 +5747,44 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  it.each([
+    ['a saved-from-workout template without a usable source id', () => {
+      const fixture = v2Fixture()
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].sourceWorkoutId = '   '
+      return fixture
+    }, /sourceWorkoutId|missing.*source workout/i],
+    ['a manual template carrying saved-workout provenance', () => {
+      const fixture = v2Fixture()
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].source = 'manual'
+      return fixture
+    }, /non-workout.*source provenance/i],
+    ['a standalone template carrying a program order', () => {
+      const fixture = v2Fixture()
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].programOrderIndex = 0
+      return fixture
+    }, /standalone.*program order/i],
+    ['a standalone template marked as a program rest day', () => {
+      const fixture = v2Fixture()
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].isRestDay = true
+      return fixture
+    }, /standalone.*rest day/i],
+    ['a program-owned template without an order', () => {
+      const fixture = v4ProgramFixture()
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].programOrderIndex = null
+      return fixture
+    }, /program template.*order index/i],
+  ])('rejects $0', (_label, makeFixture, error) => {
+    expect(() => normalizeHypertrophyOSBackup(makeFixture())).toThrow(error)
+  })
+
+  it('preserves saved-workout provenance after an unfinished source workout was discarded', () => {
+    const fixture = v2Fixture()
+    ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].sourceWorkoutId = 'discarded-workout'
+
+    expect(normalizeHypertrophyOSBackup(fixture).data.workoutTemplates[0].sourceWorkoutId)
+      .toBe('discarded-workout')
+  })
+
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
     expect(backup.version).toBe(8)
@@ -5812,6 +5995,7 @@ describe('HypertrophyOS JSON backup', () => {
   it('preserves additive custom laterality and logged side without changing backup version', () => {
     const fixture = v6CustomFixture()
     ;(fixture.data.customExercises as Record<string, unknown>[])[0].laterality = 'unilateral'
+    ;(fixture.data.workoutExercises as Record<string, unknown>[])[0].exerciseId = 'custom_landmine_press'
     ;(fixture.data.exerciseSets as Record<string, unknown>[])[0].side = 'left'
 
     const backup = normalizeHypertrophyOSBackup(fixture)

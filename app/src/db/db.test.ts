@@ -331,6 +331,46 @@ describe('early database schema upgrades', () => {
     })
   })
 
+  it('keeps malformed persisted settings values out of runtime consumers', async () => {
+    await db.settings.put({
+      ...DEFAULT_SETTINGS,
+      units: 'stone',
+      defaultRestSeconds: Number.NaN,
+      bodyweightKg: Number.POSITIVE_INFINITY,
+      onboardingCompletedAt: -10,
+    } as unknown as Settings)
+
+    await expect(getSettings()).resolves.toEqual({
+      ...DEFAULT_SETTINGS,
+      onboardingCompletedAt: 0,
+    })
+  })
+
+  it('defaults invalid persisted plan enums and normalizes equipment labels', async () => {
+    await db.planConfig.put({
+      ...DEFAULT_PLAN,
+      workoutsPerWeek: Number.NaN,
+      sessionDurationMin: Number.POSITIVE_INFINITY,
+      experience: 'elite',
+      trainingSplit: 'bro_split',
+      goal: 'invalid_goal',
+      fitnessDiscipline: 'invalid_discipline',
+      exerciseVariability: 'chaotic',
+      equipment: [' dumbbell ', 'dumbbell', '', null, 42],
+    } as unknown as PlanConfig)
+
+    await expect(getPlanConfig()).resolves.toMatchObject({
+      workoutsPerWeek: DEFAULT_PLAN.workoutsPerWeek,
+      sessionDurationMin: DEFAULT_PLAN.sessionDurationMin,
+      experience: DEFAULT_PLAN.experience,
+      trainingSplit: DEFAULT_PLAN.trainingSplit,
+      goal: DEFAULT_PLAN.goal,
+      fitnessDiscipline: DEFAULT_PLAN.fitnessDiscipline,
+      exerciseVariability: DEFAULT_PLAN.exerciseVariability,
+      equipment: ['dumbbell'],
+    })
+  })
+
   it('bounds focus muscle points, deprioritized muscles, and focus exercises', async () => {
     await db.planConfig.put({
       ...DEFAULT_PLAN,

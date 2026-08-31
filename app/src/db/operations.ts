@@ -5087,6 +5087,10 @@ function oneOf<T extends string>(
   throw new Error(`${label} has an unsupported value.`)
 }
 
+function singletonIdField(obj: Record<string, unknown>, label: string): void {
+  if (obj.id !== 'singleton') throw new Error(`${label}.id must be singleton.`)
+}
+
 function tableArray<T>(
   obj: Record<string, unknown>,
   key: string,
@@ -5223,6 +5227,7 @@ function normalizeAvailablePlates(values: unknown[] | null): number[] {
 
 function normalizeBackupSettings(value: unknown): Settings {
   const obj = asRecord(value, 'backup.data.settings')
+  singletonIdField(obj, 'backup.data.settings')
   const rawOnboardingCompletedAt = obj.onboardingCompletedAt
   const onboardingCompletedAt =
     rawOnboardingCompletedAt == null
@@ -5245,6 +5250,7 @@ function normalizeBackupSettings(value: unknown): Settings {
 
 function normalizeBackupPlan(value: unknown): PlanConfig {
   const obj = asRecord(value, 'backup.data.planConfig')
+  singletonIdField(obj, 'backup.data.planConfig')
   const equipment = obj.equipment
   if (!Array.isArray(equipment)) {
     throw new Error('backup.data.planConfig.equipment must be an array.')
@@ -5322,7 +5328,12 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
       'activeGymProfileId',
       'backup.data.planConfig',
     ),
-    equipment: [...new Set(equipment.map((item) => String(item).trim()).filter(Boolean))],
+    equipment: [...new Set(equipment.map((item, index) => {
+      if (typeof item !== 'string') {
+        throw new Error(`backup.data.planConfig.equipment[${index}] must be a string.`)
+      }
+      return item.trim()
+    }).filter(Boolean))],
     bodyweightOnly: boolField(obj, 'bodyweightOnly', 'backup.data.planConfig'),
     focusMuscleTargets,
     deprioritizedMuscleGroupIds: uniqueWholeNumbers(
@@ -5392,6 +5403,15 @@ function normalizeBackupPlan(value: unknown): PlanConfig {
 function nullableTimestamp(obj: Record<string, unknown>, key: string, label: string): number | null {
   const value = nullableFiniteField(obj, key, label)
   return value == null ? null : sanitizeNonNegative(value)
+}
+
+function nullablePositiveField(
+  obj: Record<string, unknown>,
+  key: string,
+  label: string,
+): number | null {
+  const value = nullableFiniteField(obj, key, label)
+  return value != null && value > 0 ? value : null
 }
 
 function normalizeBackupWorkout(value: unknown, label: string): Workout {
@@ -5466,7 +5486,7 @@ function normalizeBackupRoundSchedule(
 function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutExercise {
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
-  const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const targetDurationS = nullablePositiveField(obj, 'targetDurationS', label)
   const repRange = normalizeTemplateRepRange(
     nullableWholeNumber(obj, 'minReps', label),
     nullableWholeNumber(obj, 'maxReps', label),
@@ -5666,6 +5686,7 @@ function normalizeBackupGymEquipment(value: unknown, label: string): GymEquipmen
 
 function normalizeBackupExerciseFeedback(value: unknown, label: string): ExerciseFeedback {
   const obj = asRecord(value, label)
+  stringField(obj, 'id', label)
   const rating = nullableFiniteField(obj, 'rating', label)
   const restSeconds = nullableFiniteField(obj, 'restSeconds', label)
   const recommendation =
@@ -5870,12 +5891,15 @@ function normalizeBackupProgram(value: unknown, label: string): Program {
 function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate {
   const obj = asRecord(value, label)
   const programId = nullableStringField(obj, 'programId', label)
+  const sourceWorkoutId = obj.sourceWorkoutId == null
+    ? null
+    : stringField(obj, 'sourceWorkoutId', label)
   return {
     id: stringField(obj, 'id', label),
     name: stringField(obj, 'name', label).trim() || 'Template',
     notes: nullableStringField(obj, 'notes', label),
     source: oneOf(obj.source, TEMPLATE_SOURCE_VALUES, `${label}.source`),
-    sourceWorkoutId: nullableStringField(obj, 'sourceWorkoutId', label),
+    sourceWorkoutId,
     programId,
     programOrderIndex: nullableWholeNumber(obj, 'programOrderIndex', label),
     programRevision:
@@ -5893,7 +5917,7 @@ function normalizeBackupTemplate(value: unknown, label: string): WorkoutTemplate
 function normalizeBackupTemplateExercise(value: unknown, label: string): TemplateExercise {
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
-  const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const targetDurationS = nullablePositiveField(obj, 'targetDurationS', label)
   const repRange = normalizeTemplateRepRange(
     nullableWholeNumber(obj, 'minReps', label),
     nullableWholeNumber(obj, 'maxReps', label),
@@ -5956,7 +5980,7 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
 function normalizeBackupProgramCycleOverride(value: unknown, label: string): ProgramCycleOverride {
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
-  const targetDurationS = sanitizeNonNegative(nullableFiniteField(obj, 'targetDurationS', label))
+  const targetDurationS = nullablePositiveField(obj, 'targetDurationS', label)
   const repRange = normalizeTemplateRepRange(
     nullableWholeNumber(obj, 'minReps', label),
     nullableWholeNumber(obj, 'maxReps', label),
@@ -6232,6 +6256,13 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
     }
   }
   for (const template of data.workoutTemplates) {
+    if (template.source === 'from_workout') {
+      if (template.sourceWorkoutId == null) {
+        throw new Error(`Backup template ${template.id} is missing its source workout id.`)
+      }
+    } else if (template.sourceWorkoutId != null) {
+      throw new Error(`Backup non-workout template ${template.id} has source provenance.`)
+    }
     if (template.programId != null && !programIds.has(template.programId)) {
       throw new Error(`Backup template ${template.id} points to a missing program.`)
     }
@@ -6262,6 +6293,18 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
       if (workout.programId == null || programTemplate?.programId !== workout.programId) {
         throw new Error(`Backup workout ${workout.id} points outside its program template.`)
       }
+    }
+  }
+  for (const template of data.workoutTemplates) {
+    if (template.programId == null) {
+      if (template.programOrderIndex != null) {
+        throw new Error(`Backup standalone template ${template.id} has a program order.`)
+      }
+      if (template.isRestDay === true) {
+        throw new Error(`Backup standalone template ${template.id} cannot be a rest day.`)
+      }
+    } else if (template.programOrderIndex == null) {
+      throw new Error(`Backup program template ${template.id} is missing an order index.`)
     }
   }
   for (const set of data.exerciseSets) {

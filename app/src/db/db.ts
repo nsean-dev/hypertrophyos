@@ -12,7 +12,6 @@ import type {
   Settings,
   PlanConfig,
   PlanMuscleFocus,
-  FitnessDiscipline,
   BodyMetric,
   ProgressPhoto,
   GymProfile,
@@ -99,6 +98,32 @@ export const DEFAULT_SETTINGS: Settings = {
   onboardingCompletedAt: null,
 }
 
+const UNIT_VALUES = ['kg', 'lb'] as const
+const EXPERIENCE_VALUES = ['beginner', 'intermediate', 'advanced'] as const
+const TRAINING_SPLIT_VALUES = ['full_body', 'upper_lower', 'push_pull_legs'] as const
+const GOAL_VALUES = ['build_muscle', 'strength', 'endurance', 'general'] as const
+const FITNESS_DISCIPLINE_VALUES = [
+  'general_fitness',
+  'bodybuilding',
+  'powerlifting',
+  'olympic_weightlifting',
+] as const
+const VARIABILITY_VALUES = ['consistent', 'balanced', 'varied'] as const
+
+function enumOrDefault<T extends string>(
+  value: unknown,
+  values: readonly T[],
+  fallback: T,
+): T {
+  return typeof value === 'string' && (values as readonly string[]).includes(value)
+    ? value as T
+    : fallback
+}
+
+function finiteOrDefault(value: unknown, fallback: number): number {
+  return typeof value === 'number' && Number.isFinite(value) ? value : fallback
+}
+
 /** Read settings, creating defaults on first run. */
 export async function getSettings(): Promise<Settings> {
   const existing = await db.settings.get('singleton')
@@ -116,8 +141,17 @@ function clampSettings(s: Settings): Settings {
   return {
     ...s,
     id: 'singleton',
-    defaultRestSeconds: clamp(Math.round(s.defaultRestSeconds), 0, 3600),
-    bodyweightKg: clamp(s.bodyweightKg, 0, 1000),
+    units: enumOrDefault(s.units, UNIT_VALUES, DEFAULT_SETTINGS.units),
+    defaultRestSeconds: clamp(
+      Math.round(finiteOrDefault(s.defaultRestSeconds, DEFAULT_SETTINGS.defaultRestSeconds)),
+      0,
+      3600,
+    ),
+    bodyweightKg: clamp(
+      finiteOrDefault(s.bodyweightKg, DEFAULT_SETTINGS.bodyweightKg),
+      0,
+      1000,
+    ),
     onboardingCompletedAt,
   }
 }
@@ -333,18 +367,6 @@ function planBool(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback
 }
 
-function clampFitnessDiscipline(value: unknown): FitnessDiscipline {
-  if (
-    value === 'general_fitness' ||
-    value === 'bodybuilding' ||
-    value === 'powerlifting' ||
-    value === 'olympic_weightlifting'
-  ) {
-    return value
-  }
-  return DEFAULT_PLAN.fitnessDiscipline
-}
-
 function finiteNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
@@ -408,6 +430,17 @@ function clampFocusExerciseIds(value: unknown): string[] {
   return [...seen]
 }
 
+function clampEquipment(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const seen = new Set<string>()
+  for (const item of value) {
+    if (typeof item !== 'string') continue
+    const equipment = item.trim()
+    if (equipment) seen.add(equipment)
+  }
+  return [...seen]
+}
+
 function roundKg(value: number): number {
   return Math.round(value * 1000) / 1000
 }
@@ -452,10 +485,34 @@ function clampPlan(p: PlanConfig): PlanConfig {
   return {
     ...p,
     id: 'singleton',
-    workoutsPerWeek: clamp(Math.round(p.workoutsPerWeek), 1, 14),
+    workoutsPerWeek: clamp(
+      Math.round(finiteOrDefault(p.workoutsPerWeek, DEFAULT_PLAN.workoutsPerWeek)),
+      1,
+      14,
+    ),
     scheduleDays: uniqueWholeNumbers(p.scheduleDays, 0, 6, 7, DEFAULT_PLAN.scheduleDays),
-    sessionDurationMin: clamp(Math.round(p.sessionDurationMin), 10, 180),
-    fitnessDiscipline: clampFitnessDiscipline(p.fitnessDiscipline),
+    sessionDurationMin: clamp(
+      Math.round(finiteOrDefault(p.sessionDurationMin, DEFAULT_PLAN.sessionDurationMin)),
+      10,
+      180,
+    ),
+    experience: enumOrDefault(p.experience, EXPERIENCE_VALUES, DEFAULT_PLAN.experience),
+    trainingSplit: enumOrDefault(
+      p.trainingSplit,
+      TRAINING_SPLIT_VALUES,
+      DEFAULT_PLAN.trainingSplit,
+    ),
+    goal: enumOrDefault(p.goal, GOAL_VALUES, DEFAULT_PLAN.goal),
+    fitnessDiscipline: enumOrDefault(
+      p.fitnessDiscipline,
+      FITNESS_DISCIPLINE_VALUES,
+      DEFAULT_PLAN.fitnessDiscipline,
+    ),
+    exerciseVariability: enumOrDefault(
+      p.exerciseVariability,
+      VARIABILITY_VALUES,
+      DEFAULT_PLAN.exerciseVariability,
+    ),
     focusExercisesEnabled: planBool(p.focusExercisesEnabled, DEFAULT_PLAN.focusExercisesEnabled),
     focusExerciseIds: clampFocusExerciseIds(p.focusExerciseIds),
     warmupSetsEnabled: planBool(p.warmupSetsEnabled, DEFAULT_PLAN.warmupSetsEnabled),
@@ -467,7 +524,7 @@ function clampPlan(p: PlanConfig): PlanConfig {
     cardioEnabled: planBool(p.cardioEnabled, DEFAULT_PLAN.cardioEnabled),
     stretchingEnabled: planBool(p.stretchingEnabled, DEFAULT_PLAN.stretchingEnabled),
     activeGymProfileId: clampNote(p.activeGymProfileId),
-    equipment: Array.isArray(p.equipment) ? p.equipment : [],
+    equipment: clampEquipment(p.equipment),
     bodyweightOnly: planBool(p.bodyweightOnly, DEFAULT_PLAN.bodyweightOnly),
     focusMuscleTargets,
     deprioritizedMuscleGroupIds: uniqueWholeNumbers(p.deprioritizedMuscleGroupIds, 1, 14, 5)

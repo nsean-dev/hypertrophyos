@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified runtime type-normalization contracts (2026-08-30, task 430):**
+  audited every persisted `Settings`, `PlanConfig`, workout, slot, set, body, photo, gym, program,
+  template, override, feedback, and custom-exercise field against `Data-Model.md`. Live settings and
+  plan reads now default malformed numeric values and every unsupported enum before engine/UI use;
+  equipment labels are trimmed, deduplicated, and restricted to strings. Full-backup normalization
+  now requires the two singleton ids and every source-table primary id, rejects non-string equipment,
+  clears non-positive timed targets without erasing compatible rep prescriptions, and validates all
+  persisted enum/status fields. Template provenance now requires an id for `from_workout`, forbids it
+  on manual/generated sources, keeps a dangling id valid after an unfinished source workout is
+  discarded, and rejects standalone program order/rest metadata or program-owned days without an
+  order index. Existing logged rows—including kg values and unilateral side metadata—remain source
+  truth. A current normalized backup is byte-stable under a second normalization pass and input
+  objects are not mutated. The existing types/design already specified these contracts, so no schema,
+  backup-version, or design-doc change was needed. Added 43 runtime regressions. Mutation checks:
+  bypassing live plan-enum fallback, admitting zero-duration targets, skipping feedback ids, or
+  accepting an unordered program day each reddened its regression. Verification: focused DB/backup
+  tests 264/264, lint 0, full suite 1396/1396 across 124 files (`unhandled=0`), production build green,
+  public artifact check green (1808 files; 1746 exercise images), and `git diff --check` green.
+
 - **P4 — Verified exercise-history and previous-performance boundaries (2026-08-30, task 408):**
   made evaluation time an explicit required input for Exercise History metrics, current-week Top
   Exercises, and previous-performance lookup. Exact-boundary rows remain eligible while future and
