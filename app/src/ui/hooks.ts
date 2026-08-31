@@ -122,11 +122,13 @@ export function usePreviousExercisePerformance(
     const candidates = buildPreviousExerciseCandidates(candidateSlots, workoutsById, setsBySlotId, {
       id: workoutExercise.id,
       workoutId: workoutExercise.workoutId,
+      exerciseId: workoutExercise.exerciseId,
     })
-    for (const candidate of candidates) {
-      candidate.sets.sort((a, b) => a.loggedAt - b.loggedAt || a.setIndex - b.setIndex)
-    }
-    return selectPreviousExercisePerformance(candidates, workoutExercise.workoutId, now)
+    return selectPreviousExercisePerformance(candidates, {
+      currentWorkoutId: workoutExercise.workoutId,
+      currentExerciseId: workoutExercise.exerciseId,
+      asOf: now,
+    })
   }, [workoutExercise.exerciseId, workoutExercise.id, workoutExercise.workoutId])
 }
 
@@ -188,7 +190,8 @@ export function useVolumeMix(programId?: string | null): VolumeMixSummary | unde
 export function useTopExercises(programId?: string | null): TopExerciseSummary[] | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {
-    const { start } = weekBounds(Date.now())
+    const now = Date.now()
+    const { start } = weekBounds(now)
     const sets = await loadAnalyticsSets(programId, start)
     const exerciseIdByWe = await exerciseMapFor(sets)
     const exerciseNameById = new Map<string, string>()
@@ -196,7 +199,10 @@ export function useTopExercises(programId?: string | null): TopExerciseSummary[]
       const exercise = getExercise(exerciseId)
       if (exercise) exerciseNameById.set(exerciseId, exercise.name)
     }
-    return summarizeTopExercises(sets, exerciseIdByWe, exerciseNameById, settings.bodyweightKg)
+    return summarizeTopExercises(sets, exerciseIdByWe, exerciseNameById, {
+      bodyweightKg: settings.bodyweightKg,
+      asOf: now,
+    })
   }, [settings.bodyweightKg, programId])
 }
 

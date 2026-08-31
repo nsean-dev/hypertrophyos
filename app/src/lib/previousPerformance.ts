@@ -1,8 +1,9 @@
 import type { ExerciseSet, Workout, WorkoutExercise } from '../types'
-import { filterSetsAt, isWorkoutVisibleAt } from './historyTime'
+import { isWorkoutVisibleAt } from './historyTime'
 
 export interface PreviousExerciseCandidate {
   workout: Workout
+  exerciseId: string
   sets: ExerciseSet[]
 }
 
@@ -11,6 +12,34 @@ export interface PreviousExercisePerformance {
   workoutName: string
   date: number
   sets: ExerciseSet[]
+}
+
+export interface PreviousExerciseSelection {
+  currentWorkoutId: string
+  currentExerciseId: string
+  /** Inclusive source-row and workout timestamp boundary. */
+  asOf: number
+}
+
+type PreviousExerciseSlot = Pick<WorkoutExercise, 'id' | 'workoutId' | 'exerciseId'>
+
+function sourceOrder(value: number): number {
+  return Number.isInteger(value) && value >= 0 ? value : Number.POSITIVE_INFINITY
+}
+
+function compareText(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0
+}
+
+function compareSets(a: ExerciseSet, b: ExerciseSet): number {
+  return a.loggedAt - b.loggedAt ||
+    sourceOrder(a.setIndex) - sourceOrder(b.setIndex) ||
+    compareText(a.id, b.id)
+}
+
+function hasValidWorkoutTimestamps(workout: Pick<Workout, 'startedAt' | 'completedAt'>): boolean {
+  return (workout.startedAt == null || Number.isFinite(workout.startedAt)) &&
+    (workout.completedAt == null || Number.isFinite(workout.completedAt))
 }
 
 function sessionDate(candidate: PreviousExerciseCandidate): number {
@@ -26,45 +55,55 @@ function sessionDate(candidate: PreviousExerciseCandidate): number {
  * Pure so the batched hook is testable without a database. It preserves the original exclusions
  * exactly: the slot being viewed, any slot from the workout being viewed, workouts that are not
  * completed or were not fetched, and slots with no logged sets. Set ordering is left to the
- * caller's existing sort, which orders by `loggedAt` then `setIndex`.
+ * helper's source ordering (`loggedAt`, valid `setIndex`, then stable row id).
  */
 export function buildPreviousExerciseCandidates(
-  relatedSlots: readonly Pick<WorkoutExercise, 'id' | 'workoutId'>[],
+  relatedSlots: readonly PreviousExerciseSlot[],
   workoutsById: ReadonlyMap<string, Workout>,
   setsBySlotId: ReadonlyMap<string, readonly ExerciseSet[]>,
-  current: { id: string; workoutId: string },
+  current: PreviousExerciseSlot,
 ): PreviousExerciseCandidate[] {
   const byWorkout = new Map<string, PreviousExerciseCandidate>()
 
   for (const slot of relatedSlots) {
-    if (slot.id === current.id || slot.workoutId === current.workoutId) continue
+    if (
+      slot.id === current.id ||
+      slot.workoutId === current.workoutId ||
+      slot.exerciseId !== current.exerciseId
+    ) continue
     const workout = workoutsById.get(slot.workoutId)
-    if (!workout || workout.status !== 'completed') continue
-    const sets = setsBySlotId.get(slot.id)
+    if (!workout || workout.id !== slot.workoutId || workout.status !== 'completed') continue
+    const sets = setsBySlotId.get(slot.id)?.filter((set) => set.workoutExerciseId === slot.id)
     if (!sets || sets.length === 0) continue
 
     const existing = byWorkout.get(workout.id)
     if (existing) existing.sets.push(...sets)
-    else byWorkout.set(workout.id, { workout, sets: [...sets] })
+    else byWorkout.set(workout.id, { workout, exerciseId: slot.exerciseId, sets: [...sets] })
   }
 
   return [...byWorkout.values()]
+    .map((candidate) => ({ ...candidate, sets: candidate.sets.sort(compareSets) }))
+    .sort((a, b) => compareText(a.workout.id, b.workout.id))
 }
+
 export function selectPreviousExercisePerformance(
-  candidates: PreviousExerciseCandidate[],
-  currentWorkoutId: string,
-  asOf?: number,
+  candidates: readonly PreviousExerciseCandidate[],
+  selection: PreviousExerciseSelection,
 ): PreviousExercisePerformance | null {
+  if (!Number.isFinite(selection.asOf)) return null
+
   const eligible = candidates
     .filter((candidate) => (
-      candidate.workout.id !== currentWorkoutId &&
+      candidate.workout.id !== selection.currentWorkoutId &&
+      candidate.exerciseId === selection.currentExerciseId &&
       candidate.workout.status === 'completed' &&
-      (asOf == null || isWorkoutVisibleAt(candidate.workout, asOf))
+      hasValidWorkoutTimestamps(candidate.workout) &&
+      isWorkoutVisibleAt(candidate.workout, selection.asOf)
     ))
     .map((candidate) => {
-      const sets = asOf == null
-        ? candidate.sets
-        : filterSetsAt(candidate.sets, asOf)
+      const sets = candidate.sets
+        .filter((set) => Number.isFinite(set.loggedAt) && set.loggedAt <= selection.asOf)
+        .sort(compareSets)
       const asOfCandidate = { ...candidate, sets }
       return {
         workoutId: candidate.workout.id,
@@ -73,11 +112,8 @@ export function selectPreviousExercisePerformance(
         sets,
       }
     })
-    .filter((candidate) => (
-      candidate.sets.length > 0 &&
-      (asOf == null || candidate.date <= asOf)
-    ))
-    .sort((a, b) => b.date - a.date)
+    .filter((candidate) => candidate.sets.length > 0 && Number.isFinite(candidate.date))
+    .sort((a, b) => b.date - a.date || compareText(a.workoutId, b.workoutId))
 
   return eligible[0] ?? null
 }

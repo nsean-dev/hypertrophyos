@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified exercise-history and previous-performance boundaries (2026-08-30, task 408):**
+  made evaluation time an explicit required input for Exercise History metrics, current-week Top
+  Exercises, and previous-performance lookup. Exact-boundary rows remain eligible while future and
+  non-finite timestamps stay inert. Rep-derived history now excludes warm-ups, timed/cardio rows,
+  fractional/non-positive full reps, unresolved exercise metadata, and corrupt load/multiplier
+  values before they can produce `NaN`, `Infinity`, or misleading rankings. Custom bodyweight
+  exercises retain their hydrated metadata, and each unilateral side remains one independent atomic
+  logged row; all derived loads stay kg-internal until the existing display conversion. Previous
+  performance now carries and rechecks the exercise id, rejects mismatched workout/set associations,
+  preserves exact warm-up/timed/unilateral source rows for display, and orders rows plus equal-time
+  sessions deterministically without mutating caller arrays. Existing `Data-Model.md` and
+  `Workout-Execution-Spec.md` contracts already specify these semantics, so no schema, backup, or
+  design-doc change was needed. Mutation checks: admitting future rows, removing same-exercise
+  selection, removing the equal-time id tie-break, or dropping timed-set classification each
+  reddened its regression. Verification: focused helper tests 28/28, focused history/logging/widget
+  UI tests 64/64, lint 0, full suite 1353/1353 across 124 files (`unhandled=0`), production build
+  green, public artifact check green (1808 files; 1746 exercise images), and `git diff --check`
+  green.
+
 - **P4 — Verified workout-report aggregation boundaries (2026-08-29, task 407):**
   corrected a long-standing PR semantic defect: the enhanced report passed only the selected
   session's sets to the running-max engine, so the first loaded set for every exercise could be

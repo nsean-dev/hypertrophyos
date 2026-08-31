@@ -342,7 +342,10 @@ describe('ExerciseHistory', () => {
     expect(within(card).getByText('18')).toBeVisible()
     expect(within(card).getByText('10')).toBeVisible()
     expect(within(card).getByText('2')).toBeVisible()
-    expect(summarizeExerciseHistory).toHaveBeenCalledWith(sets, EXERCISE.id, SETTINGS.bodyweightKg)
+    expect(summarizeExerciseHistory).toHaveBeenCalledWith(sets, EXERCISE.id, {
+      bodyweightKg: SETTINGS.bodyweightKg,
+      asOf: expect.any(Number),
+    })
   })
 
   it('renders the next progression target and its reasons for a supported latest session', () => {

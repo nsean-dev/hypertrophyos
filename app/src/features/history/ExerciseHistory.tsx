@@ -81,7 +81,10 @@ export default function ExerciseHistory() {
   const loggedSets = list.flatMap((s) => s.sets)
   const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
   const repMaxes = estimateRepMaxes(loggedSets, exercise.id, settings.bodyweightKg)
-  const metrics = summarizeExerciseHistory(loggedSets, exercise.id, settings.bodyweightKg)
+  const metrics = summarizeExerciseHistory(loggedSets, exercise.id, {
+    bodyweightKg: settings.bodyweightKg,
+    asOf: Date.now(),
+  })
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
   const volume = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(0))} ${settings.units}-reps`
   const latest = list[0]
