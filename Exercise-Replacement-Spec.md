@@ -10,7 +10,9 @@ Exercise replacement is a session-level action for choosing a comparable movemen
 
 - exclude the current exercise;
 - stay in the same strength category family (`strength`, `powerlifting`, `olympic weightlifting`, or `strongman`), or the exact non-strength category;
-- respect the active experience level, equipment allow-list, and bodyweight-only setting;
+- respect the active experience level, equipment allow-list, and bodyweight-only setting; when an
+  equipment allow-list is active, missing equipment metadata is not enough to establish eligibility
+  and the candidate is excluded;
 - not match any selected `PlanConfig.limitation_tags` movement family; see `Movement-Limitations-Spec.md`;
 - share at least one canonical muscle group with the current exercise, preferring primary-to-primary overlap;
 - use the current `ExerciseFeedback` records when available, including `exclude` as a ranking penalty rather than an absolute dead end when every alternative is excluded.
@@ -21,15 +23,21 @@ Ranking is transparent and stable. The configured weights prefer primary-muscle 
 
 `replaceWorkoutExercise(workoutExerciseId, replacementExerciseId)` runs in a read/write Dexie transaction. It verifies that the slot exists, the replacement is a known normalized library exercise (bundled or hydrated custom) and differs from the current exercise, and that the slot has no `ExerciseSet` rows. If any set exists, the operation rejects without changing the slot. This prevents a completed history from being silently attributed to another movement.
 
-On success, the same slot id and `orderIndex`, focus flag, superset group, target sets/reps, and rest duration are preserved. `targetWeightKg`, `targetDurationS`, `warmupSets`, `progressionAction`, and `progressionReasons` are cleared because those values describe the exercise being replaced and must not be transferred as if they were a load or execution prescription for the new movement.
+On success, the same slot id, workout link, `orderIndex`, focus flag, superset group, target
+sets/reps, rep bounds, progression mode, working-set type default, target RIR, and rest duration are
+preserved. `targetWeightKg`, `targetDurationS`, `roundDurationsS`, `roundRestSeconds`, `warmupSets`,
+`tempoNotes`, `progressionAction`, `progressionReasons`, and `selectionReasons` are cleared because
+those values describe the exercise that was replaced and must not be transferred as if they were
+load, timing, execution, progression, or selection advice for the new movement.
 
 For a program-derived workout, the session replacement remains session-only by default. After the
 unlogged slot is replaced, the active card may offer an explicit opt-in to update future sessions
 from the owning program day. `applyProgramReplacementFromWorkout(workoutExerciseId,
 originalExerciseId)` verifies the program provenance, source template link, no-set guard, and the
-original exercise/order match before copying the current replacement to the template. The source
-template and owning program timestamps update atomically; the current workout and all logged-set
-rows remain unchanged.
+original exercise/order match before copying the current replacement to the template. Exactly one
+source slot must match; absent or duplicate matches reject rather than updating an arbitrary row.
+The source template and owning program timestamps update atomically; the current workout and all
+logged-set rows remain unchanged.
 
 ## UI scope
 

@@ -20,15 +20,21 @@ backed up but is never parsed as a safety rule.
 
 ## Matching policy
 
-The pure `exerciseMatchesLimitation(exercise, tag)` helper uses the normalized exercise name,
-category, and text instructions. A tag blocks an exercise only when a strong explicit movement
-marker matches the family above; it must not infer a limitation from a muscle group alone. This
-avoids silently blocking every exercise that happens to involve a body area and keeps the rule
-explainable against the current dataset.
+The shared text classifier uses the normalized exercise name, category, and text instructions. A
+tag blocks an exercise only when a strong explicit movement marker matches the family above; it
+must not infer a limitation from a muscle group alone. This avoids silently blocking every exercise
+that happens to involve a body area and keeps the rule explainable against the current dataset.
 
 Unknown or incomplete metadata does not bypass an explicit marker, but it also does not invent a
 movement classification. Custom exercises use the same name/instruction matcher; users can still
 exclude an ambiguous custom exercise through the existing exercise-feedback control.
+
+Bundled instructions load on demand while generation and replacement remain synchronous. The
+content split therefore precomputes a compact positive-tag index from the full bundled catalog using
+the same text classifier. `exerciseMatchesLimitation(exercise, tag)` reads that index for bundled
+rows, so every classification is identical before and after instruction hydration; catalog tests
+enforce the invariant against all exercises and tags. Custom-exercise instructions are already in
+memory and continue through the live text classifier.
 
 ## Where the guard applies
 

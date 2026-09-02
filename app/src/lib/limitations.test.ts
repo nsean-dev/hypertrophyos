@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import rawExercises from '../data/exercises.json'
+import bundledInstructions from '../../public/exercise-instructions.json'
+import { EXERCISES } from '../db/content'
 import type { Exercise } from '../types'
 import {
   exerciseMatchesAnyLimitation,
   exerciseMatchesLimitation,
   limitationLabel,
+  LIMITATION_OPTIONS,
   normalizeLimitationTags,
 } from './limitations'
+import { exerciseMatchesLimitationText, LIMITATION_TAGS } from './limitationMatcher.mjs'
 
 function exercise(
   name: string,
@@ -30,17 +33,11 @@ function exercise(
   }
 }
 
-const ALL_LIMITATION_TAGS = [
-  'avoid_overhead',
-  'avoid_horizontal_press',
-  'avoid_knee_dominant',
-  'avoid_hip_hinge',
-  'avoid_spinal_flexion_rotation',
-  'avoid_impact',
-] as const
+const ALL_LIMITATION_TAGS = LIMITATION_TAGS
 
 describe('movement limitations', () => {
   it('normalizes known tags, removes duplicates, and keeps the documented order', () => {
+    expect(LIMITATION_OPTIONS.map((option) => option.value)).toEqual(ALL_LIMITATION_TAGS)
     expect(
       normalizeLimitationTags([
         'avoid_hip_hinge',
@@ -178,6 +175,12 @@ describe('limitations: prose that is not the movement', () => {
     expect(exerciseMatchesLimitation(jerk, 'avoid_horizontal_press')).toBe(false)
     // ...but it is still overhead work, which is the tag that should catch it.
     expect(exerciseMatchesLimitation(jerk, 'avoid_overhead')).toBe(true)
+
+    const pushPress = exercise('Push Press', 'olympic weightlifting', [
+      'Dip through your knees and hips while keeping your torso upright.',
+    ])
+    expect(exerciseMatchesLimitation(pushPress, 'avoid_horizontal_press')).toBe(false)
+    expect(exerciseMatchesLimitation(pushPress, 'avoid_overhead')).toBe(true)
   })
 
   it('does not treat "push up and go back" as a push-up', () => {
@@ -287,14 +290,37 @@ describe('limitations: markers the catalog names in ways the spec did not spell 
  * would have surfaced.
  */
 describe('limitations against the shipped catalog', () => {
-  const catalog = (rawExercises as unknown as Array<Record<string, unknown>>).map(
-    (raw) => ({ ...raw, instructions: (raw.instructions as string[]) ?? [], muscles: [], isCustom: false, source: 'bundled' }) as unknown as Exercise,
-  )
+  const leanCatalog = EXERCISES.filter((exercise) => !exercise.isCustom).map((exercise) => ({
+    ...exercise,
+    instructions: [...exercise.instructions],
+  }))
+  const catalog = leanCatalog.map((exercise) => ({
+    ...exercise,
+    instructions:
+      (bundledInstructions as Record<string, string[]>)[exercise.id] ?? exercise.instructions,
+  }))
   const find = (name: string): Exercise => {
     const match = catalog.find((exercise) => exercise.name === name)
     if (!match) throw new Error(`catalog fixture missing: ${name}`)
     return match
   }
+
+  it('keeps classifications stable when on-demand instructions hydrate', () => {
+    const changes: string[] = []
+    for (let index = 0; index < leanCatalog.length; index += 1) {
+      const lean = leanCatalog[index]
+      const hydrated = catalog[index]
+      for (const tag of ALL_LIMITATION_TAGS) {
+        if (
+          exerciseMatchesLimitation(lean, tag) !==
+          exerciseMatchesLimitationText(hydrated, tag)
+        ) {
+          changes.push(`${hydrated.id}: ${hydrated.name} changed ${tag}`)
+        }
+      }
+    }
+    expect(changes).toEqual([])
+  })
 
   it('leaves the low-impact cardio machines available under "High impact"', () => {
     for (const name of [

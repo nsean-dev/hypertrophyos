@@ -2,6 +2,28 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified exercise-replacement safety (2026-09-02, task 419):**
+  replacement ranking now treats missing equipment metadata as ineligible whenever an explicit
+  equipment allow-list is active, while unrestricted plans retain the existing fallback. Session
+  mutation coverage proves exact structural-field preservation, exercise-specific prescription
+  clearing, unknown/current/missing-slot rejection, the logged-set guard (including unilateral
+  side), source non-mutation, and transaction scope. Approved future-program replacement now
+  requires exactly one source slot instead of silently selecting the first duplicate, removes only
+  that slot's cycle overlays, preserves unrelated program rows and all workout history, and rolls
+  back every source write after a late failure. Card coverage pins honest empty results, exact-candidate
+  retry, session-first confirmation ordering, session-only decline, and retrying only a failed
+  future-program update. The four-pass review also exposed a separate cold-start safety defect: 133
+  bundled limitation classifications changed after lazy instructions hydrated. The content split
+  now derives a deterministic 21 KB positive-tag index (426 classified exercises) through one shared
+  browser/build matcher; all 875 exercises across all six tags are identical before and after
+  hydration. The same audit fixed `Dip through your knees` being mistaken for parallel-bar dips.
+  Updated `Exercise-Replacement-Spec.md` and `Movement-Limitations-Spec.md`; no schema or backup-version
+  change was needed. Added 11 regressions. Mutation checks proved the equipment, duplicate-source,
+  stale-selection-advice, approval-order, generated-index, and Olympic-dip tests each fail when its
+  guard is removed. Verification: focused replacement path 350/350 across 4 files, lint 0, full suite
+  1420/1420 across 124 files (`unhandled=0`), production build green, public artifact check green
+  (1808 files; 1746 exercise images), generated outputs byte-stable, and `git diff --check` green.
+
 - **P4 — Verified per-set note history round trips (2026-09-01, task 418):**
   set-note edits now have atomic coverage for trimming, blank-to-null clearing, long multiline text,
   failed writes, retrying the exact saved row, and preservation of every unrelated logged-set field.

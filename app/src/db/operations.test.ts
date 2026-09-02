@@ -1503,6 +1503,80 @@ describe('logged-set validation and source boundaries', () => {
     await expect(atomicDb.exerciseSets.get(prior.id)).resolves.toEqual(prior)
   })
 
+  it('replaces only an unlogged slot movement while preserving its structural prescription', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const workout = atomicWorkoutRecord({ id: 'w-replacement-success' })
+    const slot = await seedSlot({
+      id: 'we-replacement-success',
+      workoutId: workout.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 4,
+      isFocus: true,
+      supersetGroup: 3,
+      targetSets: 4,
+      targetReps: 7,
+      targetWeightKg: 82.5,
+      setType: 'amrap',
+      minReps: 5,
+      maxReps: 8,
+      progressionMode: 'weight_first',
+      tempoNotes: 'old movement cue',
+      targetRir: 1,
+      targetDurationS: 45,
+      roundDurationsS: [30, 40, 45, 50],
+      roundRestSeconds: [10, 20, 30, 40],
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+      restSeconds: 135,
+      progressionAction: 'increase_weight',
+      progressionReasons: ['Old movement progression.'],
+      selectionReasons: ['Old movement selection.'],
+    })
+    await atomicDb.workouts.put(workout)
+    const slotBefore = structuredClone(slot)
+
+    await replaceWorkoutExercise(slot.id, replacementId)
+
+    await expect(atomicDb.workoutExercises.get(slot.id)).resolves.toEqual({
+      ...slot,
+      exerciseId: replacementId,
+      targetWeightKg: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+      tempoNotes: null,
+      progressionAction: null,
+      progressionReasons: [],
+      selectionReasons: [],
+    })
+    expect(slot).toEqual(slotBefore)
+    await expect(atomicDb.workouts.get(workout.id)).resolves.toEqual(workout)
+    expect(atomicTransactionTables()).toEqual(['workoutExercises', 'exerciseSets'])
+  })
+
+  it('rejects unknown, current, and missing-slot replacements without changing source rows', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const slot = await seedSlot({
+      id: 'we-replacement-invalid',
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    const before = await loggedSourceSnapshot()
+
+    await expect(
+      replaceWorkoutExercise(slot.id, `  ${slot.exerciseId}  `),
+    ).rejects.toThrow(/must differ/i)
+    await expect(
+      replaceWorkoutExercise(slot.id, '__missing_replacement__'),
+    ).rejects.toThrow(/not found/i)
+    await expect(
+      replaceWorkoutExercise('we-missing-replacement-slot', replacementId),
+    ).rejects.toThrow(/workout exercise was not found/i)
+
+    expect(await loggedSourceSnapshot()).toEqual(before)
+  })
+
   it('rejects replacement after logging and keeps the logged history unchanged', async () => {
     const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
     if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
@@ -1512,7 +1586,11 @@ describe('logged-set validation and source boundaries', () => {
       workoutId: workout.id,
       exerciseId: ATOMIC_EXERCISE_ID,
     })
-    const prior = atomicSet(slot.id)
+    const prior = loggedSet({
+      id: 'set-replacement-left',
+      workoutExerciseId: slot.id,
+      side: 'left',
+    })
     await atomicDb.workouts.put(workout)
     await atomicDb.exerciseSets.put(prior)
     const before = await loggedSourceSnapshot()
@@ -1538,7 +1616,40 @@ describe('logged-set validation and source boundaries', () => {
       templateId: template.id,
       exerciseId: ATOMIC_EXERCISE_ID,
       orderIndex: 0,
+      isFocus: true,
+      supersetGroup: 2,
+      targetSets: 4,
+      targetReps: 6,
+      targetWeightKg: 90,
+      setType: 'amrap',
+      minReps: 4,
+      maxReps: 7,
+      progressionMode: 'weight_first',
+      tempoNotes: 'old program movement cue',
+      targetRir: 1,
+      warmupSets: [{ reps: 5, weightKg: 45 }],
+      restSeconds: 150,
     })
+    const otherSource = te({
+      id: 'te-replacement-unrelated',
+      templateId: template.id,
+      exerciseId: replacementId,
+      orderIndex: 1,
+    })
+    const sourceOverride = buildProgramCycleOverrideRecord(
+      program.id,
+      0,
+      source.id,
+      { ...source, targetSets: 5 },
+      { now: 10, makeId: () => 'pco-replacement-source' },
+    )
+    const unrelatedOverride = buildProgramCycleOverrideRecord(
+      program.id,
+      0,
+      otherSource.id,
+      { ...otherSource, targetSets: 6 },
+      { now: 11, makeId: () => 'pco-replacement-unrelated' },
+    )
     const currentWorkout = atomicWorkoutRecord({
       id: 'w-replacement-current',
       source: 'program',
@@ -1571,7 +1682,8 @@ describe('logged-set validation and source boundaries', () => {
 
     await atomicDb.programs.put(program)
     await atomicDb.workoutTemplates.put(template)
-    await atomicDb.templateExercises.put(source)
+    await atomicDb.templateExercises.bulkPut([source, otherSource])
+    await atomicDb.programCycleOverrides.bulkPut([sourceOverride, unrelatedOverride])
     await atomicDb.workouts.bulkPut([currentWorkout, historicalWorkout])
     await atomicDb.workoutExercises.bulkPut([currentSlot, historicalSlot])
     await atomicDb.exerciseSets.put(historicalSet)
@@ -1579,11 +1691,137 @@ describe('logged-set validation and source boundaries', () => {
 
     await applyProgramReplacementFromWorkout(currentSlot.id, ATOMIC_EXERCISE_ID)
 
-    await expect(atomicDb.templateExercises.get(source.id)).resolves.toMatchObject({
+    await expect(atomicDb.templateExercises.get(source.id)).resolves.toEqual({
+      ...source,
+      exerciseId: replacementId,
+      targetWeightKg: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+      tempoNotes: null,
+    })
+    await expect(atomicDb.templateExercises.get(otherSource.id)).resolves.toEqual(otherSource)
+    expect(await atomicDb.programCycleOverrides.toArray()).toEqual([unrelatedOverride])
+    const updatedTemplate = await atomicDb.workoutTemplates.get(template.id)
+    const updatedProgram = await atomicDb.programs.get(program.id)
+    expect(updatedTemplate?.updatedAt).toBe(updatedProgram?.updatedAt)
+    expect(Number(updatedTemplate?.updatedAt)).toBeGreaterThan(template.updatedAt)
+    expect(await loggedSourceSnapshot()).toEqual(beforeHistory)
+    expect(atomicTransactionTables()).toEqual([
+      'workouts',
+      'workoutExercises',
+      'exerciseSets',
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+    ])
+  })
+
+  it('rolls back an approved program replacement when a later source write fails', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const program = atomicProgramRecord({ id: 'prog-replacement-rollback' })
+    const template = tpl({
+      id: 'wt-replacement-rollback',
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    const source = te({
+      id: 'te-replacement-rollback',
+      templateId: template.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    const override = buildProgramCycleOverrideRecord(
+      program.id,
+      0,
+      source.id,
+      { ...source, targetSets: 5 },
+      { now: 10, makeId: () => 'pco-replacement-rollback' },
+    )
+    const workout = atomicWorkoutRecord({
+      id: 'w-replacement-rollback',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+    })
+    const slot = we({
+      id: 'we-replacement-rollback',
+      workoutId: workout.id,
       exerciseId: replacementId,
     })
-    expect(await atomicDb.exerciseSets.toArray()).toEqual(beforeHistory.exerciseSets)
-    expect(await atomicDb.workoutExercises.get(historicalSlot.id)).toEqual(historicalSlot)
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(source)
+    await atomicDb.programCycleOverrides.put(override)
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(slot)
+    const sourceBefore = await programSourceSnapshot()
+    const workoutBefore = await loggedSourceSnapshot()
+
+    atomicDb.failNext('programs', 'put')
+    await expect(
+      applyProgramReplacementFromWorkout(slot.id, ATOMIC_EXERCISE_ID),
+    ).rejects.toThrow(/injected programs\.put failure/i)
+
+    expect(await programSourceSnapshot()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(workoutBefore)
+  })
+
+  it('rejects an ambiguous program source match instead of updating an arbitrary slot', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const program = atomicProgramRecord({ id: 'prog-replacement-ambiguous' })
+    const template = tpl({
+      id: 'wt-replacement-ambiguous',
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    const matchingSources = [
+      te({
+        id: 'te-replacement-ambiguous-a',
+        templateId: template.id,
+        exerciseId: ATOMIC_EXERCISE_ID,
+        orderIndex: 0,
+      }),
+      te({
+        id: 'te-replacement-ambiguous-b',
+        templateId: template.id,
+        exerciseId: ATOMIC_EXERCISE_ID,
+        orderIndex: 0,
+      }),
+    ]
+    const workout = atomicWorkoutRecord({
+      id: 'w-replacement-ambiguous',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+    })
+    const slot = we({
+      id: 'we-replacement-ambiguous',
+      workoutId: workout.id,
+      exerciseId: replacementId,
+      orderIndex: 0,
+    })
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.bulkPut(matchingSources)
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(slot)
+    const sourceBefore = await programSourceSnapshot()
+    const workoutBefore = await loggedSourceSnapshot()
+
+    await expect(
+      applyProgramReplacementFromWorkout(slot.id, ATOMIC_EXERCISE_ID),
+    ).rejects.toThrow(/program day no longer matches/i)
+
+    expect(await programSourceSnapshot()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(workoutBefore)
   })
 })
 

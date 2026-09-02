@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -412,6 +412,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
   it('offers ranked replacement choices before a set is logged', async () => {
     vi.mocked(useLiveQuery).mockReturnValue([])
+    const confirm = vi.spyOn(window, 'confirm')
     const user = userEvent.setup()
 
     renderCard()
@@ -424,6 +425,45 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await waitFor(() => {
       expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
     })
+    expect(confirm).not.toHaveBeenCalled()
+  })
+
+  it('reports an empty replacement pool without offering an unsafe fallback', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    mocks.listReplacementCandidates.mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+
+    expect(screen.getByText('No eligible alternatives')).toBeVisible()
+    expect(screen.getByText('Try another exercise or adjust the plan to broaden replacements.')).toBeVisible()
+    expect(mocks.replaceWorkoutExercise).not.toHaveBeenCalled()
+  })
+
+  it('keeps a failed session replacement recoverable for the exact candidate', async () => {
+    const error = new Error('storage write failed')
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    mocks.replaceWorkoutExercise.mockRejectedValueOnce(error)
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not replace exercise',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+    })
+    expect(screen.getByText('Choose a similar exercise')).toBeVisible()
+
+    const action = mocks.reportError.mock.calls[0]?.[2] as { onClick: () => void }
+    act(() => action.onClick())
+    await waitFor(() => expect(mocks.replaceWorkoutExercise).toHaveBeenCalledTimes(2))
+    expect(mocks.replaceWorkoutExercise).toHaveBeenLastCalledWith('we-1', 'dumbbell-press')
   })
 
   it('keeps a program replacement session-only when the update choice is declined', async () => {
@@ -444,9 +484,38 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(mocks.applyProgramReplacementFromWorkout).not.toHaveBeenCalled()
   })
 
-  it('can apply a program replacement to future sessions after explicit approval', async () => {
+  it('asks for explicit future-program approval only after the session replacement succeeds', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    let resolveSession: (() => void) | undefined
+    mocks.replaceWorkoutExercise.mockImplementationOnce(
+      () => new Promise<void>((resolve) => { resolveSession = resolve }),
+    )
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+
+    renderCard({}, { canUpdateProgram: true })
+    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
+
+    expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
+    expect(confirm).not.toHaveBeenCalled()
+    expect(mocks.applyProgramReplacementFromWorkout).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveSession?.()
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(mocks.applyProgramReplacementFromWorkout).toHaveBeenCalledWith('we-1', 'bench-press')
+    })
+    expect(confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('retries only the approved future-program update when that second step fails', async () => {
+    const error = new Error('program source write failed')
     vi.mocked(useLiveQuery).mockReturnValue([])
     vi.spyOn(window, 'confirm').mockReturnValue(true)
+    mocks.applyProgramReplacementFromWorkout.mockRejectedValueOnce(error)
     const user = userEvent.setup()
 
     renderCard({}, { canUpdateProgram: true })
@@ -454,8 +523,20 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
 
     await waitFor(() => {
-      expect(mocks.applyProgramReplacementFromWorkout).toHaveBeenCalledWith('we-1', 'bench-press')
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Exercise replaced for this workout, but the program day was not updated',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
     })
+    expect(mocks.replaceWorkoutExercise).toHaveBeenCalledTimes(1)
+    expect(mocks.applyProgramReplacementFromWorkout).toHaveBeenCalledTimes(1)
+
+    const action = mocks.reportError.mock.calls[0]?.[2] as { onClick: () => void }
+    act(() => action.onClick())
+    await waitFor(() => expect(mocks.applyProgramReplacementFromWorkout).toHaveBeenCalledTimes(2))
+    expect(mocks.applyProgramReplacementFromWorkout).toHaveBeenLastCalledWith('we-1', 'bench-press')
+    expect(mocks.replaceWorkoutExercise).toHaveBeenCalledTimes(1)
   })
 
   it('disables replacement after a set has been logged', () => {

@@ -4578,10 +4578,13 @@ export async function applyProgramReplacementFromWorkout(
         throw new Error('Program day does not belong to this program.')
       }
 
-      const source = (await db.templateExercises.where({ templateId: template.id }).toArray()).find(
+      const sourceMatches = (await db.templateExercises.where({ templateId: template.id }).toArray()).filter(
         (row) => row.orderIndex === workoutExercise.orderIndex && row.exerciseId === cleanOriginalExerciseId,
       )
-      if (!source) throw new Error('Program day no longer matches this session slot.')
+      if (sourceMatches.length !== 1) {
+        throw new Error('Program day no longer matches this session slot.')
+      }
+      const [source] = sourceMatches
 
       const updated = buildProgramReplacementFromWorkout(
         source,

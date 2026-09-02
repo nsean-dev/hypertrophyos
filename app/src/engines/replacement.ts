@@ -69,11 +69,7 @@ function isEligible(candidate: Exercise, current: Exercise, plan: PlanConfig): b
   if (LEVEL_RANK[candidate.level] > EXPERIENCE_RANK[plan.experience] + 1) return false
   if (exerciseMatchesAnyLimitation(candidate, plan.limitationTags)) return false
   if (plan.bodyweightOnly) return candidate.equipment === 'body only'
-  if (
-    plan.equipment.length > 0 &&
-    candidate.equipment != null &&
-    !plan.equipment.includes(candidate.equipment)
-  ) {
+  if (plan.equipment.length > 0 && !plan.equipment.includes(candidate.equipment ?? '')) {
     return false
   }
   return true

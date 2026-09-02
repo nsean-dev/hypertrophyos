@@ -59,14 +59,17 @@ const PLAN: PlanConfig = {
 const BEGINNER_PLAN = { ...PLAN, experience: 'beginner' as const }
 
 const candidates: Exercise[] = [
+  exercise(),
   exercise({ id: 'same-bar', name: 'Barbell Bench Press', equipment: 'barbell' }),
   exercise({
     id: 'dumbbell',
     name: 'Dumbbell',
     equipment: 'dumbbell',
+    laterality: 'unilateral',
     isCustom: true,
     source: 'user',
   }),
+  exercise({ id: 'missing-muscles', name: 'Missing Muscles', muscles: [] }),
   exercise({ id: 'pull', name: 'Pull', muscles: [{ muscleGroupId: 4, role: 'primary', weight: 1 }] }),
   exercise({ id: 'advanced', name: 'Advanced', level: 'expert' }),
   exercise({ id: 'cardio', name: 'Cardio', category: 'cardio' }),
@@ -81,7 +84,12 @@ describe('replacement engine', () => {
     const result = listReplacementCandidates(exercise(), { plan: BEGINNER_PLAN })
 
     expect(result.map((candidate) => candidate.exercise.id)).toEqual(['same-bar', 'dumbbell'])
-    expect(result.find((candidate) => candidate.exercise.id === 'dumbbell')?.exercise.isCustom).toBe(true)
+    expect(result.find((candidate) => candidate.exercise.id === 'dumbbell')?.exercise).toMatchObject({
+      isCustom: true,
+      laterality: 'unilateral',
+    })
+    expect(result.find((candidate) => candidate.exercise.id === 'current')).toBeUndefined()
+    expect(result.find((candidate) => candidate.exercise.id === 'missing-muscles')).toBeUndefined()
     expect(result[0].reasons).toEqual(
       expect.arrayContaining(['Shares primary Chest', 'Shares Triceps', 'Same compound movement']),
     )
@@ -97,6 +105,40 @@ describe('replacement engine', () => {
 
     const bodyweightPlan = { ...BEGINNER_PLAN, bodyweightOnly: true }
     expect(listReplacementCandidates(exercise(), { plan: bodyweightPlan })).toEqual([])
+  })
+
+  it('treats missing equipment as unsafe under an explicit allow-list', () => {
+    const missingEquipment = exercise({
+      id: 'missing-equipment',
+      name: 'Unknown Equipment Press',
+      equipment: null,
+    })
+    candidates.push(missingEquipment)
+    try {
+      expect(
+        listReplacementCandidates(exercise(), {
+          plan: { ...BEGINNER_PLAN, equipment: ['barbell'] },
+        }).map((candidate) => candidate.exercise.id),
+      ).not.toContain(missingEquipment.id)
+      expect(
+        listReplacementCandidates(exercise(), { plan: BEGINNER_PLAN }).map(
+          (candidate) => candidate.exercise.id,
+        ),
+      ).toContain(missingEquipment.id)
+    } finally {
+      candidates.pop()
+    }
+  })
+
+  it('requires exact non-strength categories and returns no candidates without muscle metadata', () => {
+    const cardioCurrent = exercise({ id: 'cardio-current', category: 'cardio' })
+
+    expect(
+      listReplacementCandidates(cardioCurrent, { plan: BEGINNER_PLAN }).map(
+        (candidate) => candidate.exercise.id,
+      ),
+    ).toEqual(['cardio'])
+    expect(listReplacementCandidates(exercise({ muscles: [] }), { plan: BEGINNER_PLAN })).toEqual([])
   })
 
   it('filters movement-family limitations before ranking replacements', () => {
@@ -134,7 +176,7 @@ describe('replacement engine', () => {
     expect(excluded[0].reasons).toContain('Excluded preference fallback')
   })
 
-  it('applies variability and resolves score ties by exercise id', () => {
+  it('applies variability preferences', () => {
     const varied = listReplacementCandidates(exercise(), {
       plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
       recentExerciseIds: new Set(['same-bar']),
@@ -152,5 +194,25 @@ describe('replacement engine', () => {
       },
     })
     expect(varied.map((candidate) => candidate.exercise.id)).toEqual(['dumbbell', 'same-bar'])
+  })
+
+  it('resolves actual score ties by exercise id before applying the candidate limit', () => {
+    const tied = listReplacementCandidates(exercise(), {
+      plan: BEGINNER_PLAN,
+      config: {
+        maxCandidates: 1,
+        primaryMuscleBonus: 0,
+        supportingMuscleBonus: 0,
+        sameMechanicBonus: 0,
+        sameEquipmentBonus: 0,
+        consistentRecentBonus: 0,
+        variedNoveltyBonus: 0,
+        variedRecentPenalty: 0,
+        balancedRecentBonus: 0,
+        balancedNoveltyBonus: 0,
+      },
+    })
+
+    expect(tied.map((candidate) => candidate.exercise.id)).toEqual(['dumbbell'])
   })
 })
