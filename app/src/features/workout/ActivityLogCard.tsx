@@ -224,7 +224,7 @@ export default function ActivityLogCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
-              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-ink">
                 Focus
               </span>
             )}
@@ -243,13 +243,13 @@ export default function ActivityLogCard({
           <p className="text-xs capitalize text-muted-deep">
             {activityLabel} activity · {exercise.equipment ?? 'bodyweight'}
             {we.targetSets != null && (
-              <span className="text-accent/80">
+              <span className="text-accent">
                 {' · '}
                 {plannedRounds ?? we.targetSets} {(plannedRounds ?? we.targetSets) === 1 ? 'round' : 'rounds'}
               </span>
             )}
             {isStrengthTimedInterval && (
-              <span className="text-accent/80">
+              <span className="text-accent">
                 {' · target '}
                 {nextTargetDurationS}s{roundDurationSchedule}
                 {nextRestSeconds != null && ` · rest ${nextRestSeconds}s`}

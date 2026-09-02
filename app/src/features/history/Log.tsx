@@ -158,7 +158,7 @@ export default function Log() {
                 <span
                   key={b.id}
                   title={b.detail}
-                  className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 ol-secondary text-brand"
+                  className="inline-flex items-center gap-1 rounded-md bg-brand/10 px-2 py-0.5 ol-secondary text-ink"
                 >
                   <MedalIcon className="h-3.5 w-3.5" />
                   {b.label}

@@ -384,7 +384,7 @@ export default function Settings() {
               Imported {result.setsImported} sets across {result.workoutsCreated} workouts.
             </p>
             {result.rowsSkipped > 0 && (
-              <p className="mt-1 text-brand/80">
+              <p className="mt-1 text-brand">
                 {result.rowsSkipped} rows skipped (unrecognized date or malformed).
               </p>
             )}

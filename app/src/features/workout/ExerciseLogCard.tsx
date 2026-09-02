@@ -262,7 +262,7 @@ export default function ExerciseLogCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
-              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-brand">
+              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-ink">
                 Focus
               </span>
             )}
@@ -280,7 +280,7 @@ export default function ExerciseLogCard({
           </div>
           <p className="text-xs capitalize text-muted-deep">
             {exercise.equipment ?? 'bodyweight'}
-            {prescription && <span className="text-accent/80"> · {prescription}</span>}
+            {prescription && <span className="text-accent"> · {prescription}</span>}
           </p>
           {exercise.isCustom && exercise.category === 'strength' && (
             <p className="ol-secondary mt-1 text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
