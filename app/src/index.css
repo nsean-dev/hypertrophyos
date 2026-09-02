@@ -139,7 +139,21 @@ body {
    * safe for prose links: `min-height` has no effect on a non-replaced inline element, so only
    * anchors that are already block/flex pick it up.
    */
-  a {
+  a,
+  /*
+   * `summary` was the one entry this list was missing.
+   *
+   * The focus-ring rule above governs the same set of interactive elements and names seven:
+   * button, select, textarea, input, [role='button'], a[href] and summary. This list had six -
+   * every one of those except summary - so the app's seven disclosure triangles ("Why this
+   * workout?", "Why this exercise?") were keyboard-focusable with a proper ring but were only 16
+   * and 20 pixels tall to a thumb. Found by sweeping every interactive element in the running app
+   * against the floor rather than by reading the rule.
+   *
+   * Two lists that must agree drifting apart is the same failure mode the input selector comment
+   * above records; keep them in step.
+   */
+  summary {
     min-height: 44px;
     /*
      * Width matters as much as height, and was missed the first time.
