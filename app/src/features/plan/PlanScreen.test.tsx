@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   addProgramRestDay: vi.fn(),
   addProgramTemplateExercise: vi.fn(),
   createGeneratedProgram: vi.fn(),
+  createProgramFromTemplates: vi.fn(),
   createProgramFromScratch: vi.fn(),
   createStarterProgram: vi.fn(),
   deleteProgram: vi.fn(),
@@ -79,7 +80,7 @@ vi.mock('../../db/operations', () => ({
   createGeneratedProgram: (...args: unknown[]) => mocks.createGeneratedProgram(...args),
   createProgramFromScratch: (...args: unknown[]) => mocks.createProgramFromScratch(...args),
   createStarterProgram: (...args: unknown[]) => mocks.createStarterProgram(...args),
-  createProgramFromTemplates: vi.fn(),
+  createProgramFromTemplates: (...args: unknown[]) => mocks.createProgramFromTemplates(...args),
   deleteGymProfile: vi.fn(),
   deleteProgram: (...args: unknown[]) => mocks.deleteProgram(...args),
   deleteProgramDay: (...args: unknown[]) => mocks.deleteProgramDay(...args),
@@ -248,6 +249,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.importProgramJson.mockResolvedValue(undefined)
     mocks.createGeneratedProgram.mockReset()
     mocks.createGeneratedProgram.mockResolvedValue('program-id')
+    mocks.createProgramFromTemplates.mockReset()
+    mocks.createProgramFromTemplates.mockResolvedValue('template-program-id')
     mocks.createProgramFromScratch.mockReset()
     mocks.createProgramFromScratch.mockResolvedValue('scratch-program-id')
     mocks.createStarterProgram.mockReset()
@@ -757,6 +760,59 @@ describe('PlanScreen plan input edges', () => {
       deprioritizedMuscleGroupIds: [],
       focusExerciseIds: [],
       deloadMode: 'none',
+    })
+  })
+
+  it('keeps empty saved workouts visible but unavailable as new program days', async () => {
+    const savedWorkout = (id: string, name: string): WorkoutTemplate => ({
+      id,
+      name,
+      notes: null,
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: null,
+      programOrderIndex: null,
+      programRevision: null,
+      isRestDay: false,
+      createdAt: 1,
+      updatedAt: 2,
+    })
+    const empty = savedWorkout('wt-empty', 'Empty saved workout')
+    const first = savedWorkout('wt-first', 'Push day')
+    const second = savedWorkout('wt-second', 'Push day')
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) {
+        return [
+          { template: empty, exerciseCount: 0 },
+          { template: first, exerciseCount: 2 },
+          { template: second, exerciseCount: 1 },
+        ]
+      }
+      if (source.includes('listProgramSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    const emptyOption = screen.getByText('Empty saved workout').closest('label')
+    expect(emptyOption).not.toBeNull()
+    expect(within(emptyOption as HTMLLabelElement).getByRole('checkbox')).toBeDisabled()
+    expect(
+      within(emptyOption as HTMLLabelElement).getByText('Add at least one exercise before using this saved workout.'),
+    ).toBeVisible()
+
+    const duplicateNameOptions = screen.getAllByText('Push day').map((name) => name.closest('label'))
+    expect(duplicateNameOptions).toHaveLength(2)
+    await user.click(within(duplicateNameOptions[0] as HTMLLabelElement).getByRole('checkbox'))
+    await user.click(within(duplicateNameOptions[1] as HTMLLabelElement).getByRole('checkbox'))
+    await user.click(screen.getByRole('button', { name: 'Create program (2)' }))
+
+    await waitFor(() => {
+      expect(mocks.createProgramFromTemplates).toHaveBeenCalledWith(
+        expect.objectContaining({ templateIds: ['wt-first', 'wt-second'] }),
+      )
     })
   })
 

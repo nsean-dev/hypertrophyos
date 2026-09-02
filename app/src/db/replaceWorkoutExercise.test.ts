@@ -335,8 +335,8 @@ describe('replaceWorkoutExercise', () => {
     expect(mocks.db.templateExercises.put).toHaveBeenCalledWith({
       ...templateSlot,
       targetSets: 5,
-      targetReps: 6,
-      targetWeightKg: 82.5,
+      targetReps: null,
+      targetWeightKg: null,
       setType: null,
       minReps: null,
       maxReps: null,

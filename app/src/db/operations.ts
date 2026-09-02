@@ -279,6 +279,51 @@ function sanitizeNote(v: string | null | undefined): string | null {
   return typeof v === 'string' ? v.trim() || null : null
 }
 
+type TimedPrescriptionFields = Pick<
+  TemplateExercise,
+  | 'targetReps'
+  | 'targetWeightKg'
+  | 'setType'
+  | 'minReps'
+  | 'maxReps'
+  | 'progressionMode'
+  | 'tempoNotes'
+  | 'targetRir'
+  | 'targetDurationS'
+  | 'roundDurationsS'
+  | 'roundRestSeconds'
+  | 'warmupSets'
+>
+
+/**
+ * Keep the shared template/workout prescription shape internally coherent. Only a positive finite
+ * duration is timed; timed slots keep round count/rest metadata but cannot also carry rep, load,
+ * progression, effort, tempo, or warm-up advice.
+ */
+function canonicalTimedPrescriptionFields(source: TimedPrescriptionFields): TimedPrescriptionFields {
+  const targetDurationS =
+    typeof source.targetDurationS === 'number' &&
+    Number.isFinite(source.targetDurationS) &&
+    source.targetDurationS > 0
+      ? source.targetDurationS
+      : null
+  const isTimed = targetDurationS != null
+  return {
+    targetReps: isTimed ? null : source.targetReps ?? null,
+    targetWeightKg: isTimed ? null : source.targetWeightKg ?? null,
+    setType: isTimed ? null : source.setType ?? null,
+    minReps: isTimed ? null : source.minReps ?? null,
+    maxReps: isTimed ? null : source.maxReps ?? null,
+    progressionMode: isTimed ? null : source.progressionMode ?? null,
+    tempoNotes: isTimed ? null : sanitizeNote(source.tempoNotes),
+    targetRir: isTimed ? null : source.targetRir ?? null,
+    targetDurationS,
+    roundDurationsS: isTimed ? copyRoundSchedule(source.roundDurationsS) : null,
+    roundRestSeconds: isTimed ? copyRoundSchedule(source.roundRestSeconds) : null,
+    warmupSets: isTimed ? null : copyWarmupPrescriptions(source.warmupSets),
+  }
+}
+
 // ---- Workout lifecycle -----------------------------------------------------
 
 /** Build an already-completed manual workout shell for a local past-session backfill. */
@@ -855,6 +900,7 @@ function templateExerciseFromWorkoutExercise(
   orderIndex: number,
   id: string,
 ): TemplateExercise {
+  const prescription = canonicalTimedPrescriptionFields(we)
   return {
     id,
     templateId,
@@ -863,18 +909,7 @@ function templateExerciseFromWorkoutExercise(
     isFocus: we.isFocus,
     supersetGroup: we.supersetGroup,
     targetSets: we.targetSets,
-    targetReps: we.targetReps,
-    targetWeightKg: we.targetWeightKg,
-    setType: we.targetDurationS == null ? we.setType ?? null : null,
-    minReps: we.targetDurationS == null ? we.minReps ?? null : null,
-    maxReps: we.targetDurationS == null ? we.maxReps ?? null : null,
-    progressionMode: we.targetDurationS == null ? we.progressionMode ?? null : null,
-    tempoNotes: we.targetDurationS == null ? sanitizeNote(we.tempoNotes) : null,
-    targetRir: we.targetRir ?? null,
-    targetDurationS: we.targetDurationS ?? null,
-    roundDurationsS: copyRoundSchedule(we.roundDurationsS),
-    roundRestSeconds: copyRoundSchedule(we.roundRestSeconds),
-    warmupSets: we.targetDurationS == null ? copyWarmupPrescriptions(we.warmupSets) : null,
+    ...prescription,
     restSeconds: we.restSeconds,
   }
 }
@@ -960,7 +995,15 @@ export function buildWorkoutRecordsFromTemplate(
     generationReasons: [],
   }
   const workoutExercises: WorkoutExercise[] = ordered.map((te, i) => {
-    const recommendation = options.progressionByTemplateExerciseId?.get(te.id)
+    const sourcePrescription = canonicalTimedPrescriptionFields(te)
+    const recommendation = sourcePrescription.targetDurationS == null
+      ? options.progressionByTemplateExerciseId?.get(te.id)
+      : undefined
+    const prescription = canonicalTimedPrescriptionFields({
+      ...sourcePrescription,
+      targetReps: recommendation?.targetReps ?? sourcePrescription.targetReps,
+      targetWeightKg: recommendation?.targetWeightKg ?? sourcePrescription.targetWeightKg,
+    })
     return {
       id: makeId('we'),
       workoutId,
@@ -969,18 +1012,7 @@ export function buildWorkoutRecordsFromTemplate(
       isFocus: te.isFocus,
       supersetGroup: te.supersetGroup,
       targetSets: recommendation?.targetSets ?? te.targetSets,
-      targetReps: recommendation?.targetReps ?? te.targetReps,
-      targetWeightKg: recommendation?.targetWeightKg ?? te.targetWeightKg,
-      setType: te.targetDurationS == null ? te.setType ?? null : null,
-      minReps: te.targetDurationS == null ? te.minReps ?? null : null,
-      maxReps: te.targetDurationS == null ? te.maxReps ?? null : null,
-      progressionMode: te.targetDurationS == null ? te.progressionMode ?? null : null,
-      tempoNotes: te.targetDurationS == null ? sanitizeNote(te.tempoNotes) : null,
-      targetRir: te.targetDurationS == null ? te.targetRir ?? null : null,
-      targetDurationS: te.targetDurationS ?? null,
-      roundDurationsS: copyRoundSchedule(te.roundDurationsS),
-      roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
-      warmupSets: te.targetDurationS == null ? copyWarmupPrescriptions(te.warmupSets) : null,
+      ...prescription,
       restSeconds: te.restSeconds,
       progressionAction: recommendation?.action ?? null,
       progressionReasons: recommendation?.reasons ?? [],
@@ -1596,12 +1628,10 @@ export function buildDuplicatedTemplateRecords(
   )
   const templateExercises = ordered.map((te, i) => ({
     ...te,
+    ...canonicalTimedPrescriptionFields(te),
     id: makeId('te'),
     templateId,
     orderIndex: i,
-    roundDurationsS: copyRoundSchedule(te.roundDurationsS),
-    roundRestSeconds: copyRoundSchedule(te.roundRestSeconds),
-    warmupSets: te.targetDurationS == null ? copyWarmupPrescriptions(te.warmupSets) : null,
   }))
   return { template, templateExercises }
 }
@@ -1770,6 +1800,8 @@ function normalizeTemplateRoundSchedule(
 function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
   if (next.targetDurationS != null) {
+    next.targetReps = null
+    next.targetWeightKg = null
     next.setType = null
     next.progressionMode = null
     next.tempoNotes = null
@@ -1962,8 +1994,10 @@ export function applyTemplateExercisePrescription(
   patch: TemplateExercisePrescriptionPatch,
 ): TemplateExercise {
   const sourceRepRange = normalizeTemplateRepRange(source.minReps, source.maxReps)
+  const sourcePrescription = canonicalTimedPrescriptionFields(source)
   const next = {
     ...source,
+    ...sourcePrescription,
     minReps: sourceRepRange.minReps,
     maxReps: sourceRepRange.maxReps,
     roundDurationsS: copyRoundSchedule(source.roundDurationsS),
@@ -2472,15 +2506,31 @@ export async function createWorkoutFromTemplateWithOptions(
   return workout.id
 }
 
+function requireStandaloneTemplate(
+  template: WorkoutTemplate | undefined,
+  missingMessage = 'Saved workout not found.',
+): WorkoutTemplate {
+  if (!template) throw new Error(missingMessage)
+  if (template.programId != null) {
+    throw new Error('Program-owned templates must be edited through the program editor.')
+  }
+  return template
+}
+
 export async function renameTemplate(templateId: string, name: string): Promise<void> {
-  await db.workoutTemplates.update(templateId, {
-    name: name.trim() || 'Template',
-    updatedAt: Date.now(),
+  await db.transaction('rw', db.workoutTemplates, async () => {
+    const template = requireStandaloneTemplate(await db.workoutTemplates.get(templateId))
+    await db.workoutTemplates.put({
+      ...template,
+      name: name.trim() || 'Template',
+      updatedAt: Date.now(),
+    })
   })
 }
 
 export async function deleteTemplate(templateId: string): Promise<void> {
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    requireStandaloneTemplate(await db.workoutTemplates.get(templateId))
     await db.templateExercises.where({ templateId }).delete()
     await db.workoutTemplates.delete(templateId)
   })
@@ -2499,12 +2549,17 @@ export async function duplicateTemplate(templateId: string): Promise<string> {
 }
 
 export async function moveTemplateExercise(templateExerciseId: string, direction: -1 | 1): Promise<void> {
-  const row = await db.templateExercises.get(templateExerciseId)
-  if (!row) throw new Error('Template exercise not found.')
-  const next = moveTemplateExerciseInList(await getTemplateExercises(row.templateId), templateExerciseId, direction)
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
+    const row = await db.templateExercises.get(templateExerciseId)
+    if (!row) throw new Error('Template exercise not found.')
+    const template = requireStandaloneTemplate(await db.workoutTemplates.get(row.templateId))
+    const next = moveTemplateExerciseInList(
+      await getTemplateExercises(row.templateId),
+      templateExerciseId,
+      direction,
+    )
     await db.templateExercises.bulkPut(next)
-    await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
+    await db.workoutTemplates.put({ ...template, updatedAt: Date.now() })
   })
 }
 
@@ -2536,10 +2591,14 @@ export async function moveProgramTemplateExercise(
 }
 
 export async function removeTemplateExercise(templateExerciseId: string): Promise<void> {
-  const row = await db.templateExercises.get(templateExerciseId)
-  if (!row) throw new Error('Template exercise not found.')
-  const next = removeTemplateExerciseFromList(await getTemplateExercises(row.templateId), templateExerciseId)
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, db.programCycleOverrides, async () => {
+    const row = await db.templateExercises.get(templateExerciseId)
+    if (!row) throw new Error('Template exercise not found.')
+    const template = requireStandaloneTemplate(await db.workoutTemplates.get(row.templateId))
+    const next = removeTemplateExerciseFromList(
+      await getTemplateExercises(row.templateId),
+      templateExerciseId,
+    )
     const overrides = await db.programCycleOverrides
       .toCollection()
       .filter((override) => override.templateExerciseId === templateExerciseId)
@@ -2549,7 +2608,7 @@ export async function removeTemplateExercise(templateExerciseId: string): Promis
     }
     await db.templateExercises.delete(templateExerciseId)
     if (next.length > 0) await db.templateExercises.bulkPut(next)
-    await db.workoutTemplates.update(row.templateId, { updatedAt: Date.now() })
+    await db.workoutTemplates.put({ ...template, updatedAt: Date.now() })
   })
 }
 
@@ -2602,8 +2661,7 @@ export async function updateTemplateExercisePrescription(
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
     const row = await db.templateExercises.get(templateExerciseId)
     if (!row) throw new Error('Template exercise not found.')
-    const template = await db.workoutTemplates.get(row.templateId)
-    if (!template) throw new Error('Saved workout not found.')
+    const template = requireStandaloneTemplate(await db.workoutTemplates.get(row.templateId))
     const updated = applyTemplateExercisePrescription(row, patch)
     const now = Date.now()
     await db.templateExercises.put(updated)
@@ -2832,11 +2890,7 @@ export async function replaceTemplateExercise(
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
     const row = await db.templateExercises.get(templateExerciseId)
     if (!row) throw new Error('Template exercise not found.')
-    const template = await db.workoutTemplates.get(row.templateId)
-    if (!template) throw new Error('Saved workout not found.')
-    if (template.programId != null) {
-      throw new Error('Program-owned template exercises must be edited through the program editor.')
-    }
+    const template = requireStandaloneTemplate(await db.workoutTemplates.get(row.templateId))
     const updated = buildReplacedTemplateExercise(row, replacement.id)
     await db.templateExercises.put(updated)
     await db.workoutTemplates.put({ ...template, updatedAt: Date.now() })
@@ -2869,9 +2923,9 @@ async function collectPortableCustomExercises(
 export async function exportWorkoutTemplateJson(templateId: string): Promise<string> {
   const template = await db.workoutTemplates.get(templateId)
   if (!template) throw new Error('Template not found.')
-  const templateExercises = (await getTemplateExercises(templateId)).sort(
-    (a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id),
-  )
+  const templateExercises = (await getTemplateExercises(templateId))
+    .map((exercise) => ({ ...exercise, ...canonicalTimedPrescriptionFields(exercise) }))
+    .sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
   const customExercises = await collectPortableCustomExercises(
     templateExercises.map((exercise) => exercise.exerciseId),
     `Template ${templateId}`,
@@ -5487,6 +5541,8 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = nullablePositiveField(obj, 'targetDurationS', label)
+  const targetReps = nullableWholeNumber(obj, 'targetReps', label)
+  const targetWeightKg = sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label))
   const repRange = normalizeTemplateRepRange(
     nullableWholeNumber(obj, 'minReps', label),
     nullableWholeNumber(obj, 'maxReps', label),
@@ -5505,8 +5561,8 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     isFocus: boolField(obj, 'isFocus', label),
     supersetGroup: nullableWholeNumber(obj, 'supersetGroup', label),
     targetSets,
-    targetReps: nullableWholeNumber(obj, 'targetReps', label),
-    targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetReps: targetDurationS == null ? targetReps : null,
+    targetWeightKg: targetDurationS == null ? targetWeightKg : null,
     setType,
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,
@@ -5918,6 +5974,8 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = nullablePositiveField(obj, 'targetDurationS', label)
+  const targetReps = nullableWholeNumber(obj, 'targetReps', label)
+  const targetWeightKg = sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label))
   const repRange = normalizeTemplateRepRange(
     nullableWholeNumber(obj, 'minReps', label),
     nullableWholeNumber(obj, 'maxReps', label),
@@ -5936,8 +5994,8 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     isFocus: boolField(obj, 'isFocus', label),
     supersetGroup: nullableWholeNumber(obj, 'supersetGroup', label),
     targetSets,
-    targetReps: nullableWholeNumber(obj, 'targetReps', label),
-    targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetReps: targetDurationS == null ? targetReps : null,
+    targetWeightKg: targetDurationS == null ? targetWeightKg : null,
     setType,
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,
@@ -5981,6 +6039,8 @@ function normalizeBackupProgramCycleOverride(value: unknown, label: string): Pro
   const obj = asRecord(value, label)
   const targetSets = nullableWholeNumber(obj, 'targetSets', label)
   const targetDurationS = nullablePositiveField(obj, 'targetDurationS', label)
+  const targetReps = nullableWholeNumber(obj, 'targetReps', label)
+  const targetWeightKg = sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label))
   const repRange = normalizeTemplateRepRange(
     nullableWholeNumber(obj, 'minReps', label),
     nullableWholeNumber(obj, 'maxReps', label),
@@ -5998,8 +6058,8 @@ function normalizeBackupProgramCycleOverride(value: unknown, label: string): Pro
     templateExerciseId: stringField(obj, 'templateExerciseId', label),
     exerciseId: obj.exerciseId == null ? null : stringField(obj, 'exerciseId', label),
     targetSets,
-    targetReps: nullableWholeNumber(obj, 'targetReps', label),
-    targetWeightKg: sanitizeNonNegative(nullableFiniteField(obj, 'targetWeightKg', label)),
+    targetReps: targetDurationS == null ? targetReps : null,
+    targetWeightKg: targetDurationS == null ? targetWeightKg : null,
     setType,
     minReps: targetDurationS == null ? repRange.minReps : null,
     maxReps: targetDurationS == null ? repRange.maxReps : null,

@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   createWorkout: vi.fn(),
   generateAndCreateWorkout: vi.fn(),
+  importWorkoutTemplateJson: vi.fn(),
   resumeWorkout: vi.fn(),
   applyGymProfile: vi.fn(),
   getExercise: vi.fn(),
@@ -84,7 +85,7 @@ vi.mock('../../db/operations', () => ({
   exportWorkoutTemplateJson: vi.fn(),
   generateAndCreateWorkout: (...args: unknown[]) => mocks.generateAndCreateWorkout(...args),
   getTemplateExercises: vi.fn(),
-  importWorkoutTemplateJson: vi.fn(),
+  importWorkoutTemplateJson: (...args: unknown[]) => mocks.importWorkoutTemplateJson(...args),
   listProgramDaySummaries: vi.fn(),
   listProgramSummaries: vi.fn(),
   listGymProfileSummaries: vi.fn(),
@@ -271,6 +272,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.reportError.mockReset()
     mocks.createWorkout.mockReset().mockResolvedValue('blank-workout')
     mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
+    mocks.importWorkoutTemplateJson.mockReset().mockResolvedValue('imported-template')
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
     mocks.getExercise.mockReset().mockReturnValue(undefined)
@@ -329,6 +331,30 @@ describe('WorkoutHome paused sessions', () => {
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
+  })
+
+  it('surfaces a failed saved-workout import with a retry and restores the import control', async () => {
+    const error = new Error('Template file is malformed')
+    mocks.importWorkoutTemplateJson.mockRejectedValue(error)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    const input = document.querySelector('input[accept=".json,application/json"]')
+    if (!(input instanceof HTMLInputElement)) throw new Error('Template import input was not rendered')
+    const file = new File(['{}'], 'saved-workout.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('{}') })
+    await user.upload(input, file)
+
+    await waitFor(() => {
+      expect(mocks.importWorkoutTemplateJson).toHaveBeenCalledWith('{}')
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not import template',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+    })
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
+    expect(screen.queryByText('Saved workout imported.')).not.toBeInTheDocument()
   })
 
   it('shows paused workouts newest-first and resumes the selected session', async () => {

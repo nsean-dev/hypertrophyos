@@ -338,8 +338,10 @@ import {
   completeWorkout,
   createGeneratedWorkout,
   createProgressPhoto,
+  createWorkoutFromTemplate,
   createWorkoutFromProgramNextDay,
   createWorkout,
+  deleteTemplate,
   deleteProgram,
   deleteProgramDay,
   deleteWorkout,
@@ -347,8 +349,10 @@ import {
   duplicateProgram,
   duplicateProgramDay,
   exportHypertrophyOSBackup,
+  exportWorkoutTemplateJson,
   getTemplateExercisesForProgramCycle,
   importWorkoutCsv,
+  importWorkoutTemplateJson,
   listBodyMetrics,
   listProgramDaySummaries,
   listProgressPhotos,
@@ -357,6 +361,7 @@ import {
   moveProgramDay,
   moveProgramDayInList,
   moveProgramTemplateExercise,
+  moveTemplateExercise,
   moveTemplateExerciseInList,
   latestBodyweightMetricAt,
   MAX_PROGRESS_PHOTO_FILE_BYTES,
@@ -371,7 +376,9 @@ import {
   removeProgramDayFromList,
   removeProgramTemplateExercise,
   removeProgramTemplateExerciseFromList,
+  removeTemplateExercise,
   removeTemplateExerciseFromList,
+  renameTemplate,
   renameProgram,
   restoreHypertrophyOSBackup,
   restartCompletedProgram,
@@ -389,6 +396,7 @@ import {
   ungroupWorkoutExercises,
   replaceWorkoutExercise,
   updateProgramTemplateExercisePrescription,
+  updateTemplateExercisePrescription,
   updateSet,
 } from './operations'
 import { EXERCISES } from './content'
@@ -996,6 +1004,184 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.templateExercises.count()).toBe(0)
     expect(await loggedSourceSnapshot()).toEqual(sourceBefore)
     expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises'])
+  })
+
+  it('rolls back a failed additive template import without changing an existing saved workout', async () => {
+    const existing = tpl({ id: 'wt-existing-import', name: 'Existing saved workout' })
+    const existingSlot = te({
+      id: 'te-existing-import',
+      templateId: existing.id,
+      targetReps: 8,
+      targetWeightKg: 60,
+    })
+    await atomicDb.workoutTemplates.put(existing)
+    await atomicDb.templateExercises.put(existingSlot)
+    const before = await backupSourceSnapshot()
+    const importedTemplate = tpl({ id: 'wt-remote-import', name: 'Imported workout' })
+    const importedText = JSON.stringify({
+      app: 'HypertrophyOS',
+      kind: 'workout_template',
+      version: 1,
+      exportedAt: 2_000,
+      data: {
+        template: importedTemplate,
+        templateExercises: [te({ id: 'te-remote-import', templateId: importedTemplate.id })],
+        customExercises: [],
+      },
+    })
+    atomicDb.failNext('templateExercises', 'bulkPut')
+
+    await expect(importWorkoutTemplateJson(importedText)).rejects.toThrow(
+      /injected templateExercises\.bulkPut failure/i,
+    )
+
+    expect(await backupSourceSnapshot()).toEqual(before)
+    expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises', 'customExercises'])
+  })
+
+  it('exports canonical timed prescriptions without mutating the saved source rows', async () => {
+    const template = tpl({ id: 'wt-export-timed', name: 'Timed export' })
+    const slot = te({
+      id: 'te-export-timed',
+      templateId: template.id,
+      targetSets: 2,
+      targetReps: 12,
+      targetWeightKg: 80,
+      setType: 'amrap',
+      minReps: 8,
+      maxReps: 12,
+      progressionMode: 'weight_first',
+      tempoNotes: '3-1-1',
+      targetRir: 2,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(slot)
+
+    const exported = JSON.parse(await exportWorkoutTemplateJson(template.id)) as {
+      data: { templateExercises: TemplateExercise[] }
+    }
+
+    expect(exported.data.templateExercises[0]).toMatchObject({
+      targetSets: 2,
+      targetReps: null,
+      targetWeightKg: null,
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      progressionMode: null,
+      tempoNotes: null,
+      targetRir: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+      warmupSets: null,
+    })
+    expect(await atomicDb.templateExercises.get(slot.id)).toEqual(slot)
+  })
+
+  it('applies saved-workout prescription edits only to future workouts and leaves history immutable', async () => {
+    const template = tpl({ id: 'wt-future-only', name: 'Future only' })
+    const templateSlot = te({
+      id: 'te-future-only',
+      templateId: template.id,
+      targetReps: 8,
+      targetWeightKg: 60,
+    })
+    const history = atomicWorkoutRecord({
+      id: 'w-template-history',
+      name: template.name,
+      source: 'template',
+      status: 'completed',
+      completedAt: 1_700_000_100_000,
+    })
+    const historySlot = we({
+      id: 'we-template-history',
+      workoutId: history.id,
+      exerciseId: templateSlot.exerciseId,
+      targetReps: 8,
+      targetWeightKg: 60,
+    })
+    const historySet = atomicSet(historySlot.id)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(templateSlot)
+    await atomicDb.workouts.put(history)
+    await atomicDb.workoutExercises.put(historySlot)
+    await atomicDb.exerciseSets.put(historySet)
+    const historyBefore = await loggedSourceSnapshot()
+
+    await updateTemplateExercisePrescription(templateSlot.id, { targetReps: 10, targetWeightKg: 65 })
+    const futureWorkoutId = await createWorkoutFromTemplate(template.id)
+    const futureSlots = await atomicDb.workoutExercises.where('workoutId').equals(futureWorkoutId).toArray()
+
+    expect(futureSlots).toHaveLength(1)
+    expect(futureSlots[0]).toMatchObject({ targetReps: 10, targetWeightKg: 65 })
+    expect(await atomicDb.workouts.get(history.id)).toEqual(historyBefore.workouts[0])
+    expect(await atomicDb.workoutExercises.get(historySlot.id)).toEqual(historyBefore.workoutExercises[0])
+    expect(await atomicDb.exerciseSets.get(historySet.id)).toEqual(historyBefore.exerciseSets[0])
+    expect(await atomicDb.templateExercises.get(templateSlot.id)).toMatchObject({
+      targetReps: 10,
+      targetWeightKg: 65,
+    })
+  })
+
+  it('rejects standalone template mutators for program-owned days without changing plans or history', async () => {
+    const operations: Array<{
+      name: string
+      invoke: (day: WorkoutTemplate, slots: TemplateExercise[]) => Promise<unknown>
+    }> = [
+      { name: 'rename', invoke: (day) => renameTemplate(day.id, 'Changed through the wrong surface') },
+      { name: 'delete', invoke: (day) => deleteTemplate(day.id) },
+      { name: 'move', invoke: (_day, slots) => moveTemplateExercise(slots[0].id, 1) },
+      { name: 'remove', invoke: (_day, slots) => removeTemplateExercise(slots[0].id) },
+      {
+        name: 'prescription update',
+        invoke: (_day, slots) => updateTemplateExercisePrescription(slots[0].id, { targetReps: 12 }),
+      },
+    ]
+
+    for (const operation of operations) {
+      atomicDb.reset()
+      const program = atomicProgramRecord({ id: `prog-owned-${operation.name}` })
+      const day = tpl({
+        id: `wt-owned-${operation.name}`,
+        programId: program.id,
+        programOrderIndex: 0,
+        programRevision: 0,
+      })
+      const slots = [
+        te({ id: `te-owned-a-${operation.name}`, templateId: day.id, orderIndex: 0 }),
+        te({ id: `te-owned-b-${operation.name}`, templateId: day.id, orderIndex: 1 }),
+      ]
+      const history = atomicWorkoutRecord({
+        id: `w-owned-history-${operation.name}`,
+        source: 'program',
+        status: 'completed',
+        completedAt: 1_700_000_100_000,
+        programId: program.id,
+        programTemplateId: day.id,
+        programCycleIndex: 0,
+      })
+      const historySlot = we({
+        id: `we-owned-history-${operation.name}`,
+        workoutId: history.id,
+        exerciseId: slots[0].exerciseId,
+      })
+      const historySet = atomicSet(historySlot.id)
+      await atomicDb.programs.put(program)
+      await atomicDb.workoutTemplates.put(day)
+      await atomicDb.templateExercises.bulkPut(slots)
+      await atomicDb.workouts.put(history)
+      await atomicDb.workoutExercises.put(historySlot)
+      await atomicDb.exerciseSets.put(historySet)
+      const before = await backupSourceSnapshot()
+
+      await expect(operation.invoke(day, slots), operation.name).rejects.toThrow(/program editor/i)
+      expect(await backupSourceSnapshot(), operation.name).toEqual(before)
+    }
   })
 
   it('rolls back program-day creation and reorder edits at their owning boundaries', async () => {
@@ -3202,12 +3388,13 @@ describe('buildTemplateFromWorkout', () => {
     expect(templateExercises[0].templateId).toBe('wt_1')
     expect(templateExercises[0].isFocus).toBe(true)
     expect(templateExercises[0].supersetGroup).toBe(1)
-    expect(templateExercises[0].targetWeightKg).toBe(80)
+    expect(templateExercises[0].targetReps).toBeNull()
+    expect(templateExercises[0].targetWeightKg).toBeNull()
     expect(templateExercises[0].minReps).toBeNull()
     expect(templateExercises[0].maxReps).toBeNull()
     expect(templateExercises[0].progressionMode).toBeNull()
     expect(templateExercises[0].tempoNotes).toBeNull()
-    expect(templateExercises[0].targetRir).toBe(2)
+    expect(templateExercises[0].targetRir).toBeNull()
     expect(templateExercises[0].targetDurationS).toBe(30)
     expect(templateExercises[0].warmupSets).toBeNull()
     expect(templateExercises[0].restSeconds).toBe(120)
@@ -3236,6 +3423,25 @@ describe('buildTemplateFromWorkout', () => {
     )
     expect(template.name).toBe('Template')
     expect(template.sourceWorkoutId).toBeNull()
+  })
+
+  it('treats a non-positive source duration as absent without erasing rep and load advice', () => {
+    const { templateExercises } = buildTemplateFromWorkout(
+      {
+        name: 'Legacy rep workout',
+        source: 'from_workout',
+        sourceWorkoutId: 'w-legacy-duration',
+        wes: [we({ targetDurationS: 0, targetReps: 8, targetWeightKg: 70, targetRir: 2 })],
+      },
+      { now: 1, makeId: idGen() },
+    )
+
+    expect(templateExercises[0]).toMatchObject({
+      targetDurationS: null,
+      targetReps: 8,
+      targetWeightKg: 70,
+      targetRir: 2,
+    })
   })
 })
 
@@ -3294,6 +3500,8 @@ describe('buildWorkoutRecordsFromTemplate', () => {
     expect(result.workoutExercises[0].tempoNotes).toBe('controlled eccentric')
     expect(result.workoutExercises[0].setType).toBe('backoff')
     expect(result.workoutExercises[1].targetDurationS).toBe(30)
+    expect(result.workoutExercises[1].targetReps).toBeNull()
+    expect(result.workoutExercises[1].targetWeightKg).toBeNull()
     expect(result.workoutExercises[1].targetRir).toBeNull()
     expect(result.workoutExercises[1].minReps).toBeNull()
     expect(result.workoutExercises[1].maxReps).toBeNull()
@@ -3692,6 +3900,8 @@ describe('buildDuplicatedTemplateRecords', () => {
       EXERCISES[1].id,
     ])
     expect(templateExercises[0].targetWeightKg).toBe(70)
+    expect(templateExercises[1].targetReps).toBeNull()
+    expect(templateExercises[1].targetWeightKg).toBeNull()
     expect(templateExercises[1].roundDurationsS).toEqual([30, 45, 60])
     expect(templateExercises[1].roundRestSeconds).toEqual([15, 20, 25])
   })
@@ -4200,7 +4410,7 @@ describe('template exercise editing helpers', () => {
       supersetGroup: 2,
       targetSets: 5,
       targetReps: null,
-      targetWeightKg: 72.5,
+      targetWeightKg: null,
       targetDurationS: 30,
       warmupSets: null,
       restSeconds: 120,
@@ -4515,6 +4725,44 @@ describe('Workout template JSON export/import', () => {
     expect(exported.data.templateExercises[0].minReps).toBe(6)
     expect(exported.data.templateExercises[0].maxReps).toBe(10)
     expect(exported.data.templateExercises[0].progressionMode).toBe('reps_first')
+  })
+
+  it('canonicalizes positive timed prescriptions during portable import normalization', () => {
+    const fixture = templateExportFixture()
+    fixture.data.templateExercises[0] = te({
+      ...fixture.data.templateExercises[0],
+      targetSets: 2,
+      targetReps: 12,
+      targetWeightKg: 80,
+      setType: 'amrap',
+      minReps: 8,
+      maxReps: 12,
+      progressionMode: 'weight_first',
+      tempoNotes: '3-1-1',
+      targetRir: 2,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    const normalized = normalizeWorkoutTemplateExport(fixture).data.templateExercises[0]
+
+    expect(normalized).toMatchObject({
+      targetSets: 2,
+      targetReps: null,
+      targetWeightKg: null,
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      progressionMode: null,
+      tempoNotes: null,
+      targetRir: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+      warmupSets: null,
+    })
   })
 
   it('builds imported template records with fresh standalone ids and contiguous order', () => {

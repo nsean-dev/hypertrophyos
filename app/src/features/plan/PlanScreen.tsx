@@ -1834,7 +1834,7 @@ function ProgramCreator({
   const starterPrograms = listStarterPrograms()
   const selectedSet = new Set(selectedTemplateIds)
   const selectedIdsInList = templateList
-    .filter(({ template }) => selectedSet.has(template.id))
+    .filter(({ template, exerciseCount }) => exerciseCount > 0 && selectedSet.has(template.id))
     .map(({ template }) => template.id)
 
   function toggleTemplate(id: string) {
@@ -2089,11 +2089,14 @@ function ProgramCreator({
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {templateList.map(({ template, exerciseCount }) => {
-            const checked = selectedSet.has(template.id)
+            const available = exerciseCount > 0
+            const checked = available && selectedSet.has(template.id)
             return (
               <label
                 key={template.id}
-                className={`flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2 ${
+                  available ? 'cursor-pointer' : 'cursor-not-allowed opacity-70'
+                } ${
                   checked ? 'bg-focus ring-1 ring-accent/40' : 'bg-surface-2'
                 }`}
               >
@@ -2101,12 +2104,15 @@ function ProgramCreator({
                   type="checkbox"
                   checked={checked}
                   onChange={() => toggleTemplate(template.id)}
+                  disabled={creating || !available}
                   className="h-4 w-4 accent-accent"
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium text-ink">{template.name}</span>
                   <span className="block text-xs text-muted-deep">
-                    {exerciseCount} {exerciseCount === 1 ? 'exercise' : 'exercises'}
+                    {available
+                      ? `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}`
+                      : 'Add at least one exercise before using this saved workout.'}
                   </span>
                 </span>
               </label>

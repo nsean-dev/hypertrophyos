@@ -2,6 +2,33 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened saved-workout template contracts (2026-09-01, task 415):**
+  made positive finite duration the single timed-prescription boundary across save-from-workout,
+  template start, duplicate, portable export/import, and full-backup normalization. Timed slots now
+  consistently clear rep/load, set type, rep bounds, progression, tempo, RIR, and warm-up advice
+  while preserving valid round duration/rest schedules; non-positive legacy duration is treated as
+  absent without erasing compatible rep advice. Portable export canonicalizes a copied row rather
+  than mutating the saved source. Standalone rename/delete/move/remove/prescription/replace operations
+  now reject program-owned days inside their write transactions, and regression coverage proves that
+  template edits affect only future workouts while completed workouts and logged sets remain
+  byte-stable. Failed saves/imports roll back atomically, and the saved-workout import UI exposes a
+  retry while restoring its control. Empty saved workouts remain visible but cannot be selected as
+  program days; duplicate display names remain independently selectable by id. Existing
+  `Saved-Workouts-Spec.md`, `Programs-Spec.md`, and `Data-Model.md` already define these contracts, so
+  no schema, backup-version, or design-doc change was needed. Mutation checks: disabling timed
+  canonicalization, bypassing standalone ownership, or re-enabling empty-template selection each
+  reddened its regression. Verification: focused template/program tests 342/342, lint 0, full suite
+  1404/1404 across 124 files (`unhandled=0`), production build green, public artifact check green
+  (1808 files; 1746 exercise images), and `git diff --check` green.
+
+- **P4 — Closed primary-checkout design follow-ups (2026-09-01):**
+  the phone set logger now stacks `WARM-UP`/`FAILURE` labels above their checkboxes so the labels do
+  not break mid-word in the narrow mobile columns (`3a51a18`). A source-wide token audit also
+  replaced the undefined `bg-canvas` input well and `bg-surface-1` replacement-card classes with the
+  palette's defined `bg-base-deep` and `bg-surface-2` roles (`688cb2c`). Both commits are integrated
+  on primary and covered by the same 1404-test, lint, production-build, and public-artifact gates;
+  the development server remained running throughout.
+
 - **P4 — Consolidated status/danger tokens and retired the design worktree (2026-08-30):**
   reviewed and fast-forwarded the design pass after rebasing it onto the normalization
   work. Added palette-owned `danger`, `danger-ink`, `danger-surface`, and `warning` roles; migrated
