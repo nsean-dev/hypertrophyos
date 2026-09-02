@@ -2473,7 +2473,7 @@ function ProgramDayEditor({
                             type="button"
                             onClick={() => void replaceSlot(slot.id, candidate.exercise.id, replacementScope)}
                             disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
-                            className="rounded-lg border border-ink/[0.08] bg-surface-1 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                            className="rounded-lg border border-ink/[0.08] bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
                           >
                             <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                             {candidate.reasons.length > 0 && (
