@@ -280,13 +280,19 @@ describe('ExerciseHistory', () => {
     expect(screen.getByText('1:30 timed · 800 m · 1.5% · resistance 4')).toBeVisible()
   })
 
-  it('renders a non-empty set note inside its history chip', () => {
-    const notedSet = exerciseSet('set-noted', 0, { note: 'paused at the top' })
-    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets: [notedSet] })])
+  it('renders a trimmed long note inside its set chip and omits a whitespace-only note', () => {
+    const longNote = `Paused at the top.\n${'Maintained the same setup. '.repeat(30)}No pain.`
+    const notedSet = exerciseSet('set-noted', 0, { note: `  ${longNote}  ` })
+    const blankSet = exerciseSet('set-blank-note', 1, { reps: 10, weightKg: 90, note: ' \t ' })
+    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets: [notedSet, blankSet] })])
 
     renderExerciseHistory()
 
-    expect(screen.getByText('8 x 100 · paused at the top')).toBeVisible()
+    const notedChip = screen.getByText(
+      (_content, element) => element?.textContent === `8 x 100 · ${longNote}`,
+    )
+    expect(notedChip).toHaveClass('max-w-full', 'break-words', 'whitespace-pre-wrap')
+    expect(screen.getByText('10 x 90')).toBeVisible()
   })
 
   it('labels a session PR when findPRSetIds identifies one of its sets', () => {

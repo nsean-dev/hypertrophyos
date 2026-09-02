@@ -168,10 +168,30 @@ garbage-date,Bench, 5,60,0,0,0,0,false,, 1`
     })
   })
 
-  it('quotes multiline free-text fields on export', () => {
-    const csv = toWorkoutCsv([mkRow('Top set\nBack-off set')])
+  it('round-trips multiline free-text fields without merging adjacent set rows', () => {
+    const rows = [
+      mkRow('Top set\nBack-off "set"'),
+      mkRow('Right side\r\nLeft side', {
+        exercise: 'Cable Fly',
+        date: '2026-08-14 12:05:00 +0000',
+        loggedAt: Date.parse('2026-08-14T12:05:00Z'),
+      }),
+      mkRow('Final set', {
+        exercise: 'Cable Fly',
+        date: '2026-08-14 12:10:00 +0000',
+        loggedAt: Date.parse('2026-08-14T12:10:00Z'),
+      }),
+    ]
+    const csv = toWorkoutCsv(rows)
 
-    expect(csv).toContain('"Top set\nBack-off set"')
+    expect(csv).toContain('"Top set\nBack-off ""set"""')
+    expect(csv).toContain('"Right side\r\nLeft side"')
+    const parsed = parseWorkoutCsvWithStats(csv)
+    expect(parsed.rowsSkipped).toBe(0)
+    expect(parsed.rows).toHaveLength(3)
+    expect(parsed.rows.map(({ exercise, note }) => ({ exercise, note }))).toEqual(
+      rows.map(({ exercise, note }) => ({ exercise, note })),
+    )
   })
 
   it('parses empty optional fields without losing legacy column compatibility', () => {

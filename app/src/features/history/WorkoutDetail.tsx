@@ -513,35 +513,46 @@ export default function WorkoutDetail() {
               </details>
             )}
             <div className="mt-2 flex flex-col gap-1">
-              {sets.map((s, i) => (
-                <div key={s.id} className="flex items-center gap-3 text-sm">
-                  <span className={`w-5 text-xs ${s.isWarmup ? 'text-brand' : 'text-muted-deep'}`}>
-                    {s.isWarmup ? 'W' : i + 1}
-                  </span>
-                  <span className="text-muted">
-                    {s.durationS != null
-                      ? `${formatActivityDuration(s.durationS)} timed`
-                      : `${s.reps ?? '—'} reps${s.partialReps != null ? ` +${s.partialReps} partial` : ''}${
-                          s.weightKg != null && s.weightKg > 0
-                            ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
-                            : ''
-                        }`}
-                    {effectiveSetType(s) !== 'normal' && effectiveSetType(s) !== 'warmup' && s.durationS == null
-                      ? ` · ${SET_TYPE_LABELS[effectiveSetType(s)]}`
-                      : ''}
-                    {s.distanceM != null ? ` · ${s.distanceM} m` : ''}
-                    {s.incline != null ? ` · ${s.incline}%` : ''}
-                    {s.resistance != null ? ` · resistance ${s.resistance}` : ''}
-                    {s.multiplier !== 1 ? ` (x${s.multiplier})` : ''}
-                  </span>
-                  {s.note && <span className="min-w-0 break-words text-xs italic text-muted-deep">Note: {s.note}</span>}
-                  {!s.isWarmup && effectiveLoad(s) > 0 && (
-                    <span className="ml-auto text-xs text-muted-deep">
-                      {formatWeight(effectiveLoad(s), settings.units, 0)}
+              {sets.map((s, i) => {
+                const note = s.note?.trim()
+                const load = s.isWarmup ? 0 : effectiveLoad(s)
+                return (
+                  <div
+                    key={s.id}
+                    className="grid grid-cols-[1.25rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-sm"
+                  >
+                    <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted-deep'}`}>
+                      {s.isWarmup ? 'W' : i + 1}
                     </span>
-                  )}
-                </div>
-              ))}
+                    <span className="min-w-0 text-muted">
+                      {s.durationS != null
+                        ? `${formatActivityDuration(s.durationS)} timed`
+                        : `${s.reps ?? '—'} reps${s.partialReps != null ? ` +${s.partialReps} partial` : ''}${
+                            s.weightKg != null && s.weightKg > 0
+                              ? ` x ${Number(kgToDisplay(s.weightKg, settings.units).toFixed(1))} ${settings.units}`
+                              : ''
+                          }`}
+                      {effectiveSetType(s) !== 'normal' && effectiveSetType(s) !== 'warmup' && s.durationS == null
+                        ? ` · ${SET_TYPE_LABELS[effectiveSetType(s)]}`
+                        : ''}
+                      {s.distanceM != null ? ` · ${s.distanceM} m` : ''}
+                      {s.incline != null ? ` · ${s.incline}%` : ''}
+                      {s.resistance != null ? ` · resistance ${s.resistance}` : ''}
+                      {s.multiplier !== 1 ? ` (x${s.multiplier})` : ''}
+                    </span>
+                    {load > 0 && (
+                      <span className="justify-self-end text-xs text-muted-deep">
+                        {formatWeight(load, settings.units, 0)}
+                      </span>
+                    )}
+                    {note && (
+                      <span className="col-span-2 col-start-2 min-w-0 whitespace-pre-wrap break-words text-xs italic text-muted-deep">
+                        Note: {note}
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
             </div>
             <ExerciseFeedbackControl exerciseId={we.exerciseId} compact />
           </div>

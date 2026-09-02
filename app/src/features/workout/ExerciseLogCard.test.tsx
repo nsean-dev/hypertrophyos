@@ -534,6 +534,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const multiplierInput = screen.getByTitle('multiplier')
     const rirInput = screen.getByTitle('reps in reserve')
     const failureInput = screen.getByTitle('failure / no more reps')
+    const noteInput = screen.getByLabelText('Set note')
 
     expect(repsInput).toBeEnabled()
     expect(weightInput).toBeEnabled()
@@ -545,7 +546,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.type(weightInput, '85')
     await user.type(multiplierInput, '2')
     await user.type(rirInput, '1')
-    await user.type(screen.getByLabelText('Set note'), '  brace  ')
+    await user.type(noteInput, '  brace  ')
     await user.click(failureInput)
     await user.click(screen.getByRole('button', { name: '+' }))
 
@@ -563,6 +564,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     })
     expect(rirInput).toHaveValue('')
     expect(failureInput).not.toBeChecked()
+    expect(noteInput).toHaveValue('')
   })
 
   it('uses a target RIR as the editable default for each new working set', async () => {
@@ -828,5 +830,52 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await waitFor(() => {
       expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { note: 'shoulder felt stable' })
     })
+
+    await user.clear(savedNoteInput)
+    await user.tab()
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { note: null })
+    })
+  })
+
+  it('keeps a failed existing-note draft available and wires retry to the same atomic set', async () => {
+    const error = new Error('storage write failed')
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'saved-note-set', note: 'prior saved cue' }),
+    ])
+    mocks.updateSet.mockRejectedValueOnce(error)
+    mocks.surface.mockImplementationOnce(async (...args: unknown[]) => {
+      const [promise, context, retry] = args as [Promise<unknown>, string, () => Promise<unknown>]
+      try {
+        await promise
+      } catch (caught) {
+        mocks.reportError(caught, context, {
+          label: 'Retry',
+          onClick: () => void retry(),
+        })
+      }
+    })
+    const user = userEvent.setup()
+
+    renderCard()
+    const noteInput = screen.getByLabelText('Note for set 1')
+    await user.clear(noteInput)
+    await user.type(noteInput, '  retry this exact cue  ')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('saved-note-set', { note: 'retry this exact cue' })
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not save set',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+    })
+    expect(noteInput).toHaveValue('  retry this exact cue  ')
+
+    const action = mocks.reportError.mock.calls[0]?.[2] as { onClick: () => void }
+    action.onClick()
+    await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledTimes(2))
+    expect(mocks.updateSet).toHaveBeenLastCalledWith('saved-note-set', { note: 'retry this exact cue' })
   })
 })

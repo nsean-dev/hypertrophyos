@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -427,6 +427,51 @@ describe('WorkoutDetail', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit workout' }))
     expect(routerMocks.navigate).toHaveBeenCalledWith(`/workout/${WORKOUT.id}`)
+  })
+
+  it('keeps warm-up, working, and exercise-specific notes readable without rendering blank notes', async () => {
+    const longNote = `Controlled the eccentric.\n${'Kept the same setup and bar path. '.repeat(40)}No pain.`
+    vi.mocked(useLiveQuery).mockReturnValue({
+      workout: WORKOUT,
+      blocks: [
+        {
+          we: COMPLETED_BENCH_WE,
+          exercise: BENCH,
+          sets: [
+            exerciseSet('set-note-warmup', BENCH_WE.id, 0, {
+              reps: 5,
+              weightKg: 40,
+              isWarmup: true,
+              note: 'warm-up shoulder cue',
+            }),
+            exerciseSet('set-note-working', BENCH_WE.id, 1, { note: `  ${longNote}  ` }),
+            exerciseSet('set-note-blank', BENCH_WE.id, 2, { note: '   ' }),
+          ],
+        },
+        {
+          we: ROW_WE,
+          exercise: ROW,
+          sets: [exerciseSet('set-note-row', ROW_WE.id, 0, { note: '  row exercise only  ' })],
+        },
+      ],
+    })
+
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.queryByRole('status', { name: 'Building workout report' })).not.toBeInTheDocument()
+    })
+
+    const benchCard = screen.getByRole('link', { name: BENCH.name }).parentElement
+    const rowCard = screen.getByRole('link', { name: ROW.name }).parentElement
+    if (!benchCard || !rowCard) throw new Error('Expected both exercise cards.')
+    expect(within(benchCard).getByText('Note: warm-up shoulder cue')).toBeVisible()
+    const longNoteElement = within(benchCard).getByText(
+      (_content, element) => element?.textContent === `Note: ${longNote}`,
+    )
+    expect(longNoteElement).toHaveClass('break-words', 'whitespace-pre-wrap')
+    expect(within(rowCard).getByText('Note: row exercise only')).toBeVisible()
+    expect(within(rowCard).queryByText(`Note: ${longNote}`)).not.toBeInTheDocument()
+    expect(screen.getAllByText(/^Note:/)).toHaveLength(3)
   })
 
   it('renders duration and cardio metrics for activity sets', () => {

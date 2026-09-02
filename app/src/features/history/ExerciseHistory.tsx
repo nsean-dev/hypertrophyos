@@ -236,33 +236,36 @@ export default function ExerciseHistory() {
                   </p>
                 )}
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {s.sets.map((x) => (
-                    <span
-                      key={x.id}
-                      className={`rounded-md px-2 py-0.5 text-xs ${
-                        x.isWarmup
-                          ? 'bg-warning/10 text-warning/80'
-                          : x.weightKg === topWeight && topWeight > 0
-                            ? 'bg-success/15 text-success'
-                            : 'bg-surface-2 text-muted'
-                      }`}
-                    >
-                      {x.durationS != null
-                        ? `${formatActivityDuration(x.durationS)} timed`
-                        : `${x.reps ?? '—'}${x.partialReps != null ? ` +${x.partialReps} partial` : ''}${
-                            x.weightKg != null && x.weightKg > 0
-                              ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
-                              : ''
-                          }`}
-                      {effectiveSetType(x) !== 'normal' && effectiveSetType(x) !== 'warmup' && x.durationS == null
-                        ? ` · ${SET_TYPE_LABELS[effectiveSetType(x)]}`
-                        : ''}
-                      {x.distanceM != null ? ` · ${x.distanceM} m` : ''}
-                      {x.incline != null ? ` · ${x.incline}%` : ''}
-                      {x.resistance != null ? ` · resistance ${x.resistance}` : ''}
-                      {x.note ? ` · ${x.note}` : ''}
-                    </span>
-                  ))}
+                  {s.sets.map((x) => {
+                    const note = x.note?.trim()
+                    return (
+                      <span
+                        key={x.id}
+                        className={`max-w-full whitespace-pre-wrap break-words rounded-md px-2 py-0.5 text-xs ${
+                          x.isWarmup
+                            ? 'bg-warning/10 text-warning/80'
+                            : x.weightKg === topWeight && topWeight > 0
+                              ? 'bg-success/15 text-success'
+                              : 'bg-surface-2 text-muted'
+                        }`}
+                      >
+                        {x.durationS != null
+                          ? `${formatActivityDuration(x.durationS)} timed`
+                          : `${x.reps ?? '—'}${x.partialReps != null ? ` +${x.partialReps} partial` : ''}${
+                              x.weightKg != null && x.weightKg > 0
+                                ? ` x ${Number(kgToDisplay(x.weightKg, settings.units).toFixed(1))}`
+                                : ''
+                            }`}
+                        {effectiveSetType(x) !== 'normal' && effectiveSetType(x) !== 'warmup' && x.durationS == null
+                          ? ` · ${SET_TYPE_LABELS[effectiveSetType(x)]}`
+                          : ''}
+                        {x.distanceM != null ? ` · ${x.distanceM} m` : ''}
+                        {x.incline != null ? ` · ${x.incline}%` : ''}
+                        {x.resistance != null ? ` · resistance ${x.resistance}` : ''}
+                        {note ? ` · ${note}` : ''}
+                      </span>
+                    )
+                  })}
                 </div>
               </li>
             )

@@ -349,6 +349,7 @@ import {
   duplicateProgram,
   duplicateProgramDay,
   exportHypertrophyOSBackup,
+  exportWorkoutsCsv,
   exportWorkoutTemplateJson,
   getTemplateExercisesForProgramCycle,
   importWorkoutCsv,
@@ -1316,6 +1317,100 @@ describe('logged-set validation and source boundaries', () => {
       multiplier: 1,
       note: null,
     })
+  })
+
+  it('keeps note-only edits atomic while trimming long text and clearing blanks', async () => {
+    const slot = await seedSlot({ id: 'we-note-edit' })
+    const longNote = `First line, quoted "cue".\n${'brace and breathe '.repeat(300)}Last line.`
+    const prior = loggedSet({
+      id: 'set-note-edit',
+      workoutExerciseId: slot.id,
+      setIndex: 4,
+      reps: 9,
+      weightKg: 82.5,
+      partialReps: 2,
+      rir: 1,
+      hitFailure: true,
+      note: 'prior cue',
+      multiplier: 2,
+      loggedAt: 1_700_000_000_123,
+    })
+    await atomicDb.exerciseSets.put(prior)
+
+    await updateSet(prior.id, { note: `  ${longNote}  ` })
+    const saved = await atomicDb.exerciseSets.get(prior.id)
+    expect(saved).toEqual({ ...prior, note: longNote })
+
+    atomicDb.failNext('exerciseSets', 'update')
+    await expect(updateSet(prior.id, { note: 'must not replace the saved cue' })).rejects.toThrow(
+      /injected exerciseSets\.update failure/i,
+    )
+    expect(await atomicDb.exerciseSets.get(prior.id)).toEqual(saved)
+
+    await updateSet(prior.id, { note: ' \r\n\t ' })
+    expect(await atomicDb.exerciseSets.get(prior.id)).toEqual({ ...prior, note: null })
+  })
+
+  it('round-trips distinct set notes through CSV without leaking them between exercises', async () => {
+    const secondExercise = EXERCISES.find((exercise) => exercise.id !== EXERCISES[0].id)
+    if (!secondExercise) throw new Error('Expected a second bundled exercise fixture.')
+    const firstSlot = we({ id: 'we-csv-note-a', exerciseId: EXERCISES[0].id, orderIndex: 0 })
+    const secondSlot = we({ id: 'we-csv-note-b', exerciseId: secondExercise.id, orderIndex: 1 })
+    const multilineNote = 'Top set,\n"bar path" stayed steady'
+    const sourceSets = [
+      loggedSet({
+        id: 'set-csv-note-warmup',
+        workoutExerciseId: firstSlot.id,
+        setIndex: 0,
+        reps: 5,
+        weightKg: 40,
+        isWarmup: true,
+        setType: 'warmup',
+        note: '  warm-up cue  ',
+        loggedAt: Date.parse('2026-08-20T12:00:00Z'),
+      }),
+      loggedSet({
+        id: 'set-csv-note-working',
+        workoutExerciseId: firstSlot.id,
+        setIndex: 1,
+        note: `  ${multilineNote}  `,
+        loggedAt: Date.parse('2026-08-20T12:01:00Z'),
+      }),
+      loggedSet({
+        id: 'set-csv-note-other',
+        workoutExerciseId: secondSlot.id,
+        setIndex: 0,
+        reps: 10,
+        weightKg: 50,
+        note: '  second exercise only  ',
+        loggedAt: Date.parse('2026-08-20T12:02:00Z'),
+      }),
+    ]
+    await atomicDb.workoutExercises.bulkPut([firstSlot, secondSlot])
+    await atomicDb.exerciseSets.bulkPut(sourceSets)
+
+    const csv = await exportWorkoutsCsv()
+    expect(csv).not.toContain('  warm-up cue  ')
+    expect(csv).not.toContain(`  ${multilineNote}  `)
+    expect(await atomicDb.exerciseSets.get(sourceSets[0].id)).toEqual(sourceSets[0])
+
+    atomicDb.reset()
+    await expect(importWorkoutCsv(csv)).resolves.toMatchObject({ workoutsCreated: 1, setsImported: 3 })
+    const slotById = new Map(
+      (await atomicDb.workoutExercises.toArray()).map((slot) => [slot.id, slot]),
+    )
+    const imported = (await atomicDb.exerciseSets.toArray())
+      .sort((a, b) => Number(a.loggedAt) - Number(b.loggedAt))
+      .map((set) => ({
+        exerciseId: slotById.get(String(set.workoutExerciseId))?.exerciseId,
+        isWarmup: set.isWarmup,
+        note: set.note,
+      }))
+    expect(imported).toEqual([
+      { exerciseId: EXERCISES[0].id, isWarmup: true, note: 'warm-up cue' },
+      { exerciseId: EXERCISES[0].id, isWarmup: false, note: multilineNote },
+      { exerciseId: secondExercise.id, isWarmup: false, note: 'second exercise only' },
+    ])
   })
 
   it('canonicalizes warm-up, back-off, AMRAP, and timed rows at the write boundary', async () => {
@@ -5303,6 +5398,100 @@ describe('HypertrophyOS JSON backup', () => {
     ])
     expect(exported.data.exerciseSets).toEqual([
       expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
+    ])
+  })
+
+  it('round-trips canonical long notes on their exact warm-up and working-set records', async () => {
+    const workout = atomicWorkoutRecord({
+      id: 'w-note-backup',
+      status: 'completed',
+      completedAt: 1_700_000_100_000,
+    })
+    const firstSlot = we({
+      id: 'we-note-backup-a',
+      workoutId: workout.id,
+      exerciseId: EXERCISES[0].id,
+      orderIndex: 0,
+    })
+    const secondSlot = we({
+      id: 'we-note-backup-b',
+      workoutId: workout.id,
+      exerciseId: EXERCISES[1].id,
+      orderIndex: 1,
+    })
+    const longNote = `First line.\n${'Keep the same setup. '.repeat(250)}Final line.`
+    const sourceSets = [
+      loggedSet({
+        id: 'set-note-backup-warmup',
+        workoutExerciseId: firstSlot.id,
+        setIndex: 0,
+        reps: 5,
+        weightKg: 40,
+        setType: 'warmup',
+        isWarmup: true,
+        note: '  warm-up shoulder cue  ',
+        loggedAt: 1_700_000_000_001,
+      }),
+      loggedSet({
+        id: 'set-note-backup-working',
+        workoutExerciseId: firstSlot.id,
+        setIndex: 1,
+        note: `  ${longNote}  `,
+        loggedAt: 1_700_000_000_002,
+      }),
+      loggedSet({
+        id: 'set-note-backup-other',
+        workoutExerciseId: secondSlot.id,
+        setIndex: 0,
+        note: '   ',
+        loggedAt: 1_700_000_000_003,
+      }),
+    ]
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.bulkPut([firstSlot, secondSlot])
+    await atomicDb.exerciseSets.bulkPut(sourceSets)
+
+    const text = await exportHypertrophyOSBackup()
+    const exported = JSON.parse(text) as { data: { exerciseSets: ExerciseSet[] } }
+    expect(exported.data.exerciseSets.map((set) => [set.id, set.note])).toEqual([
+      ['set-note-backup-warmup', 'warm-up shoulder cue'],
+      ['set-note-backup-working', longNote],
+      ['set-note-backup-other', null],
+    ])
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(sourceSets)
+
+    await restoreHypertrophyOSBackup(text)
+    const restored = (await atomicDb.exerciseSets.toArray()).sort((a, b) =>
+      String(a.id).localeCompare(String(b.id)),
+    )
+    expect(restored.map((set) => ({
+      id: set.id,
+      workoutExerciseId: set.workoutExerciseId,
+      setIndex: set.setIndex,
+      isWarmup: set.isWarmup,
+      note: set.note,
+    }))).toEqual([
+      {
+        id: 'set-note-backup-other',
+        workoutExerciseId: secondSlot.id,
+        setIndex: 0,
+        isWarmup: false,
+        note: null,
+      },
+      {
+        id: 'set-note-backup-warmup',
+        workoutExerciseId: firstSlot.id,
+        setIndex: 0,
+        isWarmup: true,
+        note: 'warm-up shoulder cue',
+      },
+      {
+        id: 'set-note-backup-working',
+        workoutExerciseId: firstSlot.id,
+        setIndex: 1,
+        isWarmup: false,
+        note: longNote,
+      },
     ])
   })
 

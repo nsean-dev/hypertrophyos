@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified per-set note history round trips (2026-09-01, task 418):**
+  set-note edits now have atomic coverage for trimming, blank-to-null clearing, long multiline text,
+  failed writes, retrying the exact saved row, and preservation of every unrelated logged-set field.
+  CSV and full-backup exports canonicalize notes on copied records without mutating local source
+  rows, while restore/import coverage proves warm-up, working-set, and cross-exercise notes remain
+  attached to their exact sets. That round-trip exposed and fixed a real CSV defect: the importer
+  split quoted multiline fields at physical newlines and silently dropped the affected set; it now
+  parses logical records across LF/CRLF content and escaped quotes without merging adjacent rows.
+  Workout Detail and Exercise History trim legacy note whitespace, omit blank notes, preserve line
+  breaks, and wrap long text. Existing `Set-Notes-Spec.md` and `Data-Model.md` already define these
+  contracts, so no schema, backup-version, or design-doc change was needed. Added 5 regressions.
+  Mutation checks: restoring physical-line CSV splitting, bypassing export normalization, or
+  rendering untrimmed notes each reddened the relevant regressions. Verification: focused note-path
+  tests 348/348 across 5 files, lint 0, full suite 1409/1409 across 124 files (`unhandled=0`),
+  production build green, public artifact check green (1808 files; 1746 exercise images), four-pass
+  diff review found no confirmed issue, and `git diff --check` green.
+
 - **P4 — Deepened saved-workout template contracts (2026-09-01, task 415):**
   made positive finite duration the single timed-prescription boundary across save-from-workout,
   template start, duplicate, portable export/import, and full-backup normalization. Timed slots now

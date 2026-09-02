@@ -32,6 +32,43 @@ export interface ParsedSetRow {
 export const CSV_HEADER =
   'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier,partialReps,setType,side'
 
+/**
+ * Split CSV text into logical records. Newlines inside quoted fields belong to
+ * the field, while CRLF/LF outside quotes terminate a record.
+ */
+function splitCsvRecords(text: string): string[] {
+  const records: string[] = []
+  let cur = ''
+  let inQuotes = false
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+
+    if (ch === '"') {
+      cur += ch
+      if (inQuotes && text[i + 1] === '"') {
+        cur += text[i + 1]
+        i++
+      } else {
+        inQuotes = !inQuotes
+      }
+      continue
+    }
+
+    if (!inQuotes && (ch === '\n' || ch === '\r')) {
+      if (cur.trim() !== '') records.push(cur)
+      cur = ''
+      if (ch === '\r' && text[i + 1] === '\n') i++
+      continue
+    }
+
+    cur += ch
+  }
+
+  if (cur.trim() !== '') records.push(cur)
+  return records
+}
+
 /** Split a single CSV line into fields, honoring double-quoted fields. */
 function splitCsvLine(line: string): string[] {
   const fields: string[] = []
@@ -111,14 +148,14 @@ export interface ParseStats {
 
 /** Parse the export, also reporting how many rows were dropped (and why-by-count). */
 export function parseWorkoutCsvWithStats(text: string): ParseStats {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '')
-  if (lines.length === 0) return { rows: [], rowsSkipped: 0 }
+  const records = splitCsvRecords(text)
+  if (records.length === 0) return { rows: [], rowsSkipped: 0 }
   // Drop the header if present.
-  const start = lines[0].toLowerCase().startsWith('date,') ? 1 : 0
+  const start = records[0].toLowerCase().startsWith('date,') ? 1 : 0
   const rows: ParsedSetRow[] = []
   let rowsSkipped = 0
-  for (let i = start; i < lines.length; i++) {
-    const f = splitCsvLine(lines[i])
+  for (let i = start; i < records.length; i++) {
+    const f = splitCsvLine(records[i])
     if (f.length < 11) {
       rowsSkipped++
       continue

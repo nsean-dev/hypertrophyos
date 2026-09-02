@@ -6626,6 +6626,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           ...set,
           setType,
           isWarmup: setType === 'warmup',
+          note: sanitizeNote(set.note),
           rir: setType === 'warmup' || setType === 'timed' ? null : set.rir,
         }
       }).sort(
@@ -6947,7 +6948,7 @@ export async function exportWorkoutsCsv(): Promise<string> {
       incline: s.incline,
       resistance: s.resistance,
       isWarmup: s.isWarmup,
-      note: s.note,
+      note: sanitizeNote(s.note),
       multiplier: s.multiplier,
       partialReps: s.partialReps ?? null,
       setType: effectiveSetType(s),
