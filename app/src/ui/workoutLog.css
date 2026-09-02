@@ -46,9 +46,22 @@
   gap: 0.25rem;
 }
 
+/*
+ * Stack the label above its box on a phone.
+ *
+ * These cells were a flex ROW, so inside the 100px mobile column the 44px checkbox and its gap left
+ * roughly 52px for the label - not enough for "WARM-UP", which broke mid-word onto a second line
+ * inside a 44px-tall control, on the screen a lifter uses mid-set. Every other cell in this grid
+ * (`.workout-log-field`) already stacks its label above its input, so matching that hands the label
+ * the full column width and keeps the row rhythm consistent.
+ *
+ * Only the phone layout is affected: at >=640px `.workout-log-field-label` is display:none and the
+ * header row supplies the column names, leaving a single centred checkbox either way.
+ */
 .workout-log-checkbox {
   display: flex;
   min-width: 0;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 0.25rem;
