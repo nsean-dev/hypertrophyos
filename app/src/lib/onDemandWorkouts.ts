@@ -1,4 +1,5 @@
 import { findExerciseByName } from '../db/content'
+import type { Exercise } from '../types'
 
 export interface OnDemandExerciseDefinition {
   exerciseName: string
@@ -260,25 +261,66 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
   },
 ]
 
-function resolveDefinition(
+type OnDemandExerciseLookup = (
+  name: string,
+) => Pick<Exercise, 'id' | 'category'> | undefined
+
+function isPositiveWholeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0
+}
+
+function isNonEmptyText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+/** Resolve one authored entry atomically; malformed or unavailable entries stay hidden. */
+export function resolveOnDemandWorkoutDefinition(
   definition: OnDemandWorkoutDefinition,
+  findExercise: OnDemandExerciseLookup = findExerciseByName,
 ): ResolvedOnDemandWorkout | null {
-  const exercises = definition.exercises.map((prescription) => {
-    const exercise = findExerciseByName(prescription.exerciseName)
-    return exercise ? { ...prescription, exerciseId: exercise.id } : null
-  })
-  if (exercises.some((exercise) => exercise == null)) return null
-  return { ...definition, exercises: exercises as ResolvedOnDemandExercise[] }
+  if (
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(definition.slug) ||
+    !isNonEmptyText(definition.name) ||
+    !isNonEmptyText(definition.description) ||
+    !isPositiveWholeNumber(definition.durationMin) ||
+    !Array.isArray(definition.exercises) ||
+    definition.exercises.length === 0
+  ) return null
+
+  const exercises: ResolvedOnDemandExercise[] = []
+  for (const prescription of definition.exercises) {
+    if (
+      !isNonEmptyText(prescription.exerciseName) ||
+      !isPositiveWholeNumber(prescription.targetSets) ||
+      !isPositiveWholeNumber(prescription.restSeconds)
+    ) return null
+
+    const exercise = findExercise(prescription.exerciseName)
+    if (!exercise) return null
+
+    const targetDurationS = prescription.targetDurationS ?? null
+    if (targetDurationS == null) {
+      if (!isPositiveWholeNumber(prescription.targetReps)) return null
+    } else if (
+      !isPositiveWholeNumber(targetDurationS) ||
+      prescription.targetReps !== null ||
+      !['cardio', 'stretching'].includes(exercise.category)
+    ) return null
+
+    exercises.push({ ...prescription, exerciseId: exercise.id })
+  }
+
+  return { ...definition, exercises }
 }
 
 export function listOnDemandWorkouts(): ResolvedOnDemandWorkout[] {
   return ON_DEMAND_WORKOUTS.flatMap((definition) => {
-    const resolved = resolveDefinition(definition)
+    const resolved = resolveOnDemandWorkoutDefinition(definition)
     return resolved ? [resolved] : []
   })
 }
 
 export function resolveOnDemandWorkout(slug: string): ResolvedOnDemandWorkout | undefined {
   const definition = ON_DEMAND_WORKOUTS.find((candidate) => candidate.slug === slug)
-  return definition ? (resolveDefinition(definition) ?? undefined) : undefined
+  return definition ? (resolveOnDemandWorkoutDefinition(definition) ?? undefined) : undefined
 }

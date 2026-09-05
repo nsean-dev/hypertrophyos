@@ -62,7 +62,11 @@ training plan.
 
 Workout Home shows an “On-demand workouts” section above saved workouts. Each card exposes the
 duration, description, exercise list, and a single start action. After starting, the user enters
-the existing active-workout flow and can save the session as a reusable template.
+the existing active-workout flow and can save the session as a reusable template. Start controls
+have workout-specific accessible names, and the section exposes the active start as a busy status.
+If no bundled entry resolves, the section explains that no on-demand workout is available in that
+build. A failed start leaves the controls usable, reports an inline error, and does not create a
+workout shell.
 
 ## Tests
 
@@ -71,7 +75,8 @@ the existing active-workout flow and can save the session as a reusable template
 - Unknown slugs fail clearly; unavailable content does not produce partial sessions.
 - The pure record builder creates a template-sourced workout with ordered prescription rows and no
   sets.
-- The UI calls the start callback with the stable slug and guards duplicate starts.
+- The UI calls the start callback with the stable slug, guards duplicate starts, and exposes its
+  empty, busy, and error states accessibly.
 
 ## Non-goals
 

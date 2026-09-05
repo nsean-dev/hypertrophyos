@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { GymProfileSummary, ProgramSummary, TemplateSummary } from '../../db/operations'
+import type { ResolvedOnDemandWorkout } from '../../lib/onDemandWorkouts'
 import type { PlanConfig, TemplateExercise, Workout } from '../../types'
 import WorkoutHome from './WorkoutHome'
 
@@ -14,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   reportError: vi.fn(),
   createWorkout: vi.fn(),
+  createWorkoutFromOnDemand: vi.fn(),
   generateAndCreateWorkout: vi.fn(),
   importWorkoutTemplateJson: vi.fn(),
   resumeWorkout: vi.fn(),
@@ -25,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
   equipment: ['barbell', 'dumbbell'],
+  onDemandWorkouts: [] as ResolvedOnDemandWorkout[],
 }))
 
 const pausedWorkouts: Workout[] = [
@@ -54,6 +57,39 @@ const pausedWorkouts: Workout[] = [
   },
 ]
 
+const onDemandWorkout: ResolvedOnDemandWorkout = {
+  slug: 'bodyweight-foundation',
+  name: 'Bodyweight Foundation',
+  description: 'A simple full-body session with no equipment required.',
+  durationMin: 20,
+  exercises: [
+    {
+      exerciseName: 'Pushups',
+      exerciseId: 'Pushups',
+      targetSets: 3,
+      targetReps: 8,
+      restSeconds: 60,
+    },
+  ],
+}
+
+const muscleNames = [
+  'Chest',
+  'Shoulders',
+  'Triceps',
+  'Upper Back',
+  'Lower Back',
+  'Traps',
+  'Biceps',
+  'Forearms',
+  'Quadriceps',
+  'Hamstrings',
+  'Glutes',
+  'Calves',
+  'Hips / Adductors',
+  'Abdominals',
+] as const
+
 vi.mock('react-router', () => ({
   NavLink: ({ children, to, ...props }: { children: ReactNode; to: string; [key: string]: unknown }) => (
     <a {...props} href={to}>{children}</a>
@@ -77,7 +113,7 @@ vi.mock('../../db/content', () => ({
 vi.mock('../../db/operations', () => ({
   applyGymProfile: (...args: unknown[]) => mocks.applyGymProfile(...args),
   createWorkout: (...args: unknown[]) => mocks.createWorkout(...args),
-  createWorkoutFromOnDemand: vi.fn(),
+  createWorkoutFromOnDemand: (...args: unknown[]) => mocks.createWorkoutFromOnDemand(...args),
   createWorkoutFromProgramNextDay: vi.fn(),
   createWorkoutFromTemplateWithOptions: vi.fn(),
   deleteTemplate: vi.fn(),
@@ -101,7 +137,7 @@ vi.mock('../../db/operations', () => ({
 }))
 
 vi.mock('../../lib/onDemandWorkouts', () => ({
-  listOnDemandWorkouts: () => [],
+  listOnDemandWorkouts: () => mocks.onDemandWorkouts,
 }))
 
 vi.mock('../../engines/replacement', () => ({
@@ -142,10 +178,6 @@ vi.mock('../../ui/widgets', () => ({
   ProgramAdherenceWidget: () => null,
   MaxEffortPromptWidget: () => null,
   BodyCompositionWidget: () => null,
-}))
-
-vi.mock('../../ui/widgets/OnDemandWorkoutSection', () => ({
-  OnDemandWorkoutSection: () => null,
 }))
 
 vi.mock('../../ui/hooks', () => ({
@@ -271,6 +303,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.navigate.mockReset()
     mocks.reportError.mockReset()
     mocks.createWorkout.mockReset().mockResolvedValue('blank-workout')
+    mocks.createWorkoutFromOnDemand.mockReset().mockResolvedValue('on-demand-workout')
     mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
     mocks.importWorkoutTemplateJson.mockReset().mockResolvedValue('imported-template')
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
@@ -281,6 +314,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.skipProgramRestDay.mockReset().mockResolvedValue(undefined)
     mocks.updateTemplateExercisePrescription.mockReset().mockResolvedValue(undefined)
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
+    mocks.onDemandWorkouts = []
     vi.mocked(useLiveQuery).mockReset()
     configureLiveQueries()
   })
@@ -415,6 +449,159 @@ describe('WorkoutHome paused sessions', () => {
       })
     })
     expect(mocks.navigate).toHaveBeenCalledWith('/workout/generated-workout')
+  })
+
+  it('requires an explicit muscle selection before generating a custom session', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+
+    const generateButton = screen.getByRole('button', { name: 'Select a muscle' })
+    expect(generateButton).toBeDisabled()
+    await user.click(generateButton)
+    expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
+  })
+
+  it('passes every canonical muscle in display order when all muscles are selected', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    for (const muscle of muscleNames) {
+      await user.click(screen.getByRole('button', { name: muscle }))
+    }
+    await user.click(screen.getByRole('button', { name: 'Generate 14 muscles' }))
+
+    await waitFor(() => {
+      expect(mocks.generateAndCreateWorkout).toHaveBeenCalledWith({
+        muscleGroupIds: Array.from({ length: 14 }, (_, index) => index + 1),
+      })
+    })
+  })
+
+  it('uses bodyweight mode for one workout without mutating the saved plan', async () => {
+    const user = userEvent.setup()
+    const savedPlan = structuredClone(mocks.plan)
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Custom workout equipment mode' }),
+      'bodyweight',
+    )
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    await waitFor(() => {
+      expect(mocks.generateAndCreateWorkout).toHaveBeenCalledWith({
+        muscleGroupIds: [1],
+        sessionBodyweightOnly: true,
+      })
+    })
+    expect(mocks.plan).toEqual(savedPlan)
+  })
+
+  it('rejects unsupported custom durations before generation', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    const duration = screen.getByRole('spinbutton', { name: 'Custom workout duration (minutes)' })
+    await user.type(duration, '9')
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Workout duration must be 10–180 minutes')
+    expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
+
+    await user.clear(duration)
+    await user.type(duration, '181')
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Workout duration must be 10–180 minutes')
+    expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
+  })
+
+  it('requires a concrete equipment choice in custom-equipment mode', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Custom workout equipment mode' }),
+      'custom',
+    )
+
+    expect(screen.getByRole('button', { name: 'Choose equipment' })).toBeDisabled()
+    expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
+  })
+
+  it('recovers after generator failure without navigating to a phantom workout', async () => {
+    const user = userEvent.setup()
+    mocks.generateAndCreateWorkout.mockRejectedValueOnce(new Error('No eligible exercises'))
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        expect.any(Error),
+        'Could not generate workout',
+        expect.objectContaining({ label: 'Retry' }),
+      )
+    })
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Generate 1 muscle' })).toBeEnabled()
+  })
+
+  it('shows on-demand start progress and navigates only after creation succeeds', async () => {
+    const user = userEvent.setup()
+    let resolveStart!: (workoutId: string) => void
+    mocks.onDemandWorkouts = [onDemandWorkout]
+    mocks.createWorkoutFromOnDemand.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        resolveStart = resolve
+      }),
+    )
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Start Bodyweight Foundation' }))
+
+    expect(mocks.createWorkoutFromOnDemand).toHaveBeenCalledWith('bodyweight-foundation')
+    expect(screen.getByRole('button', { name: 'Starting Bodyweight Foundation' })).toBeDisabled()
+    expect(mocks.navigate).not.toHaveBeenCalled()
+
+    await act(async () => {
+      resolveStart('on-demand-workout')
+      await Promise.resolve()
+    })
+    expect(mocks.navigate).toHaveBeenCalledWith('/workout/on-demand-workout')
+  })
+
+  it('shows an inline on-demand error and restores the start control after failure', async () => {
+    const user = userEvent.setup()
+    mocks.onDemandWorkouts = [onDemandWorkout]
+    mocks.createWorkoutFromOnDemand.mockRejectedValueOnce(new Error('IndexedDB failed'))
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Start Bodyweight Foundation' }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not start this on-demand workout. No workout was created.',
+      )
+    })
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Could not start on-demand workout',
+      expect.objectContaining({ label: 'Retry' }),
+    )
+    expect(mocks.navigate).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Start Bodyweight Foundation' })).toBeEnabled()
   })
 
   it('refreshes transient equipment choices after a new custom label is hydrated', async () => {

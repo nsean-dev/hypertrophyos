@@ -78,6 +78,7 @@ export default function WorkoutHome() {
   const navigate = useNavigate()
   const plan = usePlanConfig()
   const templateFileRef = useRef<HTMLInputElement>(null)
+  const [startingBlank, setStartingBlank] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [musclePickerOpen, setMusclePickerOpen] = useState(false)
   const [selectedMuscleIds, setSelectedMuscleIds] = useState<number[]>([])
@@ -93,6 +94,7 @@ export default function WorkoutHome() {
   const [startingProgram, setStartingProgram] = useState<string | null>(null)
   const [skippingProgram, setSkippingProgram] = useState<string | null>(null)
   const [startingOnDemand, setStartingOnDemand] = useState<string | null>(null)
+  const [onDemandError, setOnDemandError] = useState<string | null>(null)
   const [resumingWorkout, setResumingWorkout] = useState<string | null>(null)
   const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
@@ -121,17 +123,21 @@ export default function WorkoutHome() {
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
 
   async function start() {
+    if (workoutStartPending || activeWorkout != null) return
+    setStartingBlank(true)
     let id: string
     try {
       id = await createWorkout('New Workout')
     } catch (err) {
       reportError(err, 'Could not start workout', { label: 'Retry', onClick: () => void start() })
+      setStartingBlank(false)
       return
     }
     navigate(`/workout/${id}`)
   }
 
   async function generate() {
+    if (workoutStartPending || activeWorkout != null) return
     setGenerating(true)
     let id: string
     try {
@@ -152,7 +158,7 @@ export default function WorkoutHome() {
   }
 
   async function generateForMuscles() {
-    if (selectedMuscleIds.length === 0) return
+    if (workoutStartPending || activeWorkout != null || selectedMuscleIds.length === 0) return
     const sessionDurationMin = parseSessionDuration(sessionDurationDraft)
     if (sessionDurationMin === null) {
       setSessionOverrideError('Workout duration must be 10–180 minutes, or leave it blank to use the plan. No workout was started.')
@@ -202,7 +208,7 @@ export default function WorkoutHome() {
   }
 
   async function resumePausedWorkout(id: string) {
-    if (resumingWorkout || active?.length) return
+    if (workoutStartPending || active?.length) return
     setResumingWorkout(id)
     try {
       await resumeWorkout(id)
@@ -227,7 +233,7 @@ export default function WorkoutHome() {
   }
 
   async function startFromTemplateWithOptions(id: string, options: TemplateStartOptions) {
-    if (busyTemplate) return
+    if (workoutStartPending || activeWorkout != null) return
     setBusyTemplate(id)
     let workoutId: string
     try {
@@ -241,7 +247,7 @@ export default function WorkoutHome() {
   }
 
   async function startNextProgramWorkout(programId: string) {
-    if (startingProgram || skippingProgram) return
+    if (workoutStartPending || skippingProgram || activeWorkout != null) return
     setStartingProgram(programId)
     let workoutId: string
     try {
@@ -267,13 +273,15 @@ export default function WorkoutHome() {
   }
 
   async function startOnDemand(slug: string) {
-    if (startingOnDemand) return
+    if (workoutStartPending || activeWorkout != null) return
+    setOnDemandError(null)
     setStartingOnDemand(slug)
     let workoutId: string
     try {
       workoutId = await createWorkoutFromOnDemand(slug)
     } catch (err) {
       reportError(err, 'Could not start on-demand workout', { label: 'Retry', onClick: () => void startOnDemand(slug) })
+      setOnDemandError('Could not start this on-demand workout. No workout was created.')
       setStartingOnDemand(null)
       return
     }
@@ -346,6 +354,13 @@ export default function WorkoutHome() {
     input.value = ''
   }
   const activeWorkout = active?.[0]
+  const workoutStartPending =
+    startingBlank ||
+    generating ||
+    busyTemplate != null ||
+    startingProgram != null ||
+    startingOnDemand != null ||
+    resumingWorkout != null
   const pausedWorkouts = paused ?? []
   const onDemandWorkouts = listOnDemandWorkouts()
   const recentSorted = (recent ?? []).sort(
@@ -511,10 +526,8 @@ export default function WorkoutHome() {
           }}
           disabled={
             activeWorkout != null ||
-            startingProgram != null ||
             skippingProgram != null ||
-            startingOnDemand != null ||
-            generating
+            workoutStartPending
           }
         />
         <RecoveryStatusWidget />
@@ -579,10 +592,8 @@ export default function WorkoutHome() {
                     }
                   }}
                   disabled={
-                    startingProgram != null ||
                     skippingProgram != null ||
-                    startingOnDemand != null ||
-                    generating ||
+                    workoutStartPending ||
                     activeProgram.dayCount === 0 ||
                     activeProgramDay == null ||
                     activeProgramDayNeedsExercises
@@ -605,7 +616,7 @@ export default function WorkoutHome() {
             radius="card"
             type="button"
             onClick={generate}
-            disabled={generating}
+            disabled={workoutStartPending}
             className="w-full uppercase tracking-label"
           >
             {generating ? 'Generating...' : 'Generate workout'}
@@ -616,7 +627,7 @@ export default function WorkoutHome() {
             radius="card"
             type="button"
             onClick={() => setMusclePickerOpen((open) => !open)}
-            disabled={generating}
+            disabled={workoutStartPending}
             aria-expanded={musclePickerOpen}
             className="w-full uppercase tracking-label"
           >
@@ -727,7 +738,7 @@ export default function WorkoutHome() {
                 radius="lg"
                 type="button"
                 onClick={() => void generateForMuscles()}
-                disabled={generating || selectedMuscleIds.length === 0 || (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0)}
+                disabled={workoutStartPending || selectedMuscleIds.length === 0 || (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0)}
                 className="mt-3 w-full uppercase tracking-label"
               >
                 {generating
@@ -747,9 +758,10 @@ export default function WorkoutHome() {
               radius="card"
               type="button"
               onClick={start}
+              disabled={workoutStartPending}
               className="flex-1 uppercase tracking-label"
             >
-              + Start blank
+              {startingBlank ? 'Starting...' : '+ Start blank'}
             </Button>
             <NavLink
               to="/plan"
@@ -798,8 +810,9 @@ export default function WorkoutHome() {
         onStartWorkout={(slug) => {
           void startOnDemand(slug)
         }}
-        disabled={activeWorkout != null || startingProgram != null || skippingProgram != null || generating}
+        disabled={activeWorkout != null || skippingProgram != null || workoutStartPending}
         startingSlug={startingOnDemand}
+        errorMessage={onDemandError}
       />
 
       <section className="flex flex-col gap-2">

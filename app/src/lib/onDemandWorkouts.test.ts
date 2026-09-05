@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { getExercise } from '../db/content'
+import { findExerciseByName, getExercise } from '../db/content'
 import {
   listOnDemandWorkouts,
   ON_DEMAND_WORKOUTS,
+  resolveOnDemandWorkoutDefinition,
   resolveOnDemandWorkout,
 } from './onDemandWorkouts'
 
@@ -80,5 +81,39 @@ describe('on-demand workout catalog', () => {
 
   it('returns no workout for an unknown slug', () => {
     expect(resolveOnDemandWorkout('not-a-real-workout')).toBeUndefined()
+  })
+
+  it('hides the whole entry when any referenced exercise is unavailable', () => {
+    const definition = ON_DEMAND_WORKOUTS[0]
+    const missingName = definition.exercises[1].exerciseName
+
+    const resolved = resolveOnDemandWorkoutDefinition(
+      definition,
+      (name) => name === missingName ? undefined : findExerciseByName(name),
+    )
+
+    expect(resolved).toBeNull()
+  })
+
+  it('hides malformed authored entries instead of resolving unsafe prescriptions', () => {
+    const source = structuredClone(ON_DEMAND_WORKOUTS[0])
+    const empty = { ...source, exercises: [] }
+    const zeroSets = {
+      ...source,
+      exercises: source.exercises.map((exercise, index) =>
+        index === 0 ? { ...exercise, targetSets: 0 } : exercise,
+      ),
+    }
+    const timedStrength = {
+      ...source,
+      exercises: source.exercises.map((exercise, index) =>
+        index === 0 ? { ...exercise, targetReps: null, targetDurationS: 30 } : exercise,
+      ),
+    }
+
+    expect(resolveOnDemandWorkoutDefinition({ ...source, durationMin: 0 })).toBeNull()
+    expect(resolveOnDemandWorkoutDefinition(empty)).toBeNull()
+    expect(resolveOnDemandWorkoutDefinition(zeroSets)).toBeNull()
+    expect(resolveOnDemandWorkoutDefinition(timedStrength)).toBeNull()
   })
 })

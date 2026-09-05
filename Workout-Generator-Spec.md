@@ -49,6 +49,10 @@ applies these values to a copy of `PlanConfig` for that session only, so the sav
 active gym profile, weekly targets, and future recommendations remain unchanged. The normal
 exercise eligibility, loading inventories, recovery guards, feedback, and progression rules
 still apply; the created workout records a reason for each active override.
+The persistence boundary rejects an explicit empty or non-canonical muscle selection, an
+unsupported duration or equipment label, and contradictory equipment/bodyweight controls before
+reading or writing workout state. If recovery and eligibility produce no exercise for any selected
+muscle, the request fails without creating an empty workout shell.
 
 The generated-program entry point reuses the same single-session pipeline for an ordered weekly
 block. It expands the configured split pattern to `PlanConfig.workoutsPerWeek` days (repeating the

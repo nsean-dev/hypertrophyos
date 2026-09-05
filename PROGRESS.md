@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified on-demand and Pick Muscles workout boundaries (2026-09-05, task 421):**
+  transient generation requests now reject empty/non-canonical muscle selections, unsupported split,
+  duration, equipment, and contradictory bodyweight controls before history reads or writes. A
+  generator result with no eligible selected-muscle exercise—including an activity-only result when
+  every selected muscle is fatigued—fails without leaving a phantom workout. Session duration,
+  equipment, and bodyweight overrides remain one-workout copies and preserve the saved plan. The
+  authored on-demand catalog now resolves atomically: malformed prescriptions or one missing exercise
+  hide the whole entry instead of creating a partial session, while successful starts preserve plan,
+  program, template, catalog, and logged-set state. Workout Home coordinates blank, generated,
+  template, program, on-demand, and resumed starts; the on-demand section now has unique accessible
+  controls plus explicit busy, empty, and retryable error states. Updated
+  `On-Demand-Workouts-Spec.md` and `Workout-Generator-Spec.md`; no schema or backup-version change was
+  needed. Added 19 regressions. Seven mutation checks proved the empty-result, empty-selection,
+  selected-muscle, atomic-catalog, duplicate-start, inline-error, and duration-boundary guards each
+  fail when removed. Verification: focused paths 309/309 across 4 files, lint 0, full suite 1439/1439
+  across 124 files (`unhandled=0`), production build green, public artifact check green (1808 files;
+  1746 exercise images), first-run browser review confirmed all 15 cards and unique start controls,
+  generated outputs byte-stable, and `git diff --check` green.
+
 - **P4 — Verified exercise-replacement safety (2026-09-02, task 419):**
   replacement ranking now treats missing equipment metadata as ineligible whenever an explicit
   equipment allow-list is active, while unrestricted plans retain the existing fallback. Session

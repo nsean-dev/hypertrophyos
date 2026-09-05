@@ -338,6 +338,7 @@ import {
   completeWorkout,
   createGeneratedWorkout,
   createProgressPhoto,
+  createWorkoutFromOnDemand,
   createWorkoutFromTemplate,
   createWorkoutFromProgramNextDay,
   createWorkout,
@@ -351,6 +352,7 @@ import {
   exportHypertrophyOSBackup,
   exportWorkoutsCsv,
   exportWorkoutTemplateJson,
+  generateAndCreateWorkout,
   getTemplateExercisesForProgramCycle,
   importWorkoutCsv,
   importWorkoutTemplateJson,
@@ -862,6 +864,145 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(await atomicDb.exerciseSets.count()).toBe(0)
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
+  })
+
+  it('rejects an empty generator result before opening a workout transaction', async () => {
+    await expect(createGeneratedWorkout(generatedWorkout({ exercises: [] }))).rejects.toThrow(
+      /no eligible exercises matched.*no workout was created/i,
+    )
+
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.workoutExercises.count()).toBe(0)
+    expect(atomicDb.transactionTables).toEqual([])
+  })
+
+  it('rejects invalid Pick Muscles controls before creating any workout state', async () => {
+    await expect(generateAndCreateWorkout({ muscleGroupIds: [] })).rejects.toThrow(/at least one muscle/i)
+    await expect(generateAndCreateWorkout({ muscleGroupIds: [999] })).rejects.toThrow(/canonical muscle-group ids/i)
+    await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionDurationMin: 9 })).rejects.toThrow(/10 and 180/i)
+    await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionEquipment: [] })).rejects.toThrow(/at least one equipment/i)
+    await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionEquipment: ['missing machine'] })).rejects.toThrow(/not available/i)
+    await expect(generateAndCreateWorkout({
+      muscleGroupIds: [1],
+      sessionBodyweightOnly: true,
+      sessionEquipment: ['barbell'],
+    })).rejects.toThrow(/either bodyweight-only mode or specific equipment/i)
+
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.workoutExercises.count()).toBe(0)
+    expect(atomicDb.transactionTables).toEqual([])
+  })
+
+  it('applies one-session overrides without rewriting the saved plan', async () => {
+    const savedPlan = {
+      ...DEFAULT_PLAN,
+      sessionDurationMin: 55,
+      equipment: ['barbell', 'dumbbell'],
+      bodyweightOnly: false,
+    }
+    await atomicDb.planConfig.put(savedPlan)
+    const before = await atomicDb.planConfig.get('singleton')
+
+    const workoutId = await generateAndCreateWorkout({
+      muscleGroupIds: [1],
+      sessionDurationMin: 30,
+      sessionBodyweightOnly: true,
+    })
+
+    const workout = await atomicDb.workouts.get(workoutId) as unknown as Workout
+    const slots = await atomicDb.workoutExercises.toArray() as unknown as WorkoutExercise[]
+    expect(await atomicDb.planConfig.get('singleton')).toEqual(before)
+    expect(workout).toMatchObject({
+      id: workoutId,
+      name: 'Chest Workout',
+      source: 'generated',
+      status: 'in_progress',
+    })
+    expect(workout.generationReasons).toEqual(expect.arrayContaining([
+      'Session duration was set to 30 minutes for this workout.',
+      'Session equipment was limited to bodyweight-only movements for this workout.',
+    ]))
+    expect(slots.length).toBeGreaterThan(0)
+    expect(slots.every((slot) =>
+      EXERCISES.find((exercise) => exercise.id === slot.exerciseId)?.equipment === 'body only'
+    )).toBe(true)
+  })
+
+  it('does not create an activity-only shell when every selected muscle is too fatigued', async () => {
+    const now = 1_800_000_000_000
+    const chestExercise = EXERCISES.find((exercise) =>
+      exercise.category === 'strength' &&
+      exercise.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )
+    if (!chestExercise) throw new Error('Expected a bundled primary chest exercise.')
+    const historySlot = we({
+      id: 'we-fatigued-chest',
+      workoutId: 'w-fatigued-history',
+      exerciseId: chestExercise.id,
+    })
+    const historySets = Array.from({ length: 4 }, (_, index) => loggedSet({
+      id: `set-fatigued-chest-${index}`,
+      workoutExerciseId: historySlot.id,
+      setIndex: index,
+      reps: 8,
+      weightKg: 80,
+      loggedAt: now - 1_000,
+    }))
+    await atomicDb.planConfig.put({ ...DEFAULT_PLAN, cardioEnabled: true })
+    await atomicDb.workoutExercises.put(historySlot)
+    await atomicDb.exerciseSets.bulkPut(historySets)
+
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    try {
+      await expect(generateAndCreateWorkout({ muscleGroupIds: [1] })).rejects.toThrow(
+        /no eligible exercises matched the selected muscles.*no workout was created/i,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.workoutExercises.toArray()).toEqual([historySlot])
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(historySets)
+  })
+
+  it('starts an on-demand workout without mutating plans, programs, templates, or the catalog', async () => {
+    const definition = listOnDemandWorkouts()[0]
+    const savedPlan = { ...DEFAULT_PLAN, sessionDurationMin: 65 }
+    const program = atomicProgramRecord({ id: 'prog-on-demand', status: 'active' })
+    await atomicDb.planConfig.put(savedPlan)
+    await atomicDb.programs.put(program)
+    const catalogBefore = structuredClone(listOnDemandWorkouts())
+
+    const workoutId = await createWorkoutFromOnDemand(definition.slug)
+
+    const workout = await atomicDb.workouts.get(workoutId) as unknown as Workout
+    const slots = await atomicDb.workoutExercises.toArray() as unknown as WorkoutExercise[]
+    expect(workout).toMatchObject({ name: definition.name, source: 'template', status: 'in_progress' })
+    expect(slots.map((slot) => slot.exerciseId)).toEqual(
+      definition.exercises.map((exercise) => exercise.exerciseId),
+    )
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+    expect(await atomicDb.workoutTemplates.count()).toBe(0)
+    expect(await atomicDb.templateExercises.count()).toBe(0)
+    expect(await atomicDb.planConfig.get('singleton')).toEqual(savedPlan)
+    expect(await atomicDb.programs.get(program.id)).toEqual(program)
+    expect(listOnDemandWorkouts()).toEqual(catalogBefore)
+  })
+
+  it('rejects unavailable on-demand requests and rolls back failed starts', async () => {
+    await expect(createWorkoutFromOnDemand('not-a-real-workout')).rejects.toThrow(/not available/i)
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(atomicDb.transactionTables).toEqual([])
+
+    atomicDb.failNext('workoutExercises', 'bulkPut')
+    await expect(createWorkoutFromOnDemand(listOnDemandWorkouts()[0].slug)).rejects.toThrow(
+      /injected workoutExercises\.bulkPut failure/i,
+    )
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
   })
 

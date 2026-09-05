@@ -22,7 +22,7 @@ describe('OnDemandWorkoutSection', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start workout' }))
+    fireEvent.click(screen.getByRole('button', { name: `Start ${workout.name}` }))
 
     expect(onStartWorkout).toHaveBeenCalledOnce()
     expect(onStartWorkout).toHaveBeenCalledWith(workout.slug)
@@ -39,9 +39,26 @@ describe('OnDemandWorkoutSection', () => {
       />,
     )
 
-    expect(screen.getByRole('button', { name: 'Starting...' })).toBeDisabled()
+    expect(screen.getByRole('region', { name: 'On-demand workouts' })).toBeVisible()
+    expect(screen.getByRole('list')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByRole('status')).toHaveTextContent(`Starting ${workouts[0].name}.`)
+    expect(screen.getByRole('button', { name: `Starting ${workouts[0].name}` })).toBeDisabled()
     expect(screen.getAllByRole('button')).toHaveLength(2)
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled()
+  })
+
+  it('honors the parent start lock when another workout is active or starting', () => {
+    const workout = listOnDemandWorkouts()[0]
+
+    render(
+      <OnDemandWorkoutSection
+        workouts={[workout]}
+        onStartWorkout={vi.fn()}
+        disabled
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: `Start ${workout.name}` })).toBeDisabled()
   })
 
   it('labels authored timed activity sessions before they start', () => {
@@ -70,5 +87,33 @@ describe('OnDemandWorkoutSection', () => {
     )
 
     expect(screen.getByText('Timed activity · 6 rounds · actual duration logged in the workout')).toBeVisible()
+  })
+
+  it('shows an accessible empty state when no bundled session resolves', () => {
+    render(
+      <OnDemandWorkoutSection
+        workouts={[]}
+        onStartWorkout={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('region', { name: 'On-demand workouts' })).toBeVisible()
+    expect(screen.getByText('No on-demand workouts are available in this app build.')).toBeVisible()
+    expect(screen.queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('reports a start error without disabling a retry', () => {
+    const workout = listOnDemandWorkouts()[0]
+
+    render(
+      <OnDemandWorkoutSection
+        workouts={[workout]}
+        onStartWorkout={vi.fn()}
+        errorMessage="Could not start this on-demand workout. No workout was created."
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('No workout was created.')
+    expect(screen.getByRole('button', { name: `Start ${workout.name}` })).toBeEnabled()
   })
 })

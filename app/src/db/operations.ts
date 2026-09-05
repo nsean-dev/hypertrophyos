@@ -11,6 +11,7 @@ import {
   MAX_FOCUS_EXERCISES,
 } from './db'
 import {
+  EQUIPMENT,
   findExerciseByName,
   findBundledExerciseByName,
   normalizeExerciseName,
@@ -19,6 +20,7 @@ import {
   removeCustomExercise as removeCustomExerciseContent,
   upsertCustomExercise,
 } from './content'
+import { muscleGroupById } from '../lib/muscleMap'
 import {
   parseWorkoutCsvWithStats,
   groupRowsIntoSessions,
@@ -525,6 +527,9 @@ export async function deleteCustomExercise(id: string): Promise<void> {
 
 /** Persist a generator output as an in-progress workout the logging flow understands. */
 export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<string> {
+  if (!Array.isArray(gen.exercises) || gen.exercises.length === 0) {
+    throw new Error('No eligible exercises matched this workout request. No workout was created.')
+  }
   const workoutId = newId('w')
   const workout: Workout = {
     id: workoutId,
@@ -579,6 +584,87 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
 export interface GenerateWorkoutOptions extends GeneratorSessionOverrides {
   day?: SplitDay
   muscleGroupIds?: number[]
+}
+
+const SPLIT_DAY_VALUES = new Set<SplitDay>(['push', 'pull', 'legs', 'upper', 'lower', 'full'])
+
+/** Validate transient generator controls before reading history or opening a write path. */
+function normalizeGenerateWorkoutOptions(
+  optionsOrDay?: SplitDay | GenerateWorkoutOptions,
+): GenerateWorkoutOptions {
+  const source: GenerateWorkoutOptions =
+    typeof optionsOrDay === 'string' ? { day: optionsOrDay } : { ...(optionsOrDay ?? {}) }
+  const normalized: GenerateWorkoutOptions = {}
+
+  if (source.day !== undefined) {
+    if (!SPLIT_DAY_VALUES.has(source.day)) throw new Error('Unsupported workout split day.')
+    normalized.day = source.day
+  }
+
+  if (source.muscleGroupIds !== undefined) {
+    if (!Array.isArray(source.muscleGroupIds) || source.muscleGroupIds.length === 0) {
+      throw new Error('Choose at least one muscle for a Pick Muscles workout.')
+    }
+    if (source.muscleGroupIds.some((id) => !Number.isInteger(id) || muscleGroupById(id) == null)) {
+      throw new Error('Pick Muscles requests must use canonical muscle-group ids.')
+    }
+    normalized.muscleGroupIds = [...new Set(source.muscleGroupIds)].sort((left, right) => left - right)
+  }
+
+  if (normalized.day !== undefined && normalized.muscleGroupIds !== undefined) {
+    throw new Error('Choose either a split day or explicit muscles, not both.')
+  }
+
+  if (source.sessionDurationMin !== undefined) {
+    if (
+      typeof source.sessionDurationMin !== 'number' ||
+      !Number.isFinite(source.sessionDurationMin) ||
+      source.sessionDurationMin < 10 ||
+      source.sessionDurationMin > 180
+    ) {
+      throw new Error('Workout duration must be between 10 and 180 minutes.')
+    }
+    normalized.sessionDurationMin = Math.round(source.sessionDurationMin)
+  }
+
+  if (
+    source.sessionBodyweightOnly !== undefined &&
+    typeof source.sessionBodyweightOnly !== 'boolean'
+  ) {
+    throw new Error('Bodyweight-only mode must be true or false.')
+  }
+  if (source.sessionBodyweightOnly !== undefined) {
+    normalized.sessionBodyweightOnly = source.sessionBodyweightOnly
+  }
+
+  if (source.sessionEquipment !== undefined) {
+    if (!Array.isArray(source.sessionEquipment)) {
+      throw new Error('Session equipment must be a list of available equipment.')
+    }
+    if (source.sessionBodyweightOnly === true) {
+      throw new Error('Choose either bodyweight-only mode or specific equipment, not both.')
+    }
+    const available = new Set(EQUIPMENT)
+    const equipment: string[] = []
+    for (const value of source.sessionEquipment) {
+      if (typeof value !== 'string' || value.trim() === '') {
+        throw new Error('Session equipment must use available equipment labels.')
+      }
+      const label = value.trim()
+      if (!available.has(label)) {
+        throw new Error(`Session equipment is not available: ${label}.`)
+      }
+      if (!equipment.includes(label)) equipment.push(label)
+    }
+    if (equipment.length === 0) {
+      throw new Error('Choose at least one equipment type or use the saved plan settings.')
+    }
+    equipment.sort()
+    normalized.sessionEquipment = equipment
+    normalized.sessionBodyweightOnly = false
+  }
+
+  return normalized
 }
 
 type CurrentGeneratorInput = Omit<GeneratorInput, 'day' | 'muscleGroupIds'>
@@ -687,8 +773,7 @@ async function getCurrentGeneratorInput(
 export async function generateAndCreateWorkout(
   optionsOrDay?: SplitDay | GenerateWorkoutOptions,
 ): Promise<string> {
-  const options: GenerateWorkoutOptions =
-    typeof optionsOrDay === 'string' ? { day: optionsOrDay } : (optionsOrDay ?? {})
+  const options = normalizeGenerateWorkoutOptions(optionsOrDay)
   const currentInput = await getCurrentGeneratorInput()
   const sessionPlan = applyGeneratorSessionOverrides(currentInput.plan, options)
   const gen = generateWorkout({
@@ -698,6 +783,17 @@ export async function generateAndCreateWorkout(
     muscleGroupIds: options.muscleGroupIds,
   })
   const sessionReasons = generatorSessionOverrideReasons(options)
+  if (options.muscleGroupIds !== undefined) {
+    const selectedMuscles = new Set(options.muscleGroupIds)
+    const hasSelectedMuscleExercise = gen.exercises.some((slot) =>
+      getExerciseContent(slot.exerciseId)?.muscles.some(
+        (muscle) => muscle.role === 'primary' && selectedMuscles.has(muscle.muscleGroupId),
+      ) === true,
+    )
+    if (!hasSelectedMuscleExercise) {
+      throw new Error('No eligible exercises matched the selected muscles. No workout was created.')
+    }
+  }
   return createGeneratedWorkout({
     ...gen,
     generationReasons: [...new Set([...gen.generationReasons, ...sessionReasons])],
