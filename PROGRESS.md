@@ -2,6 +2,24 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified starter-program and portable program-pack contracts (2026-09-07, task 422):**
+  authored starter entries now resolve only against the bundled exercise library and fail closed as
+  one catalog item when their slug, cadence, schedule, day count, labels, prescriptions, or any
+  exercise reference is malformed. Repeated starter creation produces independent program-owned
+  template graphs with explicit revision links while preserving the saved plan and all workout/set
+  history. Portable program import now requires at least one day and one exercise in every non-rest
+  day, clears the exporting device's local-only gym profile link, remaps internal ownership, and uses
+  add-only writes so generated-id collisions reject instead of overwriting existing rows. Late
+  starter/import failures roll back the entire graph, while omitted optional fields receive current
+  defaults and unknown fields remain inert without mutating the source object. Updated
+  `Programs-Spec.md`; no schema or backup-version change was needed. Added 9 regressions. Eight
+  mutation checks proved the foreign-gym clearing, add-only program collision, empty-pack,
+  incomplete-day, starter revision, bundled-resolution, imported-override rollback, and starter-slot
+  rollback guards each fail when removed. Verification: focused paths 286/286 across 3 files, lint
+  0, full suite 1448/1448 across 124 files (`unhandled=0`), production build green, public artifact
+  check green (1808 files; 1746 exercise images), generated outputs byte-stable, four-pass diff
+  review found no confirmed issue, and `git diff --check` green.
+
 - **P4 — Verified on-demand and Pick Muscles workout boundaries (2026-09-05, task 421):**
   transient generation requests now reject empty/non-canonical muscle selections, unsupported split,
   duration, equipment, and contradictory bodyweight controls before history reads or writes. A

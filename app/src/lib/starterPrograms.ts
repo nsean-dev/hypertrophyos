@@ -1,5 +1,5 @@
-import { findExerciseByName } from '../db/content'
-import type { Goal, TrainingSplit } from '../types'
+import { findBundledExerciseByName } from '../db/content'
+import type { Exercise, Goal, TrainingSplit } from '../types'
 
 export interface StarterProgramExerciseDefinition {
   exerciseName: string
@@ -210,27 +210,82 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
   },
 ]
 
-function resolveDefinition(definition: StarterProgramDefinition): ResolvedStarterProgram | null {
-  const days = definition.days.map((day) => {
-    const exercises = day.exercises.map((prescription) => {
-      const exercise = findExerciseByName(prescription.exerciseName)
-      return exercise ? { ...prescription, exerciseId: exercise.id } : null
-    })
-    if (exercises.some((exercise) => exercise == null)) return null
-    return { ...day, exercises: exercises as ResolvedStarterProgramExercise[] }
-  })
-  if (days.some((day) => day == null)) return null
-  return { ...definition, days: days as ResolvedStarterProgramDay[] }
+type StarterExerciseLookup = (name: string) => Pick<Exercise, 'id'> | undefined
+
+const STARTER_SPLITS = new Set<TrainingSplit>(['full_body', 'upper_lower', 'push_pull_legs'])
+const STARTER_GOALS = new Set<Goal>(['build_muscle', 'strength', 'endurance', 'general'])
+
+function isPositiveWholeNumber(value: unknown, maximum?: number): value is number {
+  return (
+    typeof value === 'number' &&
+    Number.isInteger(value) &&
+    value > 0 &&
+    (maximum === undefined || value <= maximum)
+  )
+}
+
+function isNonEmptyText(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0
+}
+
+/** Resolve one authored starter atomically; malformed or unavailable entries stay hidden. */
+export function resolveStarterProgramDefinition(
+  definition: StarterProgramDefinition,
+  findExercise: StarterExerciseLookup = findBundledExerciseByName,
+): ResolvedStarterProgram | null {
+  if (
+    typeof definition.slug !== 'string' ||
+    !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(definition.slug) ||
+    !isNonEmptyText(definition.name) ||
+    !isNonEmptyText(definition.description) ||
+    !isPositiveWholeNumber(definition.cycleCount, 52) ||
+    !isPositiveWholeNumber(definition.workoutsPerWeek, 14) ||
+    !isPositiveWholeNumber(definition.sessionDurationMin, 180) ||
+    definition.sessionDurationMin < 10 ||
+    !STARTER_SPLITS.has(definition.trainingSplit) ||
+    !STARTER_GOALS.has(definition.goal) ||
+    !Array.isArray(definition.scheduleDays) ||
+    definition.scheduleDays.length !== definition.workoutsPerWeek ||
+    definition.scheduleDays.some((day) => !Number.isInteger(day) || day < 0 || day > 6) ||
+    new Set(definition.scheduleDays).size !== definition.scheduleDays.length ||
+    !Array.isArray(definition.days) ||
+    definition.days.length !== definition.workoutsPerWeek
+  ) return null
+
+  const days: ResolvedStarterProgramDay[] = []
+  for (const day of definition.days) {
+    if (
+      !isNonEmptyText(day.name) ||
+      !Array.isArray(day.exercises) ||
+      day.exercises.length === 0
+    ) return null
+
+    const exercises: ResolvedStarterProgramExercise[] = []
+    for (const prescription of day.exercises) {
+      if (
+        !isNonEmptyText(prescription.exerciseName) ||
+        !isPositiveWholeNumber(prescription.targetSets) ||
+        !isPositiveWholeNumber(prescription.targetReps) ||
+        !isPositiveWholeNumber(prescription.restSeconds)
+      ) return null
+      const exercise = findExercise(prescription.exerciseName)
+      if (!exercise || !isNonEmptyText(exercise.id)) return null
+      exercises.push({ ...prescription, exerciseId: exercise.id })
+    }
+    days.push({ ...day, exercises })
+  }
+
+  return { ...definition, scheduleDays: [...definition.scheduleDays], days }
 }
 
 export function listStarterPrograms(): ResolvedStarterProgram[] {
   return STARTER_PROGRAMS.flatMap((definition) => {
-    const resolved = resolveDefinition(definition)
+    const resolved = resolveStarterProgramDefinition(definition)
     return resolved ? [resolved] : []
   })
 }
 
 export function resolveStarterProgram(slug: string): ResolvedStarterProgram | undefined {
   const definition = STARTER_PROGRAMS.find((candidate) => candidate.slug === slug.trim())
-  return definition ? (resolveDefinition(definition) ?? undefined) : undefined
+  return definition ? (resolveStarterProgramDefinition(definition) ?? undefined) : undefined
 }

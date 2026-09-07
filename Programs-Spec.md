@@ -47,7 +47,9 @@ multi-week plan without first creating saved workouts or configuring the generat
 entry contains a stable slug, description, cycle count, schedule, split/goal snapshot, ordered day
 names, and fixed positive sets/reps/rest prescriptions. Exercise names must resolve completely from
 the normalized bundled library before an entry is shown; an unresolved entry is hidden rather than
-creating a partial program.
+creating a partial program. The authored cadence, schedule, day count, labels, and positive
+prescriptions are validated as one entry as well, so malformed bundled data cannot surface a
+partially usable starter.
 
 `createStarterProgram(slug)` materializes one selected entry as a fresh library `Program` with
 program-owned manual `WorkoutTemplate` days and `TemplateExercise` prescriptions. The result is
@@ -604,6 +606,11 @@ exporting device are rewritten to the new local ids, including custom exercise d
 by focus intent, template slots, or cycle-only replacements. Old program files without the optional
 override, rest-day, or custom-exercise arrays remain valid, with missing rest flags treated as training
 days; a `custom_*` reference without a matching definition is rejected.
+An imported pack must contain at least one day, and every non-rest day must contain at least one
+exercise. The exporting device's `gymProfileId` is cleared because gym profiles are not carried in
+the portable pack; retaining that id could create an orphan or attach the program to an unrelated
+local profile. Fresh rows use add-only writes, so a local id collision rejects and rolls back the
+whole import instead of overwriting existing source data.
 The portable parser rejects duplicate source ids for program templates, template exercises, and
 cycle overrides and custom exercises before remapping, because those ids are the link keys used during
 import.

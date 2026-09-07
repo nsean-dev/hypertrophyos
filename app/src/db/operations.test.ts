@@ -6,7 +6,7 @@ interface FailureOwner {
   consumeFailure(table: string, operation: string): void
 }
 
-const { atomicDb } = vi.hoisted(() => {
+const { atomicDb, idControl } = vi.hoisted(() => {
 class AtomicMemoryCollection {
   private readonly table: AtomicMemoryTable
   private readonly predicate: (row: AtomicMemoryRow) => boolean
@@ -116,8 +116,27 @@ class AtomicMemoryTable implements FailureOwner {
     return row.id
   }
 
+  async add<T extends { id: string }>(row: T): Promise<string> {
+    this.consumeFailure(this.name, 'add')
+    if (this.rows.has(row.id)) throw new Error(`${this.name} id ${row.id} already exists.`)
+    this.rows.set(row.id, structuredClone(row) as AtomicMemoryRow)
+    return row.id
+  }
+
   async bulkPut<T extends { id: string }>(rows: T[]): Promise<void> {
     this.consumeFailure(this.name, 'bulkPut')
+    for (const row of rows) this.rows.set(row.id, structuredClone(row) as AtomicMemoryRow)
+  }
+
+  async bulkAdd<T extends { id: string }>(rows: T[]): Promise<void> {
+    this.consumeFailure(this.name, 'bulkAdd')
+    const pending = new Set<string>()
+    for (const row of rows) {
+      if (this.rows.has(row.id) || pending.has(row.id)) {
+        throw new Error(`${this.name} id ${row.id} already exists.`)
+      }
+      pending.add(row.id)
+    }
     for (const row of rows) this.rows.set(row.id, structuredClone(row) as AtomicMemoryRow)
   }
 
@@ -265,7 +284,12 @@ class AtomicMemoryDatabase implements FailureOwner {
   }
 }
 
-  return { atomicDb: new AtomicMemoryDatabase() }
+  return {
+    atomicDb: new AtomicMemoryDatabase(),
+    idControl: {
+      make: null as ((prefix: string) => string) | null,
+    },
+  }
 })
 
 vi.mock('./db', async () => {
@@ -273,6 +297,7 @@ vi.mock('./db', async () => {
   return {
     ...actual,
     db: atomicDb,
+    newId: (prefix = 'id') => idControl.make?.(prefix) ?? actual.newId(prefix),
     getSettings: async () => (await atomicDb.settings.get('singleton')) ?? actual.DEFAULT_SETTINGS,
     getPlanConfig: async () => (await atomicDb.planConfig.get('singleton')) ?? actual.DEFAULT_PLAN,
     updateSettings: async (patch: Record<string, unknown>) => {
@@ -284,6 +309,10 @@ vi.mock('./db', async () => {
       await atomicDb.planConfig.put({ ...current, ...patch, id: 'singleton' })
     },
   }
+})
+
+beforeEach(() => {
+  idControl.make = null
 })
 
 import {
@@ -338,6 +367,7 @@ import {
   completeWorkout,
   createGeneratedWorkout,
   createProgressPhoto,
+  createStarterProgram,
   createWorkoutFromOnDemand,
   createWorkoutFromTemplate,
   createWorkoutFromProgramNextDay,
@@ -355,6 +385,7 @@ import {
   generateAndCreateWorkout,
   getTemplateExercisesForProgramCycle,
   importWorkoutCsv,
+  importProgramJson,
   importWorkoutTemplateJson,
   listBodyMetrics,
   listProgramDaySummaries,
@@ -1004,6 +1035,74 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
+  })
+
+  it('creates repeated starter programs as independent linked plan graphs', async () => {
+    const definition = listStarterPrograms()[0]
+    const savedPlan = {
+      ...DEFAULT_PLAN,
+      focusMuscleTargets: [{ muscleGroupId: 1, points: 3 }],
+      deprioritizedMuscleGroupIds: [4],
+      focusExercisesEnabled: true,
+      focusExerciseIds: [EXERCISES[0].id],
+    }
+    await atomicDb.planConfig.put(savedPlan)
+
+    const firstId = await createStarterProgram(definition.slug)
+    const secondId = await createStarterProgram(definition.slug)
+
+    expect(secondId).not.toBe(firstId)
+    const programs = await atomicDb.programs.toArray() as unknown as Program[]
+    const templates = await atomicDb.workoutTemplates.toArray() as unknown as WorkoutTemplate[]
+    const slots = await atomicDb.templateExercises.toArray() as unknown as TemplateExercise[]
+    expect(programs).toHaveLength(2)
+    expect(templates).toHaveLength(definition.days.length * 2)
+    expect(slots).toHaveLength(
+      definition.days.reduce((total, day) => total + day.exercises.length, 0) * 2,
+    )
+    for (const program of programs) {
+      const ownedTemplates = templates
+        .filter((template) => template.programId === program.id)
+        .sort((left, right) => (left.programOrderIndex ?? 0) - (right.programOrderIndex ?? 0))
+      expect(ownedTemplates.map((template) => template.programOrderIndex)).toEqual(
+        definition.days.map((_, index) => index),
+      )
+      expect(ownedTemplates.every((template) => template.programRevision === program.revision)).toBe(true)
+      const ownedTemplateIds = new Set(ownedTemplates.map((template) => template.id))
+      expect(slots.filter((slot) => ownedTemplateIds.has(slot.templateId))).toHaveLength(
+        definition.days.reduce((total, day) => total + day.exercises.length, 0),
+      )
+      expect(program).toMatchObject({
+        cycleCount: definition.cycleCount,
+        workoutsPerWeek: definition.workoutsPerWeek,
+        scheduleDays: definition.scheduleDays,
+        sessionDurationMin: definition.sessionDurationMin,
+        trainingSplit: definition.trainingSplit,
+        goal: definition.goal,
+        focusMuscleTargets: [{ muscleGroupId: 1, points: 3 }],
+        deprioritizedMuscleGroupIds: [4],
+        focusExerciseIds: [EXERCISES[0].id],
+      })
+    }
+    expect(await atomicDb.planConfig.get('singleton')).toEqual(savedPlan)
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+  })
+
+  it('rolls back every starter-program source row after a late write failure', async () => {
+    const definition = listStarterPrograms()[0]
+    atomicDb.failNext('templateExercises', 'bulkAdd')
+
+    await expect(createStarterProgram(definition.slug)).rejects.toThrow(
+      /injected templateExercises\.bulkAdd failure/i,
+    )
+
+    expect(await atomicDb.programs.count()).toBe(0)
+    expect(await atomicDb.workoutTemplates.count()).toBe(0)
+    expect(await atomicDb.templateExercises.count()).toBe(0)
+    expect(await atomicDb.workouts.count()).toBe(0)
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+    expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates', 'templateExercises'])
   })
 
   it('keeps existing source rows when CSV import fails after creating its parent rows', async () => {
@@ -5315,6 +5414,10 @@ describe('Workout template JSON export/import', () => {
 })
 
 describe('Program JSON export/import', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   function programExportFixture() {
     return {
       app: 'HypertrophyOS',
@@ -5393,6 +5496,43 @@ describe('Program JSON export/import', () => {
     expect(exported.data.programCycleOverrides?.[0]?.exerciseId).toBeNull()
   })
 
+  it('defaults optional pack fields, drops unknown data, and leaves the source object untouched', () => {
+    const fixture = programExportFixture()
+    const program = fixture.data.program as unknown as Record<string, unknown>
+    const override = fixture.data.programCycleOverrides[0] as unknown as Record<string, unknown>
+    delete program.focusExerciseIds
+    delete program.deloadMode
+    delete override.exerciseId
+    ;(fixture as unknown as Record<string, unknown>).unknownRoot = { overwrite: true }
+    ;(fixture.data as unknown as Record<string, unknown>).unknownData = ['ignored']
+    program.unknownProgramField = 'ignored'
+    ;(fixture.data.workoutTemplates[0] as unknown as Record<string, unknown>).unknownTemplateField = true
+    ;(fixture.data.templateExercises[0] as unknown as Record<string, unknown>).unknownSlotField = 999
+    override.unknownOverrideField = 'ignored'
+    const before = structuredClone(fixture)
+
+    const exported = normalizeProgramExport(fixture)
+
+    expect(exported.data.program).toMatchObject({
+      revision: 0,
+      focusMuscleTargets: [],
+      deprioritizedMuscleGroupIds: [],
+      focusExerciseIds: [],
+      deloadMode: 'none',
+    })
+    expect(exported.data.workoutTemplates.every((template) =>
+      template.programRevision === 0 && template.isRestDay === false
+    )).toBe(true)
+    expect(exported.data.programCycleOverrides?.[0]?.exerciseId).toBeNull()
+    expect(exported).not.toHaveProperty('unknownRoot')
+    expect(exported.data).not.toHaveProperty('unknownData')
+    expect(exported.data.program).not.toHaveProperty('unknownProgramField')
+    expect(exported.data.workoutTemplates[0]).not.toHaveProperty('unknownTemplateField')
+    expect(exported.data.templateExercises[0]).not.toHaveProperty('unknownSlotField')
+    expect(exported.data.programCycleOverrides?.[0]).not.toHaveProperty('unknownOverrideField')
+    expect(fixture).toEqual(before)
+  })
+
   it('preserves valid rest slots and rejects exercise rows under them', () => {
     const fixture = programExportFixture()
     fixture.data.workoutTemplates = [
@@ -5443,6 +5583,112 @@ describe('Program JSON export/import', () => {
         targetSets: 4,
         restSeconds: 120,
       },
+    ])
+  })
+
+  it('rejects empty packs and incomplete training days before import can write', async () => {
+    const existing = atomicProgramRecord({ id: 'prog-existing', name: 'Keep me' })
+    await atomicDb.programs.put(existing)
+
+    const empty = programExportFixture()
+    empty.data.workoutTemplates = []
+    empty.data.templateExercises = []
+    empty.data.programCycleOverrides = []
+    await expect(importProgramJson(JSON.stringify(empty))).rejects.toThrow(/at least one program day/i)
+
+    const incomplete = programExportFixture()
+    incomplete.data.templateExercises = incomplete.data.templateExercises.filter(
+      (exercise) => exercise.templateId === 'wt_first',
+    )
+    incomplete.data.programCycleOverrides = []
+    await expect(importProgramJson(JSON.stringify(incomplete))).rejects.toThrow(
+      /training day.*at least one exercise/i,
+    )
+
+    expect(await atomicDb.programs.toArray()).toEqual([existing])
+    expect(await atomicDb.workoutTemplates.count()).toBe(0)
+    expect(await atomicDb.templateExercises.count()).toBe(0)
+    expect(await atomicDb.programCycleOverrides.count()).toBe(0)
+    expect(atomicDb.transactionTables).toEqual([])
+  })
+
+  it('imports additively across source-id collisions and clears the foreign gym link', async () => {
+    const localProgram = atomicProgramRecord({ id: 'prog_old', name: 'Local source' })
+    const localTemplate = tpl({
+      id: 'wt_first',
+      name: 'Local day',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: localProgram.id,
+      programOrderIndex: 0,
+      programRevision: 0,
+    })
+    const localSlot = te({ id: 'te_first', templateId: localTemplate.id })
+    const localOverride = buildProgramCycleOverrideRecord(
+      localProgram.id,
+      0,
+      localSlot.id,
+      localSlot,
+      { now: 10, makeId: () => 'pco_old' },
+    )
+    await atomicDb.programs.put(localProgram)
+    await atomicDb.workoutTemplates.put(localTemplate)
+    await atomicDb.templateExercises.put(localSlot)
+    await atomicDb.programCycleOverrides.put(localOverride)
+    const before = await programSourceSnapshot()
+    const fixture = programExportFixture()
+    ;(fixture.data.program as unknown as Record<string, unknown>).gymProfileId =
+      'gp_from_another_device'
+
+    const importedId = await importProgramJson(JSON.stringify(fixture))
+
+    expect(importedId).not.toBe(localProgram.id)
+    expect(await atomicDb.programs.get(localProgram.id)).toEqual(before.programs[0])
+    expect(await atomicDb.workoutTemplates.get(localTemplate.id)).toEqual(before.workoutTemplates[0])
+    expect(await atomicDb.templateExercises.get(localSlot.id)).toEqual(before.templateExercises[0])
+    expect(await atomicDb.programCycleOverrides.get(localOverride.id)).toEqual(
+      before.programCycleOverrides[0],
+    )
+    expect(await atomicDb.programs.get(importedId)).toMatchObject({
+      status: 'library',
+      source: 'imported',
+      gymProfileId: null,
+    })
+  })
+
+  it('rejects a generated local-id collision instead of overwriting an existing program', async () => {
+    const existing = atomicProgramRecord({ id: 'prog_collision', name: 'Do not overwrite' })
+    await atomicDb.programs.put(existing)
+    let sequence = 0
+    idControl.make = (prefix) => prefix === 'prog' ? existing.id : `${prefix}_fresh_${++sequence}`
+
+    await expect(importProgramJson(JSON.stringify(programExportFixture()))).rejects.toThrow(
+      /already exists/i,
+    )
+
+    expect(await atomicDb.programs.toArray()).toEqual([existing])
+    expect(await atomicDb.workoutTemplates.count()).toBe(0)
+    expect(await atomicDb.templateExercises.count()).toBe(0)
+    expect(await atomicDb.programCycleOverrides.count()).toBe(0)
+  })
+
+  it('rolls back every imported source row after a late pack write failure', async () => {
+    const existing = atomicProgramRecord({ id: 'prog-existing', name: 'Keep me' })
+    await atomicDb.programs.put(existing)
+    const before = await programSourceSnapshot()
+    atomicDb.failNext('programCycleOverrides', 'bulkAdd')
+
+    await expect(importProgramJson(JSON.stringify(programExportFixture()))).rejects.toThrow(
+      /injected programCycleOverrides\.bulkAdd failure/i,
+    )
+
+    expect(await programSourceSnapshot()).toEqual(before)
+    expect(atomicTransactionTables()).toEqual([
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+      'customExercises',
     ])
   })
 

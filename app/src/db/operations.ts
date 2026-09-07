@@ -1230,6 +1230,9 @@ export function buildImportedProgramRecords(
     currentTemplateIndex: 0,
     focusExerciseIds: normalizeProgramFocusExerciseIds(exported.data.program.focusExerciseIds)
       .map((exerciseId) => remapImportedExerciseId(exerciseId, customExerciseIdBySource)),
+    // Gym profiles are device-local and are not carried by a portable program pack. Keeping the
+    // exporting device's id would create an orphan (or attach to an unrelated local profile).
+    gymProfileId: null,
     createdAt: now,
     updatedAt: now,
   }
@@ -1667,6 +1670,7 @@ export function buildStarterProgramRecords(
     sourceWorkoutId: null,
     programId: program.id,
     programOrderIndex,
+    programRevision: programRevisionOf(program),
     isRestDay: false,
     createdAt: now,
     updatedAt: now,
@@ -3107,11 +3111,13 @@ export async function importProgramJson(text: string): Promise<string> {
     db.programCycleOverrides,
     db.customExercises,
     async () => {
-      await db.programs.put(program)
-      if (workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(workoutTemplates)
-      if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
-      if (programCycleOverrides.length > 0) await db.programCycleOverrides.bulkPut(programCycleOverrides)
-      if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
+      // Portable import is additive. `add`/`bulkAdd` turn even an extraordinarily unlikely local id
+      // collision into a transactional rejection instead of overwriting user-owned source rows.
+      await db.programs.add(program)
+      if (workoutTemplates.length > 0) await db.workoutTemplates.bulkAdd(workoutTemplates)
+      if (templateExercises.length > 0) await db.templateExercises.bulkAdd(templateExercises)
+      if (programCycleOverrides.length > 0) await db.programCycleOverrides.bulkAdd(programCycleOverrides)
+      if (customExercises.length > 0) await db.customExercises.bulkAdd(customExercises)
     },
   )
   for (const exercise of customExercises) upsertCustomExercise(exercise)
@@ -3876,9 +3882,9 @@ export async function createStarterProgram(
     },
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
-    await db.programs.put(program)
-    await db.workoutTemplates.bulkPut(workoutTemplates)
-    await db.templateExercises.bulkPut(templateExercises)
+    await db.programs.add(program)
+    await db.workoutTemplates.bulkAdd(workoutTemplates)
+    await db.templateExercises.bulkAdd(templateExercises)
   })
   return program.id
 }
@@ -6273,6 +6279,9 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
     normalizeBackupTemplate(item, `program export.data.workoutTemplates[${index}]`),
   )
   ensureUniqueBackupIds(workoutTemplates, 'program template')
+  if (workoutTemplates.length === 0) {
+    throw new Error('Program file needs at least one program day.')
+  }
   const templateIds = new Set(workoutTemplates.map((template) => template.id))
   for (const template of workoutTemplates) {
     if (template.programId !== program.id) {
@@ -6311,6 +6320,18 @@ export function normalizeProgramExport(value: unknown): HypertrophyOSProgramExpo
       customExerciseIds,
       `Program export exercise ${te.id}`,
     )
+  }
+  const exerciseCountByTemplate = new Map<string, number>()
+  for (const exercise of templateExercises) {
+    exerciseCountByTemplate.set(
+      exercise.templateId,
+      (exerciseCountByTemplate.get(exercise.templateId) ?? 0) + 1,
+    )
+  }
+  for (const template of workoutTemplates) {
+    if (template.isRestDay !== true && (exerciseCountByTemplate.get(template.id) ?? 0) === 0) {
+      throw new Error(`Program training day ${template.id} needs at least one exercise.`)
+    }
   }
   const templateExerciseById = new Map(templateExercises.map((exercise) => [exercise.id, exercise]))
   const rawOverrides = data.programCycleOverrides
