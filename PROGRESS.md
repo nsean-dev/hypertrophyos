@@ -2,6 +2,44 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Content backfill: pinned the double-count hazards (2026-09-07, task 449):** the task was
+  written off a coverage survey that ranked files by source lines against test COUNT, and on this
+  file that proxy was wrong. `contentBackfill.ts` is 528 lines against 3 tests, but those 3 tests are
+  167 dense lines and already pin most of what matters: every curated id resolves to a bundled
+  exercise, no duplicates, values inside their unions, every rule fills a genuine source gap rather
+  than overriding real data, review lists do not overlap the positive tables, and reviewed ids really
+  do remain gaps. **No defect was found and none was manufactured.**
+  What those tests do not cover is whether a rule can make one muscle count twice. Secondary muscles
+  are credited at 0.5 and primaries at 1.0, keyed by canonical id, so a rule that repeats a label,
+  names two labels normalizing to the same canonical muscle, or names a muscle the source row
+  already lists as primary silently inflates that muscle's weekly volume by crediting the exercise
+  1.5x. Nothing throws and nothing renders wrongly; the number is just quietly too high. All 199
+  shipped rules satisfy all three today; they are pinned because nothing was stopping them drifting.
+  Mutation-tested, and the second guard needed a second attempt to prove itself: `['shoulders',
+  'delts']` was caught by the pre-existing canonicality test rather than the new one, because
+  `delts` is not a valid label at all. The real hazard needs two VALID labels that collapse -
+  `['lats', 'middle back']`, both of which normalize to Upper Back - and that does redden the new
+  guard. A mutation that fails for the wrong reason proves nothing about the test it was aimed at.
+  Also worth recording: the new test passed vitest while failing `tsc`. `canonicalMuscleId` returns
+  `number | null` and `Set<number>.has` wants `number`, and vitest does not typecheck - so the build
+  gate, not the test gate, is what caught it.
+  Gates: typecheck green, contentBackfill 6/6, full suite green at the time of commit.
+
+- **P4 — PlanScreen Button migration and weekday-grid deduplication (2026-09-07):** Reduced
+  PlanScreen's raw `<button>` count from 17 to 10. Migrated 7 ordinary controls: the three
+  schedule-day grids now use one shared `DayToggleGrid` with Button state variants, and both
+  muscle-priority +/- pairs now use the matching Button treatments. Documented 10 deliberate raw
+  exceptions: the full-row custom switch; two selectable exercise-card groups; one multi-line
+  replacement-candidate card group; and six fixed-geometry icon-only reorder/remove controls
+  (three h-7/w-7 exercise-day controls and three h-8/w-8 program-day controls). The three
+  duplicated weekday maps are now exactly one implementation used at all three call sites.
+  With all three grids expanded in the running Plan screen at emulated coarse-pointer 375px,
+  375 visible interactive controls measured a minimum of 44 x 44 px, zero controls under 44 px,
+  and document scrollWidth/clientWidth was 375/375. The same 320px check was 320/320 with the
+  same 44 x 44 px minimum and zero controls under 44 px. Focused PlanScreen tests passed 36/36;
+  lint, production build, public-build check, and diff check passed. The full suite currently has
+  one unrelated failure in the unstaged historyTime workstream (1508/1509 tests passed).
+
 - **P4 — Aligned dashboard as-of boundaries and malformed-row safety (2026-09-07, task 423):**
   The dashboard set loader now accepts a caller-captured inclusive `asOf` timestamp, so recovery,
   strength, target, volume, top-exercise, PR, max-effort, and cycle-comparison pipelines evaluate

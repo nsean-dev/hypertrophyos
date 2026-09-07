@@ -165,3 +165,61 @@ describe('content backfill invariants', () => {
     ).toContain('Adductor')
   })
 })
+
+/*
+ * The invariants above prove each rule is well-formed and fills a real source gap. What they do not
+ * prove is that a rule cannot make a muscle count twice.
+ *
+ * Secondary muscles are credited at 0.5 and primaries at 1.0 in the volume and weekly-target
+ * engines, keyed by canonical muscle id. So a backfill row that names the same muscle twice, names
+ * two labels that normalize to the same canonical id, or names a muscle the source row already
+ * lists as PRIMARY, silently inflates that muscle's weekly volume - the exercise is credited 1.5x
+ * for one muscle. Nothing renders wrongly and nothing throws; the number is just quietly too high.
+ *
+ * All 199 shipped rules satisfy these today. They are pinned because nothing was stopping them from
+ * drifting, not because a defect was found.
+ */
+describe('content backfill: a rule cannot make one muscle count twice', () => {
+  const primariesById = new Map(
+    (rawExercises as (SourceExercise & { primaryMuscles?: string[] })[])
+      .map((exercise) => [exercise.id, exercise.primaryMuscles ?? []]),
+  )
+
+  it('never repeats the same label inside one rule', () => {
+    for (const [id, labels] of Object.entries(SECONDARY_MUSCLE_BACKFILL)) {
+      expect(
+        new Set(labels).size,
+        `SECONDARY_MUSCLE_BACKFILL id "${id}" repeats a label in [${labels.join(', ')}]`,
+      ).toBe(labels.length)
+    }
+  })
+
+  it('never names one canonical muscle through two different labels', () => {
+    // "Abs" and "Abdominals" are different strings and the same muscle; both would be credited.
+    for (const [id, labels] of Object.entries(SECONDARY_MUSCLE_BACKFILL)) {
+      const canonical = labels.map((label) => canonicalMuscleId(label))
+      expect(
+        new Set(canonical).size,
+        `SECONDARY_MUSCLE_BACKFILL id "${id}" maps two labels to one muscle in [${labels.join(', ')}]`,
+      ).toBe(canonical.length)
+    }
+  })
+
+  it('never lists a muscle the source row already credits as primary', () => {
+    for (const [id, labels] of Object.entries(SECONDARY_MUSCLE_BACKFILL)) {
+      const primary = new Set(
+        (primariesById.get(id) ?? [])
+          .map((label) => canonicalMuscleId(label))
+          .filter((canonical): canonical is number => canonical != null),
+      )
+      const shadowed = labels.filter((label) => {
+        const canonical = canonicalMuscleId(label)
+        return canonical != null && primary.has(canonical)
+      })
+      expect(
+        shadowed,
+        `SECONDARY_MUSCLE_BACKFILL id "${id}" re-credits its primary muscle(s) [${shadowed.join(', ')}]`,
+      ).toEqual([])
+    }
+  })
+})
