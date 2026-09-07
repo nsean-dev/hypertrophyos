@@ -2,6 +2,27 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Chart rendering with degenerate series, and a real bug fixed (2026-09-07, task 470):**
+  `Sparkline` guarded a zero-range series (`max - min || 1`) but nothing else. Measured, not
+  imagined: a series of `[1, NaN, 3]` emitted `"4.0,NaN 140.0,NaN 276.0,NaN"` - because
+  `Math.min(m, NaN)` is NaN, one bad value poisoned min, then range, then **every** coordinate. An
+  SVG polyline with NaN coordinates draws nothing, so a single unusable point silently blanked the
+  entire chart with no error anywhere to explain the empty box. An infinity poisoned its own point
+  the same way.
+  Fixed at the leaf rather than by auditing callers. This is a shared primitive with **eight call
+  sites** feeding it from different engines, and while the two paths spot-checked (`metricSeries`
+  in Body, which filters through `Number.isFinite`) look safe today, proving all eight stay safe is
+  both expensive and fragile against a silent, total failure. The current behaviour was also simply
+  wrong regardless of reachability: one bad point should cost one point, not the whole series. The
+  component now drops non-finite values first and falls back to the existing "fewer than two points"
+  rule when too few survive, rather than inventing a second empty state.
+  Ten cases added: NaN mid-series, both infinities, negatives, a billion-fold outlier, all-identical
+  values, a tiny spread, every plotted coordinate inside the viewBox, and the good points either
+  side of a bad one still being drawn.
+  Mutation-tested by reverting the fix - the original behaviour - which reddens five of them,
+  so these would have caught the bug that was there.
+  Gates: 1566 tests / 124 files, typecheck green, lint 0.
+
 - **P4 — Verified max-effort boundaries (2026-09-07, task 462):** this engine asks a lifter to load
   a bar heavily, so each of its five gates is now asserted at its exact value and one step either
   side rather than by an example sitting comfortably inside the allowed region. Bounds read from

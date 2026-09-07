@@ -10,16 +10,30 @@ export default function Sparkline({
   height?: number
   color?: string
 }) {
-  if (values.length < 2) return null
+  /*
+   * Drop non-finite points before anything else.
+   *
+   * `Math.min(m, NaN)` is NaN, so a single bad value poisoned min, then range, then EVERY
+   * coordinate: a series of [1, NaN, 3] emitted "4.0,NaN 140.0,NaN 276.0,NaN" and the polyline drew
+   * nothing at all. One bad point silently blanked the whole chart rather than skipping itself,
+   * with no error anywhere to explain the empty box.
+   *
+   * This is a shared leaf with eight call sites feeding it from different engines. Rather than
+   * prove every one of those paths filters today and stays that way, the primitive takes
+   * responsibility for its own input: skip what cannot be plotted, plot the rest, and fall back to
+   * the existing "too short to draw" rule when too little survives.
+   */
+  const finite = values.filter((value) => Number.isFinite(value))
+  if (finite.length < 2) return null
   // reduce, not Math.min(...spread): the series can be long (per-session history).
-  const min = values.reduce((m, v) => Math.min(m, v), Infinity)
-  const max = values.reduce((m, v) => Math.max(m, v), -Infinity)
+  const min = finite.reduce((m, v) => Math.min(m, v), Infinity)
+  const max = finite.reduce((m, v) => Math.max(m, v), -Infinity)
   const range = max - min || 1
   const pad = 4
   const innerW = width - pad * 2
   const innerH = height - pad * 2
-  const pts = values.map((v, i) => {
-    const x = pad + (i / (values.length - 1)) * innerW
+  const pts = finite.map((v, i) => {
+    const x = pad + (i / (finite.length - 1)) * innerW
     const y = pad + innerH - ((v - min) / range) * innerH
     return `${x.toFixed(1)},${y.toFixed(1)}`
   })
