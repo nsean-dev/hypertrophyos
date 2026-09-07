@@ -2,6 +2,35 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified bodyweight load contracts (2026-09-07, task 461):** 246 source lines against 47
+  test lines, the thinnest ratio in the repo, and it feeds volume, estimated 1RM and every strength
+  signal - so a silent change here moves the numbers a lifter uses to decide next week's load. Two
+  exported functions had **no tests at all**: `normalizeBodyweightLoadFraction`, which is the
+  validation entry point for a user-supplied custom fraction, and `isBodyweightExercise`.
+  Thirteen cases added, bounds derived from the exported constants rather than literals. The
+  validator: blank passes through as null (no custom fraction, which is not the same as a custom
+  fraction of zero), both ends of the documented range are accepted, and over-ceiling, negative, NaN
+  and Infinity are each rejected with a message naming the bound. `isBodyweightExercise`: missing
+  equipment counts as bodyweight rather than unknown, which matters because the dataset ships rows
+  with null equipment - `equipmentBackfill` exists for exactly that - and an unloaded row must earn
+  a proxy load rather than scoring zero work.
+  Three boundaries in the load calculation were probed before being characterised rather than
+  assumed. Zero or negative bodyweight credits nothing at all, so external weight cannot leak
+  through on an invalid bodyweight. Negative added load is **floored, not subtracted**: assistance is
+  not representable, and this is a defensive floor rather than an assisted-rep feature - negative
+  weights are unreachable from the UI because the inputs go through `parseNonNegative`. A zero
+  multiplier reads as one, which is the same `multiplier || 1` convention `volume.ts` uses in
+  `normalizedMultiplier`, so a legacy or blank zero behaves identically in both places instead of
+  zeroing the set in one of them. And the multiplier scales only the added load, never the
+  bodyweight share.
+  One deliberate asymmetry is now pinned in both directions: the write path throws on an
+  out-of-range fraction while the read path clamps, so bad user input is rejected at entry and a
+  corrupt stored row still renders a bounded number instead of an absurd one.
+  Mutation-tested: relaxing the zero-bodyweight guard, letting negative assistance subtract,
+  removing the read-time clamp, and dropping the validator's finite/ceiling checks each redden
+  exactly the guard that names them.
+  Gates: 1528 tests / 124 files, typecheck green, lint 0.
+
 - **P4 — Content backfill: pinned the double-count hazards (2026-09-07, task 449):** the task was
   written off a coverage survey that ranked files by source lines against test COUNT, and on this
   file that proxy was wrong. `contentBackfill.ts` is 528 lines against 3 tests, but those 3 tests are
