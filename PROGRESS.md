@@ -2,6 +2,28 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified PWA install and quota safety (2026-09-07, task 427):** `storagePersistence` was
+  already well covered - 12 tests including the zero, 80%-warning, exact-quota and invalid-quota
+  boundaries, each missing optional manager method treated as unsupported, and API failures treated
+  as advisory. `pwaInstall` had **one** test, covering only the happy path: capture the deferred
+  prompt, replay it to a subscriber, accept. Ten tests added for everything else it does.
+  What was untested: dismissal (clears the spent prompt but must NOT mark the app installed); a
+  browser `prompt()` that rejects (best-effort - resolves null, discards the dead prompt, surfaces no
+  exception); prompting with nothing deferred; a malformed `beforeinstallprompt` missing `prompt` or
+  `userChoice`, which must be ignored *and* not `preventDefault()`ed, since suppressing the browser's
+  own banner in exchange for a prompt the app cannot show is worse than doing nothing; the
+  `appinstalled` event; standalone detection through both `(display-mode: standalone)` and the iOS
+  `navigator.standalone` flag, plus a plain browser tab reporting not-installed; unsubscribe; and
+  `initializePwaInstall()` registering its two window listeners once however often it is called.
+  The module keeps `state`, `initialized` and `listeners` at module scope, so each test takes a
+  fresh instance via `vi.resetModules()` + dynamic import. That is also the only way standalone
+  detection is testable at all: `isStandaloneDisplayMode()` runs once at module init, so the globals
+  it reads must be in place *before* the import, not before the call. `matchMedia` and
+  `navigator.standalone` are restored in `afterEach`, and no test shows a real prompt or reloads.
+  Mutation-tested: making dismissal mark the app installed, removing the malformed-event guard, and
+  removing the initialize-once guard each redden exactly the test that names that behaviour.
+  Gates: 1461 tests / 124 files, lint 0, build green.
+
 - **P4 — Verified app error recovery (2026-09-07, task 428):** the four shared error surfaces
   already had 18 tests covering each behaviour individually. What was pinned by a single sampled
   context was the criterion that matters most: **no raw stack, class name or unbounded exception
