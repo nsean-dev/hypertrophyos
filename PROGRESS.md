@@ -2,6 +2,26 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified composed body states (2026-09-07, task 424):** `Body` already had 12 tests
+  (unresolved hooks for recovery/composition/strength, opening straight onto composition from the
+  dashboard, drilling into muscle detail and back, the no-weighted-sets explanation, blank and
+  malformed metric forms) and `MuscleStrengthDetail` 6, including an unknown muscle in the route.
+  The gap was the criterion that the map is *complete*.
+  `BodyMap` positions its muscles as two hand-written literal tables, FRONT and BACK, and nothing
+  checked them against the canonical set. A muscle group added to `muscleMap.ts` is silently absent
+  from the figures, and a typo'd id silently paints a muscle that does not exist - both invisible in
+  a screenshot, because the silhouette still renders either way. The union of the two tables does
+  currently cover all 14, and that is now asserted in both directions, with the failure naming the
+  offender rather than reporting a bare false.
+  Two further properties: every rect belonging to one muscle carries the same tint, so a per-rect
+  lookup bug cannot make the left and right side of the same muscle report different recovery; and
+  **zero is distinguishable from missing** - 0% paints the red endpoint while a muscle absent from
+  the recovery input paints fresh green, because a muscle that was never trained is rested rather
+  than wrecked.
+  Mutation-tested: removing the abdominals region fails with `[ '14 Abdominals' ]`, and typo'ing
+  that id to a non-canonical 15 fails with `[ 15 ]`.
+  Gates: 1489 tests / 124 files, lint 0, build green.
+
 - **P4 — Verified target progress contracts (2026-09-07, task 425):** the engine already had 14
   tests and the Targets screen 7, covering weighting, week anchoring, goal scaling, capped
   completion, over-complete at 100%, zero-target regions and clamped displays. The gap was the
