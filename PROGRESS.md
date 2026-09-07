@@ -2,6 +2,26 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened history calendar boundary coverage (2026-09-07, task 426):** `ExerciseHistory`
+  already had nine tests (loading, empty, warm-up distinction, timed chips, trimmed notes, PR
+  labelling, rep-max projections, derived metrics, next-progression reasons) and `Log` five,
+  including the inclusive local-today boundary and the render window. The `Calendar` had four, and
+  the two pieces of date arithmetic its whole grid is built from were unpinned: `new Date(y, m + 1,
+  0).getDate()` for the day count, and `first.getDay()` for the leading blanks.
+  Thirteen cases added, each fixing the system clock to the month under test rather than clicking
+  there, so a case states the date it depends on instead of depending on where a sequence of clicks
+  lands. Day counts for a leap February, a common February, a 30-day and a 31-day month, and **the
+  2100 century non-leap February** - divisible by 4 but not 400, the case a naive `%4` rule gets
+  wrong. Leading-blank offsets for months starting Thursday, Monday and Wednesday. Key isolation:
+  a workout marked in January must not mark the same date in February, nor the same date in another
+  year, which is what carrying year and month in the day key buys. Today's ring appearing only while
+  the current month is on screen. A full twelve-month cycle forward and back landing on the same
+  month. And a March grid spanning a DST spring-forward without dropping or duplicating a day.
+  Mutation-tested: swapping in a naive `%4` leap rule reddens only the 2100 case, removing the
+  leading-blank loop reddens only the three offset cases, and ignoring the displayed year in the day
+  key reddens only the cross-year case - each mutation caught by exactly the test that names it.
+  Gates: 1474 tests / 124 files, lint 0, build green.
+
 - **P4 — Verified PWA install and quota safety (2026-09-07, task 427):** `storagePersistence` was
   already well covered - 12 tests including the zero, 80%-warning, exact-quota and invalid-quota
   boundaries, each missing optional manager method treated as unsupported, and API failures treated
