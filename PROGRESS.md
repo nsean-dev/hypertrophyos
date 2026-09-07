@@ -2,6 +2,26 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified deload scheduling (2026-09-07, task 468):** the task paired deload with cycle
+  comparison, but `programCycleComparison` turned out to already cover what the criteria asked for -
+  a missing prior cycle returning one latest cycle rather than a zero, unequal session and set
+  counts, skipped empty gaps, future rows excluded at an exact boundary, and malformed timestamps,
+  rep counts and loads. Nothing was added there rather than restate it.
+  `programDeload` was the real gap. Its five tests covered well-formed positions; none covered the
+  clamping that runs first. `safeCycleCount` and `safeCycleIndex` normalise the cycle position
+  before the boundary is decided, and that clamping is the difference between a corrupt cycle index
+  producing a rest week and producing another heavy one. A deload is an instruction to back off, so
+  the safe direction for malformed input is to deload - and measured, every malformed input does
+  clamp that way: an index past the end counts as the last cycle, a negative index as the first, a
+  fractional index rounds, a NaN index falls back to the first, and a NaN, zero or negative cycle
+  count becomes a single-cycle program. A one-cycle program is simultaneously its own first and last
+  cycle, so both modes deload it - now pinned rather than discovered later.
+  Eleven cases added, plus a check that the clamp is not cosmetic: an out-of-range index actually
+  produces the reduced sets and the scheduled-deload reason, not merely a `true` from the predicate.
+  Mutation-tested: removing the index clamp reddens three cases and removing the cycle-count floor
+  reddens two.
+  Gates: 1581 tests / 124 files, typecheck green, lint 0.
+
 - **P4 — Verified PR detection boundaries, and queued a determinism bug (2026-09-07, task 469):**
   `recentPRs` was already well covered - the running record seeing older sets while the window only
   filters display, an explicit as-of boundary, warm-ups, unknown slots, malformed rows, deterministic
