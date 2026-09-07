@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Reconciled PlanScreen Button migration (2026-09-07, task 434):** Reduced
+  PlanScreen's raw `<button>` count from 17 to 10. Seven ordinary controls moved to the shared
+  `Button`: three duplicated schedule-day grids now use one local `DayToggleGrid`, and both
+  muscle-priority +/- pairs use the matching shared variants. The remaining 10 raw controls are
+  documented shape exceptions: one full-row switch, two selectable exercise-card groups, one
+  multi-line replacement-card group, and six fixed-geometry reorder/remove controls. With all
+  three grids rendered in the running Plan screen under an emulated coarse pointer, 375 visible
+  controls measured at least 44 x 44 px at both 375px and 320px; horizontal metrics were 375/375
+  and 320/320 respectively. The worker staged PlanScreen but exited before its own commit, so a
+  later dispatcher commit accidentally included the file in `8242691` alongside offline-cache
+  tests. History was preserved rather than rewritten; the resulting source diff was reviewed and
+  the stale task marker was reconciled manually. Final combined gates: 1,587 tests / 124 files,
+  lint, production build, public-build validation, and `git diff --check` green.
+
 - **P4 — Verified deload scheduling (2026-09-07, task 468):** the task paired deload with cycle
   comparison, but `programCycleComparison` turned out to already cover what the criteria asked for -
   a missing prior cycle returning one latest cycle rather than a zero, unequal session and set
