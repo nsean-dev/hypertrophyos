@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { reportError, subscribeError, surface } from './errors'
+import { STATIC_FAILURE_COPY, formatErrorMessage, reportError, subscribeError, surface } from './errors'
 
 describe('error surface helpers', () => {
   beforeEach(() => {
@@ -136,6 +136,78 @@ describe('error surface helpers', () => {
       expect(listener).toHaveBeenCalledTimes(1)
     } finally {
       unsubscribe()
+    }
+  })
+})
+
+/*
+ * THE PROPERTY, NOT AN EXAMPLE.
+ *
+ * The user-facing string must never carry anything derived from the exception - no message, no
+ * `name`, no stack frame, no file path. That holds today by construction: `err` reaches only the
+ * boolean predicates (isStorageFailure, isFileReadFailure and the laterality check) and is never
+ * interpolated. Construction is exactly the kind of property that survives until someone appends
+ * `${err.message}` to "help debugging", so it is asserted here across every context the app can
+ * raise rather than for one sampled context.
+ */
+describe('errors: no exception detail can reach the user', () => {
+  const SECRET = 'zzTOPSECRETzz'
+  const adversarial: Array<[string, unknown]> = [
+    ['Error with a stack', (() => {
+      const e = new Error(`quota exceeded ${SECRET}`)
+      e.stack = `Error: ${SECRET}\n    at Object.write (/Users/someone/app/src/db/db.ts:42:11)`
+      return e
+    })()],
+    ['DOMException-shaped', Object.assign(new Error(`transaction aborted ${SECRET}`), { name: 'QuotaExceededError' })],
+    ['very long message', new Error(`${SECRET} `.repeat(400))],
+    ['bare string', `storage failure ${SECRET}`],
+    ['plain object', { message: SECRET, stack: SECRET }],
+    ['null', null],
+    ['number', 42],
+    ['nested cause', Object.assign(new Error('outer'), { cause: new Error(SECRET) })],
+  ]
+  // Every context the app can pass, plus the generic and unknown paths.
+  const contexts: Array<string | undefined> = [
+    ...Object.keys(STATIC_FAILURE_COPY),
+    'Import failed', 'Restore failed', 'Could not import template', 'Could not import program',
+    'Could not enable offline mode', 'Unexpected error',
+    'Exercise replaced for this workout, but the program day was not updated',
+    'Could not do something never seen before',
+    'A context with no known shape',
+    undefined,
+  ]
+
+  it('never echoes the exception message, name, stack or file path', () => {
+    for (const context of contexts) {
+      for (const [label, err] of adversarial) {
+        const msg = formatErrorMessage(err, context)
+        const where = `context=${String(context)} err=${label}`
+        expect(msg, where).not.toContain(SECRET)
+        expect(msg, where).not.toMatch(/\bat\s+\w+\.\w+\s*\(/)   // stack frame
+        expect(msg, where).not.toMatch(/\.(?:ts|tsx|js|mjs):\d+/) // file:line
+        expect(msg, where).not.toContain('QuotaExceededError')    // exception class name
+        expect(msg, where).not.toContain('/Users/')               // absolute path
+      }
+    }
+  })
+
+  it('stays short enough to read in a toast whatever the exception carried', () => {
+    for (const context of contexts) {
+      for (const [label, err] of adversarial) {
+        const msg = formatErrorMessage(err, context)
+        // Unbounded exception text is the failure this bounds; the longest shipped copy is ~230.
+        expect(msg.length, `context=${String(context)} err=${label}`).toBeLessThan(400)
+      }
+    }
+  })
+
+  it('always tells the user what to do next, and names the action when there is one', () => {
+    const action = { label: 'Retry', onClick: () => undefined }
+    for (const context of contexts) {
+      const plain = formatErrorMessage(new Error('boom'), context)
+      expect(plain, `context=${String(context)}`).toMatch(/Try again\.$/)
+      const withAction = formatErrorMessage(new Error('boom'), context, action)
+      expect(withAction, `context=${String(context)}`).toMatch(/Tap Retry\.$/)
     }
   })
 })

@@ -95,7 +95,12 @@ function importFailureMessage(
   )
 }
 
-const STATIC_FAILURE_COPY: Record<string, string> = {
+/*
+ * Exported so the leak test can enumerate every context rather than a sample of them: a context
+ * added here is then automatically checked for leaking exception text and for carrying a next step,
+ * instead of relying on whoever adds it to also remember a test.
+ */
+export const STATIC_FAILURE_COPY: Record<string, string> = {
   'Could not start workout': 'The new workout was not created. Your existing workouts are safe.',
   'Could not generate workout': 'The generated workout was not created. Your existing workouts and plan are safe.',
   'Could not resume workout': 'The workout was not resumed. Its saved sets and current state are unchanged.',

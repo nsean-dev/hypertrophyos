@@ -2,6 +2,30 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified app error recovery (2026-09-07, task 428):** the four shared error surfaces
+  already had 18 tests covering each behaviour individually. What was pinned by a single sampled
+  context was the criterion that matters most: **no raw stack, class name or unbounded exception
+  text reaches the user.** That holds today by construction - `err` reaches only the boolean
+  predicates (`isStorageFailure`, `isFileReadFailure`, the laterality check) and is never
+  interpolated - and construction is exactly the kind of property that survives right up until
+  someone appends `${err.message}` "to help debugging".
+  It is now asserted as a property over the cross-product of every context the app can raise
+  (`STATIC_FAILURE_COPY` is exported so a newly added context is covered automatically, rather than
+  relying on whoever adds it to also add a test) and eight adversarial error shapes: an Error with a
+  real stack and absolute file path, a DOMException-shaped error with a `name`, a 5,600-character
+  message, a bare string, a plain object, `null`, a number, and a nested `cause`. Three properties:
+  the message never echoes the exception's text/name/stack/path, it stays under 400 characters so a
+  toast can hold it, and it always ends in a next step - "Try again." alone, or "Tap <label>." when
+  an action is offered.
+  Mutation-tested: appending `diagnosticText(err)` to the generic message reddens both leak
+  properties, and dropping the actionless next step reddens the third.
+  **A fourth test was written and deliberately deleted.** It tried to assert that every shipped
+  message reassures the user about their existing data, but "reassuring" is semantic and the regex
+  had to be widened twice for legitimate copy ("is still on this device", "No workouts were
+  changed"). Tuning a pattern until it passes produces a test that cannot fail, which is worse than
+  no test; the objective properties were kept and the subjective one dropped.
+  Gates: 1451 tests / 124 files, lint 0, build green.
+
 - **Design — five audits run against the running app, 15 defects fixed (2026-09-07):** after finding
   the same kinds of problem one screen at a time, the remainder of this pass was done by auditing
   *classes* of defect in the live DOM at 375px. **Every audit was validated against planted failures
