@@ -127,3 +127,50 @@ describe('findRecentPersonalRecords', () => {
     expect(findRecentPersonalRecords([set()], mapping, 85, CUTOFF, 3, undefined, Number.NaN)).toEqual([])
   })
 })
+
+/*
+ * Telling a lifter they hit a personal record is a claim about their training. A false positive is a
+ * lie; a false negative withholds the thing the feature exists for. The running record is a strict
+ * improvement (`est1RM > best`), so matching a previous best is deliberately NOT a record - without
+ * that, repeating your best would congratulate you every session until you got worse.
+ */
+describe('recent PRs: matching a best is not beating it', () => {
+  const MAP = new Map([['slot', 'bench']])
+  const find = (sets: ExerciseSet[]) =>
+    findRecentPersonalRecords(sets, MAP, 80, CUTOFF, 3, undefined, NOW)
+
+  it('does not report a record for a set that only equals the previous best', () => {
+    const records = find([
+      set({ id: 'first', weightKg: 100, loggedAt: NOW - 10 * DAY_MS }),
+      set({ id: 'repeat', weightKg: 100, loggedAt: NOW - 1 * DAY_MS }),
+    ])
+    // The earlier set established the best; repeating it is not an improvement.
+    expect(records.map((record) => record.set.id)).toEqual(['first'])
+  })
+
+  it('reports a record for the smallest genuine improvement over that best', () => {
+    const records = find([
+      set({ id: 'first', weightKg: 100, loggedAt: NOW - 10 * DAY_MS }),
+      set({ id: 'heavier', weightKg: 100.5, loggedAt: NOW - 1 * DAY_MS }),
+    ])
+    expect(records.map((record) => record.set.id)).toEqual(['heavier'])
+  })
+
+  it('does not report a record for a set lighter than the previous best', () => {
+    const records = find([
+      set({ id: 'first', weightKg: 100, loggedAt: NOW - 10 * DAY_MS }),
+      set({ id: 'lighter', weightKg: 99, loggedAt: NOW - 1 * DAY_MS }),
+    ])
+    expect(records.map((record) => record.set.id)).toEqual(['first'])
+  })
+
+  it('compares on estimated 1RM rather than on weight alone', () => {
+    // More reps at a lighter load can still be the better set; the record must follow est-1RM,
+    // otherwise a rep PR at a lighter weight would be silently discarded.
+    const records = find([
+      set({ id: 'heavy-low-reps', weightKg: 100, reps: 1, loggedAt: NOW - 10 * DAY_MS }),
+      set({ id: 'lighter-high-reps', weightKg: 95, reps: 8, loggedAt: NOW - 1 * DAY_MS }),
+    ])
+    expect(records.map((record) => record.set.id)).toEqual(['lighter-high-reps'])
+  })
+})

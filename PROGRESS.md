@@ -2,6 +2,29 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified PR detection boundaries, and queued a determinism bug (2026-09-07, task 469):**
+  `recentPRs` was already well covered - the running record seeing older sets while the window only
+  filters display, an explicit as-of boundary, warm-ups, unknown slots, malformed rows, deterministic
+  tie-breaks. The open criterion was equalling versus exceeding a previous best, which matters
+  because telling a lifter they hit a record is a claim about their training: a false positive is a
+  lie, a false negative withholds the thing the feature exists for.
+  `findPRSetIds` uses `e1 > best`, so matching a best is deliberately **not** a record - without
+  that, repeating your best would congratulate you every session until you got worse. Now pinned,
+  along with the smallest genuine improvement counting, a lighter set not counting, and the
+  comparison being on estimated 1RM rather than weight alone (so a rep PR at a lighter load is not
+  silently discarded). Mutation-tested: changing `>` to `>=` reddens exactly the equalling case.
+  **A real defect was found and deliberately not fixed here.** `findPRSetIds` sorts by `loggedAt`
+  alone, and `Array.prototype.sort` is stable, so for sets sharing an identical millisecond the
+  comparator is a no-op and the input array order decides the answer. Measured with 90kg and 100kg
+  at the same instant: lighter-first marks **both** as PRs, heavier-first marks only the heavier.
+  Same data, different order, different answer - the lighter set earns a badge it did not deserve,
+  having beaten a running best of 0 before the heavier set in that same instant raised it. Identical
+  timestamps are reachable through CSV import, the sample export and `createPastWorkout`.
+  `strength.ts` sits outside this task's `commit_paths`, so rather than widen the change it is
+  queued as **472-pr-detection-tie-ordering** with the measurement, the reachability argument and
+  the acceptance criteria written down.
+  Gates: 1570 tests / 124 files, typecheck green, lint 0.
+
 - **P4 — Chart rendering with degenerate series, and a real bug fixed (2026-09-07, task 470):**
   `Sparkline` guarded a zero-range series (`max - min || 1`) but nothing else. Measured, not
   imagined: a series of `[1, NaN, 3]` emitted `"4.0,NaN 140.0,NaN 276.0,NaN"` - because
