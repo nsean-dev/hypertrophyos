@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { buildPlannedWorkoutReport, buildWorkoutReport } from './workoutReport'
+import type {
+  PlannedWorkoutReportExercise,
+  WorkoutReportInput,
+  WorkoutReportSet,
+} from './workoutReport'
+import { SET_TYPE_LABELS } from './setType'
 
 describe('buildWorkoutReport', () => {
   it('formats a portable workout summary', () => {
@@ -154,5 +160,153 @@ describe('buildWorkoutReport', () => {
     expect(report).toContain('Open sets · reps open')
     expect(report).toContain('2 timed rounds (30s / 45s) · rest 10s')
     expect(report).not.toMatch(/NaN|Infinity/)
+  })
+})
+
+/*
+ * The report is what a lifter shares, so a wrong number here is a publicly wrong number, and a
+ * leaked NaN is a public "NaN". The existing malformed-value test proves that for one shaped input;
+ * these assert it as a property over every field that can arrive broken, plus the empty and
+ * over-counted shapes the builder has to survive.
+ */
+describe('workout report: nothing malformed can reach the shared text', () => {
+  const BROKEN = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, -1, null, undefined] as const
+
+  function baseSet(over: Partial<WorkoutReportSet> = {}): WorkoutReportSet {
+    return { reps: 8, weightKg: 60, isWarmup: false, multiplier: 1, ...over }
+  }
+
+  function report(over: Partial<WorkoutReportInput> = {}): string {
+    return buildWorkoutReport({
+      workoutName: 'Push Day',
+      completedLabel: 'Completed today',
+      volumeKg: 1000,
+      calories: 200,
+      units: 'kg',
+      exercises: [{ name: 'Bench Press', sets: [baseSet()] }],
+      ...over,
+    })
+  }
+
+  const forbidden = /NaN|Infinity|undefined|null|\[object Object\]/
+
+  it.each(BROKEN.map((v) => [String(v), v] as const))(
+    'keeps a broken top-level number (%s) out of the output',
+    (_label, value) => {
+      const text = report({
+        volumeKg: value as number,
+        calories: value as number,
+        durationMin: value as number,
+        completedExerciseCount: value as number,
+      })
+      expect(text).not.toMatch(forbidden)
+    },
+  )
+
+  it.each(BROKEN.map((v) => [String(v), v] as const))(
+    'keeps a broken set-level number (%s) out of the output',
+    (_label, value) => {
+      const text = report({
+        exercises: [{
+          name: 'Bench Press',
+          sets: [baseSet({
+            reps: value as number,
+            weightKg: value as number,
+            multiplier: value as number,
+            partialReps: value as number,
+            durationS: value as number,
+            rir: value as number,
+          })],
+        }],
+      })
+      expect(text).not.toMatch(forbidden)
+    },
+  )
+
+  it('renders a workout with no exercises at all rather than throwing', () => {
+    const text = report({ exercises: [] })
+
+    expect(text).toContain('Push Day')
+    expect(text).toContain('0 exercises')
+    expect(text).not.toMatch(forbidden)
+  })
+
+  it('renders an exercise carrying no sets', () => {
+    const text = report({ exercises: [{ name: 'Bench Press', sets: [] }] })
+
+    expect(text).toContain('Bench Press')
+    expect(text).not.toMatch(forbidden)
+  })
+
+  it('never claims more completed exercises than it lists', () => {
+    // The count comes from the caller and the detail rows from this input; a caller that
+    // over-reports must not produce "9 exercises" above a single row.
+    const text = report({
+      completedExerciseCount: 9,
+      exercises: [{ name: 'Bench Press', sets: [baseSet()] }],
+    })
+    expect(text).toContain('1 exercises')
+  })
+
+  it('falls back to the detail count when the caller gives no count at all', () => {
+    const text = report({
+      completedExerciseCount: undefined,
+      exercises: [
+        { name: 'Bench Press', sets: [baseSet()] },
+        { name: 'Row', sets: [baseSet()] },
+      ],
+    })
+    expect(text).toContain('2 exercises')
+  })
+})
+
+describe('planned report: a prescription with nothing valid still says something', () => {
+  function planned(over: Partial<PlannedWorkoutReportExercise> = {}): string {
+    return buildPlannedWorkoutReport({
+      workoutName: 'Push Day',
+      statusLabel: 'Planned',
+      units: 'kg',
+      exercises: [{
+        name: 'Bench Press',
+        targetSets: null,
+        targetReps: null,
+        targetWeightKg: null,
+        restSeconds: null,
+        ...over,
+      }],
+    })
+  }
+
+  it('says so explicitly when every prescription field is absent', () => {
+    // "Open sets · reps open" is the honest reading of an empty prescription; a blank line would
+    // read as a rendering failure.
+    const text = planned()
+    expect(text).toContain('Bench Press')
+    expect(text).not.toMatch(/NaN|Infinity|undefined|null/)
+    expect(text.split('\n').filter((line) => line.trim() === '')).not.toHaveLength(0)
+  })
+
+  it('keeps a zero rest target, which is a real instruction, and drops a negative one', () => {
+    expect(planned({ restSeconds: 0 })).toContain('rest 0s')
+    expect(planned({ restSeconds: -30 })).not.toContain('rest')
+  })
+
+  it('omits the set-type label only when the type is the default', () => {
+    expect(planned({ setType: 'normal' })).not.toContain(SET_TYPE_LABELS.backoff)
+    expect(planned({ setType: 'backoff' })).toContain(SET_TYPE_LABELS.backoff)
+    expect(planned({ setType: 'amrap' })).toContain(SET_TYPE_LABELS.amrap)
+  })
+
+  it('prefers explicit timed rounds over a single target duration', () => {
+    const text = planned({ roundDurationsS: [30, 45], targetDurationS: 60, targetSets: 3 })
+    expect(text).toContain('2 timed rounds')
+    expect(text).toContain('30s / 45s')
+    expect(text).not.toContain('60s each')
+  })
+
+  it('drops non-positive round durations rather than printing them', () => {
+    const text = planned({ roundDurationsS: [30, 0, -5, Number.NaN] })
+    expect(text).toContain('1 timed rounds')
+    expect(text).not.toMatch(/NaN|-5s|\b0s\b/)
   })
 })
