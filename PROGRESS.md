@@ -2,6 +2,31 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified max-effort boundaries (2026-09-07, task 462):** this engine asks a lifter to load
+  a bar heavily, so each of its five gates is now asserted at its exact value and one step either
+  side rather than by an example sitting comfortably inside the allowed region. Bounds read from
+  `MAX_EFFORT_CONFIG`. Working sets, sessions, recovery percentage, the PR cooldown (where exactly
+  the cooldown is no longer "recent", since the check is a strict `<`) and a set taken to failure.
+  **Mutation testing earned its keep twice here.** Shifting four of the five comparisons by one
+  reddened exactly the test naming each. The fifth - the performance-ratio floor - **reddened
+  nothing**, which exposed that the test pinned nothing at all: a fixture built from a 0.95 *weight*
+  ratio actually produces a 0.967 *performance* ratio, because `setEst1RM` carries a bodyweight term
+  as well as the lifted load, so the case sat well above the floor while looking like a boundary.
+  Two further attempts were needed and both were wrong in instructive ways. Blaming floating point
+  was wrong (`100 * 0.95` is exactly 95). Deriving the exact boundary weight by inverting est-1RM
+  put the ratio a hair *below* the floor, so the at-floor case returned null - a ratio bit-exactly
+  equal to 0.95 is not constructible through the public API, which means `>=` versus `>` is simply
+  not observable here. The test now brackets the floor to a thousandth either side and **states in
+  the file what it cannot pin**, so the next reader treats that as a known limit rather than a gap.
+  One more correction worth recording: the first version of that comment claimed the test catches
+  the floor being "retuned or dropped". Only the second half is true. Because the probes derive from
+  the config, moving the constant from 0.95 to 0.90 moves them too and nothing fails; removing the
+  gate does redden. That is the intended trade-off for config-derived bounds - a retune is a
+  decision, not a regression - and it was verified rather than assumed before the comment was fixed.
+  Also: `tsc` caught an orphaned helper left behind by the rewrite that vitest happily ignored. That
+  is the second time this session the build gate, not the test gate, caught the real problem.
+  Gates: 1535 tests / 124 files, typecheck green, lint 0.
+
 - **P4 — Verified bodyweight load contracts (2026-09-07, task 461):** 246 source lines against 47
   test lines, the thinnest ratio in the repo, and it feeds volume, estimated 1RM and every strength
   signal - so a silent change here moves the numbers a lifter uses to decide next week's load. Two
