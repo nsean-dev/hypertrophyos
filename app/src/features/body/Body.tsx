@@ -374,6 +374,7 @@ function BodyCompositionView() {
           <h2 className="ol-card-title text-ink">Add snapshot</h2>
           <input
             type="date"
+            aria-label="Snapshot date"
             value={form.loggedAt}
             onChange={(e) => updateForm({ loggedAt: e.target.value })}
             className="rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -571,6 +572,7 @@ function ProgressPhotosView() {
           <h2 className="ol-card-title text-ink">Add photo</h2>
           <input
             type="date"
+            aria-label="Photo date"
             value={form.takenAt}
             onChange={(e) => updateForm({ takenAt: e.target.value })}
             className="rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -580,6 +582,7 @@ function ProgressPhotosView() {
           <input
             ref={fileRef}
             type="file"
+            aria-label="Photo file"
             accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
             className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-accent-ink"
