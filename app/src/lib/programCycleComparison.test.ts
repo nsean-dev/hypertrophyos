@@ -204,4 +204,38 @@ describe('program cycle comparison', () => {
   it('returns null when the selected program has no valid logged work', () => {
     expect(summarizeProgramCycleComparison('program-1', [], [], [], 80)).toBeNull()
   })
+
+  it('ignores malformed timestamps, rep counts, timed rows, and non-finite loads', () => {
+    const result = summarizeProgramCycleComparison(
+      'program-1',
+      [workout({ id: 'cycle-0', programCycleIndex: 0 })],
+      [slot({ id: 'slot-0', workoutId: 'cycle-0' })],
+      [
+        set({ id: 'valid', workoutExerciseId: 'slot-0', loggedAt: 10 }),
+        set({ id: 'invalid-time', workoutExerciseId: 'slot-0', loggedAt: Number.NaN }),
+        set({ id: 'invalid-reps', workoutExerciseId: 'slot-0', reps: Number.POSITIVE_INFINITY }),
+        set({ id: 'timed-with-reps', workoutExerciseId: 'slot-0', setType: 'timed', durationS: 60 }),
+        set({ id: 'invalid-load', workoutExerciseId: 'slot-0', weightKg: Number.POSITIVE_INFINITY }),
+      ],
+      80,
+      10,
+    )
+
+    expect(result?.latest).toEqual({
+      cycleIndex: 0,
+      workoutCount: 1,
+      workingSets: 1,
+      reps: 8,
+      volumeKg: 640,
+    })
+    expect(Object.values(result!.latest).every(Number.isFinite)).toBe(true)
+    expect(summarizeProgramCycleComparison(
+      'program-1',
+      [workout({ id: 'cycle-0', programCycleIndex: 0 })],
+      [slot({ id: 'slot-0', workoutId: 'cycle-0' })],
+      [set({ workoutExerciseId: 'slot-0' })],
+      80,
+      Number.NaN,
+    )).toBeNull()
+  })
 })

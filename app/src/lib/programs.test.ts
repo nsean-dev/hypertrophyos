@@ -42,4 +42,16 @@ describe('formatProgramProgress', () => {
       ),
     ).toBe('Cycle 2 of 2 - Day 1 of 4')
   })
+
+  it('falls back safely when imported counts or cursors are non-finite', () => {
+    expect(formatProgramProgress(
+      program({
+        cycleCount: Number.POSITIVE_INFINITY,
+        currentCycleIndex: Number.NaN,
+        currentTemplateIndex: Number.POSITIVE_INFINITY,
+      }),
+      4,
+    )).toBe('Cycle 1 of 1 - Day 1 of 4')
+    expect(formatProgramProgress(program(), Number.NaN)).toBe('No workout days yet')
+  })
 })

@@ -32,6 +32,20 @@ describe('history time boundaries', () => {
     expect(filterRowsAt(snapshots, 10)).toEqual(snapshots.slice(0, 2))
   })
 
+  it('rejects non-finite row and evaluation timestamps', () => {
+    const rows = [
+      { id: 'negative-infinity', loggedAt: Number.NEGATIVE_INFINITY },
+      { id: 'nan', loggedAt: Number.NaN },
+      { id: 'finite', loggedAt: 10 },
+    ]
+
+    expect(filterRowsAt(rows, 10)).toEqual([rows[2]])
+    expect(filterRowsAt(rows, Number.NaN)).toEqual([])
+    expect(isWorkoutVisibleAt({ startedAt: Number.NaN, completedAt: 10 }, 10)).toBe(false)
+    expect(isWorkoutVisibleAt({ startedAt: 10, completedAt: Number.POSITIVE_INFINITY }, 10)).toBe(false)
+    expect(isWorkoutVisibleAt({ startedAt: 10, completedAt: 10 }, Number.NaN)).toBe(false)
+  })
+
   it('supports timestamp fields other than loggedAt', () => {
     const photos = [
       { id: 'past', takenAt: 9 },

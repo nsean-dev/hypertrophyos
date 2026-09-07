@@ -5,17 +5,27 @@ import { bodyweightWorkingLoadKg, isBodyweightExercise } from './bodyweightLoad'
 import { effectiveRepCredit } from './reps'
 import type { ExerciseSet } from '../types'
 
+function hasFiniteLoadInputs(set: ExerciseSet): boolean {
+  return Number.isFinite(set.multiplier) &&
+    set.multiplier >= 0 &&
+    (set.weightKg == null || (Number.isFinite(set.weightKg) && set.weightKg >= 0))
+}
+
+function normalizedMultiplier(set: ExerciseSet): number {
+  return set.multiplier || 1
+}
+
 /** Effective load (kg-reps) for a single set. Partial reps add conservative load credit. */
 export function effectiveLoad(set: ExerciseSet): number {
-  if (set.weightKg == null) return 0
+  if (set.weightKg == null || !hasFiniteLoadInputs(set)) return 0
   const reps = effectiveRepCredit(set)
   if (reps <= 0) return 0
-  return reps * set.weightKg * (set.multiplier || 1)
+  return reps * set.weightKg * normalizedMultiplier(set)
 }
 
 /** True if the set is a working (non-warmup) set with reps logged. */
 export function isWorkingSet(set: ExerciseSet): boolean {
-  return !set.isWarmup && set.reps != null
+  return !set.isWarmup && hasFiniteLoadInputs(set) && effectiveRepCredit(set) > 0
 }
 
 /** Total working-set volume (kg) across a collection of sets. */
@@ -57,10 +67,10 @@ export function volumeMixForSet(
   const exercise = getExercise(exerciseId)
   if (!exercise) return EMPTY_VOLUME_MIX
 
-  const multiplier = Math.max(0, set.multiplier || 1)
+  const multiplier = normalizedMultiplier(set)
   const reps = effectiveRepCredit(set)
   if (reps <= 0) return EMPTY_VOLUME_MIX
-  const externalLoadKg = reps * Math.max(0, set.weightKg ?? 0) * multiplier
+  const externalLoadKg = reps * (set.weightKg ?? 0) * multiplier
   if (!isBodyweightExercise(exercise)) {
     return { externalLoadKg, bodyweightProxyKg: 0, totalKg: externalLoadKg }
   }
@@ -88,9 +98,9 @@ export function summarizeVolumeMix(
 ): VolumeMixSummary {
   const summary: VolumeMixSummary = { ...EMPTY_VOLUME_MIX, workingSets: 0 }
   for (const set of sets) {
-    if (isWorkingSet(set)) summary.workingSets += 1
     const exerciseId = exerciseIdByWe.get(set.workoutExerciseId)
     if (!exerciseId) continue
+    if (isWorkingSet(set)) summary.workingSets += 1
     const mix = volumeMixForSet(set, exerciseId, bodyweightKg)
     summary.externalLoadKg += mix.externalLoadKg
     summary.bodyweightProxyKg += mix.bodyweightProxyKg

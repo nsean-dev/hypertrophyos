@@ -1,7 +1,7 @@
 import { getExercise } from '../db/content'
 import type { ExerciseSet, Workout, WorkoutExercise } from '../types'
 import { isWorkoutVisibleAt } from './historyTime'
-import { volumeMixForSet } from './volume'
+import { isWorkingSet, volumeMixForSet } from './volume'
 
 export interface ProgramCycleSummary {
   cycleIndex: number
@@ -17,7 +17,7 @@ export interface ProgramCycleComparison {
 }
 
 function isWorkingRepSet(set: ExerciseSet): set is ExerciseSet & { reps: number } {
-  return !set.isWarmup && set.reps != null && set.reps > 0
+  return isWorkingSet(set) && typeof set.reps === 'number' && Number.isFinite(set.reps)
 }
 
 /**
@@ -34,6 +34,8 @@ export function summarizeProgramCycleComparison(
   bodyweightKg: number,
   asOf = Date.now(),
 ): ProgramCycleComparison | null {
+  if (!Number.isFinite(asOf) || !Number.isFinite(bodyweightKg) || bodyweightKg < 0) return null
+
   const programWorkouts = new Map<string, Workout>()
   for (const workout of workouts) {
     if (workout.programId !== programId || workout.programCycleIndex == null) continue
@@ -49,7 +51,7 @@ export function summarizeProgramCycleComparison(
 
   const cycles = new Map<number, { workoutIds: Set<string>; workingSets: number; reps: number; volumeKg: number }>()
   for (const set of sets) {
-    if (set.loggedAt > asOf) continue
+    if (!Number.isFinite(set.loggedAt) || set.loggedAt > asOf) continue
     if (!isWorkingRepSet(set)) continue
     const slot = slotById.get(set.workoutExerciseId)
     if (!slot || !getExercise(slot.exerciseId)) continue

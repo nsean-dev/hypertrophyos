@@ -25,7 +25,7 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
     const minLoggedAt = now - RECENT_PR_WINDOW_DAYS * 24 * 60 * 60 * 1000
     // Load the complete selected scope so PR detection can compare against the all-time running
     // record. The 30-day window is only for which already-validated records we display.
-    const sets = await loadAnalyticsSets(programId)
+    const sets = await loadAnalyticsSets(programId, undefined, now)
 
     // Get exercise map for sets
     const workoutExerciseIds = [...new Set(sets.map(s => s.workoutExerciseId))]

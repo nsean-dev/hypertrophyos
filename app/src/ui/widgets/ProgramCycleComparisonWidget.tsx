@@ -45,10 +45,11 @@ export function ProgramCycleComparisonWidget() {
   }, [])
   const comparison = useLiveQuery(async () => {
     if (!activeProgram) return null
+    const now = Date.now()
     const [workouts, workoutExercises, sets] = await Promise.all([
       db.workouts.toArray(),
       db.workoutExercises.toArray(),
-      loadAnalyticsSets(activeProgram.id),
+      loadAnalyticsSets(activeProgram.id, undefined, now),
     ])
     return summarizeProgramCycleComparison(
       activeProgram.id,
@@ -56,7 +57,7 @@ export function ProgramCycleComparisonWidget() {
       workoutExercises,
       sets,
       settings.bodyweightKg,
-      Date.now(),
+      now,
     )
   }, [activeProgram?.id, settings.bodyweightKg])
 

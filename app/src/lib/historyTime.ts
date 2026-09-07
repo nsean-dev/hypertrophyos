@@ -5,8 +5,9 @@ export function isWorkoutVisibleAt(
   workout: Pick<Workout, 'startedAt' | 'completedAt'>,
   asOf: number,
 ): boolean {
-  return (workout.startedAt == null || workout.startedAt <= asOf) &&
-    (workout.completedAt == null || workout.completedAt <= asOf)
+  if (!Number.isFinite(asOf)) return false
+  return (workout.startedAt == null || (Number.isFinite(workout.startedAt) && workout.startedAt <= asOf)) &&
+    (workout.completedAt == null || (Number.isFinite(workout.completedAt) && workout.completedAt <= asOf))
 }
 
 /** Keep timestamped source rows that have occurred by the evaluation time, including the boundary. */
@@ -15,7 +16,11 @@ export function filterTimestampedAt<T>(
   timestamp: (row: T) => number,
   asOf: number,
 ): T[] {
-  return rows.filter((row) => timestamp(row) <= asOf)
+  if (!Number.isFinite(asOf)) return []
+  return rows.filter((row) => {
+    const value = timestamp(row)
+    return Number.isFinite(value) && value <= asOf
+  })
 }
 
 export function filterRowsAt<T extends { loggedAt: number }>(rows: readonly T[], asOf: number): T[] {

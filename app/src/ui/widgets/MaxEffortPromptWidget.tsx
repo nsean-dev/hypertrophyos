@@ -8,7 +8,7 @@ import {
   type MaxEffortExerciseHistory,
 } from '../../engines/maxEffort'
 import { formatWeight } from '../../lib/units'
-import { useRecovery, useSettings } from '../hooks'
+import { loadAnalyticsSets, useRecovery, useSettings } from '../hooks'
 import { DumbbellIcon } from '../icons'
 import type { ExerciseSet } from '../../types'
 import type { ReactNode } from 'react'
@@ -37,10 +37,11 @@ export function MaxEffortPromptWidget() {
   const prompt = useLiveQuery(async () => {
     if (!recovery) return null
     const now = Date.now()
-    const sets = await db.exerciseSets
-      .where('loggedAt')
-      .aboveOrEqual(now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS)
-      .toArray()
+    const sets = await loadAnalyticsSets(
+      undefined,
+      now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS,
+      now,
+    )
     const workoutExerciseIds = [...new Set(sets.map((set) => set.workoutExerciseId))]
     const workoutExercises = await db.workoutExercises.bulkGet(workoutExerciseIds)
     const workoutExerciseById = new Map(

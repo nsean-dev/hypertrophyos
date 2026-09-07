@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Aligned dashboard as-of boundaries and malformed-row safety (2026-09-07, task 423):**
+  The dashboard set loader now accepts a caller-captured inclusive `asOf` timestamp, so recovery,
+  strength, target, volume, top-exercise, PR, max-effort, and cycle-comparison pipelines evaluate
+  one consistent source snapshot. Strength trend and recovery snapshot hooks expose that boundary
+  alongside their derived values for consumers that need to render paired results. Future-dated
+  sets and body snapshots remain local/exportable source data but cannot affect current derived
+  cards; exact-boundary rows remain eligible. Shared time, volume, program-progress, recent-PR,
+  and cycle-comparison helpers now reject non-finite imported timestamps and numeric inputs instead
+  of leaking NaN/Infinity into counts, totals, or labels. Regression coverage includes loading/empty
+  widget behavior, future rows, explicit as-of reuse, malformed source rows, and all changed helper
+  contracts. Gates: 124 test files / 1,503 tests passed, lint 0, build green, public-build check
+  green, `git diff --check` clean.
+
 - **P4 — Verified composed body states (2026-09-07, task 424):** `Body` already had 12 tests
   (unresolved hooks for recovery/composition/strength, opening straight onto composition from the
   dashboard, drilling into muscle detail and back, the no-weighted-sets explanation, blank and

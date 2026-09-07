@@ -11,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   settings: { units: 'kg' as const, bodyweightKg: 85 },
   liveValue: undefined as unknown,
   useLiveQuery: vi.fn(),
+  loadAnalyticsSets: vi.fn(),
   db: {
-    exerciseSets: { where: vi.fn() },
     workoutExercises: { bulkGet: vi.fn() },
   },
 }))
@@ -23,6 +23,7 @@ vi.mock('../../db/db', () => ({
 }))
 vi.mock('../../db/content', () => ({ getExercise: vi.fn() }))
 vi.mock('../hooks', () => ({
+  loadAnalyticsSets: (...args: unknown[]) => mocks.loadAnalyticsSets(...args),
   useRecovery: () => mocks.recovery,
   useSettings: () => mocks.settings,
 }))
@@ -33,7 +34,7 @@ describe('MaxEffortPromptWidget', () => {
     mocks.settings = { units: 'kg', bodyweightKg: 85 }
     mocks.liveValue = undefined
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValue)
-    mocks.db.exerciseSets.where.mockReset()
+    mocks.loadAnalyticsSets.mockReset().mockResolvedValue([])
     mocks.db.workoutExercises.bulkGet.mockReset()
   })
 
@@ -42,12 +43,9 @@ describe('MaxEffortPromptWidget', () => {
     vi.restoreAllMocks()
   })
 
-  it('uses an inclusive lower bound for the lookback query', async () => {
+  it('uses one inclusive as-of boundary for the lookback query', async () => {
     const now = 1_700_000_000_000
     vi.spyOn(Date, 'now').mockReturnValue(now)
-    const toArray = vi.fn().mockResolvedValue([])
-    const aboveOrEqual = vi.fn().mockReturnValue({ toArray })
-    mocks.db.exerciseSets.where.mockReturnValue({ aboveOrEqual })
     mocks.db.workoutExercises.bulkGet.mockResolvedValue([])
     mocks.recovery = []
     mocks.liveValue = null
@@ -58,9 +56,10 @@ describe('MaxEffortPromptWidget', () => {
     expect(loadPrompt).toBeTypeOf('function')
     await loadPrompt?.()
 
-    expect(mocks.db.exerciseSets.where).toHaveBeenCalledWith('loggedAt')
-    expect(aboveOrEqual).toHaveBeenCalledWith(
+    expect(mocks.loadAnalyticsSets).toHaveBeenCalledWith(
+      undefined,
       now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS,
+      now,
     )
   })
 

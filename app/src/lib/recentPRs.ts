@@ -27,9 +27,18 @@ export function findRecentPersonalRecords(
   cfg: StrengthConfig = STRENGTH_CONFIG,
   asOf = Date.now(),
 ): RecentPersonalRecord[] {
+  if (!Number.isFinite(bodyweightKg) || !Number.isFinite(minLoggedAt) || !Number.isFinite(asOf)) return []
+
   const setsByExercise = new Map<string, ExerciseSet[]>()
   for (const set of sets) {
-    if (set.loggedAt > asOf) continue
+    if (
+      !Number.isFinite(set.loggedAt) ||
+      !Number.isFinite(set.reps) ||
+      (set.weightKg != null && !Number.isFinite(set.weightKg)) ||
+      !Number.isFinite(set.multiplier) ||
+      set.multiplier < 0 ||
+      set.loggedAt > asOf
+    ) continue
     const exerciseId = exerciseIdByWorkoutExercise.get(set.workoutExerciseId)
     if (!exerciseId) continue
     const exerciseSets = setsByExercise.get(exerciseId) ?? []

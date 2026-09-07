@@ -112,4 +112,18 @@ describe('findRecentPersonalRecords', () => {
     expect(result).toHaveLength(1)
     expect(result[0].set.id).toBe('pullup-pr')
   })
+
+  it('rejects malformed boundaries and non-finite source rows', () => {
+    const mapping = new Map([['slot', 'Barbell_Bench_Press_-_Medium_Grip']])
+    const malformed = [
+      set({ id: 'nan-time', loggedAt: Number.NaN }),
+      set({ id: 'infinite-time', loggedAt: Number.POSITIVE_INFINITY }),
+      set({ id: 'infinite-load', weightKg: Number.POSITIVE_INFINITY }),
+      set({ id: 'infinite-reps', reps: Number.POSITIVE_INFINITY }),
+    ]
+
+    expect(findRecentPersonalRecords(malformed, mapping, 85, CUTOFF, 3, undefined, NOW)).toEqual([])
+    expect(findRecentPersonalRecords([set()], mapping, 85, Number.NaN, 3, undefined, NOW)).toEqual([])
+    expect(findRecentPersonalRecords([set()], mapping, 85, CUTOFF, 3, undefined, Number.NaN)).toEqual([])
+  })
 })

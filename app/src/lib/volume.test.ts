@@ -124,4 +124,29 @@ describe('volume', () => {
       workingSets: 2,
     })
   })
+
+  it('excludes malformed rep rows and unresolved exercise links without producing non-finite totals', () => {
+    const sets = [
+      set({ id: 'valid', workoutExerciseId: 'loaded', reps: 8, weightKg: 80 }),
+      set({ id: 'timed-with-reps', workoutExerciseId: 'loaded', setType: 'timed', durationS: 60 }),
+      set({ id: 'duration-with-reps', workoutExerciseId: 'loaded', durationS: 60 }),
+      set({ id: 'infinite-weight', workoutExerciseId: 'loaded', weightKg: Number.POSITIVE_INFINITY }),
+      set({ id: 'infinite-multiplier', workoutExerciseId: 'loaded', multiplier: Number.POSITIVE_INFINITY }),
+      set({ id: 'unresolved', workoutExerciseId: 'missing' }),
+    ]
+
+    const summary = summarizeVolumeMix(
+      sets,
+      new Map([['loaded', 'Barbell_Bench_Press_-_Medium_Grip']]),
+      80,
+    )
+
+    expect(summary).toEqual({
+      externalLoadKg: 640,
+      bodyweightProxyKg: 0,
+      totalKg: 640,
+      workingSets: 1,
+    })
+    expect(Object.values(summary).every(Number.isFinite)).toBe(true)
+  })
 })
