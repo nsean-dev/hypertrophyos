@@ -2,6 +2,43 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design — five audits run against the running app, 15 defects fixed (2026-09-07):** after finding
+  the same kinds of problem one screen at a time, the remainder of this pass was done by auditing
+  *classes* of defect in the live DOM at 375px. **Every audit was validated against planted failures
+  before its result was believed** - the point being that a sweep returning zero and a sweep that
+  cannot detect anything look identical. Method and results, so this can be re-run rather than
+  rediscovered:
+
+  | audit | how it detects | validation | found |
+  | --- | --- | --- | --- |
+  | undefined colour token | class emits no rule, so the property computes to `rgba(0,0,0,0)` | a real token resolves, a made-up one does not | `surface-muted`, `bg-canvas`, `bg-surface-1` - 13 elements with no background |
+  | contrast | walk text nodes, composite the effective background through transparent ancestors, apply the WCAG threshold for the element's real size/weight | plant two known-bad pairs and one known-good | 8 failures, worst 1.74:1 |
+  | touch target | measure every interactive element against the 44px floor | plant a 20x20 and a 48x48 control | `<summary>` at 16-20px |
+  | clipped text | `scrollWidth > clientWidth` on boxes that actually clip | plant a narrow `overflow:hidden` box, a short one, and a scrollable one | 0 remaining (2 had been fixed by eye) |
+  | accessible name | aria-label / labelledby / title / text / wrapping label / label[for] / placeholder | plant a named and an unnamed control | 3 unnamed Body form inputs |
+  | focus-ring coverage | focusable elements not matched by the `:focus-visible` selector list | plant a `tabindex` div and a `role=button` | 0 uncovered (after the `<summary>` fix) |
+
+  Final state, swept at 375px and 320px across six screens, the three Body tabs and the set logger:
+  7,482 elements and 575 focusable controls; **zero** contrast failures, zero touch violations, zero
+  clipped text, zero unnamed controls, zero uncovered focusables, and `scrollWidth === clientWidth`
+  everywhere - which also confirms the no-horizontal-overflow claim `index.css` makes for 320px.
+
+  Two root causes are worth remembering because both are "a list that looks complete until you set it
+  beside the list next to it". `brand` (#E85D00) clears 4.5:1 only barely on a plain background
+  (4.67 on surface, 5.13 on base), so *any* tint behind it or `/80` on it drops it under - five
+  separate failures, one cause. And the focus-ring rule named seven selectors while the touch-target
+  rule beside it named six; the missing one was `summary`, so seven disclosure triangles were
+  keyboard-focusable with a proper ring and 16px tall to a thumb.
+
+  Two audit controls initially "failed" and were wrong in the same way: a planted undersized control
+  came back 44x44 because the app's own coarse-pointer floor had resized it. The audits were right
+  and the assertions were stale. A separate reading was taken against styles that had not been
+  applied at all, because a `tailwind.config.js` change needs a dev-server restart to take effect -
+  a verification that silently measures nothing looks exactly like a passing one.
+
+  Commits: `3a51a18`, `688cb2c`, `ff6e966`, `fdbbc56`, `533fa36` (and the earlier `7bc9115`,
+  `9382c2c`, `45d1b01`). Gates on the last full run: 1419 tests / 124 files, lint 0, build green.
+
 - **P4 — Verified starter-program and portable program-pack contracts (2026-09-07, task 422):**
   authored starter entries now resolve only against the bundled exercise library and fail closed as
   one catalog item when their slug, cadence, schedule, day count, labels, prescriptions, or any
