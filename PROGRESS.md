@@ -36,6 +36,22 @@
   applied at all, because a `tailwind.config.js` change needs a dev-server restart to take effect -
   a verification that silently measures nothing looks exactly like a passing one.
 
+  A seventh pass, content resilience, found **nothing** - recorded so it is not redone. Driven with
+  the catalog's own worst case rather than invented strings: the longest exercise name is 58
+  characters ("Lying Close-Grip Barbell Triceps Extension Behind The Head"). It wraps to four lines
+  in the Library's 129px column and two lines inside a workout card, with no clipping and no
+  horizontal overflow; a 68-character workout name scrolls inside its own input, which is correct
+  input behaviour rather than a defect; and every set-grid field has 82-191px of text width against
+  the 56px that `99999.5` needs at the 16px touch floor.
+
+  That pass did surface one piece of misinformation, now corrected in `index.css`: the spinner-hiding
+  rules were captioned "for a cleaner log grid", but the log grid renders 24 inputs and **none** is
+  `type='number'` - they are bare `<input>`s with `inputMode="numeric"`, which have no spinners. The
+  rules still earn their place on the genuine `type='number'` fields elsewhere, so only the reason
+  was wrong. The same investigation re-confirmed the trap the touch-target comment records: those
+  grid inputs carry no `type` attribute, so `input[type='text']` does not match them while the
+  `.type` property still reads "text".
+
   Commits: `3a51a18`, `688cb2c`, `ff6e966`, `fdbbc56`, `533fa36` (and the earlier `7bc9115`,
   `9382c2c`, `45d1b01`). Gates on the last full run: 1419 tests / 124 files, lint 0, build green.
 

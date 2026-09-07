@@ -226,7 +226,20 @@ body {
   }
 }
 
-/* Hide number-input spinners for a cleaner log grid */
+/*
+ * Hide number-input spinners.
+ *
+ * NOT for the log grid, despite what this comment used to say: measured in the running app, that
+ * grid renders 24 inputs and none of them is `type='number'` - they are bare `<input>` elements
+ * with `inputMode="numeric"`, which have no spinners to hide. These rules still earn their place on
+ * the real `type='number'` fields elsewhere (the workout rest override, the onboarding number
+ * fields, the body-metric fields), so they stay; only the reason was wrong.
+ *
+ * Worth knowing when editing selectors here: those grid inputs carry no `type` attribute at all, so
+ * `input[type='text']` does not match them while the `.type` PROPERTY still reads "text". That is
+ * the same trap the touch-target comment above records, and it is why the rules there are written
+ * as `input:not([type='hidden'])` rather than as a list of positive type selectors.
+ */
 input[type='number']::-webkit-inner-spin-button,
 input[type='number']::-webkit-outer-spin-button {
   -webkit-appearance: none;
