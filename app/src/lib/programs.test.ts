@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatProgramProgress } from './programs'
+import { formatProgramProgress, resolveProgramDayPosition } from './programs'
 import type { Program } from '../types'
 
 function program(p: Partial<Program> = {}): Program {
@@ -53,5 +53,24 @@ describe('formatProgramProgress', () => {
       4,
     )).toBe('Cycle 1 of 1 - Day 1 of 4')
     expect(formatProgramProgress(program(), Number.NaN)).toBe('No workout days yet')
+    expect(resolveProgramDayPosition(Number.POSITIVE_INFINITY, 4)).toEqual({
+      index: 0,
+      number: 1,
+      total: 4,
+      progressPct: 0,
+    })
+    expect(resolveProgramDayPosition(99, 4.9)).toEqual({
+      index: 3,
+      number: 4,
+      total: 4,
+      progressPct: 75,
+    })
+    expect(resolveProgramDayPosition(-99, 4)).toEqual({
+      index: 0,
+      number: 1,
+      total: 4,
+      progressPct: 0,
+    })
+    expect(resolveProgramDayPosition(0, Number.NEGATIVE_INFINITY)).toBeNull()
   })
 })

@@ -189,8 +189,8 @@ export async function buildEnhancedWorkoutReport(
   if (!workout) {
     throw new Error(`Workout ${workoutId} not found`)
   }
-  const reportAtCandidate = workoutReportAsOf(workout, Date.now())
-  const reportAt = Number.isFinite(reportAtCandidate) ? reportAtCandidate : Date.now()
+  const now = Date.now()
+  const reportAt = workoutReportAsOf(workout, now)
 
   // Fetch workout exercises and sets
   const workoutExercises = (await db.workoutExercises

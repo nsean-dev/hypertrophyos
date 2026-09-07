@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   liveValues: [] as unknown[],
   useLiveQuery: vi.fn(),
   settings: { units: 'kg' as const },
+  db: { bodyMetrics: { orderBy: vi.fn() } },
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -18,7 +19,7 @@ vi.mock('dexie-react-hooks', () => ({
 }))
 
 vi.mock('../../db/db', () => ({
-  db: { bodyMetrics: {} },
+  db: mocks.db,
 }))
 
 vi.mock('../hooks', () => ({
@@ -45,6 +46,9 @@ describe('BodyCompositionWidget', () => {
     mocks.liveValues = []
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValues.shift())
     mocks.settings.units = 'kg'
+    mocks.db.bodyMetrics.orderBy.mockReset().mockReturnValue({
+      reverse: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
   })
 
   afterEach(() => {
@@ -53,10 +57,13 @@ describe('BodyCompositionWidget', () => {
   })
 
   it('shows the local composition trend and links to the Body composition view', () => {
-    mocks.liveValues = [[
-      metric('new', 3, 83, 20),
-      metric('old', 2, 82, 18),
-    ]]
+    mocks.liveValues = [{
+      asOf: 3,
+      metrics: [
+        metric('new', 3, 83, 20),
+        metric('old', 2, 82, 18),
+      ],
+    }]
 
     render(
       <MemoryRouter>
@@ -76,7 +83,7 @@ describe('BodyCompositionWidget', () => {
   })
 
   it('explains the empty local state without inventing measurements', () => {
-    mocks.liveValues = [[]]
+    mocks.liveValues = [{ asOf: 10, metrics: [] }]
 
     render(
       <MemoryRouter>
@@ -90,11 +97,13 @@ describe('BodyCompositionWidget', () => {
   })
 
   it('does not promote a future snapshot into the current trend', () => {
-    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(10)
-    mocks.liveValues = [[
-      metric('future', 11, 99, 30),
-      metric('current', 10, 83, 20),
-    ]]
+    mocks.liveValues = [{
+      asOf: 10,
+      metrics: [
+        metric('future', 11, 99, 30),
+        metric('current', 10, 83, 20),
+      ],
+    }]
 
     render(
       <MemoryRouter>
@@ -106,6 +115,31 @@ describe('BodyCompositionWidget', () => {
     expect(screen.getByText('20%')).toBeVisible()
     expect(screen.queryByText('99 kg')).toBeNull()
     expect(screen.queryByText('30%')).toBeNull()
-    nowSpy.mockRestore()
+  })
+
+  it('captures one boundary before reading body metrics', async () => {
+    const events: string[] = []
+    const toArray = vi.fn().mockImplementation(async () => {
+      events.push('read')
+      return []
+    })
+    mocks.db.bodyMetrics.orderBy.mockReturnValue({
+      reverse: vi.fn().mockReturnValue({ toArray }),
+    })
+    let query: (() => Promise<unknown>) | undefined
+    mocks.useLiveQuery.mockImplementation((candidate: () => Promise<unknown>) => {
+      query = candidate
+      return undefined
+    })
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => {
+      events.push('clock')
+      return 10
+    })
+
+    render(<MemoryRouter><BodyCompositionWidget /></MemoryRouter>)
+    await expect(query?.()).resolves.toEqual({ asOf: 10, metrics: [] })
+
+    expect(clock).toHaveBeenCalledTimes(1)
+    expect(events).toEqual(['clock', 'read'])
   })
 })

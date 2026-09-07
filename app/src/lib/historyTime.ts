@@ -37,5 +37,7 @@ export function workoutReportAsOf(
   workout: Pick<Workout, 'completedAt'>,
   now: number,
 ): number {
-  return workout.completedAt ?? now
+  return workout.completedAt != null && Number.isFinite(workout.completedAt)
+    ? workout.completedAt
+    : now
 }

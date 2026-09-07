@@ -10,18 +10,20 @@ import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
 
 export function ProgramAdherenceWidget() {
-  const activeProgram = useLiveQuery(async () => {
-    const programs = await db.programs.where('status').equals('active').toArray()
-    return programs[0] ?? null
+  const snapshot = useLiveQuery(async () => {
+    const asOf = Date.now()
+    const [programs, completedWorkouts] = await Promise.all([
+      db.programs.where('status').equals('active').toArray(),
+      db.workouts.where('status').equals('completed').toArray(),
+    ])
+    return { asOf, activeProgram: programs[0] ?? null, completedWorkouts }
   }, [])
 
-  const completedWorkouts = useLiveQuery(async () => {
-    return db.workouts.where('status').equals('completed').toArray()
-  }, [])
-
-  if (activeProgram === undefined || completedWorkouts === undefined) {
+  if (snapshot === undefined) {
     return <LoadingState label="Loading program adherence" variant="skeleton" title="Program adherence" />
   }
+
+  const { activeProgram, completedWorkouts, asOf } = snapshot
 
   if (!activeProgram) {
     return (
@@ -33,7 +35,7 @@ export function ProgramAdherenceWidget() {
     )
   }
 
-  const adherence = computeProgramAdherence(activeProgram, completedWorkouts, { now: Date.now() })
+  const adherence = computeProgramAdherence(activeProgram, completedWorkouts, { now: asOf })
 
   const getAdherenceColor = (rate: number) => {
     if (rate >= 90) return 'text-success'

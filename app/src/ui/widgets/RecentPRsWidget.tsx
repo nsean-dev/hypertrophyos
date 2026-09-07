@@ -20,7 +20,7 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
   const settings = useSettings()
   const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
   
-  const recentPRs = useLiveQuery(async () => {
+  const recentPRSnapshot = useLiveQuery(async () => {
     const now = Date.now()
     const minLoggedAt = now - RECENT_PR_WINDOW_DAYS * 24 * 60 * 60 * 1000
     // Load the complete selected scope so PR detection can compare against the all-time running
@@ -43,14 +43,15 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
       STRENGTH_CONFIG,
       now,
     )
-    return records.flatMap((record) => {
+    const visibleRecords = records.flatMap((record) => {
       const exercise = getExercise(record.exerciseId)
       if (!exercise) return []
       return [{ set: record.set, est1RM: record.est1RMKg, exerciseName: exercise.name }]
     })
+    return { asOf: now, records: visibleRecords }
   }, [settings.bodyweightKg, programId])
 
-  if (!recentPRs) {
+  if (!recentPRSnapshot) {
     return (
       <LoadingState
         label="Loading recent personal records"
@@ -60,6 +61,8 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
       />
     )
   }
+
+  const { asOf, records: recentPRs } = recentPRSnapshot
 
   if (recentPRs.length === 0) {
     return (
@@ -72,8 +75,7 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
 
   const formatDate = (timestamp: number) => {
     const date = new Date(timestamp)
-    const now = new Date()
-    const diffDays = Math.floor((now.getTime() - timestamp) / (1000 * 60 * 60 * 24))
+    const diffDays = Math.floor((asOf - timestamp) / (1000 * 60 * 60 * 24))
     
     if (diffDays === 0) return 'Today'
     if (diffDays === 1) return 'Yesterday'

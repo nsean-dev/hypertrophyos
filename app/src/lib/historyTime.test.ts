@@ -58,5 +58,7 @@ describe('history time boundaries', () => {
   it('uses a completed workout timestamp as the report boundary and now for live rows', () => {
     expect(workoutReportAsOf({ completedAt: 10 }, 20)).toBe(10)
     expect(workoutReportAsOf({ completedAt: null }, 20)).toBe(20)
+    expect(workoutReportAsOf({ completedAt: Number.NaN }, 20)).toBe(20)
+    expect(workoutReportAsOf({ completedAt: Number.POSITIVE_INFINITY }, 20)).toBe(20)
   })
 })

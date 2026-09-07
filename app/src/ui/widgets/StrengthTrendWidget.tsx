@@ -1,4 +1,4 @@
-import { useStrength, useStrengthSeries } from '../hooks'
+import { useStrengthTrend } from '../hooks'
 import { muscleName } from '../../lib/muscleMap'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import Sparkline from '../Sparkline'
@@ -11,11 +11,10 @@ interface StrengthTrendWidgetProps {
 }
 
 export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: StrengthTrendWidgetProps = {}) {
-  const strength = useStrength(programId)
-  const strengthSeries = useStrengthSeries(8, programId) // Last 8 weeks, one point per active day
+  const snapshot = useStrengthTrend(8, programId) // Last 8 weeks, one point per active day
   const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
 
-  if (!strength || !strengthSeries) {
+  if (!snapshot) {
     return (
       <LoadingState
         label="Loading strength trend"
@@ -25,6 +24,8 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
       />
     )
   }
+
+  const { strength, series: strengthSeries } = snapshot
 
   if (strengthSeries.length === 0) {
     return (

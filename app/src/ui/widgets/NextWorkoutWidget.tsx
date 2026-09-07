@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { listProgramDaySummaries } from '../../db/operations'
+import { resolveProgramDayPosition } from '../../lib/programs'
 import { PlayIcon } from '../icons'
 import { Button } from '../index'
 import LoadingState from '../LoadingState'
@@ -30,13 +31,11 @@ export function NextWorkoutWidget({
     return listProgramDaySummaries(activeProgram.id)
   }, [activeProgram?.id])
 
-  const nextWorkoutDay = activeProgram && activeProgramDays && activeProgramDays.length > 0
-    ? activeProgramDays[
-        Math.min(
-          Math.max(Math.round(activeProgram.currentTemplateIndex), 0),
-          activeProgramDays.length - 1
-        )
-      ]
+  const dayPosition = activeProgram && activeProgramDays
+    ? resolveProgramDayPosition(activeProgram.currentTemplateIndex, activeProgramDays.length)
+    : null
+  const nextWorkoutDay = dayPosition && activeProgramDays
+    ? activeProgramDays[dayPosition.index]
     : null
 
   if (activeProgram === undefined || activeProgramDays === undefined) {
@@ -53,7 +52,7 @@ export function NextWorkoutWidget({
     )
   }
 
-  if (!nextWorkoutDay) {
+  if (!nextWorkoutDay || !dayPosition) {
     return (
       <EmptyState
         title="No upcoming program day"
@@ -63,9 +62,7 @@ export function NextWorkoutWidget({
     )
   }
 
-  const progressPercent = activeProgram.currentTemplateIndex >= 0 && activeProgramDays
-    ? Math.round((activeProgram.currentTemplateIndex / activeProgramDays.length) * 100)
-    : 0
+  const progressPercent = dayPosition.progressPct
   const isRestDay = nextWorkoutDay.template.isRestDay === true
   const isEmptyTrainingDay = !isRestDay && nextWorkoutDay.exerciseCount === 0
   const actionAvailable = !isEmptyTrainingDay && (isRestDay ? onSkipRestDay != null : onStartWorkout != null)
@@ -79,7 +76,7 @@ export function NextWorkoutWidget({
           <p className="mt-1 text-sm text-muted">
             {isRestDay
               ? `${activeProgram.name} • Rest day`
-              : `${activeProgram.name} • Day ${Math.floor(activeProgram.currentTemplateIndex) + 1} of ${activeProgramDays?.length || 0}`}
+              : `${activeProgram.name} • Day ${dayPosition.number} of ${dayPosition.total}`}
           </p>
           <div className="mt-2 flex items-center gap-2">
             <div className="flex-1 h-2 rounded-full bg-ink/10 overflow-hidden">

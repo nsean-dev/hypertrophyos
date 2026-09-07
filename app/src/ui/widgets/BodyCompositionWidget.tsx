@@ -56,17 +56,18 @@ function MetricTrend({
 }
 
 export function BodyCompositionWidget() {
-  const metrics = useLiveQuery(
-    () => db.bodyMetrics.orderBy('loggedAt').reverse().toArray(),
-    [],
-  )
+  const snapshot = useLiveQuery(async () => {
+    const asOf = Date.now()
+    const metrics = await db.bodyMetrics.orderBy('loggedAt').reverse().toArray()
+    return { asOf, metrics }
+  }, [])
   const settings = useSettings()
 
-  if (metrics === undefined) {
+  if (snapshot === undefined) {
     return <LoadingState label="Loading body composition" variant="skeleton" title="Body composition" />
   }
 
-  const summary = summarizeBodyMetrics(filterRowsAt(metrics, Date.now()))
+  const summary = summarizeBodyMetrics(filterRowsAt(snapshot.metrics, snapshot.asOf))
   const hasMetric = summary.bodyweightKg.latest != null || summary.bodyFatPct.latest != null
 
   return (

@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Completed dashboard snapshot integration and malformed-state hardening (2026-09-07):**
+  Reviewed task 423's first pass against the rendered widget consumers and closed the integration
+  gaps rather than leaving new snapshot hooks unused. Strength Trend now derives its current score
+  and series from one query; Controlled Top Set shares Recovery's captured boundary; Recent PR
+  labels use the query boundary; Body Composition and Program Adherence capture time before their
+  reads, with adherence also reading program/workout rows in one live-query pipeline; Achievements
+  and historical report fallback likewise avoid a second or post-read clock sample. Resolved-empty
+  recovery now renders an actionable empty state instead of loading forever. Next Workout
+  normalizes imported day cursors once for selection, numbering, totals, and progress, preventing
+  `Infinity`/`NaN` output. Volume Mix excludes unresolved/unknown exercises and sanitizes invalid
+  bodyweight before proxy-load math, so persisted malformed rows cannot poison totals. Added
+  widget-level and helper regressions, including query-clock ordering, shared-boundary assertions,
+  resolved loading/empty distinctions, and malformed numeric inputs; mutation checks proved the
+  cycle-comparison clock and bodyweight guards. `Data-Model.md` now records the per-pipeline
+  snapshot rule and the authored-state exceptions. Final combined gates: 1,587 tests / 124 files,
+  lint, production build, public-build validation, and `git diff --check` green.
+
 - **P4 — Reconciled PlanScreen Button migration (2026-09-07, task 434):** Reduced
   PlanScreen's raw `<button>` count from 17 to 10. Seven ordinary controls moved to the shared
   `Button`: three duplicated schedule-day grids now use one local `DayToggleGrid`, and both

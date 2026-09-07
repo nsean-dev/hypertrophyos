@@ -133,11 +133,15 @@ describe('volume', () => {
       set({ id: 'infinite-weight', workoutExerciseId: 'loaded', weightKg: Number.POSITIVE_INFINITY }),
       set({ id: 'infinite-multiplier', workoutExerciseId: 'loaded', multiplier: Number.POSITIVE_INFINITY }),
       set({ id: 'unresolved', workoutExerciseId: 'missing' }),
+      set({ id: 'unknown-exercise', workoutExerciseId: 'unknown' }),
     ]
 
     const summary = summarizeVolumeMix(
       sets,
-      new Map([['loaded', 'Barbell_Bench_Press_-_Medium_Grip']]),
+      new Map([
+        ['loaded', 'Barbell_Bench_Press_-_Medium_Grip'],
+        ['unknown', 'not-a-real-exercise'],
+      ]),
       80,
     )
 
@@ -148,5 +152,10 @@ describe('volume', () => {
       workingSets: 1,
     })
     expect(Object.values(summary).every(Number.isFinite)).toBe(true)
+    expect(volumeMixForSet(set({ reps: 10, weightKg: null }), 'Pushups', Number.NaN)).toEqual({
+      externalLoadKg: 0,
+      bodyweightProxyKg: 0,
+      totalKg: 0,
+    })
   })
 })

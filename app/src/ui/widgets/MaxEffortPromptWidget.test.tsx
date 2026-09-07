@@ -7,7 +7,7 @@ import { MAX_EFFORT_CONFIG, MAX_EFFORT_DAY_MS } from '../../engines/maxEffort'
 import { MaxEffortPromptWidget } from './MaxEffortPromptWidget'
 
 const mocks = vi.hoisted(() => ({
-  recovery: undefined as unknown,
+  recoverySnapshot: undefined as unknown,
   settings: { units: 'kg' as const, bodyweightKg: 85 },
   liveValue: undefined as unknown,
   useLiveQuery: vi.fn(),
@@ -24,13 +24,14 @@ vi.mock('../../db/db', () => ({
 vi.mock('../../db/content', () => ({ getExercise: vi.fn() }))
 vi.mock('../hooks', () => ({
   loadAnalyticsSets: (...args: unknown[]) => mocks.loadAnalyticsSets(...args),
-  useRecovery: () => mocks.recovery,
+  useRecovery: () => (mocks.recoverySnapshot as { recovery?: unknown } | undefined)?.recovery,
+  useRecoverySnapshot: () => mocks.recoverySnapshot,
   useSettings: () => mocks.settings,
 }))
 
 describe('MaxEffortPromptWidget', () => {
   beforeEach(() => {
-    mocks.recovery = undefined
+    mocks.recoverySnapshot = undefined
     mocks.settings = { units: 'kg', bodyweightKg: 85 }
     mocks.liveValue = undefined
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValue)
@@ -45,9 +46,9 @@ describe('MaxEffortPromptWidget', () => {
 
   it('uses one inclusive as-of boundary for the lookback query', async () => {
     const now = 1_700_000_000_000
-    vi.spyOn(Date, 'now').mockReturnValue(now)
+    vi.spyOn(Date, 'now').mockReturnValue(now + MAX_EFFORT_DAY_MS)
     mocks.db.workoutExercises.bulkGet.mockResolvedValue([])
-    mocks.recovery = []
+    mocks.recoverySnapshot = { asOf: now, recovery: [] }
     mocks.liveValue = null
 
     render(<MaxEffortPromptWidget />)
@@ -70,7 +71,10 @@ describe('MaxEffortPromptWidget', () => {
   })
 
   it('explains why a prompt is not shown when readiness is absent', () => {
-    mocks.recovery = [{ muscleGroupId: 1, recoveredPct: 80 }]
+    mocks.recoverySnapshot = {
+      asOf: 1_700_000_000_000,
+      recovery: [{ muscleGroupId: 1, recoveredPct: 80 }],
+    }
     mocks.liveValue = null
 
     render(<MaxEffortPromptWidget />)
@@ -80,7 +84,10 @@ describe('MaxEffortPromptWidget', () => {
   })
 
   it('renders the selected exercise and safety framing when ready', () => {
-    mocks.recovery = [{ muscleGroupId: 1, recoveredPct: 96 }]
+    mocks.recoverySnapshot = {
+      asOf: 1_700_000_000_000,
+      recovery: [{ muscleGroupId: 1, recoveredPct: 96 }],
+    }
     mocks.liveValue = {
       exerciseId: 'bench',
       exerciseName: 'Barbell Bench Press',

@@ -77,7 +77,7 @@ export function volumeMixForSet(
 
   const bodyweightProxyKg = reps * bodyweightWorkingLoadKg(
     exerciseId,
-    bodyweightKg,
+    Number.isFinite(bodyweightKg) && bodyweightKg > 0 ? bodyweightKg : 0,
     null,
     1,
     undefined,
@@ -99,8 +99,8 @@ export function summarizeVolumeMix(
   const summary: VolumeMixSummary = { ...EMPTY_VOLUME_MIX, workingSets: 0 }
   for (const set of sets) {
     const exerciseId = exerciseIdByWe.get(set.workoutExerciseId)
-    if (!exerciseId) continue
-    if (isWorkingSet(set)) summary.workingSets += 1
+    if (!exerciseId || !getExercise(exerciseId) || !isWorkingSet(set)) continue
+    summary.workingSets += 1
     const mix = volumeMixForSet(set, exerciseId, bodyweightKg)
     summary.externalLoadKg += mix.externalLoadKg
     summary.bodyweightProxyKg += mix.bodyweightProxyKg

@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
       toArray: vi.fn(),
       where: vi.fn(),
     },
-    workouts: { toArray: vi.fn() },
+    workouts: { toArray: vi.fn(), where: vi.fn() },
     workoutExercises: { toArray: vi.fn(), bulkGet: vi.fn() },
   },
 }))
@@ -27,6 +27,7 @@ vi.mock('../db/db', () => ({
 
 const {
   loadAnalyticsSets,
+  useAchievements,
   useRecoverySnapshot,
   useStrength,
   useStrengthSeries,
@@ -142,6 +143,9 @@ describe('dashboard derived hooks', () => {
       aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
     })
     mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
+    mocks.db.workouts.where.mockReset().mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
     mocks.db.workoutExercises.toArray.mockReset().mockResolvedValue([])
     mocks.db.workoutExercises.bulkGet.mockReset().mockResolvedValue([])
   })
@@ -176,6 +180,7 @@ describe('dashboard derived hooks', () => {
     ['weekly target history', () => useWeeklyTargetHistory(6), [{ goal: 'general' }]],
     ['volume mix', () => useVolumeMix(), [{ bodyweightKg: 80 }]],
     ['top exercises', () => useTopExercises(), [{ bodyweightKg: 80 }]],
+    ['achievements', () => useAchievements(), [{ workoutsPerWeek: 3 }]],
   ] as const)('captures one clock for the %s pipeline', async (_label, invokeHook, prerequisites) => {
     await expectOneCapturedClock(invokeHook, [...prerequisites])
   })

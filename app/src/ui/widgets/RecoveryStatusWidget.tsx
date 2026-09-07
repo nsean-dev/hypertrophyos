@@ -1,12 +1,22 @@
 import { useRecovery } from '../hooks'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
 
 export function RecoveryStatusWidget() {
   const recovery = useRecovery()
 
-  if (!recovery || recovery.length === 0) {
+  if (recovery === undefined) {
     return <LoadingState label="Loading recovery status" variant="skeleton" title="Recovery status" />
+  }
+
+  if (recovery.length === 0) {
+    return (
+      <EmptyState
+        title="No recovery history yet"
+        description="Log a working set to start tracking fatigue. Until then, you can train normally."
+      />
+    )
   }
 
   // Calculate overall recovery percentage

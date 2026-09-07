@@ -8,7 +8,7 @@ import {
   type MaxEffortExerciseHistory,
 } from '../../engines/maxEffort'
 import { formatWeight } from '../../lib/units'
-import { loadAnalyticsSets, useRecovery, useSettings } from '../hooks'
+import { loadAnalyticsSets, useRecoverySnapshot, useSettings } from '../hooks'
 import { DumbbellIcon } from '../icons'
 import type { ExerciseSet } from '../../types'
 import type { ReactNode } from 'react'
@@ -33,10 +33,11 @@ function CardShell({
 
 export function MaxEffortPromptWidget() {
   const settings = useSettings()
-  const recovery = useRecovery()
+  const recoverySnapshot = useRecoverySnapshot()
+  const recovery = recoverySnapshot?.recovery
   const prompt = useLiveQuery(async () => {
-    if (!recovery) return null
-    const now = Date.now()
+    if (!recoverySnapshot) return null
+    const now = recoverySnapshot.asOf
     const sets = await loadAnalyticsSets(
       undefined,
       now - MAX_EFFORT_CONFIG.lookbackDays * MAX_EFFORT_DAY_MS,
@@ -76,13 +77,13 @@ export function MaxEffortPromptWidget() {
       exercise: history.exercise,
       attempts: [...history.attempts.values()],
     }))
-    return findMaxEffortPrompt(input, recovery, {
+    return findMaxEffortPrompt(input, recoverySnapshot.recovery, {
       now,
       bodyweightKg: settings.bodyweightKg,
     })
-  }, [recovery, settings.bodyweightKg])
+  }, [recoverySnapshot?.asOf, recovery, settings.bodyweightKg])
 
-  if (recovery === undefined || prompt === undefined) {
+  if (recoverySnapshot === undefined || prompt === undefined) {
     return <LoadingState label="Loading controlled top set prompt" variant="skeleton" title="Controlled top set" />
   }
 

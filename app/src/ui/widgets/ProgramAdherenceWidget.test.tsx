@@ -9,6 +9,10 @@ import { ProgramAdherenceWidget } from './ProgramAdherenceWidget'
 const mocks = vi.hoisted(() => ({
   liveValues: [] as unknown[],
   useLiveQuery: vi.fn(),
+  db: {
+    programs: { where: vi.fn() },
+    workouts: { where: vi.fn() },
+  },
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -16,27 +20,35 @@ vi.mock('dexie-react-hooks', () => ({
 }))
 
 vi.mock('../../db/db', () => ({
-  db: {
-    programs: { where: vi.fn() },
-    workouts: { where: vi.fn() },
-  },
+  db: mocks.db,
 }))
 
 describe('ProgramAdherenceWidget', () => {
   beforeEach(() => {
     mocks.liveValues = []
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValues.shift())
+    mocks.db.programs.where.mockReset().mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
+    mocks.db.workouts.where.mockReset().mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
     vi.useFakeTimers()
     vi.setSystemTime(new Date(2026, 7, 16, 12, 0, 0, 0))
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
     cleanup()
   })
 
   it('shows the no-program state instead of inventing adherence data', () => {
-    mocks.liveValues = [null, []]
+    mocks.liveValues = [{
+      asOf: Date.now(),
+      activeProgram: null,
+      completedWorkouts: [],
+    }]
 
     render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
 
@@ -46,8 +58,9 @@ describe('ProgramAdherenceWidget', () => {
   })
 
   it('renders deterministic program-scoped rate and day statuses', () => {
-    mocks.liveValues = [
-      {
+    mocks.liveValues = [{
+      asOf: Date.now(),
+      activeProgram: {
         id: 'program-1',
         name: 'Strength Base',
         workoutsPerWeek: 3,
@@ -55,7 +68,7 @@ describe('ProgramAdherenceWidget', () => {
         trainingSplit: 'full_body',
         goal: 'build_muscle',
       },
-      [
+      completedWorkouts: [
         {
           id: 'workout-1',
           status: 'completed',
@@ -75,7 +88,7 @@ describe('ProgramAdherenceWidget', () => {
           programId: 'program-2',
         },
       ],
-    ]
+    }]
 
     render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
 
@@ -89,8 +102,9 @@ describe('ProgramAdherenceWidget', () => {
   })
 
   it('keeps the daily status tied to the supplied records across rerenders', () => {
-    mocks.liveValues = [
-      {
+    const snapshot = {
+      asOf: Date.now(),
+      activeProgram: {
         id: 'program-1',
         name: 'Strength Base',
         workoutsPerWeek: 3,
@@ -98,17 +112,9 @@ describe('ProgramAdherenceWidget', () => {
         trainingSplit: 'full_body',
         goal: 'build_muscle',
       },
-      [],
-      {
-        id: 'program-1',
-        name: 'Strength Base',
-        workoutsPerWeek: 3,
-        scheduleDays: [1, 3, 5],
-        trainingSplit: 'full_body',
-        goal: 'build_muscle',
-      },
-      [],
-    ]
+      completedWorkouts: [],
+    }
+    mocks.liveValues = [snapshot, snapshot]
 
     const { rerender } = render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
     expect(screen.getByLabelText('Sun: rest day')).toBeVisible()
@@ -117,5 +123,43 @@ describe('ProgramAdherenceWidget', () => {
 
     expect(screen.getByLabelText('Sun: rest day')).toBeVisible()
     expect(screen.queryByLabelText('Sun: completed, 1 workout')).toBeNull()
+  })
+
+  it('captures one boundary before reading the program and workout rows', async () => {
+    const events: string[] = []
+    const programsToArray = vi.fn().mockImplementation(async () => {
+      events.push('programs')
+      return []
+    })
+    const workoutsToArray = vi.fn().mockImplementation(async () => {
+      events.push('workouts')
+      return []
+    })
+    mocks.db.programs.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: programsToArray }),
+    })
+    mocks.db.workouts.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: workoutsToArray }),
+    })
+    let query: (() => Promise<unknown>) | undefined
+    mocks.useLiveQuery.mockImplementation((candidate: () => Promise<unknown>) => {
+      query = candidate
+      return undefined
+    })
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => {
+      events.push('clock')
+      return 10
+    })
+
+    render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
+    await expect(query?.()).resolves.toEqual({
+      asOf: 10,
+      activeProgram: null,
+      completedWorkouts: [],
+    })
+
+    expect(clock).toHaveBeenCalledTimes(1)
+    expect(events[0]).toBe('clock')
+    expect(events.slice(1).sort()).toEqual(['programs', 'workouts'])
   })
 })

@@ -298,6 +298,14 @@ source data but do not represent completed history yet.
 The current dashboard analytics loader applies the same as-of-now boundary to logged sets:
 future-dated rows remain local source data but are excluded from current weekly target history,
 Volume Mix, Top Exercises, Recent PRs, and Cycle Comparison until their `logged_at` time arrives.
+Each asynchronous derived-data pipeline captures one finite evaluation timestamp before its reads
+and threads that same value through range selection, future-row filtering, calculation, and any
+relative date label. A dashboard-wide frozen clock is deliberately not persisted: each Dexie live
+query may refresh independently when its source rows change, while paired values within one card
+(for example current Strength plus its trend, or recovery plus the controlled-top-set prompt) share
+one snapshot boundary. Next Workout and On-demand Workout are deliberate exceptions because they
+render authored plan/catalog state rather than timestamped history; their numeric cursors and inputs
+are still normalized before display or generation.
 Historical workout reports use the selected report's completion time as their boundary for both
 the selected session rows and the derived report sections; live or legacy incomplete rows use the
 current evaluation time. Exact-boundary logged sets remain eligible.

@@ -45,16 +45,21 @@ describe('RecoveryStatusWidget', () => {
     cleanup()
   })
 
-  it('shows loading state while recovery data is unresolved or empty', () => {
-    for (const value of [undefined, []]) {
-      mocks.useRecovery.mockReturnValue(value)
-      const { unmount } = render(<RecoveryStatusWidget />)
+  it('shows loading state only while recovery data is unresolved', () => {
+    mocks.useRecovery.mockReturnValue(undefined)
+    render(<RecoveryStatusWidget />)
 
-      expect(screen.getByRole('status', { name: 'Loading recovery status' })).toBeVisible()
-      expect(screen.queryByText('65%')).toBeNull()
+    expect(screen.getByRole('status', { name: 'Loading recovery status' })).toBeVisible()
+    expect(screen.queryByText('65%')).toBeNull()
+  })
 
-      unmount()
-    }
+  it('explains the resolved empty state instead of loading forever', () => {
+    mocks.useRecovery.mockReturnValue([])
+    render(<RecoveryStatusWidget />)
+
+    expect(screen.getByText('No recovery history yet')).toBeVisible()
+    expect(screen.getByText(/Log a working set to start tracking fatigue/)).toBeVisible()
+    expect(screen.queryByRole('status', { name: 'Loading recovery status' })).toBeNull()
   })
 
   it('renders the overall, most-fatigued, and most-recovered summaries with recovery colors', () => {

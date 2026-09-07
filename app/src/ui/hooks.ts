@@ -307,7 +307,8 @@ export function useExercise1RMSeries(exerciseId: string | undefined, weeks: numb
 export function useAchievements(): Achievements | undefined {
   const plan = usePlanConfig()
   return useLiveQuery(async () => {
+    const now = Date.now()
     const workouts = await db.workouts.where('status').equals('completed').toArray()
-    return computeAchievements(workouts, { workoutsPerWeek: plan.workoutsPerWeek, now: Date.now() })
+    return computeAchievements(workouts, { workoutsPerWeek: plan.workoutsPerWeek, now })
   }, [plan.workoutsPerWeek])
 }

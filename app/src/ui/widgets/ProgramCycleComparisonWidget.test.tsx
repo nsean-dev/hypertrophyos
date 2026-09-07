@@ -10,6 +10,11 @@ const mocks = vi.hoisted(() => ({
   useLiveQuery: vi.fn(),
   loadAnalyticsSets: vi.fn(),
   useSettings: vi.fn(),
+  db: {
+    programs: { where: vi.fn() },
+    workouts: { toArray: vi.fn() },
+    workoutExercises: { toArray: vi.fn() },
+  },
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -17,12 +22,7 @@ vi.mock('dexie-react-hooks', () => ({
 }))
 
 vi.mock('../../db/db', () => ({
-  db: {
-    programs: { where: vi.fn() },
-    workouts: { toArray: vi.fn() },
-    workoutExercises: { toArray: vi.fn() },
-    exerciseSets: { toArray: vi.fn() },
-  },
+  db: mocks.db,
 }))
 
 vi.mock('../hooks', () => ({
@@ -36,6 +36,8 @@ describe('ProgramCycleComparisonWidget', () => {
     mocks.useLiveQuery.mockReset().mockImplementation(() => mocks.liveValues.shift())
     mocks.loadAnalyticsSets.mockReset().mockResolvedValue([])
     mocks.useSettings.mockReset().mockReturnValue({ units: 'kg', bodyweightKg: 80 })
+    mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
+    mocks.db.workoutExercises.toArray.mockReset().mockResolvedValue([])
   })
 
   afterEach(() => cleanup())
@@ -79,5 +81,26 @@ describe('ProgramCycleComparisonWidget', () => {
     const { container } = render(<ProgramCycleComparisonWidget />)
 
     expect(container).toBeEmptyDOMElement()
+  })
+
+  it('uses one captured timestamp for set loading and cycle summarization', async () => {
+    const now = 1_700_000_000_000
+    const queries: Array<() => Promise<unknown>> = []
+    mocks.liveValues = [{ id: 'program-1', name: 'Strength Base' }, null]
+    mocks.useLiveQuery.mockImplementation((query: () => Promise<unknown>) => {
+      queries.push(query)
+      return mocks.liveValues.shift()
+    })
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now)
+
+    try {
+      render(<ProgramCycleComparisonWidget />)
+      await queries[1]()
+
+      expect(clock).toHaveBeenCalledTimes(1)
+      expect(mocks.loadAnalyticsSets).toHaveBeenCalledWith('program-1', undefined, now)
+    } finally {
+      clock.mockRestore()
+    }
   })
 })

@@ -167,4 +167,25 @@ describe('NextWorkoutWidget', () => {
     fireEvent.click(button)
     expect(onStartWorkout).not.toHaveBeenCalled()
   })
+
+  it('normalizes a non-finite imported day cursor before selecting and displaying the day', () => {
+    mocks.liveValues = [
+      {
+        id: 'program-1',
+        name: 'Strength Base',
+        currentTemplateIndex: Number.POSITIVE_INFINITY,
+      },
+      [
+        { template: { id: 'template-1', name: 'Day A' }, exerciseCount: 1 },
+        { template: { id: 'template-2', name: 'Day B' }, exerciseCount: 1 },
+      ],
+    ]
+
+    render(<MemoryRouter><NextWorkoutWidget /></MemoryRouter>)
+
+    expect(screen.getByText('Day A')).toBeVisible()
+    expect(screen.getByText('Strength Base • Day 1 of 2')).toBeVisible()
+    expect(screen.getByText('0%')).toBeVisible()
+    expect(screen.queryByText(/Infinity|NaN/)).toBeNull()
+  })
 })
