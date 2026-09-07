@@ -10,6 +10,7 @@ import {
   weekBounds,
 } from './targets'
 import { EXERCISES } from '../db/content'
+import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import type { ExerciseSet } from '../types'
 
 const CHEST = EXERCISES.find((e) => e.muscles.some((m) => m.muscleGroupId === 1 && m.role === 'primary'))!
@@ -193,5 +194,96 @@ describe('targets', () => {
     expect(history[0].completed).toBeGreaterThan(0)
     expect(history[1].weekStart).toBe(start - 7 * 86_400_000)
     expect(history[1].completed).toBeGreaterThan(0)
+  })
+})
+
+/*
+ * The summarizers take whatever array they are handed, so their safety rests entirely on the
+ * producer. `computeWeeklyTargets` builds its rows from `MUSCLE_GROUPS.map(...)`, which is what
+ * guarantees canonical, unique, complete ids - and that guarantee, not defensive normalization
+ * inside the summarizers, is what these pin.
+ *
+ * Probed directly first: hand `summarizeTargets` a non-canonical id and it counts it while
+ * `summarizeTargetsByRegion` drops it, so the overall total and the region rollup disagree. That is
+ * unreachable from the real path today, but it becomes reachable the moment a muscle group is added
+ * whose region is missing from REGION_ORDER - which is exactly what the partition test below
+ * catches.
+ */
+describe('targets: the producer guarantees the summarizers depend on', () => {
+  const canonicalIds = MUSCLE_GROUPS.map((g) => g.id)
+  const opts = { weekStart: start, weekEnd: end, goal: 'build_muscle' as const }
+
+  it('always emits every canonical muscle exactly once, in canonical order', () => {
+    const { muscles } = computeWeeklyTargets([set()], new Map([['we1', CHEST.id]]), opts)
+
+    expect(muscles.map((m) => m.muscleGroupId)).toEqual(canonicalIds)
+    expect(new Set(muscles.map((m) => m.muscleGroupId)).size).toBe(muscles.length)
+  })
+
+  it('emits the same complete row set when there is nothing logged at all', () => {
+    const { muscles, overallPct } = computeWeeklyTargets([], new Map(), opts)
+
+    expect(muscles.map((m) => m.muscleGroupId)).toEqual(canonicalIds)
+    expect(muscles.every((m) => m.completed === 0)).toBe(true)
+    expect(overallPct).toBe(0)
+  })
+
+  it.each([
+    ['a set whose slot has no exercise mapping', new Map<string, string>()],
+    ['a set mapped to an exercise id that does not exist', new Map([['we1', 'not-a-real-exercise-id']])],
+  ] as const)('ignores %s without dropping a muscle row or throwing', (_label, mapping) => {
+    const { muscles, overallPct } = computeWeeklyTargets([set()], mapping, opts)
+
+    expect(muscles.map((m) => m.muscleGroupId)).toEqual(canonicalIds)
+    expect(muscles.every((m) => m.completed === 0)).toBe(true)
+    expect(overallPct).toBe(0)
+  })
+
+  it('partitions every canonical muscle into exactly one region', () => {
+    // If a muscle's region were mistyped, or a region dropped from REGION_ORDER, the overall
+    // summary would count it and no region would - the divergence probed above, reached through a
+    // plausible edit rather than corrupt data.
+    const { muscles } = computeWeeklyTargets([set()], new Map([['we1', CHEST.id]]), opts)
+    const overall = summarizeTargets(muscles)
+    const regions = summarizeTargetsByRegion(muscles)
+
+    expect(regions.reduce((sum, r) => sum + r.muscleCount, 0)).toBe(canonicalIds.length)
+    expect(regions.reduce((sum, r) => sum + r.target, 0)).toBe(overall.target)
+    expect(regions.reduce((sum, r) => sum + r.completed, 0)).toBe(overall.completed)
+  })
+
+  it('keeps canonical names untouched by any of this', () => {
+    // The ids are the contract between engine and UI; the names are the contract with the user.
+    expect(MUSCLE_GROUPS.map((g) => g.name)).toEqual([
+      'Chest', 'Shoulders', 'Triceps', 'Upper Back', 'Lower Back', 'Traps', 'Biceps', 'Forearms',
+      'Quadriceps', 'Hamstrings', 'Glutes', 'Calves', 'Hips / Adductors', 'Abdominals',
+    ])
+  })
+})
+
+describe('targets: engine math at the display boundaries', () => {
+  it.each([
+    ['zero completion', 0, 10, 0, 0],
+    ['one set short of the target', 9, 10, 90, 0],
+    ['exactly on target', 10, 10, 100, 1],
+    ['over target', 25, 10, 100, 1],
+  ] as const)('reports %s as pct=%i and goalsHit=%i consistently', (_label, completed, target, pct, hit) => {
+    const summary = summarizeTargets([{ muscleGroupId: 1, target, completed }])
+
+    // The percentage is capped for display, but raw completion is retained beside it - the UI
+    // shows "25 / 10" at 100%, never a percentage above 100 and never a rewritten count.
+    expect(summary.overallPct).toBe(pct)
+    expect(summary.goalsHit).toBe(hit)
+    expect(summary.completed).toBe(completed)
+    expect(summary.cappedCompleted).toBe(Math.min(completed, target))
+  })
+
+  it('never reports progress against a zero target', () => {
+    const summary = summarizeTargets([{ muscleGroupId: 1, target: 0, completed: 5 }])
+
+    // Dividing by a zero target would be Infinity; a muscle with no target cannot be "hit" either.
+    expect(summary.overallPct).toBe(0)
+    expect(summary.goalsHit).toBe(0)
+    expect(Number.isFinite(summary.overallPct)).toBe(true)
   })
 })

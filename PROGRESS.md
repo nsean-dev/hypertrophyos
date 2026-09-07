@@ -2,6 +2,31 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified target progress contracts (2026-09-07, task 425):** the engine already had 14
+  tests and the Targets screen 7, covering weighting, week anchoring, goal scaling, capped
+  completion, over-complete at 100%, zero-target regions and clamped displays. The gap was the
+  criterion about unknown and duplicate muscle ids, and it was worth probing rather than assuming.
+  Probed directly: hand `summarizeTargets` a non-canonical muscle id and it counts the row, while
+  `summarizeTargetsByRegion` filters it out - so the overall total and the region rollup disagree
+  (overall 10/5 at 50%, regions 0/0). A duplicate id is double counted in both, inflating `goalsHit`
+  and `muscleCount` for one muscle.
+  Neither is reachable today, and that is the point: `computeWeeklyTargets` builds its rows from
+  `MUSCLE_GROUPS.map(...)`, so the ids are canonical, unique and complete by construction. Rather
+  than add defensive normalization for an input the app cannot produce, the **producer's guarantee**
+  is now pinned - it emits every canonical muscle exactly once in canonical order, for a normal
+  week, for an empty week, for a set whose slot has no exercise mapping, and for a set pointing at
+  an exercise id that does not exist.
+  The divergence does become reachable through a plausible edit: add a muscle group whose region is
+  missing from `REGION_ORDER` and the overall summary counts it while no region does. A partition
+  test now asserts the regions cover all 14 muscles and that their targets and completions sum to
+  the overall totals. Boundary behaviour is pinned alongside it - zero, one short, exactly on
+  target, and over target - including that raw completion is retained beside the capped percentage
+  (the UI shows "25 / 10" at 100%, never a percentage above 100 or a rewritten count) and that a
+  zero target yields 0% rather than Infinity.
+  Mutation-tested: dropping `core` from `REGION_ORDER` reddens the partition test, and removing the
+  unknown-exercise guard reddens exactly the test naming that case.
+  Gates: 1485 tests / 124 files, lint 0, build green.
+
 - **P4 — Deepened history calendar boundary coverage (2026-09-07, task 426):** `ExerciseHistory`
   already had nine tests (loading, empty, warm-up distinction, timed chips, trimmed notes, PR
   labelling, rep-max projections, derived metrics, next-progression reasons) and `Log` five,
