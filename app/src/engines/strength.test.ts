@@ -292,4 +292,57 @@ describe('findPRSetIds', () => {
     expect(prs.has('b')).toBe(true)
     expect(prs.has('c')).toBe(false)
   })
+
+  /*
+   * "Was this a PR?" must be a function of the data, not of the order the caller happened to hand
+   * the sets over in. Before the total ordering, two sets at one millisecond gave two different
+   * answers depending on array order - the lighter one earned a badge purely by being passed first.
+   */
+  it('returns the same PRs no matter what order the sets arrive in', () => {
+    const sets = [
+      set({ id: 'light', setIndex: 0, weightKg: 90, loggedAt: NOW }),
+      set({ id: 'heavy', setIndex: 1, weightKg: 100, loggedAt: NOW }),
+    ]
+    const forwards = findPRSetIds(sets, CHEST.id, 85)
+    const backwards = findPRSetIds([...sets].reverse(), CHEST.id, 85)
+    expect([...backwards].sort()).toEqual([...forwards].sort())
+  })
+
+  it('uses setIndex as the within-session order when the timestamps are identical', () => {
+    // Logged lighter-then-heavier in the same millisecond: the 90 really was the best at the time,
+    // so both are PRs - the same answer distinct timestamps would give.
+    const sets = [
+      set({ id: 'second', setIndex: 1, weightKg: 100, loggedAt: NOW }),
+      set({ id: 'first', setIndex: 0, weightKg: 90, loggedAt: NOW }),
+    ]
+    const prs = findPRSetIds(sets, CHEST.id, 85)
+    expect(prs.has('first')).toBe(true)
+    expect(prs.has('second')).toBe(true)
+  })
+
+  it('credits only the strongest set when the instant and the set index both tie', () => {
+    // Same millisecond AND same index: there is no ordering information left, so a weaker set must
+    // not collect a PR badge it cannot have earned.
+    const sets = [
+      set({ id: 'weaker', setIndex: 0, weightKg: 90, loggedAt: NOW }),
+      set({ id: 'stronger', setIndex: 0, weightKg: 100, loggedAt: NOW }),
+    ]
+    for (const ordering of [sets, [...sets].reverse()]) {
+      const prs = findPRSetIds(ordering, CHEST.id, 85)
+      expect([...prs]).toEqual(['stronger'])
+    }
+  })
+
+  it('credits the same one of two identical sets every time', () => {
+    // Same instant, same index, same load: equal est-1RMs, so only one can be the PR and nothing in
+    // the data prefers either. The id stabiliser is what stops that coin-flip landing differently
+    // between renders of the same history.
+    const sets = [
+      set({ id: 'b-set', setIndex: 0, weightKg: 100, loggedAt: NOW }),
+      set({ id: 'a-set', setIndex: 0, weightKg: 100, loggedAt: NOW }),
+    ]
+    for (const ordering of [sets, [...sets].reverse()]) {
+      expect([...findPRSetIds(ordering, CHEST.id, 85)]).toEqual(['a-set'])
+    }
+  })
 })

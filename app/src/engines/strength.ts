@@ -373,14 +373,42 @@ export function findPRSetIds(
   bodyweightKg: number,
   cfg: StrengthConfig = STRENGTH_CONFIG,
 ): Set<string> {
-  const ordered = [...sets].filter((s) => !s.isWarmup).sort((a, b) => a.loggedAt - b.loggedAt)
+  /*
+   * Order totally, not just by `loggedAt`.
+   *
+   * `Array.prototype.sort` is stable, so sorting on `loggedAt` alone leaves sets that share a
+   * millisecond in whatever order the caller happened to pass them - and this loop credits a PR to
+   * whichever of them it sees first. Measured with a 90kg and a 100kg set at the same instant:
+   * lighter-first marked BOTH as PRs, heavier-first marked only the heavier. Same data, different
+   * answer, because the lighter set beat a running best of 0 before the heavier one raised it.
+   *
+   * Identical timestamps are reachable in normal use: CSV import, the sample export and
+   * `createPastWorkout` all write several sets at one `loggedAt`, and fast logging can too.
+   *
+   * The tie-break runs in order of how much real information each key carries:
+   *   1. `setIndex` - the actual within-session order. A lighter set logged earlier keeps its PR,
+   *      exactly as it would if the timestamps differed. That is a real PR, not an artefact.
+   *   2. est-1RM descending - when even `setIndex` ties there is no ordering information left, so
+   *      the strongest set is credited and a weaker set at the same instant is NOT given a badge it
+   *      cannot have earned.
+   *   3. id - a final stabiliser so the result is a pure function of the data.
+   */
+  const scored = sets
+    .filter((s) => !s.isWarmup)
+    .map((s) => ({ set: s, e1: setEst1RM(s, exerciseId, bodyweightKg, cfg) }))
+    .sort(
+      (a, b) =>
+        a.set.loggedAt - b.set.loggedAt ||
+        a.set.setIndex - b.set.setIndex ||
+        b.e1 - a.e1 ||
+        (a.set.id < b.set.id ? -1 : a.set.id > b.set.id ? 1 : 0),
+    )
   const prs = new Set<string>()
   let best = 0
-  for (const s of ordered) {
-    const e1 = setEst1RM(s, exerciseId, bodyweightKg, cfg)
+  for (const { set, e1 } of scored) {
     if (e1 > 0 && e1 > best) {
       best = e1
-      prs.add(s.id)
+      prs.add(set.id)
     }
   }
   return prs

@@ -3026,3 +3026,28 @@ Mutation-tested, both mutations reddening both tests: counting the save before t
 letting a rejected write escape the catch. Restoring the source returns the suite to green.
 
 Gates: lint green, test green (1583 passed / 124 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: make PR detection order-independent (task 472)
+
+Fixed a real defect found while verifying PR boundaries in task 469 and left unfixed there because
+`strength.ts` was outside that task's `commit_paths`.
+
+`findPRSetIds` sorted by `loggedAt` alone. `Array.prototype.sort` is stable, so for sets sharing a
+millisecond the comparator was a no-op and the caller's array order decided the answer. Measured
+with a 90kg and a 100kg set at one instant: lighter-first marked BOTH as PRs, heavier-first marked
+only the heavier. Same data, two answers - the lighter set earned a badge purely by being passed
+first, beating a running best of 0 before the heavier one raised it. Identical timestamps are
+reachable in normal use (CSV import, the sample export, `createPastWorkout`, fast logging).
+
+The ordering is now total, each key carrying less information than the last:
+1. `setIndex` - real within-session order. A lighter set logged earlier keeps its PR, the same
+   answer distinct timestamps would give.
+2. est-1RM descending - when `setIndex` also ties there is no ordering information left, so only
+   the strongest set is credited and a weaker one at that instant gets no badge.
+3. set id - a stabiliser, so the result is a pure function of the data.
+
+Mutation-tested, each key reddening its own guard: reverting to `loggedAt` alone (3 failures),
+dropping `setIndex`, sorting strongest-last, and dropping the id stabiliser (1 each).
+
+Gates: lint green, test green (1587 passed / 124 files), build green, `git diff --check` green.
+Existing PR, achievement and recent-PR tests stayed green throughout.
