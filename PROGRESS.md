@@ -3005,3 +3005,24 @@
 - Confirm the target path for native features: keep the current **web app / PWA** as the core product and later add native companion clients, or eventually create a separate native mobile app.
 - Exercise images are bundled and service-worker precached; real-device quota,
   update, and eviction validation remain an outstanding launch task.
+
+## 2026-09-07 - P4: verify offline caching behaviour (task 467)
+
+Reviewed the offline layer behind the app's "works in a gym with no signal" promise.
+`serviceWorker.ts` and most of `offlineImages.ts` were **already well covered** - 13 tests across
+the two modules, including a missing-`caches` browser, a rejected registration, a 404 response and
+selective cache clearing. Nothing redundant was added to reach a test count.
+
+One case the task names was genuinely untested: **a rejected write**. A quota rejection happens at
+`cache.put`, *after* a successful fetch, so the existing partial-failure test (which fails at
+`fetch`) never reaches that path - and a phone low on storage is the likeliest real failure here,
+since the library caches up to 50 images. Added two guards:
+
+- a quota rejection is counted as `failed` and does not take the images that did fit down with it;
+- a fully rejected write stays `unsupported: false`, so "free up space" stays distinguishable from
+  "this browser has no CacheStorage". The two ask the user for different things.
+
+Mutation-tested, both mutations reddening both tests: counting the save before the write lands, and
+letting a rejected write escape the catch. Restoring the source returns the suite to green.
+
+Gates: lint green, test green (1583 passed / 124 files), build green, `git diff --check` green.

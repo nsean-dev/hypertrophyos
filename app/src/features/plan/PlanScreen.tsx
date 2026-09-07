@@ -377,6 +377,7 @@ function MachineStationEditor({
 
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
+    /* Deliberate raw exception: the full-row toggle owns custom switch geometry and layout. */
     <button
       type="button"
       aria-label={label}
@@ -393,6 +394,43 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
         />
       </span>
     </button>
+  )
+}
+
+function DayToggleGrid({
+  selectedDays,
+  onToggle,
+  disabled = false,
+  ariaLabelPrefix,
+  isDayDisabled,
+}: {
+  selectedDays: readonly number[]
+  onToggle: (day: number) => void
+  disabled?: boolean
+  ariaLabelPrefix?: string
+  isDayDisabled?: (day: number, selected: boolean) => boolean
+}) {
+  return (
+    <div className="grid grid-cols-7 gap-1.5">
+      {DAY_OPTIONS.map((day) => {
+        const selected = selectedDays.includes(day.value)
+        return (
+          <Button
+            key={day.value}
+            type="button"
+            variant={selected ? 'primary' : 'secondary'}
+            size="xs"
+            radius="lg"
+            aria-label={ariaLabelPrefix ? `${ariaLabelPrefix} ${day.label}` : undefined}
+            aria-pressed={selected}
+            onClick={() => onToggle(day.value)}
+            disabled={disabled || isDayDisabled?.(day.value, selected) === true}
+          >
+            {day.label}
+          </Button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -1012,24 +1050,7 @@ export default function PlanScreen() {
       </div>
 
       <Field label="Training days" hint={`${plan.scheduleDays.length} selected`}>
-        <div className="grid grid-cols-7 gap-1.5">
-          {DAY_OPTIONS.map((day) => {
-            const on = plan.scheduleDays.includes(day.value)
-            return (
-              <button
-                key={day.value}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleScheduleDay(day.value)}
-                className={`rounded-lg px-2 py-2 text-xs font-semibold ${
-                  on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-                }`}
-              >
-                {day.label}
-              </button>
-            )
-          })}
-        </div>
+        <DayToggleGrid selectedDays={plan.scheduleDays} onToggle={toggleScheduleDay} />
       </Field>
 
       <div className="flex flex-col gap-1 rounded-card border border-ink/[0.07] p-3">
@@ -1066,6 +1087,7 @@ export default function PlanScreen() {
           {visibleFocusExercises.map((exercise) => {
             const selected = selectedFocusIds.has(exercise.id)
             return (
+              /* Deliberate raw exception: selectable exercise cards own their border, padding, and row layout. */
               <button
                 key={exercise.id}
                 type="button"
@@ -1315,25 +1337,29 @@ export default function PlanScreen() {
               <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
                 <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="subtle"
+                    size="xs"
+                    radius="md"
                     aria-label={`Remove focus point from ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points - 1)}
                     disabled={points === 0}
-                    className="h-7 w-7 rounded bg-base-deep text-sm text-muted disabled:opacity-30"
                   >
                     -
-                  </button>
+                  </Button>
                   <span className="w-4 text-center text-sm font-semibold text-ink">{points}</span>
-                  <button
+                  <Button
                     type="button"
+                    variant="subtle"
+                    size="xs"
+                    radius="md"
                     aria-label={`Add focus point to ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points + 1)}
                     disabled={blocked}
-                    className="h-7 w-7 rounded bg-base-deep text-sm text-muted disabled:opacity-30"
                   >
                     +
-                  </button>
+                  </Button>
                 </div>
               </div>
             )
@@ -1532,26 +1558,13 @@ function ProgramSettingsEditor({
         onChange={setFocusExerciseIds}
       />
       <Field label="Training days" hint={`${scheduleDays.length} selected`}>
-        <div className="grid grid-cols-7 gap-1.5">
-          {DAY_OPTIONS.map((day) => {
-            const selected = scheduleDays.includes(day.value)
-            return (
-              <button
-                key={day.value}
-                type="button"
-                aria-label={`Program ${program.name} training day ${day.label}`}
-                aria-pressed={selected}
-                onClick={() => toggleScheduleDay(day.value)}
-                disabled={disabled || (selected && scheduleDays.length <= 1)}
-                className={`rounded-lg px-2 py-2 text-xs font-semibold disabled:opacity-40 ${
-                  selected ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-                }`}
-              >
-                {day.label}
-              </button>
-            )
-          })}
-        </div>
+        <DayToggleGrid
+          selectedDays={scheduleDays}
+          onToggle={toggleScheduleDay}
+          disabled={disabled}
+          ariaLabelPrefix={`Program ${program.name} training day`}
+          isDayDisabled={(_day, selected) => selected && scheduleDays.length <= 1}
+        />
       </Field>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -1661,25 +1674,29 @@ function ProgramEmphasisFields({
               <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-base-deep px-3 py-2">
                 <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="xs"
+                    radius="md"
                     aria-label={`Remove program focus point from ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points - 1)}
                     disabled={disabled || points === 0}
-                    className="h-7 w-7 rounded bg-surface-2 text-sm text-muted disabled:opacity-30"
                   >
                     -
-                  </button>
+                  </Button>
                   <span className="w-4 text-center text-sm font-semibold text-ink">{points}</span>
-                  <button
+                  <Button
                     type="button"
+                    variant="secondary"
+                    size="xs"
+                    radius="md"
                     aria-label={`Add program focus point to ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points + 1)}
                     disabled={disabled || blocked}
-                    className="h-7 w-7 rounded bg-surface-2 text-sm text-muted disabled:opacity-30"
                   >
                     +
-                  </button>
+                  </Button>
                 </div>
               </div>
             )
@@ -1769,6 +1786,7 @@ function ProgramFocusExerciseFields({
         {visibleExercises.map((exercise) => {
           const selected = selectedIds.has(exercise.id)
           return (
+            /* Deliberate raw exception: selectable exercise cards own their border, padding, and row layout. */
             <button
               key={exercise.id}
               type="button"
@@ -1781,7 +1799,7 @@ function ProgramFocusExerciseFields({
               }`}
             >
               <span className="min-w-0 truncate">{exercise.name}</span>
-                <span className="shrink-0 text-eyebrow uppercase tracking-wide">
+              <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                 {selected ? 'Selected' : 'Select'}
               </span>
             </button>
@@ -2056,24 +2074,7 @@ function ProgramCreator({
       </div>
 
       <Field label="Training days" hint={`${scheduleDays.length} selected`}>
-        <div className="grid grid-cols-7 gap-1.5">
-          {DAY_OPTIONS.map((day) => {
-            const on = scheduleDays.includes(day.value)
-            return (
-              <button
-                key={day.value}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleScheduleDay(day.value)}
-                className={`rounded-lg px-2 py-2 text-xs font-semibold ${
-                  on ? 'bg-accent text-accent-ink' : 'bg-surface-2 text-muted'
-                }`}
-              >
-                {day.label}
-              </button>
-            )
-          })}
-        </div>
+        <DayToggleGrid selectedDays={scheduleDays} onToggle={toggleScheduleDay} />
       </Field>
       {templates === undefined ? (
         <LoadingState
@@ -2387,6 +2388,7 @@ function ProgramDayEditor({
                     >
                       {replacementSlot === slot.id ? 'Close' : 'Replace'}
                     </Button>
+                    {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-7/w-7 geometry. */}
                     <button
                       type="button"
                       onClick={() => void moveSlot(slot.id, -1)}
@@ -2397,6 +2399,7 @@ function ProgramDayEditor({
                     >
                       <ChevronUpIcon className="h-4 w-4" />
                     </button>
+                    {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-7/w-7 geometry. */}
                     <button
                       type="button"
                       onClick={() => void moveSlot(slot.id, 1)}
@@ -2407,6 +2410,7 @@ function ProgramDayEditor({
                     >
                       <ChevronDownIcon className="h-4 w-4" />
                     </button>
+                    {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-7/w-7 geometry. */}
                     <button
                       type="button"
                       onClick={() => void removeSlot(slot.id, exerciseName)}
@@ -2474,6 +2478,7 @@ function ProgramDayEditor({
                     ) : (
                       <div className="mt-1.5 grid gap-1.5">
                         {replacementCandidates.map((candidate) => (
+                          /* Deliberate raw exception: replacement candidates are multi-line cards with custom layout. */
                           <button
                             key={candidate.exercise.id}
                             type="button"
@@ -2754,7 +2759,9 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                           : template.isRestDay === true ? 'Mark training day' : 'Mark rest day'}
                       </Button>
                     )}
+                  {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
                   <button
+                    type="button"
                     onClick={() => {
                       void moveDay(template.id, -1)
                     }}
@@ -2765,7 +2772,9 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                   >
                     <ChevronUpIcon className="h-4 w-4" />
                   </button>
+                  {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
                   <button
+                    type="button"
                     onClick={() => {
                       void moveDay(template.id, 1)
                     }}
@@ -2798,7 +2807,9 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
                   >
                     {busyDay === `rename:${template.id}` ? 'Renaming...' : 'Rename'}
                   </Button>
+                  {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
                   <button
+                    type="button"
                     onClick={() => {
                       void removeDay(template.id, template.name)
                     }}
