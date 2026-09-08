@@ -2,6 +2,16 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened set-type normalization boundary coverage (2026-09-07):** Added focused contract
+  tests for every exported set-type parser, normalizer, and inference helper. Coverage now locks
+  supported values, non-string/empty handling, exact custom-label validation errors, working-set-only
+  categories, explicit-type and warm-up precedence, strictly positive duration inference with
+  zero/negative/NaN fallback, canonical legacy fallback, and input/catalog immutability. No source
+  change was needed. Verification: focused set-type tests (10/10), `npm --prefix app run lint`
+  (passed), `npm --prefix app run test` (124 files / 1,594 tests passed), `npm --prefix app run build`
+  (passed: tsc, Vite, public-build check; 1,808 files / 1,746 exercise images), and
+  `git diff --check` (passed).
+
 - **P4 — Completed dashboard snapshot integration and malformed-state hardening (2026-09-07):**
   Reviewed task 423's first pass against the rendered widget consumers and closed the integration
   gaps rather than leaving new snapshot hooks unused. Strength Trend now derives its current score
