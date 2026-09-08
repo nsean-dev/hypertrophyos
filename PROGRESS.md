@@ -3605,3 +3605,34 @@ The fix was written, then **reverted**: renaming the control ripples into `PlanS
 Queued as task 487 with those files declared - the same split that produced task 472 out of 469.
 
 Gates: lint green, test green (1675 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: name the prescription weight unit accessibly (task 487)
+
+Split out of task 484, where the fix was written and reverted because it reaches test files outside
+that task's `commit_paths`.
+
+The prescription weight input's visible label reads "Weight (kilograms)", but it also carried
+`aria-label={`Weight for ${exerciseName}`}` - and an `aria-label` REPLACES the visible label in the
+accessible name rather than adding to it. A screen-reader user heard "Weight for Bench Press" and
+nothing about kilograms.
+
+The field is kilograms unconditionally, whatever display units the lifter has chosen elsewhere in
+the app, so someone working in pounds who enters 225 meaning pounds prescribes 225 kg - about
+496 lb. The sighted user was told; the screen-reader user was not.
+
+The accessible name now reads "Weight in kilograms for <exercise>", keeping the exercise name so
+several slots on one screen stay distinguishable. Queries updated in `TemplatePrescriptionForm`,
+`PlanScreen` and `WorkoutHome` tests.
+
+**One rename had to be undone.** A blanket replace also caught `Weight for set 1` in
+`GuidedExerciseLogCard.test.tsx`, which is that card's own per-set input and nothing to do with this
+form. The suite caught it immediately. Worth noting for later: that control's accessible name has
+the same shape and also states no unit, but it lives in a component outside this task's paths, and
+unlike this one its value follows the lifter's display units - so it needs its own look rather than
+the same rename.
+
+| mutation | caught by |
+| --- | --- |
+| drop the unit from the accessible name | the new explicit guard plus 5 existing queries |
+
+Gates: lint green, test green (1676 passed / 125 files), build green, `git diff --check` green.

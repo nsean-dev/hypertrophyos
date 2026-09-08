@@ -97,7 +97,7 @@ describe('TemplatePrescriptionForm', () => {
 
     expect(screen.getByRole('spinbutton', { name: 'Sets for Bench Press' })).toHaveValue(3)
     expect(screen.getByRole('spinbutton', { name: 'Reps for Bench Press' })).toHaveValue(8)
-    expect(screen.getByRole('spinbutton', { name: 'Weight for Bench Press' })).toHaveValue(80)
+    expect(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Bench Press' })).toHaveValue(80)
     expect(screen.getByRole('spinbutton', { name: 'Rest for Bench Press' })).toHaveValue(90)
 
     const user = userEvent.setup()
@@ -105,8 +105,8 @@ describe('TemplatePrescriptionForm', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Sets for Bench Press' }), '4')
     await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Reps for Bench Press' }), '10')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Weight for Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Weight for Bench Press' }), '82.5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Bench Press' }), '82.5')
     await user.clear(screen.getByRole('spinbutton', { name: 'Minimum reps for Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Minimum reps for Bench Press' }), '8')
     await user.clear(screen.getByRole('spinbutton', { name: 'Maximum reps for Bench Press' }))
@@ -158,7 +158,7 @@ describe('TemplatePrescriptionForm', () => {
     })
 
     const user = userEvent.setup()
-    await user.clear(screen.getByRole('spinbutton', { name: 'Weight for Bench Press' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Bench Press' }))
     await user.clear(screen.getByRole('spinbutton', { name: 'Minimum reps for Bench Press' }))
     await user.clear(screen.getByRole('spinbutton', { name: 'Maximum reps for Bench Press' }))
     await user.clear(screen.getByRole('spinbutton', { name: 'Target RIR for Bench Press' }))
@@ -195,7 +195,7 @@ describe('TemplatePrescriptionForm', () => {
     const onSave = vi.fn<OnSave>(async () => undefined)
     renderForm({ onSave })
 
-    const field = screen.getByRole('spinbutton', { name: 'Weight for Bench Press' })
+    const field = screen.getByRole('spinbutton', { name: 'Weight in kilograms for Bench Press' })
     Object.defineProperty(field, 'value', { configurable: true, writable: true, value })
     fireEvent.change(field)
     const user = userEvent.setup()
@@ -282,7 +282,7 @@ describe('TemplatePrescriptionForm', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Duration for Bench Press' }), '30')
     expect(screen.queryByText('Warm-up plan')).not.toBeInTheDocument()
     expect(screen.getByRole('spinbutton', { name: 'Reps for Bench Press' })).toBeDisabled()
-    expect(screen.getByRole('spinbutton', { name: 'Weight for Bench Press' })).toBeDisabled()
+    expect(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Bench Press' })).toBeDisabled()
     expect(screen.getByRole('spinbutton', { name: 'Reps for Bench Press' })).toHaveValue(null)
     await user.type(screen.getByRole('textbox', { name: 'Round durations for Bench Press' }), '30, 45, 60')
     await user.type(screen.getByRole('textbox', { name: 'Round rest for Bench Press' }), '10, 15, 20')
@@ -426,5 +426,22 @@ describe('TemplatePrescriptionForm - passing the range through for judgement', (
      */
     await waitFor(() => expect(onSave).toHaveBeenCalled())
     expect(onSave.mock.calls[0][0]).toMatchObject({ minReps: 12, maxReps: 5 })
+  })
+})
+
+describe('TemplatePrescriptionForm - the weight unit is in the accessible name', () => {
+  it('tells a screen-reader user the prescription weight is in kilograms', () => {
+    renderForm({ onSave: vi.fn<OnSave>(async () => undefined) })
+
+    /*
+     * The visible label reads "Weight (kilograms)", but an aria-label REPLACES the visible label in
+     * the accessible name rather than adding to it - so without the unit here, a screen-reader user
+     * heard "Weight for Bench Press" and nothing about kilograms.
+     *
+     * This field is kg unconditionally, whatever display units the lifter uses elsewhere in the
+     * app. Someone working in pounds who enters 225 meaning pounds prescribes 225 kg, about 496 lb.
+     */
+    expect(screen.getByRole('spinbutton', { name: /weight in kilograms/i })).toBeInTheDocument()
+    expect(screen.queryByRole('spinbutton', { name: 'Weight for Bench Press' })).toBeNull()
   })
 })

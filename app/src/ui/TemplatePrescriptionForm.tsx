@@ -358,7 +358,16 @@ export function TemplatePrescriptionForm({
           step={0.25}
           value={draft.targetWeightKg}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Weight for ${exerciseName}`}
+          /*
+           * The unit belongs in the ACCESSIBLE name, not only the visible one. An aria-label
+           * replaces the visible label rather than adding to it, so "Weight (kilograms)" above was
+           * never reaching a screen-reader user - they heard "Weight for Bench Press" and no unit.
+           *
+           * This field is kilograms unconditionally, whatever display units the lifter uses
+           * elsewhere in the app, so entering 225 meaning pounds prescribes 225 kg - about 496 lb.
+           * The exercise name stays so several slots on one screen remain distinguishable.
+           */
+          aria-label={`Weight in kilograms for ${exerciseName}`}
           onChange={(e) => change('targetWeightKg', e.target.value)}
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />

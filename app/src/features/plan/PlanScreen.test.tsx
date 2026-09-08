@@ -1265,8 +1265,8 @@ describe('PlanScreen plan input edges', () => {
       screen.getByRole('combobox', { name: 'Set type for Barbell Bench Press' }),
       'backoff',
     )
-    await user.clear(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Weight for Barbell Bench Press' }), '82.5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Barbell Bench Press' }), '82.5')
     await user.clear(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }), '2')
     await user.type(screen.getByRole('textbox', { name: 'Tempo notes for Barbell Bench Press' }), ' 3-1-1 ')
