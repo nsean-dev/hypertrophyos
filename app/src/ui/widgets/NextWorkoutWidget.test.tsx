@@ -188,4 +188,36 @@ describe('NextWorkoutWidget', () => {
     expect(screen.getByText('0%')).toBeVisible()
     expect(screen.queryByText(/Infinity|NaN/)).toBeNull()
   })
+
+  /*
+   * The existing nine tests already cover most of what this widget promises: both loading shapes,
+   * no active program, an active program with no authored days, an empty training day, the rest-day
+   * skip, the disabled-while-another-workout-is-active path, and a non-finite day cursor. Those are
+   * not restated here.
+   *
+   * What none of them covers is the OTHER half of `actionAvailable`: the card is also unusable when
+   * the handler for the action simply was not supplied. The disabled test drives the `disabled`
+   * prop instead, so this branch has never been exercised - and it is what stops the card offering
+   * a button that would do nothing when pressed.
+   */
+
+  const TRAINING_DAY = [{ template: { id: 'template-1', name: 'Day A' }, exerciseCount: 1 }]
+  const REST_DAY = [{ template: { id: 'template-1', name: 'Rest', isRestDay: true }, exerciseCount: 0 }]
+
+  function renderWithDays(days: unknown, props: Record<string, unknown> = {}) {
+    mocks.liveValues = [{ id: 'program-1', name: 'Strength Base', currentTemplateIndex: 0 }, days]
+    render(<MemoryRouter><NextWorkoutWidget {...props} /></MemoryRouter>)
+  }
+
+  it('offers no start button when nothing can start a workout', () => {
+    renderWithDays(TRAINING_DAY)
+
+    expect(screen.getByRole('button', { name: /start/i })).toBeDisabled()
+  })
+
+  it('offers no skip button on a rest day when nothing can skip it', () => {
+    renderWithDays(REST_DAY)
+
+    expect(screen.getByRole('button', { name: 'Skip rest day' })).toBeDisabled()
+  })
 })

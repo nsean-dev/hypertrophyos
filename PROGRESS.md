@@ -3544,3 +3544,27 @@ Mutations and the test each one reddened:
 | number cycles from zero | puts the newer cycle under Latest (+1 existing) |
 
 Gates: lint green, test green (1672 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify next workout widget (task 483)
+
+**A deliberately small entry.** The task predicted there would be less here than in its siblings and
+asked for that to be said rather than padded, which is what happened: the existing nine tests
+already cover both loading shapes, no active program, an active program with no authored days, an
+empty training day, the rest-day skip, the disabled-while-another-workout-is-active path, and a
+non-finite day cursor. The day-cursor wrapping itself belongs to `resolveProgramDayPosition` and is
+covered in `programs.test.ts`. None of that was restated.
+
+Two tests added, both for the one branch nothing exercised: the other half of `actionAvailable`.
+The card is unusable not only when `disabled` is set - which the existing test drives - but also
+when the handler for the action was never supplied. That is what stops the widget offering a button
+that would do nothing when pressed.
+
+| mutation | caught by |
+| --- | --- |
+| ignore whether a handler exists | both new tests |
+| check the wrong handler for each day type | offers no skip button on a rest day |
+
+The second mutation matters because the two branches are symmetrical: a test that only covered the
+training-day case would pass with the handlers swapped.
+
+Gates: lint green, test green (1674 passed / 125 files), build green, `git diff --check` green.
