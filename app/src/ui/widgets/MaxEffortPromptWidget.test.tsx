@@ -10,7 +10,9 @@ import { MaxEffortPromptWidget } from './MaxEffortPromptWidget'
 
 const mocks = vi.hoisted(() => ({
   recoverySnapshot: undefined as unknown,
-  settings: { units: 'kg' as const, bodyweightKg: 85 },
+  // Widened from 'kg' as const: that narrowing is exactly what kept the pounds path in this
+  // file untested, which is the defect class this task exists to close.
+  settings: { units: 'kg' as 'kg' | 'lb', bodyweightKg: 85 },
   liveValue: undefined as unknown,
   useLiveQuery: vi.fn(),
   loadAnalyticsSets: vi.fn(),
@@ -195,5 +197,39 @@ describe('MaxEffortPromptWidget', () => {
     const histories = historiesJudged()
     expect(histories[0].attempts).toHaveLength(1)
     expect(histories[0].attempts[0].sets.map((set) => set.id)).toEqual(['s1'])
+  })
+})
+
+/*
+ * The prompt states a current est-1RM, and every test above renders it in kilograms, so the pounds
+ * branch had never run. This number is the one the lifter loads the bar against, so relabelling it
+ * rather than converting would understate a heavy single by more than half.
+ */
+describe('MaxEffortPromptWidget in pounds', () => {
+  it('converts the est-1RM into the unit being displayed', () => {
+    mocks.settings = { units: 'lb', bodyweightKg: 85 }
+    mocks.recoverySnapshot = {
+      asOf: 1_700_000_000_000,
+      recovery: [{ muscleGroupId: 1, recoveredPct: 96 }],
+    }
+    mocks.liveValue = {
+      exerciseId: 'bench',
+      exerciseName: 'Barbell Bench Press',
+      currentEst1RMKg: 93.333,
+      recoveryPct: 96,
+      performanceRatio: 1,
+      sessionCount: 4,
+      workingSetCount: 8,
+      lastTrainedAt: 1_700_000_000_000,
+      suggestedRepMin: 3,
+      suggestedRepMax: 5,
+      reasons: ['96% recovered across the primary muscles.'],
+    }
+
+    render(<MaxEffortPromptWidget />)
+
+    // 93.333 kg is 205.8 lb.
+    expect(screen.getByText(/Current est. 1RM 205.8 lb/)).toBeVisible()
+    expect(screen.queryByText(/93.3 lb/)).toBeNull()
   })
 })

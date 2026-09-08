@@ -93,3 +93,20 @@ describe('buildWorkoutCardSvg', () => {
     expect(svg).not.toMatch(/NaN|Infinity|top /)
   })
 })
+
+/*
+ * Every case above builds the card in kilograms, so the pounds branch of its weight formatting had
+ * never run. This card is shared out of the app, so a relabelled weight travels further than any
+ * other display in it.
+ */
+describe('buildWorkoutCardSvg in pounds', () => {
+  it('converts the volume and top weight rather than relabelling them', () => {
+    const svg = buildWorkoutCardSvg(input({ units: 'lb' }))
+
+    // 980 kg is 2161 lb; the heaviest working set, 60 kg, is 132.3 lb.
+    expect(svg).toContain('2161 lb')
+    expect(svg).toContain('132.3 lb')
+    expect(svg).not.toContain('980 lb')
+    expect(svg).not.toContain('60 lb')
+  })
+})

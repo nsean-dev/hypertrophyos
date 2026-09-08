@@ -4025,3 +4025,40 @@ quietly describes a session they did not do.
 | relabel the set weight without converting | converts the weight on each logged set row |
 
 Gates: lint green, test green (1713 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: exercise the pounds path (task 501)
+
+A sweep for a defect class found three times the same day: tests that run only in kilograms, so the
+pounds branch of a weight display never renders. That gap hid a real bug in `BodyCompositionWidget`
+(a delta subtracted kg and labelled it lb, understating every change 2.2x) and left `Settings` and
+`WorkoutDetail` unverified.
+
+Measured rather than guessed: of the 20 test files carrying a units fixture, **seven never mention
+`'lb'`**. Of those, `App.tsx` renders no weights, and `Log.tsx`, `ActiveWorkout.tsx` and
+`enhancedWorkoutReport.ts` were already being worked the same day. The remaining three displayed real
+weights and are covered here:
+
+| file | weight conversions | outcome |
+| --- | --- | --- |
+| `ExerciseHistory.tsx` | 6 | already correct, now pinned |
+| `workoutCard.ts` | 3 | already correct, now pinned |
+| `MaxEffortPromptWidget.tsx` | 2 | already correct, now pinned |
+
+**No new conversion bug was found** - all three were right, they had simply never been exercised.
+That is the expected outcome and is stated plainly rather than dressed up.
+
+| mutation | caught by |
+| --- | --- |
+| relabel the set chip weight instead of converting | converts the weight on each set chip |
+| relabel the card volume instead of converting | converts the volume and top weight rather than relabelling |
+| relabel the prompt est-1RM instead of converting | converts the est-1RM into the unit being displayed |
+
+**`tsc -b` caught the fourth instance of the narrowing that causes this class**: `MaxEffortPrompt`'s
+fixture typed `units: 'kg' as const`, which makes the pounds path *unreachable* rather than merely
+untested. The same narrowing was widened in `BodyCompositionWidget` (481) and `Settings` (498). If a
+fixture types units as a literal, that file's conversion code cannot be tested at all - worth
+checking first whenever a units bug is suspected.
+
+Still kg-only and left for a later pass: `Log.tsx`, `ActiveWorkout.tsx`, `enhancedWorkoutReport.ts`.
+
+Gates: lint green, test green (1716 passed / 125 files), build green, `git diff --check` green.

@@ -397,3 +397,27 @@ describe('ExerciseHistory', () => {
     })
   })
 })
+
+/*
+ * Every test above runs in kilograms, so the pounds branch of this screen's six weight conversions
+ * had never rendered. That is the gap that hid a real bug in `BodyCompositionWidget` the same day -
+ * a value relabelled instead of converted looks perfectly reasonable on the page.
+ */
+describe('ExerciseHistory in pounds', () => {
+  beforeEach(() => {
+    vi.mocked(useSettings).mockReset().mockReturnValue({ ...SETTINGS, units: 'lb' })
+  })
+
+  it('converts the weight on each set chip', () => {
+    mockHistoryQueries([
+      historySession({ sets: [exerciseSet('set-top', 0, { reps: 8, weightKg: 100 })] }),
+    ])
+
+    renderExerciseHistory()
+
+    // 100 kg is 220.5 lb. Showing "8 x 100" under a pounds setting would describe a set less than
+    // half the load the lifter actually moved.
+    expect(screen.getByText('8 x 220.5')).toBeVisible()
+    expect(screen.queryByText('8 x 100')).toBeNull()
+  })
+})
