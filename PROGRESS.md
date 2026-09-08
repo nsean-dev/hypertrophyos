@@ -3417,3 +3417,38 @@ Mutations and the test each one reddened:
 Gates: lint green, test green (1655 passed / 125 files), build green, `git diff --check` green. Run
 in a clean worktree at HEAD as before; the parallel agent has since landed their work, so the shared
 tree is green again.
+
+## 2026-09-07 - P4: verify max-effort prompt boundaries (task 479)
+
+The task asked for the prompt's threshold in both directions. **That already exists and was not
+restated**: `maxEffort.test.ts` has 12 tests covering one fewer working set, one fewer session, one
+percent below the recovery floor, the performance floor to a thousandth, the PR cooldown, and the
+refusal after a set taken to failure.
+
+The decision is the engine's. What the WIDGET alone decides is the shape of the history the engine
+judges - and the engine's minimum-sessions rule is only as honest as that shape. Two properties,
+neither previously pinned:
+
+- **one session per workout, even when an exercise appears twice in it.** Attempts are keyed on the
+  workout, not the `workoutExercise` row. Keying on the row would make a single session look like
+  two, clearing the minimum-sessions bar early and telling an undertrained lifter to load a heavy
+  single - advice with physical consequences, not a cosmetic bug;
+- **sets whose workout row has gone are dropped**, not counted as a session of their own
+  (`bulkGet` returns undefined for ids it cannot find).
+
+To assert this, `findMaxEffortPrompt` is now spied on via `importActual`, so the real config and
+day constants are untouched and only the decision call is observed.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| group attempts by the workoutExercise row instead of the workout | counts one session per workout ... |
+| keep sets whose workout row is missing | judges nothing on sets whose workout row has gone |
+
+One trap worth recording: `render` invokes the loader itself, so `findMaxEffortPrompt` is called
+once with the empty defaults before the test drives it. Asserting on `mock.calls[0]` reads that
+render pass, not the data under test - the helper reads the LAST call, and the reason is in the file.
+
+Gates: lint green, test green (1657 passed / 125 files), build green, `git diff --check` green - run
+in the shared tree, which is green again now that the parallel agent has landed their work.
