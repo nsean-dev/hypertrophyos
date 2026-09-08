@@ -37,7 +37,14 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
   }
 
   const currentScore = strength.overall
-  const previousScore = strengthSeries.length >= 2 ? strengthSeries[strengthSeries.length - 2].overall : currentScore
+  /*
+   * A single point is not a trend. Comparing the only day against itself yields exactly 0, which
+   * used to render as "→ 0 (0%) vs previous active day" - a comparison against a day that does not
+   * exist. Same class as showing "0 min" for a duration that was never measured: a zero the data
+   * cannot support, on a widget whose whole job is telling the lifter whether they are progressing.
+   */
+  const hasComparison = strengthSeries.length >= 2
+  const previousScore = hasComparison ? strengthSeries[strengthSeries.length - 2].overall : currentScore
   const trend = currentScore - previousScore
   const trendPercent = previousScore > 0 ? (trend / previousScore) * 100 : 0
 
@@ -73,18 +80,26 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
                   {Math.round(currentScore)}
                 </span>
               </div>
-              <div className="absolute -top-1 -right-1 h-6 w-6 rounded-full bg-ink/10 flex items-center justify-center">
-                <span className={`text-xs font-bold ${getTrendColor(trend)}`}>
-                  {getTrendIcon(trend)}
-                </span>
-              </div>
+              {hasComparison && (
+                <div className="absolute -top-1 -right-1 h-6 w-6 rounded-full bg-ink/10 flex items-center justify-center">
+                  <span className={`text-xs font-bold ${getTrendColor(trend)}`}>
+                    {getTrendIcon(trend)}
+                  </span>
+                </div>
+              )}
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className={`text-sm font-medium ${getTrendColor(trend)}`}>
-                  {trend > 0 ? '+' : ''}{Math.round(trend)} ({trend > 0 ? '+' : ''}{Math.round(trendPercent)}%)
-                </span>
-                <span className="text-xs text-muted-deep">vs previous active day</span>
+                {hasComparison ? (
+                  <>
+                    <span className={`text-sm font-medium ${getTrendColor(trend)}`}>
+                      {trend > 0 ? '+' : ''}{Math.round(trend)} ({trend > 0 ? '+' : ''}{Math.round(trendPercent)}%)
+                    </span>
+                    <span className="text-xs text-muted-deep">vs previous active day</span>
+                  </>
+                ) : (
+                  <span className="text-xs text-muted-deep">First active day · no comparison yet</span>
+                )}
               </div>
               <p className="mt-1 text-xs text-muted-deep">
                 Overall strength score · {scopeLabel}

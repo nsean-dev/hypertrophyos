@@ -71,4 +71,56 @@ describe('StrengthTrendWidget — loading, empty state, and muscle labelling', (
     // The bug: raw ids leaking into the UI.
     expect(screen.queryByText(/^Muscle \d+$/)).toBeNull()
   })
+
+  /*
+   * This widget draws a trend, and a trend is read as a claim about whether the lifter is
+   * progressing. These pin that the claim matches the data: no comparison when there is nothing to
+   * compare against, and a decline never dressed up as progress.
+   */
+
+  function trendOf(series: number[], overall = series[series.length - 1]) {
+    useStrengthTrend.mockReturnValue({
+      strength: { overall, perMuscle: [{ muscleGroupId: 1, score: 41 }], perExercise: new Map() },
+      series: series.map((value, index) => ({ date: 1_700_000_000_000 + index * 86_400_000, overall: value })),
+    })
+    render(<StrengthTrendWidget />)
+  }
+
+  it('claims no comparison on the first active day', () => {
+    trendOf([72])
+
+    // One point compared against itself is exactly 0, which used to read as "0 (0%) vs previous
+    // active day" - a comparison with a day that does not exist.
+    expect(screen.getByText('First active day · no comparison yet')).toBeVisible()
+    expect(screen.queryByText('vs previous active day')).toBeNull()
+    expect(screen.queryByText('0 (0%)')).toBeNull()
+    expect(screen.getByText('72')).toBeVisible()
+  })
+
+  it('shows a decline as a decline rather than progress', () => {
+    trendOf([90, 80])
+
+    const delta = screen.getByText('-10 (-11%)')
+    expect(delta).toBeVisible()
+    expect(delta).toHaveClass('text-danger')
+    expect(screen.getByText('↘')).toBeVisible()
+    expect(screen.queryByText('↗')).toBeNull()
+  })
+
+  it('shows a gain as a gain', () => {
+    trendOf([80, 88])
+
+    const delta = screen.getByText('+8 (+10%)')
+    expect(delta).toBeVisible()
+    expect(delta).toHaveClass('text-success')
+    expect(screen.getByText('↗')).toBeVisible()
+  })
+
+  it('does not call a flat score a change in either direction', () => {
+    trendOf([80, 80])
+
+    const delta = screen.getByText('0 (0%)')
+    expect(delta).toHaveClass('text-muted')
+    expect(screen.getByText('→')).toBeVisible()
+  })
 })

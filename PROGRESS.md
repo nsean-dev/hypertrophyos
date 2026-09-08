@@ -3389,3 +3389,31 @@ frozen at runtime as well as readonly in TypeScript. Regression tests prove comp
 wording, deterministic fallbacks, and failed mutation attempts. Gates: full suite green (1651 tests
 / 125 files), lint green, TypeScript and production build green, public-build inventory green (1806
 files / 1746 exercise images), and `git diff --check` green.
+
+## 2026-09-07 - P4: verify strength trend widget boundaries (task 478)
+
+A trend is read as a claim about whether the lifter is progressing, so this widget's job is making
+that claim match the data. One real defect found and fixed:
+
+**A single data point was rendered as a comparison.** With one active day the widget compared the
+day against itself, producing exactly 0, and drew "→ 0 (0%) vs previous active day" - a comparison
+against a day that does not exist. Same class as showing "0 min" for a duration that was never
+measured (task 473): a zero the data cannot support, on the one widget whose entire purpose is
+saying whether the number is moving. It now says "First active day · no comparison yet" and omits
+the delta and the direction arrow entirely.
+
+Four properties pinned: no comparison on the first active day, a decline shown as a decline (falling
+arrow, danger colour) rather than progress, a gain shown as a gain, and a flat score called neither.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| compare the only day against itself again (restore the defect) | claims no comparison on the first active day |
+| draw a decline with the rising arrow | shows a decline as a decline rather than progress |
+| colour every trend as success | shows a decline as a decline rather than progress |
+| treat a flat score as a gain | does not call a flat score a change in either direction |
+
+Gates: lint green, test green (1655 passed / 125 files), build green, `git diff --check` green. Run
+in a clean worktree at HEAD as before; the parallel agent has since landed their work, so the shared
+tree is green again.
