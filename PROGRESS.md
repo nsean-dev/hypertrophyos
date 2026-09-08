@@ -3568,3 +3568,40 @@ The second mutation matters because the two branches are symmetrical: a test tha
 training-day case would pass with the handlers swapped.
 
 Gates: lint green, test green (1674 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify template prescription entry (task 484)
+
+Two of the task's three criteria turned out to be guarantees this form does not own, verified rather
+than assumed and so not restated:
+
+- **an inverted rep range is already refused** by `normalizeTemplateRepRange` in `db/operations.ts`,
+  which throws "maxReps must be greater than or equal to minReps" and also requires both bounds to
+  be set together;
+- **there is no unit conversion to get wrong** - the weight field is kilograms unconditionally and
+  its visible label says so.
+
+The existing 10 tests already cover the RIR range, non-whole rep bounds, malformed warm-up rows, a
+round schedule that does not match the set count, warm-up ordering and the four-ramp cap, duplicate
+submission, and a rejected save.
+
+What the form does own is handing the producer exactly what was typed. Pinned: **an inverted rep
+range is passed through unchanged rather than quietly reordered**. Swapping 12 and 5 into a
+valid-looking "5 to 12" would save a prescription the lifter never wrote; the refusal is the
+producer's job, and the form's job is not to hide the mistake before it gets there.
+
+| mutation | caught by |
+| --- | --- |
+| reorder the bounds so the form hides the mistake | sends an inverted rep range on unchanged |
+
+### Found and deliberately NOT fixed here: the weight field's accessible name
+
+The weight input's visible label reads "Weight (kilograms)", but its `aria-label` is
+`Weight for ${exerciseName}` - and an aria-label REPLACES the visible label, so a screen-reader user
+never hears the unit. The field is kilograms whatever units the lifter uses elsewhere, so someone
+working in pounds who enters 225 prescribes 225 kg, about 496 lb.
+
+The fix was written, then **reverted**: renaming the control ripples into `PlanScreen.test.tsx`,
+`GuidedExerciseLogCard.test.tsx` and `WorkoutHome.test.tsx`, all outside this task's `commit_paths`.
+Queued as task 487 with those files declared - the same split that produced task 472 out of 469.
+
+Gates: lint green, test green (1675 passed / 125 files), build green, `git diff --check` green.

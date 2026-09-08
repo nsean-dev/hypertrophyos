@@ -393,3 +393,38 @@ describe('TemplatePrescriptionForm', () => {
     await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(error, 'Could not save exercise prescription'))
   })
 })
+
+/*
+ * Two things this form does NOT decide, verified rather than assumed and so deliberately not
+ * restated here:
+ *
+ * - an inverted rep range is refused by `normalizeTemplateRepRange` in `db/operations.ts`, which
+ *   throws "maxReps must be greater than or equal to minReps" and also requires both bounds to be
+ *   set together;
+ * - the weight field is kilograms unconditionally - its visible label says so - so there is no unit
+ *   conversion to get wrong here.
+ *
+ * What the form owns is handing the producer exactly what was typed, so that judgement happens on
+ * the real values.
+ */
+describe('TemplatePrescriptionForm - passing the range through for judgement', () => {
+  it('sends an inverted rep range on unchanged instead of quietly reordering it', async () => {
+    const onSave = vi.fn<OnSave>(async () => undefined)
+    renderForm({ onSave })
+
+    const user = userEvent.setup()
+    await user.clear(screen.getByRole('spinbutton', { name: 'Minimum reps for Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Minimum reps for Bench Press' }), '12')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Maximum reps for Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Maximum reps for Bench Press' }), '5')
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    /*
+     * Swapping them here would turn "12 to 5" into a valid-looking "5 to 12" and save a
+     * prescription the lifter never wrote. The refusal is the producer's job; the form's job is not
+     * to hide the mistake before it gets there.
+     */
+    await waitFor(() => expect(onSave).toHaveBeenCalled())
+    expect(onSave.mock.calls[0][0]).toMatchObject({ minReps: 12, maxReps: 5 })
+  })
+})
