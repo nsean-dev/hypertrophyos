@@ -3364,3 +3364,16 @@ logical set counts, and segment-level recovery timing. Gates: focused persistenc
 suite green (327 tests / 4 files), full suite green (1651 tests / 125 files), lint green, TypeScript
 and production build green, public-build inventory green (1806 files / 1746 exercise images), and
 `git diff --check` green.
+
+## 2026-09-07 - P4: verify generator preference contracts (task 435)
+
+Pinned the complete training-split and exercise-variability choice sets to their type-level
+contracts and exact user-facing copy. Every supported choice now has a stable, distinct explanation;
+invalid runtime split values fall back to Full Body, and invalid variability values fall back to
+Balanced instead of leaking an undefined label into generation reasons.
+
+The exported split option collection, each nested option, and the variability-description map are
+frozen at runtime as well as readonly in TypeScript. Regression tests prove completeness, ordering,
+wording, deterministic fallbacks, and failed mutation attempts. Gates: full suite green (1651 tests
+/ 125 files), lint green, TypeScript and production build green, public-build inventory green (1806
+files / 1746 exercise images), and `git diff --check` green.
