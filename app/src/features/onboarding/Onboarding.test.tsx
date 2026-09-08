@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Onboarding from './Onboarding'
+
+/** The flow's four steps: Goal, Schedule, Equipment, Start. */
+const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 
 const mocks = vi.hoisted(() => ({
   updatePlanConfig: vi.fn(),
@@ -243,5 +246,99 @@ describe('Onboarding equipment', () => {
 
     expect(screen.getByText(/Cycles pressing, pulling, and leg emphasis/)).toBeVisible()
     expect(screen.getByText(/each emphasis returns less often/)).toBeVisible()
+  })
+})
+
+/*
+ * This flow is the only writer of the initial PlanConfig, so a wrong value here is inherited by
+ * every workout the generator later produces. The tests above cover the payload it sends. These
+ * cover the flow AROUND that payload: when it may write, what surviving a step change means, and
+ * what happens when the one write it makes fails.
+ */
+describe('Onboarding flow and persistence contracts', () => {
+  beforeEach(() => {
+    mocks.updatePlanConfig.mockReset().mockResolvedValue(undefined)
+    mocks.updateSettings.mockReset().mockResolvedValue(undefined)
+  })
+
+  it('writes nothing until the final step is confirmed', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    // Walk the whole flow, checking after every move. A write on any earlier step would commit
+    // half-answered setup for a user who is still deciding - or who backs out entirely.
+    for (let stepsTaken = 0; stepsTaken < steps.length - 1; stepsTaken += 1) {
+      await user.click(screen.getByRole('button', { name: 'Next' }))
+      expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+      expect(mocks.updateSettings).not.toHaveBeenCalled()
+    }
+
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+    expect(mocks.updatePlanConfig).toHaveBeenCalledOnce()
+    expect(mocks.updateSettings).toHaveBeenCalledOnce()
+  })
+
+  it('keeps answers when the user steps back to change one', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Tue' }))
+    await user.click(screen.getByRole('button', { name: 'Back' }))
+
+    // Back is a navigation, not a reset: the goal chosen on this step must survive leaving it.
+    expect(screen.getByRole('button', { name: 'Strength' })).toHaveClass('bg-accent')
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('button', { name: 'Tue' })).toHaveClass('bg-accent')
+  })
+
+  it('converts the bodyweight when the units change instead of relabelling it', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByRole('spinbutton', { name: 'Bodyweight (kilograms)' })).toHaveValue(80)
+    await user.click(screen.getByText('Pounds', { exact: true }))
+
+    /*
+     * 80 kg is about 176.4 lb. Reading "80" under a pounds label would silently make the user 36 kg
+     * lighter, and bodyweight feeds every bodyweight-loaded est-1RM in the app.
+     */
+    const pounds = screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })
+    expect(Number((pounds as HTMLInputElement).value)).toBeCloseTo(176.4, 1)
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+
+    // Display units changed; the stored canonical weight did not.
+    expect(mocks.updateSettings).toHaveBeenCalledWith(
+      expect.objectContaining({ units: 'lb', bodyweightKg: 80 }),
+    )
+  })
+
+  it('announces a failed save and lets the user retry without redoing the flow', async () => {
+    const user = userEvent.setup()
+    mocks.updateSettings.mockRejectedValueOnce(new Error('Disk is full'))
+    render(<Onboarding />)
+
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+
+    // Announced, not just drawn - this is the only signal that setup did not save.
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+
+    // Still on the flow, answers intact, and the button live again rather than stuck on "Saving...".
+    const retry = screen.getByRole('button', { name: 'Start training' })
+    expect(retry).toBeEnabled()
+    await user.click(retry)
+    await waitFor(() => expect(mocks.updateSettings).toHaveBeenCalledTimes(2))
+    expect(mocks.updatePlanConfig).toHaveBeenLastCalledWith(
+      expect.objectContaining({ goal: 'strength' }),
+    )
   })
 })

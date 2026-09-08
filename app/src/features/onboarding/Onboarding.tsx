@@ -455,7 +455,12 @@ export default function Onboarding() {
           {isLast ? (saving ? 'Saving...' : 'Start training') : 'Next'}
         </Button>
       </footer>
-      {error && <p className="mt-3 text-center text-xs text-danger">{error}</p>}
+      {/*
+        * role="alert" so a failure is announced rather than only drawn. This is the last screen of
+        * a flow the user cannot skip, and the message is the only thing telling them their answers
+        * were not saved - silence here reads as success.
+        */}
+      {error && <p role="alert" className="mt-3 text-center text-xs text-danger">{error}</p>}
     </div>
   )
 }

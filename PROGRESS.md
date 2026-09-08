@@ -3130,3 +3130,40 @@ uncommitted in-flight edits to `operations.ts`, `hooks.ts`, `setType.ts` and
 `enhancedWorkoutReport.ts` that leave 37 failures in the shared tree. In isolation: lint green, test
 green (1598 passed / 124 files), build green, `git diff --check` green. The committed source file is
 byte-identical to HEAD - every mutation was reverted.
+
+## 2026-09-07 - P4: verify onboarding flow contracts (task 465)
+
+Onboarding is the only writer of the initial PlanConfig, so a wrong value here is inherited by every
+workout the generator later produces. Existing tests covered the completion payload; these cover the
+flow around it - when it may write, what surviving a step change means, and what happens when its
+one write fails.
+
+Four contracts pinned:
+- **nothing is written until the final step is confirmed**, checked after every move through the
+  flow rather than at one point, so a half-answered setup cannot be committed for a user still
+  deciding;
+- **Back is navigation, not a reset** - a goal chosen on a step survives leaving and returning;
+- **switching units converts the bodyweight rather than relabelling it** - 80 kg reads as ~176.4 lb,
+  and the stored canonical value stays 80. Reading "80" under a pounds label would silently make the
+  user 36 kg lighter, and bodyweight feeds every bodyweight-loaded est-1RM in the app;
+- **a failed save is announced and recoverable** - the user stays on the flow with answers intact
+  and the button returns to life instead of sticking on "Saving...".
+
+One source fix: the failure message had no `role="alert"`, unlike the equivalent in
+`CustomExerciseForm`. This is the last screen of a flow the user cannot skip and that message is the
+only signal their answers were not saved, so silence there reads as success. Now announced.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| reinterpret the number on a unit switch instead of converting | converts the bodyweight ... |
+| write the plan a step early | writes nothing until the final step (+4 existing) |
+| reset a step's state on Back | keeps answers when the user steps back |
+| drop `role="alert"` from the failure message | announces a failed save ... |
+| leave the button stuck on "Saving..." after a failure | announces a failed save ... |
+
+Gates: run in a clean worktree at HEAD carrying only this change, because a parallel agent still has
+uncommitted in-flight edits leaving 37 failures in the shared tree. In isolation: lint green, test
+green (1602 passed / 124 files), build green, `git diff --check` green - it caught a trailing blank
+line at EOF, which was fixed rather than waved through.
