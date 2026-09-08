@@ -1005,3 +1005,106 @@ describe('WorkoutHome with a workout already in progress', () => {
     expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
   })
 })
+
+/*
+ * Deferred by task 495, which scoped itself to the seven workout start paths.
+ *
+ * These controls decide what equipment the generator may use for one session. The existing tests
+ * cover each mode reached directly; what none of them covers is what happens when the lifter
+ * CHANGES their mind, which is the only way a stale selection can reach the generator.
+ */
+describe('WorkoutHome session equipment and gym profile', () => {
+  beforeEach(() => {
+    mocks.navigate.mockReset()
+    mocks.reportError.mockReset()
+    mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
+    mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
+    /*
+     * A new top-level describe does not inherit the outer beforeEach, so the live queries have to be
+     * configured here too - without it nothing renders and every query below fails to find its
+     * control.
+     */
+    vi.mocked(useLiveQuery).mockReset()
+    configureLiveQueries()
+  })
+
+  it('drops a custom equipment selection when the session switches to bodyweight', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    const mode = screen.getByRole('combobox', { name: 'Custom workout equipment mode' })
+    await user.selectOptions(mode, 'custom')
+    await user.click(screen.getByRole('button', { name: 'Select barbell for this workout' }))
+    // Changed their mind: bodyweight only.
+    await user.selectOptions(mode, 'bodyweight')
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    /*
+     * `sessionEquipment` must be absent entirely, not an empty array and certainly not the barbell
+     * picked a moment ago - a bodyweight session generated with equipment is a session the lifter
+     * cannot perform where they are standing.
+     */
+    await waitFor(() => expect(mocks.generateAndCreateWorkout).toHaveBeenCalled())
+    expect(mocks.generateAndCreateWorkout).toHaveBeenCalledWith({
+      muscleGroupIds: [1],
+      sessionBodyweightOnly: true,
+    })
+  })
+
+  it('says what is missing instead of offering a session it would refuse', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.selectOptions(
+      screen.getByRole('combobox', { name: 'Custom workout equipment mode' }),
+      'custom',
+    )
+
+    /*
+     * Custom mode with nothing chosen. `generateForMuscles` would refuse this outright, so the
+     * control names the missing step rather than inviting a press that reports an error - the
+     * button reads "Choose equipment", not "Generate 1 muscle".
+     */
+    const generate = screen.getByRole('button', { name: 'Choose equipment' })
+    expect(generate).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Generate 1 muscle' })).toBeNull()
+    expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
+  })
+
+  it('keeps the current gym profile when switching to it fails', async () => {
+    const error = new Error('Profile write failed')
+    mocks.applyGymProfile.mockRejectedValue(error)
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Use Commercial gym' }))
+
+    // Announced through the shared surface, and the previously active profile still reads active.
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
+      error,
+      'Could not switch gym profile',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    ))
+    expect(screen.getByRole('button', { name: 'Home gym active' })).toBeVisible()
+  })
+
+  it('does not rewrite the profile that is already active', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Home gym active' }))
+
+    /*
+     * Applying the active profile again would rewrite the plan's equipment for no reason.
+     *
+     * TWO layers stop it - `disabled={active || ...}` on the button and the early return in
+     * `switchGymProfile` - and they are redundant. Removing either alone leaves this green; it
+     * takes stripping both to redden it (verified).
+     */
+    expect(mocks.applyGymProfile).not.toHaveBeenCalled()
+  })
+})

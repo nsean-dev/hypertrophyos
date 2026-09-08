@@ -4095,3 +4095,39 @@ converted or relabelled - a test that cannot fail. The new test logs a real set 
 | relabel the emitted report volume | converts the volume it emits rather than relabelling it |
 
 Gates: lint green, test green (1719 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify session equipment controls (task 497)
+
+Deferred by task 495, which scoped itself to the seven workout start paths. The existing tests cover
+each equipment mode reached directly; none covered what happens when the lifter **changes their
+mind**, which is the only way a stale selection can reach the generator.
+
+Four properties pinned:
+- **a custom equipment selection is dropped when the session switches to bodyweight** - the options
+  carry `sessionBodyweightOnly: true` and no `sessionEquipment` key at all. A bodyweight session
+  generated with equipment is a session the lifter cannot perform where they are standing;
+- **the generate control names what is missing** rather than offering a press that would be refused:
+  in custom mode with nothing chosen it reads "Choose equipment", not "Generate 1 muscle";
+- **a failed gym profile switch is announced and the previous profile stays active**;
+- **the active profile is not re-applied**, which would rewrite the plan's equipment for no reason.
+
+| mutation | caught by |
+| --- | --- |
+| carry the equipment selection into a bodyweight session | drops a custom equipment selection ... (+1) |
+| remove BOTH the disabled attribute and the switch guard | does not rewrite the profile that is already active |
+
+The profile guard is redundant across two layers (the button's `disabled` and the early return), so
+removing either alone leaves it green - verified and recorded in the test file, as with the other
+redundant pairs found today.
+
+**Three of my own mistakes, all caught by the suite rather than by review:**
+1. the new top-level `describe` did not inherit the outer `beforeEach`, so the live queries were
+   never configured and nothing rendered - the exact trap recorded in task 486 and written into the
+   queued task templates, which I then walked into anyway;
+2. I assumed choosing custom mode seeds the plan's equipment; this fixture's plan has none, so my
+   clicks selected rather than cleared;
+3. I assumed the generate button keeps its label while disabled. It does not - it relabels to
+   "Choose equipment", which is better behaviour than I was testing for, so the assertion was
+   rewritten to pin the real thing.
+
+Gates: lint green, test green (1723 passed / 125 files), build green, `git diff --check` green.
