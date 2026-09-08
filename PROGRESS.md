@@ -3199,3 +3199,34 @@ not mistaken for a dead test.
 Gates: clean worktree at HEAD carrying only this change, since a parallel agent's uncommitted edits
 still leave the shared tree red. lint green, test green (1605 passed / 124 files), build green,
 `git diff --check` green.
+
+## 2026-09-07 - P4: verify program adherence boundaries (task 476)
+
+**The task's stated criteria were largely the wrong target, and are recorded here rather than
+satisfied by manufactured tests.** All three named boundaries belong to `computeProgramAdherence`,
+not the widget, and are already pinned by 9 tests in `programAdherence.test.ts` - the 100% cap on
+over-completion, the four-week window edges, future workouts, DST, and skipped-vs-upcoming days.
+
+The "a period with nothing scheduled shown as 0%" hazard is **unreachable**, not merely untested:
+`weeklyGoal` is clamped to at least 1 (non-finite input falls back to 1), so
+`scheduledLastFourWeeks = weeklyGoal * 4` is always >= 4 and the denominator cannot be zero. Per the
+task's own constraints, no defensive branch was added for an input the app cannot produce.
+
+What the widget does own is turning those numbers into words. Three cases had no coverage:
+- **a scheduled day the lifter missed** - the past-and-empty branch reads "scheduled, no workout".
+  Existing tests asserted the completed, upcoming and rest-day labels but never this one, which is
+  the only state on that row worth acting on;
+- **two sessions in one day** - the plural branch of the day label;
+- **the last-workout copy** - Today / Yesterday / N days ago, so "1 days ago" cannot be produced.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| treat a missed scheduled day as upcoming | names a scheduled day the lifter missed |
+| always render the singular "workout" | counts two sessions in one day as workouts |
+| drop the Yesterday branch | describes the last workout in days the lifter would use |
+
+Gates: clean worktree at HEAD carrying only this change (the shared tree is still red from a
+parallel agent's uncommitted edits). lint green, test green (1608 passed / 124 files), build green,
+`git diff --check` green.

@@ -162,4 +162,72 @@ describe('ProgramAdherenceWidget', () => {
     expect(events[0]).toBe('clock')
     expect(events.slice(1).sort()).toEqual(['programs', 'workouts'])
   })
+
+  /*
+   * The arithmetic here belongs to `computeProgramAdherence` and is pinned in
+   * `programAdherence.test.ts` (9 tests: the 100% cap on over-completion, the four-week window
+   * edges, future workouts, DST, skipped-vs-upcoming days). A zero denominator - the "nothing
+   * scheduled shown as 0%" hazard - is unreachable rather than merely untested: `weeklyGoal` is
+   * clamped to at least 1, so `scheduledLastFourWeeks` is always >= 4. None of that is restated
+   * here, and no defensive branch was added for it.
+   *
+   * What the WIDGET owns is turning those numbers into the words a lifter reads. The cases below
+   * are the ones no test covered: the day they missed, more than one session in a day, and the
+   * last-workout copy.
+   */
+  const program = {
+    id: 'program-1',
+    name: 'Strength Base',
+    workoutsPerWeek: 3,
+    scheduleDays: [1, 3, 5],
+    trainingSplit: 'full_body',
+    goal: 'build_muscle',
+  }
+
+  function completed(id: string, date: Date) {
+    return { id, status: 'completed', completedAt: date.getTime(), programId: 'program-1' }
+  }
+
+  /** Thursday 20 Aug 2026, so Mon 17 and Wed 19 are scheduled days already in the past. */
+  const THURSDAY = new Date(2026, 7, 20, 12)
+
+  function renderAsOf(asOf: Date, completedWorkouts: unknown[]) {
+    vi.setSystemTime(asOf)
+    mocks.liveValues = [{ asOf: asOf.getTime(), activeProgram: program, completedWorkouts }]
+    render(<MemoryRouter><ProgramAdherenceWidget /></MemoryRouter>)
+  }
+
+  it('names a scheduled day the lifter missed rather than leaving it blank', () => {
+    renderAsOf(THURSDAY, [completed('w1', new Date(2026, 7, 19, 10))])
+
+    // Monday was scheduled, is in the past, and has no workout. Saying "upcoming" or nothing at all
+    // would hide the only thing on this row worth acting on.
+    expect(screen.getByLabelText('Mon: scheduled, no workout')).toBeVisible()
+    expect(screen.getByLabelText('Wed: completed, 1 workout')).toBeVisible()
+    expect(screen.getByLabelText('Fri: upcoming scheduled workout')).toBeVisible()
+  })
+
+  it('counts two sessions in one day as workouts, not workout', () => {
+    renderAsOf(THURSDAY, [
+      completed('w1', new Date(2026, 7, 19, 8)),
+      completed('w2', new Date(2026, 7, 19, 18)),
+    ])
+
+    expect(screen.getByLabelText('Wed: completed, 2 workouts')).toBeVisible()
+  })
+
+  it('describes the last workout in days the lifter would use', () => {
+    renderAsOf(THURSDAY, [completed('w1', new Date(2026, 7, 20, 8))])
+    expect(screen.getByText('Last workout: Today')).toBeVisible()
+    cleanup()
+
+    renderAsOf(THURSDAY, [completed('w1', new Date(2026, 7, 19, 8))])
+    expect(screen.getByText('Last workout: Yesterday')).toBeVisible()
+    cleanup()
+
+    // Three days reads as a count; one and two have their own words above, so "1 days ago" can
+    // never be produced.
+    renderAsOf(THURSDAY, [completed('w1', new Date(2026, 7, 17, 8))])
+    expect(screen.getByText('Last workout: 3 days ago')).toBeVisible()
+  })
 })
