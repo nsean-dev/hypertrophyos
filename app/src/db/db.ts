@@ -9,6 +9,7 @@ import type {
   Workout,
   WorkoutExercise,
   ExerciseSet,
+  SetSegment,
   Settings,
   PlanConfig,
   PlanMuscleFocus,
@@ -28,6 +29,7 @@ export class WorkoutDB extends Dexie {
   workouts!: Table<Workout, string>
   workoutExercises!: Table<WorkoutExercise, string>
   exerciseSets!: Table<ExerciseSet, string>
+  exerciseSetSegments!: Table<SetSegment, string>
   settings!: Table<Settings, string>
   planConfig!: Table<PlanConfig, string>
   bodyMetrics!: Table<BodyMetric, string>
@@ -83,6 +85,11 @@ export class WorkoutDB extends Dexie {
     // v10: additive current-cycle prescription overlays for structured programs.
     this.version(10).stores({
       programCycleOverrides: 'id, programId, cycleIndex, [programId+cycleIndex], [programId+templateExerciseId]',
+    })
+    // v11: normalized follow-on bouts for drop/myo parent sets. This is additive: legacy rows need
+    // no rewrite, and absent setType values continue to resolve through the existing inference path.
+    this.version(11).stores({
+      exerciseSetSegments: 'id, exerciseSetId, [exerciseSetId+segmentIndex]',
     })
   }
 }
@@ -209,6 +216,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     workouts,
     workoutExercises,
     exerciseSets,
+    exerciseSetSegments,
     settings,
     planConfig,
     bodyMetrics,
@@ -225,6 +233,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     target.workouts.count(),
     target.workoutExercises.count(),
     target.exerciseSets.count(),
+    target.exerciseSetSegments.count(),
     target.settings.count(),
     target.planConfig.count(),
     target.bodyMetrics.count(),
@@ -242,6 +251,7 @@ async function hasUserData(target: WorkoutDB): Promise<boolean> {
     workouts +
       workoutExercises +
       exerciseSets +
+      exerciseSetSegments +
       settings +
       planConfig +
       bodyMetrics +
@@ -269,6 +279,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       workouts,
       workoutExercises,
       exerciseSets,
+      exerciseSetSegments,
       settings,
       planConfig,
       bodyMetrics,
@@ -285,6 +296,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
       legacy.workouts.toArray(),
       legacy.workoutExercises.toArray(),
       legacy.exerciseSets.toArray(),
+      legacy.exerciseSetSegments.toArray(),
       legacy.settings.toArray(),
       legacy.planConfig.toArray(),
       legacy.bodyMetrics.toArray(),
@@ -305,6 +317,7 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.workouts,
         db.workoutExercises,
         db.exerciseSets,
+        db.exerciseSetSegments,
         db.settings,
         db.planConfig,
         db.bodyMetrics,
@@ -322,6 +335,9 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         if (workouts.length > 0) await db.workouts.bulkPut(workouts)
         if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
         if (exerciseSets.length > 0) await db.exerciseSets.bulkPut(exerciseSets)
+        if (exerciseSetSegments.length > 0) {
+          await db.exerciseSetSegments.bulkPut(exerciseSetSegments)
+        }
         if (settings.length > 0) {
           await db.settings.bulkPut(
             settings.map((s) => clampSettings({ ...DEFAULT_SETTINGS, ...s, id: 'singleton' })),

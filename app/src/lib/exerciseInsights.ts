@@ -1,6 +1,6 @@
 import type { ExerciseSet } from '../types'
 import { effectiveRepCredit } from './reps'
-import { volumeMixForSet } from './volume'
+import { volumeMixForSet, type SetSegmentsBySet } from './volume'
 
 export interface TopExerciseSummary {
   exerciseId: string
@@ -12,6 +12,7 @@ export interface TopExerciseSummary {
 
 export interface TopExerciseOptions {
   bodyweightKg: number
+  segmentsBySet?: SetSegmentsBySet
   /** Inclusive source-row boundary for this derived view. */
   asOf: number
   limit?: number
@@ -71,7 +72,13 @@ export function summarizeTopExercises(
     const exerciseName = exerciseId == null ? undefined : exerciseNameById.get(exerciseId)
     if (!exerciseId || !exerciseName?.trim()) continue
 
-    const mix = volumeMixForSet(set, exerciseId, bodyweightKg)
+    const mix = volumeMixForSet(
+      set,
+      exerciseId,
+      bodyweightKg,
+      options.segmentsBySet?.get(set.id) ?? [],
+      options.asOf,
+    )
     if (!Number.isFinite(mix.totalKg) || mix.totalKg <= 0) continue
 
     const existing = byExercise.get(exerciseId) ?? {

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
+import { setSegmentsBySet } from '../../db/operations'
 import { summarizeProgramCycleComparison, type ProgramCycleSummary } from '../../lib/programCycleComparison'
 import { kgToDisplay } from '../../lib/units'
 import { loadAnalyticsSets, useSettings } from '../hooks'
@@ -51,6 +52,7 @@ export function ProgramCycleComparisonWidget() {
       db.workoutExercises.toArray(),
       loadAnalyticsSets(activeProgram.id, undefined, now),
     ])
+    const segmentsBySet = await setSegmentsBySet(sets.map((set) => set.id))
     return summarizeProgramCycleComparison(
       activeProgram.id,
       workouts,
@@ -58,6 +60,7 @@ export function ProgramCycleComparisonWidget() {
       sets,
       settings.bodyweightKg,
       now,
+      segmentsBySet,
     )
   }, [activeProgram?.id, settings.bodyweightKg])
 

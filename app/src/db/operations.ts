@@ -92,6 +92,7 @@ import type {
   Workout,
   WorkoutExercise,
   ExerciseSet,
+  SetSegment,
   BodyMetric,
   ProgressPhoto,
   ProgressPhotoPose,
@@ -123,13 +124,14 @@ import type {
 } from '../types'
 
 const BACKUP_APP = 'HypertrophyOS'
-const BACKUP_VERSION = 8
+const BACKUP_VERSION = 9
 // Restore accepts every shipped backup version; export always writes the current one. v1 files
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
 // photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises; v1-v6
-// files predate generator explanations; v1-v7 files predate cycle-only exercise replacements.
-// Missing arrays and optional fields normalize to their documented empty/null defaults.
-const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+// files predate generator explanations; v1-v7 files predate cycle-only exercise replacements;
+// v1-v8 files predate normalized drop/myo child bouts. Missing arrays and optional fields
+// normalize to their documented empty/null defaults.
+const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'
@@ -145,6 +147,7 @@ export interface HypertrophyOSBackup {
     workouts: Workout[]
     workoutExercises: WorkoutExercise[]
     exerciseSets: ExerciseSet[]
+    exerciseSetSegments: SetSegment[]
     bodyMetrics: BodyMetric[]
     progressPhotos: ProgressPhoto[]
     gymProfiles: GymProfile[]
@@ -162,6 +165,7 @@ export interface BackupRestoreResult {
   workoutsRestored: number
   workoutExercisesRestored: number
   setsRestored: number
+  setSegmentsRestored: number
   bodyMetricsRestored: number
   progressPhotosRestored: number
   gymProfilesRestored: number
@@ -426,8 +430,21 @@ export async function resumeWorkout(workoutId: string): Promise<void> {
   await db.workouts.update(workoutId, { status: resumed.status, completedAt: resumed.completedAt })
 }
 
+/** Delete every grouped-set child below the supplied workout-exercise ids. */
+async function deleteSegmentsForWorkoutExercises(workoutExerciseIds: readonly string[]): Promise<void> {
+  if (workoutExerciseIds.length === 0) return
+  const parentSets = await db.exerciseSets
+    .where('workoutExerciseId')
+    .anyOf([...new Set(workoutExerciseIds)])
+    .toArray()
+  const parentSetIds = parentSets.map((set) => set.id)
+  if (parentSetIds.length > 0) {
+    await db.exerciseSetSegments.where('exerciseSetId').anyOf(parentSetIds).delete()
+  }
+}
+
 async function deleteWorkoutSourceRecords(workoutId: string, allowCompleted: boolean): Promise<void> {
-  await db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
+  await db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, db.exerciseSetSegments, async () => {
     const workout = await db.workouts.get(workoutId)
     if (!workout) throw new Error('Workout not found.')
     if (!allowCompleted && workout.status === 'completed') {
@@ -435,6 +452,7 @@ async function deleteWorkoutSourceRecords(workoutId: string, allowCompleted: boo
     }
     const wes = await db.workoutExercises.where({ workoutId }).toArray()
     const weIds = wes.map((w) => w.id)
+    await deleteSegmentsForWorkoutExercises(weIds)
     for (const weId of weIds) {
       await db.exerciseSets.where({ workoutExerciseId: weId }).delete()
     }
@@ -689,7 +707,10 @@ async function getCurrentGeneratorInput(
   const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cut).toArray())
     .filter((set) => set.loggedAt <= now)
   const weIds = [...new Set(sets.map((s) => s.workoutExerciseId))]
-  const wes = await db.workoutExercises.bulkGet(weIds)
+  const [wes, segmentsBySet] = await Promise.all([
+    db.workoutExercises.bulkGet(weIds),
+    setSegmentsBySet(sets.map((set) => set.id)),
+  ])
   const exerciseIdByWe = new Map<string, string>()
   for (const we of wes) if (we) exerciseIdByWe.set(we.id, we.exerciseId)
 
@@ -697,6 +718,7 @@ async function getCurrentGeneratorInput(
     now,
     bodyweightKg: settings.bodyweightKg,
     experience: plan.experience,
+    segmentsBySet,
   })
   const est1RMByExercise = computeStrength(sets, exerciseIdByWe, {
     now,
@@ -4710,7 +4732,8 @@ export async function applyProgramReplacementFromWorkout(
 }
 
 export async function removeWorkoutExercise(workoutExerciseId: string): Promise<void> {
-  await db.transaction('rw', db.workoutExercises, db.exerciseSets, async () => {
+  await db.transaction('rw', db.workoutExercises, db.exerciseSets, db.exerciseSetSegments, async () => {
+    await deleteSegmentsForWorkoutExercises([workoutExerciseId])
     await db.exerciseSets.where({ workoutExerciseId }).delete()
     await db.workoutExercises.delete(workoutExerciseId)
   })
@@ -4768,6 +4791,9 @@ export async function logSet(
     isWarmup: clean.isWarmup,
     durationS: clean.durationS,
   })
+  if ((setType === 'drop' || setType === 'myo') && (clean.durationS ?? 0) > 0) {
+    throw new Error('Drop and myo sets cannot be timed.')
+  }
   const set: ExerciseSet = {
     id,
     workoutExerciseId,
@@ -4796,11 +4822,183 @@ export async function updateSet(
   setId: string,
   patch: Partial<ExerciseSet>,
 ): Promise<void> {
-  await db.exerciseSets.update(setId, sanitizeSetFields(patch))
+  await db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
+    const current = await db.exerciseSets.get(setId)
+    if (!current) throw new Error('Set not found.')
+    const clean = sanitizeSetFields(patch)
+    const merged = { ...current, ...clean }
+    const setType = canonicalSetType(merged)
+    if ((setType === 'drop' || setType === 'myo') && (merged.durationS ?? 0) > 0) {
+      throw new Error('Drop and myo sets cannot be timed.')
+    }
+    const childCount = await db.exerciseSetSegments.where({ exerciseSetId: setId }).count()
+    if (childCount > 0 && setType !== 'drop' && setType !== 'myo') {
+      throw new Error('Remove this set\'s drop/myo bouts before changing its type.')
+    }
+    const touchesTypeSemantics =
+      'setType' in clean || 'isWarmup' in clean || 'durationS' in clean
+    await db.exerciseSets.update(
+      setId,
+      touchesTypeSemantics ? sanitizeSetFields({ ...clean, setType }) : clean,
+    )
+  })
 }
 
 export async function deleteSet(setId: string): Promise<void> {
-  await db.exerciseSets.delete(setId)
+  await db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
+    await db.exerciseSetSegments.where({ exerciseSetId: setId }).delete()
+    await db.exerciseSets.delete(setId)
+  })
+}
+
+// ---- Grouped set child bouts -----------------------------------------------
+
+export type SetSegmentInput = Pick<SetSegment, 'reps'> & Partial<
+  Pick<
+    SetSegment,
+    'weightKg' | 'partialReps' | 'rir' | 'hitFailure' | 'restSeconds' | 'loggedAt'
+  >
+>
+
+export type SetSegmentPatch = Partial<
+  Pick<
+    SetSegment,
+    'reps' | 'weightKg' | 'partialReps' | 'rir' | 'hitFailure' | 'restSeconds' | 'loggedAt'
+  >
+>
+
+function positiveSegmentReps(value: number | null | undefined, label = 'Segment reps'): number {
+  const reps = sanitizeWholeNonNegative(value)
+  if (reps == null || reps <= 0) throw new Error(`${label} must be a positive whole number.`)
+  return reps
+}
+
+function segmentLoggedAt(
+  value: number | null | undefined,
+  fallback: number,
+  label = 'Segment loggedAt',
+): number {
+  if (value == null) return fallback
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`${label} must be a positive timestamp.`)
+  }
+  return value
+}
+
+function assertSegmentParent(parent: ExerciseSet): void {
+  const setType = effectiveSetType(parent)
+  if (parent.isWarmup || setType === 'warmup') {
+    throw new Error('A warm-up set cannot have drop/myo bouts.')
+  }
+  if (setType !== 'drop' && setType !== 'myo') {
+    throw new Error('Grouped bouts require a drop or myo parent set.')
+  }
+  if ((parent.durationS ?? 0) > 0) throw new Error('A timed set cannot have drop/myo bouts.')
+}
+
+/** Pure constructor shared by live logging and backup-contract tests. */
+export function buildSetSegmentRecord(
+  parent: ExerciseSet,
+  existingCount: number,
+  id: string,
+  data: SetSegmentInput,
+): SetSegment {
+  assertSegmentParent(parent)
+  return {
+    id,
+    exerciseSetId: parent.id,
+    segmentIndex: Math.max(0, Math.floor(Number.isFinite(existingCount) ? existingCount : 0)),
+    reps: positiveSegmentReps(data.reps),
+    weightKg: sanitizeNonNegative(data.weightKg),
+    partialReps: sanitizeWholeNonNegative(data.partialReps),
+    rir: sanitizeWholeRange(data.rir, 10),
+    hitFailure: data.hitFailure === true,
+    restSeconds: sanitizeWholeNonNegative(data.restSeconds),
+    loggedAt: segmentLoggedAt(data.loggedAt, parent.loggedAt),
+  }
+}
+
+/** Return only rows whose sibling index must change to restore a stable, gap-free order. */
+export function renumberSetSegments(segments: readonly SetSegment[]): SetSegment[] {
+  const ordered = [...segments].sort(
+    (left, right) => left.segmentIndex - right.segmentIndex || left.id.localeCompare(right.id),
+  )
+  const changed: SetSegment[] = []
+  ordered.forEach((segment, segmentIndex) => {
+    if (segment.segmentIndex !== segmentIndex) changed.push({ ...segment, segmentIndex })
+  })
+  return changed
+}
+
+export async function listSetSegments(setId: string): Promise<SetSegment[]> {
+  const rows = await db.exerciseSetSegments.where({ exerciseSetId: setId }).toArray()
+  return rows.sort(
+    (left, right) => left.segmentIndex - right.segmentIndex || left.id.localeCompare(right.id),
+  )
+}
+
+/** Batch-load ordered child bouts for derived volume/recovery consumers. */
+export async function setSegmentsBySet(
+  setIds: readonly string[],
+): Promise<Map<string, SetSegment[]>> {
+  const grouped = new Map<string, SetSegment[]>()
+  const uniqueIds = [...new Set(setIds)]
+  if (uniqueIds.length === 0) return grouped
+  const rows = await db.exerciseSetSegments.where('exerciseSetId').anyOf(uniqueIds).toArray()
+  for (const row of rows) {
+    const bucket = grouped.get(row.exerciseSetId)
+    if (bucket) bucket.push(row)
+    else grouped.set(row.exerciseSetId, [row])
+  }
+  for (const bucket of grouped.values()) {
+    bucket.sort(
+      (left, right) => left.segmentIndex - right.segmentIndex || left.id.localeCompare(right.id),
+    )
+  }
+  return grouped
+}
+
+export async function addSetSegment(setId: string, data: SetSegmentInput): Promise<string> {
+  return db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
+    const parent = await db.exerciseSets.get(setId)
+    if (!parent) throw new Error('Set not found.')
+    const existingCount = await db.exerciseSetSegments.where({ exerciseSetId: setId }).count()
+    const segment = buildSetSegmentRecord(parent, existingCount, newId('seg'), data)
+    await db.exerciseSetSegments.add(segment)
+    return segment.id
+  })
+}
+
+export async function updateSetSegment(segmentId: string, patch: SetSegmentPatch): Promise<void> {
+  await db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
+    const segment = await db.exerciseSetSegments.get(segmentId)
+    if (!segment) throw new Error('Set segment not found.')
+    const parent = await db.exerciseSets.get(segment.exerciseSetId)
+    if (!parent) throw new Error('Set segment points to a missing parent set.')
+    assertSegmentParent(parent)
+    const clean: SetSegmentPatch = {}
+    if ('reps' in patch) clean.reps = positiveSegmentReps(patch.reps)
+    if ('weightKg' in patch) clean.weightKg = sanitizeNonNegative(patch.weightKg)
+    if ('partialReps' in patch) clean.partialReps = sanitizeWholeNonNegative(patch.partialReps)
+    if ('rir' in patch) clean.rir = sanitizeWholeRange(patch.rir, 10)
+    if ('hitFailure' in patch) clean.hitFailure = patch.hitFailure === true
+    if ('restSeconds' in patch) clean.restSeconds = sanitizeWholeNonNegative(patch.restSeconds)
+    if ('loggedAt' in patch) clean.loggedAt = segmentLoggedAt(patch.loggedAt, parent.loggedAt)
+    await db.exerciseSetSegments.update(segmentId, clean)
+  })
+}
+
+export async function deleteSetSegment(segmentId: string): Promise<void> {
+  await db.transaction('rw', db.exerciseSetSegments, async () => {
+    const segment = await db.exerciseSetSegments.get(segmentId)
+    if (!segment) return
+    await db.exerciseSetSegments.delete(segmentId)
+    const siblings = await db.exerciseSetSegments
+      .where({ exerciseSetId: segment.exerciseSetId })
+      .toArray()
+    const changed = renumberSetSegments(siblings)
+    if (changed.length > 0) await db.exerciseSetSegments.bulkPut(changed)
+  })
 }
 
 // ---- Body composition ------------------------------------------------------
@@ -5739,6 +5937,12 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     { setType: clean.setType, isWarmup, durationS: clean.durationS },
     `${label}.setType`,
   )
+  if ((setType === 'drop' || setType === 'myo') && isWarmup) {
+    throw new Error(`${label} cannot be both a warm-up and a ${setType} set.`)
+  }
+  if ((setType === 'drop' || setType === 'myo') && (clean.durationS ?? 0) > 0) {
+    throw new Error(`${label} cannot be both timed and a ${setType} set.`)
+  }
   return {
     id: stringField(obj, 'id', label),
     workoutExerciseId: stringField(obj, 'workoutExerciseId', label),
@@ -5758,6 +5962,30 @@ function normalizeBackupSet(value: unknown, label: string): ExerciseSet {
     rir: setType === 'warmup' || setType === 'timed' ? null : clean.rir ?? null,
     hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
     loggedAt: validLoggedAt(finiteNumberField(obj, 'loggedAt', label)),
+  }
+}
+
+function normalizeBackupSetSegment(value: unknown, label: string): SetSegment {
+  const obj = asRecord(value, label)
+  const segmentIndex = finiteNumberField(obj, 'segmentIndex', label)
+  if (!Number.isInteger(segmentIndex) || segmentIndex < 0) {
+    throw new Error(`${label}.segmentIndex must be a non-negative whole number.`)
+  }
+  return {
+    id: stringField(obj, 'id', label),
+    exerciseSetId: stringField(obj, 'exerciseSetId', label),
+    segmentIndex,
+    reps: positiveSegmentReps(finiteNumberField(obj, 'reps', label), `${label}.reps`),
+    weightKg: sanitizeNonNegative(nullableFiniteField(obj, 'weightKg', label)),
+    partialReps: sanitizeWholeNonNegative(nullableFiniteField(obj, 'partialReps', label)),
+    rir: sanitizeWholeRange(nullableFiniteField(obj, 'rir', label), 10),
+    hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
+    restSeconds: sanitizeWholeNonNegative(nullableFiniteField(obj, 'restSeconds', label)),
+    loggedAt: segmentLoggedAt(
+      finiteNumberField(obj, 'loggedAt', label),
+      0,
+      `${label}.loggedAt`,
+    ),
   }
 }
 
@@ -6405,6 +6633,7 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   ensureUniqueBackupIds(data.workouts, 'workout')
   ensureUniqueBackupIds(data.workoutExercises, 'workout exercise')
   ensureUniqueBackupIds(data.exerciseSets, 'exercise set')
+  ensureUniqueBackupIds(data.exerciseSetSegments, 'exercise set segment')
   ensureUniqueBackupIds(data.bodyMetrics, 'body metric')
   ensureUniqueBackupIds(data.progressPhotos, 'progress photo')
   ensureUniqueBackupIds(data.gymProfiles, 'gym profile')
@@ -6417,6 +6646,7 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   ensureUniqueBackupIds(data.customExercises, 'custom exercise')
   const workoutIds = new Set(data.workouts.map((w) => w.id))
   const workoutExerciseIds = new Set(data.workoutExercises.map((we) => we.id))
+  const exerciseSetsById = new Map(data.exerciseSets.map((set) => [set.id, set]))
   const gymProfileIds = new Set(data.gymProfiles.map((profile) => profile.id))
   const programIds = new Set(data.programs.map((program) => program.id))
   const templateIds = new Set(data.workoutTemplates.map((t) => t.id))
@@ -6490,6 +6720,32 @@ function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   for (const set of data.exerciseSets) {
     if (!workoutExerciseIds.has(set.workoutExerciseId)) {
       throw new Error(`Backup set ${set.id} points to a missing workout exercise.`)
+    }
+  }
+  const segmentIndexesBySet = new Map<string, number[]>()
+  for (const segment of data.exerciseSetSegments) {
+    const parent = exerciseSetsById.get(segment.exerciseSetId)
+    if (!parent) {
+      throw new Error(`Backup set segment ${segment.id} points to a missing set.`)
+    }
+    if (parent.isWarmup || effectiveSetType(parent) === 'warmup') {
+      throw new Error(`Backup set segment ${segment.id} hangs off a warm-up set.`)
+    }
+    const parentType = effectiveSetType(parent)
+    if (parentType !== 'drop' && parentType !== 'myo') {
+      throw new Error(`Backup set segment ${segment.id} hangs off a non-grouped set.`)
+    }
+    if ((parent.durationS ?? 0) > 0) {
+      throw new Error(`Backup set segment ${segment.id} hangs off a timed set.`)
+    }
+    const indexes = segmentIndexesBySet.get(parent.id)
+    if (indexes) indexes.push(segment.segmentIndex)
+    else segmentIndexesBySet.set(parent.id, [segment.segmentIndex])
+  }
+  for (const [setId, indexes] of segmentIndexesBySet) {
+    const ordered = [...indexes].sort((left, right) => left - right)
+    if (ordered.some((segmentIndex, expected) => segmentIndex !== expected)) {
+      throw new Error(`Backup set ${setId} has duplicate or non-contiguous segment indexes.`)
     }
   }
   for (const feedback of data.exerciseFeedback) {
@@ -6650,6 +6906,9 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       workouts: tableArray(data, 'workouts', normalizeBackupWorkout),
       workoutExercises: tableArray(data, 'workoutExercises', normalizeBackupWorkoutExercise),
       exerciseSets: tableArray(data, 'exerciseSets', normalizeBackupSet),
+      exerciseSetSegments: backup.version >= 9
+        ? optionalBackupTableArray(data, 'exerciseSetSegments', normalizeBackupSetSegment)
+        : [],
       bodyMetrics: tableArray(data, 'bodyMetrics', normalizeBackupBodyMetric),
       progressPhotos: optionalBackupTableArray(data, 'progressPhotos', normalizeBackupProgressPhoto),
       gymProfiles: optionalBackupTableArray(data, 'gymProfiles', normalizeBackupGymProfile),
@@ -6688,6 +6947,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     workouts,
     workoutExercises,
     exerciseSets,
+    exerciseSetSegments,
     bodyMetrics,
     progressPhotos,
     gymProfiles,
@@ -6704,6 +6964,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.workouts.toArray(),
     db.workoutExercises.toArray(),
     db.exerciseSets.toArray(),
+    db.exerciseSetSegments.toArray(),
     db.bodyMetrics.toArray(),
     db.progressPhotos.toArray(),
     db.gymProfiles.toArray(),
@@ -6755,6 +7016,12 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
           a.workoutExerciseId.localeCompare(b.workoutExerciseId) ||
           a.setIndex - b.setIndex ||
           a.id.localeCompare(b.id),
+      ),
+      exerciseSetSegments: exerciseSetSegments.sort(
+        (left, right) =>
+          left.exerciseSetId.localeCompare(right.exerciseSetId) ||
+          left.segmentIndex - right.segmentIndex ||
+          left.id.localeCompare(right.id),
       ),
       bodyMetrics: bodyMetrics.sort((a, b) => a.loggedAt - b.loggedAt || a.id.localeCompare(b.id)),
       progressPhotos: progressPhotos.sort((a, b) => a.takenAt - b.takenAt || a.id.localeCompare(b.id)),
@@ -6813,6 +7080,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     workouts,
     workoutExercises,
     exerciseSets,
+    exerciseSetSegments,
     bodyMetrics,
     progressPhotos,
     gymProfiles,
@@ -6842,6 +7110,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.workouts,
       db.workoutExercises,
       db.exerciseSets,
+      db.exerciseSetSegments,
       db.bodyMetrics,
       db.progressPhotos,
       db.gymProfiles,
@@ -6854,6 +7123,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       db.customExercises,
     ],
     async () => {
+      await db.exerciseSetSegments.clear()
       await db.exerciseSets.clear()
       await db.workoutExercises.clear()
       await db.workouts.clear()
@@ -6874,6 +7144,9 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (workouts.length > 0) await db.workouts.bulkPut(workouts)
       if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
       if (exerciseSets.length > 0) await db.exerciseSets.bulkPut(exerciseSets)
+      if (exerciseSetSegments.length > 0) {
+        await db.exerciseSetSegments.bulkPut(exerciseSetSegments)
+      }
       if (bodyMetrics.length > 0) await db.bodyMetrics.bulkPut(bodyMetrics)
       if (progressPhotos.length > 0) await db.progressPhotos.bulkPut(progressPhotos)
       if (gymProfiles.length > 0) await db.gymProfiles.bulkPut(gymProfiles)
@@ -6892,6 +7165,7 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
     workoutsRestored: workouts.length,
     workoutExercisesRestored: workoutExercises.length,
     setsRestored: exerciseSets.length,
+    setSegmentsRestored: exerciseSetSegments.length,
     bodyMetricsRestored: bodyMetrics.length,
     progressPhotosRestored: progressPhotos.length,
     gymProfilesRestored: gymProfiles.length,

@@ -67,6 +67,7 @@ const RESTORED_COUNTS: BackupRestoreResult = {
   workoutsRestored: 3,
   workoutExercisesRestored: 4,
   setsRestored: 12,
+  setSegmentsRestored: 7,
   bodyMetricsRestored: 5,
   progressPhotosRestored: 6,
   gymProfilesRestored: 1,
@@ -465,7 +466,7 @@ describe('Settings backup controls', () => {
 
     expect(
       await screen.findByText(
-        'Restored 12 sets, 3 workouts, 2 programs, 4 templates, 1 current-cycle overrides, 2 custom exercises, 3 exercise feedback records, 1 gym profiles, 5 body snapshots, and 6 photos.',
+        'Restored 12 sets with 7 grouped bouts, 3 workouts, 2 programs, 4 templates, 1 current-cycle overrides, 2 custom exercises, 3 exercise feedback records, 1 gym profiles, 5 body snapshots, and 6 photos.',
       ),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()

@@ -9,6 +9,7 @@ import {
   renameWorkout,
   saveWorkoutAsTemplate,
   pauseWorkout,
+  setSegmentsBySet,
   ungroupWorkoutExercises,
 } from '../../db/operations'
 import { Button, EmptyState } from '../../ui'
@@ -79,6 +80,10 @@ export default function ActiveWorkout() {
     const ids = exercises.map((e) => e.id)
     return db.exerciseSets.where('workoutExerciseId').anyOf(ids).toArray()
   }, [exercises])
+  const segmentsBySet = useLiveQuery(async () => {
+    if (allSets == null) return undefined
+    return setSegmentsBySet(allSets.map((set) => set.id))
+  }, [allSets])
 
   const exerciseList = exercises ?? EMPTY_EXERCISES
   const workoutSections = useMemo(() => buildWorkoutSections(exerciseList), [exerciseList])
@@ -155,7 +160,7 @@ export default function ActiveWorkout() {
       />
     )
   }
-  if (exercises === undefined || allSets === undefined) {
+  if (exercises === undefined || allSets === undefined || segmentsBySet === undefined) {
     return <LoadingState label="Loading active workout" />
   }
 
@@ -164,7 +169,7 @@ export default function ActiveWorkout() {
     workout.source === 'program' &&
     workout.programId != null &&
     workout.programTemplateId != null
-  const volume = totalVolumeKg(allSets ?? [])
+  const volume = totalVolumeKg(allSets ?? [], segmentsBySet, Date.now())
   const workingSets = (allSets ?? []).filter((set) => !set.isWarmup)
   const loggedWorkingSetCount = workingSets.length
   const loggedExerciseCount = new Set(workingSets.map((set) => set.workoutExerciseId)).size

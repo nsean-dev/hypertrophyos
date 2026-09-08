@@ -121,7 +121,8 @@ export default function Settings() {
     try {
       const restored = await restoreHypertrophyOSBackup(text)
       setMessage(
-        `Restored ${restored.setsRestored} sets, ${restored.workoutsRestored} workouts, ` +
+        `Restored ${restored.setsRestored} sets with ${restored.setSegmentsRestored} grouped bouts, ` +
+        `${restored.workoutsRestored} workouts, ` +
           `${restored.programsRestored} programs, ${restored.templatesRestored} templates, ` +
           `${restored.programCycleOverridesRestored} current-cycle overrides, ` +
           `${restored.customExercisesRestored} custom exercises, ` +

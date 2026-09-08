@@ -3336,3 +3336,31 @@ the build gate caught something the test gate could not.
 
 Gates: clean worktree at HEAD (the shared tree is still red from a parallel agent's uncommitted
 edits). lint green, test green (1618 passed / 124 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: add normalized drop-set and myo-rep set segments
+
+Implemented the reviewed `SetSegment` contract as a normalized child table instead of embedding
+variable-length bouts inside `ExerciseSet`. A parent `drop` or `myo` set now owns ordered segment
+rows; the parent remains the logical set and the strength/PR/progression source, while its children
+contribute their own effective load to volume and recovery.
+
+The persistence boundary moved to Dexie v11 and backup format v9. Restore validates unique IDs,
+parent links, grouped parent types, legal values, and contiguous segment indexes before replacing
+data atomically. Older backups restore with no segments, JSON round-trips the child rows losslessly,
+CSV intentionally remains parent-only, and deleting a set, slot, workout, or replacing a database
+cascades through the child table. A grouped parent cannot be changed to an incompatible type while
+children still exist.
+
+All derived consumers that own load or fatigue now receive the grouped rows: dashboard summaries,
+history, active-workout totals, exercise insights, enhanced reports, program-cycle comparisons, and
+the workout generator's recovery input. Timestamped calculations include a segment exactly on the
+`asOf` boundary and reject future or malformed timestamps. Multi-bout entry UI remains a separate
+feature; this slice establishes the source-of-truth, backup, and derivation layer without inventing
+an unreviewed logging interaction.
+
+Coverage includes CRUD ordering and renumbering, validation and rollback, cascade deletion, legacy
+database migration, v1-v8 empty-segment restore, deterministic v9 export/restore, grouped volume,
+logical set counts, and segment-level recovery timing. Gates: focused persistence/volume/recovery
+suite green (327 tests / 4 files), full suite green (1651 tests / 125 files), lint green, TypeScript
+and production build green, public-build inventory green (1806 files / 1746 exercise images), and
+`git diff --check` green.

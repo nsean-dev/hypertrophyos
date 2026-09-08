@@ -217,6 +217,7 @@ function exerciseSet(
 
 const COMPLETED_DATA = {
   workout: WORKOUT,
+  segmentsBySet: new Map(),
   blocks: [
     {
       we: COMPLETED_BENCH_WE,
@@ -244,6 +245,7 @@ const COMPLETED_DATA = {
 
 const ACTIVITY_DATA = {
   workout: WORKOUT,
+  segmentsBySet: new Map(),
   blocks: [
     {
       we: TREADMILL_WE,
@@ -264,6 +266,7 @@ const ACTIVITY_DATA = {
 
 const PLANNED_DATA = {
   workout: PLANNED_WORKOUT,
+  segmentsBySet: new Map(),
   blocks: [{ we: PLANNED_BENCH_WE, exercise: BENCH, sets: [] }],
 }
 
@@ -433,6 +436,7 @@ describe('WorkoutDetail', () => {
     const longNote = `Controlled the eccentric.\n${'Kept the same setup and bar path. '.repeat(40)}No pain.`
     vi.mocked(useLiveQuery).mockReturnValue({
       workout: WORKOUT,
+      segmentsBySet: new Map(),
       blocks: [
         {
           we: COMPLETED_BENCH_WE,
@@ -606,6 +610,7 @@ describe('WorkoutDetail', () => {
   it('builds and downloads a local SVG workout card', async () => {
     vi.mocked(useLiveQuery).mockReturnValue({
       workout: WORKOUT,
+      segmentsBySet: new Map(),
       blocks: [
         {
           we: COMPLETED_BENCH_WE,
@@ -834,6 +839,7 @@ describe('WorkoutDetail', () => {
   it('renders an accessible empty report for a completed workout with no logged sets', async () => {
     vi.mocked(useLiveQuery).mockReturnValue({
       workout: EMPTY_COMPLETED_WORKOUT,
+      segmentsBySet: new Map(),
       blocks: [{ we: EMPTY_COMPLETED_BENCH_WE, exercise: BENCH, sets: [] }],
     })
     mocks.buildEnhancedWorkoutReport.mockResolvedValue(EMPTY_COMPLETED_REPORT)

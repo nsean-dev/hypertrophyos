@@ -1,7 +1,8 @@
 import { db } from '../db/db'
+import { setSegmentsBySet } from '../db/operations'
 import { getExercise } from '../db/content'
 import { formatWeight, kgToDisplay } from './units'
-import { totalVolumeKg } from './volume'
+import { totalVolumeKg, type SetSegmentsBySet } from './volume'
 import { estimateCalories } from '../engines/calories'
 import { findPRSetIds, setEst1RM, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets } from '../engines/targets'
@@ -144,9 +145,13 @@ function compareExerciseSets(a: ExerciseSet, b: ExerciseSet): number {
   return aIndex - bIndex || aLoggedAt - bLoggedAt || a.id.localeCompare(b.id)
 }
 
-function safeWorkoutVolume(sets: ExerciseSet[]): number {
+function safeWorkoutVolume(
+  sets: ExerciseSet[],
+  segmentsBySet: SetSegmentsBySet | undefined,
+  asOf: number,
+): number {
   return sets.reduce((sum, set) => {
-    const contribution = totalVolumeKg([set])
+    const contribution = totalVolumeKg([set], segmentsBySet, asOf)
     return sum + (finiteNonNegative(contribution) ?? 0)
   }, 0)
 }
@@ -256,6 +261,9 @@ export async function buildEnhancedWorkoutReport(
     historyExerciseIdByWe.set(workoutExerciseId, exerciseId)
   }
   const historySetsAtReport = filterSetsAt(historySets, reportAt)
+  const segmentsBySet = await setSegmentsBySet(
+    [...new Set([...allSets, ...historySetsAtReport].map((set) => set.id))],
+  )
 
   /*
    * A report may DISPLAY only PR sets from the selected workout, but "personal" still means the
@@ -311,7 +319,7 @@ export async function buildEnhancedWorkoutReport(
   const units: Units = settings?.units === 'lb' ? 'lb' : 'kg'
 
   // Calculate basic metrics
-  const volumeKg = safeWorkoutVolume(allSets)
+  const volumeKg = safeWorkoutVolume(allSets, segmentsBySet, reportAt)
   const durationMin = safeWorkoutDuration(workout.startedAt, workout.completedAt)
   const completedExerciseCount = new Set(
     allSets
@@ -345,7 +353,8 @@ export async function buildEnhancedWorkoutReport(
     historyExerciseIdByWe,
     bodyweightKg,
     experience,
-    reportAt
+    reportAt,
+    segmentsBySet,
   )
 
   // 4. Generate next-session hints
@@ -513,13 +522,15 @@ async function computeRecoveryImpact(
   exerciseIdByWe: Map<string, string>,
   bodyweightKg: number,
   experience: 'beginner' | 'intermediate' | 'advanced',
-  now: number
+  now: number,
+  segmentsBySet?: SetSegmentsBySet,
 ): Promise<RecoveryImpactSection> {
   // Compute recovery state
   const recoveryStates = computeRecovery(sets, exerciseIdByWe, {
     now,
     bodyweightKg,
     experience,
+    segmentsBySet,
     config: RECOVERY_CONFIG,
   })
 

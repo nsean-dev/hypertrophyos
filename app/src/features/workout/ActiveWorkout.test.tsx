@@ -210,6 +210,7 @@ function liveQueryResult(query: () => unknown, defaultResult?: unknown) {
   }
   if (source.includes('db.workoutExercises.where')) return workoutExerciseRows
   if (source.includes('db.exerciseSets.where')) return setRows
+  if (source.includes('setSegmentsBySet')) return new Map()
   return undefined
 }
 

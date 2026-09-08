@@ -13,12 +13,14 @@ import {
 
 describe('set type contracts', () => {
   it('preserves the declared values and parses every supported category', () => {
-    expect(SET_TYPE_VALUES).toEqual(['normal', 'warmup', 'backoff', 'timed', 'amrap'])
+    expect(SET_TYPE_VALUES).toEqual(['normal', 'warmup', 'backoff', 'timed', 'amrap', 'drop', 'myo'])
     expect(WORKING_SET_TYPE_VALUES).toEqual(['normal', 'backoff', 'amrap'])
     expect(SET_TYPE_VALUES.map((value) => parseSetType(value))).toEqual(SET_TYPE_VALUES)
     expect(WORKING_SET_TYPE_VALUES.map((value) => parseWorkingSetType(value))).toEqual(WORKING_SET_TYPE_VALUES)
     expect(parseWorkingSetType('warmup')).toBeNull()
     expect(parseWorkingSetType('timed')).toBeNull()
+    expect(parseWorkingSetType('drop')).toBeNull()
+    expect(parseWorkingSetType('myo')).toBeNull()
   })
 
   it('returns null for absent, empty, unsupported, and non-string parser inputs', () => {
@@ -36,10 +38,10 @@ describe('set type contracts', () => {
     expect(normalizeSetType('')).toBeNull()
     expect(normalizeSetType('amrap')).toBe('amrap')
     expect(() => normalizeSetType('dropset', 'workoutSet.setType')).toThrowError(
-      new Error('workoutSet.setType must be one of: normal, warmup, backoff, timed, amrap'),
+      new Error('workoutSet.setType must be one of: normal, warmup, backoff, timed, amrap, drop, myo'),
     )
     expect(() => normalizeSetType(42, 'workoutSet.setType')).toThrowError(
-      new Error('workoutSet.setType must be one of: normal, warmup, backoff, timed, amrap'),
+      new Error('workoutSet.setType must be one of: normal, warmup, backoff, timed, amrap, drop, myo'),
     )
   })
 
@@ -78,7 +80,7 @@ describe('set type contracts', () => {
     expect(effectiveSetType({ setType: 'timed', isWarmup: true, durationS: 30 })).toBe('timed')
     expect(effectiveSetType({ setType: null, isWarmup: true, durationS: 30 })).toBe('warmup')
     expect(() => effectiveSetType({ setType: 'dropset' as never, isWarmup: false, durationS: 0 })).toThrowError(
-      new Error('setType must be one of: normal, warmup, backoff, timed, amrap'),
+      new Error('setType must be one of: normal, warmup, backoff, timed, amrap, drop, myo'),
     )
   })
 
@@ -101,7 +103,7 @@ describe('set type contracts', () => {
     expect(canonicalSetType({ setType: null, isWarmup: false, durationS: -1 })).toBe('normal')
     expect(canonicalSetType({ isWarmup: 1 as unknown as boolean, durationS: 0 })).toBe('normal')
     expect(() => canonicalSetType({ setType: 'unknown' }, 'backup.setType')).toThrowError(
-      new Error('backup.setType must be one of: normal, warmup, backoff, timed, amrap'),
+      new Error('backup.setType must be one of: normal, warmup, backoff, timed, amrap, drop, myo'),
     )
   })
 

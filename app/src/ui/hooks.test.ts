@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
       toArray: vi.fn(),
       where: vi.fn(),
     },
+    exerciseSetSegments: { where: vi.fn() },
     workouts: { toArray: vi.fn(), where: vi.fn() },
     workoutExercises: { toArray: vi.fn(), bulkGet: vi.fn() },
   },
@@ -141,6 +142,9 @@ describe('dashboard derived hooks', () => {
     mocks.db.exerciseSets.toArray.mockReset().mockResolvedValue([])
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
       aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
+    mocks.db.exerciseSetSegments.where.mockReset().mockReturnValue({
+      anyOf: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
     })
     mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
     mocks.db.workouts.where.mockReset().mockReturnValue({

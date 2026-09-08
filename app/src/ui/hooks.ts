@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, DEFAULT_PLAN } from '../db/db'
+import { setSegmentsBySet } from '../db/operations'
 import { getExercise } from '../db/content'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import {
@@ -151,13 +152,17 @@ export function useRecoverySnapshot(): RecoverySnapshot | undefined {
       now - RECOVERY_CONFIG.capacityWindowDays * DAY_MS,
       now,
     )
-    const map = await exerciseMapFor(sets)
+    const [map, segmentsBySet] = await Promise.all([
+      exerciseMapFor(sets),
+      setSegmentsBySet(sets.map((set) => set.id)),
+    ])
     return {
       asOf: now,
       recovery: computeRecovery(sets, map, {
         now,
         bodyweightKg: settings.bodyweightKg,
         experience: plan.experience,
+        segmentsBySet,
       }),
     }
   }, [settings.bodyweightKg, plan.experience])
@@ -199,8 +204,11 @@ export function useVolumeMix(programId?: string | null): VolumeMixSummary | unde
     const now = Date.now()
     const { start } = weekBounds(now)
     const sets = await loadAnalyticsSets(programId, start, now)
-    const map = await exerciseMapFor(sets)
-    return summarizeVolumeMix(sets, map, settings.bodyweightKg)
+    const [map, segmentsBySet] = await Promise.all([
+      exerciseMapFor(sets),
+      setSegmentsBySet(sets.map((set) => set.id)),
+    ])
+    return summarizeVolumeMix(sets, map, settings.bodyweightKg, segmentsBySet, now)
   }, [settings.bodyweightKg, programId])
 }
 
@@ -217,9 +225,11 @@ export function useTopExercises(programId?: string | null): TopExerciseSummary[]
       const exercise = getExercise(exerciseId)
       if (exercise) exerciseNameById.set(exerciseId, exercise.name)
     }
+    const segmentsBySet = await setSegmentsBySet(sets.map((set) => set.id))
     return summarizeTopExercises(sets, exerciseIdByWe, exerciseNameById, {
       bodyweightKg: settings.bodyweightKg,
       asOf: now,
+      segmentsBySet,
     })
   }, [settings.bodyweightKg, programId])
 }

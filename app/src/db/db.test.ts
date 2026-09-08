@@ -64,6 +64,7 @@ const { MockDexie } = vi.hoisted(() => {
     workouts = new MockTable(this, 'workouts')
     workoutExercises = new MockTable(this, 'workoutExercises')
     exerciseSets = new MockTable(this, 'exerciseSets')
+    exerciseSetSegments = new MockTable(this, 'exerciseSetSegments')
     settings = new MockTable(this, 'settings')
     planConfig = new MockTable(this, 'planConfig')
     bodyMetrics = new MockTable(this, 'bodyMetrics')
@@ -101,6 +102,7 @@ const { MockDexie } = vi.hoisted(() => {
         this.workouts,
         this.workoutExercises,
         this.exerciseSets,
+        this.exerciseSetSegments,
         this.settings,
         this.planConfig,
         this.bodyMetrics,

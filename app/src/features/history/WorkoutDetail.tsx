@@ -3,7 +3,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { exportHypertrophyOSBackup, saveWorkoutAsTemplate } from '../../db/operations'
+import {
+  exportHypertrophyOSBackup,
+  saveWorkoutAsTemplate,
+  setSegmentsBySet,
+} from '../../db/operations'
 import { reportError } from '../../ui/errors'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
@@ -147,7 +151,10 @@ export default function WorkoutDetail() {
       const sets = filterSetsAt(queriedSets, reportAt)
       blocks.push({ we, exercise: getExercise(we.exerciseId), sets })
     }
-    return { workout, blocks }
+    const segmentsBySet = await setSegmentsBySet(
+      blocks.flatMap((block) => block.sets.map((set) => set.id)),
+    )
+    return { workout, blocks, segmentsBySet }
   }, [workoutId])
 
   const reportWorkoutId = data?.workout?.id
@@ -201,10 +208,11 @@ export default function WorkoutDetail() {
     )
   }
 
-  const { workout, blocks } = data
+  const { workout, blocks, segmentsBySet } = data
+  const reportAt = workoutReportAsOf(workout, Date.now())
   const generationReasons = workout.generationReasons ?? []
   const allSets = blocks.flatMap((b) => b.sets)
-  const volume = totalVolumeKg(allSets)
+  const volume = totalVolumeKg(allSets, segmentsBySet, reportAt)
   const completedExerciseCount = new Set(
     allSets
       .filter((set) => !set.isWarmup && set.setType !== 'warmup')
@@ -515,7 +523,9 @@ export default function WorkoutDetail() {
             <div className="mt-2 flex flex-col gap-1">
               {sets.map((s, i) => {
                 const note = s.note?.trim()
-                const load = s.isWarmup ? 0 : effectiveLoad(s)
+                const load = s.isWarmup
+                  ? 0
+                  : effectiveLoad(s, segmentsBySet.get(s.id) ?? [], reportAt)
                 return (
                   <div
                     key={s.id}

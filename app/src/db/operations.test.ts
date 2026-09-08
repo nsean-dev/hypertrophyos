@@ -216,6 +216,7 @@ class AtomicMemoryDatabase implements FailureOwner {
   readonly workouts = new AtomicMemoryTable(this, 'workouts')
   readonly workoutExercises = new AtomicMemoryTable(this, 'workoutExercises')
   readonly exerciseSets = new AtomicMemoryTable(this, 'exerciseSets')
+  readonly exerciseSetSegments = new AtomicMemoryTable(this, 'exerciseSetSegments')
   readonly settings = new AtomicMemoryTable(this, 'settings')
   readonly planConfig = new AtomicMemoryTable(this, 'planConfig')
   readonly bodyMetrics = new AtomicMemoryTable(this, 'bodyMetrics')
@@ -236,6 +237,7 @@ class AtomicMemoryDatabase implements FailureOwner {
       this.workouts,
       this.workoutExercises,
       this.exerciseSets,
+      this.exerciseSetSegments,
       this.settings,
       this.planConfig,
       this.bodyMetrics,
@@ -320,6 +322,7 @@ import {
   addProgramDayFromTemplate,
   addProgramRestDay,
   addProgramTemplateExercise,
+  addSetSegment,
   applyProgramReplacementFromWorkout,
   assertProgramCanBeActivated,
   assertCustomExerciseNamesAvailable,
@@ -375,6 +378,8 @@ import {
   deleteTemplate,
   deleteProgram,
   deleteProgramDay,
+  deleteSet,
+  deleteSetSegment,
   deleteWorkout,
   groupWorkoutExercises,
   duplicateProgram,
@@ -390,6 +395,7 @@ import {
   listBodyMetrics,
   listProgramDaySummaries,
   listProgressPhotos,
+  listSetSegments,
   logSet,
   recommendTemplateProgression,
   moveProgramDay,
@@ -410,6 +416,7 @@ import {
   removeProgramDayFromList,
   removeProgramTemplateExercise,
   removeProgramTemplateExerciseFromList,
+  removeWorkoutExercise,
   removeTemplateExercise,
   removeTemplateExerciseFromList,
   renameTemplate,
@@ -424,6 +431,7 @@ import {
   resumePausedWorkout,
   resumeWorkout,
   saveWorkoutAsTemplate,
+  setSegmentsBySet,
   setActiveProgram,
   setProgramDayRestStatus,
   sortPausedWorkouts,
@@ -432,6 +440,7 @@ import {
   updateProgramTemplateExercisePrescription,
   updateTemplateExercisePrescription,
   updateSet,
+  updateSetSegment,
 } from './operations'
 import { EXERCISES } from './content'
 import { DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
@@ -443,6 +452,7 @@ import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
 import type {
   ExerciseSet,
+  SetSegment,
   Workout,
   WorkoutExercise,
   WorkoutTemplate,
@@ -515,6 +525,110 @@ function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
     ...p,
   }
 }
+
+describe('grouped set child operations', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+    idControl.make = idGen()
+  })
+
+  it('creates, updates, orders, batches, and gaplessly deletes child bouts', async () => {
+    const parent = loggedSet({ id: 'drop-parent', setType: 'drop', loggedAt: 5_000 })
+    await atomicDb.exerciseSets.put(parent)
+
+    const firstId = await addSetSegment(parent.id, {
+      reps: 6,
+      weightKg: 40,
+      partialReps: 1,
+      rir: 2,
+      restSeconds: 15,
+    })
+    const secondId = await addSetSegment(parent.id, { reps: 4, weightKg: 30 })
+    await updateSetSegment(firstId, {
+      reps: 5.6,
+      partialReps: 1.6,
+      hitFailure: true,
+      loggedAt: 5_100,
+    })
+
+    expect(await listSetSegments(parent.id)).toEqual([
+      expect.objectContaining({
+        id: firstId,
+        segmentIndex: 0,
+        reps: 6,
+        partialReps: 2,
+        hitFailure: true,
+        loggedAt: 5_100,
+      }),
+      expect.objectContaining({ id: secondId, segmentIndex: 1, reps: 4 }),
+    ])
+    expect((await setSegmentsBySet([parent.id, parent.id])).get(parent.id)?.map((row) => row.id))
+      .toEqual([firstId, secondId])
+
+    await deleteSetSegment(firstId)
+    expect(await listSetSegments(parent.id)).toEqual([
+      expect.objectContaining({ id: secondId, segmentIndex: 0 }),
+    ])
+  })
+
+  it('preserves children when rejecting an incompatible parent type change', async () => {
+    const parent = loggedSet({ id: 'myo-parent', setType: 'myo' })
+    await atomicDb.exerciseSets.put(parent)
+    const segmentId = await addSetSegment(parent.id, { reps: 4, weightKg: 60 })
+
+    await expect(updateSet(parent.id, { setType: 'normal' })).rejects.toThrow(
+      /remove this set's drop\/myo bouts/i,
+    )
+    await expect(atomicDb.exerciseSets.get(parent.id)).resolves.toEqual(parent)
+    await expect(atomicDb.exerciseSetSegments.get(segmentId)).resolves.toEqual(
+      expect.objectContaining({ exerciseSetId: parent.id }),
+    )
+  })
+
+  it('cascade-deletes children with a parent set, workout slot, or workout', async () => {
+    const parent = loggedSet({ id: 'drop-parent', setType: 'drop' })
+    await atomicDb.exerciseSets.put(parent)
+    await addSetSegment(parent.id, { reps: 4, weightKg: 40 })
+    await deleteSet(parent.id)
+    expect(await atomicDb.exerciseSetSegments.count()).toBe(0)
+
+    const slot = we({ id: 'slot-parent', workoutId: 'workout-parent' })
+    const slotSet = loggedSet({
+      id: 'slot-set',
+      workoutExerciseId: slot.id,
+      setType: 'myo',
+    })
+    await atomicDb.workoutExercises.put(slot)
+    await atomicDb.exerciseSets.put(slotSet)
+    await addSetSegment(slotSet.id, { reps: 3, weightKg: 60 })
+    await removeWorkoutExercise(slot.id)
+    expect(await atomicDb.exerciseSetSegments.count()).toBe(0)
+
+    const workout: Workout = {
+      id: 'workout-parent',
+      name: 'Grouped workout',
+      status: 'in_progress',
+      source: 'manual',
+      startedAt: 1,
+      completedAt: null,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
+    }
+    const workoutSlot = we({ id: 'workout-slot', workoutId: workout.id })
+    const workoutSet = loggedSet({
+      id: 'workout-set',
+      workoutExerciseId: workoutSlot.id,
+      setType: 'drop',
+    })
+    await atomicDb.workouts.put(workout)
+    await atomicDb.workoutExercises.put(workoutSlot)
+    await atomicDb.exerciseSets.put(workoutSet)
+    await addSetSegment(workoutSet.id, { reps: 3, weightKg: 40 })
+    await deleteWorkout(workout.id)
+    expect(await atomicDb.exerciseSetSegments.count()).toBe(0)
+  })
+})
 
 function tpl(p: Partial<WorkoutTemplate> = {}): WorkoutTemplate {
   return {
@@ -1161,15 +1275,29 @@ describe('database mutation atomicity', () => {
     const workout = atomicWorkoutRecord({ id: 'w-delete' })
     const firstSlot = we({ id: 'we-delete-a', workoutId: workout.id, exerciseId: ATOMIC_EXERCISE_ID })
     const secondSlot = we({ id: 'we-delete-b', workoutId: workout.id, orderIndex: 1, exerciseId: ATOMIC_EXERCISE_ID })
-    const firstSet = atomicSet(firstSlot.id)
+    const firstSet = { ...atomicSet(firstSlot.id), setType: 'drop' as const }
     const secondSet = atomicSet(secondSlot.id)
+    const firstSegment: SetSegment = {
+      id: 'segment-delete-a',
+      exerciseSetId: firstSet.id,
+      segmentIndex: 0,
+      reps: 4,
+      weightKg: 40,
+      partialReps: null,
+      rir: 2,
+      hitFailure: false,
+      restSeconds: 20,
+      loggedAt: firstSet.loggedAt + 500,
+    }
     await atomicDb.workouts.put(workout)
     await atomicDb.workoutExercises.bulkPut([firstSlot, secondSlot])
     await atomicDb.exerciseSets.bulkPut([firstSet, secondSet])
+    await atomicDb.exerciseSetSegments.put(firstSegment)
     const before = {
       workouts: await atomicDb.workouts.toArray(),
       workoutExercises: await atomicDb.workoutExercises.toArray(),
       exerciseSets: await atomicDb.exerciseSets.toArray(),
+      exerciseSetSegments: await atomicDb.exerciseSetSegments.toArray(),
     }
 
     atomicDb.failNext('workouts', 'delete')
@@ -1178,20 +1306,33 @@ describe('database mutation atomicity', () => {
     await expect(atomicDb.workouts.toArray()).resolves.toEqual(before.workouts)
     await expect(atomicDb.workoutExercises.toArray()).resolves.toEqual(before.workoutExercises)
     await expect(atomicDb.exerciseSets.toArray()).resolves.toEqual(before.exerciseSets)
-    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets'])
+    await expect(atomicDb.exerciseSetSegments.toArray()).resolves.toEqual(before.exerciseSetSegments)
+    expect(atomicTransactionTables()).toEqual([
+      'workouts',
+      'workoutExercises',
+      'exerciseSets',
+      'exerciseSetSegments',
+    ])
 
-    // The surviving ExerciseSet rows are enough to rebuild recovery, strength, and target
-    // progress; no persisted derived row is needed to make the failed delete recoverable.
+    // The surviving normalized source rows are enough to rebuild derived views; no persisted
+    // recovery, strength, target, or volume row is needed to make the failed delete recoverable.
     const now = 1_700_000_000_000
     const sourceSets = (await atomicDb.exerciseSets.toArray()) as unknown as ExerciseSet[]
+    const sourceSegments = (await atomicDb.exerciseSetSegments.toArray()) as unknown as SetSegment[]
     const exerciseIdByWe = new Map([
       [firstSlot.id, ATOMIC_EXERCISE_ID],
       [secondSlot.id, ATOMIC_EXERCISE_ID],
     ])
+    const recoveryWithoutSegments = computeRecovery(sourceSets, exerciseIdByWe, {
+      now,
+      bodyweightKg: 80,
+      experience: 'intermediate',
+    })
     const recovery = computeRecovery(sourceSets, exerciseIdByWe, {
       now,
       bodyweightKg: 80,
       experience: 'intermediate',
+      segmentsBySet: new Map([[firstSet.id, sourceSegments]]),
     })
     const strength = computeStrength(sourceSets, exerciseIdByWe, {
       now,
@@ -1204,6 +1345,9 @@ describe('database mutation atomicity', () => {
       goal: 'general',
     })
     expect(recovery.some((state) => state.fatigue > 0)).toBe(true)
+    expect(recovery.reduce((sum, state) => sum + state.fatigue, 0)).toBeGreaterThan(
+      recoveryWithoutSegments.reduce((sum, state) => sum + state.fatigue, 0),
+    )
     expect(strength.perExercise.get(ATOMIC_EXERCISE_ID)).toBeGreaterThan(0)
     expect(targets.muscles.some((muscle) => muscle.completed > 0)).toBe(true)
   })
@@ -1725,7 +1869,7 @@ describe('logged-set validation and source boundaries', () => {
     await atomicDb.exerciseSets.put(prior)
     const before = await atomicDb.exerciseSets.toArray()
 
-    await expect(logSet(slot.id, { setType: 'drop' as never, reps: 10 })).rejects.toThrow(
+    await expect(logSet(slot.id, { setType: 'cluster' as never, reps: 10 })).rejects.toThrow(
       /setType must be one of/i,
     )
     expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
@@ -5993,6 +6137,7 @@ describe('HypertrophyOS JSON backup', () => {
       workoutsRestored: 1,
       workoutExercisesRestored: 1,
       setsRestored: 1,
+      setSegmentsRestored: 0,
       bodyMetricsRestored: 1,
       progressPhotosRestored: 0,
       programsRestored: 0,
@@ -6004,8 +6149,9 @@ describe('HypertrophyOS JSON backup', () => {
       version: number
       data: Record<string, unknown>
     }
-    expect(exported.version).toBe(8)
+    expect(exported.version).toBe(9)
     for (const key of [
+      'exerciseSetSegments',
       'progressPhotos',
       'gymProfiles',
       'gymEquipment',
@@ -6354,7 +6500,7 @@ describe('HypertrophyOS JSON backup', () => {
       ;(fixture.data.workoutExercises as Record<string, unknown>[])[0].progressionMode = 'linear'
     }],
     ['logged set type', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
-      ;(fixture.data.exerciseSets as Record<string, unknown>[])[0].setType = 'drop'
+      ;(fixture.data.exerciseSets as Record<string, unknown>[])[0].setType = 'cluster'
     }],
     ['template source', (fixture: ReturnType<typeof v8CycleReplacementFixture>) => {
       ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].source = 'cloud'
@@ -6809,6 +6955,29 @@ describe('HypertrophyOS JSON backup', () => {
     return f
   }
 
+  function v9SetSegmentsFixture() {
+    const f = v8CycleReplacementFixture()
+    f.version = 9
+    const parent = (f.data.exerciseSets as Record<string, unknown>[])[0]
+    parent.reps = 10
+    parent.setType = 'drop'
+    ;(f.data as Record<string, unknown>).exerciseSetSegments = [
+      {
+        id: 'segment_backup',
+        exerciseSetId: parent.id,
+        segmentIndex: 0,
+        reps: 6,
+        weightKg: 40,
+        partialReps: 2,
+        rir: 0,
+        hitFailure: true,
+        restSeconds: 10,
+        loggedAt: 1500,
+      },
+    ]
+    return f
+  }
+
   it.each([
     ['a saved-from-workout template without a usable source id', () => {
       const fixture = v2Fixture()
@@ -6849,7 +7018,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('restores v3 gym profiles and validates the active plan link', () => {
     const backup = normalizeHypertrophyOSBackup(v3Fixture())
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.planConfig.activeGymProfileId).toBe('gp_1')
     expect(backup.data.gymProfiles).toHaveLength(1)
     expect(backup.data.gymProfiles[0]).toMatchObject({
@@ -6870,7 +7039,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v4 progress photos', () => {
     const backup = normalizeHypertrophyOSBackup(v4Fixture())
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.progressPhotos).toEqual([
       {
         id: 'pp_1',
@@ -6930,7 +7099,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
     const backup = normalizeHypertrophyOSBackup(v5FeedbackFixture())
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.exerciseFeedback).toEqual([
       {
         id: `feedback:${EXERCISES[0].id}`,
@@ -6954,7 +7123,7 @@ describe('HypertrophyOS JSON backup', () => {
 
   it('round-trips v6 custom exercises with canonical metadata', () => {
     const backup = normalizeHypertrophyOSBackup(v6CustomFixture())
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises).toEqual([
       {
         id: 'custom_landmine_press',
@@ -6985,7 +7154,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises[0].aliases).toEqual([
       'Landmine Press Alt',
       'Press From a Landmine',
@@ -7016,7 +7185,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises[0].note).toBe('Keep the handle close.')
 
     const blank = v6CustomFixture()
@@ -7030,7 +7199,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises[0].bodyweightLoadFraction).toBe(0.8)
 
     const invalid = v6CustomFixture()
@@ -7044,7 +7213,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises[0].trackingMetric).toBe('weight')
     expect(normalizeHypertrophyOSBackup(v6CustomFixture()).data.customExercises[0])
       .not.toHaveProperty('trackingMetric')
@@ -7062,7 +7231,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(fixture)
 
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises[0].laterality).toBe('unilateral')
     expect(backup.data.exerciseSets[0].side).toBe('left')
     expect(normalizeHypertrophyOSBackup(v6CustomFixture()).data.exerciseSets[0])
@@ -7083,7 +7252,7 @@ describe('HypertrophyOS JSON backup', () => {
 
     const backup = normalizeHypertrophyOSBackup(activity)
 
-    expect(backup.version).toBe(8)
+    expect(backup.version).toBe(9)
     expect(backup.data.customExercises[0].category).toBe('cardio')
   })
 
@@ -7200,8 +7369,8 @@ describe('HypertrophyOS JSON backup', () => {
     expect(fixture).toEqual(source)
   })
 
-  const DOCUMENTED_BACKUP_VERSION = 8
-  const SHIPPED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const
+  const DOCUMENTED_BACKUP_VERSION = 9
+  const SHIPPED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 
   type NormalizedBackup = ReturnType<typeof normalizeHypertrophyOSBackup>
   const backupVersionCases: Array<{
@@ -7332,6 +7501,24 @@ describe('HypertrophyOS JSON backup', () => {
         ])
       },
     },
+    {
+      version: 9,
+      history: 'normalized drop/myo child bouts',
+      fixture: v9SetSegmentsFixture,
+      verifyIntroducedData: (backup) => {
+        expect(backup.data.exerciseSets[0]).toMatchObject({ id: 's_backup', setType: 'drop' })
+        expect(backup.data.exerciseSetSegments).toEqual([
+          expect.objectContaining({
+            id: 'segment_backup',
+            exerciseSetId: 's_backup',
+            segmentIndex: 0,
+            reps: 6,
+            partialReps: 2,
+            hitFailure: true,
+          }),
+        ])
+      },
+    },
   ]
 
   /*
@@ -7346,12 +7533,13 @@ describe('HypertrophyOS JSON backup', () => {
 
     it.each(backupVersionCases)(
       'restores v$version ($history) through the database without losing introduced records',
-      async ({ fixture, verifyIntroducedData }) => {
+      async ({ version, fixture, verifyIntroducedData }) => {
         const result = await restoreHypertrophyOSBackup(JSON.stringify(fixture()))
         expect(result).toMatchObject({
           workoutsRestored: 1,
           workoutExercisesRestored: 1,
           setsRestored: 1,
+          setSegmentsRestored: version === 9 ? 1 : 0,
           bodyMetricsRestored: 1,
         })
 
@@ -7420,6 +7608,7 @@ describe('HypertrophyOS JSON backup', () => {
         'workouts',
         'workoutExercises',
         'exerciseSets',
+        'exerciseSetSegments',
         'bodyMetrics',
         'progressPhotos', 'gymProfiles', 'gymEquipment', 'programs', 'workoutTemplates',
         'templateExercises', 'programCycleOverrides', 'exerciseFeedback', 'customExercises',
@@ -7539,7 +7728,14 @@ describe('HypertrophyOS JSON backup', () => {
   it('restores every source table atomically when a later backup write fails', async () => {
     const oldWorkout = atomicWorkoutRecord({ id: 'w-old-restore' })
     const oldSlot = we({ id: 'we-old-restore', workoutId: oldWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })
-    const oldSet = atomicSet(oldSlot.id)
+    const oldSet = { ...atomicSet(oldSlot.id), setType: 'drop' as const }
+    const oldSegment = {
+      id: 'segment-old-restore',
+      exerciseSetId: oldSet.id,
+      segmentIndex: 0,
+      reps: 4,
+      weightKg: 40,
+    }
     const oldProgram = atomicProgramRecord({ id: 'prog-old-restore' })
     const oldTemplate = tpl({ id: 'wt-old-restore', programId: oldProgram.id, programRevision: 0 })
     const oldTemplateExercise = te({
@@ -7552,6 +7748,7 @@ describe('HypertrophyOS JSON backup', () => {
     await atomicDb.workouts.put(oldWorkout)
     await atomicDb.workoutExercises.put(oldSlot)
     await atomicDb.exerciseSets.put(oldSet)
+    await atomicDb.exerciseSetSegments.put(oldSegment)
     await atomicDb.bodyMetrics.put({ id: 'bm-old-restore' })
     await atomicDb.progressPhotos.put({ id: 'pp-old-restore' })
     await atomicDb.gymProfiles.put({ id: 'gp-old-restore' })
@@ -7568,6 +7765,7 @@ describe('HypertrophyOS JSON backup', () => {
       atomicDb.workouts.toArray(),
       atomicDb.workoutExercises.toArray(),
       atomicDb.exerciseSets.toArray(),
+      atomicDb.exerciseSetSegments.toArray(),
       atomicDb.bodyMetrics.toArray(),
       atomicDb.progressPhotos.toArray(),
       atomicDb.gymProfiles.toArray(),
@@ -7594,6 +7792,7 @@ describe('HypertrophyOS JSON backup', () => {
       atomicDb.workouts.toArray(),
       atomicDb.workoutExercises.toArray(),
       atomicDb.exerciseSets.toArray(),
+      atomicDb.exerciseSetSegments.toArray(),
       atomicDb.bodyMetrics.toArray(),
       atomicDb.progressPhotos.toArray(),
       atomicDb.gymProfiles.toArray(),
@@ -7615,6 +7814,7 @@ describe('HypertrophyOS JSON backup', () => {
       'workouts',
       'workoutExercises',
       'exerciseSets',
+      'exerciseSetSegments',
       'bodyMetrics',
       'progressPhotos',
       'gymProfiles',

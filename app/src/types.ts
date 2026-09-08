@@ -70,8 +70,10 @@ export interface Workout {
 
 export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deload' | 'blocked'
 export type ProgressionMode = 'reps_first' | 'weight_first'
-/** Atomic logged-set categories currently represented without child segment records. */
-export type SetType = 'normal' | 'warmup' | 'backoff' | 'timed' | 'amrap'
+/** Logged-set categories. Drop/myo parents may own ordered SetSegment child bouts. */
+export type SetType = 'normal' | 'warmup' | 'backoff' | 'timed' | 'amrap' | 'drop' | 'myo'
+/** Planned slots stay atomic; grouped drop/myo entry is chosen on the resulting logged set. */
+export type PlannedSetType = Exclude<SetType, 'warmup' | 'timed' | 'drop' | 'myo'>
 
 /** A planned ramp-up entry; it becomes an ExerciseSet only after the user logs it. */
 export interface WarmupSetPrescription {
@@ -91,7 +93,7 @@ export interface WorkoutExercise {
   targetReps: number | null
   targetWeightKg: number | null
   /** Optional default for rep-based working sets; absent means Normal. */
-  setType?: Exclude<SetType, 'warmup' | 'timed'> | null
+  setType?: PlannedSetType | null
   /** Optional progression bounds for rep-based slots; absent on legacy rows. */
   minReps?: number | null
   maxReps?: number | null
@@ -116,7 +118,7 @@ export interface WorkoutExercise {
   selectionReasons?: string[]
 }
 
-/** The atomic logged record mirrored by the portable workout CSV. */
+/** The logical logged set mirrored by the portable workout CSV. */
 export interface ExerciseSet {
   id: string
   workoutExerciseId: string
@@ -138,6 +140,30 @@ export interface ExerciseSet {
   partialReps?: number | null
   rir: number | null
   hitFailure: boolean
+  loggedAt: number
+}
+
+/**
+ * One ordered follow-on bout under a drop-set top bout or myo-rep activation set. The parent
+ * ExerciseSet remains the logical set and the only strength/PR/progression input; child bouts add
+ * load-based volume and recovery fatigue. Side, exercise, and multiplier are inherited from the
+ * parent chain.
+ */
+export interface SetSegment {
+  id: string
+  exerciseSetId: string
+  /** Gap-free, 0-based order after the parent's own bout. */
+  segmentIndex: number
+  /** Required positive full-rep count. */
+  reps: number
+  /** kg internally; null supports unloaded/bodyweight bouts. */
+  weightKg: number | null
+  /** Optional additional partial reps after the full reps count. */
+  partialReps: number | null
+  rir: number | null
+  hitFailure: boolean
+  /** Intra-set rest immediately before this bout. */
+  restSeconds: number | null
   loggedAt: number
 }
 
@@ -179,7 +205,7 @@ export interface TemplateExercise {
   targetReps: number | null
   targetWeightKg: number | null
   /** Optional default for rep-based working sets; absent means Normal. */
-  setType?: Exclude<SetType, 'warmup' | 'timed'> | null
+  setType?: PlannedSetType | null
   /** Optional progression bounds for rep-based slots; absent on legacy rows. */
   minReps?: number | null
   maxReps?: number | null
@@ -211,7 +237,7 @@ export interface ProgramCycleOverride {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null
-  setType: Exclude<SetType, 'warmup' | 'timed'> | null
+  setType: PlannedSetType | null
   minReps: number | null
   maxReps: number | null
   progressionMode: ProgressionMode | null

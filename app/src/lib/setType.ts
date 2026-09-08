@@ -1,6 +1,6 @@
 import type { ExerciseSet, SetType } from '../types'
 
-export const SET_TYPE_VALUES = ['normal', 'warmup', 'backoff', 'timed', 'amrap'] as const
+export const SET_TYPE_VALUES = ['normal', 'warmup', 'backoff', 'timed', 'amrap', 'drop', 'myo'] as const
 export const WORKING_SET_TYPE_VALUES = ['normal', 'backoff', 'amrap'] as const
 
 export type WorkingSetType = (typeof WORKING_SET_TYPE_VALUES)[number]
@@ -11,6 +11,8 @@ export const SET_TYPE_LABELS: Record<SetType, string> = {
   backoff: 'Back-off',
   timed: 'Timed',
   amrap: 'AMRAP',
+  drop: 'Drop set',
+  myo: 'Myo-reps',
 }
 
 export function parseSetType(value: unknown): SetType | null {

@@ -3,12 +3,14 @@ import { upsertCustomExercise, removeCustomExercise } from '../db/content'
 import { buildCustomExerciseRecord } from './customExercise'
 import {
   effectiveLoad,
+  parentEffectiveLoad,
+  segmentLoad,
   summarizeVolumeMix,
   totalVolumeKg,
   volumeMixForSet,
   workingSetCount,
 } from './volume'
-import type { ExerciseSet } from '../types'
+import type { ExerciseSet, SetSegment } from '../types'
 
 function set(partial: Partial<ExerciseSet>): ExerciseSet {
   return {
@@ -26,6 +28,22 @@ function set(partial: Partial<ExerciseSet>): ExerciseSet {
     multiplier: 1,
     rir: null,
     hitFailure: false,
+    loggedAt: 0,
+    ...partial,
+  }
+}
+
+function segment(partial: Partial<SetSegment> = {}): SetSegment {
+  return {
+    id: 'segment',
+    exerciseSetId: 'x',
+    segmentIndex: 0,
+    reps: 6,
+    weightKg: 40,
+    partialReps: null,
+    rir: null,
+    hitFailure: false,
+    restSeconds: null,
     loggedAt: 0,
     ...partial,
   }
@@ -61,6 +79,53 @@ describe('volume', () => {
     ]
     expect(totalVolumeKg(sets)).toBe(1140)
     expect(workingSetCount(sets)).toBe(2)
+  })
+
+  it('adds valid drop/myo child bouts without changing the logical set count', () => {
+    const parent = set({ setType: 'drop', reps: 10, partialReps: 2, weightKg: 50, multiplier: 2 })
+    const children = [
+      segment({ reps: 6, partialReps: 2, weightKg: 40 }),
+      segment({ id: 'segment-2', segmentIndex: 1, reps: 4, weightKg: 30 }),
+    ]
+
+    expect(parentEffectiveLoad(parent)).toBe(1_100)
+    expect(segmentLoad(children[0], 2)).toBe(560)
+    expect(effectiveLoad(parent, children)).toBe(1_900)
+    expect(totalVolumeKg([parent], new Map([[parent.id, children]]))).toBe(1_900)
+    expect(workingSetCount([parent])).toBe(1)
+  })
+
+  it('ignores foreign children and children attached to a non-grouped parent', () => {
+    const child = segment({ exerciseSetId: 'some-other-set' })
+    expect(effectiveLoad(set({ setType: 'drop' }), [child])).toBe(500)
+    expect(effectiveLoad(set({ setType: 'normal' }), [segment()])).toBe(500)
+  })
+
+  it('keeps future or malformed child timestamps outside an as-of volume snapshot', () => {
+    const parent = set({ setType: 'drop', loggedAt: 100 })
+    const children = [
+      segment({ id: 'boundary', loggedAt: 100 }),
+      segment({ id: 'future', segmentIndex: 1, reps: 4, weightKg: 30, loggedAt: 101 }),
+      segment({ id: 'invalid-time', segmentIndex: 2, reps: 100, weightKg: 100, loggedAt: Number.NaN }),
+    ]
+    const segmentsBySet = new Map([[parent.id, children]])
+
+    expect(effectiveLoad(parent, children, 100)).toBe(740)
+    expect(totalVolumeKg([parent], segmentsBySet, 100)).toBe(740)
+    expect(volumeMixForSet(
+      parent,
+      'Barbell_Bench_Press_-_Medium_Grip',
+      80,
+      children,
+      100,
+    )).toEqual({ externalLoadKg: 740, bodyweightProxyKg: 0, totalKg: 740 })
+    expect(summarizeVolumeMix(
+      [parent],
+      new Map([['we', 'Barbell_Bench_Press_-_Medium_Grip']]),
+      80,
+      segmentsBySet,
+      100,
+    )).toEqual({ externalLoadKg: 740, bodyweightProxyKg: 0, totalKg: 740, workingSets: 1 })
   })
 
   it('separates external load from the bodyweight proxy', () => {
@@ -100,6 +165,29 @@ describe('volume', () => {
       externalLoadKg: 0,
       bodyweightProxyKg: 640,
       totalKg: 640,
+    })
+  })
+
+  it('adds grouped bodyweight bouts to proxy volume while preserving parent-only reps', () => {
+    const parent = set({ id: 'push', setType: 'myo', reps: 10, weightKg: null })
+    const children = [
+      segment({ exerciseSetId: 'push', reps: 5, partialReps: 2, weightKg: null }),
+    ]
+    expect(volumeMixForSet(parent, 'Pushups', 80, children)).toEqual({
+      externalLoadKg: 0,
+      bodyweightProxyKg: 832,
+      totalKg: 832,
+    })
+    expect(summarizeVolumeMix(
+      [parent],
+      new Map([['we', 'Pushups']]),
+      80,
+      new Map([[parent.id, children]]),
+    )).toEqual({
+      externalLoadKg: 0,
+      bodyweightProxyKg: 832,
+      totalKg: 832,
+      workingSets: 1,
     })
   })
 

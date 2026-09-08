@@ -46,6 +46,11 @@ vi.mock('../db/db', () => ({
       })),
       toArray: vi.fn(),
     },
+    exerciseSetSegments: {
+      where: vi.fn(() => ({
+        anyOf: vi.fn(() => ({ toArray: vi.fn().mockResolvedValue([]) })),
+      })),
+    },
     settings: {
       get: vi.fn(),
     },

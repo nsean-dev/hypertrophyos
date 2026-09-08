@@ -47,6 +47,7 @@ const mocks = vi.hoisted(() => ({
     templateExercises: { where: vi.fn(), toArray: vi.fn(), bulkPut: vi.fn() },
     programCycleOverrides: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     exerciseSets: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
+    exerciseSetSegments: { where: vi.fn() },
     workoutExercises: { bulkGet: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     exerciseFeedback: { toArray: vi.fn() },
     gymProfiles: { get: vi.fn() },
@@ -251,6 +252,9 @@ describe('generated program creation and regeneration', () => {
     })
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
       aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    })
+    mocks.db.exerciseSetSegments.where.mockReset().mockReturnValue({
+      anyOf: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
     })
     mocks.db.workoutExercises.bulkGet.mockReset().mockResolvedValue([])
     mocks.db.programCycleOverrides.where.mockReset().mockReturnValue({

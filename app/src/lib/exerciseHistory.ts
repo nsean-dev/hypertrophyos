@@ -1,6 +1,6 @@
 import { getExercise } from '../db/content'
 import { effectiveRepCredit } from './reps'
-import { volumeMixForSet } from './volume'
+import { volumeMixForSet, type SetSegmentsBySet } from './volume'
 import type { ExerciseSet } from '../types'
 
 export interface ExerciseHistoryMetrics {
@@ -14,6 +14,7 @@ export interface ExerciseHistoryMetrics {
 
 export interface ExerciseHistoryOptions {
   bodyweightKg: number
+  segmentsBySet?: SetSegmentsBySet
   /** Inclusive source-row boundary for this derived view. */
   asOf: number
 }
@@ -71,7 +72,13 @@ export function summarizeExerciseHistory(
     : 0
 
   for (const set of sets.filter((row) => isValidHistorySet(row, options.asOf)).sort(compareSets)) {
-    const mix = volumeMixForSet(set, exerciseId, bodyweightKg)
+    const mix = volumeMixForSet(
+      set,
+      exerciseId,
+      bodyweightKg,
+      options.segmentsBySet?.get(set.id) ?? [],
+      options.asOf,
+    )
     if (!Number.isFinite(mix.totalKg) || mix.totalKg < 0) continue
 
     const externalWeightKg = (set.weightKg ?? 0) * set.multiplier

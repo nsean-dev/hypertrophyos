@@ -1,8 +1,14 @@
 import { afterEach, describe, it, expect } from 'vitest'
-import { decay, effectiveSetLoad, computeRecovery, RECOVERY_CONFIG } from './recovery'
+import {
+  computeRecovery,
+  decay,
+  effectiveSegmentLoad,
+  effectiveSetLoad,
+  RECOVERY_CONFIG,
+} from './recovery'
 import { EXERCISES, removeCustomExercise, upsertCustomExercise } from '../db/content'
 import { buildCustomExerciseRecord } from '../lib/customExercise'
-import type { ExerciseSet } from '../types'
+import type { ExerciseSet, SetSegment } from '../types'
 
 const HOUR = 3_600_000
 const NOW = 1_700_000_000_000
@@ -28,6 +34,22 @@ function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
     multiplier: 1,
     rir: null,
     hitFailure: false,
+    loggedAt: NOW - 24 * HOUR,
+    ...over,
+  }
+}
+
+function segment(over: Partial<SetSegment> = {}): SetSegment {
+  return {
+    id: 'segment',
+    exerciseSetId: 's',
+    segmentIndex: 0,
+    reps: 4,
+    weightKg: 40,
+    partialReps: null,
+    rir: null,
+    hitFailure: false,
+    restSeconds: 15,
     loggedAt: NOW - 24 * HOUR,
     ...over,
   }
@@ -112,6 +134,24 @@ describe('effectiveSetLoad', () => {
   it('is 0 for sets with no reps (cardio/timed)', () => {
     expect(effectiveSetLoad(set({ reps: null, weightKg: null }), CHEST.id, 80, 0.65)).toBe(0)
   })
+
+  it('loads grouped child bouts with parent multiplier, partial credit, and bodyweight proxy', () => {
+    const parent = set({ multiplier: 2, setType: 'drop' })
+    expect(effectiveSegmentLoad(
+      segment({ reps: 5, partialReps: 2, weightKg: 30 }),
+      parent,
+      CHEST.id,
+      80,
+      0.65,
+    )).toBe(360)
+    expect(effectiveSegmentLoad(
+      segment({ reps: 5, partialReps: 2, weightKg: null }),
+      parent,
+      PUSHUP.id,
+      80,
+      0.65,
+    )).toBeCloseTo(6 * 80 * 0.65, 5)
+  })
 })
 
 describe('computeRecovery', () => {
@@ -126,6 +166,68 @@ describe('computeRecovery', () => {
     // recovered = 100 x (1 - 1267/2000) ~= 37
     expect(chest.recoveredPct).toBe(37)
     expect(chest.lastTrainedAt).toBe(NOW - 24 * HOUR)
+  })
+
+  it('adds valid grouped bouts as fatigue events without increasing the logical set count', () => {
+    const parent = set({ id: 'drop-parent', setType: 'drop', loggedAt: NOW - 24 * HOUR })
+    const config = {
+      ...RECOVERY_CONFIG,
+      halfLifeHours: { ...RECOVERY_CONFIG.halfLifeHours, 1: Number.POSITIVE_INFINITY },
+      baseCapacity: { ...RECOVERY_CONFIG.baseCapacity, 1: 2_000 },
+    }
+    const parentOnly = computeRecovery([parent], map, { ...opts, config })
+      .find((state) => state.muscleGroupId === 1)!
+    const withChild = computeRecovery([parent], map, {
+      ...opts,
+      config,
+      segmentsBySet: new Map([[
+        parent.id,
+        [segment({
+          exerciseSetId: parent.id,
+          reps: 4,
+          weightKg: 40,
+          loggedAt: NOW - 12 * HOUR,
+        })],
+      ]]),
+    }).find((state) => state.muscleGroupId === 1)!
+
+    expect(parentOnly.recoveredPct).toBe(68)
+    expect(withChild.recoveredPct).toBe(60)
+    expect(withChild.lastTrainedAt).toBe(NOW - 12 * HOUR)
+  })
+
+  it('ignores child rows for foreign or non-grouped parents', () => {
+    const parent = set({ id: 'plain-parent', setType: 'normal' })
+    const baseline = computeRecovery([parent], map, opts)
+    const withInvalidChildren = computeRecovery([parent], map, {
+      ...opts,
+      segmentsBySet: new Map([[
+        parent.id,
+        [segment({ exerciseSetId: 'foreign', reps: 100, weightKg: 100 })],
+      ]]),
+    })
+    expect(withInvalidChildren).toEqual(baseline)
+  })
+
+  it('includes a child at the snapshot boundary while ignoring future and malformed child times', () => {
+    const parent = set({ id: 'bounded-parent', setType: 'drop', loggedAt: NOW - HOUR })
+    const boundaryChild = segment({ exerciseSetId: parent.id, loggedAt: NOW })
+    const baseline = computeRecovery([parent], map, {
+      ...opts,
+      segmentsBySet: new Map([[parent.id, [boundaryChild]]]),
+    })
+    const withInvalidTimes = computeRecovery([parent], map, {
+      ...opts,
+      segmentsBySet: new Map([[parent.id, [
+        boundaryChild,
+        segment({ id: 'future-child', exerciseSetId: parent.id, loggedAt: NOW + 1 }),
+        segment({ id: 'invalid-child', exerciseSetId: parent.id, loggedAt: Number.NaN }),
+      ]]]),
+    })
+
+    expect(withInvalidTimes).toEqual(baseline)
+    expect(withInvalidTimes.find((state) => state.muscleGroupId === 1)?.lastTrainedAt).toBe(NOW)
+    expect(withInvalidTimes.every((state) => Number.isFinite(state.fatigue))).toBe(true)
   })
 
   it('leaves untrained muscles fresh (100%, never trained)', () => {

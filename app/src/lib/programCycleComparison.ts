@@ -1,7 +1,7 @@
 import { getExercise } from '../db/content'
 import type { ExerciseSet, Workout, WorkoutExercise } from '../types'
 import { isWorkoutVisibleAt } from './historyTime'
-import { isWorkingSet, volumeMixForSet } from './volume'
+import { isWorkingSet, volumeMixForSet, type SetSegmentsBySet } from './volume'
 
 export interface ProgramCycleSummary {
   cycleIndex: number
@@ -33,6 +33,7 @@ export function summarizeProgramCycleComparison(
   sets: ExerciseSet[],
   bodyweightKg: number,
   asOf = Date.now(),
+  segmentsBySet?: SetSegmentsBySet,
 ): ProgramCycleComparison | null {
   if (!Number.isFinite(asOf) || !Number.isFinite(bodyweightKg) || bodyweightKg < 0) return null
 
@@ -67,7 +68,13 @@ export function summarizeProgramCycleComparison(
     summary.workoutIds.add(workout.id)
     summary.workingSets += 1
     summary.reps += set.reps
-    summary.volumeKg += volumeMixForSet(set, slot.exerciseId, bodyweightKg).totalKg
+    summary.volumeKg += volumeMixForSet(
+      set,
+      slot.exerciseId,
+      bodyweightKg,
+      segmentsBySet?.get(set.id) ?? [],
+      asOf,
+    ).totalKg
     cycles.set(workout.programCycleIndex, summary)
   }
 

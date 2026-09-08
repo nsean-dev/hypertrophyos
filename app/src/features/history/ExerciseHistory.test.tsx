@@ -186,6 +186,11 @@ function renderExerciseHistory() {
   return render(<ExerciseHistory />)
 }
 
+function mockHistoryQueries(sessions: HistorySession[]): void {
+  vi.mocked(useLiveQuery).mockImplementation((query) =>
+    (String(query).includes('setSegmentsBySet') ? new Map() : sessions) as never)
+}
+
 describe('ExerciseHistory', () => {
   beforeEach(() => {
     mocks.navigate.mockReset()
@@ -226,7 +231,7 @@ describe('ExerciseHistory', () => {
   })
 
   it('renders the empty history state and navigates back', async () => {
-    vi.mocked(useLiveQuery).mockReturnValue([])
+    mockHistoryQueries([])
     const user = userEvent.setup()
 
     renderExerciseHistory()
@@ -246,7 +251,7 @@ describe('ExerciseHistory', () => {
     const warmup = exerciseSet('set-warmup', 0, { reps: 5, weightKg: 50, isWarmup: true })
     const topSet = exerciseSet('set-top', 1, { reps: 8, weightKg: 100 })
     const backoff = exerciseSet('set-backoff', 2, { reps: 10, weightKg: 90 })
-    vi.mocked(useLiveQuery).mockReturnValue([
+    mockHistoryQueries([
       historySession({ sets: [warmup, topSet, backoff] }),
     ])
 
@@ -273,7 +278,7 @@ describe('ExerciseHistory', () => {
       incline: 1.5,
       resistance: 4,
     })
-    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets: [activitySet] })])
+    mockHistoryQueries([historySession({ sets: [activitySet] })])
 
     renderExerciseHistory()
 
@@ -284,7 +289,7 @@ describe('ExerciseHistory', () => {
     const longNote = `Paused at the top.\n${'Maintained the same setup. '.repeat(30)}No pain.`
     const notedSet = exerciseSet('set-noted', 0, { note: `  ${longNote}  ` })
     const blankSet = exerciseSet('set-blank-note', 1, { reps: 10, weightKg: 90, note: ' \t ' })
-    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets: [notedSet, blankSet] })])
+    mockHistoryQueries([historySession({ sets: [notedSet, blankSet] })])
 
     renderExerciseHistory()
 
@@ -298,7 +303,7 @@ describe('ExerciseHistory', () => {
   it('labels a session PR when findPRSetIds identifies one of its sets', () => {
     const topSet = exerciseSet('set-pr', 0, { reps: 8, weightKg: 100 })
     const sets = [topSet]
-    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets })])
+    mockHistoryQueries([historySession({ sets })])
     vi.mocked(findPRSetIds).mockReturnValue(new Set([topSet.id]))
     vi.mocked(setEst1RM).mockReturnValue(120)
 
@@ -312,7 +317,7 @@ describe('ExerciseHistory', () => {
 
   it('shows the best estimated 1RM, 3RM, and 10RM projections', () => {
     const sets = [exerciseSet('set-best', 0, { reps: 5, weightKg: 100 })]
-    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets })])
+    mockHistoryQueries([historySession({ sets })])
     vi.mocked(estimateRepMaxes).mockReturnValue({ oneRmKg: 120, threeRmKg: 109.1, tenRmKg: 90 })
 
     renderExerciseHistory()
@@ -329,7 +334,7 @@ describe('ExerciseHistory', () => {
 
   it('shows derived exercise-history volume, load, rep, and set metrics', () => {
     const sets = [exerciseSet('set-one', 0, { reps: 8, weightKg: 100 })]
-    vi.mocked(useLiveQuery).mockReturnValue([historySession({ sets })])
+    mockHistoryQueries([historySession({ sets })])
     vi.mocked(summarizeExerciseHistory).mockReturnValue({
       totalVolumeKg: 1800,
       bestSetVolumeKg: 900,
@@ -351,6 +356,7 @@ describe('ExerciseHistory', () => {
     expect(summarizeExerciseHistory).toHaveBeenCalledWith(sets, EXERCISE.id, {
       bodyweightKg: SETTINGS.bodyweightKg,
       asOf: expect.any(Number),
+      segmentsBySet: new Map(),
     })
   })
 
@@ -371,7 +377,7 @@ describe('ExerciseHistory', () => {
         'Add one rep before increasing load.',
       ],
     }
-    vi.mocked(useLiveQuery).mockReturnValue([latest])
+    mockHistoryQueries([latest])
     vi.mocked(recommendProgression).mockReturnValue(recommendation)
 
     renderExerciseHistory()

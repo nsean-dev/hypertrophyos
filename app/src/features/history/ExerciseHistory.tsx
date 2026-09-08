@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
+import { setSegmentsBySet } from '../../db/operations'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
@@ -56,6 +57,12 @@ export default function ExerciseHistory() {
     }
     return out.sort((a, b) => b.date - a.date)
   }, [exerciseId])
+  const segmentsBySet = useLiveQuery(async () => {
+    if (sessions == null) return undefined
+    return setSegmentsBySet(
+      sessions.flatMap((session) => session.sets.map((set) => set.id)),
+    )
+  }, [sessions])
 
   const [weeks, setWeeks] = useState(26)
   const series = useExercise1RMSeries(exerciseId, weeks)
@@ -76,7 +83,9 @@ export default function ExerciseHistory() {
       />
     )
   }
-  if (sessions === undefined) return <LoadingState label="Loading exercise history" />
+  if (sessions === undefined || segmentsBySet === undefined) {
+    return <LoadingState label="Loading exercise history" />
+  }
   const list = sessions
   const loggedSets = list.flatMap((s) => s.sets)
   const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
@@ -84,6 +93,7 @@ export default function ExerciseHistory() {
   const metrics = summarizeExerciseHistory(loggedSets, exercise.id, {
     bodyweightKg: settings.bodyweightKg,
     asOf: Date.now(),
+    segmentsBySet,
   })
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
   const volume = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(0))} ${settings.units}-reps`

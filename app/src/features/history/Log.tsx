@@ -3,7 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { createPastWorkout } from '../../db/operations'
+import { createPastWorkout, setSegmentsBySet } from '../../db/operations'
 import { useSettings, useAchievements } from '../../ui/hooks'
 import { reportError } from '../../ui/errors'
 import EmptyState from '../../ui/EmptyState'
@@ -64,6 +64,7 @@ export default function Log() {
     ])
     const workouts = queriedWorkouts.filter((workout) => isWorkoutVisibleAt(workout, now))
     const allSets = filterSetsAt(queriedSets, now)
+    const segmentsBySet = await setSegmentsBySet(allSets.map((set) => set.id))
     const wesByWorkout = new Map<string, typeof allWes>()
     for (const we of allWes) {
       const arr = wesByWorkout.get(we.workoutId)
@@ -86,7 +87,10 @@ export default function Log() {
         date: w.completedAt ?? w.startedAt ?? 0,
         exerciseCount: wes.length,
         setCount: sets.length,
-        volumeKg: sets.reduce((s, x) => s + effectiveLoad(x), 0),
+        volumeKg: sets.reduce(
+          (sum, set) => sum + effectiveLoad(set, segmentsBySet.get(set.id) ?? [], now),
+          0,
+        ),
         calories: estimateCalories(sets, settings.bodyweightKg),
         preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
       })

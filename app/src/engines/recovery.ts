@@ -9,7 +9,12 @@ import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweight
 import { localDayKey } from '../lib/date'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import { effectiveRepCredit } from '../lib/reps'
-import type { ExerciseSet, Experience, MuscleRecoveryState } from '../types'
+import {
+  effectiveSegmentRepCredit,
+  segmentsForSet,
+  type SetSegmentsBySet,
+} from '../lib/volume'
+import type { ExerciseSet, Experience, MuscleRecoveryState, SetSegment } from '../types'
 
 const HOUR_MS = 3_600_000
 const DAY_MS = 86_400_000
@@ -125,6 +130,34 @@ export function effectiveSetLoad(
   return 0
 }
 
+/** Effective load for one grouped child bout, inheriting exercise and multiplier from its parent. */
+export function effectiveSegmentLoad(
+  segment: SetSegment,
+  parent: ExerciseSet,
+  exerciseId: string,
+  bodyweightKg: number,
+  fraction: number,
+): number {
+  const reps = effectiveSegmentRepCredit(segment)
+  if (reps <= 0) return 0
+  const mult = parent.multiplier || 1
+  const ex = getExercise(exerciseId)
+  if (isBodyweightExercise(ex)) {
+    return reps * bodyweightWorkingLoadKg(
+      exerciseId,
+      bodyweightKg,
+      segment.weightKg,
+      mult,
+      fraction,
+      ex?.bodyweightLoadFraction,
+    )
+  }
+  if (segment.weightKg != null && Number.isFinite(segment.weightKg) && segment.weightKg > 0) {
+    return reps * segment.weightKg * mult
+  }
+  return 0
+}
+
 function capacityFor(
   muscleId: number,
   sessionLoads: Map<string, number> | undefined,
@@ -160,6 +193,8 @@ export interface RecoveryOpts {
   now: number
   bodyweightKg: number
   experience: Experience
+  /** Optional normalized drop/myo child bouts keyed by parent ExerciseSet id. */
+  segmentsBySet?: SetSegmentsBySet
   config?: RecoveryConfig
 }
 
@@ -169,12 +204,12 @@ export interface RecoveryOpts {
  * muscle involvement from the static content). Untrained muscles read 100% (fresh).
  */
 export function computeRecovery(
-  sets: ExerciseSet[],
+  sets: readonly ExerciseSet[],
   exerciseIdByWe: Map<string, string>,
   opts: RecoveryOpts,
 ): MuscleRecoveryState[] {
   const cfg = opts.config ?? RECOVERY_CONFIG
-  const { now, bodyweightKg, experience } = opts
+  const { now, bodyweightKg, experience, segmentsBySet } = opts
   const lookbackCut = now - cfg.lookbackDays * DAY_MS
   const capacityCut = now - cfg.capacityWindowDays * DAY_MS
 
@@ -184,42 +219,67 @@ export function computeRecovery(
 
   for (const set of sets) {
     if (set.isWarmup) continue
-    if (set.loggedAt < capacityCut || set.loggedAt > now) continue
     const exId = exerciseIdByWe.get(set.workoutExerciseId)
     if (!exId) continue
     const ex = getExercise(exId)
     if (!ex || ex.muscles.length === 0) continue
-    const load = effectiveSetLoad(set, exId, bodyweightKg, cfg.defaultBodyweightFraction)
-    if (load <= 0) continue
 
-    // The engine currently receives only workoutExerciseId -> exerciseId, not the owning workout
-    // identity. A local calendar day is therefore the best available session approximation: use
-    // Date's local year/month/day rather than epoch division, which splits evenings at UTC
-    // midnight. This still merges two workouts on one local day and splits one spanning midnight.
-    const sessionKey = localDayKey(set.loggedAt)
-    const inLookback = set.loggedAt >= lookbackCut
-    const dtHours = (now - set.loggedAt) / HOUR_MS
+    const bouts = [
+      {
+        loggedAt: set.loggedAt,
+        load: effectiveSetLoad(set, exId, bodyweightKg, cfg.defaultBodyweightFraction),
+      },
+      ...segmentsForSet(set, segmentsBySet?.get(set.id) ?? []).map((segment) => ({
+        loggedAt: segment.loggedAt,
+        load: effectiveSegmentLoad(
+          segment,
+          set,
+          exId,
+          bodyweightKg,
+          cfg.defaultBodyweightFraction,
+        ),
+      })),
+    ]
 
-    for (const m of ex.muscles) {
-      const contribution = load * m.weight
+    for (const bout of bouts) {
+      if (
+        !Number.isFinite(bout.loggedAt) ||
+        bout.loggedAt < capacityCut ||
+        bout.loggedAt > now ||
+        bout.load <= 0
+      ) continue
 
-      // Capacity history (full window).
-      let perSession = sessionLoad.get(m.muscleGroupId)
-      if (!perSession) {
-        perSession = new Map()
-        sessionLoad.set(m.muscleGroupId, perSession)
-      }
-      perSession.set(sessionKey, (perSession.get(sessionKey) ?? 0) + contribution)
+      // The engine currently receives only workoutExerciseId -> exerciseId, not the owning workout
+      // identity. A local calendar day is therefore the best available session approximation: use
+      // Date's local year/month/day rather than epoch division, which splits evenings at UTC
+      // midnight. This still merges two workouts on one local day and splits one spanning midnight.
+      const sessionKey = localDayKey(bout.loggedAt)
+      const inLookback = bout.loggedAt >= lookbackCut
+      const dtHours = (now - bout.loggedAt) / HOUR_MS
 
-      // Fatigue (lookback window only).
-      if (inLookback) {
-        const hl = cfg.halfLifeHours[m.muscleGroupId] ?? 36
-        fatigue.set(
-          m.muscleGroupId,
-          (fatigue.get(m.muscleGroupId) ?? 0) + contribution * decay(dtHours, hl),
-        )
-        const prev = lastTrained.get(m.muscleGroupId)
-        if (prev == null || set.loggedAt > prev) lastTrained.set(m.muscleGroupId, set.loggedAt)
+      for (const m of ex.muscles) {
+        const contribution = bout.load * m.weight
+
+        // Capacity history (full window).
+        let perSession = sessionLoad.get(m.muscleGroupId)
+        if (!perSession) {
+          perSession = new Map()
+          sessionLoad.set(m.muscleGroupId, perSession)
+        }
+        perSession.set(sessionKey, (perSession.get(sessionKey) ?? 0) + contribution)
+
+        // Fatigue (lookback window only).
+        if (inLookback) {
+          const hl = cfg.halfLifeHours[m.muscleGroupId] ?? 36
+          fatigue.set(
+            m.muscleGroupId,
+            (fatigue.get(m.muscleGroupId) ?? 0) + contribution * decay(dtHours, hl),
+          )
+          const prev = lastTrained.get(m.muscleGroupId)
+          if (prev == null || bout.loggedAt > prev) {
+            lastTrained.set(m.muscleGroupId, bout.loggedAt)
+          }
+        }
       }
     }
   }
