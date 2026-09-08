@@ -3819,3 +3819,33 @@ The repo-wide guard from task 477 covers error surfaces, not label units, so thi
 matter of review rather than a test. Worth remembering if a fourth weight input appears.
 
 Gates: lint green, test green (1692 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify enhanced workout report composition (task 490)
+
+This file was already well covered - 13 tests including warm-ups kept in detail but out of PR and
+target inputs, finite empty-state totals, malformed metrics, history windows anchored to the report
+time, and stable tie-breaks for duplicate source indexes. None of that was restated.
+
+One convention was worth pinning, because it is enforced three layers below this file: **warm-up
+sets appear in the report's detail rows but contribute nothing to the headline volume.** That is not
+decided here, and not in `effectiveLoad` either - which does compute a base load for any set with a
+weight. It is `effectiveRepCredit` that returns 0 for a warm-up, so the load collapses to zero
+before it is ever summed. Because that helper is shared, the same rule governs the history list and
+every other volume consumer; the report inherits it rather than implementing it.
+
+| mutation | caught by |
+| --- | --- |
+| stop zeroing warm-up rep credit in the shared helper | leaves warm-up load out of the workout volume |
+| drop warm-ups from the detail rows | the same test, plus 2 existing |
+
+**I got the mechanism wrong first and the test caught it.** Reading `effectiveLoad`, I stopped at
+the base-load branch and concluded warm-up load WAS counted, then wrote a test expecting 800. It
+failed at 400, which sent me to `effectiveRepCredit` and the real rule. The test was corrected to
+match the code rather than the code to match my assumption - and the comment now records where the
+rule actually lives, which is the part a future reader would otherwise have to rediscover the same
+way.
+
+A second mutation also missed at first: filtering `allSets` did not change the detail rows, because
+those come from `exerciseBlocks`. Retargeted rather than accepted as "unmutatable".
+
+Gates: lint green, test green (1693 passed / 125 files), build green, `git diff --check` green.

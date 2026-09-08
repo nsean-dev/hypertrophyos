@@ -845,3 +845,35 @@ describe('enhancedWorkoutReport', () => {
     expect(report.prs).toEqual([])
   })
 })
+
+/*
+ * A convention, pinned rather than changed - and one worth a test precisely because it is enforced
+ * three layers down from here.
+ *
+ * Warm-up sets appear in the report's detail rows, but contribute NOTHING to the headline volume.
+ * That is not decided in this file, nor in `effectiveLoad`, which does compute a base load for any
+ * set with a weight: it is `effectiveRepCredit` that returns 0 for a warm-up, so the load collapses
+ * to zero before it is ever summed.
+ *
+ * Because that helper is shared, the same rule governs the history list, the cycle comparison and
+ * every other volume consumer - the report inherits it rather than implementing it. A change to
+ * that one helper would move this number and the history list's together, which is right; a change
+ * HERE would put two screens into disagreement about the same workout, which is what this catches.
+ */
+describe('enhanced workout report volume convention', () => {
+  it('leaves warm-up load out of the workout volume while still showing the set', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('slot', 'mixed', 0)
+    // Both sets are 8 reps at 50 kg. Counting both would give 800.
+    const warmup = reportSet('warmup', slot.id, 0, completedAt, { isWarmup: true, setType: 'warmup' })
+    const working = reportSet('working', slot.id, 1, completedAt)
+    mockReportFixture({ workout: { completedAt }, workoutExercises: [slot], sets: [warmup, working] })
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.volumeKg).toBe(400)
+    // Excluded from the total, still present in the detail - the lifter can see what they warmed up
+    // with without it inflating the session's volume.
+    expect(report.exercises[0].sets).toHaveLength(2)
+  })
+})
