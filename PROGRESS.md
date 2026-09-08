@@ -4131,3 +4131,27 @@ redundant pairs found today.
    rewritten to pin the real thing.
 
 Gates: lint green, test green (1723 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify guided per-set logging boundaries (task 503)
+
+Most of what the task listed is **already covered** by the 23 existing tests and is not restated:
+negative reps and weight become null, partial reps are logged separately from full reps, warm-ups
+and timed rows are handled, the multiplier and RIR defaults, AMRAP, unilateral sides, note trimming,
+auto-advance, and the happy paths of editing and deleting a set.
+
+The gap was those last two paths' **failures**. Both `saveEditing` and `deleteLoggedSet` return
+before closing their form on error, and nothing pinned it. That is the behaviour that matters: a
+lifter mid-session who retypes a corrected set and hits a write failure must not lose the correction
+along with the write.
+
+- a failed save keeps the edit open, still holding the corrected value, so retry is one press rather
+  than a retype;
+- a failed delete keeps the confirmation asking, rather than quietly closing as though the set had
+  gone.
+
+| mutation | caught by |
+| --- | --- |
+| close the edit form even when the save failed | keeps the edit open with the corrected values |
+| close the delete confirmation even when the delete failed | keeps the delete confirmation open |
+
+Gates: lint green, test green (1725 passed / 125 files), build green, `git diff --check` green.

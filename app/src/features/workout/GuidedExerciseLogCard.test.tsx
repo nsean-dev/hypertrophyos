@@ -730,3 +730,53 @@ describe('GuidedExerciseLogCard - the weight unit is in the accessible name', ()
     expect(screen.getByRole('spinbutton', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
   })
 })
+
+/*
+ * The happy paths of editing and deleting a logged set are covered above. Their FAILURE paths are
+ * not, and both `saveEditing` and `deleteLoggedSet` return before closing their form on error -
+ * which is the behaviour that matters. A lifter mid-session who retypes a corrected set and hits a
+ * write failure must not lose the correction along with the write.
+ */
+describe('GuidedExerciseLogCard when a set edit fails', () => {
+  beforeEach(() => {
+    setRows = [makeSet({ id: 'guided-set', weightKg: 100 })]
+  })
+
+  it('keeps the edit open with the corrected values when the save fails', async () => {
+    mocks.updateSet.mockRejectedValue(new Error('Set write failed'))
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByRole('button', { name: 'Edit set 1' }))
+    const reps = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
+    await user.clear(reps)
+    await user.type(reps, '12')
+    await user.click(screen.getByRole('button', { name: 'Save set 1' }))
+
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Could not save set',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    ))
+    // Still open, still holding the 12 that was typed - retry is one press, not a retype.
+    expect(screen.getByRole('spinbutton', { name: 'Reps for set 1' })).toHaveValue(12)
+  })
+
+  it('keeps the delete confirmation open when the delete fails', async () => {
+    mocks.deleteSet.mockRejectedValue(new Error('Set delete failed'))
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByRole('button', { name: 'Delete set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1' }))
+
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Could not delete set',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    ))
+    // The set is still there and the confirmation is still asking, rather than quietly closing as
+    // though it had gone.
+    expect(screen.getByText(/Delete this logged set\?/)).toBeVisible()
+  })
+})
