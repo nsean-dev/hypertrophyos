@@ -671,7 +671,16 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           inputMode="decimal"
-          aria-label={`Weight for set ${index + 1}`}
+          /*
+           * The unit has to be here. This field's visible label is a `data-label` attribute drawn
+           * by CSS, not text in the document, so this aria-label is the ONLY accessible name the
+           * control has - there is no visible label for it to fall back on, unlike the two sibling
+           * cases fixed alongside it.
+           *
+           * The value follows the lifter's display units (kgToDisplay in, displayToKg out), so the
+           * name follows them too rather than stating a fixed unit.
+           */
+          aria-label={`Weight for set ${index + 1} in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
       </label>

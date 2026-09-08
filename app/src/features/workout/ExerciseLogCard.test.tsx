@@ -960,3 +960,33 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(mocks.updateSet).toHaveBeenLastCalledWith('saved-note-set', { note: 'retry this exact cue' })
   })
 })
+
+/*
+ * The third and last instance of a pattern found on 2026-09-07, and the worst of the three.
+ *
+ * This field's visible label is a `data-label` attribute drawn by CSS rather than text in the
+ * document, so the aria-label is the ONLY accessible name the control has - there is no visible
+ * label for a screen-reader user to fall back on, unlike the prescription form and the guided card.
+ *
+ * It is the same KIND as the guided card, not the prescription form: the value follows the lifter's
+ * display units (kgToDisplay in, displayToKg out, already covered by the kg/lb round-trip above),
+ * so the accessible name follows them rather than stating a fixed unit.
+ */
+describe('ExerciseLogCard - the weight unit is in the accessible name', () => {
+  it('names pounds when the lifter is working in pounds', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet({ id: 'logged-set', setIndex: 0 })])
+
+    renderCard({}, { units: 'lb' })
+
+    expect(screen.getByRole('textbox', { name: 'Weight for set 1 in pounds' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Weight for set 1' })).toBeNull()
+  })
+
+  it('names kilograms when the lifter is working in kilograms', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet({ id: 'logged-set', setIndex: 0 })])
+
+    renderCard({}, { units: 'kg' })
+
+    expect(screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
+  })
+})

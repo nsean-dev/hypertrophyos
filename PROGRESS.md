@@ -3786,3 +3786,36 @@ is the label doing exactly the job it was added for.
 and needs its own check of whether its value follows display units before the same fix is applied.
 
 Gates: lint green, test green (1690 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: name the log card weight unit accessibly (task 494)
+
+The third and last instance of the pattern found today, and the worst of them.
+
+Its visible label is a `data-label` attribute drawn by CSS rather than text in the document, so the
+`aria-label` is the ONLY accessible name the control has - there is no visible label for a
+screen-reader user to fall back on, which is what the other two at least had.
+
+Determined which kind it is before touching it, as the task required: it follows the lifter's
+display units (`kgToDisplay` in, `displayToKg` out), so it is the same kind as the guided card, not
+the prescription form. The accessible name now follows the setting rather than stating a fixed unit.
+The kg round trip in both units was already covered by the existing `it.each`, so it was not
+restated.
+
+| mutation | caught by |
+| --- | --- |
+| drop the unit from the accessible name | both new tests |
+| hardcode pounds regardless of the setting | names kilograms when the lifter is working in kilograms |
+
+**All three instances are now closed**, each with the fix its own field needed rather than one
+rename applied three times:
+
+| field | unit | accessible name |
+| --- | --- | --- |
+| `TemplatePrescriptionForm` (487) | always kg | "Weight in kilograms for <exercise>" |
+| `GuidedExerciseLogCard` (491) | follows display units | "Weight for set N in kilograms/pounds" |
+| `ExerciseLogCard` (494) | follows display units | "Weight for set N in kilograms/pounds" |
+
+The repo-wide guard from task 477 covers error surfaces, not label units, so this class stays a
+matter of review rather than a test. Worth remembering if a fourth weight input appears.
+
+Gates: lint green, test green (1692 passed / 125 files), build green, `git diff --check` green.
