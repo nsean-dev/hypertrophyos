@@ -3264,3 +3264,38 @@ alone left the suite green, and removing both reddened exactly that test. Record
 Gates: clean worktree at HEAD carrying only this change (the shared tree remains red from a parallel
 agent's uncommitted edits). lint green, test green (1612 passed / 124 files), build green,
 `git diff --check` green.
+
+## 2026-09-07 - P4: verify workout report section composition (task 473)
+
+The post-workout report is what a lifter reads straight after a session, so a number here is
+believed rather than checked. Existing tests covered the populated sections, PR labels, target
+clamping and the recovery/hint empty states. What they did not pin is the distinction between
+"we measured zero" and "we have nothing to show".
+
+Four cases added:
+- **duration and calories that were never measured render as a dash**, not "0 min" / "0 kcal" - a
+  zero is a claim the app cannot support, on the one screen where the lifter is deciding whether the
+  session counted;
+- **a duration that came back as zero or negative also renders as a dash** - a clock that ran
+  backwards is missing data, not a zero-minute workout;
+- **an empty PR list says "No new personal records"** and the "0 new" count agrees with it;
+- **no weekly target data says so** rather than rendering an empty set of progress bars.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| render a missing duration as "0 min" | both dash tests (+1 existing) |
+| render zero calories as "0 kcal" | shows a dash rather than zero ... |
+| drop the no-records empty state | says there were no new records ... |
+| drop the no-target-data empty state | says weekly target data is missing ... |
+
+Two of my own mistakes, both caught by the gates rather than by me: the first draft overrode a
+non-existent `targetProgress` field (the report calls it `muscleTargetProgress`), so the test failed
+for the right reason; and `durationMin: null` typechecked as invalid - the field is
+`number | undefined`. Vitest passed both times; `tsc -b` in the build gate caught the second. That
+is the reason build is a separate required gate.
+
+Gates: clean worktree at HEAD carrying only this change (the shared tree is still red from a
+parallel agent's uncommitted edits). lint green, test green (1616 passed / 124 files), build green,
+`git diff --check` green.

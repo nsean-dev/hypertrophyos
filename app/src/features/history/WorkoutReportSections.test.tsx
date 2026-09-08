@@ -220,4 +220,48 @@ describe('WorkoutReportSections', () => {
     expect(screen.getByText('This workout did not produce a single standout recovery change.')).toBeVisible()
     expect(screen.getByText('Keep following your current plan for the next workout.')).toBeVisible()
   })
+
+  /*
+   * This is what a lifter reads straight after a session, so a number here is believed rather than
+   * checked. The distinction these pin is between "we measured zero" and "we have nothing to show":
+   * an unrecorded duration rendered as "0 min" is a claim the app cannot support, and it lands on
+   * the one screen where the lifter is deciding whether the session counted.
+   */
+
+  it('shows a dash rather than zero when duration and calories were never measured', () => {
+    renderReport({ durationMin: undefined, calories: 0 })
+
+    expect(metricCard('Duration')).toHaveTextContent('—')
+    expect(metricCard('Duration')).not.toHaveTextContent('0 min')
+    expect(metricCard('Calories')).toHaveTextContent('—')
+    expect(metricCard('Calories')).not.toHaveTextContent('0 kcal')
+  })
+
+  it('shows a dash for a duration that came back as zero or negative', () => {
+    // A clock that ran backwards is missing data, not a zero-minute workout.
+    renderReport({ durationMin: 0 })
+    expect(metricCard('Duration')).toHaveTextContent('—')
+    cleanup()
+
+    renderReport({ durationMin: -5 })
+    expect(metricCard('Duration')).toHaveTextContent('—')
+  })
+
+  it('says there were no new records instead of leaving the section blank', () => {
+    renderReport({ prs: [] })
+
+    expect(screen.getByText('No new personal records')).toBeVisible()
+    // The count and the body must agree - "0 new" over a list of records would be a contradiction
+    // the reader has to resolve.
+    expect(screen.getByText('0 new')).toBeVisible()
+  })
+
+  it('says weekly target data is missing rather than showing empty progress bars', () => {
+    renderReport({
+      muscleTargetProgress: { ...REPORT.muscleTargetProgress, muscles: [], goalsHit: 0, totalMuscles: 0 },
+    })
+
+    expect(screen.getByText('No weekly target data yet')).toBeVisible()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+  })
 })
