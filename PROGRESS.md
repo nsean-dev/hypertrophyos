@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Consolidated the primary checkout and stopped competing owners (2026-09-07):** `master` at
+  `d83bf90` is now the only local branch and the only registered Git worktree. The older dispatcher
+  review task was interrupted after it duplicated task 435's verification, its redundant progress
+  hunk was removed, and its clean temporary Codex worktree and fully merged branch were retired only
+  after all refs were proven identical. The dispatcher completed its graceful close, `PAUSE` remains
+  present, no task or worker is active, and completed queue records 435 and 500 are in `done/`.
+  The standalone `HypertrophyOS-ollama-clone` is not a registered worktree and remains preserved for
+  deliberate follow-up; it is behind `master` and contains two untracked dependency-install artifacts.
+  Existing stashes and recoverable dangling Git objects were not deleted. Verification: clean primary
+  status and diff check, one-worktree inventory, no merged or unmerged side branches, no stale
+  worktree metadata, and `git fsck` reported no repository corruption.
+
 - **P4 — Deepened set-type normalization boundary coverage (2026-09-07):** Added focused contract
   tests for every exported set-type parser, normalizer, and inference helper. Coverage now locks
   supported values, non-string/empty handling, exact custom-label validation errors, working-set-only
