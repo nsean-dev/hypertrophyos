@@ -3944,3 +3944,33 @@ restored backup, a hand-edited import - which is why the test has to cast throug
 reasoning is now in the test rather than lost in a silent cast.
 
 Gates: lint green, test green (1705 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify workout start paths (task 495)
+
+Scoped to the seven ways into a workout, as the task required; the gym-profile switch, equipment
+mode and muscle-selection UI were left alone.
+
+The failure paths for three of them were already covered and are not restated: a blank start, the
+generator and on-demand all report the error and refuse to navigate to a workout that was never
+created. Resuming the selected paused session is covered too.
+
+**What no test touched at all is the state that guards all seven: a workout already in progress.**
+`activeWorkout` did not appear anywhere in this file's tests. Two live sessions is the failure that
+matters here - the lifter logs into one, the app resumes the other, and the sets they just did are
+somewhere else.
+
+Two tests added. The important detail is that the start controls are not merely disabled while a
+session is live: the whole block is **replaced** by the resume card, so there is no control on
+screen that could begin a second session. The second test pins that the card resumes THAT workout
+rather than creating another.
+
+| mutation | caught by |
+| --- | --- |
+| show the start controls alongside a live session | both new tests |
+| point the resume card somewhere else | resumes the session in progress rather than creating another |
+
+Two mistakes of mine, both caught immediately: I first asserted the start button was *disabled*
+(it is absent instead), and I asserted no button matching `/generate/i` existed without checking -
+one does. The unverified assertion was removed rather than reworded, since I had no evidence for it.
+
+Gates: lint green, test green (1707 passed / 125 files), build green, `git diff --check` green.

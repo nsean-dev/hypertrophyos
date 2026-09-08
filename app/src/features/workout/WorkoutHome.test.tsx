@@ -949,3 +949,59 @@ describe('WorkoutHome paused sessions', () => {
     })
   })
 })
+
+/*
+ * This screen owns seven ways into a workout. The failure paths for three of them are covered above
+ * - a blank start, the generator and on-demand all report and refuse to navigate. What no test
+ * touched at all is the state that guards ALL of them: a workout that is already in progress.
+ *
+ * Two live sessions is the failure that matters here. The lifter logs into one, the app resumes the
+ * other, and the sets they just did are somewhere else.
+ */
+describe('WorkoutHome with a workout already in progress', () => {
+  const IN_PROGRESS = {
+    id: 'live-workout',
+    name: 'Live session',
+    status: 'in_progress',
+    startedAt: 1_700_000_000_000,
+    completedAt: null,
+  } as unknown as Workout
+
+  function renderWithActiveWorkout() {
+    let callIndex = 0
+    // The active-workout query is the FIRST useLiveQuery in the component; the rest keep the
+    // ordering the shared helper uses.
+    const values = [[IN_PROGRESS], [], [], [], [], [], []]
+    vi.mocked(useLiveQuery).mockReset().mockImplementation(() => values[callIndex++ % values.length] as never)
+    render(<WorkoutHome />)
+  }
+
+  beforeEach(() => {
+    mocks.navigate.mockReset()
+    mocks.createWorkout.mockReset().mockResolvedValue('blank-workout')
+    mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
+  })
+
+  it('offers the live session instead of any way to start another', () => {
+    renderWithActiveWorkout()
+
+    /*
+     * The start controls are not merely disabled - they are replaced by the resume card, so there
+     * is no control on screen that could begin a second session.
+     */
+    expect(screen.getByText('Live session')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '+ Start blank' })).toBeNull()
+  })
+
+  it('resumes the session in progress rather than creating another', async () => {
+    const user = userEvent.setup()
+    renderWithActiveWorkout()
+
+    await user.click(screen.getByRole('button', { name: /Live session/ }))
+
+    // Navigates to the workout that is already live, and creates nothing.
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/workout/live-workout'))
+    expect(mocks.createWorkout).not.toHaveBeenCalled()
+    expect(mocks.generateAndCreateWorkout).not.toHaveBeenCalled()
+  })
+})
