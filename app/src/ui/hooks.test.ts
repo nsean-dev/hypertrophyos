@@ -22,14 +22,21 @@ vi.mock('dexie-react-hooks', () => ({
 
 vi.mock('../db/db', () => ({
   db: mocks.db,
-  DEFAULT_SETTINGS: {},
-  DEFAULT_PLAN: {},
+  /*
+   * Non-empty on purpose. With `{}` as the defaults, `{...DEFAULT, ...row}` and `{...row,
+   * ...DEFAULT}` are indistinguishable, so a test asserting the stored row wins cannot fail if the
+   * precedence is inverted - verified by mutation.
+   */
+  DEFAULT_SETTINGS: { id: 'singleton', units: 'kg', bodyweightKg: 70 },
+  DEFAULT_PLAN: { id: 'singleton', goal: 'build_muscle' },
 }))
 
 const {
   loadAnalyticsSets,
   useAchievements,
+  usePlanConfig,
   useRecoverySnapshot,
+  useSettings,
   useStrength,
   useStrengthSeries,
   useStrengthTrend,
@@ -232,5 +239,89 @@ describe('dashboard derived hooks', () => {
     } finally {
       clock.mockRestore()
     }
+  })
+})
+
+/*
+ * Nearly every widget in the app reads its data through these hooks, so a mistake here is not local.
+ *
+ * Two hazards were checked and are NOT present, so nothing defensive was added for them: no hook
+ * returns an empty array to mean "not loaded yet" (they all return `useLiveQuery` directly, which
+ * is `undefined` while resolving), and `useRecoverySnapshot` captures `Date.now()` once and reports
+ * it as `asOf` rather than reading the clock repeatedly.
+ *
+ * What is pinned below is the settings/plan merge - which every weight, unit and goal in the app
+ * depends on - and the dependency arrays that decide when a query re-runs.
+ */
+describe('settings and plan config merge', () => {
+  beforeEach(() => {
+    mocks.useLiveQuery.mockReset()
+  })
+
+  it('falls back to defaults while the row is still unresolved', () => {
+    mocks.useLiveQuery.mockReturnValue(undefined)
+
+    // Not a loading state consumers must handle - by design these two hooks always return a usable
+    // object, so a widget never renders a weight against an undefined unit.
+    expect(useSettings()).toMatchObject({ units: 'kg', bodyweightKg: 70 })
+    expect(usePlanConfig()).toMatchObject({ goal: 'build_muscle' })
+  })
+
+  it('lets a stored row override the defaults it actually sets', () => {
+    mocks.useLiveQuery.mockReturnValue({ units: 'lb', bodyweightKg: 82 })
+
+    // The stored row wins over the default, not the other way round: the defaults here are kg/70.
+    expect(useSettings()).toMatchObject({ units: 'lb', bodyweightKg: 82 })
+  })
+
+  it('always reports the singleton id, whatever the stored row claims', () => {
+    mocks.useLiveQuery.mockReturnValue({ id: 'not-singleton', units: 'lb' })
+
+    /*
+     * The id is forced rather than merged. A stored row carrying some other id would otherwise be
+     * handed to consumers that write back by id, sending the update to a row that is not the one
+     * the app reads.
+     */
+    expect(useSettings().id).toBe('singleton')
+    expect(usePlanConfig().id).toBe('singleton')
+  })
+})
+
+describe('query dependencies', () => {
+  beforeEach(() => {
+    mocks.useLiveQuery.mockReset().mockReturnValue(undefined)
+  })
+
+  function depsOfLastQuery(): unknown[] {
+    const calls = mocks.useLiveQuery.mock.calls
+    return calls[calls.length - 1][1] as unknown[]
+  }
+
+  it('re-runs the volume mix when bodyweight or the program scope changes', () => {
+    mocks.useLiveQuery.mockReturnValue({ units: 'kg', bodyweightKg: 80 })
+    useVolumeMix('program-1')
+
+    /*
+     * Bodyweight is an INPUT to the computation - it is what a bodyweight-loaded set is scored
+     * against - so leaving it out of the deps would keep serving a mix computed for the lifter's
+     * old weight until something else happened to invalidate the query.
+     */
+    expect(depsOfLastQuery()).toEqual([80, 'program-1'])
+  })
+
+  it('re-runs the top exercises on the same inputs', () => {
+    mocks.useLiveQuery.mockReturnValue({ units: 'kg', bodyweightKg: 80 })
+    useTopExercises('program-2')
+
+    expect(depsOfLastQuery()).toEqual([80, 'program-2'])
+  })
+
+  it('re-runs weekly targets when the goal or the program scope changes', () => {
+    mocks.useLiveQuery.mockReturnValue({ goal: 'strength' })
+    useWeeklyTargets('program-3')
+
+    // Targets are goal-derived and do not use bodyweight, so the goal is the dependency that
+    // matters here.
+    expect(depsOfLastQuery()).toEqual(['strength', 'program-3'])
   })
 })

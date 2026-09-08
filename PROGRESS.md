@@ -3693,3 +3693,39 @@ luck. All three now reset the mocks they assert on, with the reason in the file 
 assertion is only worth anything if the mock was empty to begin with.
 
 Gates: lint green, test green (1681 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify live-query hook contracts (task 489)
+
+Nearly every widget reads its data through these hooks, so a mistake here is not local.
+
+**Two hazards the task named were checked and are not present**, so nothing defensive was added for
+either: no hook returns an empty array to mean "not loaded yet" - they all return `useLiveQuery`
+directly, which is `undefined` while resolving - and `useRecoverySnapshot` captures `Date.now()`
+once and reports it as `asOf` rather than reading the clock repeatedly.
+
+What is pinned is the settings/plan merge that every unit, weight and goal in the app depends on:
+defaults while the row is unresolved (deliberately not a loading state - a widget must never render
+a weight against an undefined unit), a stored row overriding those defaults, and the id being forced
+to `singleton` whatever the stored row claims. That last one matters because a row carrying some
+other id would be handed to consumers that write back by id, sending updates to a row the app never
+reads.
+
+Also pinned: the dependency arrays. Bodyweight is an input to the volume-mix and top-exercise
+computations, so leaving it out would keep serving results computed for the lifter's old weight
+until something else happened to invalidate the query.
+
+| mutation | caught by |
+| --- | --- |
+| let a stored row keep its own id | always reports the singleton id |
+| let the defaults win over the stored row | 3 tests, after the fix below |
+| drop bodyweight from the volume-mix dependencies | re-runs the volume mix when bodyweight changes |
+| drop the goal from the weekly-target dependencies | re-runs weekly targets when the goal changes |
+
+**The precedence mutation initially reddened nothing, and the harness was at fault.** It mocked
+`DEFAULT_SETTINGS` as `{}`, and with empty defaults `{...DEFAULT, ...row}` and `{...row,
+...DEFAULT}` are identical - so a test asserting the stored row wins could not fail if the
+precedence were inverted. The mock now carries real defaults (kg / 70) that the stored row visibly
+overrides, and the reason is recorded beside it. This is the second test this session that could not
+go red until the fixture was made to disagree with the expectation.
+
+Gates: lint green, test green (1687 passed / 125 files), build green, `git diff --check` green.
