@@ -261,3 +261,29 @@ describe('Library exercise entries', () => {
     ).toBeVisible()
   })
 })
+
+/*
+ * The library has TWO empty states and they mean opposite things: "nothing matched what you asked
+ * for" is the lifter's next move, "there is nothing here at all" is the app's problem. Telling
+ * someone to change a filter they never set sends them looking for a mistake they did not make.
+ *
+ * Only the filtered branch was covered. This is the other one - and unlike `Log.tsx`, which has no
+ * filter at all and so genuinely has only one empty state, both are reachable here.
+ */
+describe('Library empty states', () => {
+  it('says the library is empty rather than blaming a filter', () => {
+    // The component reads EXERCISES per render, so emptying the shared fixture in place is enough.
+    const saved = testData.exercises.splice(0, testData.exercises.length)
+    try {
+      renderLibrary()
+
+      expect(screen.getByText('No exercises available')).toBeVisible()
+      expect(screen.getByText('The exercise library has no available records to browse.')).toBeVisible()
+      expect(screen.queryByText('No exercises match these filters')).toBeNull()
+      // No filter is set, so there is nothing to clear - offering the button would be a dead end.
+      expect(screen.queryByRole('button', { name: 'Clear search and filters' })).toBeNull()
+    } finally {
+      testData.exercises.push(...saved)
+    }
+  })
+})

@@ -3729,3 +3729,27 @@ overrides, and the reason is recorded beside it. This is the second test this se
 go red until the fixture was made to disagree with the expectation.
 
 Gates: lint green, test green (1687 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify library search and filtering (task 488)
+
+Most of what the task asked for was already covered and is not restated: an empty state when a
+search matches nothing, a punctuation-only query treated as a real query, equipment and category
+filters applied together, alias search on custom exercises, and diacritic-bearing aliases found with
+an unaccented query.
+
+The gap was the **second** empty state. The library has two, and they mean opposite things:
+"No exercises match these filters" is the lifter's next move, "No exercises available" is the app's
+problem. Telling someone to change a filter they never set sends them hunting for a mistake they did
+not make. Only the filtered branch had a test. The other now does - including that the
+"Clear search and filters" button is absent when no filter is set, since offering it would be a dead
+end.
+
+Worth contrasting with task 485: `Log.tsx` genuinely has no filter, so it has only one empty state
+and no such distinction to make. Here both are reachable.
+
+| mutation | caught by |
+| --- | --- |
+| blame a filter even when the library is empty | says the library is empty rather than blaming a filter |
+| offer a clear-filters button with no filter set | says the library is empty rather than blaming a filter |
+
+Gates: lint green, test green (1688 passed / 125 files), build green, `git diff --check` green.
