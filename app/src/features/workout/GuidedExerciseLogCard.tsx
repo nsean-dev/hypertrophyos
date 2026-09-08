@@ -552,7 +552,14 @@ export default function GuidedExerciseLogCard({
                             step="any"
                             value={editDraft.weight}
                             onChange={(e) => setEditDraft({ ...editDraft, weight: e.target.value })}
-                            aria-label={`Weight for set ${i + 1}`}
+                            /*
+                             * The unit has to be in the accessible name, because an aria-label
+                             * REPLACES the visible label rather than adding to it - so the
+                             * "Weight in kilograms/pounds" above never reached a screen-reader
+                             * user. Here the unit genuinely varies with the lifter's setting, so
+                             * they cannot fall back on assuming one.
+                             */
+                            aria-label={`Weight for set ${i + 1} in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                           />
                         </label>

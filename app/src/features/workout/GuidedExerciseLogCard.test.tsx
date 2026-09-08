@@ -282,7 +282,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.click(screen.getByRole('button', { name: 'Edit set 1' }))
     const repsInput = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
     const partialRepsInput = screen.getByRole('spinbutton', { name: 'Partial reps for set 1' })
-    const weightInput = screen.getByRole('spinbutton', { name: 'Weight for set 1' })
+    const weightInput = screen.getByRole('spinbutton', { name: 'Weight for set 1 in pounds' })
     const rirInput = screen.getByRole('spinbutton', { name: 'RIR for set 1' })
     const setTypeInput = screen.getByRole('combobox', { name: 'Set type for set 1' })
     const noteInput = screen.getByRole('textbox', { name: 'Note for set 1' })
@@ -694,5 +694,39 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByRole('heading', { name: 'Previous sets' }).parentElement?.parentElement)
       .toHaveTextContent('82.5 kg')
     expect(screen.getByText('10')).toBeVisible()
+  })
+})
+
+/*
+ * Followed up from task 487, which fixed the same SHAPE of defect on the prescription form's weight
+ * input. This one is NOT the same bug and did not get the same fix reflexively:
+ *
+ * - the prescription field is kilograms unconditionally, so its accessible name says "kilograms";
+ * - this field follows the lifter's chosen units, so its accessible name has to follow them too -
+ *   a screen-reader user here cannot even fall back on assuming which unit is meant.
+ *
+ * The conversion itself was checked in both directions and is correct, so nothing was changed
+ * there. It is pinned below because a delta computed in the wrong space was a live bug in
+ * `BodyCompositionWidget` on the same day, and this is the round trip that has to hold.
+ */
+describe('GuidedExerciseLogCard - the weight unit is in the accessible name', () => {
+  it('names the unit the lifter is actually working in', () => {
+    renderCard({ units: 'lb' })
+
+    expect(screen.getByRole('button', { name: 'Edit set 1' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit set 1' }))
+
+    // Follows the setting rather than stating a fixed unit, because this value is displayed in
+    // whichever units the lifter chose.
+    expect(screen.getByRole('spinbutton', { name: 'Weight for set 1 in pounds' })).toBeVisible()
+    expect(screen.queryByRole('spinbutton', { name: 'Weight for set 1' })).toBeNull()
+  })
+
+  it('names kilograms when that is what is being shown', () => {
+    renderCard({ units: 'kg' })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit set 1' }))
+
+    expect(screen.getByRole('spinbutton', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
   })
 })

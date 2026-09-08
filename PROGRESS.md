@@ -3753,3 +3753,36 @@ and no such distinction to make. Here both are reachable.
 | offer a clear-filters button with no filter set | says the library is empty rather than blaming a filter |
 
 Gates: lint green, test green (1688 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify guided log card weight handling (task 491)
+
+Followed up the lead recorded in task 487, and the task was explicit that it must **not** get the
+same fix reflexively. It did not:
+
+- the prescription form's field is kilograms unconditionally, so its accessible name now says
+  "kilograms";
+- **this** field follows the lifter's chosen units, so its accessible name has to follow them too.
+  The visible label already read "Weight in kilograms" or "Weight in pounds", but the `aria-label`
+  replaced it, so a screen-reader user heard neither - and here they cannot even fall back on
+  assuming which unit is meant. It now reads "Weight for set N in kilograms/pounds".
+
+**The conversion was checked in both directions and is correct**, so nothing was changed there:
+`kgToDisplay` on the way into the draft, `displayToKg` on the way back to storage. It is pinned
+anyway, because a value computed in the wrong space was a live bug in `BodyCompositionWidget` the
+same day and this round trip is what has to hold.
+
+| mutation | caught by |
+| --- | --- |
+| drop the unit from the accessible name | both new tests plus 1 existing |
+| hardcode kilograms regardless of the setting | names the unit the lifter is actually working in |
+| stop converting the stored weight for display | the existing pounds edit test |
+
+The rename immediately caught one of my own mistakes: I renamed the existing query to "in
+kilograms", but that test renders in pounds (and expects 220.46 from 100 kg). The suite failed, which
+is the label doing exactly the job it was added for.
+
+**A third instance remains, not fixed here:** `ExerciseLogCard.tsx:674` carries the same
+`aria-label={`Weight for set ${index + 1}`}` with no unit. It is outside this task's `commit_paths`
+and needs its own check of whether its value follows display units before the same fix is applied.
+
+Gates: lint green, test green (1690 passed / 125 files), build green, `git diff --check` green.
