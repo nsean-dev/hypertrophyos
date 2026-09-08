@@ -491,3 +491,40 @@ describe('Body progress photos', () => {
     expect(screen.queryByText('Could not read photo file.')).not.toBeInTheDocument()
   })
 })
+
+/*
+ * The existing tests already cover a blank form being refused, malformed and negative input, and a
+ * pound entry converting to kilograms - including that a typed `0` is SAVED as 0, because zero is a
+ * real measurement. None of that is restated.
+ *
+ * What none of them covers is the other half of that distinction: a field left BLANK must arrive as
+ * `null`, not 0. A 0% body fat or a 0 cm waist recorded as a measurement would be carried into the
+ * trends and deltas on this very screen as though the lifter had measured it.
+ *
+ * Two things were checked here on 2026-09-07 and are NOT defects: `MetricStat` compares two
+ * already-converted display values, and a latest-null with a non-null previous is unreachable
+ * because `latestPair` reads both from one filtered array.
+ */
+describe('Body snapshot - a blank field is not a measurement', () => {
+  it('saves only the fields that were filled in and leaves the rest null', async () => {
+    const morning = new Date(2026, 7, 27, 8).getTime()
+    vi.spyOn(Date, 'now').mockReturnValue(morning)
+    const user = userEvent.setup()
+    mockCompositionQueries([], 'kg')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+    // Weight only. Everything else is left untouched.
+    await user.type(screen.getAllByRole('spinbutton')[0] as HTMLElement, '80')
+    await user.click(screen.getByRole('button', { name: 'Save' }))
+
+    await waitFor(() => expect(createBodyMetric).toHaveBeenCalledTimes(1))
+    const input = vi.mocked(createBodyMetric).mock.calls[0]?.[0]
+    expect(input?.bodyweightKg).toBeCloseTo(80, 5)
+    expect(input?.bodyFatPct).toBeNull()
+    expect(input?.chestCm).toBeNull()
+    expect(input?.waistCm).toBeNull()
+    expect(input?.hipsCm).toBeNull()
+    expect(input?.armCm).toBeNull()
+    expect(input?.thighCm).toBeNull()
+  })
+})

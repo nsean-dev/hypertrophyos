@@ -3849,3 +3849,25 @@ A second mutation also missed at first: filtering `allSets` did not change the d
 those come from `exerciseBlocks`. Retargeted rather than accepted as "unmutatable".
 
 Gates: lint green, test green (1693 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify body snapshot entry (task 492)
+
+All three of the task's criteria were **already covered** and are not restated: a blank form is
+refused, malformed and negative input is refused with safe copy, and a pound entry converts to
+kilograms - including that a typed `0` is saved AS 0, because zero is a real measurement.
+
+The gap was the other half of that same distinction: a field left **blank** must arrive as `null`,
+not 0. A 0% body fat or a 0 cm waist stored as a measurement would be carried into the trends and
+deltas on this very screen as though the lifter had measured it. One test now fills only the weight
+and asserts every other field is null.
+
+| mutation | caught by |
+| --- | --- |
+| treat a blank field as zero | saves only the fields that were filled in (+1 existing) |
+| treat a blank weight as zero | saves only the fields that were filled in |
+
+Two things checked here earlier the same day are **not** defects and were left alone, as the task
+instructed: `MetricStat` compares two already-converted display values, and a latest-null with a
+non-null previous is unreachable because `latestPair` reads both from one filtered array.
+
+Gates: lint green, test green (1694 passed / 125 files), build green, `git diff --check` green.
