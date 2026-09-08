@@ -1243,12 +1243,19 @@ export default function PlanScreen() {
       </Field>
 
       <Field
-        label="Fallback exact loads"
+        label="Fallback exact loads (kilograms)"
         hint={plan.availableWeightsKg.length === 0 ? 'Optional loads for fixed bars or other equipment.' : `${plan.availableWeightsKg.length} loads`}
       >
         <input
           key={plan.availableWeightsKg.join(',')}
-          aria-label="Fallback exact loads"
+          /*
+           * The unit belongs in the label and therefore in the accessible name, following the
+           * machine-station editor below, which already does this correctly. These values are
+           * written straight into `availableWeightsKg` with no conversion, so a lifter working in
+           * pounds who types plate sizes here silently mis-scales every load the generator picks.
+           * This field previously stated no unit at all - visible or accessible.
+           */
+          aria-label="Fallback exact loads (kilograms)"
           defaultValue={plan.availableWeightsKg.join(', ')}
           onBlur={(e) => save({ activeGymProfileId: null, availableWeightsKg: parseWeightList(e.target.value) })}
           placeholder="10, 12.5, 15, 17.5"
@@ -1314,12 +1321,17 @@ export default function PlanScreen() {
         </Field>
 
         <Field
-          label="Plate denominations"
-          hint={`${plan.availablePlatesKg.length} plate sizes, kilograms per side`}
+          label="Plate denominations (kilograms per side)"
+          hint={`${plan.availablePlatesKg.length} plate sizes`}
         >
           <input
             key={plan.availablePlatesKg.join(',')}
-            aria-label="Plate denominations"
+            /*
+             * The unit used to live only in the hint below, which is a plain paragraph associated
+             * with nothing, and the aria-label replaced the label outright - so it reached no
+             * screen-reader user at all.
+             */
+            aria-label="Plate denominations (kilograms per side)"
             defaultValue={plan.availablePlatesKg.join(', ')}
             onBlur={(e) => save({ activeGymProfileId: null, availablePlatesKg: parsePlateList(e.target.value) })}
             placeholder="25, 20, 15, 10, 5, 2.5, 1.25"

@@ -509,7 +509,7 @@ describe('PlanScreen plan input edges', () => {
 
     render(<PlanScreen />)
 
-    const fallbackLoads = getFieldInput('Fallback exact loads', 'textbox')
+    const fallbackLoads = getFieldInput('Fallback exact loads (kilograms)', 'textbox')
     await user.clear(fallbackLoads)
     await user.type(fallbackLoads, '20, 10, 20, 5.5555')
 
@@ -1734,5 +1734,78 @@ describe('PlanScreen program lifecycle - declining a destructive action', () => 
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+})
+
+/*
+ * These two lists decide which loads the generator is allowed to prescribe, so an entry that is
+ * silently coerced rather than rejected becomes a weight the lifter is told to put on the bar.
+ *
+ * `parseWeightList` and `parsePlateList` are module-private, so they are exercised the only honest
+ * way - through the field that uses them, asserting what actually gets saved.
+ */
+describe('PlanScreen weight and plate list parsing', () => {
+  beforeEach(() => {
+    mocks.updatePlanConfig.mockReset()
+  })
+
+  async function typeAndBlur(label: string, text: string) {
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+    const field = getFieldInput(label, 'textbox')
+    await user.clear(field)
+    await user.type(field, text)
+    await user.tab()
+    return mocks.updatePlanConfig.mock.calls[0]?.[0] as Record<string, number[]>
+  }
+
+  it('drops junk instead of turning it into a zero-kilogram load', async () => {
+    const patch = await typeAndBlur('Fallback exact loads (kilograms)', '20, abc, , 10')
+
+    // Number('abc') is NaN and Number('') is 0; coercing either into the list would prescribe a
+    // load that does not exist.
+    expect(patch.availableWeightsKg).toEqual([10, 20])
+  })
+
+  it('refuses zero and negative loads', async () => {
+    const patch = await typeAndBlur('Fallback exact loads (kilograms)', '0, -5, 15')
+
+    expect(patch.availableWeightsKg).toEqual([15])
+  })
+
+  it('refuses a load beyond the thousand-kilogram ceiling', async () => {
+    const patch = await typeAndBlur('Fallback exact loads (kilograms)', '1000, 1000.1, 20')
+
+    // 1000 is allowed, one gram past it is not - the boundary is asserted from both sides.
+    expect(patch.availableWeightsKg).toEqual([20, 1000])
+  })
+
+  it('collapses duplicates and orders loads lightest first', async () => {
+    const patch = await typeAndBlur('Fallback exact loads (kilograms)', '20 10 20  5')
+
+    // Whitespace separates as well as commas, and the list is one predictable order regardless of
+    // how it was typed.
+    expect(patch.availableWeightsKg).toEqual([5, 10, 20])
+  })
+
+  it('states the unit in the accessible name of both load fields', () => {
+    render(<PlanScreen />)
+
+    /*
+     * These values are written straight into `availableWeightsKg` / `availablePlatesKg` with no
+     * conversion, so the lifter has to know they are kilograms. An aria-label REPLACES the visible
+     * label, and the hint beside these fields is a plain paragraph associated with nothing - so
+     * before this, "kilograms per side" reached no screen-reader user, and the fallback-loads field
+     * stated no unit at all, visibly or otherwise.
+     */
+    expect(screen.getByRole('textbox', { name: 'Fallback exact loads (kilograms)' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Plate denominations (kilograms per side)' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Plate denominations' })).toBeNull()
+  })
+
+  it('orders plate denominations heaviest first, the order they are loaded in', async () => {
+    const patch = await typeAndBlur('Plate denominations (kilograms per side)', '2.5, 20, 10, 20')
+
+    expect(patch.availablePlatesKg).toEqual([20, 10, 2.5])
   })
 })

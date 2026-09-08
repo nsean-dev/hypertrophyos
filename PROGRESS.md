@@ -3871,3 +3871,46 @@ instructed: `MetricStat` compares two already-converted display values, and a la
 non-null previous is unreachable because `latestPair` reads both from one filtered array.
 
 Gates: lint green, test green (1694 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify machine station editing (task 493)
+
+Two lists decide which loads the generator may prescribe, so an entry silently coerced rather than
+rejected becomes a weight the lifter is told to put on the bar. `parseWeightList` and
+`parsePlateList` are module-private, so they are exercised through the fields that use them,
+asserting what actually gets saved.
+
+Five parsing properties pinned: junk is dropped rather than becoming a zero-kilogram load
+(`Number('abc')` is NaN and `Number('')` is 0 - coercing either would prescribe a load that does not
+exist), zero and negative are refused, the thousand-kilogram ceiling is asserted from both sides
+(1000 in, 1000.1 out), duplicates collapse and loads order lightest first, and plates order heaviest
+first - the order they are actually loaded.
+
+**A fourth instance of the unit-in-the-accessible-name problem, found here.** These values are
+written straight into `availableWeightsKg` / `availablePlatesKg` with **no conversion**, so the
+lifter has to know they are kilograms:
+
+- "Plate denominations" carried the unit only in its hint - a plain paragraph associated with
+  nothing - and its `aria-label` replaced the visible label outright, so "kilograms per side"
+  reached no screen-reader user;
+- "Fallback exact loads" stated no unit **at all**, visibly or otherwise.
+
+Both now carry it in the visible label and the accessible name, following the machine-station
+editor a few lines below, which already did this correctly with a properly associated
+`<label htmlFor>` reading "Exact stack loads (kilograms)". That one needed no change.
+
+| mutation | caught by |
+| --- | --- |
+| coerce junk to zero instead of dropping it | drops junk instead of turning it into a zero-kilogram load (+1) |
+| allow zero and negative loads | refuses zero and negative loads |
+| move the ceiling one gram up | refuses a load beyond the thousand-kilogram ceiling |
+| stop deduping | collapses duplicates (+2) |
+| order plates lightest first | orders plate denominations heaviest first |
+| drop the unit from the plate label | states the unit in the accessible name of both load fields |
+| drop the unit from the fallback loads label | the same test |
+
+**The last two mutations initially reddened nothing**, and the tests were at fault: they reach the
+fields through the VISIBLE label, so the accessible name was unguarded. An explicit accessible-name
+test was added, and both mutations then bit. Same lesson as task 489 - a mutation that changes
+nothing usually means the test cannot see the thing being mutated.
+
+Gates: lint green, test green (1700 passed / 125 files), build green, `git diff --check` green.
