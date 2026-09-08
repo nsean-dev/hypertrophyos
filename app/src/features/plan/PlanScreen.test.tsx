@@ -1634,3 +1634,105 @@ describe('PlanScreen plan input edges', () => {
     }
   })
 })
+
+/*
+ * Scope: the program LIFECYCLE actions only (activate, archive, restore, delete, duplicate, rename,
+ * restart). The machine-station editor, emphasis fields and prescription settings are deliberately
+ * untouched here.
+ *
+ * Every existing test in this file stubs `confirm` to return TRUE, so the decline path has never
+ * run. That is the half that matters most: a lifter who opens the delete dialog and thinks better
+ * of it must still have their program afterwards.
+ */
+describe('PlanScreen program lifecycle - declining a destructive action', () => {
+  /*
+   * This is a separate top-level describe, so it does NOT inherit the main suite's beforeEach and
+   * these mocks arrive carrying calls from earlier tests. Without this reset the "was not called"
+   * assertions below pass or fail on leftovers rather than on what this test did.
+   */
+  beforeEach(() => {
+    mocks.deleteProgram.mockReset()
+    mocks.archiveProgram.mockReset()
+    mocks.restartCompletedProgram.mockReset()
+  })
+
+  function showOneLibraryProgram() {
+    const library = makeProgram({ id: 'prog-decline', name: 'Decline me', status: 'library' })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program: library, dayCount: 1 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    return library
+  }
+
+  function cardFor(name: string): HTMLElement {
+    const heading = screen.getByText(name, { exact: true })
+    const card = heading.closest('div.rounded-lg')
+    if (!card) throw new Error(`Program card not found for ${name}`)
+    return card as HTMLElement
+  }
+
+  it('deletes nothing when the confirmation is declined', async () => {
+    const library = showOneLibraryProgram()
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+      await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Delete' }))
+
+      // The dialog was asked for and answered no, so the program survives and nothing is announced.
+      expect(confirmMock).toHaveBeenCalled()
+      expect(mocks.deleteProgram).not.toHaveBeenCalled()
+      expect(screen.getByText(library.name)).toBeVisible()
+      expect(screen.queryByText('Program deleted.')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('archives nothing when the confirmation is declined', async () => {
+    const library = showOneLibraryProgram()
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+      await user.click(within(cardFor(library.name)).getByRole('button', { name: 'Archive' }))
+
+      expect(confirmMock).toHaveBeenCalled()
+      expect(mocks.archiveProgram).not.toHaveBeenCalled()
+      expect(screen.queryByText('Program archived.')).toBeNull()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('does not restart a program when the confirmation is declined', async () => {
+    const completed = makeProgram({ id: 'prog-decline-restart', name: 'Finished', status: 'completed' })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program: completed, dayCount: 2 }]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+      await user.click(within(cardFor(completed.name)).getByRole('button', { name: 'Restart' }))
+
+      // Restarting resets the cycle and day cursor, so a declined restart must leave it alone.
+      expect(confirmMock).toHaveBeenCalled()
+      expect(mocks.restartCompletedProgram).not.toHaveBeenCalled()
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+})

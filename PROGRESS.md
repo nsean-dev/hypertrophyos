@@ -3663,3 +3663,33 @@ straight through. Recorded in the test file so the next reader does not go looki
 series the build gate caught something vitest ran happily.
 
 Gates: lint green, test green (1678 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify program lifecycle actions (task 486)
+
+Scoped to the program lifecycle actions only, as the task required - the machine-station editor,
+emphasis fields and prescription settings were not touched.
+
+**Every existing test in this file stubs `confirm` to return `true`**, so the decline path had never
+run. That is the half that matters most: a lifter who opens the delete dialog and thinks better of
+it must still have their program afterwards. Three tests added, one per destructive action:
+declining the confirmation deletes nothing, archives nothing, and does not restart a completed
+program - and none of them announces that it did.
+
+Much of what the task listed was already covered and is not restated: activation enablement for a
+library program with days, routing of duplicate/rename/archive/restore/delete by program state,
+recovery after a failed activation, restart unavailability for a completed program with no days, and
+restart preserving the program id.
+
+| mutation | caught by |
+| --- | --- |
+| delete without honouring the confirmation | deletes nothing when the confirmation is declined (+1) |
+| archive without honouring the confirmation | archives nothing when the confirmation is declined (+1) |
+| restart without honouring the confirmation | does not restart a program when declined (+1) |
+
+**A trap worth recording.** These tests live in a new top-level `describe`, which does NOT inherit
+the main suite's `beforeEach`, so the operation mocks arrived carrying calls from earlier tests. The
+restart test failed on a leftover `prog-1` call and exposed it; the other two had been passing on
+luck. All three now reset the mocks they assert on, with the reason in the file - a "was not called"
+assertion is only worth anything if the mock was empty to begin with.
+
+Gates: lint green, test green (1681 passed / 125 files), build green, `git diff --check` green.
