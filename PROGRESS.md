@@ -3299,3 +3299,40 @@ is the reason build is a separate required gate.
 Gates: clean worktree at HEAD carrying only this change (the shared tree is still red from a
 parallel agent's uncommitted edits). lint green, test green (1616 passed / 124 files), build green,
 `git diff --check` green.
+
+## 2026-09-07 - P4: guard that error surfaces announce (task 477)
+
+The same defect was found and fixed twice today - `Onboarding.tsx` and `ActivityLogCard.tsx` each
+drew a failure message with no announcement role, so a press that did nothing was indistinguishable
+from one that worked. Both were one-line fixes. Nothing stopped a third, so the one-off scan that
+found them now runs on every suite.
+
+It reads the shipped component sources through `import.meta.glob(... '?raw')` - the same mechanism
+`focusAffordance.test.ts` already uses - and asserts the invariant against real components rather
+than a fixture, which would only prove the fixture is fine.
+
+**What it recognises, deliberately narrowly**: an element whose class marks it as danger styling and
+whose entire content is a single bound expression (`<p className="... text-danger">{error}</p>`).
+That shape is a rendered message, never a static label, so `<span className="text-danger">Delete
+</span>` and danger-styled icons do not trip it. A guard that cries wolf gets deleted by the next
+person. The cost, stated in the file: a surface written in another shape is not covered.
+
+It finds 7 error surfaces across the app today, all announced.
+
+Two mutations, both verified:
+
+| mutation | caught by |
+| --- | --- |
+| add a component rendering `{error}` with no role | gives every one of them role="alert" or role="status" - names the file and line |
+| blind the detector so its pattern matches nothing | finds the error surfaces it is supposed to be checking |
+
+The second guard is the point of the pair. Without it a refactor that changed the markup shape would
+stop the pattern matching, the announcement check would pass over an empty list, and the suite would
+advertise protection that was no longer there - a green test that cannot go red.
+
+`tsc -b` rejected the first version, which used `node:fs`: the app's tsconfig sets
+`types: ["vite/client"]` and has no node types. Vitest ran it happily. That is the second time today
+the build gate caught something the test gate could not.
+
+Gates: clean worktree at HEAD (the shared tree is still red from a parallel agent's uncommitted
+edits). lint green, test green (1618 passed / 124 files), build green, `git diff --check` green.

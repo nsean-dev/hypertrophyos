@@ -211,3 +211,65 @@ describe('errors: no exception detail can reach the user', () => {
     }
   })
 })
+
+/*
+ * A repo-wide guard, not a unit test.
+ *
+ * This exact defect was found and fixed TWICE on 2026-09-07: `Onboarding.tsx` and
+ * `ActivityLogCard.tsx` each drew a failure message with no announcement role, so a press that did
+ * nothing was indistinguishable from one that worked. Both were one-line fixes. Nothing stopped a
+ * third, so the one-off scan that found them is kept here and runs on every suite.
+ *
+ * It reads the shipped component sources rather than a fixture - a test over a fixture would only
+ * prove the fixture is fine.
+ *
+ * WHAT IT RECOGNISES, deliberately narrowly: an element whose class marks it as danger styling and
+ * whose ENTIRE content is a single bound expression - `<p className="... text-danger">{error}</p>`.
+ * That shape is a rendered message, never a static label, so `<span className="text-danger">Delete
+ * </span>` and danger-styled icons do not trip it. A guard that cries wolf gets deleted by the next
+ * person, so it stays this specific; the cost is that a surface written in another shape is not
+ * covered by it.
+ */
+describe('every rendered error surface announces itself', () => {
+  /*
+   * `import.meta.glob(... '?raw')` is the same mechanism `focusAffordance.test.ts` uses to read
+   * shipped component sources - it is a Vite transform, so it needs no node types and works
+   * wherever the suite runs.
+   */
+  const SOURCES = import.meta.glob('../**/*.tsx', {
+    query: '?raw',
+    import: 'default',
+    eager: true,
+  }) as Record<string, string>
+
+  const DANGER_BINDING =
+    /<(p|span|div)\b([^>]*\btext-danger\b[^>]*)>\s*\{\s*([A-Za-z_$][\w$.?[\]]*)\s*\}\s*<\/\1>/g
+
+  const surfaces = Object.entries(SOURCES)
+    .filter(([path]) => !path.includes('.test.'))
+    .flatMap(([path, source]) =>
+      [...source.matchAll(DANGER_BINDING)].map((match) => ({
+        where: `${path}:${source.slice(0, match.index).split('\n').length}`,
+        binding: match[3],
+        announced: /role="(alert|status)"/.test(match[2]),
+      })),
+    )
+
+  it('finds the error surfaces it is supposed to be checking', () => {
+    /*
+     * Without this the guard is worthless: a refactor that splits these across several lines would
+     * stop the pattern matching, the check below would pass over an empty list, and the suite would
+     * advertise protection that is no longer there. Seven surfaces existed when this was written.
+     */
+    expect(surfaces.length, 'the danger-binding pattern matched nothing - the guard has gone blind')
+      .toBeGreaterThanOrEqual(7)
+  })
+
+  it('gives every one of them role="alert" or role="status"', () => {
+    const silent = surfaces.filter((surface) => !surface.announced)
+    expect(
+      silent.map((s) => `${s.where} renders {${s.binding}} with no announcement role`),
+      'an error drawn but not announced reads as success to anyone not looking straight at it',
+    ).toEqual([])
+  })
+})
