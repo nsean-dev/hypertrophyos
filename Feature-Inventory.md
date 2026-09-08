@@ -195,7 +195,9 @@ Notable points:
   logged row remains authoritative. Drop/myo parents may own normalized `SetSegment` child bouts
   that add volume and recovery fatigue while the parent alone remains eligible for strength, PR,
   progression, and set-count math. Full JSON backup preserves those children; the workout CSV stays
-  parent-only and therefore lossy for grouped bouts. Multi-bout entry UI remains deferred. A
+  parent-only and therefore lossy for grouped bouts. Standard and guided strength logging author a
+  new parent plus its child bouts atomically, start ordinary rest once after the complete group, and
+  expose child correction without inflating logical-set counts. A
   unilateral custom strength row can carry an additive `side` value (`left` or `right`) without
   changing the source-record relationship.
 - `multiplier` likely accounts for per-side or bilateral loading (e.g. dumbbells × 2).

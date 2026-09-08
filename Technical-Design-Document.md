@@ -37,6 +37,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Machine-Inventory-Spec.md` - named machine stations and per-exercise loading precedence.
 - `Workout-Schedule-Surface-Spec.md` - derived current-day schedule context on Workout Home.
 - `Set-Notes-Spec.md` - local per-set notes through active logging and history surfaces.
+- `Grouped-Set-Logging-Spec.md` - atomic drop-set/myo-rep entry, child-bout correction, and rest-timer semantics.
 - `Focus-Exercise-Spec.md` - explicit cornerstone-lift selection and generator priority behavior.
 - `Custom-Exercise-Spec.md` - local custom exercise records, manual activity logging, library CRUD, and backup compatibility.
 - `Movement-Limitations-Spec.md` - conservative plan-level movement filters for generation and replacement.

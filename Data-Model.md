@@ -421,6 +421,12 @@ indexes are unique, and sibling indexes normalize to contiguous 0-based order. O
 under another set type, and children under warm-up/timed rows are invalid. Changing a parent away
 from `drop`/`myo` is rejected while children exist rather than silently deleting source data.
 
+Active entry follows `Grouped-Set-Logging-Spec.md`: a newly authored group validates and commits
+one parent plus at least one child atomically, then starts ordinary rest once. Existing typed parents
+may temporarily have zero children while being corrected. Child CRUD never creates another logical
+set or rest-timer event, and the active logger never enforces coaching conventions such as descending
+drop-set load as storage constraints.
+
 The normalized table is intentionally the canonical shape. An inline `segments[]` property on
 `ExerciseSet` would make child mutation and indexing ambiguous and would duplicate source records
 inside the parent. Full-fidelity portability therefore lives in JSON backup format v9. The legacy
