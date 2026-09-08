@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Settings } from '../../types'
 import { localDateInputToMs, localDateInputValue } from '../../lib/date'
+import { getExercise } from '../../db/content'
 import Log from './Log'
 
 const mocks = vi.hoisted(() => ({
@@ -24,7 +25,18 @@ vi.mock('react-router', () => ({
   useNavigate: () => mocks.navigate,
 }))
 
-vi.mock('../../db/db', () => ({ db: {} }))
+/*
+ * The history list's ordering lives INSIDE the `useLiveQuery` callback, which the tests above mock
+ * away wholesale - so it has never been exercised. These mocks give that callback a real database
+ * to read, so it can be driven directly.
+ */
+const dbMock = vi.hoisted(() => ({
+  workouts: { where: vi.fn() },
+  workoutExercises: { toArray: vi.fn(async () => [] as unknown[]) },
+  exerciseSets: { toArray: vi.fn(async () => [] as unknown[]) },
+}))
+
+vi.mock('../../db/db', () => ({ db: dbMock }))
 
 vi.mock('../../db/content', () => ({
   getExercise: vi.fn(),
@@ -32,6 +44,7 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../db/operations', () => ({
   createPastWorkout: mocks.createPastWorkout,
+  setSegmentsBySet: async () => new Map<string, unknown[]>(),
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -189,5 +202,78 @@ describe('Log history windowing', () => {
     expect(screen.getByText('Session 50')).toBeVisible()
     expect(screen.getByText('Session 99')).toBeVisible()
     expect(screen.queryByText('Session 100')).toBeNull()
+  })
+})
+
+/*
+ * The history list is the lifter's record of what they actually did. Two orderings decide whether
+ * it reads correctly, and both live inside the `useLiveQuery` callback that the suite above
+ * replaces with a fixed array - so neither had ever run under test.
+ *
+ * NOTE: this component has no filter or search. There is no "filter matched nothing" state to tell
+ * apart from an empty history, so that is not tested; `list` is the summaries straight through.
+ */
+describe('Log history ordering', () => {
+  const NOW = new Date(2026, 7, 14, 12).getTime()
+
+  function workout(id: string, name: string, completedAt: number) {
+    return { id, name, status: 'completed', completedAt, startedAt: completedAt }
+  }
+
+  async function summariesFrom(
+    workouts: unknown[],
+    workoutExercises: unknown[] = [],
+  ): Promise<Array<{ id: string; preview: string[] }>> {
+    vi.setSystemTime(NOW)
+    dbMock.workouts.where.mockReturnValue({
+      equals: () => ({ toArray: async () => workouts }),
+    })
+    dbMock.workoutExercises.toArray.mockResolvedValue(workoutExercises)
+    dbMock.exerciseSets.toArray.mockResolvedValue([])
+
+    let captured: (() => unknown) | undefined
+    vi.mocked(useLiveQuery).mockImplementation((querier: () => unknown) => {
+      captured = querier
+      return undefined
+    })
+    render(<Log />)
+    return (await captured?.()) as Array<{ id: string; preview: string[] }>
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.mocked(useLiveQuery).mockReset()
+  })
+
+  it('puts the most recent workout first whatever order the rows arrive in', async () => {
+    const summaries = await summariesFrom([
+      workout('middle', 'Tuesday', NOW - 2 * 86_400_000),
+      workout('oldest', 'Monday', NOW - 5 * 86_400_000),
+      workout('newest', 'Wednesday', NOW - 1 * 86_400_000),
+    ])
+
+    // Newest first: a history that reads oldest-first, or in insertion order, misrepresents the
+    // most recent session as old work.
+    expect(summaries.map((s) => s.id)).toEqual(['newest', 'middle', 'oldest'])
+  })
+
+  it('lists a workout exercises in the order they were performed', async () => {
+    vi.mocked(getExercise).mockImplementation((id: string) => ({ id, name: id }) as ReturnType<typeof getExercise>)
+    const summaries = await summariesFrom(
+      [workout('w1', 'Upper', NOW - 86_400_000)],
+      [
+        { id: 'we-3', workoutId: 'w1', exerciseId: 'Row', orderIndex: 2 },
+        { id: 'we-1', workoutId: 'w1', exerciseId: 'Bench', orderIndex: 0 },
+        { id: 'we-2', workoutId: 'w1', exerciseId: 'Press', orderIndex: 1 },
+      ],
+    )
+
+    // The preview is the first three exercises, so it is only meaningful if they are the first
+    // three the lifter actually did.
+    expect(summaries[0].preview).toEqual(['Bench', 'Press', 'Row'])
   })
 })

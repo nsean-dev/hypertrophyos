@@ -3636,3 +3636,30 @@ the same rename.
 | drop the unit from the accessible name | the new explicit guard plus 5 existing queries |
 
 Gates: lint green, test green (1676 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify history log boundaries (task 485)
+
+The history list is the lifter's record of what they actually did, and two orderings decide whether
+it reads correctly. **Neither had ever run under test**: both live inside the `useLiveQuery`
+callback, which the existing suite replaces wholesale with a fixed summaries array. The tests now
+drive that callback against a mocked database, so the real grouping and sorting execute.
+
+- **The most recent workout comes first**, whatever order the rows arrive in. A history in insertion
+  order presents the newest session as old work.
+- **A workout's exercises are listed in the order they were performed** (`orderIndex`). The preview
+  shows the first three, which only means anything if they are the first three actually done.
+
+One criterion did not apply and was not faked: **this component has no filter or search**, so there
+is no "filter matched nothing" state to distinguish from an empty history - `list` is the summaries
+straight through. Recorded in the test file so the next reader does not go looking for it.
+
+| mutation | caught by |
+| --- | --- |
+| order history oldest-first | puts the most recent workout first |
+| leave history in insertion order | puts the most recent workout first |
+| drop the exercise ordering within a workout | lists a workout exercises in the order performed |
+
+`tsc -b` rejected the first version over the `useLiveQuery` mock signature - the fourth time in this
+series the build gate caught something vitest ran happily.
+
+Gates: lint green, test green (1678 passed / 125 files), build green, `git diff --check` green.
