@@ -3167,3 +3167,35 @@ Gates: run in a clean worktree at HEAD carrying only this change, because a para
 uncommitted in-flight edits leaving 37 failures in the shared tree. In isolation: lint green, test
 green (1602 passed / 124 files), build green, `git diff --check` green - it caught a trailing blank
 line at EOF, which was fixed rather than waved through.
+
+## 2026-09-07 - P4: announce activity log card failures (task 475)
+
+Closed the last unannounced error surface in the app. `ActivityLogCard` rendered its refusal message
+without `role="alert"` - the only such surface left, found by checking every `.tsx` that draws
+`text-danger` with an `{error}` binding. Same gap as the one fixed in `Onboarding.tsx` earlier today.
+
+This one matters more than a generic error: the message is the ONLY signal that a press logged
+nothing ("Enter a positive duration before logging this activity. No activity was saved."). Drawn
+but not announced, a press that did nothing is indistinguishable from one that worked - so a lifter
+using a screen reader gets silence either way. Both entry points, logging a round and starting the
+timer, refuse through this one surface, so both are now pinned.
+
+Existing coverage was already good - an empty duration is rejected (test at line 210) and the round
+and previous rows survive a failed save (line 504) - so neither was restated.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| drop `role="alert"` | all three new tests |
+| let the timer start with no duration | announces the refusal when the timer is started (+3 existing) |
+| remove BOTH clearing layers | does not leave the refusal on screen once the round is logged |
+
+The clearing guard needed both layers removed. Diagnosed rather than assumed: the first mutation
+(`setError(null)` in `add()`) reddened nothing, and the real clearing happens in the duration
+input's `onChange`. Recorded in the test file so a future single-layer mutation that stays green is
+not mistaken for a dead test.
+
+Gates: clean worktree at HEAD carrying only this change, since a parallel agent's uncommitted edits
+still leave the shared tree red. lint green, test green (1605 passed / 124 files), build green,
+`git diff --check` green.

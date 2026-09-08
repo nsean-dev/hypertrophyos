@@ -426,7 +426,12 @@ export default function ActivityLogCard({
           </span>
         </div>
 
-        {error && <p className="mt-2 text-xs text-danger">{error}</p>}
+        {/*
+          * role="alert" so the refusal is announced. This message is the ONLY signal that a tap did
+          * nothing - the duration was rejected and no activity was saved. Drawn but not announced,
+          * a press that logged nothing is indistinguishable from one that worked.
+          */}
+        {error && <p role="alert" className="mt-2 text-xs text-danger">{error}</p>}
 
         <div className="mt-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">

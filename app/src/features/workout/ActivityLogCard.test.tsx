@@ -567,4 +567,61 @@ describe('ActivityLogCard', () => {
     expect(onPrevious).toHaveBeenCalledOnce()
     expect(screen.getByRole('button', { name: 'Next exercise →' })).toBeDisabled()
   })
+
+  /*
+   * The refusal message is the ONLY signal that a press logged nothing. Existing tests pin that it
+   * is VISIBLE; these pin that it is ANNOUNCED and that it does not outlive the problem.
+   *
+   * Both entry points into the card - logging a round and starting the timer - refuse an empty
+   * duration through this one surface, so both are checked. A message that is drawn but not
+   * announced makes a press that did nothing indistinguishable from one that worked.
+   */
+  it('announces the refusal when logging without a duration', async () => {
+    mocks.getExercise.mockReturnValue(stretching)
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter a positive duration before logging this activity. No activity was saved.',
+    )
+    expect(mocks.logSet).not.toHaveBeenCalled()
+  })
+
+  it('announces the refusal when the timer is started without a duration', async () => {
+    mocks.getExercise.mockReturnValue(stretching)
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByRole('button', { name: 'Start timer' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Enter a positive duration in seconds before starting the timer. No activity was saved.',
+    )
+  })
+
+  it('does not leave the refusal on screen once the round is logged', async () => {
+    mocks.getExercise.mockReturnValue(stretching)
+    const user = userEvent.setup()
+    renderCard()
+
+    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+
+    await user.type(screen.getByLabelText('Duration (seconds)'), '45')
+    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+
+    /*
+     * "No activity was saved" left on screen after a save that DID happen is worse than no message:
+     * it tells the lifter to log the round again.
+     *
+     * Two layers clear it - `clearError()` on the duration input's change, and `setError(null)` in
+     * `add()` - and they are REDUNDANT. Removing either alone leaves this green; it takes stripping
+     * both to redden it (verified). So do not read a green run after a single-layer change as this
+     * test failing to bite.
+     */
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalled())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
 })
