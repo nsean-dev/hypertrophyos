@@ -3486,3 +3486,37 @@ The second mutation is the point: it is the regression this change could have in
 guard catches it.
 
 Gates: lint green, test green (1666 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify body composition widget boundaries (task 481)
+
+**Found and fixed a real unit bug.** Bodyweight is stored canonically in kg and rendered through
+`formatWeight` in the lifter's chosen units - but the change figure beside it subtracted the STORED
+kilograms and appended the DISPLAY suffix. In pounds, going 80 kg to 81 kg rendered as "+1 lb"
+underneath a headline reading "178.6 lb": the change understated 2.2x, and the two numbers on the
+same card contradicting each other. In kilograms it was correct, which is why it survived.
+
+The delta is now computed in display space. Conversion is linear, so converting each side before
+subtracting gives the same answer as converting the difference. Body fat passes an identity
+converter, because no unit setting converts a percentage.
+
+Four properties pinned: the weight change is stated in the units being displayed, the same change
+reads correctly in kilograms, body fat stays in percent, and a single measurement claims no change
+at all.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| subtract stored kg again (restore the defect) | states the weight change in the units it is displaying |
+| convert body fat as though it were a weight | leaves body fat in percent |
+| fabricate a zero delta from a single measurement | offers no change from a single measurement |
+
+The third mutation initially reddened NOTHING, and the test was wrong rather than the mutation:
+asserting "no text starting with + or -" let a fabricated "0 lb" through. It now counts the pounds
+figures on the card and requires exactly one, the headline. The reasoning is recorded in the file.
+
+`tsc -b` rejected the first version because the harness typed `units` as `'kg' as const`, so the
+pounds path could not be exercised at all - the third time in this series the build gate caught
+something vitest passed.
+
+Gates: lint green, test green (1670 passed / 125 files), build green, `git diff --check` green.

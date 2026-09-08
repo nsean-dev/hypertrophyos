@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { summarizeBodyMetrics, type NumericBodyMetricTrend } from '../../lib/bodyMetricTrend'
 import { filterRowsAt } from '../../lib/historyTime'
-import { formatWeight } from '../../lib/units'
+import { formatWeight, kgToDisplay } from '../../lib/units'
 import { useSettings } from '../hooks'
 import Sparkline from '../Sparkline'
 import LoadingState from '../LoadingState'
@@ -15,9 +15,25 @@ function formatDate(ms: number | null): string {
     : new Date(ms).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-function formatDelta(latest: number | null, previous: number | null, suffix: string): string | null {
+/*
+ * The delta is computed in DISPLAY units, not storage units.
+ *
+ * Bodyweight is stored canonically in kg while the card renders it through `formatWeight`, so
+ * subtracting the stored values and appending the display suffix labelled a kilogram difference as
+ * pounds: 80 kg to 81 kg showed "+1 lb" underneath a headline reading "178.6 lb". The change was
+ * understated 2.2x, and the two numbers on the same card disagreed with each other.
+ *
+ * Conversion is linear, so converting each side before subtracting gives the same answer as
+ * converting the difference.
+ */
+function formatDelta(
+  latest: number | null,
+  previous: number | null,
+  suffix: string,
+  toDisplay: (value: number) => number,
+): string | null {
   if (latest == null || previous == null) return null
-  const delta = Number((latest - previous).toFixed(1))
+  const delta = Number((toDisplay(latest) - toDisplay(previous)).toFixed(1))
   return `${delta > 0 ? '+' : ''}${delta}${suffix}`
 }
 
@@ -25,16 +41,18 @@ function MetricTrend({
   label,
   trend,
   formatValue,
+  toDisplay,
   suffix,
   color,
 }: {
   label: string
   trend: NumericBodyMetricTrend
   formatValue: (value: number) => string
+  toDisplay: (value: number) => number
   suffix: string
   color: string
 }) {
-  const delta = formatDelta(trend.latest, trend.previous, suffix)
+  const delta = formatDelta(trend.latest, trend.previous, suffix, toDisplay)
   return (
     <div className="min-w-0 rounded-lg bg-base-deep p-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -99,6 +117,7 @@ export function BodyCompositionWidget() {
             label="Weight"
             trend={summary.bodyweightKg}
             formatValue={(value) => formatWeight(value, settings.units, 1)}
+            toDisplay={(value) => kgToDisplay(value, settings.units)}
             suffix={` ${settings.units}`}
             color="#86B0FF"
           />
@@ -106,6 +125,7 @@ export function BodyCompositionWidget() {
             label="Body fat"
             trend={summary.bodyFatPct}
             formatValue={(value) => `${Number(value.toFixed(1))}%`}
+            toDisplay={(value) => value}
             suffix="%"
             color="#5BD58A"
           />
