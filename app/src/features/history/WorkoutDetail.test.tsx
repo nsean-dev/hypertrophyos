@@ -867,3 +867,40 @@ describe('WorkoutDetail', () => {
     expect(screen.getByRole('button', { name: 'Share report' })).toBeEnabled()
   })
 })
+
+/*
+ * Every test above runs in kilograms, so the pounds path through this screen had never rendered.
+ * That matters here because this is the record a lifter reviews after the fact: a weight shown
+ * without conversion is not obviously wrong on the page, it just quietly describes a session they
+ * did not do.
+ *
+ * Two things this screen does NOT do, checked rather than assumed, so they are not tested: it has
+ * no editing (it is read-only, so there is no re-save or failed-edit path), and the ordering of
+ * exercises and sets is delegated to Dexie's `sortBy('orderIndex')` / `sortBy('setIndex')` rather
+ * than decided here - a test would be asserting the mock.
+ */
+describe('WorkoutDetail in pounds', () => {
+  beforeEach(() => {
+    vi.mocked(useSettings).mockReset().mockReturnValue({ ...SETTINGS, units: 'lb' })
+  })
+
+  it('converts the session volume into the unit being displayed', () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+
+    renderDetail()
+
+    // 980 kg is 2161 lb. Relabelling it would understate the session by well over half.
+    expect(screen.getByText('2161 lb volume')).toBeVisible()
+    expect(screen.queryByText('980 lb volume')).toBeNull()
+  })
+
+  it('converts the weight on each logged set row', () => {
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+
+    renderDetail()
+
+    // 60 kg is 132.3 lb; the row states the unit alongside the number.
+    expect(screen.getByText(/132\.3 lb/)).toBeVisible()
+    expect(screen.queryByText(/x 60 lb/)).toBeNull()
+  })
+})

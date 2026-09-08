@@ -4003,3 +4003,25 @@ exercised at all until it was widened. That is twice now that a narrow fixture t
 half of a units feature where the conversion actually matters.
 
 Gates: lint green, test green (1711 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify workout detail review (task 499)
+
+**Two of the task's three criteria did not apply**, checked rather than assumed:
+
+- this screen has **no editing** - it is read-only, so there is no re-save path and no failed-edit
+  path to announce;
+- the ordering of exercises and sets is delegated to Dexie (`sortBy('orderIndex')`,
+  `sortBy('setIndex')`) rather than decided here, so a test would assert the mock, not the code.
+
+The real gap was that **every existing test runs in kilograms**, so the pounds path through this
+screen had never rendered - the third file today where a kg-only fixture hid the half of a units
+feature where conversion matters. It matters especially here: this is the record a lifter reviews
+after the fact, and a weight shown without conversion is not visibly wrong on the page, it just
+quietly describes a session they did not do.
+
+| mutation | caught by |
+| --- | --- |
+| relabel the session volume without converting | converts the session volume into the unit being displayed |
+| relabel the set weight without converting | converts the weight on each logged set row |
+
+Gates: lint green, test green (1713 passed / 125 files), build green, `git diff --check` green.
