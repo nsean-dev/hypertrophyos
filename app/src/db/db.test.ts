@@ -170,6 +170,8 @@ import {
   getPlanConfig,
   getSettings,
   migrateLegacyDatabase,
+  updatePlanConfig,
+  updateSettings,
 } from './db'
 import type { PlanConfig, Settings } from '../types'
 
@@ -453,5 +455,82 @@ describe('early database schema upgrades', () => {
     await expect(getPlanConfig()).resolves.toMatchObject({
       focusExerciseIds: ['first', 'second', 'third'],
     })
+  })
+})
+
+/*
+ * The READ side of these singletons is covered above - seeding, reseed-avoidance, clamping and
+ * defaulting of malformed values. The WRITE side was not.
+ *
+ * Task 489 pinned that the ui hooks force the singleton id when they hand a row to consumers. That
+ * is the read path. These pin the same guarantee where it actually protects the data: on the way
+ * into storage.
+ */
+describe('settings and plan config writes', () => {
+  beforeEach(async () => {
+    vi.restoreAllMocks()
+    await MockDexie.clearAll()
+  })
+
+  it('leaves settings fields the patch does not mention alone', async () => {
+    await updateSettings({ bodyweightKg: 82, units: 'lb' })
+    await updateSettings({ units: 'kg' })
+
+    // A patch is a patch, not a replacement: switching units must not reset the bodyweight that
+    // every bodyweight-loaded est-1RM is scored against.
+    const stored = await db.settings.get('singleton')
+    expect(stored?.bodyweightKg).toBe(82)
+    expect(stored?.units).toBe('kg')
+  })
+
+  it('leaves plan fields the patch does not mention alone', async () => {
+    await updatePlanConfig({ workoutsPerWeek: 5, goal: 'strength' })
+    await updatePlanConfig({ goal: 'build_muscle' })
+
+    const stored = await db.planConfig.get('singleton')
+    expect(stored?.workoutsPerWeek).toBe(5)
+    expect(stored?.goal).toBe('build_muscle')
+  })
+
+  it('writes the singleton even when the patch carries another id', async () => {
+    /*
+     * Cast through `unknown`: `Settings['id']` is the literal 'singleton', so typed callers
+     * CANNOT express this. The runtime forcing exists for values that arrive from outside the
+     * type system - a legacy row, a restored backup, a hand-edited import.
+     */
+    await updateSettings({ id: 'not-singleton', units: 'lb' } as unknown as Partial<Settings>)
+
+    /*
+     * A second settings row is not a cosmetic problem: every reader fetches 'singleton', so the
+     * write would appear to succeed and then be invisible, and the lifter's change would silently
+     * not take.
+     *
+     * TWO layers force this - the `id: 'singleton'` in the spread here and the same in
+     * `clampSettings` - and they are redundant. Removing either alone leaves this green; it takes
+     * stripping both to redden it (verified). A green run after a single-layer change is not this
+     * test failing to bite.
+     */
+    await expect(db.settings.toArray()).resolves.toHaveLength(1)
+    const stored = await db.settings.get('singleton')
+    expect(stored?.id).toBe('singleton')
+    expect(stored?.units).toBe('lb')
+  })
+
+  it('writes the singleton plan even when the patch carries another id', async () => {
+    await updatePlanConfig({ id: 'not-singleton', workoutsPerWeek: 3 } as unknown as Partial<PlanConfig>)
+
+    await expect(db.planConfig.toArray()).resolves.toHaveLength(1)
+    expect((await db.planConfig.get('singleton'))?.workoutsPerWeek).toBe(3)
+  })
+
+  it('starts from the defaults when there is no row to patch yet', async () => {
+    await updateSettings({ units: 'lb' })
+
+    // First write on a fresh install: the unmentioned fields come from the defaults rather than
+    // arriving undefined.
+    const stored = await db.settings.get('singleton')
+    expect(stored?.units).toBe('lb')
+    expect(stored?.bodyweightKg).toBe(DEFAULT_SETTINGS.bodyweightKg)
+    expect(stored?.defaultRestSeconds).toBe(DEFAULT_SETTINGS.defaultRestSeconds)
   })
 })

@@ -3914,3 +3914,33 @@ test was added, and both mutations then bit. Same lesson as task 489 - a mutatio
 nothing usually means the test cannot see the thing being mutated.
 
 Gates: lint green, test green (1700 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify settings and plan config writes (task 496)
+
+The READ side of these singletons was well covered - seeding, reseed-avoidance, clamping, defaulting
+of malformed values, legacy migration. The WRITE side was not covered at all. Task 489 pinned that
+the ui hooks force the singleton id when handing a row to consumers; these pin the same guarantee
+where it actually protects the data, on the way into storage.
+
+Five properties: a settings patch leaves unmentioned fields alone (switching units must not reset
+the bodyweight every bodyweight-loaded est-1RM is scored against), the same for a plan patch, both
+writers write the singleton even when a patch carries another id, and a first write on a fresh
+install fills unmentioned fields from the defaults rather than storing undefined.
+
+| mutation | caught by |
+| --- | --- |
+| treat a settings patch as a replacement | leaves settings fields the patch does not mention alone |
+| treat a plan patch as a replacement | leaves plan fields ... (+1) |
+| remove BOTH id forcings for settings | writes the singleton even when the patch carries another id |
+
+**The id forcing is redundant across two layers** - the `id: 'singleton'` in the spread and the same
+inside `clampSettings` - so removing either alone leaves the test green and it takes stripping both
+to redden it. Verified and recorded in the test file, as with the other redundant pairs found today.
+
+**`tsc -b` caught the fifth type error of this series, and it was informative rather than annoying:**
+`Settings['id']` is the literal `'singleton'`, so a typed caller *cannot* express a foreign id at
+all. The runtime forcing exists for values arriving from outside the type system - a legacy row, a
+restored backup, a hand-edited import - which is why the test has to cast through `unknown`. That
+reasoning is now in the test rather than lost in a silent cast.
+
+Gates: lint green, test green (1705 passed / 125 files), build green, `git diff --check` green.
