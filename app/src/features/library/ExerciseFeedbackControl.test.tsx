@@ -89,4 +89,84 @@ describe('ExerciseFeedbackControl', () => {
 
     expect(mocks.saveExerciseFeedback).toHaveBeenCalledWith('bench-press', { restSeconds: 105 })
   })
+
+  /*
+   * Feedback steers which exercises the generator picks next, so a control that claims a rating the
+   * store rejected quietly biases future programming. The displayed state comes from the live query
+   * rather than local state, which is what makes that safe - these pin that it stays that way, plus
+   * the rest-default boundary and the write-once guarantee.
+   */
+
+  it('does not claim a rating the store refused', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useLiveQuery).mockReturnValue(FEEDBACK)
+    mocks.saveExerciseFeedback.mockRejectedValue(new Error('write failed'))
+    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+
+    await user.click(screen.getByRole('button', { name: '2 of 5' }))
+
+    // Says so plainly, and does not say "Saved".
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Feedback was not saved. Existing feedback is unchanged. Tap Retry.',
+    )
+    expect(screen.queryByText('Saved')).not.toBeInTheDocument()
+    // The store still holds 4, so 4 stays pressed and the refused 2 does not.
+    expect(screen.getByRole('button', { name: '4 of 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '2 of 5' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('accepts the longest allowed rest and refuses one second more', async () => {
+    const user = userEvent.setup()
+    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    const field = screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' })
+
+    await user.type(field, '3600')
+    await user.click(screen.getByRole('button', { name: 'Save rest default' }))
+    expect(mocks.saveExerciseFeedback).toHaveBeenCalledWith('bench-press', { restSeconds: 3600 })
+
+    mocks.saveExerciseFeedback.mockClear()
+    await user.clear(field)
+    await user.type(field, '3601')
+    await user.click(screen.getByRole('button', { name: 'Save rest default' }))
+
+    // Refused at the boundary, and the refusal says nothing was written rather than going quiet.
+    expect(mocks.saveExerciseFeedback).not.toHaveBeenCalled()
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing was saved.')
+  })
+
+  it('clears the rest default when the field is emptied', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useLiveQuery).mockReturnValue(FEEDBACK)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+
+    await user.clear(screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' }))
+    await user.click(screen.getByRole('button', { name: 'Save rest default' }))
+
+    // Blank is an instruction to remove the override, not a validation failure.
+    expect(mocks.saveExerciseFeedback).toHaveBeenCalledWith('bench-press', { restSeconds: null })
+  })
+
+  it('writes once when a rating is pressed twice in a row', async () => {
+    const user = userEvent.setup()
+    let release: (value: null) => void = () => {}
+    mocks.saveExerciseFeedback.mockReturnValue(
+      new Promise<null>((resolve) => {
+        release = resolve
+      }),
+    )
+    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+
+    const star = screen.getByRole('button', { name: '5 of 5' })
+    await user.click(star)
+    await user.click(star)
+
+    /*
+     * Two layers stop the second write - `disabled={saving}` on the button and the
+     * `if (saving) return` guard in `save()` - and they are REDUNDANT. Removing either alone leaves
+     * this green; it takes stripping both to redden it. A green run after a single-layer change is
+     * not this test failing to bite.
+     */
+    expect(mocks.saveExerciseFeedback).toHaveBeenCalledTimes(1)
+    release(null)
+  })
 })

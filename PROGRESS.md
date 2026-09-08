@@ -3230,3 +3230,37 @@ Mutations and the test each one reddened:
 Gates: clean worktree at HEAD carrying only this change (the shared tree is still red from a
 parallel agent's uncommitted edits). lint green, test green (1608 passed / 124 files), build green,
 `git diff --check` green.
+
+## 2026-09-07 - P4: verify exercise feedback control contracts (task 474)
+
+Feedback steers which exercises the generator picks next, so a control that claims a rating the
+store rejected quietly biases future programming. Four properties pinned:
+
+- **it never claims a rating the store refused** - on a failed write the status says so plainly,
+  never "Saved", and the pressed star still reflects the stored value. This is safe because the
+  displayed state comes from the live query rather than local state; the test pins that it stays
+  that way;
+- **the rest default is refused one second past the cap** - 3600 saves, 3601 is refused and says
+  nothing was written rather than going quiet;
+- **a blank rest field clears the override** rather than failing validation;
+- **a rating pressed twice writes once.**
+
+The failure copy already had `role="status"`, so unlike `ActivityLogCard` and `Onboarding` there was
+no announcement gap here - nothing was changed in the source.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| report success even when the write failed | does not claim a rating the store refused |
+| widen the rest cap to 7200 | accepts the longest allowed rest and refuses one second more |
+| treat a blank field as invalid instead of a clear | clears the rest default when the field is emptied |
+| drop BOTH `disabled={saving}` and the `if (saving) return` guard | writes once when a rating is pressed twice |
+
+The write-once guard is redundant across two layers. That was **verified in this component**, not
+assumed from the similar cases in `CustomExerciseForm` and `ActivityLogCard`: each layer removed
+alone left the suite green, and removing both reddened exactly that test. Recorded in the test file.
+
+Gates: clean worktree at HEAD carrying only this change (the shared tree remains red from a parallel
+agent's uncommitted edits). lint green, test green (1612 passed / 124 files), build green,
+`git diff --check` green.
