@@ -123,4 +123,44 @@ describe('storage round-trip', () => {
     expect(() => clearRestTimer(hostile)).not.toThrow()
     expect(loadRestTimer(WORKOUT, NOW, hostile)).toBeNull()
   })
+
+  /*
+   * A record can be perfectly valid JSON and still be junk - a write interrupted by the OS killing
+   * the app mid-`setItem`, or a record left behind by an older build. Those parse, so they never
+   * reach the corrupt-text path above; they are rejected on shape instead.
+   *
+   * The distinction that matters: a bad SHAPE can never become valid and is dropped, while a
+   * well-formed record for ANOTHER workout is kept, because the lifter may go back to that workout
+   * and expect their rest period to still be there.
+   */
+  const MALFORMED: Array<[string, unknown]> = [
+    ['not an object', 42],
+    ['null', null],
+    ['missing every field', {}],
+    ['missing the workout', { deadlineMs: NOW + 1000, totalSeconds: 90 }],
+    ['an empty workout id', { deadlineMs: NOW + 1000, totalSeconds: 90, workoutId: '' }],
+    ['a zero rest length', { deadlineMs: NOW + 1000, totalSeconds: 0, workoutId: WORKOUT }],
+    ['a negative rest length', { deadlineMs: NOW + 1000, totalSeconds: -90, workoutId: WORKOUT }],
+    ['a non-finite deadline', { deadlineMs: null, totalSeconds: 90, workoutId: WORKOUT }],
+  ]
+
+  it.each(MALFORMED)('restores nothing from a record with %s', (_label, record) => {
+    const storage = memoryStorage({ [REST_TIMER_STORAGE_KEY]: JSON.stringify(record) })
+
+    expect(loadRestTimer(WORKOUT, NOW, storage)).toBeNull()
+    // Dropped, not left to be re-parsed on every launch for the life of the install.
+    expect(storage.data[REST_TIMER_STORAGE_KEY]).toBeUndefined()
+  })
+
+  it('keeps another workout rest period instead of deleting it', () => {
+    const other = { deadlineMs: NOW + 30_000, totalSeconds: 90, workoutId: 'w_other' }
+    const storage = memoryStorage({ [REST_TIMER_STORAGE_KEY]: JSON.stringify(other) })
+
+    expect(loadRestTimer(WORKOUT, NOW, storage)).toBeNull()
+    /*
+     * This is the guard on the shape-drop above: it must not become "delete anything that does not
+     * restore". Switching workouts would then wipe a rest period that is still running.
+     */
+    expect(storage.data[REST_TIMER_STORAGE_KEY]).toBe(JSON.stringify(other))
+  })
 })

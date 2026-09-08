@@ -139,5 +139,18 @@ export function loadRestTimer(
     clearRestTimer(storage)
     return null
   }
+  /*
+   * A partially written record parses as JSON but can never become valid, so it is dropped for the
+   * same reason corrupt text is: otherwise it sits in storage being re-parsed on every launch
+   * forever.
+   *
+   * This checks the SHAPE only. `interpretRestTimerRecord` also returns null for a well-formed
+   * record belonging to a different workout, and that one must be KEPT - the lifter may still go
+   * back to that workout and expect its rest period to be there.
+   */
+  if (!isRecord(parsed)) {
+    clearRestTimer(storage)
+    return null
+  }
   return interpretRestTimerRecord(parsed, workoutId, nowMs)
 }

@@ -3452,3 +3452,37 @@ render pass, not the data under test - the helper reads the LAST call, and the r
 
 Gates: lint green, test green (1657 passed / 125 files), build green, `git diff --check` green - run
 in the shared tree, which is green again now that the parallel agent has landed their work.
+
+## 2026-09-07 - P4: verify rest timer persistence boundaries (task 480)
+
+All three of the task's stated criteria were **already satisfied** and are not restated: an expired
+timer resumes as finished (test at line 39), a backwards clock cannot lengthen a rest (line 68),
+corrupt text is discarded (line 103), and the module survives storage that throws on every
+operation (line 110). This module was already the best-written thing in this series.
+
+One real gap remained. Corrupt JSON is cleared "rather than letting it fail every launch from here
+on", but a record that **parses fine and has a broken shape** - a write interrupted by the OS
+killing the app mid-`setItem`, or a leftover from an older build - was ignored and left in storage
+permanently, re-parsed on every launch for the life of the install. `loadRestTimer` now drops those
+for the same reason it drops corrupt text.
+
+The dangerous way to write that fix is "delete anything that does not restore", which would wipe a
+**valid rest period belonging to another workout** the moment the lifter opened a different session.
+So the check is on SHAPE only, and a test pins that another workout's record is left untouched.
+
+Eight malformed shapes are covered by a table: a non-object, null, missing fields, an empty workout
+id, zero and negative rest lengths, and a non-finite deadline.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| leave a shape-invalid record in storage (restore the gap) | all 8 malformed-shape rows |
+| drop anything that does not restore | keeps another workout rest period instead of deleting it |
+| accept a zero-length rest period | the zero and negative rest-length rows |
+| accept an empty workout id | the empty-workout-id row |
+
+The second mutation is the point: it is the regression this change could have introduced, and the
+guard catches it.
+
+Gates: lint green, test green (1666 passed / 125 files), build green, `git diff --check` green.
