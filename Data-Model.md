@@ -7,7 +7,9 @@
 ## Design principles
 
 - **Offline-first.** Everything works on one device with no account. Sync is additive later.
-- **Set-level granularity.** The atomic record is a single logged set — matches the CSV export and enables all analytics.
+- **Set-level granularity.** The atomic rest-period unit is a logged `ExerciseSet`. Advanced
+  drop/myo work may add ordered `SetSegment` child bouts without pretending that one logical set
+  was several ordinary working sets.
 - **Canonical muscle taxonomy.** All muscle references use the 14-group taxonomy (see `Dataset-Profile.md`), not the raw dataset labels. A lookup table maps raw → canonical at import.
 - **Derived data is derived.** Recovery state, strength scores, 1RM, volume, and target progress are *computed* from logged sets, not hand-stored (cache them for speed, but the log is the source of truth).
 - **Metric internally.** Store weight in **kg** (as the export does); convert to lb at the display layer per user preference.
@@ -26,7 +28,7 @@ PlanConfig (singleton per user; inline equipment labels)
 GymProfile ──< GymEquipment >── equipment labels
 Program ──< WorkoutTemplate ──< TemplateExercise
 Program ──< ProgramCycleOverride >── TemplateExercise
-Workout ──< WorkoutExercise ──< ExerciseSet
+Workout ──< WorkoutExercise ──< ExerciseSet ──< SetSegment
 ProgressPhoto
 MuscleRecoveryState (1 per MuscleGroup, derived)
 WeeklyTarget ──< MuscleTargetProgress (derived)
@@ -355,7 +357,7 @@ An exercise slot within a workout, in order.
 | distance_m | float? | Distance(m) | cardio |
 | incline | float? | Incline | machine/treadmill |
 | resistance | float? | Resistance | machine |
-| set_type | enum? | setType | additive logged-set label: `normal`, `warmup`, `backoff`, `timed`, or `amrap`; absent on legacy rows; drop/myo grouped records remain deferred |
+| set_type | enum? | setType | additive logged-set label: `normal`, `warmup`, `backoff`, `timed`, `amrap`, `drop`, or `myo`; absent on legacy rows |
 | side | enum? | side | additive per-row side for unilateral custom strength logging: `left` / `right`; null/absent for bilateral or legacy rows; one side is one atomic logged record |
 | is_warmup | bool | isWarmup | **excluded from strength/PR/volume math** |
 | note | text? | Note | |
@@ -367,16 +369,65 @@ An exercise slot within a workout, in order.
 | is_pr | bool | | derived flag |
 
 > For load-based volume and recovery, **effective rep credit** = `full_reps + (partial_reps × 0.5)`;
-> effective load = effective rep credit × `weight_kg × multiplier` (working sets only).
+> effective load = effective rep credit × `weight_kg × multiplier` (working sets only), plus the
+> same calculation for each ordered `SetSegment` child.
 > `partial_reps` remains an actual logging detail, not a full-rep count. Weekly target progress is
 > set-based, and strength/PR/progression math continues to use full reps only.
-> `set_type` is descriptive for current derived math: `normal`, `backoff`, and `amrap` remain working sets;
-> `warmup` is synchronized to `is_warmup = true`; and `timed` remains governed by the existing duration/activity
-> rules. Legacy rows without `set_type` infer `warmup` from `is_warmup`, `timed` from a positive duration, and
-> `normal` otherwise.
+> `set_type` is descriptive for plain rows: `normal`, `backoff`, and `amrap` remain working sets;
+> `warmup` is synchronized to `is_warmup = true`; and `timed` remains governed by the existing
+> duration/activity rules. `drop` and `myo` identify a parent set that may carry child bouts under
+> the contract below. Legacy rows without `set_type` infer `warmup` from `is_warmup`, `timed` from
+> a positive duration, and `normal` otherwise.
 > `side` is descriptive logging metadata only. A unilateral exercise records each side as its own
 > atomic row; bilateral and legacy rows leave it null/absent. It does not multiply, pair, or otherwise
 > alter volume, recovery, strength, target, or progression math.
+
+### SetSegment (advanced drop/myo bouts)
+
+A drop set or myo-rep/rest-pause set is one logical `ExerciseSet` performed between ordinary rest
+periods, with additional ordered bouts at changed or repeated load. The parent keeps the top set
+(drop) or activation set (myo) in its existing `reps`, `weight_kg`, `partial_reps`, `rir`, and
+`hit_failure` fields. Each later bout is a normalized child record. This preserves existing
+straight-set semantics and avoids inflating set indexes, rest-timer events, or weekly set counts.
+
+| Field | Type | Notes |
+|---|---|---|
+| id | uuid PK | |
+| exercise_set_id | FK | parent `ExerciseSet`; cascade-delete with the parent |
+| segment_index | int | 0-based, gap-free order after the parent bout |
+| reps | int | required positive full-rep count |
+| weight_kg | float? | kg internally; descending for drops and normally equal to the parent for myo, but those coaching conventions are not storage constraints |
+| partial_reps | int? | optional non-negative partial-rep count; each receives the shared 0.5 load/recovery credit |
+| rir | int? | optional effort at the end of this bout, 0–10 |
+| hit_failure | bool | whether this bout reached failure |
+| rest_seconds | int? | non-negative intra-set rest before this bout; myo is commonly about 10–20 seconds |
+| logged_at | datetime | defaults to the parent timestamp; remains independently exportable source data |
+
+Derived-math contract:
+
+- **Volume and recovery:** sum the parent bout and every valid child bout. Each child uses its own
+  rep/load fields and the parent multiplier, exercise identity, bodyweight proxy, muscle links, and
+  analytics scope.
+- **Strength, est-1RM, and PRs:** parent only. Fatigued drop/mini-set bouts are not independent
+  max-strength signals.
+- **Weekly targets, calorie set counts, and ordinary set counts:** parent only, so one grouped set
+  still counts as one working set.
+- **Progression:** parent only for the current straight-set recommendation rules. Child effort may
+  become additional context in a future explicitly specified progression model.
+
+Validation rules: children require a non-warm-up, non-timed parent whose `set_type` is `drop` or
+`myo`; a typed parent with zero children is valid while entry is in progress; child ids and sibling
+indexes are unique, and sibling indexes normalize to contiguous 0-based order. Orphans, children
+under another set type, and children under warm-up/timed rows are invalid. Changing a parent away
+from `drop`/`myo` is rejected while children exist rather than silently deleting source data.
+
+The normalized table is intentionally the canonical shape. An inline `segments[]` property on
+`ExerciseSet` would make child mutation and indexing ambiguous and would duplicate source records
+inside the parent. Full-fidelity portability therefore lives in JSON backup format v9. The legacy
+workout CSV remains one row per parent `ExerciseSet`; it preserves a `drop`/`myo` parent label but
+does not flatten child bouts, because the CSV has no stable parent identity with which to rebuild
+mixed grouped and ordinary sets. A CSV re-import consequently restores the parent only; users need
+the full JSON backup for lossless app restoration.
 
 The dashboard's current-week **Volume Mix** is an additional derived view, not a persisted field or
 replacement for the existing total-volume calculation. Loaded movements contribute external-load
@@ -631,8 +682,8 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 ## Import & export
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
-- **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for round-trip compatibility with data already created by the app.
-**Full JSON backup (format v8):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` is an additive table/array, `partialReps`, logged `setType`, and logged `side` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, strength-only `trackingMetric`, and strength-only `laterality` are additive content fields; old backups default missing planned `setType`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null, infer missing logged `setType` from their existing warm-up and duration fields, and treat missing custom laterality or logged side as bilateral/null, while legacy custom rows default the tracking cue to reps, so the current v8 format remains backward-compatible. Restore replaces local user-owned records on the device; normalization rejects duplicate source-record primary ids and mismatched workout program/template ownership before transactional replacement, recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v8 files and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
+- **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for compatibility with data already created by the app. Grouped child bouts are intentionally JSON-only; CSV export carries the parent row and its `drop`/`myo` label but cannot losslessly restore `SetSegment` children.
+**Full JSON backup (format v9):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `SetSegment`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` and `SetSegment` are additive tables/arrays, `partialReps`, logged `setType`, and logged `side` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, strength-only `trackingMetric`, and strength-only `laterality` are additive content fields; old backups default missing planned `setType`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null, infer missing logged `setType` from their existing warm-up and duration fields, treat missing custom laterality or logged side as bilateral/null, and restore v1–v8 files with an empty segment array, while legacy custom rows default the tracking cue to reps. Restore replaces local user-owned records on the device; normalization rejects duplicate source-record primary ids, orphaned/mistyped segment children, and mismatched workout program/template ownership before transactional replacement; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v9 and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

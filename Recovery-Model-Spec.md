@@ -11,7 +11,8 @@
 Each working set you log deposits **fatigue** into the muscles it works (more into primary movers, less into secondaries). Fatigue then **decays exponentially** over time as the muscle recovers. A muscle's `recovered_pct` is just how much of its accumulated fatigue has decayed away, scaled against a personal capacity.
 
 Three inputs decide how much fatigue a set deposits:
-1. **How much work** — the set's volume load (full reps plus half-credit partial reps × weight).
+1. **How much work** — the set's parent and any drop/myo child-bout volume load (full reps plus
+   half-credit partial reps × weight).
 2. **How involved the muscle was** — primary (full) vs secondary (half).
 3. **How long ago** — older fatigue has already partly decayed.
 
@@ -21,8 +22,8 @@ Three inputs decide how much fatigue a set deposits:
 
 | Input | Source | Role |
 |---|---|---|
-| Working sets (last ~10 days) | `ExerciseSet` where `is_warmup = false` | the fatigue events |
-| Effective load per set | `(full reps + partial reps × 0.5) × weight_kg × multiplier` | work magnitude for load-based fatigue |
+| Working sets (last ~10 days) | `ExerciseSet` where `is_warmup = false`, plus any valid `SetSegment` children | the fatigue events |
+| Effective load per set | parent load plus `Σ (segment full reps + segment partial reps × 0.5) × segment weight_kg × parent multiplier` | work magnitude for load-based fatigue |
 | Muscle involvement | `ExerciseMuscle.weight` (1.0 primary / 0.5 secondary) | distributes work to muscles |
 | Time since set | `now − logged_at` | drives decay |
 | Per-muscle recovery rate | model parameter (table below) | how fast a muscle bounces back |
@@ -50,6 +51,11 @@ For a rep-based working set, `effective_load` uses `effective_rep_credit × weig
 multiplier`, where `effective_rep_credit = full_reps + (partial_reps × 0.5)`. This fixed half-rep
 credit applies to volume and recovery only; partial reps do not increase full-rep counts or enter
 strength, PR, target-progress, or progression calculations.
+
+For `drop`/`myo` parents, compute that load once for the parent top/activation bout and once for
+each valid `SetSegment`, using the parent multiplier and exercise/bodyweight proxy, then sum the
+results before muscle involvement and decay are applied. Child bouts inherit the parent analytics
+scope but never become extra weekly working sets.
 
 ### Total current fatigue for a muscle
 Sum the decayed contribution of every recent working set that touches it:

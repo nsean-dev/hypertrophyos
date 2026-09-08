@@ -49,7 +49,7 @@ the base target/rest value when that schedule is blank.
 
 ## Source-of-truth contract
 
-No new entity, table, Dexie version, or backup version is needed. The optional schedule fields live
+No new activity-specific entity, table, Dexie version, or backup version is needed. The optional schedule fields live
 on existing workout/template source records and old exports default them to null. `logSet` writes activity rows with
 `reps = null` and `weightKg = null`, preserving the existing `durationS`, `distanceM`, `incline`,
 and `resistance` fields. Existing sanitization rejects negative/non-finite values. Warm-up rows
@@ -58,6 +58,10 @@ logged work for the rest timer and workout completion.
 
 Activity rows expose the same edit/delete behavior as rep rows. Updating an activity field uses
 `updateSet`, and deleting a row uses `deleteSet`; no derived history is written.
+
+The normalized `SetSegment` table is strength-only: timed/activity and warm-up parents cannot own
+drop/myo children. Its addition does not change this activity row shape or make an activity
+round a segment.
 
 The optional activity countdown is anchored to a wall-clock deadline, so a throttled or background
 tab catches up to the correct remaining duration on its next available callback. Delivery after page

@@ -189,12 +189,15 @@ Notable points:
 - Weight stored in **kg** internally (UI converts to lb per preference).
 - `Duration`, `Distance`, `Incline`, `Resistance` support **cardio and machine** exercises, not just free-weight reps.
 - `isWarmup` flags warm-up vs working sets (warm-up sets are excluded from strength/PR math), while
-  additive `ExerciseSet.setType` metadata distinguishes normal, warm-up, back-off, timed, and AMRAP
-  rows without changing the existing derived contracts. Saved/program exercise slots can also carry
-  a single normal/back-off/AMRAP working-set default that initializes future logging; the actual
-  logged row remains authoritative. Drop/myo grouped child-set modeling remains deferred; a
-  unilateral custom strength row can now carry an additive `side` value (`left` or `right`) without
-  changing the atomic source-record contract.
+  additive `ExerciseSet.setType` metadata distinguishes normal, warm-up, back-off, timed, AMRAP,
+  drop, and myo rows without changing the existing straight-set contracts. Saved/program exercise
+  slots can carry only a normal/back-off/AMRAP default that initializes future logging; the actual
+  logged row remains authoritative. Drop/myo parents may own normalized `SetSegment` child bouts
+  that add volume and recovery fatigue while the parent alone remains eligible for strength, PR,
+  progression, and set-count math. Full JSON backup preserves those children; the workout CSV stays
+  parent-only and therefore lossy for grouped bouts. Multi-bout entry UI remains deferred. A
+  unilateral custom strength row can carry an additive `side` value (`left` or `right`) without
+  changing the source-record relationship.
 - `multiplier` likely accounts for per-side or bilateral loading (e.g. dumbbells × 2).
 - `Note` allows free-text per set.
 

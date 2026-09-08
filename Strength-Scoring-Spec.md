@@ -23,6 +23,9 @@ est_1rm = weight × (1 + reps / 30)
 - Apply per **working set** (warm-ups excluded). `weight` includes the `multiplier` and any added weight.
 - Partial reps remain visible source detail but do not increase the full-rep count used by Epley,
   est-1RM, PR detection, or strength trends.
+- For a grouped `drop`/`myo` record, only the parent top/activation `ExerciseSet` is eligible.
+  `SetSegment` children are fatigued follow-on bouts: they add volume and recovery fatigue but do
+  not create independent est-1RM candidates, PRs, progression performances, or strength points.
 - **Bodyweight exercises:** use the bodyweight proxy load from the recovery spec (bodyweight_fraction × user_bodyweight) as `weight`, so pull-ups/push-ups still produce a strength signal. Pure rep-only sets with no load model are excluded.
 
 **Per-exercise current est-1RM** = the best (max) est_1rm from that exercise's recent working sets (e.g. trailing 4–6 weeks), so a single fluke isn't permanent but a real PR registers immediately.

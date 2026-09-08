@@ -88,14 +88,16 @@ Full detail in `Data-Model.md`. Entities:
 
 - **Content:** `Exercise`, `ExerciseMuscle` (weighted primary 1.0 / secondary 0.5 links to `MuscleGroup`), `ExerciseImage`, `Equipment`, `MuscleGroup` (14 fixed).
 - **Config:** `PlanConfig`, `GymProfile` + `GymEquipment`, `BodyMetric` snapshots, `ExerciseFeedback` preferences.
-- **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (atomic; mirrors `WorkoutExport.csv` columns).
+- **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (one logical set/rest-period
+  unit) → optional ordered `SetSegment` children for drop/myo bouts. The workout CSV preserves the
+  parent row; the full JSON backup preserves the complete normalized log.
 - **Derived (cached, rebuildable):** `MuscleRecoveryState`, `StrengthScore` (time-series), `WeeklyTarget` + `MuscleTargetProgress`.
 
-For load-based volume and recovery, a working set's **effective rep credit** is
+For load-based volume and recovery, a working bout's **effective rep credit** is
 `full_reps + (partial_reps × 0.5)`, and its effective load is that credit × `weight_kg ×
-multiplier`. Partial reps remain distinct source data rather than becoming full reps. Weekly
-target progress remains set-based, while strength/PR and progression calculations continue to
-use full reps only.
+multiplier`. A grouped drop/myo set sums its parent and child bouts for load/fatigue while remaining
+one set for target/count purposes. Partial reps and child bouts remain distinct source data.
+Strength/PR and progression calculations use the parent set's full reps only.
 
 ---
 

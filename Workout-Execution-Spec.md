@@ -169,14 +169,15 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 
 ## Logged set types
 
-- The atomic `ExerciseSet` now carries an additive optional `setType` label for the set categories
-  the current logger can represent without child records: `normal`, `warmup`, `backoff`, `timed`, and
-  `amrap`. The standard and guided strength cards keep the common path fast with a working-set type
+- The atomic `ExerciseSet` carries an additive optional `setType` label: `normal`, `warmup`,
+  `backoff`, `timed`, `amrap`, `drop`, or `myo`. The standard and guided strength cards currently
+  author the first five categories and keep the common path fast with a working-set type
   selector; the existing warm-up toggle remains the quick warm-up affordance. Activity/timed logging
   records `timed` from its positive duration.
 - At the database boundary, `setType` is canonical when present. `warmup` synchronizes to the existing
   `isWarmup` marker and clears logged RIR; `normal`, `backoff`, and `amrap` remain working sets; and
-  `timed` does not become a strength/RIR result. Legacy rows without the additive field infer
+  `timed` does not become a strength/RIR result. `drop` and `myo` are non-warm-up parent rows for
+  normalized child bouts. Legacy rows without the additive field infer
   `warmup` from `isWarmup`, `timed` from a positive duration, and `normal` otherwise. Existing
   recovery, volume, strength, target-progress, and progression calculations therefore retain their
   current source-row contracts.
@@ -188,22 +189,41 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   remains authoritative and editable. Timed/activity slots ignore the working-set default, and
   warm-up prescriptions remain separate. Backoff and AMRAP labels remain visible in completed
   workout and exercise history, and in generated text reports.
-- JSON backup and the current CSV export preserve the field. CSV import remains compatible with the
-  legacy 11-column, 12-column, and 13-column exports by inferring the missing value. Drop sets and
-  myo/rest-pause sets remain deferred because their multiple load/repetition segments need a
-  normalized child `SetSegment`-style model.
+- JSON backup and the current CSV export preserve the parent field. CSV import remains compatible
+  with the legacy 11-column, 12-column, and 13-column exports by inferring the missing value.
+
+## Grouped drop and myo-rep source model
+
+- A `drop` parent records the top bout and a `myo` parent records the activation bout in the normal
+  `ExerciseSet` fields. Each later bout is an ordered `SetSegment` child with its own reps, load,
+  partial reps, RIR, failure marker, intra-set rest, and timestamp. The parent multiplier, exercise,
+  side, and analytics scope apply to every child.
+- A grouped set remains one ordinary set/rest-timer event. Weekly targets, calorie set counts, and
+  set indexes count the parent once. Volume and recovery sum parent plus children. Strength,
+  est-1RM/PR, and current progression rules read the parent only because fatigued mini/drop bouts
+  are not independent straight-set strength signals.
+- Children require a non-warm-up, non-timed `drop`/`myo` parent. Deleting a parent, exercise slot,
+  workout, imported workout, or full restore cascades its children in the same transaction. A typed
+  parent may temporarily have no children, but changing its type is rejected while children exist.
+- Full JSON backup format v9 round-trips children as a deterministic `exerciseSetSegments` array;
+  v1–v8 restore with an empty array. The legacy workout CSV remains one row per parent and therefore
+  preserves only the grouped label, not the child bouts. It is a workout interchange format, not a
+  replacement for full JSON backup.
+- This slice establishes the source model and derived-engine contract. Standard/guided multi-bout
+  entry and editing UI is a separate vertical slice so it can be designed without destabilizing the
+  common straight-set logger.
 
 ## Unilateral custom strength logging
 
 - A custom strength exercise may declare `laterality = unilateral`; absent laterality remains the
   bilateral default. Standard and guided logging then require a `left` or `right` side on each new
   row, including warm-ups, while bilateral and legacy exercises remain side-neutral.
-- `ExerciseSet.side` is additive source metadata. Each side is its own atomic logged row, so the
+- `ExerciseSet.side` is additive source metadata. Each side is its own atomic parent row, so the
   current logged-set source of truth and all derived volume, recovery, strength, target, and
   progression math remain unchanged. Copy Last and active-row editing carry or correct the side.
 - JSON backup and the current CSV export preserve the field as an additive value/trailing column;
-  older backup rows and 11/12/13-column CSV rows restore with a null/absent side. Paired side
-  segments remain outside this slice and can use a future grouped model if needed.
+  older backup rows and 11/12/13-column CSV rows restore with a null/absent side. All child bouts
+  inherit their parent side; paired left/right work remains separate parent rows.
 
 ## Workout-tab behavior
 

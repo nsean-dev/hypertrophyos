@@ -21,6 +21,8 @@ The engine must stay pure and rebuildable from the logged set history.
 - Recent performance:
   - working sets only; warm-ups are ignored
   - reps, weight_kg, and optional effort fields (`rir`, `hit_failure`)
+  - grouped `drop`/`myo` records contribute the parent top/activation set only; child
+    `SetSegment` bouts remain fatigue/volume evidence, not straight-set progression inputs
 - Progression mode:
   - `reps_first`: add reps inside the rep range before increasing load
   - `weight_first`: increase load once the lower bound is solid
@@ -83,7 +85,9 @@ The first engine pass ran from existing `ExerciseSet` records and optional
 in-memory effort fields. The P4 logging pass now persists `rir` and
 `hit_failure` on `ExerciseSet` after updating `Data-Model.md`, so progression can
 use actual logged effort signals while keeping the logged set as the source of
-truth.
+truth. `SetSegment` children are also source records, but the current prediction rule deliberately
+ignores their fatigued follow-on reps/RIR/failure values. Any future segment-aware progression rule
+must be separately specified and must not reinterpret those bouts as ordinary working sets.
 
 ## Generator integration
 
