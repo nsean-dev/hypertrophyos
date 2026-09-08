@@ -3092,3 +3092,41 @@ dropping `setIndex`, sorting strongest-last, and dropping the id stabiliser (1 e
 
 Gates: lint green, test green (1587 passed / 124 files), build green, `git diff --check` green.
 Existing PR, achievement and recent-PR tests stayed green throughout.
+
+## 2026-09-07 - P4: verify custom exercise validation (task 464)
+
+Reviewed the only screen that writes into the exercise catalog. Most of what the task lists as
+"validation rules" is **not the form's** - `buildCustomExerciseRecord` trims the name and rejects a
+whitespace-only one, and `assertCustomExerciseNamesAvailable` rejects a bundled-name collision, both
+running BEFORE any `put`, so a rejected name already saves nothing. Those are pinned where they live
+(`customExercise.test.ts:195`, `operations.test.ts:5820`). Restating them in a form test that mocks
+the writer would assert the mock, not the behaviour, so they were deliberately not duplicated.
+
+Four properties the form itself owns were genuinely unpinned:
+- a rejected save keeps everything the user typed (a rename-to-fix error is worthless if it costs
+  them the rest of the form);
+- the form stays usable after a rejection, so the corrected name can actually be saved - the submit
+  button is disabled while saving and a failure path that never cleared that flag would lock the
+  form for good;
+- pressing submit twice creates one exercise, not a duplicate catalog row;
+- the typed name reaches the writer untouched, so the uniqueness check judges the name that will be
+  saved rather than a rewritten one.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| clear the fields in the failure path | keeps everything the user typed |
+| drop the `finally` that resets `saving` | stays usable after a rejection |
+| lowercase the name before sending it | sends the typed name through untouched (+3 existing) |
+| drop `disabled={saving}` AND the `if (saving) return` guard | creates one exercise when pressed twice |
+
+The concurrency guard needed BOTH layers removed to redden - either alone still holds. That is
+recorded in the test file so a future reader does not mistake a green single-layer mutation for a
+test that cannot bite.
+
+Gates: run in a clean worktree at HEAD carrying only this change, because a parallel agent has
+uncommitted in-flight edits to `operations.ts`, `hooks.ts`, `setType.ts` and
+`enhancedWorkoutReport.ts` that leave 37 failures in the shared tree. In isolation: lint green, test
+green (1598 passed / 124 files), build green, `git diff --check` green. The committed source file is
+byte-identical to HEAD - every mutation was reverted.

@@ -174,4 +174,91 @@ describe('CustomExerciseForm', () => {
     }))
     expect(onSaved).toHaveBeenCalledWith('custom_press')
   })
+
+  /*
+   * The four properties below belong to the FORM, not to the writer behind it.
+   *
+   * Name trimming, the whitespace-only rejection and the bundled-name collision copy are all
+   * guarantees of `buildCustomExerciseRecord` / `assertCustomExerciseNamesAvailable`, which run
+   * before any `put` - so a rejected name already saves nothing - and they are pinned in
+   * `customExercise.test.ts` and `operations.test.ts`. Restating them here would assert a mocked
+   * function instead of real behaviour. What is genuinely unpinned is what this form does around
+   * that writer when it says no.
+   */
+
+  it('keeps everything the user typed when the save is rejected', async () => {
+    const user = userEvent.setup()
+    mocks.createCustomExercise.mockRejectedValue(new Error('An exercise with this name already exists.'))
+    render(<CustomExerciseForm onSaved={vi.fn()} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Landmine Press')
+    await user.type(screen.getByLabelText('Exercise note'), 'Brace the ribs down.')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+    // A rejection the user can fix by renaming is worthless if it costs them the rest of the form.
+    expect(screen.getByLabelText('Name')).toHaveValue('Landmine Press')
+    expect(screen.getByLabelText('Exercise note')).toHaveValue('Brace the ribs down.')
+  })
+
+  it('stays usable after a rejection so the corrected name can be saved', async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    mocks.createCustomExercise
+      .mockRejectedValueOnce(new Error('An exercise with this name already exists.'))
+      .mockResolvedValueOnce('custom_new')
+    render(<CustomExerciseForm onSaved={onSaved} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Bench Press')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+    await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument())
+
+    // The submit button is disabled while saving; if the failure path did not clear that flag the
+    // form would be locked for good and the only way out would be to lose the work.
+    const submit = screen.getByRole('button', { name: 'Create exercise' })
+    expect(submit).toBeEnabled()
+    await user.type(screen.getByLabelText('Name'), ' Variation')
+    await user.click(submit)
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith('custom_new'))
+  })
+
+  it('creates one exercise when the submit button is pressed twice', async () => {
+    const user = userEvent.setup()
+    let release: (id: string) => void = () => {}
+    mocks.createCustomExercise.mockReturnValue(
+      new Promise<string>((resolve) => {
+        release = resolve
+      }),
+    )
+    render(<CustomExerciseForm onSaved={vi.fn()} onCancel={vi.fn()} />)
+
+    await user.type(screen.getByLabelText('Name'), 'Landmine Press')
+    const submit = screen.getByRole('button', { name: 'Create exercise' })
+    await user.click(submit)
+    await user.click(screen.getByRole('button', { name: 'Saving...' }))
+
+    /*
+     * A second write would land a duplicate row in the exercise catalog the generator reads from.
+     *
+     * Two layers stop it - `disabled={saving}` on the button and the `if (saving) return` guard in
+     * `save()` - and they are REDUNDANT ON PURPOSE. Removing either one alone leaves this test
+     * green because the other still holds; it takes stripping both to redden it (verified). So do
+     * not read a green run after a single-layer change as this test failing to bite.
+     */
+    expect(mocks.createCustomExercise).toHaveBeenCalledTimes(1)
+    release('custom_new')
+  })
+
+  it('sends the typed name through untouched so the catalog can judge it', async () => {
+    const user = userEvent.setup()
+    render(<CustomExerciseForm onSaved={vi.fn()} onCancel={vi.fn()} />)
+
+    // The uniqueness check compares against what the user actually typed. A form that quietly
+    // rewrote the name would be asking the catalog about a different exercise than the one saved.
+    await user.type(screen.getByLabelText('Name'), 'Bench Press')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    await waitFor(() => expect(mocks.createCustomExercise).toHaveBeenCalledTimes(1))
+    expect(mocks.createCustomExercise.mock.calls[0][0]).toMatchObject({ name: 'Bench Press' })
+  })
 })
