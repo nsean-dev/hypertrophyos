@@ -877,3 +877,32 @@ describe('enhanced workout report volume convention', () => {
     expect(report.exercises[0].sets).toHaveLength(2)
   })
 })
+
+/*
+ * Closes the last of task 501's kg-only files. `enhancedReportToText` is what the lifter copies out
+ * or shares, so a relabelled weight leaves the app entirely and cannot be corrected afterwards.
+ */
+describe('enhancedReportToText in pounds', () => {
+  it('converts the volume it emits rather than relabelling it', () => {
+    const report = {
+      workoutId: 'w1',
+      workoutName: 'Push Day',
+      completedAt: Date.now(),
+      durationMin: 45,
+      volumeKg: 1800,
+      calories: 240,
+      units: 'lb' as const,
+      prs: [],
+      muscleTargetProgress: { weekStart: 0, weekEnd: 0, muscles: [], overallPct: 0, goalsHit: 0, totalMuscles: 0 },
+      recoveryImpact: { muscles: [], overallRecovery: 0, mostFatiguedMuscles: [], mostFreshMuscles: [] },
+      nextSessionHints: [],
+      exercises: [],
+    }
+
+    const text = enhancedReportToText(report as unknown as Parameters<typeof enhancedReportToText>[0])
+
+    // 1800 kg is 3968 lb.
+    expect(text).toContain('3968 lb volume')
+    expect(text).not.toContain('1800 lb volume')
+  })
+})

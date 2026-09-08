@@ -51,14 +51,22 @@ vi.mock('../../ui/errors', () => ({
   reportError: vi.fn(),
 }))
 
-vi.mock('../../ui/hooks', () => ({
-  useSettings: () => ({
+/*
+ * The settings object is mutable so tests can switch display units. It was a fixed kg literal, which
+ * is precisely why the pounds branch of this screen's volume formatting had never rendered.
+ */
+const settingsMock = vi.hoisted(() => ({
+  current: {
     id: 'singleton',
-    units: 'kg',
+    units: 'kg' as 'kg' | 'lb',
     defaultRestSeconds: 90,
     bodyweightKg: 80,
     onboardingCompletedAt: null,
-  } satisfies Settings),
+  },
+}))
+
+vi.mock('../../ui/hooks', () => ({
+  useSettings: () => settingsMock.current as Settings,
   useAchievements: () => undefined,
 }))
 
@@ -275,5 +283,28 @@ describe('Log history ordering', () => {
     // The preview is the first three exercises, so it is only meaningful if they are the first
     // three the lifter actually did.
     expect(summaries[0].preview).toEqual(['Bench', 'Press', 'Row'])
+  })
+})
+
+/*
+ * Closes the last of the kg-only files found by task 501's sweep. The class is verified, not
+ * speculative: the same gap hid a real bug in `BodyCompositionWidget`, where a delta subtracted
+ * kilograms and labelled the result pounds.
+ */
+describe('Log history in pounds', () => {
+  afterEach(() => {
+    settingsMock.current.units = 'kg'
+  })
+
+  it('converts each session volume into the unit being displayed', () => {
+    settingsMock.current.units = 'lb'
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue([summary])
+
+    render(<Log />)
+
+    // 480 kg is 1058 lb.
+    // The number and the word "volume" are separate text nodes, so match the formatted value.
+    expect(screen.getByText(/1058 lb/)).toBeVisible()
+    expect(screen.queryByText(/480 lb/)).toBeNull()
   })
 })

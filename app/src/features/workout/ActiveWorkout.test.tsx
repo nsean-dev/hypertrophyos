@@ -105,14 +105,22 @@ vi.mock('../../ui/errors', () => ({
   surface: (...args: unknown[]) => mocks.surface(...args),
 }))
 
-vi.mock('../../ui/hooks', () => ({
-  useSettings: () => ({
+/*
+ * Mutable so tests can switch display units. It was a fixed kg literal, which is why the pounds
+ * branch of the session volume had never rendered.
+ */
+const settingsMock = vi.hoisted(() => ({
+  current: {
     id: 'singleton',
-    units: 'kg',
+    units: 'kg' as 'kg' | 'lb',
     defaultRestSeconds: 90,
     bodyweightKg: 80,
     onboardingCompletedAt: null,
-  }),
+  },
+}))
+
+vi.mock('../../ui/hooks', () => ({
+  useSettings: () => settingsMock.current,
 }))
 
 vi.mock('./ExerciseLogCard', () => ({
@@ -969,5 +977,28 @@ describe('ActiveWorkout finish flow', () => {
 
     expect(screen.getByText('Activity exercise: plank')).toBeVisible()
     expect(screen.queryByText('Guided exercise: plank')).not.toBeInTheDocument()
+  })
+})
+
+/*
+ * Closes the last of task 501's kg-only files. Note the existing volume assertion is "0 kg volume":
+ * zero converts to zero, so it could never tell a converted value from a relabelled one. This uses
+ * a real logged set so the two answers differ.
+ */
+describe('ActiveWorkout session volume in pounds', () => {
+  afterEach(() => {
+    settingsMock.current.units = 'kg'
+    setRows = []
+  })
+
+  it('converts the session volume into the unit being displayed', () => {
+    settingsMock.current.units = 'lb'
+    setRows = [makeSet({ reps: 8, weightKg: 100 })]
+
+    renderWorkout()
+
+    // 8 x 100 kg is 800 kg, which is 1764 lb.
+    expect(screen.getByText('1764 lb volume')).toBeVisible()
+    expect(screen.queryByText('800 lb volume')).toBeNull()
   })
 })

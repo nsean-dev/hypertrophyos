@@ -4062,3 +4062,36 @@ checking first whenever a units bug is suspected.
 Still kg-only and left for a later pass: `Log.tsx`, `ActiveWorkout.tsx`, `enhancedWorkoutReport.ts`.
 
 Gates: lint green, test green (1716 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: exercise the remaining pounds paths (task 502)
+
+Closes the class task 501 opened. All seven kg-only test files identified by that sweep are now
+either covered or shown to display no weights.
+
+| file | outcome |
+| --- | --- |
+| `Log.tsx` | already correct, now pinned |
+| `ActiveWorkout.tsx` | already correct, now pinned |
+| `enhancedWorkoutReport.ts` (`enhancedReportToText`) | already correct, now pinned |
+
+**No conversion bug was found in any of them.** Every one was right and had simply never been
+rendered in pounds. That is the honest outcome and worth stating: the sweep was justified by the one
+real bug it was chasing, not by finding more.
+
+Two fixtures had to be made mutable - `Log` and `ActiveWorkout` both hardcoded a kg settings object
+inside the `vi.mock` factory, so no test could vary units at all. That is the same root cause as the
+four `'kg' as const` narrowings found earlier: **the fixture, not the code, is what keeps the pounds
+path untested.**
+
+**One trap avoided:** `ActiveWorkout`'s only existing volume assertion is `0 kg volume`. Zero
+converts to zero, so a pounds test written against that fixture would have passed whether the code
+converted or relabelled - a test that cannot fail. The new test logs a real set (8 x 100 kg = 800 kg
+= 1764 lb) so the two answers actually differ.
+
+| mutation | caught by |
+| --- | --- |
+| relabel the Log session volume | converts each session volume into the unit being displayed |
+| relabel the ActiveWorkout session volume | converts the session volume into the unit being displayed |
+| relabel the emitted report volume | converts the volume it emits rather than relabelling it |
+
+Gates: lint green, test green (1719 passed / 125 files), build green, `git diff --check` green.
