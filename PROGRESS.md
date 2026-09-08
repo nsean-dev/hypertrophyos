@@ -3974,3 +3974,32 @@ Two mistakes of mine, both caught immediately: I first asserted the start button
 one does. The unverified assertion was removed rather than reworded, since I had no evidence for it.
 
 Gates: lint green, test green (1707 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify settings screen contracts (task 498)
+
+The existing 17 tests cover backup, restore, CSV, photos and storage - every IO and destructive
+path, including a cancelled confirmation. **None of them touched units or bodyweight**, which is the
+one thing on this screen that feeds the rest of the app: bodyweight is stored in kg and used by
+every bodyweight-loaded est-1RM.
+
+The behaviour was already correct - including the accessible name, which states the unit, unlike the
+three weight inputs fixed earlier today. It is pinned rather than changed, because a conversion bug
+of exactly this shape was live in `BodyCompositionWidget` the same day.
+
+Four properties: changing the display unit writes ONLY the unit and never the stored weight (writing
+a bodyweight too would either double-convert it or overwrite it with whatever number was on screen),
+the stored kg is shown converted into the unit in use, a pounds entry is stored as kilograms, and
+the bodyweight field's accessible name names the unit.
+
+| mutation | caught by |
+| --- | --- |
+| rewrite the stored weight when the unit changes | changes only the display unit, never the stored weight |
+| show the stored kg without converting | shows the stored weight converted into the unit in use |
+| store the typed number without converting to kg | stores a pounds entry as kilograms |
+| drop the unit from the bodyweight accessible name | names the unit ... (+2) |
+
+As in task 481, the harness typed `units` as `'kg' as const`, so the pounds path could not be
+exercised at all until it was widened. That is twice now that a narrow fixture type has hidden the
+half of a units feature where the conversion actually matters.
+
+Gates: lint green, test green (1711 passed / 125 files), build green, `git diff --check` green.

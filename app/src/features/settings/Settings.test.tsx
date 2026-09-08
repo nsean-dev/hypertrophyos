@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupRestoreResult, ImportResult } from '../../db/operations'
 import { localDateInputToMs, localDayKey } from '../../lib/date'
 import { initializePwaInstall } from '../../ui/pwaInstall'
+import { updateSettings } from '../../db/db'
 import Settings from './Settings'
 
 const mocks = vi.hoisted(() => ({
@@ -22,7 +23,9 @@ const mocks = vi.hoisted(() => ({
   requestStoragePersistence: vi.fn(),
   settings: {
     id: 'singleton',
-    units: 'kg' as const,
+    // Widened from `as const` so tests can exercise the pounds path, which is where the
+    // conversion actually matters.
+    units: 'kg' as 'kg' | 'lb',
     defaultRestSeconds: 90,
     bodyweightKg: 80,
     onboardingCompletedAt: null,
@@ -474,5 +477,68 @@ describe('Settings backup controls', () => {
       expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Restore backup' }))
     })
     expect(input.value).toBe('')
+  })
+})
+
+/*
+ * The existing tests cover backup, restore, CSV, photos and storage - every IO and destructive
+ * path, including a cancelled confirmation. None of them touches units or bodyweight, which is the
+ * one thing on this screen that feeds the rest of the app: bodyweight is stored in kg and used by
+ * every bodyweight-loaded est-1RM.
+ *
+ * A conversion bug of exactly this shape was live in `BodyCompositionWidget` on 2026-09-07, so the
+ * behaviour is pinned here even though it was already correct.
+ */
+describe('Settings units and bodyweight', () => {
+  beforeEach(() => {
+    mocks.settings.units = 'kg'
+    mocks.settings.bodyweightKg = 80
+    vi.mocked(updateSettings).mockReset().mockResolvedValue(undefined)
+  })
+
+  it('changes only the display unit, never the stored weight', async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Pounds' }))
+
+    /*
+     * The stored value is canonical kg. Writing a bodyweight here as well would either double-
+     * convert it or overwrite it with the number that happened to be on screen.
+     */
+    expect(updateSettings).toHaveBeenCalledWith({ units: 'lb' })
+    expect(updateSettings).not.toHaveBeenCalledWith(expect.objectContaining({ bodyweightKg: expect.anything() }))
+  })
+
+  it('shows the stored weight converted into the unit in use', () => {
+    mocks.settings.units = 'lb'
+    render(<Settings />)
+
+    // 80 kg is about 176.4 lb. Showing "80" under a pounds label would make the lifter 36 kg lighter.
+    const field = screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })
+    expect(Number((field as HTMLInputElement).value)).toBeCloseTo(176.4, 1)
+  })
+
+  it('stores a pounds entry as kilograms', async () => {
+    mocks.settings.units = 'lb'
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    const field = screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })
+    await user.clear(field)
+    await user.type(field, '220.5')
+    await user.tab()
+
+    const call = vi.mocked(updateSettings).mock.calls.at(-1)?.[0] as { bodyweightKg?: number }
+    expect(call?.bodyweightKg).toBeCloseTo(220.5 * 0.45359237, 5)
+  })
+
+  it('names the unit in the accessible name of the bodyweight field', () => {
+    mocks.settings.units = 'lb'
+    render(<Settings />)
+
+    // Already correct here, unlike the three weight inputs fixed on 2026-09-07 - pinned so it stays.
+    expect(screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })).toBeVisible()
+    expect(screen.queryByRole('spinbutton', { name: 'Bodyweight' })).toBeNull()
   })
 })
