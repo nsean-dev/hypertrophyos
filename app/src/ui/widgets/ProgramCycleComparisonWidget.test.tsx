@@ -103,4 +103,50 @@ describe('ProgramCycleComparisonWidget', () => {
       clock.mockRestore()
     }
   })
+
+  /*
+   * Two cycles side by side is evidence a lifter uses to decide whether a program is working, so
+   * the two things that must not go wrong are the units the volume is stated in and which column is
+   * which. The existing tests cover the kg path and that both cycle numbers appear - but not that
+   * they appear on the RIGHT cards, and not the pounds path at all.
+   */
+
+  const TWO_CYCLES = {
+    latest: { cycleIndex: 1, workoutCount: 2, workingSets: 12, reps: 96, volumeKg: 7680 },
+    previous: { cycleIndex: 0, workoutCount: 2, workingSets: 10, reps: 80, volumeKg: 6400 },
+  }
+
+  function cardFor(label: string): HTMLElement {
+    const heading = screen.getByText(label)
+    const card = heading.parentElement
+    if (!(card instanceof HTMLElement)) throw new Error(`Missing the ${label} card`)
+    return card
+  }
+
+  it('converts cycle volume into the units being displayed', () => {
+    mocks.useSettings.mockReturnValue({ units: 'lb', bodyweightKg: 80 })
+    mocks.liveValues = [{ id: 'program-1', name: 'Strength Base' }, TWO_CYCLES]
+
+    render(<ProgramCycleComparisonWidget />)
+
+    // 7,680 kg-reps is 16,932 lb-reps. Relabelling the kg figure would overstate nothing and
+    // understate everything by 2.2x, which is exactly the bug found in BodyCompositionWidget.
+    expect(screen.getByText('16,932 lb-reps')).toBeVisible()
+    expect(screen.queryByText('7,680 lb-reps')).toBeNull()
+  })
+
+  it('puts the newer cycle under Latest and the older one under Previous', () => {
+    mocks.liveValues = [{ id: 'program-1', name: 'Strength Base' }, TWO_CYCLES]
+
+    render(<ProgramCycleComparisonWidget />)
+
+    /*
+     * Asserting only that "Cycle 2" and "Cycle 1" both appear cannot tell the two apart: swapping
+     * the cards leaves that green while inverting the comparison the lifter is reading.
+     */
+    expect(cardFor('Latest logged')).toHaveTextContent('Cycle 2')
+    expect(cardFor('Latest logged')).toHaveTextContent('7,680 kg-reps')
+    expect(cardFor('Previous logged')).toHaveTextContent('Cycle 1')
+    expect(cardFor('Previous logged')).toHaveTextContent('6,400 kg-reps')
+  })
 })

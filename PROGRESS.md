@@ -3520,3 +3520,27 @@ pounds path could not be exercised at all - the third time in this series the bu
 something vitest passed.
 
 Gates: lint green, test green (1670 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-07 - P4: verify cycle comparison widget (task 482)
+
+Two cycles side by side is evidence a lifter uses to decide whether a program is working. The two
+things that must not go wrong are the units the volume is stated in and which column is which. The
+existing tests covered the kg path and that both cycle numbers appear somewhere - not that they
+appear on the right cards, and not the pounds path at all.
+
+- **Volume converts into the displayed units.** 7,680 kg-reps is 16,932 lb-reps. This widget already
+  did it correctly; it is pinned because the identical hazard was a live bug in
+  `BodyCompositionWidget`, fixed the same day. No source change was needed here.
+- **The newer cycle sits under "Latest" and the older under "Previous".** Asserting only that
+  "Cycle 2" and "Cycle 1" both appear cannot tell the two apart - swapping the cards leaves that
+  green while inverting the comparison being read. The new test scopes each assertion to its card.
+
+Mutations and the test each one reddened:
+
+| mutation | caught by |
+| --- | --- |
+| label the kg figure with the display unit instead of converting | converts cycle volume into the units being displayed |
+| swap the two cycle cards | puts the newer cycle under Latest (+2 existing) |
+| number cycles from zero | puts the newer cycle under Latest (+1 existing) |
+
+Gates: lint green, test green (1672 passed / 125 files), build green, `git diff --check` green.
