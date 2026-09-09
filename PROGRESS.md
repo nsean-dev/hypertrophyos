@@ -4155,3 +4155,41 @@ along with the write.
 | close the delete confirmation even when the delete failed | keeps the delete confirmation open |
 
 Gates: lint green, test green (1725 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-08 - P4: verify program emphasis and settings editors (task 504)
+
+The last untouched area of this 2888-line file; task 486 scoped itself to the program lifecycle and
+493 to machine stations and load-list parsing.
+
+`db.ts` already clamps these on the way into storage (`bounds focus muscle points, deprioritized
+muscles, and focus exercises`, pinned in `db.test.ts`) and that is **not restated**. What the EDITOR
+decides is what the lifter can express in the first place - it must not let them build an emphasis
+the storage clamp would silently alter, because they would never see it happen.
+
+Two properties pinned:
+- **focus points stop at the shared budget** - seven presses against a budget of five yield five;
+- **one muscle cannot be both focused and deprioritized**, which would be a contradictory
+  instruction to the generator. The editor refuses it up front rather than letting the clamp resolve
+  it out of sight.
+
+| mutation | caught by |
+| --- | --- |
+| remove the clamp in the program editor | stops adding focus points at the shared budget |
+| let a focused muscle also be deprioritized | will not let one muscle be both focused and deprioritized |
+
+**Two traps hit while writing this, both previously recorded and walked into anyway:**
+1. The global plan editor and the program editor render the same muscle buttons with the same
+   labels, so `getByRole('button', { name: 'Chest' })` matched both. The section is now found by
+   walking up from the `Add program focus point to ...` control - the only text unique to the
+   program editor - until the container also holds the deprioritize button.
+2. **The first mutation reddened nothing because I mutated the wrong copy.** `setFocusPoints` exists
+   twice (lines 500 and 1638 - global and program), and a first-occurrence replace hit the global
+   one. Targeting the program copy turned the suite red immediately. This is exactly the "did you
+   mutate the line the behaviour comes from" check written into the queued task templates.
+
+**Noted, not fixed** (out of this task's declared scope to change behaviour): the program editor's
+`blocked` guard uses a hardcoded `5` while the hint beside it renders
+`PROGRAM_FOCUS_POINT_LIMIT`. They agree today. If the limit is ever changed, the button gating will
+silently disagree with both the hint and the clamp - worth a one-line follow-up.
+
+Gates: lint green, test green (1727 passed / 125 files), build green, `git diff --check` green.

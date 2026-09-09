@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { PlanConfig, Program, TemplateExercise, WorkoutTemplate } from '../../types'
+import { PROGRAM_FOCUS_POINT_LIMIT } from '../../lib/programEmphasis'
 import PlanScreen from './PlanScreen'
 
 const mocks = vi.hoisted(() => ({
@@ -1807,5 +1808,70 @@ describe('PlanScreen weight and plate list parsing', () => {
     const patch = await typeAndBlur('Plate denominations (kilograms per side)', '2.5, 20, 10, 20')
 
     expect(patch.availablePlatesKg).toEqual([20, 10, 2.5])
+  })
+})
+
+/*
+ * The last untouched area of this file: the program emphasis editor. Task 486 scoped itself to the
+ * program lifecycle and 493 to machine stations and load lists.
+ *
+ * `db.ts` already clamps these on the way into storage (`bounds focus muscle points, deprioritized
+ * muscles, and focus exercises`), and that is pinned in `db.test.ts` - not restated here. What the
+ * EDITOR decides is what the lifter can express in the first place: it must not let them build an
+ * emphasis the clamp would silently alter, because they would never see it happen.
+ */
+describe('PlanScreen program emphasis editor', () => {
+  beforeEach(() => {
+    mocks.createGeneratedProgram.mockReset().mockResolvedValue('prog-new')
+    mocks.updatePlanConfig.mockReset()
+  })
+
+  it('stops adding focus points at the shared budget', async () => {
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    const add = screen.getByRole('button', { name: 'Add program focus point to Chest' })
+    // Seven presses against a budget of five.
+    for (let press = 0; press < 7; press += 1) await user.click(add)
+    await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
+
+    await waitFor(() => expect(mocks.createGeneratedProgram).toHaveBeenCalled())
+    const sent = mocks.createGeneratedProgram.mock.calls[0][0] as {
+      focusMuscleTargets: Array<{ points: number }>
+    }
+    const total = sent.focusMuscleTargets.reduce((sum, item) => sum + item.points, 0)
+    expect(total).toBe(PROGRAM_FOCUS_POINT_LIMIT)
+  })
+
+  /*
+   * The global plan editor and the program editor render the same muscle buttons with the same
+   * labels, so a bare `getByRole('button', { name: 'Chest' })` matches both. The only text unique
+   * to the program editor is its `Add program focus point to ...` control, so the section is found
+   * by walking up from that button until the container also holds the deprioritize button.
+   */
+  function programEmphasisSection(): HTMLElement {
+    let node: HTMLElement | null = screen.getByRole('button', {
+      name: 'Add program focus point to Chest',
+    })
+    while (node && within(node).queryAllByRole('button', { name: 'Chest' }).length === 0) {
+      node = node.parentElement
+    }
+    if (!node) throw new Error('Program emphasis section was not rendered')
+    return node
+  }
+
+  it('will not let one muscle be both focused and deprioritized', async () => {
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    expect(within(programEmphasisSection()).getByRole('button', { name: 'Chest' })).toBeEnabled()
+
+    await user.click(screen.getByRole('button', { name: 'Add program focus point to Chest' }))
+
+    /*
+     * Focusing and deprioritizing the same muscle is a contradictory instruction to the generator.
+     * The editor refuses it up front rather than letting the storage clamp resolve it out of sight.
+     */
+    expect(within(programEmphasisSection()).getByRole('button', { name: 'Chest' })).toBeDisabled()
   })
 })
