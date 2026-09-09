@@ -3,17 +3,16 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { deleteSet, logSet, updateSet } from '../../db/operations'
+import { deleteSet, logGroupedSet, logSet, updateSet } from '../../db/operations'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import {
   effectiveSetType,
   SET_TYPE_LABELS,
   SET_TYPE_VALUES,
-  WORKING_SET_TYPE_VALUES,
-  type WorkingSetType,
 } from '../../lib/setType'
-import { effectiveLoad } from '../../lib/volume'
+import { copyBoutDrafts, isGroupedSetType, LOGGABLE_SET_TYPE_VALUES, newBoutDraft, parseBoutDraft, type BoutDraft, type LoggableSetType } from '../../lib/groupedSet'
+import { effectiveLoad, type SetSegmentsBySet } from '../../lib/volume'
 import { Button } from '../../ui'
 import { reportError } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
@@ -21,6 +20,8 @@ import PlateBreakdown from './PlateBreakdown'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
+import GroupedSetDraftEditor from './GroupedSetDraftEditor'
+import SetSegmentEditor from './SetSegmentEditor'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
@@ -39,6 +40,7 @@ interface GuidedExerciseLogCardProps {
   onNext: () => void
   isFirst: boolean
   isLast: boolean
+  segmentsBySet?: SetSegmentsBySet
 }
 
 interface SetDraft {
@@ -49,7 +51,7 @@ interface SetDraft {
   multiplier: string
   rir: string
   side: ExerciseSetSide | ''
-  setType: WorkingSetType
+  setType: LoggableSetType
   isWarmup: boolean
   hitFailure: boolean
 }
@@ -74,6 +76,7 @@ export default function GuidedExerciseLogCard({
   onNext,
   isFirst,
   isLast,
+  segmentsBySet = new Map(),
 }: GuidedExerciseLogCardProps) {
   const exercise = getExercise(we.exerciseId)
   const plan = usePlanConfig()
@@ -92,9 +95,12 @@ export default function GuidedExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
-  const [workingSetType, setWorkingSetType] = useState<WorkingSetType>(
+  const [workingSetType, setWorkingSetType] = useState<LoggableSetType>(
     we.setType === 'backoff' || we.setType === 'amrap' ? we.setType : 'normal',
   )
+  const [boutDrafts, setBoutDrafts] = useState<BoutDraft[]>([])
+  const [saving, setSaving] = useState(false)
+  const saveLock = useRef(false)
   const [showWarmups, setShowWarmups] = useState(true)
   const [editingSetId, setEditingSetId] = useState<string | null>(null)
   const [editDraft, setEditDraft] = useState<SetEditDraft | null>(null)
@@ -172,6 +178,7 @@ export default function GuidedExerciseLogCard({
       hitFailure,
     },
   ) {
+    if (saveLock.current) return
     const r = parseNonNegative(String(draft.reps))
     const partial = parseNonNegative(String(draft.partialReps))
     const wDisplay = parseNonNegative(String(draft.weight))
@@ -183,8 +190,10 @@ export default function GuidedExerciseLogCard({
       reportError(new Error('Choose left or right before logging a unilateral set.'), 'Could not log set')
       return
     }
+    saveLock.current = true
+    setSaving(true)
     try {
-      await logSet(we.id, {
+      const data: Partial<ExerciseSet> = {
         reps: r,
         weightKg,
         isWarmup: draft.isWarmup,
@@ -195,11 +204,23 @@ export default function GuidedExerciseLogCard({
         hitFailure: draft.hitFailure,
         note: cleanNote || null,
         ...(isUnilateral ? { side: draft.side || null } : {}),
-      })
+      }
+      if (isGroupedSetType(draft.setType) && !draft.isWarmup) {
+        const parent = parseBoutDraft({ reps: String(draft.reps), partialReps: String(draft.partialReps), weight: String(draft.weight), rir: draft.rir, hitFailure: draft.hitFailure, restSeconds: '' }, units, 'Parent set')
+        await logGroupedSet(we.id, { ...data, reps: parent.reps, partialReps: parent.partialReps, weightKg: parent.weightKg, rir: parent.rir },
+          boutDrafts.map((bout, index) => parseBoutDraft(bout, units, `Bout ${index + 1}`)))
+      } else {
+        await logSet(we.id, data)
+      }
     } catch (err) {
-      reportError(err, 'Could not log set', { label: 'Retry', onClick: () => void add(draft) })
+      if (isGroupedSetType(draft.setType)) reportError(err, 'Could not log set')
+      else reportError(err, 'Could not log set', { label: 'Retry', onClick: () => void add(draft) })
       return
+    } finally {
+      saveLock.current = false
+      setSaving(false)
     }
+    setBoutDrafts([])
     setReps('')
     setPartialReps('')
     setWeight('')
@@ -251,9 +272,21 @@ export default function GuidedExerciseLogCard({
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
-    setSide(isUnilateral ? lastWorking.side ?? '' : '')
     const lastType = effectiveSetType(lastWorking)
-    setWorkingSetType(lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
+    if (!isGroupedSetType(lastType)) setSide(isUnilateral ? lastWorking.side ?? '' : '')
+    setWorkingSetType(isGroupedSetType(lastType) || lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
+    setBoutDrafts(isGroupedSetType(lastType) ? copyBoutDrafts(segmentsBySet.get(lastWorking.id) ?? [], units) : [])
+    if (isGroupedSetType(lastType)) setWarmup(false)
+  }
+
+  function chooseSetType(type: LoggableSetType) {
+    setWorkingSetType(type)
+    if (isGroupedSetType(type)) {
+      setWarmup(false)
+      setBoutDrafts((drafts) => drafts.length > 0 ? drafts : [newBoutDraft(type, weight)])
+    } else {
+      setBoutDrafts([])
+    }
   }
 
   function startEditing(set: ExerciseSet) {
@@ -332,6 +365,10 @@ export default function GuidedExerciseLogCard({
       setWeight(String(weightValue))
     }
     setReps(String(repsValue))
+    if (isGroupedSetType(workingSetType) && !warmup) {
+      setWeight(quickDraft.weight as string)
+      return
+    }
     // Auto-submit after a short delay
     setTimeout(() => {
       // Capture the complete draft at click time. React may render new input
@@ -456,8 +493,8 @@ export default function GuidedExerciseLogCard({
           {visibleRows.length > 0 ? (
             <>
               <div className={`${isUnilateral
-                ? 'grid grid-cols-[auto_minmax(4.5rem,auto)_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'
-                : 'grid grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'} items-center gap-3 pb-2 text-xs uppercase text-muted-deep`}>
+                ? 'hidden sm:grid sm:grid-cols-[auto_minmax(4.5rem,auto)_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'
+                : 'hidden sm:grid sm:grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'} items-center gap-3 pb-2 text-xs uppercase text-muted-deep`}>
                 <span>Set</span>
                 {isUnilateral && <span>Side</span>}
                 <span>Reps</span>
@@ -469,28 +506,31 @@ export default function GuidedExerciseLogCard({
               </div>
               {visibleRows.map((s, i) => (
                 <div key={s.id} className="border-t border-ink/[0.07]">
-                  <div className={`${isUnilateral
-                    ? 'grid grid-cols-[auto_minmax(4.5rem,auto)_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'
-                    : 'grid grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'} items-center gap-3 py-2 tabular-nums`}>
+                  <div className={`grid grid-cols-2 ${isUnilateral
+                    ? 'sm:grid-cols-[auto_minmax(4.5rem,auto)_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'
+                    : 'sm:grid-cols-[auto_1fr_1fr_minmax(4.5rem,auto)_1fr_auto_auto'} items-center gap-3 py-2 tabular-nums`}>
                     <span className={`text-xs ${s.isWarmup ? 'text-brand' : 'text-muted'}`}>
+                      <span className="sm:hidden">Set </span>
                       {s.isWarmup ? 'W' : i + 1}
                     </span>
                     {isUnilateral && <span className="text-xs text-muted-deep">{s.side ?? '—'}</span>}
                     <span className="text-sm text-ink">
+                      <span className="sm:hidden">Reps: </span>
                       {s.reps ?? '—'}{s.partialReps != null ? ` +${s.partialReps} partial` : ''}
                     </span>
                     <span className="text-sm text-ink">
                       {s.weightKg != null ? Number(kgToDisplay(s.weightKg, units).toFixed(1)) : '—'} {units}
                     </span>
                     <span className="text-xs text-muted-deep">{SET_TYPE_LABELS[effectiveSetType(s)]}</span>
-                    <span className="text-sm text-ink">{s.rir ?? '—'}</span>
+                    <span className="text-sm text-ink"><span className="sm:hidden">RIR: </span>{s.rir ?? '—'}</span>
                     <span className="text-xs text-muted-deep" title={`${Math.round(effectiveLoad(s))} kg-reps`}>
+                      <span className="sm:hidden">Load: </span>
                       {Math.round(effectiveLoad(s))}
                     </span>
                     {editingSetId === s.id ? (
                       <span className="text-xs text-muted-deep">Editing</span>
                     ) : (
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 sm:col-span-1">
                         <Button
                           variant="tertiary" size="none" className="text-xs"
                           type="button"
@@ -662,6 +702,7 @@ export default function GuidedExerciseLogCard({
                       </div>
                     </div>
                   )}
+                  <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} />
                   {deleteConfirmId === s.id && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger/10 px-3 py-2 text-xs">
                       <span className="text-muted-deep">Delete this logged set? Derived totals will rebuild from the remaining rows.</span>
@@ -699,8 +740,9 @@ export default function GuidedExerciseLogCard({
       )}
 
       {/* Fast log controls */}
-      <div className="rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
+      <fieldset disabled={saving} aria-busy={saving} className="min-w-0 rounded-card border border-ink/[0.07] bg-surface px-4 py-3">
         <h3 className="ol-card-title mb-3 text-ink">Quick log</h3>
+        {isGroupedSetType(workingSetType) && <p className="mb-3 text-xs text-muted-deep">Quick buttons fill the parent bout. Add follow-on bouts, then log the complete group.</p>}
         <div className="grid grid-cols-2 gap-3">
           <Button
             variant="selected"
@@ -757,6 +799,7 @@ export default function GuidedExerciseLogCard({
           <div>
             <label className="mb-1 block text-xs text-muted-deep">Reps</label>
             <input
+              aria-label="Reps for new set"
               value={reps}
               onChange={(e) => setReps(e.target.value)}
               inputMode="numeric"
@@ -781,6 +824,7 @@ export default function GuidedExerciseLogCard({
           <div>
             <label className="mb-1 block text-xs text-muted-deep">Weight in {units === 'kg' ? 'kilograms' : 'pounds'}</label>
             <input
+              aria-label={`Weight for new set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
               inputMode="decimal"
@@ -788,6 +832,17 @@ export default function GuidedExerciseLogCard({
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>
+          <label className="min-w-0 text-xs text-muted-deep">
+            Multiplier
+            <input
+              aria-label="Multiplier for new set"
+              value={multiplier}
+              onChange={(event) => setMultiplier(event.target.value)}
+              inputMode="decimal"
+              placeholder="1"
+              className="mt-1 w-full min-w-0 rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+            />
+          </label>
           {isUnilateral && (
             <div>
               <label className="mb-1 block text-xs text-muted-deep">Side</label>
@@ -835,17 +890,22 @@ export default function GuidedExerciseLogCard({
           <select
             aria-label="Working set type"
             value={workingSetType}
-            onChange={(e) => setWorkingSetType(e.target.value as WorkingSetType)}
+            onChange={(e) => chooseSetType(e.target.value as LoggableSetType)}
             className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           >
-            {WORKING_SET_TYPE_VALUES.map((value) => (
+            {LOGGABLE_SET_TYPE_VALUES.map((value) => (
               <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
             ))}
           </select>
         </label>
 
-        <div className="mt-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        {isGroupedSetType(workingSetType) && (
+          <div className="mt-4 min-w-0">
+            <GroupedSetDraftEditor type={workingSetType} drafts={boutDrafts} onChange={setBoutDrafts} units={units} parentWeight={weight} />
+          </div>
+        )}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <Button
               variant="outline"
               size="xs"
@@ -871,7 +931,10 @@ export default function GuidedExerciseLogCard({
               <input
                 type="checkbox"
                 checked={warmup}
-                onChange={(e) => setWarmup(e.target.checked)}
+                onChange={(e) => {
+                  setWarmup(e.target.checked)
+                  if (e.target.checked && isGroupedSetType(workingSetType)) chooseSetType('normal')
+                }}
                 title="warm-up set"
                 className="h-4 w-4 accent-brand"
               />
@@ -888,7 +951,7 @@ export default function GuidedExerciseLogCard({
             Log Set
           </Button>
         </div>
-      </div>
+      </fieldset>
 
       {/* Navigation */}
       <div className="grid grid-cols-2 gap-3">
@@ -898,7 +961,7 @@ export default function GuidedExerciseLogCard({
           radius="card"
           type="button"
           onClick={onPrevious}
-          disabled={isFirst}
+          disabled={isFirst || saving}
           className="w-full"
         >
           ← Previous exercise
@@ -909,7 +972,7 @@ export default function GuidedExerciseLogCard({
           radius="card"
           type="button"
           onClick={onNext}
-          disabled={isLast}
+          disabled={isLast || saving}
           className="w-full"
         >
           Next exercise →

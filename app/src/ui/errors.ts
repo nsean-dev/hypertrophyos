@@ -4,6 +4,7 @@
 // the worst failure mode, so every mutation routes failures here and a toast tells
 // the user what happened without leaking storage or browser internals. main.tsx
 // also forwards unhandledrejection as a net.
+import { GroupedSetValidationError } from '../lib/groupedSet'
 
 export interface ErrorAction {
   label: string
@@ -133,6 +134,8 @@ export const STATIC_FAILURE_COPY: Record<string, string> = {
   'Could not replace exercise': 'The exercise was not replaced. This workout is unchanged.',
   'Could not save set': 'That set edit was not saved. The previously saved set is unchanged.',
   'Could not delete set': 'The set was not deleted. Your logged workout data is unchanged.',
+  'Could not save bout': 'That bout was not saved. Your existing group is unchanged; check the fields.',
+  'Could not delete bout': 'That bout was not deleted. Your existing group is unchanged.',
   'Could not save body metric': 'That body snapshot was not saved. Your existing body data is safe.',
   'Could not delete body metric': 'The body snapshot was not deleted. Your existing body data is unchanged.',
   'Could not save progress photo': 'That progress photo was not saved. Existing photos and workout data are safe.',
@@ -195,6 +198,9 @@ export function formatErrorMessage(
   context?: string,
   action?: ErrorAction,
 ): string {
+  if (err instanceof GroupedSetValidationError) {
+    return withNextStep(`${err.message} No saved data was changed.`, action)
+  }
   if (context === 'Import failed' || context === 'Restore failed' || context?.startsWith('Could not import ')) {
     return importFailureMessage(context ?? 'Import failed', err, action)
   }

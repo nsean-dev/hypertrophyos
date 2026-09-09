@@ -53,6 +53,7 @@ import {
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { computeStrength, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../engines/targets'
+import { GroupedSetValidationError, isGroupedSetType, validateGroupedBout } from '../lib/groupedSet'
 import {
   GENERATOR_CONFIG,
   generateWorkout,
@@ -4779,12 +4780,12 @@ export async function ungroupWorkoutExercises(
 
 // ---- Set logging -----------------------------------------------------------
 
-export async function logSet(
+function buildLoggedSet(
   workoutExerciseId: string,
   data: Partial<ExerciseSet>,
-): Promise<string> {
-  const count = await db.exerciseSets.where({ workoutExerciseId }).count()
-  const id = newId('s')
+  id: string,
+  setIndex: number,
+): ExerciseSet {
   const clean = sanitizeSetFields(data)
   const setType = canonicalSetType({
     setType: clean.setType,
@@ -4797,7 +4798,7 @@ export async function logSet(
   const set: ExerciseSet = {
     id,
     workoutExerciseId,
-    setIndex: count,
+    setIndex,
     reps: setType === 'timed' ? null : clean.reps ?? null,
     weightKg: setType === 'timed' ? null : clean.weightKg ?? null,
     durationS: clean.durationS ?? null,
@@ -4814,8 +4815,47 @@ export async function logSet(
     hitFailure: clean.hitFailure ?? false,
     loggedAt: validLoggedAt(data.loggedAt),
   }
-  await db.exerciseSets.put(set)
-  return id
+  return set
+}
+
+async function nextSetIndex(workoutExerciseId: string): Promise<number> {
+  const rows = await db.exerciseSets.where({ workoutExerciseId }).toArray()
+  return rows.reduce((next, row) => Math.max(next, row.setIndex + 1), 0)
+}
+
+export async function logSet(
+  workoutExerciseId: string,
+  data: Partial<ExerciseSet>,
+): Promise<string> {
+  return db.transaction('rw', db.exerciseSets, async () => {
+    const set = buildLoggedSet(workoutExerciseId, data, newId('s'), await nextSetIndex(workoutExerciseId))
+    await db.exerciseSets.put(set)
+    return set.id
+  })
+}
+
+/** Commit one logical set and every follow-on bout together, including index allocation. */
+export async function logGroupedSet(
+  workoutExerciseId: string,
+  data: Partial<ExerciseSet>,
+  bouts: readonly SetSegmentInput[],
+): Promise<string> {
+  // Capture the authored group before the transaction yields to another caller/UI update.
+  const parentData = { ...data }
+  const childBouts = bouts.map((bout) => ({ ...bout }))
+  if (!isGroupedSetType(parentData.setType) || parentData.isWarmup === true || (parentData.durationS ?? 0) !== 0) {
+    throw new GroupedSetValidationError('Grouped entry requires a non-warm-up, non-timed drop or myo set.')
+  }
+  validateGroupedBout(parentData, 'Parent set')
+  if (childBouts.length === 0) throw new GroupedSetValidationError('Add at least one follow-on bout before logging this group.')
+  childBouts.forEach((bout, index) => validateGroupedBout(bout, `Bout ${index + 1}`))
+  return db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
+    const parent = buildLoggedSet(workoutExerciseId, parentData, newId('s'), await nextSetIndex(workoutExerciseId))
+    const segments = childBouts.map((bout, index) => buildSetSegmentRecord(parent, index, newId('seg'), bout))
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.bulkAdd(segments)
+    return parent.id
+  })
 }
 
 export async function updateSet(
@@ -4833,7 +4873,7 @@ export async function updateSet(
     }
     const childCount = await db.exerciseSetSegments.where({ exerciseSetId: setId }).count()
     if (childCount > 0 && setType !== 'drop' && setType !== 'myo') {
-      throw new Error('Remove this set\'s drop/myo bouts before changing its type.')
+      throw new GroupedSetValidationError('Remove this set\'s drop/myo bouts before changing its type.')
     }
     const touchesTypeSemantics =
       'setType' in clean || 'isWarmup' in clean || 'durationS' in clean

@@ -317,6 +317,7 @@ export default function ActiveWorkout() {
         we={we}
         units={settings.units}
         onSetLogged={onSetLogged}
+        segmentsBySet={segmentsBySet}
         canUpdateProgram={canUpdateProgram}
       />
     )
@@ -556,6 +557,7 @@ export default function ActiveWorkout() {
               we={currentExercise}
               units={settings.units}
               onSetLogged={onSetLogged}
+              segmentsBySet={segmentsBySet}
               onPrevious={() => setGuidedIndex((index) => Math.max(0, index - 1))}
               onNext={() => setGuidedIndex((index) => Math.min(executionExerciseList.length - 1, index + 1))}
               isFirst={guidedIndex === 0}

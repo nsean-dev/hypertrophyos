@@ -402,6 +402,7 @@ import {
   listProgressPhotos,
   listSetSegments,
   logSet,
+  logGroupedSet,
   recommendTemplateProgression,
   moveProgramDay,
   moveProgramDayInList,
@@ -535,6 +536,68 @@ describe('grouped set child operations', () => {
   beforeEach(() => {
     atomicDb.reset()
     idControl.make = idGen()
+  })
+
+  it('logs one parent and ordered child bouts in the same transaction with inherited timestamps', async () => {
+    const id = await logGroupedSet('we1', { reps: 10, weightKg: 60, setType: 'drop', side: 'left', multiplier: 2, loggedAt: 5_000 }, [
+      { reps: 6, weightKg: 40, partialReps: 2, restSeconds: 0 },
+      { reps: 4, weightKg: 50, rir: 0, hitFailure: true, loggedAt: 5_100 },
+    ])
+    expect(await atomicDb.exerciseSets.toArray()).toEqual([expect.objectContaining({ id, setIndex: 0, side: 'left', multiplier: 2, reps: 10, setType: 'drop' })])
+    expect(await listSetSegments(id)).toEqual([
+      expect.objectContaining({ exerciseSetId: id, segmentIndex: 0, reps: 6, weightKg: 40, restSeconds: 0, loggedAt: 5_000 }),
+      expect.objectContaining({ exerciseSetId: id, segmentIndex: 1, reps: 4, weightKg: 50, hitFailure: true, loggedAt: 5_100 }),
+    ])
+    expect((await listSetSegments(id)).every((bout) => !('side' in bout) && !('multiplier' in bout))).toBe(true)
+    expect(atomicTransactionTables()).toEqual(['exerciseSets', 'exerciseSetSegments'])
+  })
+
+  it('preserves earlier sets and all-or-nothing writes after a child persistence failure', async () => {
+    const first = await logSet('we1', { reps: 8, weightKg: 60 })
+    const before = await atomicDb.exerciseSets.toArray()
+    atomicDb.failNext('exerciseSetSegments', 'bulkAdd')
+    await expect(logGroupedSet('we1', { reps: 8, setType: 'myo' }, [{ reps: 4 }])).rejects.toThrow(/injected/i)
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
+    expect(await atomicDb.exerciseSetSegments.toArray()).toEqual([])
+    expect(await atomicDb.exerciseSets.get(first)).toBeDefined()
+  })
+
+  it('captures parent and child input before asynchronous work begins', async () => {
+    const data: Partial<ExerciseSet> = { reps: 8, setType: 'drop' }
+    const bouts = [{ reps: 4, weightKg: 20 }]
+    const pending = logGroupedSet('we1', data, bouts)
+    data.reps = 99
+    bouts[0].reps = 0
+    bouts.push({ reps: 2, weightKg: 10 })
+    const id = await pending
+    expect((await atomicDb.exerciseSets.get(id))?.reps).toBe(8)
+    expect(await listSetSegments(id)).toEqual([expect.objectContaining({ reps: 4, weightKg: 20 })])
+  })
+
+  it('validates every bout before any source write, including invalid optional values', async () => {
+    for (const invalid of [{ reps: 0 }, { reps: 2.5 }, { reps: 3, weightKg: Infinity }, { reps: 3, rir: 11 }, { reps: 3, restSeconds: -1 }, { reps: 3, loggedAt: -1 }]) {
+      await expect(logGroupedSet('we1', { reps: 8, setType: 'drop' }, [{ reps: 5 }, invalid])).rejects.toThrow()
+      expect(await atomicDb.exerciseSets.count()).toBe(0)
+      expect(await atomicDb.exerciseSetSegments.count()).toBe(0)
+    }
+    for (const invalid of [{ reps: 0, setType: 'drop' as const }, { reps: 8, setType: 'normal' as const }, { reps: 8, setType: 'myo' as const, isWarmup: true }, { reps: 8, setType: 'drop' as const, durationS: 10 }]) {
+      await expect(logGroupedSet('we1', invalid, [{ reps: 3 }])).rejects.toThrow()
+    }
+    await expect(logGroupedSet('we1', { reps: 8, setType: 'myo' }, [])).rejects.toThrow(/at least one/i)
+    expect(await atomicDb.exerciseSets.count()).toBe(0)
+  })
+
+  it('keeps distinct parent indexes after deletions and across repeated ordinary/grouped calls', async () => {
+    const first = await logSet('we1', { reps: 8 })
+    await logSet('we1', { reps: 8 })
+    await deleteSet(first)
+    const grouped = await logGroupedSet('we1', { reps: 8, setType: 'myo' }, [{ reps: 4 }])
+    const next = await logGroupedSet('we1', { reps: 8, setType: 'drop' }, [{ reps: 2 }])
+    const ordinary = await logSet('we1', { reps: 8 })
+    expect((await atomicDb.exerciseSets.toArray()).map((row) => row.setIndex)).toEqual([1, 2, 3, 4])
+    expect(new Set([grouped, next, ordinary]).size).toBe(3)
+    expect((await listSetSegments(grouped)).map((bout) => bout.reps)).toEqual([4])
+    expect((await listSetSegments(next)).map((bout) => bout.reps)).toEqual([2])
   })
 
   it('creates, updates, orders, batches, and gaplessly deletes child bouts', async () => {

@@ -68,11 +68,18 @@ transaction:
 4. Put the parent and children together, defaulting child timestamps to the parent timestamp.
 5. Return the parent id only after the transaction commits.
 
+The operation captures the authored parent and child inputs before yielding, so later caller edits
+cannot change an in-flight group. Ordinary and grouped set saves both allocate their next parent
+index inside a write transaction, after the highest surviving index; deleting an earlier parent
+must not make the next logged set reuse an existing index.
+
 If validation or persistence fails, neither a parent nor a child may remain. The standard and guided
 forms retain every parent and child draft for correction/retry and surface the error through the
-existing shared error path. The submit action is guarded against double activation.
+existing shared error path. Authored-field validation identifies the field to correct; storage
+exception details remain private. The submit action is guarded against double activation, and
+guided Previous/Next controls are disabled while a new set is saving.
 
-Existing `logSet` behavior is unchanged for ordinary and warm-up rows. Existing child CRUD
+Existing `logSet` field normalization and rest behavior are unchanged for ordinary and warm-up rows. Existing child CRUD
 operations remain the correction path for already-persisted groups.
 
 ## Existing grouped-set editing
@@ -90,7 +97,8 @@ Every persisted drop/myo parent in the standard and guided strength logger rende
 - If the last child is deleted, the typed parent remains visible with an empty builder. The user may
   add a replacement child or change the parent type through the existing set editor.
 - Changing a parent away from drop/myo remains rejected while children exist. The UI reports that
-  failure rather than deleting children.
+  failure with a remove-bouts instruction rather than deleting children; the standard type selector
+  continues to display the saved type after a rejected change.
 - Deleting the parent uses the existing cascading `deleteSet` operation.
 
 Completed-workout and Exercise History surfaces continue to use the already implemented read-only

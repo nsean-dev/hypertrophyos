@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
+import { Fragment, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
 import {
   logSet,
+  logGroupedSet,
   updateSet,
   deleteSet,
   removeWorkoutExercise,
@@ -18,10 +19,9 @@ import {
   effectiveSetType,
   SET_TYPE_LABELS,
   SET_TYPE_VALUES,
-  WORKING_SET_TYPE_VALUES,
-  type WorkingSetType,
 } from '../../lib/setType'
-import { effectiveLoad } from '../../lib/volume'
+import { copyBoutDrafts, isGroupedSetType, LOGGABLE_SET_TYPE_VALUES, newBoutDraft, parseBoutDraft, type BoutDraft, type LoggableSetType } from '../../lib/groupedSet'
+import { effectiveLoad, type SetSegmentsBySet } from '../../lib/volume'
 import { Button } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import { usePlanConfig, usePreviousExercisePerformance } from '../../ui/hooks'
@@ -29,8 +29,10 @@ import EmptyState from '../../ui/EmptyState'
 import PlateBreakdown from './PlateBreakdown'
 import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
+import GroupedSetDraftEditor from './GroupedSetDraftEditor'
+import SetSegmentEditor from './SetSegmentEditor'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
-import type { ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -45,11 +47,13 @@ export default function ExerciseLogCard({
   units,
   onSetLogged,
   canUpdateProgram = false,
+  segmentsBySet = new Map(),
 }: {
   we: WorkoutExercise
   units: Units
   onSetLogged: (restSeconds?: number | null) => void
   canUpdateProgram?: boolean
+  segmentsBySet?: SetSegmentsBySet
 }) {
   const exercise = getExercise(we.exerciseId)
   const plan = usePlanConfig()
@@ -69,9 +73,12 @@ export default function ExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
-  const [workingSetType, setWorkingSetType] = useState<WorkingSetType>(
+  const [workingSetType, setWorkingSetType] = useState<LoggableSetType>(
     we.setType === 'backoff' || we.setType === 'amrap' ? we.setType : 'normal',
   )
+  const [boutDrafts, setBoutDrafts] = useState<BoutDraft[]>([])
+  const [saving, setSaving] = useState(false)
+  const saveLock = useRef(false)
   const [showWarmups, setShowWarmups] = useState(true)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [replaceBusy, setReplaceBusy] = useState(false)
@@ -142,6 +149,7 @@ export default function ExerciseLogCard({
       : []
 
   async function add() {
+    if (saveLock.current) return
     const r = parseNonNegative(reps)
     const wDisplay = parseNonNegative(weight)
     const partial = parseNonNegative(partialReps)
@@ -153,8 +161,10 @@ export default function ExerciseLogCard({
       reportError(new Error('Choose left or right before logging a unilateral set.'), 'Could not log set')
       return
     }
+    saveLock.current = true
+    setSaving(true)
     try {
-      await logSet(we.id, {
+      const data: Partial<ExerciseSet> = {
         reps: r,
         weightKg,
         isWarmup: warmup,
@@ -165,11 +175,23 @@ export default function ExerciseLogCard({
         hitFailure,
         note: cleanNote || null,
         ...(isUnilateral ? { side: side || null } : {}),
-      })
+      }
+      if (isGroupedSetType(workingSetType) && !warmup) {
+        const parent = parseBoutDraft({ reps, partialReps, weight, rir, hitFailure, restSeconds: '' }, units, 'Parent set')
+        await logGroupedSet(we.id, { ...data, reps: parent.reps, partialReps: parent.partialReps, weightKg: parent.weightKg, rir: parent.rir },
+          boutDrafts.map((draft, index) => parseBoutDraft(draft, units, `Bout ${index + 1}`)))
+      } else {
+        await logSet(we.id, data)
+      }
     } catch (err) {
-      reportError(err, 'Could not log set', { label: 'Retry', onClick: () => void add() })
+      if (isGroupedSetType(workingSetType)) reportError(err, 'Could not log set')
+      else reportError(err, 'Could not log set', { label: 'Retry', onClick: () => void add() })
       return
+    } finally {
+      saveLock.current = false
+      setSaving(false)
     }
+    setBoutDrafts([])
     setReps('')
     setPartialReps('')
     setWeight('')
@@ -245,9 +267,21 @@ export default function ExerciseLogCard({
     setMultiplier(lastWorking.multiplier !== 1 ? String(lastWorking.multiplier) : '')
     setRir(lastWorking.rir != null ? String(lastWorking.rir) : '')
     setHitFailure(lastWorking.hitFailure === true)
-    setSide(isUnilateral ? lastWorking.side ?? '' : '')
     const lastType = effectiveSetType(lastWorking)
-    setWorkingSetType(lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
+    if (!isGroupedSetType(lastType)) setSide(isUnilateral ? lastWorking.side ?? '' : '')
+    setWorkingSetType(isGroupedSetType(lastType) || lastType === 'backoff' || lastType === 'amrap' ? lastType : 'normal')
+    setBoutDrafts(isGroupedSetType(lastType) ? copyBoutDrafts(segmentsBySet.get(lastWorking.id) ?? [], units) : [])
+    if (isGroupedSetType(lastType)) setWarmup(false)
+  }
+
+  function chooseSetType(type: LoggableSetType) {
+    setWorkingSetType(type)
+    if (isGroupedSetType(type)) {
+      setWarmup(false)
+      setBoutDrafts((drafts) => drafts.length > 0 ? drafts : [newBoutDraft(type, weight)])
+    } else {
+      setBoutDrafts([])
+    }
   }
 
   return (
@@ -446,7 +480,10 @@ export default function ExerciseLogCard({
                 <span className="col-span-full">Note</span>
               </div>
               {visibleRows.map((s, i) => (
-                <SetRow key={s.id} index={i} set={s} units={units} unilateral={isUnilateral} />
+                <Fragment key={s.id}>
+                  <SetRow index={i} set={s} units={units} unilateral={isUnilateral} />
+                  <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} />
+                </Fragment>
               ))}
             </>
           ) : (
@@ -455,143 +492,156 @@ export default function ExerciseLogCard({
         </div>
       )}
 
-      <div className={`workout-log-grid ${isUnilateral ? 'workout-log-grid--unilateral' : ''} items-center border-t border-ink/[0.07] px-3 py-2 tabular-nums`}>
-        <Button
-          variant="tertiary"
-          size="none"
-          radius="md"
-          type="button"
-          onClick={prefillFromLast}
-          disabled={!lastWorking}
-          title="Copy last set"
-          className="workout-log-copy text-xs"
-        >
-          Copy
-        </Button>
-        {isUnilateral && (
-          <label className="workout-log-field workout-log-side">
-            <span data-label="Side" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+      <fieldset disabled={saving} aria-busy={saving} className="min-w-0">
+        <div className={`workout-log-grid ${isUnilateral ? 'workout-log-grid--unilateral' : ''} items-center border-t border-ink/[0.07] px-3 py-2 tabular-nums`}>
+          <Button
+            variant="tertiary"
+            size="none"
+            radius="md"
+            type="button"
+            onClick={prefillFromLast}
+            disabled={!lastWorking}
+            title="Copy last set"
+            className="workout-log-copy text-xs"
+          >
+            Copy
+          </Button>
+          {isUnilateral && (
+            <label className="workout-log-field workout-log-side">
+              <span data-label="Side" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+              <select
+                aria-label="Side for new set"
+                value={side}
+                onChange={(e) => setSide(e.target.value as ExerciseSetSide | '')}
+                className="w-full rounded-md border border-ink/10 bg-base-deep px-1 py-1.5 text-xs text-ink"
+              >
+                <option value="">Choose side</option>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+              </select>
+            </label>
+          )}
+          <label className="workout-log-field workout-log-reps">
+            <span data-label="Reps" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              value={reps}
+              onChange={(e) => setReps(e.target.value)}
+              inputMode="numeric"
+              placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+              className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          <label className="workout-log-field workout-log-partial">
+            <span data-label="Partial reps" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              value={partialReps}
+              onChange={(e) => setPartialReps(e.target.value)}
+              inputMode="numeric"
+              placeholder="0"
+              title="partial reps"
+              className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          <label className="workout-log-field workout-log-weight">
+            <span data-label={`Weight (${units})`} className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              value={weight}
+              onChange={(e) => setWeight(e.target.value)}
+              inputMode="decimal"
+              placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
+              className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          <label className="workout-log-field workout-log-multiplier">
+            <span data-label="Multiplier" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              value={multiplier}
+              onChange={(e) => setMultiplier(e.target.value)}
+              inputMode="decimal"
+              placeholder="1"
+              title="multiplier"
+              className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          <label className="workout-log-field workout-log-rir">
+            <span data-label="RIR" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              value={rir}
+              onChange={(e) => setRir(e.target.value)}
+              inputMode="numeric"
+              placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
+              title="reps in reserve"
+              className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          <label className="workout-log-checkbox workout-log-failure">
+            <span data-label="Failure" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              type="checkbox"
+              checked={hitFailure}
+              onChange={(e) => setHitFailure(e.target.checked)}
+              title="failure / no more reps"
+              aria-label="Failure / no more reps"
+              className="mx-auto h-4 w-4 accent-brand"
+            />
+          </label>
+          <label className="workout-log-checkbox workout-log-warmup">
+            <span data-label="Warm-up" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
+            <input
+              type="checkbox"
+              checked={warmup}
+              onChange={(e) => {
+                setWarmup(e.target.checked)
+                if (e.target.checked && isGroupedSetType(workingSetType)) chooseSetType('normal')
+              }}
+              title="warm-up set"
+              aria-label="Warm-up set"
+              className="mx-auto h-4 w-4 accent-brand"
+            />
+          </label>
+          {!isGroupedSetType(workingSetType) && <Button
+            variant="primary"
+            size="xs"
+            radius="md"
+            type="button"
+            onClick={add}
+            className="workout-log-add"
+          >
+            +
+          </Button>}
+          <label className="workout-log-field workout-log-note text-xs text-muted-deep">
+            <span data-label="Note (optional)" className="workout-log-field-label" />
+            <input
+              aria-label="Set note"
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Technique cue or set context"
+              className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
+            />
+          </label>
+          <label className="workout-log-field workout-log-type text-xs text-muted-deep">
+            <span data-label="Working set type" className="workout-log-field-label" />
             <select
-              aria-label="Side for new set"
-              value={side}
-              onChange={(e) => setSide(e.target.value as ExerciseSetSide | '')}
-              className="w-full rounded-md border border-ink/10 bg-base-deep px-1 py-1.5 text-xs text-ink"
+              aria-label="Working set type"
+              value={workingSetType}
+              onChange={(e) => chooseSetType(e.target.value as LoggableSetType)}
+              className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
             >
-              <option value="">Choose side</option>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
+              {LOGGABLE_SET_TYPE_VALUES.map((value) => (
+                <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
+              ))}
             </select>
           </label>
+        </div>
+        {isGroupedSetType(workingSetType) && (
+          <div className="min-w-0 px-3 pb-3">
+            <GroupedSetDraftEditor type={workingSetType} drafts={boutDrafts} onChange={setBoutDrafts} units={units} parentWeight={weight} />
+            <Button type="button" onClick={add} className="mt-3 w-full" aria-label="Log grouped set">
+              {saving ? 'Saving group…' : 'Log grouped set'}
+            </Button>
+          </div>
         )}
-        <label className="workout-log-field workout-log-reps">
-          <span data-label="Reps" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            value={reps}
-            onChange={(e) => setReps(e.target.value)}
-            inputMode="numeric"
-            placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
-            className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="workout-log-field workout-log-partial">
-          <span data-label="Partial reps" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            value={partialReps}
-            onChange={(e) => setPartialReps(e.target.value)}
-            inputMode="numeric"
-            placeholder="0"
-            title="partial reps"
-            className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="workout-log-field workout-log-weight">
-          <span data-label={`Weight (${units})`} className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            value={weight}
-            onChange={(e) => setWeight(e.target.value)}
-            inputMode="decimal"
-            placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
-            className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="workout-log-field workout-log-multiplier">
-          <span data-label="Multiplier" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            value={multiplier}
-            onChange={(e) => setMultiplier(e.target.value)}
-            inputMode="decimal"
-            placeholder="1"
-            title="multiplier"
-            className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="workout-log-field workout-log-rir">
-          <span data-label="RIR" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            value={rir}
-            onChange={(e) => setRir(e.target.value)}
-            inputMode="numeric"
-            placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
-            title="reps in reserve"
-            className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="workout-log-checkbox workout-log-failure">
-          <span data-label="Failure" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            type="checkbox"
-            checked={hitFailure}
-            onChange={(e) => setHitFailure(e.target.checked)}
-            title="failure / no more reps"
-            aria-label="Failure / no more reps"
-            className="mx-auto h-4 w-4 accent-brand"
-          />
-        </label>
-        <label className="workout-log-checkbox workout-log-warmup">
-          <span data-label="Warm-up" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
-          <input
-            type="checkbox"
-            checked={warmup}
-            onChange={(e) => setWarmup(e.target.checked)}
-            title="warm-up set"
-            aria-label="Warm-up set"
-            className="mx-auto h-4 w-4 accent-brand"
-          />
-        </label>
-        <Button
-          variant="primary"
-          size="xs"
-          radius="md"
-          type="button"
-          onClick={add}
-          className="workout-log-add"
-        >
-          +
-        </Button>
-        <label className="workout-log-field workout-log-note text-xs text-muted-deep">
-          <span data-label="Note (optional)" className="workout-log-field-label" />
-          <input
-            aria-label="Set note"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Technique cue or set context"
-            className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          />
-        </label>
-        <label className="workout-log-field workout-log-type text-xs text-muted-deep">
-          <span data-label="Working set type" className="workout-log-field-label" />
-          <select
-            aria-label="Working set type"
-            value={workingSetType}
-            onChange={(e) => setWorkingSetType(e.target.value as WorkingSetType)}
-            className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
-          >
-            {WORKING_SET_TYPE_VALUES.map((value) => (
-              <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
-            ))}
-          </select>
-        </label>
-      </div>
+      </fieldset>
       <ExerciseFeedbackControl exerciseId={exercise.id} compact />
     </div>
   )
@@ -732,7 +782,7 @@ function SetRow({
       <label className="workout-log-field workout-log-type">
         <span data-label={`Type for set ${index + 1}`} className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
         <select
-          defaultValue={setType}
+          value={setType}
           onChange={(e) => {
             const patch = { setType: e.target.value as SetType }
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))

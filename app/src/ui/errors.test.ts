@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STATIC_FAILURE_COPY, formatErrorMessage, reportError, subscribeError, surface } from './errors'
+import { newBoutDraft, parseBoutDraft } from '../lib/groupedSet'
 
 describe('error surface helpers', () => {
   beforeEach(() => {
@@ -8,6 +9,21 @@ describe('error surface helpers', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
+  })
+
+  it('shows actionable grouped-field guidance while keeping storage failures private', () => {
+    let validationError: unknown
+    try {
+      parseBoutDraft({ ...newBoutDraft('myo'), reps: '2.5' }, 'kg', 'Bout 2')
+    } catch (error) {
+      validationError = error
+    }
+    expect(formatErrorMessage(validationError, 'Could not log set')).toBe(
+      'Bout 2 reps must be a positive whole number. No saved data was changed. Try again.',
+    )
+    expect(formatErrorMessage(new Error('Private DB path /secret'), 'Could not save bout')).toBe(
+      'That bout was not saved. Your existing group is unchanged; check the fields. Try again.',
+    )
   })
 
   it('keeps exception detail in the console but renders safe actionable copy', () => {

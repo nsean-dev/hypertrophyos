@@ -2,6 +2,30 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Completed drop-set and myo-rep entry (2026-09-09):** Standard and guided strength
+  loggers now author a parent plus ordered follow-on bouts in one transaction over the existing
+  SetSegment source model. Both expose saved-bout add/edit/confirmed-delete controls, preserve
+  drafts after failed writes, and guard pending submissions. Copy Last carries ordered child bouts
+  and retains the selected unilateral side; guided quick buttons prefill grouped parents without
+  saving early. Ordinary rest starts once after the full group saves; child corrections do not
+  restart rest or advance guided mode. Guided logging now exposes the parent multiplier, and its
+  saved rows stack on phones. Field-validation errors identify the correction needed, while storage
+  exceptions stay private. Parent type changes cannot hide or delete existing children.
+  `Grouped-Set-Logging-Spec.md` supplies the reviewed entry contract; planned defaults, derived
+  strength/PR/progression counts, Dexie v11, JSON backup v9, and parent-only CSV remain intact.
+  Review also fixed parent index reuse after deletion: ordinary and grouped creation now allocate
+  indexes inside their write transaction, and grouped saves capture inputs before yielding.
+  Verification: focused operation, parsing, logger, and error tests (381 passed); live standard and
+  guided entry/correction/Copy Last at 320px and 375px with no horizontal overflow and 44px touch
+  controls; saved groups and edits survived reload, derived volume matched the parent plus children,
+  and the final prescribed grouped set advanced guided mode exactly once. Primary's newer logger
+  tests and saved-weight accessibility labels were retained; the combined logger checks passed
+  (113 tests across four files). Release gates passed:
+  `npm --prefix app run lint`, `npm --prefix app run test -- --maxWorkers=2`,
+  `npm --prefix app run build` (TypeScript, Vite, public-build validation), and `git diff --check`.
+  A default-concurrency integration run ended in a native process crash; the complete two-worker
+  rerun passed without any application change.
+
 - **P4 — Hardened custom-exercise reference protection coverage (2026-09-09):** Expanded the pure
   reference-snapshot tests across workout-use counts, template slots, cycle replacements, Plan and
   GymProfile station maps, and program focus references. Added zero/negative count boundaries,
