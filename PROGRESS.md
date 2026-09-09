@@ -4229,3 +4229,35 @@ go red, which is worse than none. Closing it needs a stateful plan fixture that 
 which is a harness rebuild rather than a test, so it was left with the reason recorded.
 
 Gates: lint green, test green (1728 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-09 - P4: verify exercise detail contracts (task 505)
+
+Most of the task's criteria were **already covered** and are not restated: the not-found state,
+canonical muscle labels (the tests assert "Chest"/"Triceps", never raw ids), image alts, instruction
+ordering, the custom-exercise tracking cue, offline photo saving including a partial result, and the
+text-only case with no images.
+
+The gap was the **instruction loader**, which had never run in any test at all. Instruction text is
+fetched on demand rather than bundled, and every existing test mocks `bundledInstructionsLoaded` as
+`true`, so the effect returned immediately and neither its success nor its failure path was ever
+exercised.
+
+Two properties pinned:
+- **a failed instruction fetch is reported and leaves the rest of the screen readable.** The
+  component's own comment calls this deliberate - how to perform the movement is reference material,
+  so losing it must not cost the lifter the muscles worked, the images, or the way back to history.
+  That intent had no test behind it;
+- **an exercise with no instructions omits the list entirely** rather than rendering an empty one,
+  which reads as a loading bug.
+
+| mutation | caught by |
+| --- | --- |
+| swallow the instruction load failure silently | reports the failure and leaves the rest readable |
+| render the instruction list even when empty | omits the instruction list entirely |
+
+`tsc -b` caught the seventh type error of this series: `afterEach` was used without being imported
+from vitest. The suite ran it happily.
+
+Gates: lint green, test green (1736 passed / 125 files - that total includes a parallel agent's
+uncommitted work in `customExerciseReferences.test.ts`; this change adds 2), build green,
+`git diff --check` green.

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Exercise } from '../../types'
 import ExerciseDetail from './ExerciseDetail'
@@ -25,6 +25,22 @@ const offlineImageMocks = vi.hoisted(() => ({
   cacheImageUrls: vi.fn(),
 }))
 
+/*
+ * Instruction loading is controllable so its FAILURE path can be reached. Every test below runs
+ * with `loaded: true`, which makes the effect return immediately - so until now the loader itself
+ * had never run, successfully or otherwise.
+ */
+const instructionMocks = vi.hoisted(() => ({
+  loaded: true,
+  load: vi.fn(async () => undefined as unknown),
+  reportError: vi.fn(),
+}))
+
+vi.mock('../../ui/errors', () => ({
+  reportError: (...args: unknown[]) => instructionMocks.reportError(...args),
+  surface: async (promise: Promise<unknown>) => promise,
+}))
+
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }))
@@ -41,8 +57,8 @@ vi.mock('../../db/content', () => ({
   // Instruction steps are fetched on demand rather than bundled. These fixtures already provide
   // `instructions` on the exercise itself, so the loader is reported as already-satisfied and the
   // screen renders them straight away without a network round trip.
-  bundledInstructionsLoaded: () => true,
-  loadBundledInstructions: () => Promise.resolve(),
+  bundledInstructionsLoaded: () => instructionMocks.loaded,
+  loadBundledInstructions: () => instructionMocks.load(),
 }))
 
 vi.mock('../../db/operations', () => ({
@@ -217,5 +233,47 @@ describe('ExerciseDetail', () => {
     await vi.waitFor(() => {
       expect(routerMocks.navigate).toHaveBeenCalledWith('/workout/workout-42')
     })
+  })
+})
+
+/*
+ * Instruction text is fetched on demand rather than bundled, and the component deliberately treats
+ * a failed fetch as "reference material missing, screen still usable". Nothing pinned either half:
+ * every test above runs with the loader reported as already-satisfied, so the fetch never ran.
+ */
+describe('ExerciseDetail when instruction text cannot be loaded', () => {
+  afterEach(() => {
+    instructionMocks.loaded = true
+    instructionMocks.load.mockReset().mockResolvedValue(undefined)
+    instructionMocks.reportError.mockReset()
+  })
+
+  it('reports the failure and leaves the rest of the exercise readable', async () => {
+    instructionMocks.loaded = false
+    instructionMocks.load.mockRejectedValue(new Error('instructions unavailable'))
+    mocks.getExercise.mockReturnValue({ ...exercise, instructions: [] })
+
+    renderDetail()
+
+    await waitFor(() => expect(instructionMocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Could not load exercise instructions',
+    ))
+    /*
+     * The point of the catch: how to perform the movement is reference material, so losing it must
+     * not cost the lifter the muscles worked, the images, or the way back to history.
+     */
+    expect(screen.getByRole('heading', { name: exercise.name })).toBeVisible()
+    expect(screen.getByText('Chest', { exact: true })).toBeVisible()
+    expect(screen.getByRole('img', { name: `${exercise.name} start` })).toBeVisible()
+  })
+
+  it('omits the instruction list entirely rather than rendering an empty one', () => {
+    mocks.getExercise.mockReturnValue({ ...exercise, instructions: [] })
+
+    renderDetail()
+
+    // Absent, not empty scaffolding - a bare heading over nothing reads as a loading bug.
+    expect(screen.queryByRole('list')).toBeNull()
   })
 })
