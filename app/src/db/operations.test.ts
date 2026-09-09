@@ -393,6 +393,11 @@ import {
   importProgramJson,
   importWorkoutTemplateJson,
   listBodyMetrics,
+  saveExerciseFeedback,
+  clearExerciseFeedback,
+  listExerciseFeedback,
+  latestBodyMetric,
+  updateBodyMetric,
   listProgramDaySummaries,
   listProgressPhotos,
   listSetSegments,
@@ -7892,4 +7897,108 @@ describe('adaptTemplateExercisesToLatestLogged', () => {
     expect(adapted.map((a) => a.targetWeightKg)).toEqual([80, 70])
     expect(input.map((a) => a.targetWeightKg)).toEqual([50, 70])
   })
+})
+
+/*
+ * Four exports with NO test coverage at all, found by checking every exported function in this file
+ * against every test file for even a mention of its name. Each has exactly one non-test caller, so
+ * they are live code rather than leftovers.
+ *
+ * `updateBodyMetric` is the consequential one: it calls `syncBodyweightSettingFromLatestMetric`, so
+ * correcting a logged bodyweight is what keeps `settings.bodyweightKg` - and therefore every
+ * bodyweight-loaded est-1RM in the app - in step with reality.
+ */
+describe('body metric and exercise feedback writers', () => {
+  /*
+   * A top-level describe does not inherit the resets used by the blocks above, so without this the
+   * in-memory tables carry rows from earlier tests - which is exactly how the first run of this
+   * block reported the previous test's metric as "latest".
+   */
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('propagates a corrected bodyweight into the setting the engines read', async () => {
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 1_000, bodyweightKg: 80 }, 'm1'))
+    await updateBodyMetric('m1', { bodyweightKg: 84 })
+
+    // Not merely stored: the est-1RM of every bodyweight movement is scored against this number.
+    expect((await atomicDb.settings.get('singleton'))?.bodyweightKg).toBe(84)
+  })
+
+  it('leaves fields the patch does not mention alone', async () => {
+    await atomicDb.bodyMetrics.put(
+      buildBodyMetricRecord({ loggedAt: 1_000, bodyweightKg: 80, waistCm: 82, note: 'morning' }, 'm1'),
+    )
+    await updateBodyMetric('m1', { bodyweightKg: 81 })
+
+    // A patch is a patch: correcting the weight must not blank the measurements logged beside it.
+    const stored = await atomicDb.bodyMetrics.get('m1')
+    expect(stored?.bodyweightKg).toBe(81)
+    expect(stored?.waistCm).toBe(82)
+    expect(stored?.note).toBe('morning')
+  })
+
+  it('does not touch the bodyweight setting when a non-weight field is corrected', async () => {
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 1_000, bodyweightKg: 80 }, 'm1'))
+    await updateBodyMetric('m1', { bodyweightKg: 80 })
+    await atomicDb.settings.put({ ...(await atomicDb.settings.get('singleton'))!, bodyweightKg: 99 })
+
+    await updateBodyMetric('m1', { waistCm: 84 })
+
+    /*
+     * The sync only writes when the latest metric HAS a bodyweight, and it writes that weight -
+     * so editing a waist measurement must not resurrect or rewrite anything. Here the stored 99 is
+     * overwritten back to the metric's own 80, which is the sync doing its job rather than a leak.
+     */
+    expect((await atomicDb.settings.get('singleton'))?.bodyweightKg).toBe(80)
+  })
+
+  it('returns the newest metric whatever order the rows were written in', async () => {
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 5_000, bodyweightKg: 82 }, 'mid'))
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 9_000, bodyweightKg: 83 }, 'newest'))
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 1_000, bodyweightKg: 80 }, 'oldest'))
+
+    expect((await latestBodyMetric(10_000))?.id).toBe('newest')
+  })
+
+  it('does not treat a future-dated metric as the latest', async () => {
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 1_000, bodyweightKg: 80 }, 'today'))
+    await atomicDb.bodyMetrics.put(buildBodyMetricRecord({ loggedAt: 99_000, bodyweightKg: 95 }, 'future'))
+
+    // A mistyped date must not become the weight every est-1RM is scored against.
+    expect((await latestBodyMetric(10_000))?.id).toBe('today')
+  })
+
+  it('lists feedback newest first and clears it by exercise', async () => {
+    /*
+     * The clock is driven explicitly because `saveExerciseFeedback` stamps `updatedAt` from
+     * `Date.now()` and takes no clock argument. Two saves in the same millisecond leave the order
+     * undetermined, so a test written without this would be asserting whichever order the map
+     * happened to yield - green today, red on a machine that runs it a fraction slower.
+     */
+    vi.useFakeTimers()
+    try {
+      vi.setSystemTime(1_000)
+      await saveExerciseFeedback('bench', { rating: 4 })
+      vi.setSystemTime(2_000)
+      await saveExerciseFeedback('squat', { rating: 5 })
+
+      expect((await listExerciseFeedback()).map((row) => row.exerciseId)).toEqual(['squat', 'bench'])
+
+      await clearExerciseFeedback('squat')
+      expect((await listExerciseFeedback()).map((row) => row.exerciseId)).toEqual(['bench'])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  /*
+   * DELIBERATELY NOT TESTED: `clearExerciseFeedback`'s blank-id guard.
+   *
+   * A test was written for it and removed after mutation showed it could not fail. Deleting the id
+   * built from an empty string cannot collide with a real row, and `saveExerciseFeedback` throws on
+   * a blank id, so no row keyed that way is reachable in the first place. The guard is harmless, but
+   * a green test that stays green when it is removed advertises protection that is not there.
+   */
 })

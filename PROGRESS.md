@@ -4261,3 +4261,41 @@ from vitest. The suite ran it happily.
 Gates: lint green, test green (1736 passed / 125 files - that total includes a parallel agent's
 uncommitted work in `customExerciseReferences.test.ts`; this change adds 2), build green,
 `git diff --check` green.
+
+## 2026-09-09 - P4: verify body metric and feedback writers (task 508)
+
+Found by measurement, not intuition: every exported function in `operations.ts` was checked against
+every test file for even a mention of its name. **Seven had none.** Four are covered here; each has
+exactly one non-test caller, so they are live code rather than leftovers.
+
+The consequential one is `updateBodyMetric`, which calls `syncBodyweightSettingFromLatestMetric`.
+Correcting a logged bodyweight is what keeps `settings.bodyweightKg` - and therefore every
+bodyweight-loaded est-1RM in the app - in step with reality. Nothing tested that link.
+
+Six properties pinned: a corrected bodyweight reaches the setting the engines read; a patch leaves
+unmentioned fields alone (correcting a weight must not blank the measurements logged beside it);
+editing a non-weight field re-syncs from the metric rather than leaking an unrelated value;
+`latestBodyMetric` returns the newest row whatever order the rows were written in; a future-dated
+metric is not treated as latest (a mistyped date must not become the weight every est-1RM is scored
+against); and feedback lists newest-first and clears by exercise.
+
+| mutation | caught by |
+| --- | --- |
+| stop syncing the bodyweight setting after an edit | propagates a corrected bodyweight (+1) |
+
+**Two tests had to be corrected before they meant anything:**
+
+1. The whole block leaked rows, because a top-level `describe` does not inherit the resets used by
+   the blocks above - the first run reported a previous test's metric as "latest". Same trap as
+   tasks 486 and 497.
+2. **The feedback ordering test was undetermined.** `saveExerciseFeedback` stamps `updatedAt` from
+   `Date.now()` and takes no clock argument, so two saves in one millisecond leave "newest first"
+   unordered - green today, red on a slower machine. The test now drives the clock explicitly.
+
+**One test was written, then deleted after mutation showed it could not fail.**
+`clearExerciseFeedback` guards against a blank id, but deleting the id built from an empty string
+cannot collide with a real row, and `saveExerciseFeedback` throws on a blank id, so no such row is
+reachable. The guard is harmless; a test that stays green when it is removed is not. The reasoning
+is recorded in the test file so the next reader does not re-add it.
+
+Gates: lint green, test green (1742 passed / 125 files), build green, `git diff --check` green.
