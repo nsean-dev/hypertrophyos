@@ -146,8 +146,22 @@ vi.mock('../../lib/starterPrograms', () => ({
   ],
 }))
 
+/*
+ * The focus budget is mocked to THREE, deliberately not its real value of five.
+ *
+ * Every gate here used to carry a hardcoded 5, which agreed with the constant and so could never be
+ * caught by a test written against the number 5. Overriding the constant is what makes a
+ * reintroduced literal fail: the UI must gate at whatever this says, not at what it used to say.
+ */
+vi.mock('../../lib/programEmphasis', async (importActual) => {
+  const actual = await importActual<typeof import('../../lib/programEmphasis')>()
+  return { ...actual, PROGRAM_FOCUS_POINT_LIMIT: 3 }
+})
+
 vi.mock('../../lib/muscleMap', () => ({
-  MUSCLE_GROUPS: [{ id: 1, name: 'Chest' }],
+  // A SECOND muscle is required to reach the button gate at all: the gate only disables the control
+  // for a muscle sitting at zero points once the budget is spent elsewhere.
+  MUSCLE_GROUPS: [{ id: 1, name: 'Chest' }, { id: 2, name: 'Back' }],
 }))
 
 vi.mock('../../ui/errors', () => ({
@@ -1860,6 +1874,38 @@ describe('PlanScreen program emphasis editor', () => {
     return node
   }
 
+  it('stops offering points to other muscles once the budget is spent', async () => {
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    const addBack = screen.getByRole('button', { name: 'Add program focus point to Back' })
+    expect(addBack).toBeEnabled()
+
+    const addChest = screen.getByRole('button', { name: 'Add program focus point to Chest' })
+    for (let press = 0; press < PROGRAM_FOCUS_POINT_LIMIT; press += 1) await user.click(addChest)
+
+    /*
+     * This is the assertion the budget test above CANNOT make: the clamp holds the total whatever
+     * the button gate says, so only a muscle at zero points can show whether the gate itself reads
+     * the constant. With the limit mocked to three, a gate still carrying a literal 5 would leave
+     * this button enabled.
+     */
+    expect(screen.getByRole('button', { name: 'Add program focus point to Back' })).toBeDisabled()
+  })
+
+  /*
+   * NOT GUARDED, and deliberately not faked: the GLOBAL plan editor's budget.
+   *
+   * It keeps its own copy of this logic (task 504 found `setFocusPoints` twice), and its literals
+   * were replaced with the constant in the same change - but no test here can catch a reintroduced
+   * one. Its state comes from the mocked `plan`, which never updates between clicks, so every press
+   * writes 1 point instead of accumulating and the budget is never reached. A test asserting the
+   * observed "1" would pass whatever the limit said - a guard that cannot go red.
+   *
+   * Guarding it needs a stateful plan fixture that re-renders on write, which is a harness rebuild
+   * rather than a test. The program editor's clamp and gate ARE guarded above, and both were
+   * verified to redden when a literal is put back.
+   */
   it('will not let one muscle be both focused and deprioritized', async () => {
     const user = userEvent.setup()
     render(<PlanScreen />)

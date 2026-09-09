@@ -4193,3 +4193,39 @@ Two properties pinned:
 silently disagree with both the hint and the clamp - worth a one-line follow-up.
 
 Gates: lint green, test green (1727 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-08 - P4: read the focus point limit from its constant (task 507)
+
+Follow-up to task 504, which found the program editor's button gate carrying a hardcoded `5` beside
+a hint rendering `PROGRAM_FOCUS_POINT_LIMIT`.
+
+**The problem was larger than the note said.** Five literals were in place, and the GLOBAL plan
+editor was the worse offender - its clamp, its button gate, its deprioritized gate and its hint were
+all literal, so changing the constant would have moved the program editor and left the global one
+silently at 5. All are now the constants.
+
+**The hard part was making a guard that can bite.** A literal `5` and a constant of `5` are
+indistinguishable to any test written against the number 5, so the suite now **mocks
+`PROGRAM_FOCUS_POINT_LIMIT` to 3** via `importActual`. Assertions derive from the constant, so the
+UI must gate at whatever it says rather than at what it used to say.
+
+Verified by reintroducing each literal:
+
+| reintroduced literal | caught by |
+| --- | --- |
+| program clamp (`5 - (focusPointsUsed - current)`) | stops adding focus points at the shared budget |
+| program button gate (`focusPointsUsed >= 5`) | stops offering points to other muscles once the budget is spent |
+| **global clamp** | **NOT CAUGHT - see below** |
+
+The second guard needed a **second muscle group** in the fixture. The gate only disables the control
+for a muscle sitting at zero points, so with only Chest mocked there was nothing it could refuse -
+the clamp holds the total either way, and the first test passes whatever the gate says.
+
+**One honest gap, documented in the test file rather than papered over.** The global editor's
+literals are fixed but not guarded: its state comes from the mocked `plan`, which never updates
+between clicks, so every press writes 1 point instead of accumulating and the budget is never
+reached. A test asserting that observed "1" would pass whatever the limit said - a guard that cannot
+go red, which is worse than none. Closing it needs a stateful plan fixture that re-renders on write,
+which is a harness rebuild rather than a test, so it was left with the reason recorded.
+
+Gates: lint green, test green (1728 passed / 125 files), build green, `git diff --check` green.

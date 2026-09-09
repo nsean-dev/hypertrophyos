@@ -496,7 +496,7 @@ export default function PlanScreen() {
 
   function setFocusPoints(muscleGroupId: number, points: number) {
     const current = focusPointsFor(muscleGroupId)
-    const remainingWithoutCurrent = 5 - (focusPointsUsed - current)
+    const remainingWithoutCurrent = PROGRAM_FOCUS_POINT_LIMIT - (focusPointsUsed - current)
     const safePoints = Math.max(0, Math.min(points, remainingWithoutCurrent))
     const focusMuscleTargets = plan.focusMuscleTargets
       .filter((item) => item.muscleGroupId !== muscleGroupId)
@@ -516,7 +516,10 @@ export default function PlanScreen() {
       save({ deprioritizedMuscleGroupIds: plan.deprioritizedMuscleGroupIds.filter((id) => id !== muscleGroupId) })
       return
     }
-    if (plan.deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscleGroupId) > 0) return
+    if (
+      plan.deprioritizedMuscleGroupIds.length >= PROGRAM_DEPRIORITIZED_LIMIT ||
+      focusPointsFor(muscleGroupId) > 0
+    ) return
     save({ deprioritizedMuscleGroupIds: [...plan.deprioritizedMuscleGroupIds, muscleGroupId] })
   }
 
@@ -1340,11 +1343,11 @@ export default function PlanScreen() {
         </Field>
       </div>
 
-      <Field label="Focus muscles" hint={`${focusPointsUsed}/5 focus points used`}>
+      <Field label="Focus muscles" hint={`${focusPointsUsed}/${PROGRAM_FOCUS_POINT_LIMIT} focus points used`}>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {MUSCLE_GROUPS.map((muscle) => {
             const points = focusPointsFor(muscle.id)
-            const blocked = points === 0 && focusPointsUsed >= 5
+            const blocked = points === 0 && focusPointsUsed >= PROGRAM_FOCUS_POINT_LIMIT
             return (
               <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
                 <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
@@ -1386,7 +1389,10 @@ export default function PlanScreen() {
         <div className="flex flex-wrap gap-1.5">
           {MUSCLE_GROUPS.map((muscle) => {
             const on = plan.deprioritizedMuscleGroupIds.includes(muscle.id)
-            const disabled = !on && (plan.deprioritizedMuscleGroupIds.length >= 5 || focusPointsFor(muscle.id) > 0)
+            const disabled =
+              !on &&
+              (plan.deprioritizedMuscleGroupIds.length >= PROGRAM_DEPRIORITIZED_LIMIT ||
+                focusPointsFor(muscle.id) > 0)
             return (
               <Button
                 key={muscle.id}
@@ -1681,7 +1687,7 @@ function ProgramEmphasisFields({
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {MUSCLE_GROUPS.map((muscle) => {
             const points = focusPointsFor(muscle.id)
-            const blocked = points === 0 && focusPointsUsed >= 5
+            const blocked = points === 0 && focusPointsUsed >= PROGRAM_FOCUS_POINT_LIMIT
             return (
               <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-base-deep px-3 py-2">
                 <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
