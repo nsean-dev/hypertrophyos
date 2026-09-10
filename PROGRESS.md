@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Consolidated reviewed grouped-set work onto primary (2026-09-09):** Recovered the stopped
+  reference-protection worker as `e3141f6`, then fast-forwarded the reviewed grouped-set design
+  (`f5ec42a`) and implementation (`86b017e`) onto `master`. The tested tree was checked for exact
+  identity across the rebase and landing. The fully merged `codex/grouped-set-logging` branch and
+  its isolated worktree were retired; only the dependency junction was unlinked, and primary's
+  dependencies remained intact. One local branch and one registered worktree remain, with no stale
+  worktree metadata or missing reachable Git objects. The separate Ollama clone was left untouched.
+  Task 436 moved from the queue to `done/` only after its reviewed commit and fresh gates passed.
+  Dispatcher intake remains paused, the supervisor is stopped, and no task is active. Combined
+  verification passed all 1,775 tests in 127 files, lint, TypeScript, production/public build checks,
+  and diff checks. The final primary handoff reruns the full ladder with `--maxWorkers=2`; real-device
+  PWA installation, storage, and update validation remains a separate open launch requirement.
+
 - **P4 — Completed drop-set and myo-rep entry (2026-09-09):** Standard and guided strength
   loggers now author a parent plus ordered follow-on bouts in one transaction over the existing
   SetSegment source model. Both expose saved-bout add/edit/confirmed-delete controls, preserve
