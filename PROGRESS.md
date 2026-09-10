@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Hardened custom-exercise reference protection coverage (2026-09-09):** Expanded the pure
+  reference-snapshot tests across workout-use counts, template slots, cycle replacements, Plan and
+  GymProfile station maps, and program focus references. Added zero/negative count boundaries,
+  undefined-versus-null Plan handling, missing/empty optionals, unrelated ids, repeated nested
+  station ids, and source-snapshot immutability assertions. No database/history loading or helper
+  mutation was introduced. The worker's initial checks passed (14 focused tests and 1,736 full-suite
+  tests), but it hit its account limit before committing. The stopped worker's exact test diff was
+  reviewed and preserved after the independent library/body-metric commits landed. Recovery gates:
+  focused reference tests, `npm --prefix app run lint`,
+  `npm --prefix app run test -- --maxWorkers=2`, `npm --prefix app run build`
+  (TypeScript, Vite, public-build check), and `git diff --check`; the recovery commit records the
+  final suite totals. No reset, stash, or source change was needed.
+
 - **Consolidated the primary checkout and stopped competing owners (2026-09-07):** `master` at
   `d83bf90` is now the only local branch and the only registered Git worktree. The older dispatcher
   review task was interrupted after it duplicated task 435's verification, its redundant progress
