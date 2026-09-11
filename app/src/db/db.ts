@@ -131,11 +131,13 @@ function finiteOrDefault(value: unknown, fallback: number): number {
   return typeof value === 'number' && Number.isFinite(value) ? value : fallback
 }
 
-/** Read settings, creating defaults on first run. */
-export async function getSettings(): Promise<Settings> {
+/** Read normalized settings; readonly snapshots opt out of first-run default writes. */
+export async function getSettings(
+  { createIfMissing = true }: { createIfMissing?: boolean } = {},
+): Promise<Settings> {
   const existing = await db.settings.get('singleton')
   if (existing) return clampSettings({ ...DEFAULT_SETTINGS, ...existing, id: 'singleton' })
-  await db.settings.put(DEFAULT_SETTINGS)
+  if (createIfMissing) await db.settings.put(DEFAULT_SETTINGS)
   return DEFAULT_SETTINGS
 }
 
@@ -371,11 +373,13 @@ export function migrateLegacyDatabase(): Promise<void> {
   return legacyMigration
 }
 
-/** Read plan config, creating defaults on first run. */
-export async function getPlanConfig(): Promise<PlanConfig> {
+/** Read normalized plan config; readonly snapshots opt out of first-run default writes. */
+export async function getPlanConfig(
+  { createIfMissing = true }: { createIfMissing?: boolean } = {},
+): Promise<PlanConfig> {
   const existing = await db.planConfig.get('singleton')
   if (existing) return clampPlan({ ...DEFAULT_PLAN, ...existing, id: 'singleton' })
-  await db.planConfig.put(DEFAULT_PLAN)
+  if (createIfMissing) await db.planConfig.put(DEFAULT_PLAN)
   return DEFAULT_PLAN
 }
 

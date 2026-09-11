@@ -6998,9 +6998,28 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     programCycleOverrides,
     exerciseFeedback,
     customExercises,
-  ] = await Promise.all([
-    getSettings(),
-    getPlanConfig(),
+  ] = await db.transaction('r', [
+    db.settings,
+    db.planConfig,
+    db.workouts,
+    db.workoutExercises,
+    db.exerciseSets,
+    db.exerciseSetSegments,
+    db.bodyMetrics,
+    db.progressPhotos,
+    db.gymProfiles,
+    db.gymEquipment,
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    db.exerciseFeedback,
+    db.customExercises,
+  ], () => Promise.all([
+    // Every source read belongs to one snapshot, including absent singleton defaults.
+    // Formatting below stays outside the transaction so it does not hold up writers.
+    getSettings({ createIfMissing: false }),
+    getPlanConfig({ createIfMissing: false }),
     db.workouts.toArray(),
     db.workoutExercises.toArray(),
     db.exerciseSets.toArray(),
@@ -7015,7 +7034,7 @@ export async function exportHypertrophyOSBackup(): Promise<string> {
     db.programCycleOverrides.toArray(),
     db.exerciseFeedback.toArray(),
     db.customExercises.toArray(),
-  ])
+  ]))
 
   const backup: HypertrophyOSBackup = {
     app: BACKUP_APP,
