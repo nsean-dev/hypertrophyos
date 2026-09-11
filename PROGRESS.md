@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified program emphasis normalization boundaries (2026-09-10):** Expanded the pure
+  helper coverage for fractional and non-finite muscle ids/points, canonical-id filtering,
+  first-valid duplicate handling, deterministic numeric ordering, focus-over-deprioritized
+  conflicts, point-budget truncation, and the independent five-item deprioritized cap. Legacy
+  null/omitted and malformed array entries are skipped without inventing settings. Copy coverage
+  now proves normalization sorts fresh output arrays and that mutating the returned emphasis cannot
+  change the unsorted plan or input arrays. Review retained an explicit different-override check
+  so merely copying global emphasis cannot satisfy the test. No source behavior change was needed.
+  The worker stopped at a usage limit before committing; the preserved changes were reviewed and
+  recovery validation repeats the full ladder with `--reporter=dot --maxWorkers=2`. Focused gate:
+  `npm --prefix app run test -- src/lib/programEmphasis.test.ts` (7 tests / 1 file passed).
+  Required gates: `npm --prefix app run lint` (passed); `npm --prefix app run test` (127 files /
+  1,778 tests passed); `npm --prefix app run build` (passed: TypeScript, Vite, public-build check;
+  1,806 files / 1,746 exercise images); `git diff --check` (passed).
+
 - **Consolidated reviewed grouped-set work onto primary (2026-09-09):** Recovered the stopped
   reference-protection worker as `e3141f6`, then fast-forwarded the reviewed grouped-set design
   (`f5ec42a`) and implementation (`86b017e`) onto `master`. The tested tree was checked for exact
