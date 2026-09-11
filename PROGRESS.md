@@ -4364,3 +4364,38 @@ reachable. The guard is harmless; a test that stays green when it is removed is 
 is recorded in the test file so the next reader does not re-add it.
 
 Gates: lint green, test green (1742 passed / 125 files), build green, `git diff --check` green.
+
+## 2026-09-10 - P4: verify program revision helpers (task 509)
+
+The last three untested exports from the name scan in task 508.
+
+**`createProgram` turned out to be dead code and was removed.** The task asked whether it is
+user-reachable; the answer is that it is not reachable at all. A repo-wide search found exactly two
+references: its own definition and the task file describing it. The live entry points are
+`createProgramFromScratch`, `createProgramFromTemplates` and `createGeneratedProgram`, each of which
+builds and stores its own record. Testing it would have added maintenance for a function nothing
+calls, so it is gone; the build and the full suite passing is the evidence nothing depended on it.
+
+*(My earlier note in task 508 said these functions each had "one non-test caller". That count was
+wrong for this one - the grep was counting the file containing the definition. The revision helpers
+do have real callers.)*
+
+`normalizeProgramRevision` is now covered at every branch. A revision decides whether a program's
+generated workouts are still current, so a normalizer that quietly accepts junk lets a stale session
+be handed to the lifter as though it had just been planned. Legacy rows predate the field, which is
+why "absent" must mean zero rather than `undefined` reaching callers.
+
+Pinned: non-finite and non-number inputs (including a string, which a hand-edited or loosely
+restored row can carry) become zero; negatives are clamped rather than rejected, since a negative
+would compare as older than every real revision; fractions round, asserted from **both sides** of
+the 0.5 boundary; whole values pass through; and a program with no revision reports zero.
+
+| mutation | caught by |
+| --- | --- |
+| drop the negative clamp | never returns a negative revision |
+| truncate instead of rounding | rounds a fractional revision, asserted from both sides |
+| drop the finite check | treats anything that is not a finite number as revision zero |
+
+Gates: lint green, test green (1790 passed / 128 files), build green. `git diff --check` is green
+for the files in this change; it reports trailing whitespace in `app/src/lib/activity.ts`, which is
+a parallel agent's uncommitted work-in-progress and not part of this commit.

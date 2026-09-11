@@ -393,6 +393,8 @@ import {
   importProgramJson,
   importWorkoutTemplateJson,
   listBodyMetrics,
+  programRevisionOf,
+  normalizeProgramRevision,
   saveExerciseFeedback,
   clearExerciseFeedback,
   listExerciseFeedback,
@@ -8064,4 +8066,46 @@ describe('body metric and exercise feedback writers', () => {
    * a blank id, so no row keyed that way is reachable in the first place. The guard is harmless, but
    * a green test that stays green when it is removed advertises protection that is not there.
    */
+})
+
+/*
+ * The remaining untested exports found by the name scan in task 508.
+ *
+ * A revision number decides whether a program's generated workouts are still current, so a
+ * normalizer that quietly accepts junk lets a stale session be handed to the lifter as though it
+ * had just been planned. Legacy rows predate the field entirely, which is why "absent" has to mean
+ * revision zero rather than `undefined` leaking to callers.
+ */
+describe('program revision helpers', () => {
+  it('treats anything that is not a finite number as revision zero', () => {
+    expect(normalizeProgramRevision(undefined)).toBe(0)
+    expect(normalizeProgramRevision(null)).toBe(0)
+    expect(normalizeProgramRevision(Number.NaN)).toBe(0)
+    expect(normalizeProgramRevision(Number.POSITIVE_INFINITY)).toBe(0)
+    // A stored row can carry a string if it was hand-edited or restored from a loose backup.
+    expect(normalizeProgramRevision('3' as unknown as number)).toBe(0)
+  })
+
+  it('never returns a negative revision', () => {
+    // Clamped, not rejected: a negative revision would compare as older than every real one.
+    expect(normalizeProgramRevision(-1)).toBe(0)
+    expect(normalizeProgramRevision(-99)).toBe(0)
+    expect(normalizeProgramRevision(0)).toBe(0)
+  })
+
+  it('rounds a fractional revision, asserted from both sides of the boundary', () => {
+    expect(normalizeProgramRevision(0.4)).toBe(0)
+    expect(normalizeProgramRevision(0.5)).toBe(1)
+    expect(normalizeProgramRevision(2.49)).toBe(2)
+    expect(normalizeProgramRevision(2.5)).toBe(3)
+  })
+
+  it('passes a whole revision through unchanged', () => {
+    expect(normalizeProgramRevision(7)).toBe(7)
+  })
+
+  it('reports a program that has never been revised as revision zero', () => {
+    expect(programRevisionOf({ revision: undefined } as Pick<Program, 'revision'>)).toBe(0)
+    expect(programRevisionOf({ revision: 4 } as Pick<Program, 'revision'>)).toBe(4)
+  })
 })

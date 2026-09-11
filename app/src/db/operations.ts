@@ -3734,11 +3734,6 @@ export function assertProgramCanBeActivated(program: Pick<Program, 'status'>): v
   }
 }
 
-export async function createProgram(input: ProgramInput): Promise<string> {
-  const program = buildProgramRecord(input)
-  await db.programs.put(program)
-  return program.id
-}
 
 /** Create an empty manual library program for the build-from-scratch authoring flow. */
 export async function createProgramFromScratch(input: ProgramInput): Promise<string> {
