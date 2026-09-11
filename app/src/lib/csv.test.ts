@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { formatExportDate, groupRowsIntoSessions, parseExportDate, parseWorkoutCsv, parseWorkoutCsvWithStats, toWorkoutCsv, type ParsedSetRow } from './csv'
+import { formatExportDate, groupRowsIntoSessions, parseExportDate, parseWorkoutCsv, parseWorkoutCsvWithStats, toWorkoutCsv, unguardCsvField, type ParsedSetRow } from './csv'
 
 /** Build a row directly so we can test export-time guards on values the parser
  *  would otherwise trim (e.g. a leading space before a formula). */
@@ -343,5 +343,75 @@ describe('CSV round-trip is lossless for guarded free text', () => {
 
   it('round-trips a guarded exercise name too', () => {
     expect(roundTrip('ok', '-Barbell Row').exercise).toBe('-Barbell Row')
+  })
+})
+
+/*
+ * `unguardCsvField` runs on every imported exercise name and note, and no test named it.
+ *
+ * It exists because the export guard is not free: a note of "-5kg from last week" must export as
+ * "'-5kg..." so a spreadsheet keeps it literal rather than evaluating it, and must come back
+ * WITHOUT that apostrophe. CSV export/import is the documented data-ownership round trip, so an
+ * apostrophe baked in on every re-import quietly corrupts the one flow that exists to be
+ * trustworthy.
+ *
+ * These go through the real `toWorkoutCsv` -> `parseWorkoutCsv` path rather than calling the guard
+ * directly, because that is the pairing that has to hold.
+ */
+describe('csv injection guard round trip', () => {
+  const roundTripNote = (note: string): string | null =>
+    parseWorkoutCsv(toWorkoutCsv([mkRow(note)]))[0].note
+
+  // Every character that triggers guarding, asserted individually so adding one without a test is
+  // visible. These are all ordinary things a lifter writes.
+  it.each([
+    ['=1+1 sets'],
+    ['+10 reps'],
+    ['-5kg from last week'],
+    ['@ the new gym'],
+    ['|pipe start'],
+    ['%1 rep short'],
+  ])('brings %s back exactly as written', (note) => {
+    expect(roundTripNote(note)).toBe(note)
+  })
+
+  it('guards a formula hidden behind leading whitespace', () => {
+    /*
+     * The guard skips leading whitespace before looking for a trigger, so " =1+1" is still guarded
+     * on the way out - a spreadsheet ignores that space too, which is exactly why the skip exists.
+     *
+     * On the way back the note returns as "=1+1", not " =1+1": the parser trims free-text fields
+     * (see `mkRow`'s comment). That trimming is deliberate and unrelated to the guard; what matters
+     * here is that the apostrophe is removed rather than baked into the note.
+     */
+    expect(toWorkoutCsv([mkRow(' =1+1')])).toContain("' =1+1")
+    expect(roundTripNote(' =1+1')).toBe('=1+1')
+  })
+
+  it('leaves an apostrophe the lifter actually typed alone', () => {
+    // "til failure" needs no guard, so the apostrophe in front of it is the user's own character
+    // and stripping it would edit their note.
+    expect(unguardCsvField("'til failure")).toBe("'til failure")
+    expect(roundTripNote("'til failure")).toBe("'til failure")
+  })
+
+  it('leaves an apostrophe alone even when the field was quoted for a comma', () => {
+    // Quoting for the comma is csvField's other job and is unrelated to the injection guard, so
+    // "'a,b" must come back with its apostrophe.
+    expect(roundTripNote("'a,b")).toBe("'a,b")
+  })
+
+  it('resolves the documented ambiguity in favour of the realistic note', () => {
+    /*
+     * The encoding is not injective, and the source says so: a literal "'=1+1" and a guarded "=1+1"
+     * both serialize to "'=1+1", so no inverse can be perfect. The chosen resolution is to assume
+     * the guard - because a lifter writing "=1+1" as a note is realistic and one writing "'=1+1"
+     * with a deliberate leading apostrophe is not.
+     *
+     * Pinned so the trade-off is a decision on the record rather than an accident: this is the one
+     * input the round trip does NOT preserve.
+     */
+    expect(unguardCsvField("'=1+1")).toBe('=1+1')
+    expect(roundTripNote("'=1+1")).toBe('=1+1')
   })
 })

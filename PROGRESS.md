@@ -4399,3 +4399,39 @@ the 0.5 boundary; whole values pass through; and a program with no revision repo
 Gates: lint green, test green (1790 passed / 128 files), build green. `git diff --check` is green
 for the files in this change; it reports trailing whitespace in `app/src/lib/activity.ts`, which is
 a parallel agent's uncommitted work-in-progress and not part of this commit.
+
+## 2026-09-10 - P4: verify the CSV guard round-trip (task 512)
+
+`unguardCsvField` runs on **every imported exercise name and note** and no test named it. It is the
+inverse of the export guard that stops a spreadsheet evaluating a field beginning `= + - @ | %`, and
+CSV export/import is the documented data-ownership round trip - so an apostrophe baked in on every
+re-import would quietly corrupt the one flow that exists to be trustworthy.
+
+Tested through the real `toWorkoutCsv` -> `parseWorkoutCsv` path rather than by calling the helper
+directly, because that pairing is what has to hold. Each trigger character is asserted individually,
+using notes a lifter actually writes ("-5kg from last week", "@ the new gym", "+10 reps"), so adding
+a trigger without a test is visible.
+
+Also pinned: an apostrophe the lifter typed themselves is left alone ("'til failure" needs no guard,
+so stripping it would edit their note), and that holds even when the field was quoted for a comma -
+quoting is `csvField`'s other, unrelated job.
+
+**The documented ambiguity is now on the record.** The source states the encoding is not injective:
+a literal `'=1+1` and a guarded `=1+1` both serialize to `'=1+1`, so no inverse can be perfect, and
+it resolves this in favour of assuming the guard. That is the one input the round trip does not
+preserve, and it is asserted rather than glossed over.
+
+| mutation | caught by |
+| --- | --- |
+| never strip the guard on import | 15 tests |
+| strip any leading apostrophe, even a real one | 4 tests |
+| stop skipping leading whitespace when looking for a trigger | guards a formula hidden behind leading whitespace |
+
+**One expectation of mine was wrong, not the code.** I asserted that " =1+1" round-trips with its
+leading space; it returns as "=1+1" because the parser trims free-text fields - which `mkRow`'s own
+comment in the test file already said. The guard behaviour (apostrophe added on export, removed on
+import) was correct throughout; the test was corrected to state what actually happens and why the
+trimming is unrelated.
+
+Gates: lint green, test green (1800 passed / 128 files), build green, `git diff --check` green for
+these files.
