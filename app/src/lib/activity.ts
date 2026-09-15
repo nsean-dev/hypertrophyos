@@ -40,9 +40,12 @@ export function activityModeForWorkoutExercise(
 }
 
 export function formatActivityDuration(seconds: number): string {
-  const safeSeconds = Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0
-  const minutes = Math.floor(safeSeconds / ACTIVITY_CONFIG.secondsPerMinute)
-  const remainder = safeSeconds % ACTIVITY_CONFIG.secondsPerMinute
+  // Display the stored elapsed value, not the timer-entry cap. Integer arithmetic also
+  // keeps unusually large imported durations out of scientific notation and rounded remainders.
+  const safeSeconds = BigInt(Number.isFinite(seconds) ? Math.max(0, Math.floor(seconds)) : 0)
+  const secondsPerMinute = BigInt(ACTIVITY_CONFIG.secondsPerMinute)
+  const minutes = safeSeconds / secondsPerMinute
+  const remainder = safeSeconds % secondsPerMinute
   return `${minutes}:${String(remainder).padStart(2, '0')}`
 }
 

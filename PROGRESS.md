@@ -2,6 +2,30 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Recovered the failed activity-boundary task and reviewed primary (2026-09-14):**
+  Traced the remaining `activity.ts`/`.bak` dirt to stopped Ollama task 440, not a live writer.
+  Preserved its exact proposal and original backup under
+  `.agents/review/activity-recovery-2026-09-14/` before replacing the unverified edit. Its new
+  24-hour display cap truncated imported history; regression tests caught that failure. Display
+  now retains all finite elapsed seconds and uses integer division to keep even very large values
+  in decimal minute/second form. Timer entry still floors and clamps to its existing 24-hour cap;
+  invalid-input handling and explicit cardio/stretching routing retain their established behavior.
+  `Activity-Logging-Spec.md` now distinguishes entry bounds from source-faithful history display.
+  Targeted backup, DB, operation, CSV, activity, activity-card, and history checks passed 412 tests
+  in seven files, with zero unhandled errors. The recovery commit records final full-suite counts;
+  its release gates are lint, `test -- --reporter=dot --maxWorkers=2`, TypeScript, production/public
+  build, and `git diff --check`, all run after this handoff entry. No user workout database was
+  opened or modified. Dispatcher intake remains paused; failed task 440 is marked recovered only
+  after the verified commit. Real-device PWA install/storage/update validation remains open.
+
+- **P4 — Reconciled the atomic full-backup handoff (2026-09-14):** The reviewed snapshot fix is
+  already on primary as `3a3f6f5`. Export reads all 16 source tables in one read-only transaction,
+  with missing singleton defaults returned without creating rows. Sorting and serialization stay
+  outside that snapshot; Dexie v11 and JSON v9 remain unchanged. The seven real-Dexie/in-memory
+  IndexedDB regressions cover concurrent grouped-set insertion/deletion, empty databases, legacy
+  singletons, failed reads, and lossless grouped-log restoration. All seven passed again during
+  the current focused primary audit. The later program-revision and CSV-guard commits were retained.
+
 - **P4 — Verified program emphasis normalization boundaries (2026-09-10):** Expanded the pure
   helper coverage for fractional and non-finite muscle ids/points, canonical-id filtering,
   first-valid duplicate handling, deterministic numeric ordering, focus-over-deprioritized

@@ -67,6 +67,18 @@ The optional activity countdown is anchored to a wall-clock deadline, so a throt
 tab catches up to the correct remaining duration on its next available callback. Delivery after page
 termination and scheduled reminders remain outside this local UI contract.
 
+## Duration input and display boundaries
+
+Timer entry and elapsed-time display have different responsibilities. Positive finite timer input
+is floored to whole seconds, with a minimum of one second and a maximum from
+`ACTIVITY_CONFIG.maxTimerSeconds` (24 hours); absent, non-finite, zero, or negative input is invalid.
+That entry limit must not truncate the display of an existing/imported `ExerciseSet.durationS`.
+Formatting floors finite elapsed seconds and shows total minutes plus a two-digit seconds remainder,
+including durations above the timer cap. Very large finite values remain decimal minute/second
+text, not scientific notation; non-finite and negative display inputs become `0:00`. Formatting
+never rewrites a source row. Explicit cardio/stretching category routing takes precedence over any
+generated duration target; other categories use timed mode only for a positive finite target.
+
 ## UI routing
 
 The standard and guided active-workout surfaces route cardio/stretching slots to the activity card.
