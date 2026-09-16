@@ -3593,6 +3593,57 @@ export function removeProgramDayFromList(
   return compactProgramTemplateOrder(ordered.filter((template) => template.id !== templateId))
 }
 
+/** Copy the surviving current days into a fresh revision without changing retained source rows. */
+export function buildProgramDayRevisionRecords(
+  source: Program,
+  survivingTemplates: WorkoutTemplate[],
+  sourceExercises: TemplateExercise[],
+  sourceOverrides: ProgramCycleOverride[],
+  { now = Date.now(), makeId = newId }: BuilderOptions = {},
+): {
+  program: Program
+  workoutTemplates: WorkoutTemplate[]
+  templateExercises: TemplateExercise[]
+  programCycleOverrides: ProgramCycleOverride[]
+} {
+  const program = { ...structuredClone(source), revision: programRevisionOf(source) + 1, updatedAt: now }
+  const templateIdBySource = new Map<string, string>()
+  const workoutTemplates = orderedProgramTemplates(survivingTemplates).map((template, index) => {
+    const id = makeId('wt')
+    templateIdBySource.set(template.id, id)
+    return {
+      ...structuredClone(template),
+      id,
+      programOrderIndex: index,
+      programRevision: program.revision,
+      createdAt: now,
+      updatedAt: now,
+    }
+  })
+  const exerciseIdBySource = new Map<string, string>()
+  const templateExercises = sourceExercises
+    .filter((exercise) => templateIdBySource.has(exercise.templateId))
+    .map((exercise) => {
+      const id = makeId('te')
+      exerciseIdBySource.set(exercise.id, id)
+      return {
+        ...structuredClone(exercise),
+        id,
+        templateId: templateIdBySource.get(exercise.templateId)!,
+      }
+    })
+  const programCycleOverrides = sourceOverrides
+    .filter((override) => exerciseIdBySource.has(override.templateExerciseId))
+    .map((override) => ({
+      ...structuredClone(override),
+      id: makeId('pco'),
+      templateExerciseId: exerciseIdBySource.get(override.templateExerciseId)!,
+      createdAt: now,
+      updatedAt: now,
+    }))
+  return { program, workoutTemplates, templateExercises, programCycleOverrides }
+}
+
 export function advanceProgramPointer(
   program: Program,
   dayCount: number,
@@ -4375,6 +4426,7 @@ export async function deleteProgramDay(programId: string, templateId: string): P
   await db.transaction(
     'rw',
     db.programs,
+    db.workouts,
     db.workoutTemplates,
     db.templateExercises,
     db.programCycleOverrides,
@@ -4393,6 +4445,23 @@ export async function deleteProgramDay(programId: string, templateId: string): P
       currentTemplateId === templateId
         ? Math.min(sourceIndex, next.length - 1)
         : Math.max(0, next.findIndex((template) => template.id === currentTemplateId))
+    // Include unfinished/unlogged workouts: their source links must also remain restorable.
+    const hasHistory = await db.workouts.filter((workout) => workout.programTemplateId === templateId).count() > 0
+    if (hasHistory) {
+      const built = buildProgramDayRevisionRecords(
+        { ...program, currentTemplateIndex },
+        next,
+        await listCurrentProgramTemplateExercises(program),
+        await listCurrentProgramCycleOverrides(program),
+        { now },
+      )
+      // Add-only writes make an id collision fail atomically rather than overwrite retained history.
+      await db.workoutTemplates.bulkAdd(built.workoutTemplates)
+      await db.templateExercises.bulkAdd(built.templateExercises)
+      await db.programCycleOverrides.bulkAdd(built.programCycleOverrides)
+      await db.programs.put(built.program)
+      return
+    }
     const removedExerciseIds = new Set(
       (await db.templateExercises.where('templateId').equals(templateId).toArray()).map(
         (exercise) => exercise.id,

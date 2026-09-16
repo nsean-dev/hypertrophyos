@@ -2,6 +2,33 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Preserve program history when removing a used day (2026-09-15):** Reproduced a real
+  source-integrity defect with Dexie over in-memory IndexedDB: deleting a started program day
+  removed its template while workouts still referenced it, so full-backup parsing/restore failed.
+  Deletion now retains the complete old block and overlays when any workout references that day,
+  including unfinished workouts without sets. A pure, injected-id/time builder copies only the
+  surviving days, slots, and overlays into a fresh current revision. Cycle-specific replacements,
+  optional warm-up inheritance, timed rounds, rest days, source provenance, status, and cycle
+  progress survive; the next-day pointer follows the surviving identity. Unused days retain the
+  in-place deletion behavior. Logs, including grouped child bouts, are never rewritten.
+  The provenance read and all plan writes share a transaction including workouts; add-only copies
+  reject id collisions without overwriting retained source. No schema or backup-version change.
+  `Programs-Spec.md` and `Data-Model.md` define the reviewed contract. Confirmation explains that
+  workouts/logs are kept, and the UI regression verifies editing continues against fresh day ids.
+  Four-pass review covered transaction ordering/rollback, legacy revision zero and portable/full
+  backup boundaries, logged-source invariants, and the visible deletion/editor flow. Fourteen new
+  real-Dexie tests cover lossless restore, complete prescription/overlay copies, repeated revisions,
+  pointer edges, empty-log provenance, both concurrent start/delete orders, late failures, id
+  collisions, final/stale/foreign-day guards, and deterministic independent copies. The operation
+  suite's in-memory table gained the missing Dexie `filter` method rather than changing real query
+  behavior to suit its mock. Verification: focused operations, program history, and Plan-screen
+  checks passed **359 tests / 3 files**, zero unhandled errors, using the normal test deadlines and
+  `--reporter=dot --maxWorkers=2`. Earlier attempts exposed a worker-start timeout and a fluctuating
+  existing long UI-test timeout; no assertions or repository deadlines were weakened. The release
+  ladder (lint, full suite, TypeScript/production/public build, diff check) runs after this entry;
+  the accompanying commit records its final counts. No user browser database was opened. Primary
+  remains the only worktree, dispatcher intake stays paused, and real-device PWA validation is open.
+
 - **P4 — Recovered the failed activity-boundary task and reviewed primary (2026-09-14):**
   Traced the remaining `activity.ts`/`.bak` dirt to stopped Ollama task 440, not a live writer.
   Preserved its exact proposal and original backup under

@@ -1091,10 +1091,28 @@ describe('PlanScreen plan input edges', () => {
 
       await user.click(rowFor('Day 4: Lower day Copy').getByRole('button', { name: 'Delete day' }))
       await waitFor(() => expect(mocks.deleteProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b-copy'))
-      expect(confirmMock).toHaveBeenCalledWith('Delete day "Lower day Copy" from this program?')
+      expect(confirmMock).toHaveBeenCalledWith('Delete day "Lower day Copy" from this program? Existing workouts and logs will be kept.')
       view.rerender(<PlanScreen />)
       expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
       expect(screen.queryByText('Day 4: Lower day Copy')).not.toBeInTheDocument()
+
+      // A used-day deletion replaces the surviving current block with fresh revision ids.
+      // Reactive rows must discard the stale editor and route future actions to the new ids.
+      mocks.deleteProgramDay.mockImplementationOnce(async () => {
+        daySummaries = daySummaries.slice(1).map((summary, index) => ({
+          ...summary,
+          template: { ...summary.template, id: `${summary.template.id}-r1`, programRevision: 1, programOrderIndex: index },
+        }))
+      })
+      await user.click(rowFor('Day 1: Upper day').getByRole('button', { name: 'Delete day' }))
+      await waitFor(() => expect(mocks.deleteProgramDay).toHaveBeenLastCalledWith('prog-days', 'wt-day-a'))
+      view.rerender(<PlanScreen />)
+      expect(screen.queryByText('Day 1: Upper day')).not.toBeInTheDocument()
+      expect(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Edit exercises' })).toBeVisible()
+      await user.click(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Edit exercises' }))
+      expect(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      await user.click(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Rename' }))
+      await waitFor(() => expect(mocks.renameProgramDay).toHaveBeenLastCalledWith('prog-days', 'wt-day-b-r1', ' Renamed lower '))
     } finally {
       vi.unstubAllGlobals()
     }

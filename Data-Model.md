@@ -530,7 +530,7 @@ workout; the logged sets from that workout remain the only performance source of
 | notes | text? | |
 | status | enum | active / library / completed / archived |
 | source | enum | manual / generated / imported |
-| revision | int | current source-plan revision; legacy rows default to 0; increments only when regeneration preserves prior program-owned source rows |
+| revision | int | current source-plan revision; legacy rows default to 0; increments when regeneration or deletion of a used day preserves prior program-owned source rows |
 | cycle_count | int | 1-52 |
 | current_cycle_index | int | zero-based pointer |
 | current_template_index | int | zero-based pointer into ordered program templates |
@@ -608,6 +608,16 @@ cycle/day pointer and make it active again without changing the program id, temp
 rows; duplicate the program when an independent history should be tracked. Deleting a program with any
 workout provenance is rejected so its historical program and template links cannot become orphaned;
 archive is the non-destructive alternative.
+
+Deleting a single day referenced by any workout preserves the entire current source block and its
+overlays as an older revision. A new revision contains fresh copies of only the surviving days,
+slots, and cycle overlays, with remapped ids and unchanged prescriptions/provenance. Status and cycle
+progress remain unchanged; the next-day pointer follows the surviving day identity, or the following
+day (last remaining day when deleting the tail). Historical workouts, sets, and child bouts are never
+rewritten. An unused day is removed in place along with its slots/overlays, without changing surviving
+ids or the revision. Final-day and stale/foreign-day deletion is rejected. The provenance check and
+plan writes share one transaction including `workouts`; full backup includes retained revisions and
+portable program export includes only the current revision. See `Programs-Spec.md`.
 
 ### ProgramCycleOverride
 

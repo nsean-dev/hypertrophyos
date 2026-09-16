@@ -2638,7 +2638,7 @@ function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig 
   }
 
   async function removeDay(templateId: string, name: string) {
-    if (busyDay || !confirm(`Delete day "${name}" from this program?`)) return
+    if (busyDay || !confirm(`Delete day "${name}" from this program? Existing workouts and logs will be kept.`)) return
     setBusyDay(`delete:${templateId}`)
     try {
       await surface(

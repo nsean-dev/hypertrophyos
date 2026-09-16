@@ -175,6 +175,10 @@ class AtomicMemoryTable implements FailureOwner {
     return Promise.all(ids.map((id) => this.get(id)))
   }
 
+  filter(predicate: (row: AtomicMemoryRow) => boolean): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(this, predicate)
+  }
+
   where(keyOrObject: string | Record<string, unknown>): AtomicMemoryCollection {
     if (typeof keyOrObject === 'string') {
       return new AtomicMemoryCollection(this, () => true, keyOrObject)

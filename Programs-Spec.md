@@ -173,6 +173,22 @@ program editing, day listing, cycle-overlay lookup, progression starts, and port
 the program's current revision. Older revisions remain read-only provenance for workouts that point at
 their template ids and are included in full JSON backup.
 
+Deleting one day is still allowed after it has been started. If any workout references the deleted
+day's template id (including an unfinished workout with no sets), retain the entire old source block
+and its cycle overlays unchanged. Increment `Program.revision` and copy only the surviving days,
+slots, and their overlays into the new current revision with fresh ids and remapped links. Preserve
+all prescriptions, rest-day flags, source provenance, cycle-specific replacements, and optional
+warm-up inheritance. Preserve the program's status and cycle pointer; preserve the next day by
+identity where it survives, otherwise select the following day or the last remaining day. Do not
+reset the program or rewrite any workout, exercise, set, or child bout. Current-day lists and portable
+export show only the surviving new block; full backup retains both blocks.
+
+An unused day can still be deleted in place, removing its slots and overlays without changing the
+revision or the surviving ids. Reject deletion of the final day and stale/foreign day ids before any
+writes. Read workout references and commit all plan changes in one transaction including `workouts`,
+so starting a day concurrently cannot race the provenance decision. Any failure rolls back the whole
+deletion/revision. This uses the existing revision fields; no schema or backup-version change is needed.
+
 Deleting a program with any workout provenance is refused because removing the `Program` or its template
 ids would orphan historical source links. The UI directs the user to archive the program instead;
 unstarted programs can still be deleted normally. Archiving never removes source rows or history.
@@ -563,7 +579,9 @@ First code slice should provide pure builders plus thin Dexie operations:
   slots, and compacted day order.
 - `deleteProgramDay(programId, templateId)` removes one program day and its slots, rejects deleting
   the final day, compacts day order, and preserves the current next-day template by identity when
-  possible.
+  possible. A day referenced by any workout uses the revision-preserving deletion contract above;
+  its source rows remain available for history. Confirmation explains that existing workouts/logs
+  are kept.
 - `skipProgramRestDay(programId)` requires the active pointer to be an explicit rest slot and
   advances the cycle/day pointer without creating a workout or logged set.
 - `deleteProgram(programId)` deletes an unstarted program and all of its source revisions. It rejects
