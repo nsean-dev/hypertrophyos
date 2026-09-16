@@ -1,4 +1,5 @@
 import { NavLink } from 'react-router'
+import { LinkButton } from '../../ui'
 import { useWeeklyTargetHistory, useWeeklyTargets } from '../../ui/hooks'
 import {
   summarizeTargets,
@@ -224,7 +225,7 @@ export default function Targets() {
           <EmptyState
             title="No target history yet"
             description="Complete logged working sets to build weekly target history."
-            action={<NavLink to="/" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Start a workout</NavLink>}
+            action={<LinkButton to="/" size="sm">Start a workout</LinkButton>}
           />
         ) : (
           <div className="grid grid-cols-3 gap-3 sm:grid-cols-6">

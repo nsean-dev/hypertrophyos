@@ -1,5 +1,4 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { CheckIcon, MedalIcon } from '../icons'
 import {
@@ -8,6 +7,7 @@ import {
 } from '../../lib/programAdherence'
 import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
+import { LinkButton } from '../index'
 
 export function ProgramAdherenceWidget() {
   const snapshot = useLiveQuery(async () => {
@@ -30,7 +30,7 @@ export function ProgramAdherenceWidget() {
       <EmptyState
         title="No active program"
         description="Create or activate a program in My plan to track adherence."
-        action={<Link to="/plan" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Open My plan</Link>}
+        action={<LinkButton to="/plan" size="sm">Open My plan</LinkButton>}
       />
     )
   }

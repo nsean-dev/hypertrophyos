@@ -8,6 +8,7 @@ import { useSettings } from '../hooks'
 import Sparkline from '../Sparkline'
 import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
+import { LinkButton } from '../index'
 
 function formatDate(ms: number | null): string {
   return ms == null
@@ -109,7 +110,7 @@ export function BodyCompositionWidget() {
           className="mt-4"
           title="No body snapshot yet"
           description="Add a snapshot in Body to track weight and body-fat trends."
-          action={<Link to="/body?view=composition" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</Link>}
+          action={<LinkButton to="/body?view=composition" size="sm">Add snapshot</LinkButton>}
         />
       ) : (
         <div className="mt-3 grid gap-3 sm:grid-cols-2">

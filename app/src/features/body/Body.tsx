@@ -26,7 +26,7 @@ import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import BodyMap from './BodyMap'
 import type { BodyMetric, ProgressPhoto, ProgressPhotoPose, Region, Units } from '../../types'
-import { Button } from '../../ui'
+import { AnchorButton, Button } from '../../ui'
 
 const DAY_MS = 86_400_000
 const REGIONS: Region[] = ['push', 'pull', 'legs', 'core']
@@ -349,7 +349,7 @@ function BodyCompositionView() {
                 className="mt-2"
                 title="Not enough weight history"
                 description="Add another snapshot to see a weight trend."
-                action={<a href="#body-composition-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</a>}
+                action={<AnchorButton href="#body-composition-form" size="sm">Add snapshot</AnchorButton>}
               />
             )}
           </div>
@@ -362,7 +362,7 @@ function BodyCompositionView() {
                 className="mt-2"
                 title="Not enough body-fat history"
                 description="Add another snapshot with body-fat data to see a trend."
-                action={<a href="#body-composition-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</a>}
+                action={<AnchorButton href="#body-composition-form" size="sm">Add snapshot</AnchorButton>}
               />
             )}
           </div>
@@ -429,7 +429,7 @@ function BodyCompositionView() {
           <EmptyState
             title="No body snapshots yet"
             description="Your body history is empty because no snapshot has been saved."
-            action={<a href="#body-composition-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add snapshot</a>}
+            action={<AnchorButton href="#body-composition-form" size="sm">Add snapshot</AnchorButton>}
           />
         ) : (
           <ul className="flex flex-col gap-2">
@@ -642,7 +642,7 @@ function ProgressPhotosView() {
           <EmptyState
             title={`No ${formatPose(comparePose).toLowerCase()} comparison yet`}
             description="Add two photos in the same pose to compare progress."
-            action={<a href="#progress-photo-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add photo</a>}
+            action={<AnchorButton href="#progress-photo-form" size="sm">Add photo</AnchorButton>}
           />
         )}
       </section>
@@ -651,7 +651,7 @@ function ProgressPhotosView() {
         <EmptyState
           title="No progress photos yet"
           description="Your photo timeline is empty because no photo has been saved."
-          action={<a href="#progress-photo-form" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Add photo</a>}
+          action={<AnchorButton href="#progress-photo-form" size="sm">Add photo</AnchorButton>}
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">

@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design — converged every empty-state CTA onto the Button primitive (2026-09-15):** found 12
+  call sites (`Body.tsx` x5, `Targets.tsx`, `WorkoutHome.tsx` x2, `BodyCompositionWidget.tsx`,
+  `NextWorkoutWidget.tsx` x2, `ProgramAdherenceWidget.tsx`) that hand-styled a `Link`/`NavLink`/`<a>`
+  to look like a primary `Button`, each an independent copy of the same Tailwind class string —
+  exactly the drift the Button primitive exists to prevent, just one abstraction level up (a
+  component that can't be a `<button>` still needs the same visual contract). `Button.tsx`'s
+  variant/size/radius logic moved to a new pure `buttonStyle.ts` (oxlint's fast-refresh rule flags a
+  component file exporting a non-component function), and two new components share it: `LinkButton`
+  (wraps `react-router`'s `Link`, for internal navigation) and `AnchorButton` (wraps a plain `<a>`,
+  for in-page `#id` jumps). All 12 call sites migrated; `WorkoutHome.test.tsx`'s `react-router` mock
+  gained a `Link` stub alongside its existing `NavLink` one. No behavior change — this is pure
+  visual-consistency debt reduction, verified live in the browser at 375px on the Workout Home gym-
+  profile card and the Body composition/photos empty states. Verification: full suite (1819/1819
+  across 129 files), lint clean, production build plus `check:public-build`, and `git diff --check`.
+
 - **P4 — Preserve program history when removing a used day (2026-09-15):** Reproduced a real
   source-integrity defect with Dexie over in-memory IndexedDB: deleting a started program day
   removed its template while workouts still referenced it, so full-backup parsing/restore failed.

@@ -1,10 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Link } from 'react-router'
 import { db } from '../../db/db'
 import { listProgramDaySummaries } from '../../db/operations'
 import { resolveProgramDayPosition } from '../../lib/programs'
 import { PlayIcon } from '../icons'
-import { Button } from '../index'
+import { Button, LinkButton } from '../index'
 import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
 
@@ -47,7 +46,7 @@ export function NextWorkoutWidget({
       <EmptyState
         title="No active program"
         description="Create or activate a program in My plan to see the next workout."
-        action={<Link to="/plan" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Open My plan</Link>}
+        action={<LinkButton to="/plan" size="sm">Open My plan</LinkButton>}
       />
     )
   }
@@ -57,7 +56,7 @@ export function NextWorkoutWidget({
       <EmptyState
         title="No upcoming program day"
         description="Add a day to the active program in My plan before starting a workout."
-        action={<Link to="/plan" className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-accent-ink">Edit program</Link>}
+        action={<LinkButton to="/plan" size="sm">Edit program</LinkButton>}
       />
     )
   }

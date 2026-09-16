@@ -94,6 +94,9 @@ vi.mock('react-router', () => ({
   NavLink: ({ children, to, ...props }: { children: ReactNode; to: string; [key: string]: unknown }) => (
     <a {...props} href={to}>{children}</a>
   ),
+  Link: ({ children, to, ...props }: { children: ReactNode; to: string; [key: string]: unknown }) => (
+    <a {...props} href={to}>{children}</a>
+  ),
   useNavigate: () => mocks.navigate,
 }))
 

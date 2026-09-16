@@ -38,7 +38,7 @@ import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
 import { listReplacementCandidates } from '../../engines/replacement'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
-import { Button } from '../../ui'
+import { Button, LinkButton } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
@@ -443,12 +443,9 @@ export default function WorkoutHome() {
             </NavLink>
           </div>
           {gymProfileList.length === 0 ? (
-            <NavLink
-              to="/plan"
-              className="mt-3 inline-flex rounded-lg border border-accent/30 bg-focus px-3 py-2 text-xs font-semibold text-accent"
-            >
+            <LinkButton to="/plan" variant="selected" size="sm" className="mt-3">
               Set up a gym profile
-            </NavLink>
+            </LinkButton>
           ) : (
             <div className="mt-3 flex flex-wrap gap-2">
               {gymProfileList.map(({ profile }) => {
@@ -1022,12 +1019,9 @@ export default function WorkoutHome() {
             Your log is saved on this device. Export a full backup before clearing browser data,
             changing devices, or switching domains.
           </p>
-          <NavLink
-            to="/settings"
-            className="mt-3 inline-flex rounded-lg bg-accent px-3 py-2 text-xs font-semibold uppercase tracking-label text-accent-ink"
-          >
+          <LinkButton to="/settings" size="sm" className="mt-3 uppercase tracking-label">
             Open Settings
-          </NavLink>
+          </LinkButton>
         </section>
       )}
     </div>
