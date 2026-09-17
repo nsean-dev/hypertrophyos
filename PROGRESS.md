@@ -2,6 +2,32 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic portable program and saved-workout exports (2026-09-17):** Reproduced mixed
+  snapshots with two real IndexedDB connections: program export combined old metadata with a newly
+  shortened day block, while saved-workout export combined an old template with newly edited reps.
+  Concurrent custom-definition/overlay edits reproduced the same gap. An isolated 12-test review
+  failed six checks against primary and passed all twelve with a read-only snapshot wrapper; that
+  wrapper was removed when the tests were promoted into the application suite. Production exports
+  now capture saved-workout/template-slot/custom rows in one three-table read-only transaction, and
+  program/current-revision-day/slot/overlay/custom rows in one five-table read-only transaction.
+  JSON serialization follows transaction completion. Existing normalization, ordering, errors, v1
+  portable shapes, and current-revision filtering remain intact; no schema or backup-format change.
+  Fourteen real-Dexie regressions cover concurrent saves, source/cache non-mutation, exact transaction
+  scope, serialization outside the transaction, failed/missing reads, missing custom definitions,
+  and fresh-device import with remapped focus/slot/cycle-only custom ids. Round trips explicitly
+  retain authored drop/myo defaults from the intervening `2923b13` commit. Updated `Data-Model.md`,
+  `Programs-Spec.md`, and `Saved-Workouts-Spec.md` before implementation. Four-pass review covered
+  concurrency/transaction scope, portable compatibility, logged-source invariants, and export/import
+  behavior. Focused verification passed **333 tests / 4 files**, zero unhandled errors, and TypeScript;
+  the full release ladder runs again after this entry and its final counts are recorded in the
+  accompanying commit. No user browser database was accessed.
+  Preserved the completed starter-resolution, native-binding tooling, and grouped-default commits.
+  The lone `analyticsScope.test.ts.bak` leftover was byte-for-byte content-identical to the committed
+  test (Git blob `d8d7bbd23673a25d7b529067555d099825d2b269`) and was archived intact under
+  `.agents/review/analytics-scope-recovery-2026-09-17/`; no backup was deleted. Its creation falls within
+  stopped Ollama task 444's attempt, with no live owner. Dispatcher intake remains paused, active is
+  empty, and primary is the only worktree. Real-device PWA install/storage/update validation is open.
+
 - **P4 — Authored drop-set/myo-rep defaults for program and template slots (2026-09-16):**
   `WorkoutExercise`/`TemplateExercise`/`ProgramCycleOverride.setType` now accept `drop` and `myo`
   alongside the existing `normal`/`backoff`/`amrap`, closing a gap `Programs-Spec.md` had marked

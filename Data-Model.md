@@ -722,6 +722,16 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
   exercise from focus intent, template slots, or cycle-only replacements. Import is additive and
   rewrites all program/template/slot/override/custom ids locally; older files without the optional
   arrays remain valid, while a `custom_*` reference without its definition is rejected.
+- **Portable-export snapshot consistency:** template JSON reads `WorkoutTemplate`, its slots, and
+  referenced `CustomExercise` definitions in one read-only transaction over those three tables.
+  Program JSON reads `Program`, its current-revision days/slots, cycle overlays, and all referenced
+  custom definitions in one read-only transaction over those five tables. A concurrent atomic edit
+  is wholly before or after the file's source snapshot, never mixed across its parent/child/content
+  reads. Focus-only and cycle-replacement definitions come from persisted source within that same
+  boundary, not a tab's hydrated content cache. Existing normalization, deterministic ordering,
+  missing-source errors, and portable v1 shapes remain unchanged; JSON serialization occurs after
+  the snapshot completes. Failed reads reject instead of returning partial files. Export writes no
+  source/default rows and does not change the hydrated catalog, schema, or backup versions.
 
 ---
 

@@ -156,6 +156,11 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   the template timestamp is updated in the same local transaction and no workout or logged set is
   changed. Program-owned templates are rejected until the program editor owns that mutation.
 - `exportWorkoutTemplateJson(templateId) -> string` emits a single-template JSON file with
+  a consistent read-only snapshot of `workoutTemplates`, `templateExercises`, and `customExercises`.
+  Concurrent multi-table edits must not mix an old template with new prescriptions or definitions.
+  Preserve existing timed canonicalization, deterministic ordering, and missing-source errors;
+  serialize after the snapshot completes. Export writes no source/default rows, does not mutate the
+  hydrated content catalog, and rejects failed reads instead of returning partial files. It keeps
   `app: 'HypertrophyOS'`, `kind: 'workout_template'`, `version: 1`, `exportedAt`, `data.template`,
   deterministically sorted `data.templateExercises`, and the referenced user rows in optional
   `data.customExercises`.

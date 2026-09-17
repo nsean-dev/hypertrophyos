@@ -3048,21 +3048,28 @@ async function collectPortableCustomExercises(
 }
 
 export async function exportWorkoutTemplateJson(templateId: string): Promise<string> {
-  const template = await db.workoutTemplates.get(templateId)
-  if (!template) throw new Error('Template not found.')
-  const templateExercises = (await getTemplateExercises(templateId))
-    .map((exercise) => ({ ...exercise, ...canonicalTimedPrescriptionFields(exercise) }))
-    .sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
-  const customExercises = await collectPortableCustomExercises(
-    templateExercises.map((exercise) => exercise.exerciseId),
-    `Template ${templateId}`,
+  const data = await db.transaction(
+    'r',
+    [db.workoutTemplates, db.templateExercises, db.customExercises],
+    async () => {
+      const template = await db.workoutTemplates.get(templateId)
+      if (!template) throw new Error('Template not found.')
+      const templateExercises = (await getTemplateExercises(templateId))
+        .map((exercise) => ({ ...exercise, ...canonicalTimedPrescriptionFields(exercise) }))
+        .sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
+      const customExercises = await collectPortableCustomExercises(
+        templateExercises.map((exercise) => exercise.exerciseId),
+        `Template ${templateId}`,
+      )
+      return { template: { ...template, isRestDay: false }, templateExercises, customExercises }
+    },
   )
   const exported: HypertrophyOSWorkoutTemplateExport = {
     app: BACKUP_APP,
     kind: TEMPLATE_EXPORT_KIND,
     version: TEMPLATE_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { template: { ...template, isRestDay: false }, templateExercises, customExercises },
+    data,
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }
@@ -3081,46 +3088,53 @@ export async function importWorkoutTemplateJson(text: string): Promise<string> {
 }
 
 export async function exportProgramJson(programId: string): Promise<string> {
-  const program = await db.programs.get(programId)
-  if (!program) throw new Error('Program not found.')
-  const normalizedProgram = withNormalizedProgramEmphasis(program)
-  const workoutTemplates = (await listCurrentProgramTemplates(program)).map((template) => ({
-    ...template,
-    programRevision: programRevisionOf(program),
-    isRestDay: template.isRestDay === true,
-  }))
-  const templateIds = new Set(workoutTemplates.map((template) => template.id))
-  const templateExercises = (await db.templateExercises.toArray())
-    .filter((exercise) => templateIds.has(exercise.templateId))
-    .sort(
-      (a, b) =>
-        a.templateId.localeCompare(b.templateId) ||
-        a.orderIndex - b.orderIndex ||
-        a.id.localeCompare(b.id),
-    )
-  const currentExerciseIds = new Set(templateExercises.map((exercise) => exercise.id))
-  const programCycleOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
-    .filter((override) => currentExerciseIds.has(override.templateExerciseId))
-    .sort(
-      (a, b) =>
-        a.cycleIndex - b.cycleIndex ||
-        a.templateExerciseId.localeCompare(b.templateExerciseId) ||
-        a.id.localeCompare(b.id),
-    )
-  const customExercises = await collectPortableCustomExercises(
-    [
-      ...(normalizedProgram.focusExerciseIds ?? []),
-      ...templateExercises.map((exercise) => exercise.exerciseId),
-      ...programCycleOverrides.map((override) => override.exerciseId),
-    ],
-    `Program ${programId}`,
+  const data = await db.transaction(
+    'r',
+    [db.programs, db.workoutTemplates, db.templateExercises, db.programCycleOverrides, db.customExercises],
+    async () => {
+      const program = await db.programs.get(programId)
+      if (!program) throw new Error('Program not found.')
+      const normalizedProgram = withNormalizedProgramEmphasis(program)
+      const workoutTemplates = (await listCurrentProgramTemplates(program)).map((template) => ({
+        ...template,
+        programRevision: programRevisionOf(program),
+        isRestDay: template.isRestDay === true,
+      }))
+      const templateIds = new Set(workoutTemplates.map((template) => template.id))
+      const templateExercises = (await db.templateExercises.toArray())
+        .filter((exercise) => templateIds.has(exercise.templateId))
+        .sort(
+          (a, b) =>
+            a.templateId.localeCompare(b.templateId) ||
+            a.orderIndex - b.orderIndex ||
+            a.id.localeCompare(b.id),
+        )
+      const currentExerciseIds = new Set(templateExercises.map((exercise) => exercise.id))
+      const programCycleOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
+        .filter((override) => currentExerciseIds.has(override.templateExerciseId))
+        .sort(
+          (a, b) =>
+            a.cycleIndex - b.cycleIndex ||
+            a.templateExerciseId.localeCompare(b.templateExerciseId) ||
+            a.id.localeCompare(b.id),
+        )
+      const customExercises = await collectPortableCustomExercises(
+        [
+          ...(normalizedProgram.focusExerciseIds ?? []),
+          ...templateExercises.map((exercise) => exercise.exerciseId),
+          ...programCycleOverrides.map((override) => override.exerciseId),
+        ],
+        `Program ${programId}`,
+      )
+      return { program: normalizedProgram, workoutTemplates, templateExercises, programCycleOverrides, customExercises }
+    },
   )
   const exported: HypertrophyOSProgramExport = {
     app: BACKUP_APP,
     kind: PROGRAM_EXPORT_KIND,
     version: PROGRAM_EXPORT_VERSION,
     exportedAt: Date.now(),
-    data: { program: normalizedProgram, workoutTemplates, templateExercises, programCycleOverrides, customExercises },
+    data,
   }
   return `${JSON.stringify(exported, null, 2)}\n`
 }

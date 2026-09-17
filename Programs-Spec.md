@@ -606,6 +606,14 @@ replacing local source records.
 
 Portable program JSON should be separate from full-device backup:
 
+Capture the program, current-revision templates, slots, cycle overrides, and referenced custom
+definitions together in one read-only transaction over `programs`, `workoutTemplates`,
+`templateExercises`, `programCycleOverrides`, and `customExercises`. Concurrent multi-table edits
+must appear wholly before or after this snapshot, including focus-only and cycle-replacement custom
+definitions. Preserve current normalization, deterministic ordering, and missing-reference errors.
+Serialize JSON after the transaction completes, without writing source/default rows or mutating the
+hydrated catalog. A failed read rejects the export; the portable format remains v1.
+
 ```json
 {
   "app": "HypertrophyOS",
