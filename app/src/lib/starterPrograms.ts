@@ -234,6 +234,8 @@ export function resolveStarterProgramDefinition(
   findExercise: StarterExerciseLookup = findBundledExerciseByName,
 ): ResolvedStarterProgram | null {
   if (
+    !definition ||
+    typeof definition !== 'object' ||
     typeof definition.slug !== 'string' ||
     !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(definition.slug) ||
     !isNonEmptyText(definition.name) ||
@@ -255,6 +257,8 @@ export function resolveStarterProgramDefinition(
   const days: ResolvedStarterProgramDay[] = []
   for (const day of definition.days) {
     if (
+      !day ||
+      typeof day !== 'object' ||
       !isNonEmptyText(day.name) ||
       !Array.isArray(day.exercises) ||
       day.exercises.length === 0
@@ -263,6 +267,8 @@ export function resolveStarterProgramDefinition(
     const exercises: ResolvedStarterProgramExercise[] = []
     for (const prescription of day.exercises) {
       if (
+        !prescription ||
+        typeof prescription !== 'object' ||
         !isNonEmptyText(prescription.exerciseName) ||
         !isPositiveWholeNumber(prescription.targetSets) ||
         !isPositiveWholeNumber(prescription.targetReps) ||
@@ -286,6 +292,7 @@ export function listStarterPrograms(): ResolvedStarterProgram[] {
 }
 
 export function resolveStarterProgram(slug: string): ResolvedStarterProgram | undefined {
+  if (typeof slug !== 'string') return undefined
   const definition = STARTER_PROGRAMS.find((candidate) => candidate.slug === slug.trim())
   return definition ? (resolveStarterProgramDefinition(definition) ?? undefined) : undefined
 }

@@ -2,6 +2,16 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified starter program resolution invariants (2026-09-16, task 441):** hardened
+  `resolveStarterProgramDefinition`/`resolveStarterProgram`/`listStarterPrograms` against malformed
+  input (`null`/`undefined` definitions, days, and prescriptions; non-string slugs) with explicit
+  guards before property access, and added coverage proving resolved catalog copies are deterministic,
+  independent per call, and cannot mutate the authored `STARTER_PROGRAMS` source through nested
+  arrays. Unknown, blank, and non-string slugs return the documented empty/undefined result without
+  throwing. No schema, backup, or generator behavior change. Verification: focused suite (8/8), full
+  `npm --prefix app run test -- --maxWorkers=2` (1821/1821 across 129 files), lint clean, production
+  build plus `check:public-build`, and `git diff --check`.
+
 - **Design — converged every empty-state CTA onto the Button primitive (2026-09-15):** found 12
   call sites (`Body.tsx` x5, `Targets.tsx`, `WorkoutHome.tsx` x2, `BodyCompositionWidget.tsx`,
   `NextWorkoutWidget.tsx` x2, `ProgramAdherenceWidget.tsx`) that hand-styled a `Link`/`NavLink`/`<a>`
