@@ -2,6 +2,24 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Tooling — re-landed and generalized the shared-`node_modules` native-binding self-heal
+  (2026-09-16):** `app/node_modules` is shared between Windows (`npm run dev`/preview, needs win32
+  bindings) and WSL (the dispatcher's build gate, needs linux bindings); any `npm install` from
+  either OS prunes the other platform's optional native binding. A narrower fix scoped to only
+  `@rolldown/*` landed once as commit `839e754` but was lost when its branch was retired during a
+  worktree consolidation and never reached `master` — a plain `npm install` from Windows (run while
+  recovering a rate-limited dispatcher task's interrupted diff) then pruned the linux `@rolldown`,
+  `@oxlint`, and `lightningcss` bindings the dispatcher's build gate needs, exactly the failure mode
+  that commit had already fixed once. Replaced it with `app/scripts/ensure-native-bindings.mjs`,
+  generalized to all three binding pairs, wired as `predev` so `npm run dev`/preview self-heals.
+  Restores a missing binding via `npm pack` + extract (never `npm install`, so it never prunes the
+  other platform's) and invokes the platform npm binary directly instead of `shell: true`. Ran it to
+  restore the linux bindings this session's `npm install` had just pruned. No schema, backup, or
+  application behavior change. Verification: lint clean, production build plus `check:public-build`,
+  and a re-run of the script confirming a clean no-op once every binding is present.
+
+
+
 - **P4 — Verified starter program resolution invariants (2026-09-16, task 441):** hardened
   `resolveStarterProgramDefinition`/`resolveStarterProgram`/`listStarterPrograms` against malformed
   input (`null`/`undefined` definitions, days, and prescriptions; non-string slugs) with explicit

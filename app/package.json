@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/ensure-native-bindings.mjs",
     "dev": "vite",
     "build": "tsc -b && vite build && npm run check:public-build",
     "check:public-build": "node scripts/check-public-build.mjs",
