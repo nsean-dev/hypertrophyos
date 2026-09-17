@@ -5348,7 +5348,14 @@ describe('template exercise editing helpers', () => {
     expect(cleared.setType).toBeNull()
     expect(() =>
       applyTemplateExercisePrescription(source, { setType: 'warmup' as never }),
-    ).toThrow(/normal, backoff, amrap/i)
+    ).toThrow(/normal, backoff, amrap, drop, myo/i)
+  })
+
+  it('also accepts a drop or myo-rep default, seeding the standard/guided logger on a fresh workout', () => {
+    const source = te({ setType: null, targetDurationS: null })
+
+    expect(applyTemplateExercisePrescription(source, { setType: 'drop' }).setType).toBe('drop')
+    expect(applyTemplateExercisePrescription(source, { setType: 'myo' }).setType).toBe('myo')
   })
 
   it('trims tempo notes for rep-based slots and clears them for timed slots', () => {
@@ -6478,6 +6485,10 @@ describe('HypertrophyOS JSON backup', () => {
     const withPlannedAmrap = backupFixture()
     Object.assign(withPlannedAmrap.data.workoutExercises[0], { setType: 'amrap' })
     expect(normalizeHypertrophyOSBackup(withPlannedAmrap).data.workoutExercises[0].setType).toBe('amrap')
+
+    const withPlannedDrop = backupFixture()
+    Object.assign(withPlannedDrop.data.workoutExercises[0], { setType: 'drop' })
+    expect(normalizeHypertrophyOSBackup(withPlannedDrop).data.workoutExercises[0].setType).toBe('drop')
   })
 
   it('is idempotent and does not mutate an already-normalized current backup', () => {

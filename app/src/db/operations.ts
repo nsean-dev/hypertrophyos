@@ -34,7 +34,6 @@ import {
   canonicalSetType,
   effectiveSetType,
   normalizeSetType,
-  normalizeWorkingSetType,
 } from '../lib/setType'
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
@@ -53,7 +52,12 @@ import {
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
 import { computeStrength, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets, weekBounds, targetDeficitMultipliers } from '../engines/targets'
-import { GroupedSetValidationError, isGroupedSetType, validateGroupedBout } from '../lib/groupedSet'
+import {
+  GroupedSetValidationError,
+  isGroupedSetType,
+  normalizePlannedSetType,
+  validateGroupedBout,
+} from '../lib/groupedSet'
 import {
   GENERATOR_CONFIG,
   generateWorkout,
@@ -1844,7 +1848,7 @@ function normalizeTemplatePrescriptionWeight(value: number | null): number | nul
 function normalizeTemplateSetType(
   value: TemplateExercisePrescriptionPatch['setType'],
 ): TemplateExercise['setType'] {
-  return normalizeWorkingSetType(value)
+  return normalizePlannedSetType(value)
 }
 
 function normalizeTemplateProgressionMode(value: ProgressionMode | null | undefined): ProgressionMode | null {
@@ -5958,7 +5962,7 @@ function normalizeBackupWorkoutExercise(value: unknown, label: string): WorkoutE
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
   const setType = targetDurationS == null
-    ? normalizeWorkingSetType(obj.setType, `${label}.setType`)
+    ? normalizePlannedSetType(obj.setType, `${label}.setType`)
     : null
   return {
     id: stringField(obj, 'id', label),
@@ -6421,7 +6425,7 @@ function normalizeBackupTemplateExercise(value: unknown, label: string): Templat
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
   const setType = targetDurationS == null
-    ? normalizeWorkingSetType(obj.setType, `${label}.setType`)
+    ? normalizePlannedSetType(obj.setType, `${label}.setType`)
     : null
   return {
     id: stringField(obj, 'id', label),
@@ -6486,7 +6490,7 @@ function normalizeBackupProgramCycleOverride(value: unknown, label: string): Pro
     ? sanitizeTargetRir(nullableFiniteField(obj, 'targetRir', label))
     : null
   const setType = targetDurationS == null
-    ? normalizeWorkingSetType(obj.setType, `${label}.setType`)
+    ? normalizePlannedSetType(obj.setType, `${label}.setType`)
     : null
   return {
     id: stringField(obj, 'id', label),

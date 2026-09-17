@@ -17,6 +17,26 @@ export function isGroupedSetType(value: unknown): value is GroupedSetType {
   return value === 'drop' || value === 'myo'
 }
 
+export function parsePlannedSetType(value: unknown): LoggableSetType | null {
+  if (typeof value !== 'string') return null
+  return (LOGGABLE_SET_TYPE_VALUES as readonly string[]).includes(value) ? value as LoggableSetType : null
+}
+
+/**
+ * Normalize a slot's default working-set type. Unlike `normalizeWorkingSetType`, this also
+ * accepts `drop`/`myo`: a program/template slot may prescribe a grouped default, which seeds the
+ * standard/guided logger's first bout when a fresh workout starts. The actual logged
+ * `ExerciseSet.setType` (and its `SetSegment` children, if any) remains the source of truth.
+ */
+export function normalizePlannedSetType(value: unknown, label = 'setType'): LoggableSetType | null {
+  if (value == null || value === '') return null
+  const parsed = parsePlannedSetType(value)
+  if (parsed == null) {
+    throw new Error(`${label} must be one of: ${LOGGABLE_SET_TYPE_VALUES.join(', ')}`)
+  }
+  return parsed
+}
+
 export interface BoutDraft {
   reps: string
   partialReps: string

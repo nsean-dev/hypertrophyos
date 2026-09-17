@@ -141,6 +141,36 @@ describe('TemplatePrescriptionForm', () => {
     }, 'all_program')
   })
 
+  it('offers drop set and myo-reps as slot defaults alongside back-off and AMRAP', async () => {
+    const onSave = vi.fn<OnSave>(async () => undefined)
+    renderForm({ onSave })
+
+    const select = screen.getByRole('combobox', { name: 'Set type for Bench Press' })
+    expect(Array.from(select.querySelectorAll('option')).map((option) => option.value)).toEqual([
+      '', 'backoff', 'amrap', 'drop', 'myo',
+    ])
+
+    const user = userEvent.setup()
+    await user.selectOptions(select, 'drop')
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ setType: 'drop' })
+  })
+
+  it('preselects an authored myo-reps default and can save it unchanged', async () => {
+    const onSave = vi.fn<OnSave>(async () => undefined)
+    renderForm({ onSave, slot: makeSlot({ setType: 'myo' }) })
+
+    expect(screen.getByRole('combobox', { name: 'Set type for Bench Press' })).toHaveValue('myo')
+
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0]).toMatchObject({ setType: 'myo' })
+  })
+
   it('turns blank optional values into null and passes the current-cycle scope', async () => {
     const onSave = vi.fn<OnSave>(async () => undefined)
     renderForm({

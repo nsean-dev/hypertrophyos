@@ -72,8 +72,8 @@ export type ProgressionAction = 'add_reps' | 'increase_weight' | 'hold' | 'deloa
 export type ProgressionMode = 'reps_first' | 'weight_first'
 /** Logged-set categories. Drop/myo parents may own ordered SetSegment child bouts. */
 export type SetType = 'normal' | 'warmup' | 'backoff' | 'timed' | 'amrap' | 'drop' | 'myo'
-/** Planned slots stay atomic; grouped drop/myo entry is chosen on the resulting logged set. */
-export type PlannedSetType = Exclude<SetType, 'warmup' | 'timed' | 'drop' | 'myo'>
+/** A slot's default when a fresh workout is started; the actual logged ExerciseSet.setType is authoritative. */
+export type PlannedSetType = Exclude<SetType, 'warmup' | 'timed'>
 
 /** A planned ramp-up entry; it becomes an ExerciseSet only after the user logs it. */
 export interface WarmupSetPrescription {

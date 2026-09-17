@@ -379,13 +379,16 @@ recovery, volume, strength, or progression math. The cue is copied into a fresh
 `WorkoutExercise`, shown in standard and guided prescription summaries, and cleared when the slot
 becomes timed/activity-based or when an exercise is replaced. Blank text is stored as null.
 
-Rep-based program-day slots may also carry an optional `setType` default: `normal`, `backoff`, or
-`amrap`. Missing or null means Normal. The default is copied into a fresh `WorkoutExercise` and
-initializes the standard/guided working-set selector, but the user may change each logged row; the
-actual `ExerciseSet.setType` remains the source of truth. Timed/activity slots clear or ignore the
-default, and generated warm-up prescriptions remain separate from this field. This is a single
-default for a slot, not a per-set pattern; mixed normal/back-off/AMRAP schedules and grouped drop/
-myo segments remain deferred until a normalized set-segment model exists.
+Rep-based program-day slots may also carry an optional `setType` default: `normal`, `backoff`,
+`amrap`, `drop`, or `myo`. Missing or null means Normal. The default is copied into a fresh
+`WorkoutExercise` and initializes the standard/guided working-set selector — including seeding one
+empty follow-on bout when the default is `drop`/`myo`, opening the grouped-set editor immediately
+on a fresh workout — but the user may change each logged row; the actual `ExerciseSet.setType`
+(and its `SetSegment` children) remains the source of truth. Timed/activity slots clear or ignore
+the default, and generated warm-up prescriptions remain separate from this field. This is a single
+default for a slot, not a per-set pattern: mixed normal/back-off/AMRAP schedules across a slot's
+sets remain deferred, and an authored default does not prescribe how many follow-on bouts a `drop`/
+`myo` set should have — that stays a per-session logging decision.
 
 Rep-based program-day slots may also carry an optional authored `warmupSets` plan with up to four
 ordered ramps. Each ramp stores positive reps and an optional non-negative kg load; the plan is a

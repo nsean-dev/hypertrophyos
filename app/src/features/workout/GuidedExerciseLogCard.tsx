@@ -95,10 +95,12 @@ export default function GuidedExerciseLogCard({
   const [rir, setRir] = useState(targetRirDefault)
   const [hitFailure, setHitFailure] = useState(false)
   const [warmup, setWarmup] = useState(false)
-  const [workingSetType, setWorkingSetType] = useState<LoggableSetType>(
-    we.setType === 'backoff' || we.setType === 'amrap' ? we.setType : 'normal',
+  const prescribedSetType: LoggableSetType =
+    we.setType === 'backoff' || we.setType === 'amrap' || isGroupedSetType(we.setType) ? we.setType : 'normal'
+  const [workingSetType, setWorkingSetType] = useState<LoggableSetType>(prescribedSetType)
+  const [boutDrafts, setBoutDrafts] = useState<BoutDraft[]>(
+    isGroupedSetType(prescribedSetType) ? [newBoutDraft(prescribedSetType, '')] : [],
   )
-  const [boutDrafts, setBoutDrafts] = useState<BoutDraft[]>([])
   const [saving, setSaving] = useState(false)
   const saveLock = useRef(false)
   const [showWarmups, setShowWarmups] = useState(true)

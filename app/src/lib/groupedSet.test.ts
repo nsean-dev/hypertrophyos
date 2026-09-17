@@ -1,6 +1,37 @@
 import { describe, expect, it } from 'vitest'
-import { copyBoutDrafts, isGroupedSetType, newBoutDraft, parseBoutDraft, validateGroupedBout } from './groupedSet'
+import {
+  copyBoutDrafts,
+  isGroupedSetType,
+  newBoutDraft,
+  normalizePlannedSetType,
+  parseBoutDraft,
+  parsePlannedSetType,
+  validateGroupedBout,
+} from './groupedSet'
 import type { SetSegment } from '../types'
+
+describe('planned set type', () => {
+  it('accepts every loggable type, including drop and myo, for a slot default', () => {
+    expect(['normal', 'backoff', 'amrap', 'drop', 'myo'].map(parsePlannedSetType)).toEqual([
+      'normal', 'backoff', 'amrap', 'drop', 'myo',
+    ])
+    expect(parsePlannedSetType('warmup')).toBeNull()
+    expect(parsePlannedSetType('timed')).toBeNull()
+    expect(parsePlannedSetType('cluster')).toBeNull()
+    expect(parsePlannedSetType(42)).toBeNull()
+  })
+
+  it('normalizes blank/absent to null and rejects an unsupported value with a labeled message', () => {
+    expect(normalizePlannedSetType(null)).toBeNull()
+    expect(normalizePlannedSetType(undefined)).toBeNull()
+    expect(normalizePlannedSetType('')).toBeNull()
+    expect(normalizePlannedSetType('drop')).toBe('drop')
+    expect(normalizePlannedSetType('myo')).toBe('myo')
+    expect(() => normalizePlannedSetType('warmup', 'templateExercise.setType')).toThrowError(
+      new Error('templateExercise.setType must be one of: normal, backoff, amrap, drop, myo'),
+    )
+  })
+})
 
 describe('grouped set entry', () => {
   it('uses editable type-specific defaults, keeping explicit zero load', () => {

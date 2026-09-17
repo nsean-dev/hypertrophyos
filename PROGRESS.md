@@ -2,6 +2,26 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Authored drop-set/myo-rep defaults for program and template slots (2026-09-16):**
+  `WorkoutExercise`/`TemplateExercise`/`ProgramCycleOverride.setType` now accept `drop` and `myo`
+  alongside the existing `normal`/`backoff`/`amrap`, closing a gap `Programs-Spec.md` had marked
+  "remain deferred until a normalized set-segment model exists" — that model (grouped-set logging)
+  shipped 2026-09-09, but the prescription layer was never widened to use it. `TemplatePrescriptionForm`
+  (shared by saved workouts and programs) now offers "Drop set"/"Myo-reps" alongside "Back-off"/"AMRAP".
+  A slot prescribed this way seeds one empty follow-on bout and opens the grouped-set editor
+  immediately when a fresh workout starts, in both the standard and guided loggers — reusing the
+  exact same seeding `chooseSetType` already used for a manual mid-session switch, so there is no
+  new interaction to learn. Added `normalizePlannedSetType`/`parsePlannedSetType` in `groupedSet.ts`
+  (validates against the existing `LOGGABLE_SET_TYPE_VALUES`) and pointed the three prescription
+  validators in `operations.ts` at it, replacing the narrower `normalizeWorkingSetType`. An authored
+  default still does not prescribe how many follow-on bouts to log — that stays a per-session
+  decision — and the actual logged `ExerciseSet`/`SetSegment` rows remain the source of truth. No
+  Dexie schema or JSON backup version change. Updated `Data-Model.md`, `Programs-Spec.md`, and
+  `Saved-Workouts-Spec.md`. Verification: full suite (1832/1832 across 129 files, 11 new), lint
+  clean, production build plus `check:public-build`, and a live browser check — created a program,
+  authored Barbell Bench Press as a Drop set default, activated the program, and confirmed a fresh
+  workout opened directly into a seeded "Bout 1" with "Drop set" preselected.
+
 - **Tooling — re-landed and generalized the shared-`node_modules` native-binding self-heal
   (2026-09-16):** `app/node_modules` is shared between Windows (`npm run dev`/preview, needs win32
   bindings) and WSL (the dispatcher's build gate, needs linux bindings); any `npm install` from

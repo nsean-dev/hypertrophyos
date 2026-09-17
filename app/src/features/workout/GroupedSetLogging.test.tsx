@@ -32,8 +32,8 @@ const parent: ExerciseSet = { id: 's1', workoutExerciseId: 'we1', setIndex: 0, s
 const child: SetSegment = { id: 'b1', exerciseSetId: 's1', segmentIndex: 0, reps: 4, weightKg: 50, partialReps: 2, rir: 0, hitFailure: true, restSeconds: 15, loggedAt: 1000 }
 
 describe.each(['standard', 'guided'] as const)('%s grouped set logging', (mode) => {
-  function card(segments: SetSegment[] = [], units: 'kg' | 'lb' = 'kg') {
-    const props = { we: slot, units, onSetLogged: mocks.onSetLogged, segmentsBySet: new Map([['s1', segments]]) }
+  function card(segments: SetSegment[] = [], units: 'kg' | 'lb' = 'kg', we: WorkoutExercise = slot) {
+    const props = { we, units, onSetLogged: mocks.onSetLogged, segmentsBySet: new Map([['s1', segments]]) }
     return <MemoryRouter>{mode === 'standard' ? <ExerciseLogCard {...props} /> : <GuidedExerciseLogCard {...props} onPrevious={() => {}} onNext={mocks.onNext} isFirst isLast={false} />}</MemoryRouter>
   }
   const submit = () => screen.getByRole('button', { name: mode === 'standard' ? 'Log grouped set' : 'Log Set' })
@@ -115,6 +115,19 @@ describe.each(['standard', 'guided'] as const)('%s grouped set logging', (mode) 
     expect(screen.getByLabelText('Rest before (seconds) for new set bout 1')).toHaveValue('15')
     expect(screen.getByLabelText('Failure for new set bout 1')).toBeChecked()
     expect(mocks.logGroupedSet).not.toHaveBeenCalled()
+  })
+
+  it.each(['drop', 'myo'] as const)('seeds one empty bout when the slot prescribes a %s default', (type) => {
+    render(card([], 'kg', { ...slot, setType: type }))
+    expect(screen.getByLabelText('Working set type')).toHaveValue(type)
+    expect(screen.getByLabelText('Reps for new set bout 1')).toHaveValue('')
+    expect(mocks.logGroupedSet).not.toHaveBeenCalled()
+  })
+
+  it('leaves an ordinary back-off/AMRAP default as a single working set with no seeded bout', () => {
+    render(card([], 'kg', { ...slot, setType: 'backoff' }))
+    expect(screen.getByLabelText('Working set type')).toHaveValue('backoff')
+    expect(screen.queryByLabelText('Reps for new set bout 1')).not.toBeInTheDocument()
   })
 
   it('clears warm-up on grouped selection and clears unsaved bouts when switching to warm-up', async () => {

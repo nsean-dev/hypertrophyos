@@ -333,7 +333,7 @@ An exercise slot within a workout, in order.
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
 | min_reps / max_reps | int? | optional paired progression bounds for rep-based slots; `min_reps >= 1`, `max_reps >= min_reps`; null for timed/activity slots |
 | progression_mode | enum? | optional `reps_first` / `weight_first` strategy for this rep-based slot; absent uses the active plan goal default; null for timed/activity slots |
-| set_type | enum? | optional default for rep-based working sets: `normal`, `backoff`, or `amrap`; absent/null means Normal; actual logged `ExerciseSet.setType` remains authoritative; null for timed/activity slots |
+| set_type | enum? | optional default for rep-based working sets: `normal`, `backoff`, `amrap`, `drop`, or `myo`; absent/null means Normal; a `drop`/`myo` default seeds one empty follow-on bout on a fresh workout; actual logged `ExerciseSet.setType` (and its `SetSegment` children) remains authoritative; null for timed/activity slots |
 | tempo_notes | text? | optional concise execution cue for rep-based work (for example, `3-1-1`); trimmed on write and null for timed/activity slots |
 | target_rir | int? | optional desired reps in reserve for each non-warm-up working set; 0–10; actual `ExerciseSet.rir` remains authoritative |
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; null when no starting duration is prescribed |
@@ -506,7 +506,7 @@ pure field copies.
 | target_sets / target_reps / target_weight_kg | num? | kg internally |
 | min_reps / max_reps | int? | optional paired progression bounds for rep-based slots; both are required when present and `max_reps >= min_reps` |
 | progression_mode | enum? | optional `reps_first` / `weight_first` strategy for this rep-based slot; absent uses the owning plan goal default; null for timed/activity slots |
-| set_type | enum? | optional default for rep-based working sets: `normal`, `backoff`, or `amrap`; absent/null means Normal; copied into future workout slots; null for timed/activity slots |
+| set_type | enum? | optional default for rep-based working sets: `normal`, `backoff`, `amrap`, `drop`, or `myo`; absent/null means Normal; copied into future workout slots; null for timed/activity slots |
 | tempo_notes | text? | optional concise execution cue for rep-based work; copied into a workout slot and null for timed/activity slots |
 | target_rir | int? | optional desired reps in reserve for each non-warm-up working set; copied into a workout slot; null for timed/activity slots |
 | target_duration_s | float? | optional starting target for generated strength timed intervals or authored timed activity presets; copied into a workout slot when a template is instantiated |
@@ -634,7 +634,7 @@ does not silently fall back to the shared source plan.
 | template_exercise_id | FK | program-owned `TemplateExercise` slot |
 | exercise_id | text? | cycle-only replacement exercise; null keeps the source template exercise |
 | target_sets / target_reps / target_weight_kg | num? | effective cycle prescription |
-| set_type | enum? | normal / backoff / amrap; timed and warmup are excluded |
+| set_type | enum? | normal / backoff / amrap / drop / myo; timed and warmup are excluded |
 | min_reps / max_reps | int? | paired rep bounds |
 | progression_mode | enum? | reps_first / weight_first |
 | tempo_notes | text? | execution cue |

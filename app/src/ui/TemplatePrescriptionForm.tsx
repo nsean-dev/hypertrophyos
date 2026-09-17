@@ -4,7 +4,8 @@ import type {
   TemplateExercisePrescriptionPatch,
 } from '../db/operations'
 import { parseFinite } from '../lib/num'
-import { SET_TYPE_LABELS, WORKING_SET_TYPE_VALUES, type WorkingSetType } from '../lib/setType'
+import { SET_TYPE_LABELS } from '../lib/setType'
+import { LOGGABLE_SET_TYPE_VALUES, type LoggableSetType } from '../lib/groupedSet'
 import { reportError, surface } from './errors'
 import { Button } from './Button'
 import type { ProgressionMode, TemplateExercise, WarmupSetPrescription } from '../types'
@@ -96,12 +97,12 @@ function parseProgressionModeDraftValue(raw: string): ProgressionMode | null {
   return raw
 }
 
-function parseWorkingSetTypeDraftValue(raw: string): WorkingSetType | null {
+function parsePlannedSetTypeDraftValue(raw: string): LoggableSetType | null {
   if (raw === '') return null
-  if (!(WORKING_SET_TYPE_VALUES as readonly string[]).includes(raw)) {
-    throw new Error('Set type must be normal, back-off, or AMRAP.')
+  if (!(LOGGABLE_SET_TYPE_VALUES as readonly string[]).includes(raw)) {
+    throw new Error('Set type must be normal, back-off, AMRAP, drop set, or myo-reps.')
   }
-  return raw as WorkingSetType
+  return raw as LoggableSetType
 }
 
 function parseWarmupDrafts(rows: WarmupDraft[]): WarmupSetPrescription[] | null {
@@ -197,7 +198,7 @@ export function TemplatePrescriptionForm({
           targetDurationS == null
             ? parsePrescriptionDraftValue(draft.targetReps, 'Reps')
             : null,
-        setType: targetDurationS == null ? parseWorkingSetTypeDraftValue(draft.setType) : null,
+        setType: targetDurationS == null ? parsePlannedSetTypeDraftValue(draft.setType) : null,
         minReps:
           targetDurationS == null
             ? parseRepBoundDraftValue(draft.minReps, 'Minimum reps')
@@ -333,7 +334,7 @@ export function TemplatePrescriptionForm({
           className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         >
           <option value="">Normal</option>
-          {WORKING_SET_TYPE_VALUES.filter((value) => value !== 'normal').map((value) => (
+          {LOGGABLE_SET_TYPE_VALUES.filter((value) => value !== 'normal').map((value) => (
             <option key={value} value={value}>{SET_TYPE_LABELS[value]}</option>
           ))}
         </select>

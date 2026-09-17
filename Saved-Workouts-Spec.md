@@ -43,8 +43,8 @@ export interface TemplateExercise {
   targetSets: number | null
   targetReps: number | null
   targetWeightKg: number | null   // kg internally, like WorkoutExercise
-  /** Optional default for rep-based working sets: normal, backoff, or amrap. */
-  setType?: 'normal' | 'backoff' | 'amrap' | null
+  /** Optional default for rep-based working sets: normal, backoff, amrap, drop, or myo. */
+  setType?: 'normal' | 'backoff' | 'amrap' | 'drop' | 'myo' | null
   /** Optional desired reps in reserve for each non-warm-up working set; 0–10. */
   targetRir?: number | null
   /** Optional generated duration target for a strength timed interval; absent on legacy rows. */
