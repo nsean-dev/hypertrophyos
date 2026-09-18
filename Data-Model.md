@@ -617,6 +617,13 @@ rows; duplicate the program when an independent history should be tracked. Delet
 workout provenance is rejected so its historical program and template links cannot become orphaned;
 archive is the non-destructive alternative.
 
+Program duplication captures the `Program` plus its current-revision `WorkoutTemplate`,
+`TemplateExercise`, and `ProgramCycleOverride` rows in one read-only transaction before building the
+fresh copy. The new program/source rows are then written in one read-write transaction, so a
+concurrent source-plan edit is wholly before or after the snapshot rather than mixing program
+metadata, day prescriptions, and overlays. Duplication never rewrites the source program or any
+historical workout/log rows.
+
 Deleting a single day referenced by any workout preserves the entire current source block and its
 overlays as an older revision. A new revision contains fresh copies of only the surviving days,
 slots, and cycle overlays, with remapped ids and unchanged prescriptions/provenance. Status and cycle

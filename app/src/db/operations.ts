@@ -3190,17 +3190,38 @@ export async function importProgramJson(text: string): Promise<string> {
   return program.id
 }
 
-export async function duplicateProgram(programId: string): Promise<string> {
-  const source = await db.programs.get(programId)
-  if (!source) throw new Error('Program not found.')
-  const sourceTemplates = await listCurrentProgramTemplates(source)
-  const templateIds = new Set(sourceTemplates.map((template) => template.id))
-  const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
-    templateIds.has(exercise.templateId),
+/** Read the complete current program source block before building an independent copy. */
+async function readProgramDuplicationSource(programId: string): Promise<{
+  source: Program
+  sourceTemplates: WorkoutTemplate[]
+  sourceExercises: TemplateExercise[]
+  sourceOverrides: ProgramCycleOverride[]
+}> {
+  return db.transaction(
+    'r',
+    db.programs,
+    db.workoutTemplates,
+    db.templateExercises,
+    db.programCycleOverrides,
+    async () => {
+      const source = await db.programs.get(programId)
+      if (!source) throw new Error('Program not found.')
+      const sourceTemplates = await listCurrentProgramTemplates(source)
+      const templateIds = new Set(sourceTemplates.map((template) => template.id))
+      const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
+        templateIds.has(exercise.templateId),
+      )
+      const sourceExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
+      const sourceOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
+        .filter((override) => sourceExerciseIds.has(override.templateExerciseId))
+      return { source, sourceTemplates, sourceExercises, sourceOverrides }
+    },
   )
-  const sourceExerciseIds = new Set(sourceExercises.map((exercise) => exercise.id))
-  const sourceOverrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
-    .filter((override) => sourceExerciseIds.has(override.templateExerciseId))
+}
+
+export async function duplicateProgram(programId: string): Promise<string> {
+  const { source, sourceTemplates, sourceExercises, sourceOverrides } =
+    await readProgramDuplicationSource(programId)
   const built = buildDuplicatedProgramRecords(
     source,
     sourceTemplates,

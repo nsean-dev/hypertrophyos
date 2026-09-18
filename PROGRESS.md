@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic program-duplication source snapshots (2026-09-18):** Code review found that
+  `duplicateProgram` read the program, current-revision days, slots, and cycle overlays in separate
+  operations, allowing a copied plan to combine cross-tab revisions. The Programs and Data Model
+  contracts now require one read-only snapshot over the complete current source block before fresh
+  records are built; copy writes remain one read-write transaction and source/history rows are never
+  changed. Added a real-Dexie cross-connection regression covering program metadata, day metadata,
+  slot prescription, and cycle overlay together. No schema, logged-set, or backup-format change was
+  made. Focused coverage passes **300 tests / 2 files**; the full suite passes **1,871 tests / 134
+  files** with zero unhandled errors, lint and TypeScript pass, and production build plus public-output
+  validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains paused and
+  primary is the only worktree.
+
 - **P4 — Atomic template-save source snapshots (2026-09-18):** Code review found the matching
   parent/child consistency gap in `saveWorkoutAsTemplate`: it could read a workout name and its
   exercise prescriptions from different cross-tab revisions. The Saved Workouts and Data Model

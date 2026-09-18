@@ -543,8 +543,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   progression recommendations without mutating the source template, merges the current-cycle
   overlays before progression/deload, instantiates the current template, stamps workout program
   provenance, then advances the program pointer only after creation succeeds.
-- `duplicateProgram(programId)` creates an independent manual library copy with fresh
-  program/template/slot ids and resets its cycle/template pointer to the first day.
+- `duplicateProgram(programId)` captures the program plus its current-revision days, slots, and
+  cycle overlays in one read-only transaction, then creates an independent manual library copy with
+  fresh program/template/slot ids and resets its cycle/template pointer to the first day. A
+  concurrent source edit is wholly before or after that snapshot, so the copy cannot mix parent
+  metadata with a different source-plan revision.
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
 - `updateProgramSettings(programId, patch)` validates and normalizes the program's cycle count,
