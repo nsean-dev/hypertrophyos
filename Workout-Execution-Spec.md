@@ -15,6 +15,16 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - Resuming is valid only for a `planned` workout. It changes only `status` to `in_progress` and
   keeps every other workout field unchanged.
 
+## Exercise-slot editing
+
+- Adding an exercise to an existing workout reads the current slots and writes the new slot inside
+  one `workoutExercises` read-write transaction. Its `orderIndex` is one greater than the current
+  maximum for that workout, not merely the row count, so deleted-slot gaps remain safe and concurrent
+  additions cannot receive the same position.
+- Removing a slot remains an atomic cascade over the slot, its logged sets, and grouped child bouts.
+  Existing `orderIndex` values are not compacted: stable positions preserve program provenance and
+  source matching for the remaining rows; later additions append after the maximum.
+
 ## Finish confirmation
 
 - The active **Finish Workout** action first opens a local confirmation surface; it does not complete

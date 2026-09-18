@@ -4719,37 +4719,40 @@ export async function addExerciseToWorkout(
   workoutId: string,
   exerciseId: string,
 ): Promise<string> {
-  const [count, settings, feedback] = await Promise.all([
-    db.workoutExercises.where({ workoutId }).count(),
+  const [settings, feedback] = await Promise.all([
     getSettings(),
     getExerciseFeedback(exerciseId),
   ])
   const id = newId('we')
-  const we: WorkoutExercise = {
-    id,
-    workoutId,
-    exerciseId,
-    orderIndex: count,
-    isFocus: false,
-    supersetGroup: null,
-    targetSets: 3,
-    targetReps: 10,
-    targetWeightKg: null,
-    setType: null,
-    minReps: null,
-    maxReps: null,
-    progressionMode: null,
-    targetRir: null,
-    targetDurationS: null,
-    roundDurationsS: null,
-    roundRestSeconds: null,
-    warmupSets: null,
-    restSeconds: feedback?.restSeconds ?? settings.defaultRestSeconds,
-    progressionAction: null,
-    progressionReasons: [],
-    selectionReasons: [],
-  }
-  await db.workoutExercises.put(we)
+  await db.transaction('rw', db.workoutExercises, async () => {
+    const existing = await db.workoutExercises.where({ workoutId }).toArray()
+    const orderIndex = existing.reduce((max, row) => Math.max(max, row.orderIndex), -1) + 1
+    const we: WorkoutExercise = {
+      id,
+      workoutId,
+      exerciseId,
+      orderIndex,
+      isFocus: false,
+      supersetGroup: null,
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: null,
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      progressionMode: null,
+      targetRir: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+      restSeconds: feedback?.restSeconds ?? settings.defaultRestSeconds,
+      progressionAction: null,
+      progressionReasons: [],
+      selectionReasons: [],
+    }
+    await db.workoutExercises.put(we)
+  })
   return id
 }
 

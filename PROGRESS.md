@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Transactional workout-slot append ordering (2026-09-18):** Code review found that
+  `addExerciseToWorkout` derived `orderIndex` from a row count outside a write transaction, so a
+  deletion gap or concurrent add could reuse an existing position. The Workout Execution and Data
+  Model contracts now preserve stable existing positions and append new manual slots after the
+  current maximum inside one `workoutExercises` read-write transaction. Added a real-Dexie
+  regression covering deletion gaps and concurrent additions. No schema, backup-format, logged-set,
+  or derived-engine change was made. Focused coverage passes **300 tests / 2 files**; the full suite
+  passes **1,873 tests / 136 files** with zero unhandled errors, lint and TypeScript pass, and
+  production build plus public-output validation pass (**1,804 files / 1,746 exercise images**).
+  Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Atomic program creation from saved-workout sources (2026-09-18):** Code review found that
   `createProgramFromTemplates` bulk-read selected `WorkoutTemplate` parents and then loaded all
   child prescriptions separately, allowing a new program day to mix cross-tab revisions. The

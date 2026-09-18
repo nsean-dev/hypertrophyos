@@ -327,7 +327,7 @@ An exercise slot within a workout, in order.
 | id | uuid PK | |
 | workout_id | FK | |
 | exercise_id | FK | |
-| order_index | int | |
+| order_index | int | stable position within the workout; removals may leave gaps so remaining program provenance stays aligned; new manual slots append after the current maximum |
 | is_focus | bool | the highlighted "Focus Exercise" |
 | superset_group | int? | same value = grouped as a superset/circuit |
 | target_sets / target_reps / target_weight_kg | num? | prescription from generator |
