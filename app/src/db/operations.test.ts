@@ -3364,6 +3364,30 @@ describe('paused workout lifecycle', () => {
       exerciseSets: await atomicDb.exerciseSets.toArray(),
     }).toEqual(childrenBefore)
   })
+
+  it('resumes only a still-paused row and rolls back a failed transition', async () => {
+    const sourceWorkout = atomicWorkoutRecord({
+      id: 'w-resume-atomic',
+      status: 'planned',
+      completedAt: null,
+    })
+    await atomicDb.workouts.put(sourceWorkout)
+    atomicDb.failNext('workouts', 'update')
+
+    await expect(resumeWorkout(sourceWorkout.id)).rejects.toThrow(
+      /injected workouts\.update failure/i,
+    )
+    expect(await atomicDb.workouts.get(sourceWorkout.id)).toEqual(sourceWorkout)
+    expect(atomicTransactionTables()).toEqual(['workouts'])
+
+    await atomicDb.workouts.put({ ...sourceWorkout, status: 'completed', completedAt: 9_000 })
+    await expect(resumeWorkout(sourceWorkout.id)).rejects.toThrow(/not paused/i)
+    expect(await atomicDb.workouts.get(sourceWorkout.id)).toEqual({
+      ...sourceWorkout,
+      status: 'completed',
+      completedAt: 9_000,
+    })
+  })
 })
 
 describe('active workout superset source boundaries', () => {

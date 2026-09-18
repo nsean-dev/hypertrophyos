@@ -429,10 +429,12 @@ export function resumePausedWorkout(workout: Workout): Workout {
 
 /** Resume a paused workout in place; no child rows or logged sets are created. */
 export async function resumeWorkout(workoutId: string): Promise<void> {
-  const workout = await db.workouts.get(workoutId)
-  if (!workout) throw new Error('Workout not found.')
-  const resumed = resumePausedWorkout(workout)
-  await db.workouts.update(workoutId, { status: resumed.status, completedAt: resumed.completedAt })
+  await db.transaction('rw', db.workouts, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    const resumed = resumePausedWorkout(workout)
+    await db.workouts.update(workoutId, { status: resumed.status, completedAt: resumed.completedAt })
+  })
 }
 
 /** Delete every grouped-set child below the supplied workout-exercise ids. */

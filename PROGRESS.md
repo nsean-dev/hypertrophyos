@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic paused-workout resume (2026-09-18):** Code review found that `resumeWorkout` read a
+  planned row and updated it outside a transaction, so a concurrent finish could be overwritten back
+  to `in_progress` (or a concurrent delete could be reported as a successful resume). The transition
+  now re-reads and validates the paused state inside one `workouts` read-write transaction, preserving
+  all child rows and provenance. Added rollback and completed-row regressions; no schema, backup, or
+  design-contract change was needed because the existing Workout Execution contract already requires
+  resume to accept only `planned` rows. Focused operations coverage passes **299 tests**; the full
+  suite passes **1,867 tests / 131 files** with zero unhandled errors, lint and TypeScript pass, and
+  production build plus public-output validation pass (**1,804 files / 1,746 exercise images**).
+  Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Isolated waiting service-worker shells (2026-09-18):** Reproduced the update race in the
   current worker model: a waiting build wrote its root and future asset paths into the shared
   `hypertrophyos-shell-v1` cache before activation, so an offline navigation handled by the active
