@@ -4030,20 +4030,31 @@ export async function createStarterProgram(
   return program.id
 }
 
+/** Read selected standalone template parents and slots as one source snapshot. */
+async function readProgramTemplateSources(templateIds: readonly string[]): Promise<{
+  sourceTemplates: WorkoutTemplate[]
+  sourceExercises: TemplateExercise[]
+}> {
+  return db.transaction('r', db.workoutTemplates, db.templateExercises, async () => {
+    const sourceRows = await db.workoutTemplates.bulkGet([...templateIds])
+    const sourceTemplates = templateIds.map((templateId, index) => {
+      const template = sourceRows[index]
+      if (!template) throw new Error(`Saved workout ${templateId} was not found.`)
+      return template
+    })
+    const templateIdSet = new Set(templateIds)
+    const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
+      templateIdSet.has(exercise.templateId),
+    )
+    return { sourceTemplates, sourceExercises }
+  })
+}
+
 export async function createProgramFromTemplates(input: ProgramFromTemplatesInput): Promise<string> {
   const templateIds = [...new Set(input.templateIds.map((id) => id.trim()).filter(Boolean))]
   if (templateIds.length === 0) throw new Error('Choose at least one saved workout.')
 
-  const sourceRows = await db.workoutTemplates.bulkGet(templateIds)
-  const sourceTemplates = templateIds.map((templateId, index) => {
-    const template = sourceRows[index]
-    if (!template) throw new Error(`Saved workout ${templateId} was not found.`)
-    return template
-  })
-  const templateIdSet = new Set(templateIds)
-  const sourceExercises = (await db.templateExercises.toArray()).filter((exercise) =>
-    templateIdSet.has(exercise.templateId),
-  )
+  const { sourceTemplates, sourceExercises } = await readProgramTemplateSources(templateIds)
   const { program, workoutTemplates, templateExercises } = buildProgramRecordsFromTemplates(
     input,
     sourceTemplates,

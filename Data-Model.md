@@ -624,6 +624,11 @@ concurrent source-plan edit is wholly before or after the snapshot rather than m
 metadata, day prescriptions, and overlays. Duplication never rewrites the source program or any
 historical workout/log rows.
 
+Creating a program from standalone saved workouts uses the same parent/child boundary: selected
+`WorkoutTemplate` and `TemplateExercise` rows are captured in one read-only transaction before the
+program-day records are built. The new program writes are atomic and the standalone sources remain
+unchanged, so a concurrent saved-workout edit cannot split the copied day name from its prescriptions.
+
 Deleting a single day referenced by any workout preserves the entire current source block and its
 overlays as an older revision. A new revision contains fresh copies of only the surviving days,
 slots, and cycle overlays, with remapped ids and unchanged prescriptions/provenance. Status and cycle

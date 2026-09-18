@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic program creation from saved-workout sources (2026-09-18):** Code review found that
+  `createProgramFromTemplates` bulk-read selected `WorkoutTemplate` parents and then loaded all
+  child prescriptions separately, allowing a new program day to mix cross-tab revisions. The
+  Programs and Data Model contracts now require one read-only parent/child snapshot before building
+  program days; fresh program writes remain atomic and original saved workouts are unchanged. Added
+  a real-Dexie cross-connection regression for the day name and prescription together. No schema,
+  logged-set, or backup-format change was made. Focused coverage passes **301 tests / 3 files**; the
+  full suite passes **1,872 tests / 135 files** with zero unhandled errors, lint and TypeScript pass,
+  and production build plus public-output validation pass (**1,804 files / 1,746 exercise images**).
+  Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Atomic program-duplication source snapshots (2026-09-18):** Code review found that
   `duplicateProgram` read the program, current-revision days, slots, and cycle overlays in separate
   operations, allowing a copied plan to combine cross-tab revisions. The Programs and Data Model

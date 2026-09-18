@@ -523,8 +523,11 @@ First code slice should provide pure builders plus thin Dexie operations:
   its owned day while preserving slot identity and overlays; `removeProgramTemplateExercise(...)`
   removes a slot, compacts the day, and cleans its cycle overlays while allowing a temporary empty
   authoring day.
-- `createProgramFromTemplates(input)` creates a local library program from selected standalone saved
-  workouts, preserving the originals as reusable saved workouts.
+- `createProgramFromTemplates(input)` captures the selected standalone saved-workout parents and
+  their prescriptions in one read-only transaction, then creates a local library program while
+  preserving the originals as reusable saved workouts. A concurrent template edit is wholly before
+  or after that source snapshot, so the new program cannot mix a saved-workout parent with slots
+  from another revision.
 - `listProgramSummaries()` returns programs with day count and active marker.
 - `listProgramDaySummaries(programId)` returns ordered template days with exercise counts for a
   compact detail view.
