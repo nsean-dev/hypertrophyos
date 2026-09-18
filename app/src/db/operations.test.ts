@@ -3691,6 +3691,15 @@ describe('progress photo records', () => {
     expect(await atomicDb.progressPhotos.toArray()).toEqual([])
   })
 
+  it('rejects a fresh photo id collision without replacing the existing gallery row', async () => {
+    const existing = buildProgressPhotoRecord({ imageDataUrl: TINY_PNG_DATA_URL }, 'pp-photo-collision', 1_000)
+    await atomicDb.progressPhotos.put(existing)
+    idControl.make = (prefix) => prefix === 'pp' ? existing.id : `${prefix}_fresh`
+
+    await expect(createProgressPhoto({ imageDataUrl: TINY_PNG_DATA_URL })).rejects.toThrow(/already exists/i)
+    expect(await atomicDb.progressPhotos.toArray()).toEqual([existing])
+  })
+
   it('keeps future photo dates out of the current gallery boundary', () => {
     const photos = [
       buildProgressPhotoRecord({ takenAt: 11, imageDataUrl: TINY_PNG_DATA_URL }, 'future', 11),
@@ -8140,6 +8149,16 @@ describe('body metric and exercise feedback writers', () => {
     expect(atomicTransactionTables()).toEqual(['bodyMetrics', 'settings'])
   })
 
+  it('rejects a fresh metric id collision without replacing the existing snapshot', async () => {
+    const existing = buildBodyMetricRecord({ loggedAt: 1_000, bodyweightKg: 80 }, 'bm-metric-collision')
+    await atomicDb.bodyMetrics.put(existing)
+    idControl.make = (prefix) => prefix === 'bm' ? existing.id : `${prefix}_fresh`
+
+    await expect(createBodyMetric({ loggedAt: 2_000, bodyweightKg: 84 })).rejects.toThrow(/already exists/i)
+    expect(await atomicDb.bodyMetrics.toArray()).toEqual([existing])
+    expect(await atomicDb.settings.toArray()).toEqual([])
+  })
+
   it('rolls back a body metric when its synchronized setting cannot be written', async () => {
     atomicDb.failNext('settings', 'put')
 
@@ -8301,6 +8320,33 @@ describe('gym profile persistence boundaries', () => {
     })
     expect(await atomicDb.gymEquipment.where({ gymProfileId: profileId }).toArray()).toEqual([])
     expect(await atomicDb.planConfig.get('singleton')).toMatchObject({ activeGymProfileId: profileId })
+  })
+
+  it('rolls back a fresh profile graph when equipment insertion fails', async () => {
+    const sourcePlan = { ...DEFAULT_PLAN, bodyweightOnly: false, equipment: ['dumbbell'] }
+    await atomicDb.planConfig.put(sourcePlan)
+    atomicDb.failNext('gymEquipment', 'bulkAdd')
+
+    await expect(savePlanAsGymProfile('Broken profile')).rejects.toThrow(
+      /injected gymEquipment\.bulkAdd failure/i,
+    )
+
+    expect(await atomicDb.gymProfiles.toArray()).toEqual([])
+    expect(await atomicDb.gymEquipment.toArray()).toEqual([])
+    expect(await atomicDb.planConfig.get('singleton')).toEqual(sourcePlan)
+    expect(atomicTransactionTables()).toEqual(['gymProfiles', 'gymEquipment', 'planConfig'])
+  })
+
+  it('rejects a fresh profile id collision without replacing the existing profile', async () => {
+    const sourcePlan = { ...DEFAULT_PLAN, bodyweightOnly: true, equipment: [] }
+    const existing = { id: 'gp-profile-collision', name: 'Keep this profile' }
+    await atomicDb.planConfig.put(sourcePlan)
+    await atomicDb.gymProfiles.put(existing)
+    idControl.make = (prefix) => prefix === 'gp' ? existing.id : `${prefix}_fresh`
+
+    await expect(savePlanAsGymProfile('Colliding profile')).rejects.toThrow(/already exists/i)
+    expect(await atomicDb.gymProfiles.toArray()).toEqual([existing])
+    expect(await atomicDb.planConfig.get('singleton')).toEqual(sourcePlan)
   })
 
   it('reads profile summaries and equipment in one read-only transaction', async () => {

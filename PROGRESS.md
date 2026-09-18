@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only local snapshot graphs (2026-09-18):** Code review found that newly created body
+  metrics, progress photos, and saved gym profiles still used overwrite-capable writes even though
+  their ids are generated as fresh local source records. Parent and child creation now uses
+  `add`/`bulkAdd`, while body-metric/settings synchronization, profile application, and backup
+  restore keep their intentional update/replace semantics. Added forced-collision and late-child
+  rollback coverage and aligned the data-model/profile contracts. No schema, backup-format,
+  logged-set, or derived-engine change was made. Focused coverage passes **314 tests / 1 file**;
+  the full suite passes **1,894 tests / 139 files** with zero unhandled errors, lint and TypeScript
+  pass, and production build plus public-output validation pass (**1,804 files / 1,746 exercise
+  images**). Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Add-only manual workout and logging rows (2026-09-18):** Code review found that manual
   and past-workout shells, manually added workout slots, and ordinary/grouped logged-set parents
   minted fresh ids but still used overwrite-capable `put` writes. Those creation paths now use

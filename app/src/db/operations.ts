@@ -5309,7 +5309,7 @@ async function syncBodyweightSettingFromLatestMetric(): Promise<void> {
 export async function createBodyMetric(data: BodyMetricInput): Promise<string> {
   const metric = buildBodyMetricRecord(data)
   await db.transaction('rw', db.bodyMetrics, db.settings, async () => {
-    await db.bodyMetrics.put(metric)
+    await db.bodyMetrics.add(metric)
     await syncBodyweightSettingFromLatestMetric()
   })
   return metric.id
@@ -5401,7 +5401,7 @@ export function buildProgressPhotoRecord(
 
 export async function createProgressPhoto(data: ProgressPhotoInput): Promise<string> {
   const photo = buildProgressPhotoRecord(data)
-  await db.progressPhotos.put(photo)
+  await db.progressPhotos.add(photo)
   return photo.id
 }
 
@@ -5554,8 +5554,8 @@ export async function savePlanAsGymProfile(name: string): Promise<string> {
       barWeightKg: plan.barWeightKg,
       availablePlatesKg: plan.availablePlatesKg,
     })
-    await db.gymProfiles.put(profile)
-    if (equipment.length > 0) await db.gymEquipment.bulkPut(equipment)
+    await db.gymProfiles.add(profile)
+    if (equipment.length > 0) await db.gymEquipment.bulkAdd(equipment)
     const current = await getPlanConfig()
     await db.planConfig.put({ ...current, activeGymProfileId: profile.id })
     return profile.id

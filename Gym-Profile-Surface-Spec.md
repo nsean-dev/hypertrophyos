@@ -15,8 +15,9 @@ session.
 - Applying a profile uses one transaction over `GymProfile`, `GymEquipment`, and `PlanConfig` to
   copy the parent profile and its equipment/loading fields together, because the generator and
   progression paths read those copied plan fields. A saved profile is built from a plan read inside
-  the same profile/equipment/plan transaction, and explicit program generation captures a selected
-  profile plus its equipment rows in one read-only snapshot.
+  the same profile/equipment/plan transaction; its fresh profile and equipment rows use add-only
+  writes so an id collision cannot replace another local profile. Explicit program generation
+  captures a selected profile plus its equipment rows in one read-only snapshot.
 - Profile summaries also read the parent and child tables in one read-only transaction, so a tab
   cannot display a profile name from one revision with an equipment count from another.
 

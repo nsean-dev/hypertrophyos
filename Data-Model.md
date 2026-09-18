@@ -238,7 +238,8 @@ snapshots remain local source data and exportable, but do not become the latest 
 or synced bodyweight until their `logged_at` timestamp arrives. Exact-boundary snapshots remain visible.
 Creating, updating, or deleting a body-metric row and synchronizing the latest usable bodyweight into
 `Settings.bodyweightKg` share one read-write transaction over both tables, so the value consumed by
-recovery and strength cannot be left half-updated by a failed or concurrent write.
+recovery and strength cannot be left half-updated by a failed or concurrent write. A newly created
+metric uses an add-only write, so a generated-id collision cannot replace an existing snapshot.
 
 ### ProgressPhoto
 Local progress photo record. Photos are private on-device source data for the Body tab; they do not
@@ -257,6 +258,8 @@ image data so a local restore can recreate the gallery without cloud storage.
 Progress-photo history is evaluated by `taken_at`, not insertion order: future-dated imported or
 manually entered photos remain private local source data and exportable, but do not become the latest
 gallery item or comparison image until their photo date arrives. Exact-boundary photos remain visible.
+Newly created photos use an add-only write, so a generated-id collision cannot replace an existing
+gallery source row.
 
 ### ExerciseFeedback
 One current, user-owned preference record for an exercise. This is source data for recommendation
