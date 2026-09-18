@@ -322,6 +322,7 @@ beforeEach(() => {
 })
 
 import {
+  addExerciseToWorkout,
   addProgramDay,
   addProgramDayFromTemplate,
   addProgramRestDay,
@@ -374,6 +375,7 @@ import {
   applyGymProfile,
   completeWorkout,
   createBodyMetric,
+  createPastWorkout,
   createGeneratedWorkout,
   createProgressPhoto,
   createStarterProgram,
@@ -570,6 +572,20 @@ describe('grouped set child operations', () => {
     expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
     expect(await atomicDb.exerciseSetSegments.toArray()).toEqual([])
     expect(await atomicDb.exerciseSets.get(first)).toBeDefined()
+  })
+
+  it('rejects a fresh grouped-parent id collision without replacing the existing set', async () => {
+    const existing = loggedSet({ id: 's-grouped-collision', workoutExerciseId: 'we1' })
+    await atomicDb.exerciseSets.put(existing)
+    const before = await atomicDb.exerciseSets.toArray()
+    idControl.make = (prefix) => prefix === 's' ? existing.id : `${prefix}_fresh`
+
+    await expect(logGroupedSet('we1', { reps: 8, setType: 'drop' }, [{ reps: 4 }])).rejects.toThrow(
+      /already exists/i,
+    )
+
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
+    expect(await atomicDb.exerciseSetSegments.toArray()).toEqual([])
   })
 
   it('captures parent and child input before asynchronous work begins', async () => {
@@ -1322,9 +1338,9 @@ describe('database mutation atomicity', () => {
   })
 
   it('keeps create, log, and finish source rows unchanged when their writes fail', async () => {
-    atomicDb.failNext('workouts', 'put')
+    atomicDb.failNext('workouts', 'add')
     await expect(createWorkout('Failed manual workout')).rejects.toThrow(
-      /injected workouts\.put failure/i,
+      /injected workouts\.add failure/i,
     )
     expect(await atomicDb.workouts.count()).toBe(0)
 
@@ -1333,9 +1349,9 @@ describe('database mutation atomicity', () => {
     await atomicDb.workouts.put(workout)
     await atomicDb.workoutExercises.put(slot)
 
-    atomicDb.failNext('exerciseSets', 'put')
+    atomicDb.failNext('exerciseSets', 'add')
     await expect(logSet(slot.id, { reps: 8, weightKg: 60 })).rejects.toThrow(
-      /injected exerciseSets\.put failure/i,
+      /injected exerciseSets\.add failure/i,
     )
     expect(await atomicDb.exerciseSets.toArray()).toEqual([])
 
@@ -1347,6 +1363,32 @@ describe('database mutation atomicity', () => {
     await completeWorkout(workout.id)
     expect((await atomicDb.workouts.get(workout.id))?.status).toBe('completed')
     expect(await atomicDb.exerciseSets.count()).toBe(1)
+  })
+
+  it('rejects fresh manual workout, slot, and set id collisions without overwriting source rows', async () => {
+    const existingWorkout = atomicWorkoutRecord({ id: 'w-manual-collision', name: 'Keep this workout' })
+    await atomicDb.workouts.put(existingWorkout)
+    idControl.make = (prefix) => prefix === 'w' ? existingWorkout.id : `${prefix}_fresh`
+
+    await expect(createWorkout('Colliding workout')).rejects.toThrow(/already exists/i)
+    await expect(createPastWorkout('Colliding past workout', existingWorkout.startedAt ?? 1_700_000_000_000)).rejects.toThrow(
+      /already exists/i,
+    )
+    expect(await atomicDb.workouts.toArray()).toEqual([existingWorkout])
+
+    const existingSlot = we({ id: 'we-manual-collision', workoutId: existingWorkout.id })
+    await atomicDb.workoutExercises.put(existingSlot)
+    idControl.make = (prefix) => prefix === 'we' ? existingSlot.id : `${prefix}_fresh`
+
+    await expect(addExerciseToWorkout(existingWorkout.id, ATOMIC_EXERCISE_ID)).rejects.toThrow(/already exists/i)
+    expect(await atomicDb.workoutExercises.toArray()).toEqual([existingSlot])
+
+    const existingSet = atomicSet(existingSlot.id, 1_700_000_000_001)
+    await atomicDb.exerciseSets.put({ ...existingSet, id: 's-manual-collision' })
+    idControl.make = (prefix) => prefix === 's' ? 's-manual-collision' : `${prefix}_fresh`
+
+    await expect(logSet(existingSlot.id, { reps: 8, weightKg: 60 })).rejects.toThrow(/already exists/i)
+    expect(await atomicDb.exerciseSets.toArray()).toEqual([{ ...existingSet, id: 's-manual-collision' }])
   })
 
   it('restores a deleted workout, slots, and sets when the final delete fails', async () => {
@@ -1993,9 +2035,9 @@ describe('logged-set validation and source boundaries', () => {
     )
     expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
 
-    atomicDb.failNext('exerciseSets', 'put')
+    atomicDb.failNext('exerciseSets', 'add')
     await expect(logSet(slot.id, { reps: 10, weightKg: 85 })).rejects.toThrow(
-      /injected exerciseSets\.put failure/i,
+      /injected exerciseSets\.add failure/i,
     )
     expect(await atomicDb.exerciseSets.toArray()).toEqual(before)
 

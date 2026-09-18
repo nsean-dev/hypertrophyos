@@ -52,9 +52,10 @@ the base target/rest value when that schedule is blank.
 No new activity-specific entity, table, Dexie version, or backup version is needed. The optional schedule fields live
 on existing workout/template source records and old exports default them to null. `logSet` writes activity rows with
 `reps = null` and `weightKg = null`, preserving the existing `durationS`, `distanceM`, `incline`,
-and `resistance` fields. Existing sanitization rejects negative/non-finite values. Warm-up rows
-remain flagged and excluded from strength/volume math; non-warm-up activity rows still count as
-logged work for the rest timer and workout completion.
+and `resistance` fields. Fresh manual/past workout shells and newly logged parent rows use add-only
+writes, so a generated-id collision rejects without replacing source history. Existing sanitization
+rejects negative/non-finite values. Warm-up rows remain flagged and excluded from strength/volume
+math; non-warm-up activity rows still count as logged work for the rest timer and workout completion.
 
 Activity rows expose the same edit/delete behavior as rep rows. Updating an activity field uses
 `updateSet`, and deleting a row uses `deleteSet`; no derived history is written.

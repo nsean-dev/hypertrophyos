@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only manual workout and logging rows (2026-09-18):** Code review found that manual
+  and past-workout shells, manually added workout slots, and ordinary/grouped logged-set parents
+  minted fresh ids but still used overwrite-capable `put` writes. Those creation paths now use
+  `add`, so an id collision rejects without replacing a workout, slot, or logged source row;
+  existing edits and reordering remain update-capable. Added forced-collision and late-write
+  rollback coverage and aligned the execution/logging specs. No schema, backup-format, or
+  derived-engine change was made. Focused coverage passes **310 tests / 1 file**; the full suite
+  passes **1,890 tests / 139 files** with zero unhandled errors, lint and TypeScript pass, and
+  production build plus public-output validation pass (**1,804 files / 1,746 exercise images**).
+  Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Add-only structured program graphs (2026-09-18):** Code review found that fresh
   program/template/slot/workout rows in program creation, duplication, day-copy, regeneration,
   and program-session start still used overwrite-capable `put`/`bulkPut`. New rows now use

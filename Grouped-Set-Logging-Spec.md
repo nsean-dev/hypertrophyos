@@ -65,7 +65,7 @@ transaction:
 1. Canonicalize and validate a non-warm-up, non-timed `drop` or `myo` parent.
 2. Require at least one child and validate every child before writing any row.
 3. Allocate one parent `setIndex`, one parent id, stable child ids, and gap-free child indexes.
-4. Put the parent and children together, defaulting child timestamps to the parent timestamp.
+4. Add the fresh parent and children together, defaulting child timestamps to the parent timestamp.
 5. Return the parent id only after the transaction commits.
 
 The operation captures the authored parent and child inputs before yielding, so later caller edits

@@ -359,7 +359,7 @@ export function buildPastWorkoutRecord(
 /** Create a completed workout shell whose exercises and sets can be added through the logger. */
 export async function createPastWorkout(name: string, completedAt: number): Promise<string> {
   const workout = buildPastWorkoutRecord(name, completedAt)
-  await db.workouts.put(workout)
+  await db.workouts.add(workout)
   return workout.id
 }
 
@@ -377,7 +377,7 @@ export async function createWorkout(name: string): Promise<string> {
     programCycleIndex: null,
     generationReasons: [],
   }
-  await db.workouts.put(workout)
+  await db.workouts.add(workout)
   return id
 }
 
@@ -4809,7 +4809,7 @@ export async function addExerciseToWorkout(
       progressionReasons: [],
       selectionReasons: [],
     }
-    await db.workoutExercises.put(we)
+    await db.workoutExercises.add(we)
   })
   return id
 }
@@ -5037,7 +5037,7 @@ export async function logSet(
 ): Promise<string> {
   return db.transaction('rw', db.exerciseSets, async () => {
     const set = buildLoggedSet(workoutExerciseId, data, newId('s'), await nextSetIndex(workoutExerciseId))
-    await db.exerciseSets.put(set)
+    await db.exerciseSets.add(set)
     return set.id
   })
 }
@@ -5060,7 +5060,7 @@ export async function logGroupedSet(
   return db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
     const parent = buildLoggedSet(workoutExerciseId, parentData, newId('s'), await nextSetIndex(workoutExerciseId))
     const segments = childBouts.map((bout, index) => buildSetSegmentRecord(parent, index, newId('seg'), bout))
-    await db.exerciseSets.put(parent)
+    await db.exerciseSets.add(parent)
     await db.exerciseSetSegments.bulkAdd(segments)
     return parent.id
   })
