@@ -3855,22 +3855,42 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
   return program.id
 }
 
+/** Caller supplies a transaction over all five regeneration source tables. */
+async function readProgramRegenerationSource(programId: string) {
+  const program = await db.programs.get(programId)
+  if (!program) throw new Error('Program not found.')
+  const templates = await listCurrentProgramTemplates(program)
+  const templateIds = new Set(templates.map((template) => template.id))
+  const slots = (await db.templateExercises.toArray())
+    .filter((slot) => templateIds.has(slot.templateId))
+    .sort((a, b) => a.id.localeCompare(b.id))
+  const slotIds = new Set(slots.map((slot) => slot.id))
+  const overrides = (await db.programCycleOverrides.where('programId').equals(programId).toArray())
+    .filter((override) => slotIds.has(override.templateExerciseId))
+    .sort((a, b) => a.id.localeCompare(b.id))
+  const hasWorkouts = (await db.workouts.toArray()).some((workout) => workout.programId === programId)
+  // Source records contain JSON data. Sort object keys recursively so an equivalent restore/save
+  // cannot cause a false conflict; keep array order (schedule, warm-ups, etc.) meaningful.
+  const signature = JSON.stringify({ program, templates, slots, overrides, hasWorkouts }, (_key, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]))
+      : value,
+  )
+  return { program, templates, requiresNewRevision: hasWorkouts || overrides.length > 0, signature }
+}
+
 /** Regenerate a generated program from its stored intent without rewriting any workout history. */
 export async function regenerateGeneratedProgram(programId: string): Promise<void> {
   const cleanProgramId = programId.trim()
   if (!cleanProgramId) throw new Error('Program id is required.')
 
-  const initialProgram = await db.programs.get(cleanProgramId)
-  if (!initialProgram) throw new Error('Program not found.')
-  const [initialWorkouts, initialOverrides] = await Promise.all([
-    db.workouts.toArray(),
-    listCurrentProgramCycleOverrides(initialProgram),
-  ])
+  const initial = await db.transaction(
+    'r', db.programs, db.workouts, db.workoutTemplates, db.templateExercises, db.programCycleOverrides,
+    () => readProgramRegenerationSource(cleanProgramId),
+  )
+  const initialProgram = initial.program
   assertProgramCanBeRegenerated(initialProgram)
-  const requiresNewRevision =
-    initialWorkouts.some((workout) => workout.programId === cleanProgramId) ||
-    initialOverrides.length > 0
-  const nextRevision = programRevisionOf(initialProgram) + (requiresNewRevision ? 1 : 0)
+  const nextRevision = programRevisionOf(initialProgram) + (initial.requiresNewRevision ? 1 : 0)
 
   // Program intent is a snapshot. Optional fields on legacy rows mean "no stored intent", not
   // "inherit the current My Plan" during an explicit regeneration. Normalize once here so the
@@ -3911,30 +3931,18 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
     db.templateExercises,
     db.programCycleOverrides,
     async () => {
-      const currentProgram = await db.programs.get(cleanProgramId)
-      if (!currentProgram) throw new Error('Program not found.')
-      if (currentProgram.updatedAt !== initialProgram.updatedAt) {
+      const current = await readProgramRegenerationSource(cleanProgramId)
+      if (current.signature !== initial.signature) {
         throw new Error('Program changed while it was being regenerated. Reload and try again.')
       }
-      const currentWorkouts = await db.workouts.toArray()
-      const currentOverrides = await listCurrentProgramCycleOverrides(currentProgram)
-      assertProgramCanBeRegenerated(currentProgram)
-      const currentRequiresNewRevision =
-        currentWorkouts.some((workout) => workout.programId === cleanProgramId) ||
-        currentOverrides.length > 0
-      const currentNextRevision =
-        programRevisionOf(currentProgram) + (currentRequiresNewRevision ? 1 : 0)
-      if (currentNextRevision !== nextRevision) {
-        throw new Error('Program changed while it was being regenerated. Reload and try again.')
-      }
+      assertProgramCanBeRegenerated(current.program)
 
-      const currentTemplates = await listCurrentProgramTemplates(currentProgram)
-      if (!currentRequiresNewRevision) {
-        for (const template of currentTemplates) {
+      if (!current.requiresNewRevision) {
+        for (const template of current.templates) {
           await db.templateExercises.where({ templateId: template.id }).delete()
         }
-        if (currentTemplates.length > 0) {
-          await db.workoutTemplates.bulkDelete(currentTemplates.map((template) => template.id))
+        if (current.templates.length > 0) {
+          await db.workoutTemplates.bulkDelete(current.templates.map((template) => template.id))
         }
       }
       await db.workoutTemplates.bulkPut(built.workoutTemplates)

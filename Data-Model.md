@@ -602,6 +602,14 @@ their old slots for full-backup fidelity; portable program export includes only 
 No workout or logged set is created or rewritten. Manual/starter/imported, archived, and completed
 programs remain ineligible.
 
+Regeneration uses optimistic source-content validation, not timestamp equality alone: a read-only
+transaction captures the target program, current-revision templates/slots/overlays, and existence of
+any program workout. The replacement transaction rechecks that snapshot before writing, rejecting
+concurrent changes with a reload/retry error even when timestamps collide. Property order is not a
+change; unrelated programs and older source revisions are outside the guard. Generator computation
+and live context loading occur outside the source transactions. This adds no persisted field or schema
+version, and never locks or rewrites logged history for the duration of generation.
+
 Program lifecycle is source metadata, not workout history: completing a program leaves its prior
 workouts, logged sets, and source revisions intact. An explicit restart may reset a completed program's
 cycle/day pointer and make it active again without changing the program id, templates, or historical

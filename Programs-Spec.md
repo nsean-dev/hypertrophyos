@@ -153,6 +153,13 @@ and current live context. It has two safe paths:
 - Regeneration reads the current plan's recovery, history, feedback, and equipment context, then
   overlays the stored program cadence, split, goal, gym snapshot, focus-muscle, deprioritized-muscle,
   and focus-lift intent. The saved global `PlanConfig` is never changed.
+- Before loading live generator context, capture the program, current-revision days/slots/overlays,
+  and whether any program workout exists in one read-only transaction. In the replacement transaction,
+  compare that source snapshot again before any writes. A concurrent source edit or regeneration
+  rejects with a reload/retry error, even if `updatedAt` is unchanged. Comparison is independent of
+  object-property order, and unrelated programs or historical source revisions do not invalidate it.
+  Generation stays outside both transactions; later log changes that do not alter this source snapshot
+  remain intact and do not require a global history lock.
 - When the current revision has no program workout and no current-revision overlay, the operation keeps
   the existing revision and replaces only that unstarted source block, as before.
 - When any program workout or current-revision overlay exists, the operation increments the program's

@@ -547,7 +547,7 @@ describe('generated program creation and regeneration', () => {
     expect(mocks.db.gymEquipment.where).not.toHaveBeenCalled()
     expect(mocks.computeWeeklyTargets).not.toHaveBeenCalled()
     expect(mocks.generateWorkout).not.toHaveBeenCalled()
-    expect(mocks.db.transaction).not.toHaveBeenCalled()
+    expect(mocks.db.transaction.mock.calls.map(([mode]) => mode)).toEqual(['r'])
     expect(mocks.db.programs.put).not.toHaveBeenCalled()
   })
 
@@ -599,7 +599,7 @@ describe('generated program creation and regeneration', () => {
 
     await expect(regenerateGeneratedProgram(invalidProgram.id)).rejects.toThrow(message)
 
-    expect(mocks.db.transaction).not.toHaveBeenCalled()
+    expect(mocks.db.transaction.mock.calls.map(([mode]) => mode)).toEqual(['r'])
     expect(mocks.db.programs.put).not.toHaveBeenCalled()
     expect(mocks.generateWorkout).not.toHaveBeenCalled()
     expect(invalidProgram).toEqual(before)
@@ -613,7 +613,7 @@ describe('generated program creation and regeneration', () => {
 
     await expect(regenerateGeneratedProgram(activeProgram.id)).rejects.toThrow(/at least one program day/i)
 
-    expect(mocks.db.transaction).not.toHaveBeenCalled()
+    expect(mocks.db.transaction.mock.calls.map(([mode]) => mode)).toEqual(['r'])
     expect(mocks.db.programs.put).not.toHaveBeenCalled()
     expect(activeProgram).toEqual(before)
   })

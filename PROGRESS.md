@@ -2,6 +2,26 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Regeneration rejects stale source snapshots (2026-09-17):** Reproduced four lost-update
+  races against primary in real Dexie: same-timestamp program rename, prescription save, existing
+  cycle-overlay edit, and a second regeneration all let the older rebuild commit. Regeneration now
+  captures program/current-revision days/slots/overlays plus program-workout existence in one five-table
+  read-only transaction. Its replacement transaction compares that complete source snapshot before
+  writing; conflicting saves reject with the existing reload/retry error. Canonical object-key order
+  avoids false conflicts while array order remains meaningful. Live generator context/computation stays
+  outside both transactions. No persisted field, migration, or backup version changed; unrelated
+  programs, old source revisions, and history-only corrections do not invalidate the current source.
+  Nineteen new isolated database regressions cover source changes, first workout/overlay, deletion,
+  parallel regeneration, cross-connection snapshot isolation, equivalent reordered properties,
+  unrelated/history-only edits, grouped-log/provenance preservation, read failure, and write rollback.
+  Existing regeneration tests now distinguish the read-only capture from a replacement transaction.
+  Updated Programs/Data-Model contracts before implementation and completed four-pass review of
+  transaction ordering, compatibility, source invariants, and error/retry behavior. Focused verification
+  passed **346 tests / 4 files**, zero unhandled errors. The full lint/test/build/public-output/diff
+  ladder runs on this final tree, with final counts recorded in the commit. No user browser database
+  was touched; dispatcher intake stays paused and primary remains the only worktree. Real-device PWA
+  install/storage/update validation remains open.
+
 - **P4 — Atomic portable program and saved-workout exports (2026-09-17):** Reproduced mixed
   snapshots with two real IndexedDB connections: program export combined old metadata with a newly
   shortened day block, while saved-workout export combined an old template with newly edited reps.
