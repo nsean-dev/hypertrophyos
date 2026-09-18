@@ -234,6 +234,8 @@ assert(index.includes('/apple-touch-icon.png'), 'index.html must link the Apple 
 
 const serviceWorker = readFileSync(requireFile('sw.js'), 'utf8')
 assert(serviceWorker.includes('OFFLINE_NAVIGATION_BODY'), 'service worker needs an offline navigation response')
+const cacheBuildId = serviceWorker.match(/const CACHE_BUILD_ID = '([0-9a-f]{12})'/)?.[1]
+assert(cacheBuildId, 'service worker must contain a content-derived build id')
 assert(
   serviceWorker.includes("event.data?.type === 'SKIP_WAITING'") &&
     serviceWorker.includes('if (!self.registration.active) return self.skipWaiting()'),
@@ -266,6 +268,21 @@ assert(
     serviceWorker.includes('url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX)') &&
     serviceWorker.includes('cacheFirst(request)'),
   'service worker must serve bundled exercise images from the shell cache first',
+)
+const expectedBuildAssets = artifactFiles.filter((relativePath) => relativePath.startsWith('assets/'))
+const generatedBuildAssets = [
+  ...serviceWorker.matchAll(/"\/(assets\/[^"]+)"/g),
+].map((match) => match[1])
+assert(
+  generatedBuildAssets.length === expectedBuildAssets.length &&
+    new Set(generatedBuildAssets).size === expectedBuildAssets.length &&
+    expectedBuildAssets.every((assetPath) => generatedBuildAssets.includes(assetPath)),
+  `service worker must precache every generated application asset (${expectedBuildAssets.length} expected, ${generatedBuildAssets.length} generated)`,
+)
+assert(
+  serviceWorker.includes("const SHELL_CACHE_PREFIX = 'hypertrophyos-shell-'") &&
+    serviceWorker.includes("key.startsWith(SHELL_CACHE_PREFIX)"),
+  'service worker must isolate and clean only its own versioned shell caches',
 )
 for (const imagePath of expectedExerciseImages) {
   // requireFile validates deploy-relative URL paths, which always use `/` even when this checker

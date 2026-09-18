@@ -69,19 +69,25 @@ or sync schema changes are required.
 ## Service-worker behavior
 
 The production service worker precaches the generated same-origin exercise-image
-list in the shell cache. Bundled image requests use cache-first lookup so the
-shell cache is authoritative offline; unrelated runtime requests retain their
-existing stale-while-revalidate behavior. Legacy CDN image requests remain
-outside the normal `imageUrl` contract and are not required for offline exercise
-content.
+list and the built application assets in a build-specific shell cache. The build
+identifier is derived during production build and changes when emitted app or
+offline-content bytes change; it is never a wall-clock value. Bundled image,
+JavaScript, stylesheet, and other generated asset requests use the current
+worker's shell cache first, so a waiting worker cannot overwrite the shell used
+by the active worker. Legacy CDN image requests remain outside the normal
+`imageUrl` contract and use the stable runtime cache only when explicitly
+requested.
 
 When a later deployment installs a waiting service worker, the app reports the
 pending update in Settings. Applying the update is user-triggered: the app sends
 `SKIP_WAITING` to the waiting worker and reloads only after `controllerchange`,
-so an installed PWA does not remain on an obsolete shell indefinitely. The
-activation path does not clear caches, IndexedDB, backups, or logged sets. No
-automatic reload or background data mutation is allowed; browsers without
-service-worker support simply do not show the update control.
+so an installed PWA does not remain on an obsolete shell indefinitely. Each
+worker reads navigation and generated assets from its own build-specific shell
+cache until activation; activation removes only older HypertrophyOS shell
+caches, then claims clients. The stable runtime cache and all IndexedDB data,
+backups, and logged sets remain intact. No automatic reload or background data
+mutation is allowed; browsers without service-worker support simply do not show
+the update control.
 
 ## Product boundary
 

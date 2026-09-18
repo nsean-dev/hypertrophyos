@@ -21,9 +21,10 @@ function loadActivateHandler() {
   }
   const caches = {
     keys: vi.fn(async () => [
-      'hypertrophyos-shell-v1',
+      'hypertrophyos-shell-__BUILD_ID__',
       'hypertrophyos-runtime-v1',
       'hypertrophyos-shell-old',
+      'unrelated-app-cache',
     ]),
     delete: vi.fn(async () => true),
     open: vi.fn(async () => shellCache),
@@ -58,8 +59,9 @@ describe('service worker runtime', () => {
     await activation
 
     expect(caches.delete).toHaveBeenCalledWith('hypertrophyos-shell-old')
-    expect(caches.delete).not.toHaveBeenCalledWith('hypertrophyos-shell-v1')
+    expect(caches.delete).not.toHaveBeenCalledWith('hypertrophyos-shell-__BUILD_ID__')
     expect(caches.delete).not.toHaveBeenCalledWith('hypertrophyos-runtime-v1')
+    expect(caches.delete).not.toHaveBeenCalledWith('unrelated-app-cache')
     expect(shellCache.delete).toHaveBeenCalledTimes(1)
     expect(shellCache.delete).toHaveBeenCalledWith({
       url: 'https://example.test/exercise-images/removed.jpg',
@@ -109,9 +111,13 @@ function loadInstallHandler(options: { failImages?: boolean; imageCount?: number
    * broken implementation for exactly that reason. Inject a stand-in list so the test exercises the
    * shape the user actually installs.
    */
+  const buildAssetPaths = ['/assets/index-old.js', '/assets/index-old.css']
   const withImages = SERVICE_WORKER_SOURCE.replace(
     'const EXERCISE_IMAGE_SHELL = []',
     `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(imagePaths)}`,
+  ).replace(
+    'const BUILD_ASSET_SHELL = []',
+    `const BUILD_ASSET_SHELL = ${JSON.stringify(buildAssetPaths)}`,
   )
   if (withImages === SERVICE_WORKER_SOURCE) {
     throw new Error('exercise-image shell marker is missing; this test would be vacuous')
@@ -139,6 +145,7 @@ describe('service worker install', () => {
     // One atomic addAll, and it must be the small shell - not the 1,700-entry image list.
     expect(addedAll).toHaveLength(1)
     expect(addedAll[0]).toContain('/')
+    expect(addedAll[0]).toEqual(expect.arrayContaining(['/assets/index-old.js', '/assets/index-old.css']))
     expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
     expect(added).toEqual(['/exercise-images/e0/0.jpg', '/exercise-images/e1/0.jpg'])
   })
@@ -169,5 +176,92 @@ describe('service worker install', () => {
     expect(added).toHaveLength(imageCount)
     expect(new Set(added).size).toBe(imageCount)
     expect(added).toContain('/exercise-images/e76/0.jpg')
+  })
+
+  it('keeps the active worker on its shell while a newer worker is waiting', async () => {
+    const cachesByName = new Map<string, Map<string, Response>>()
+    const cacheFor = (name: string) => {
+      const entries = cachesByName.get(name) ?? new Map<string, Response>()
+      cachesByName.set(name, entries)
+      return {
+        addAll: vi.fn(async (paths: string[]) => {
+          for (const path of paths) entries.set(new URL(path, 'https://example.test').href, new Response(`${name}:${path}`))
+        }),
+        add: vi.fn(async (path: string) => {
+          entries.set(new URL(path, 'https://example.test').href, new Response(`${name}:${path}`))
+        }),
+        match: vi.fn(async (request: Request | string | { url: string }) => {
+          const requestUrl = typeof request === 'string' ? request : request.url
+          return entries.get(new URL(requestUrl, 'https://example.test').href)
+        }),
+        keys: vi.fn(async () => [...entries.keys()].map((url) => new Request(url))),
+        delete: vi.fn(async (request: Request) => entries.delete(request.url)),
+      }
+    }
+    const caches = {
+      open: vi.fn(async (name: string) => cacheFor(name)),
+      // A global match that would return the waiting worker's shell makes the old
+      // implementation fail; workers must address their own shell cache directly.
+      match: vi.fn(async () => cachesByName.get('hypertrophyos-shell-new')?.get('https://example.test/')),
+      keys: vi.fn(async () => [...cachesByName.keys()]),
+      delete: vi.fn(async (name: string) => cachesByName.delete(name)),
+    }
+    const listeners = new Map<string, (event: { waitUntil: (promise: Promise<unknown>) => void; request?: Request; respondWith?: (promise: Promise<Response>) => void }) => void>()
+    const loadWorker = (buildId: string) => {
+      const self = {
+        registration: { active: {} },
+        location: { origin: 'https://example.test' },
+        clients: { claim: vi.fn(async () => undefined) },
+        addEventListener: (type: string, listener: (event: { waitUntil: (promise: Promise<unknown>) => void; request?: Request; respondWith?: (promise: Promise<Response>) => void }) => void) => {
+          listeners.set(`${buildId}:${type}`, listener)
+        },
+      }
+      const source = SERVICE_WORKER_SOURCE.replace(
+        "const CACHE_BUILD_ID = '__BUILD_ID__'",
+        `const CACHE_BUILD_ID = '${buildId}'`,
+      ).replace(
+        'const BUILD_ASSET_SHELL = []',
+        `const BUILD_ASSET_SHELL = ['/assets/index-${buildId}.js']`,
+      )
+      runInNewContext(source, {
+        caches,
+        self,
+        URL: globalThis.URL,
+        Response,
+        Request,
+        fetch: vi.fn(async () => { throw new Error('offline') }),
+        console: { warn: vi.fn() },
+      })
+    }
+
+    loadWorker('old')
+    let oldInstall: Promise<unknown> = Promise.resolve()
+    listeners.get('old:install')?.({ waitUntil: (promise) => { oldInstall = promise } })
+    await oldInstall
+    loadWorker('new')
+    let newInstall: Promise<unknown> = Promise.resolve()
+    listeners.get('new:install')?.({ waitUntil: (promise) => { newInstall = promise } })
+    await newInstall
+
+    const oldFetch = listeners.get('old:fetch')
+    if (!oldFetch) throw new Error('old worker did not register a fetch handler')
+    let response: Response | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'navigate', url: 'https://example.test/' } as Request,
+      respondWith: (promise) => { response = undefined; void promise.then((value) => { response = value }) },
+    })
+    await vi.waitFor(() => expect(response).toBeDefined())
+    expect(await response!.text()).toBe('hypertrophyos-shell-old:/')
+
+    let instructions: Response | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'cors', url: 'https://example.test/exercise-instructions.json' } as Request,
+      respondWith: (promise) => { void promise.then((value) => { instructions = value }) },
+    })
+    await vi.waitFor(() => expect(instructions).toBeDefined())
+    expect(await instructions!.text()).toBe('hypertrophyos-shell-old:/exercise-instructions.json')
+    expect(caches.match).not.toHaveBeenCalled()
   })
 })

@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -8,6 +9,8 @@ import react from '@vitejs/plugin-react'
 const PUBLIC_DIR = fileURLToPath(new URL('./public/', import.meta.url))
 const EXERCISE_IMAGE_DIR = join(PUBLIC_DIR, 'exercise-images')
 const EXERCISE_IMAGE_SHELL_MARKER = 'const EXERCISE_IMAGE_SHELL = []'
+const BUILD_ASSET_SHELL_MARKER = 'const BUILD_ASSET_SHELL = []'
+const CACHE_BUILD_ID_MARKER = "const CACHE_BUILD_ID = '__BUILD_ID__'"
 const PUBLIC_ASSETS = [
   '_headers',
   '_redirects',
@@ -79,20 +82,56 @@ function publicAssetsPlugin(): Plugin {
   return {
     name: 'copy-allowlisted-public-assets',
     apply: 'build',
-    generateBundle() {
+    generateBundle(_options, bundle) {
       const exerciseImageFiles = listExerciseImageFiles()
       const exerciseImageShell = exerciseImageFiles.map((fileName) => `/${fileName}`)
+      const buildAssetShell = Object.keys(bundle)
+        .filter((fileName) => fileName.startsWith('assets/'))
+        .sort()
+        .map((fileName) => `/${fileName}`)
+
+      // The shell cache must be isolated per emitted build. Otherwise a waiting
+      // worker overwrites the active worker's root/assets before the user applies
+      // the update. Include the emitted bundle and offline-content bytes so a
+      // same-path asset change also gets a fresh cache name.
+      const buildHash = createHash('sha256')
+      for (const fileName of Object.keys(bundle).sort()) {
+        const output = bundle[fileName]
+        buildHash.update(fileName)
+        buildHash.update(output.type === 'asset' ? output.source : output.code)
+      }
+      for (const fileName of PUBLIC_ASSETS.filter((name) => name !== 'sw.js')) {
+        buildHash.update(fileName)
+        buildHash.update(readFileSync(join(PUBLIC_DIR, fileName)))
+      }
+      for (const fileName of exerciseImageFiles) {
+        buildHash.update(fileName)
+        buildHash.update(readFileSync(join(PUBLIC_DIR, fileName)))
+      }
+      const cacheBuildId = buildHash.digest('hex').slice(0, 12)
 
       for (const fileName of PUBLIC_ASSETS) {
         let source = readFileSync(join(PUBLIC_DIR, fileName))
         if (fileName === 'sw.js') {
           const swSource = source.toString('utf8')
-          const generatedSw = swSource.replace(
-            EXERCISE_IMAGE_SHELL_MARKER,
-            `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(exerciseImageShell)}`,
-          )
-          if (generatedSw === swSource) {
+          const generatedSw = swSource
+            .replace(
+              EXERCISE_IMAGE_SHELL_MARKER,
+              `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(exerciseImageShell)}`,
+            )
+            .replace(
+              BUILD_ASSET_SHELL_MARKER,
+              `const BUILD_ASSET_SHELL = ${JSON.stringify(buildAssetShell)}`,
+            )
+            .replace(CACHE_BUILD_ID_MARKER, `const CACHE_BUILD_ID = '${cacheBuildId}'`)
+          if (!swSource.includes(EXERCISE_IMAGE_SHELL_MARKER) || generatedSw.includes(EXERCISE_IMAGE_SHELL_MARKER)) {
             throw new Error('service worker exercise-image shell marker is missing')
+          }
+          if (!swSource.includes(BUILD_ASSET_SHELL_MARKER) || generatedSw.includes(BUILD_ASSET_SHELL_MARKER)) {
+            throw new Error('service worker build-asset shell marker is missing')
+          }
+          if (!swSource.includes(CACHE_BUILD_ID_MARKER) || generatedSw.includes(CACHE_BUILD_ID_MARKER) || generatedSw.includes('__BUILD_ID__')) {
+            throw new Error('service worker build id marker is missing')
           }
           source = Buffer.from(generatedSw)
         }

@@ -1,9 +1,15 @@
-const SHELL_CACHE = 'hypertrophyos-shell-v1'
+// Production builds replace the marker with a content-derived id. Keeping the
+// source fallback readable lets the runtime tests execute the authored worker.
+const CACHE_BUILD_ID = '__BUILD_ID__'
+const SHELL_CACHE_PREFIX = 'hypertrophyos-shell-'
+const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${CACHE_BUILD_ID}`
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
 const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
 const EXERCISE_IMAGE_PATH_PREFIX = '/exercise-images/'
 // Production builds replace this marker with all bundled exercise-image paths.
 const EXERCISE_IMAGE_SHELL = []
+// Production builds replace this marker with every emitted application asset.
+const BUILD_ASSET_SHELL = []
 const OFFLINE_NAVIGATION_BODY =
   'HypertrophyOS is offline and the app shell is not cached. Reconnect and reload.'
 
@@ -22,12 +28,13 @@ const APP_SHELL = [
   '/icon-maskable-512.png',
 ]
 
-// Everything the app needs to launch offline. Small, and required - precached atomically.
-const CORE_SHELL = [...APP_SHELL]
+// Everything the app needs to launch offline and the generated app assets. Required - precached atomically.
+const CORE_SHELL = [...APP_SHELL, ...BUILD_ASSET_SHELL]
 
 // The union is what `removeStaleShellEntries` compares against, so a successfully cached image is
 // not pruned on the next activation.
-const ALL_SHELL_ENTRIES = [...APP_SHELL, ...EXERCISE_IMAGE_SHELL]
+const ALL_SHELL_ENTRIES = [...CORE_SHELL, ...EXERCISE_IMAGE_SHELL]
+const SHELL_PATHS = new Set(ALL_SHELL_ENTRIES)
 
 async function removeStaleShellEntries() {
   const cache = await caches.open(SHELL_CACHE)
@@ -100,7 +107,7 @@ self.addEventListener('activate', (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== SHELL_CACHE && key !== RUNTIME_CACHE)
+            .filter((key) => key.startsWith(SHELL_CACHE_PREFIX) && key !== SHELL_CACHE)
             .map((key) => caches.delete(key)),
         ),
       )
@@ -114,12 +121,18 @@ self.addEventListener('message', (event) => {
 })
 
 async function cacheFirst(request) {
-  const cached = await caches.match(request)
+  // Never search every cache: while a newer worker is waiting, that could return
+  // its shell to an older active worker. The current shell is authoritative for
+  // bundled assets; the stable runtime cache retains explicit photo warm-ups.
+  const shellCache = await caches.open(SHELL_CACHE)
+  const cached = await shellCache.match(request)
   if (cached) return cached
+  const runtimeCache = await caches.open(RUNTIME_CACHE)
+  const runtimeCached = await runtimeCache.match(request)
+  if (runtimeCached) return runtimeCached
   const response = await fetch(request)
   if (!response.ok) return response
-  const cache = await caches.open(RUNTIME_CACHE)
-  cache.put(request, response.clone()).catch(() => undefined)
+  runtimeCache.put(request, response.clone()).catch(() => undefined)
   return response
 }
 
@@ -141,7 +154,8 @@ async function navigateWithFallback(request) {
   try {
     return await fetch(request)
   } catch {
-    const cachedShell = await caches.match('/')
+    const shellCache = await caches.open(SHELL_CACHE)
+    const cachedShell = await shellCache.match('/')
     if (cachedShell) return cachedShell
     return new Response(OFFLINE_NAVIGATION_BODY, {
       status: 503,
@@ -163,7 +177,9 @@ self.addEventListener('fetch', (event) => {
 
   if (url.origin === self.location.origin) {
     event.respondWith(
-      url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX)
+      SHELL_PATHS.has(url.pathname) ||
+        url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX) ||
+        url.pathname.startsWith('/assets/')
         ? cacheFirst(request)
         : staleWhileRevalidate(request),
     )

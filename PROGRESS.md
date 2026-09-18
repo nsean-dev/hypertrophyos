@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Isolated waiting service-worker shells (2026-09-18):** Reproduced the update race in the
+  current worker model: a waiting build wrote its root and future asset paths into the shared
+  `hypertrophyos-shell-v1` cache before activation, so an offline navigation handled by the active
+  worker could receive a mixed new shell. The production build now derives a deterministic 12-digit
+  content id from emitted bundles, allowlisted shell bytes, and bundled exercise-image bytes; it injects
+  that id plus every emitted `assets/` path into the worker. Each worker reads navigation, bundled
+  instructions/images, and generated app assets from its own versioned shell, while explicit runtime
+  photo warm-ups stay in the stable runtime cache. Activation removes only older HypertrophyOS shell
+  caches and preserves unrelated CacheStorage entries, IndexedDB, backups, and logged sets. Added a
+  real VM lifecycle regression for an old active worker plus a waiting worker, including offline
+  navigation and instruction fetches, and build checks for the complete generated-asset list and
+  content-derived id. Updated Offline-Content, Free-First-Launch, and self-hosting contracts before
+  implementation. Focused worker/content/UI coverage passes **25 tests / 4 files**, lint and
+  TypeScript pass; the full release ladder runs on the final tree with exact counts recorded in the
+  commit. No user browser database was touched; dispatcher intake stays paused and primary remains the
+  only worktree. Real-device install/storage/update validation remains open.
+
 - **P4 — Regeneration rejects stale source snapshots (2026-09-17):** Reproduced four lost-update
   races against primary in real Dexie: same-timestamp program rename, prescription save, existing
   cycle-overlay edit, and a second regeneration all let the older rebuild commit. Regeneration now
