@@ -1491,11 +1491,36 @@ describe('database mutation atomicity', () => {
         customExercises: [],
       },
     })
-    atomicDb.failNext('templateExercises', 'bulkPut')
+    atomicDb.failNext('templateExercises', 'bulkAdd')
 
     await expect(importWorkoutTemplateJson(importedText)).rejects.toThrow(
-      /injected templateExercises\.bulkPut failure/i,
+      /injected templateExercises\.bulkAdd failure/i,
     )
+
+    expect(await backupSourceSnapshot()).toEqual(before)
+    expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises', 'customExercises'])
+  })
+
+  it('rejects a generated template id collision instead of overwriting an existing saved workout', async () => {
+    const existing = tpl({ id: 'wt-template-collision', name: 'Do not overwrite' })
+    const existingSlot = te({ id: 'te-template-collision', templateId: existing.id })
+    await atomicDb.workoutTemplates.put(existing)
+    await atomicDb.templateExercises.put(existingSlot)
+    const before = await backupSourceSnapshot()
+    let sequence = 0
+    idControl.make = (prefix) => prefix === 'wt' ? existing.id : `${prefix}_fresh_${++sequence}`
+
+    await expect(importWorkoutTemplateJson(JSON.stringify({
+      app: 'HypertrophyOS',
+      kind: 'workout_template',
+      version: 1,
+      exportedAt: 2_000,
+      data: {
+        template: tpl({ id: 'wt-remote-collision', name: 'Imported workout' }),
+        templateExercises: [te({ id: 'te-remote-collision', templateId: 'wt-remote-collision' })],
+        customExercises: [],
+      },
+    }))).rejects.toThrow(/already exists/i)
 
     expect(await backupSourceSnapshot()).toEqual(before)
     expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises', 'customExercises'])

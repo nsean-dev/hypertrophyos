@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only portable template imports (2026-09-18):** Code review found that portable
+  program imports rejected generated-id collisions, but template imports used overwrite-capable
+  `put`/`bulkPut` despite the fresh-id/additive contract. Template imports now use `add`/`bulkAdd`
+  for the template, slots, and custom definitions; generated-id collisions roll back without
+  changing existing saved workouts. Added operation-suite regression for a forced template-id
+  collision and updated late-write rollback coverage. No schema, backup-format, logged-set, or
+  derived-engine change was made. Focused coverage passes **322 tests / 3 files**; the full suite
+  passes **1,884 tests / 139 files** with zero unhandled errors, lint and TypeScript pass, and
+  production build plus public-output validation pass (**1,804 files / 1,746 exercise images**).
+  Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Transactional portable custom-name validation (2026-09-18):** Code review found that
   additive template/program imports checked custom canonical and alternate names only through the
   hydrated cache, so a stale tab could import a persisted local alias and make name lookup

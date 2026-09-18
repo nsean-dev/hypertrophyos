@@ -175,7 +175,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `importWorkoutTemplateJson(text) -> templateId` parses/normalizes that file, rejects duplicate
   source slot/custom ids before remapping, builds fresh local records with
   `buildImportedTemplateRecords`, remaps custom exercise references to fresh local ids, and inserts
-  the new template, slots, and custom rows in one tx.
+  the new template, slots, and custom rows with add-only semantics in one tx, so an accidental
+  generated-id collision cannot overwrite an existing saved workout or custom definition.
 
 ## Backup / restore (`operations.ts`) — template addition in version 2, backward compatible
 
@@ -245,8 +246,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   deterministic replacement ranking and the DB operation updates only the future template plan.
 - Template export/import: portable template files normalize with backup-grade sanitation; malformed
   files, wrong kind/version, and mismatched `templateId` links throw clear errors; imported records
-  get fresh local ids, standalone provenance, and contiguous slot order. Referenced custom exercise
-  definitions round-trip with fresh ids, while an unresolved `custom_*` reference is rejected.
+  get fresh local ids, standalone provenance, and contiguous slot order; generated-id collisions are
+  rejected without changing existing source rows. Referenced custom exercise definitions round-trip
+  with fresh ids, while an unresolved `custom_*` reference is rejected.
 - Backup: v2 export→normalize preserves templates; **v1 fixture (no template arrays) → empty arrays**;
   a **version:3 fixture throws** `/unsupported.*version/i`; orphan `templateExercise` throws
   `/missing template/i`; deterministic export ordering for multiple templates/exercises.

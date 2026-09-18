@@ -3151,9 +3151,9 @@ export async function importWorkoutTemplateJson(text: string): Promise<string> {
   const { template, templateExercises, customExercises } = buildImportedTemplateRecords(exported)
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, db.customExercises, async () => {
     assertPersistedCustomExerciseBatchNamesAvailable(customExercises, await db.customExercises.toArray())
-    await db.workoutTemplates.put(template)
-    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
-    if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
+    await db.workoutTemplates.add(template)
+    if (templateExercises.length > 0) await db.templateExercises.bulkAdd(templateExercises)
+    if (customExercises.length > 0) await db.customExercises.bulkAdd(customExercises)
   })
   for (const exercise of customExercises) upsertCustomExercise(exercise)
   return template.id
