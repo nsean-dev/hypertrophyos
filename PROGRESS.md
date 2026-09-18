@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only structured program graphs (2026-09-18):** Code review found that fresh
+  program/template/slot/workout rows in program creation, duplication, day-copy, regeneration,
+  and program-session start still used overwrite-capable `put`/`bulkPut`. New rows now use
+  `add`/`bulkAdd`; duplicate-day order rows that already exist remain intentional `bulkPut` updates.
+  Added forced duplicate-program collision coverage, updated late-write rollback seams, and
+  documented the structured-program contract. No schema, backup-format, logged-set, or
+  derived-engine change was made. Focused coverage passes **342 tests / 3 files**; the full suite
+  passes **1,888 tests / 139 files** with zero unhandled errors, lint and TypeScript pass, and
+  production build plus public-output validation pass (**1,804 files / 1,746 exercise images**).
+  Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Add-only fresh workout/template graphs (2026-09-18):** Code review found that generated,
   on-demand, saved-template, and saved-template-duplicate paths minted fresh ids but used
   overwrite-capable `put`/`bulkPut`. Those paths now use `add`/`bulkAdd`, so an id collision rejects

@@ -41,10 +41,10 @@ const mocks = vi.hoisted(() => ({
   },
   settings: { bodyweightKg: 80 },
   db: {
-    programs: { get: vi.fn(), put: vi.fn() },
+    programs: { get: vi.fn(), add: vi.fn(), put: vi.fn() },
     workouts: { toArray: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
-    workoutTemplates: { where: vi.fn(), bulkPut: vi.fn(), bulkDelete: vi.fn() },
-    templateExercises: { where: vi.fn(), toArray: vi.fn(), bulkPut: vi.fn() },
+    workoutTemplates: { where: vi.fn(), bulkPut: vi.fn(), bulkAdd: vi.fn(), bulkDelete: vi.fn() },
+    templateExercises: { where: vi.fn(), toArray: vi.fn(), bulkPut: vi.fn(), bulkAdd: vi.fn() },
     programCycleOverrides: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     exerciseSets: { where: vi.fn(), put: vi.fn(), bulkPut: vi.fn(), delete: vi.fn(), bulkDelete: vi.fn() },
     exerciseSetSegments: { where: vi.fn() },
@@ -223,6 +223,7 @@ describe('generated program creation and regeneration', () => {
     mocks.generateWorkout.mockReset().mockReturnValue(generated)
     mocks.splitDaysForTrainingSplit.mockReset().mockReturnValue(['full'])
     mocks.db.programs.get.mockReset().mockResolvedValue(program)
+    mocks.db.programs.add.mockReset().mockResolvedValue(undefined)
     mocks.db.programs.put.mockReset().mockResolvedValue(undefined)
     mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
     for (const mutation of [
@@ -278,8 +279,10 @@ describe('generated program creation and regeneration', () => {
       { id: 'te-old', templateId: oldTemplate.id },
     ])
     mocks.db.workoutTemplates.bulkPut.mockReset().mockResolvedValue(undefined)
+    mocks.db.workoutTemplates.bulkAdd.mockReset().mockResolvedValue(undefined)
     mocks.db.workoutTemplates.bulkDelete.mockReset().mockResolvedValue(undefined)
     mocks.db.templateExercises.bulkPut.mockReset().mockResolvedValue(undefined)
+    mocks.db.templateExercises.bulkAdd.mockReset().mockResolvedValue(undefined)
     mocks.db.transaction.mockReset().mockImplementation(async (...args: unknown[]) => {
       const callback = args.at(-1)
       if (typeof callback !== 'function') throw new Error('transaction callback missing')
@@ -302,7 +305,7 @@ describe('generated program creation and regeneration', () => {
       loadingIncrementKg: storedGymProfile.loadingIncrementKg,
       availableWeightsKg: storedGymProfile.availableWeightsKg,
     })
-    expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.db.programs.add).toHaveBeenCalledWith(expect.objectContaining({
       id: 'prog-fresh',
       source: 'generated',
       gymProfileId: storedGymProfile.id,
@@ -321,10 +324,10 @@ describe('generated program creation and regeneration', () => {
       }),
       day: 'full',
     }))
-    expect(mocks.db.templateExercises.bulkPut).toHaveBeenCalledWith([
+    expect(mocks.db.templateExercises.bulkAdd).toHaveBeenCalledWith([
       expect.objectContaining({ id: 'te-fresh', templateId: 'wt-fresh', exerciseId: 'bench' }),
     ])
-    expect(mocks.db.workoutTemplates.bulkPut).toHaveBeenCalledWith([
+    expect(mocks.db.workoutTemplates.bulkAdd).toHaveBeenCalledWith([
       expect.objectContaining({ id: 'wt-fresh', programId: program.id, name: 'Fresh day' }),
     ])
     expect(mocks.db.programs.put).toHaveBeenCalledWith({
@@ -627,7 +630,7 @@ describe('generated program creation and regeneration', () => {
 
     expect(mocks.db.workoutTemplates.bulkDelete).not.toHaveBeenCalled()
     expect(mocks.db.templateExercises.where).not.toHaveBeenCalledWith({ templateId: oldTemplate.id })
-    expect(mocks.db.workoutTemplates.bulkPut).toHaveBeenCalledWith([
+    expect(mocks.db.workoutTemplates.bulkAdd).toHaveBeenCalledWith([
       expect.objectContaining({
         id: 'wt-fresh',
         programId: program.id,
@@ -653,7 +656,7 @@ describe('generated program creation and regeneration', () => {
 
     await regenerateGeneratedProgram(program.id)
 
-    expect(mocks.db.workoutTemplates.bulkPut).toHaveBeenCalledWith([
+    expect(mocks.db.workoutTemplates.bulkAdd).toHaveBeenCalledWith([
       expect.objectContaining({ programRevision: 1 }),
     ])
     expect(mocks.db.programs.put).toHaveBeenCalledWith(expect.objectContaining({ revision: 1 }))
@@ -701,6 +704,12 @@ describe('generated program creation and regeneration', () => {
         ...templateExerciseRows.filter((existing) => !rows.some((row) => row.id === existing.id)),
         ...rows.map((row) => structuredClone(row)),
       ]
+    })
+    mocks.db.workoutTemplates.bulkAdd.mockImplementation(async (rows: WorkoutTemplate[]) => {
+      templateRows = [...templateRows, ...rows.map((row) => structuredClone(row))]
+    })
+    mocks.db.templateExercises.bulkAdd.mockImplementation(async (rows: Array<{ id: string; templateId: string }>) => {
+      templateExerciseRows = [...templateExerciseRows, ...rows.map((row) => structuredClone(row))]
     })
 
     await regenerateGeneratedProgram(activeProgram.id)

@@ -1702,9 +1702,9 @@ describe('database mutation atomicity', () => {
     await atomicDb.workoutTemplates.bulkPut([existingDay, sourceDay])
     await atomicDb.templateExercises.put(sourceExercise)
 
-    atomicDb.failNext('templateExercises', 'bulkPut')
+    atomicDb.failNext('templateExercises', 'bulkAdd')
     await expect(addProgramDayFromTemplate(program.id, sourceDay.id)).rejects.toThrow(
-      /injected templateExercises\.bulkPut failure/i,
+      /injected templateExercises\.bulkAdd failure/i,
     )
     expect(await atomicDb.programs.toArray()).toEqual([program])
     expect(await atomicDb.workoutTemplates.toArray()).toEqual([existingDay, sourceDay])
@@ -2444,6 +2444,19 @@ describe('structured program lifecycle boundaries', () => {
     expect(await atomicDb.programs.where('status').equals('active').count()).toBe(1)
   })
 
+  it('rejects a fresh duplicate-program id collision without overwriting local plans', async () => {
+    const source = await seedLifecycleProgram({ id: 'prog-copy-collision-source', status: 'library' })
+    const existing = atomicProgramRecord({ id: 'prog-copy-collision', name: 'Keep me' })
+    await atomicDb.programs.put(existing)
+    const before = await programSourceSnapshot()
+    let sequence = 0
+    idControl.make = (prefix) => prefix === 'prog' ? existing.id : `${prefix}_fresh_${++sequence}`
+
+    await expect(duplicateProgram(source.program.id)).rejects.toThrow(/already exists/i)
+
+    expect(await programSourceSnapshot()).toEqual(before)
+  })
+
   it('archives and restores a program without changing its days, workouts, or logged sets', async () => {
     const seeded = await seedLifecycleProgram(
       { id: 'prog-archive', status: 'active' },
@@ -2651,9 +2664,9 @@ describe('structured program lifecycle boundaries', () => {
   it('rolls back copy, start, rename, archive, restore, and delete failures', async () => {
     const source = await seedLifecycleProgram({ id: 'prog-failure-copy', status: 'library' })
     const beforeCopy = await programSourceSnapshot()
-    atomicDb.failNext('templateExercises', 'bulkPut')
+    atomicDb.failNext('templateExercises', 'bulkAdd')
     await expect(duplicateProgram(source.program.id)).rejects.toThrow(
-      /injected templateExercises\.bulkPut failure/i,
+      /injected templateExercises\.bulkAdd failure/i,
     )
     expect(await programSourceSnapshot()).toEqual(beforeCopy)
 
@@ -2661,9 +2674,9 @@ describe('structured program lifecycle boundaries', () => {
     const active = await seedLifecycleProgram({ id: 'prog-failure-start', status: 'active' })
     const beforeStart = await loggedSourceSnapshot()
     const beforeStartProgram = await atomicDb.programs.get(active.program.id)
-    atomicDb.failNext('workoutExercises', 'bulkPut')
+    atomicDb.failNext('workoutExercises', 'bulkAdd')
     await expect(createWorkoutFromProgramNextDay(active.program.id)).rejects.toThrow(
-      /injected workoutExercises\.bulkPut failure/i,
+      /injected workoutExercises\.bulkAdd failure/i,
     )
     expect(await loggedSourceSnapshot()).toEqual(beforeStart)
     expect(await atomicDb.programs.get(active.program.id)).toEqual(beforeStartProgram)

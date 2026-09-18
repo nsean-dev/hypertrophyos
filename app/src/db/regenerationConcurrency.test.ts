@@ -199,7 +199,7 @@ describe('regeneration optimistic concurrency with real Dexie', () => {
   it('rolls back source deletion when replacement insertion fails', async () => {
     const { programId } = await seedProgram()
     const before = await allRows()
-    vi.spyOn(db.templateExercises, 'bulkPut').mockRejectedValueOnce(new Error('Storage failure'))
+    vi.spyOn(db.templateExercises, 'bulkAdd').mockRejectedValueOnce(new Error('Storage failure'))
     await expect(regenerateGeneratedProgram(programId)).rejects.toThrow('Storage failure')
     expect(await allRows()).toEqual(before)
   })

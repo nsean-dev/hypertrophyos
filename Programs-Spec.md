@@ -507,7 +507,8 @@ First code slice should provide pure builders plus thin Dexie operations:
   block and persists it atomically as a library program without creating workouts or logged sets.
   Optional cadence/split/goal/gym fields plus `focusMuscleTargets`,
   `deprioritizedMuscleGroupIds`, and `focusExerciseIds` are normalized, applied to a copied plan for
-  generation, and stored on the program.
+  generation, and stored on the program. Fresh program/template/slot rows use add-only writes, so
+  an id collision rejects without overwriting an existing plan.
 - `regenerateGeneratedProgram(programId)` explicitly rebuilds a generated program from the current
   recovery/history/equipment context plus its stored program intent. It preserves the program id and
   user-facing metadata; an unstarted clean block is replaced in place, while a started or current-
@@ -525,9 +526,10 @@ First code slice should provide pure builders plus thin Dexie operations:
   authoring day.
 - `createProgramFromTemplates(input)` captures the selected standalone saved-workout parents and
   their prescriptions in one read-only transaction, then creates a local library program while
-  preserving the originals as reusable saved workouts. A concurrent template edit is wholly before
-  or after that source snapshot, so the new program cannot mix a saved-workout parent with slots
-  from another revision.
+  preserving the originals as reusable saved workouts. Fresh program/template/slot rows use
+  add-only writes, so an id collision rejects without overwriting an existing plan. A concurrent
+  template edit is wholly before or after that source snapshot, so the new program cannot mix a
+  saved-workout parent with slots from another revision.
 - `listProgramSummaries()` returns programs with day count and active marker.
 - `listProgramDaySummaries(programId)` returns ordered template days with exercise counts for a
   compact detail view.
@@ -545,12 +547,15 @@ First code slice should provide pure builders plus thin Dexie operations:
 - `createWorkoutFromProgramNextDay(programId)` requires an active program, applies current
   progression recommendations without mutating the source template, merges the current-cycle
   overlays before progression/deload, instantiates the current template, stamps workout program
-  provenance, then advances the program pointer only after creation succeeds.
+  provenance, then advances the program pointer only after creation succeeds. The fresh workout
+  and workout-exercise rows use add-only writes, so an id collision rolls back without replacing
+  an existing session.
 - `duplicateProgram(programId)` captures the program plus its current-revision days, slots, and
   cycle overlays in one read-only transaction, then creates an independent manual library copy with
-  fresh program/template/slot ids and resets its cycle/template pointer to the first day. A
-  concurrent source edit is wholly before or after that snapshot, so the copy cannot mix parent
-  metadata with a different source-plan revision.
+  fresh program/template/slot ids and resets its cycle/template pointer to the first day. Fresh
+  copied rows use add-only writes, so an id collision rejects without overwriting the source or
+  another local plan. A concurrent source edit is wholly before or after that snapshot, so the
+  copy cannot mix parent metadata with a different source-plan revision.
 - `renameProgramDay(programId, templateId, name)` renames a program-owned day without changing its
   exercise prescriptions or historical workouts.
 - `updateProgramSettings(programId, patch)` validates and normalizes the program's cycle count,
@@ -586,13 +591,15 @@ First code slice should provide pure builders plus thin Dexie operations:
   `WorkoutTemplate` days, compacts `programOrderIndex`, and preserves the current next-day template
   by identity when possible.
 - `addProgramDayFromTemplate(programId, templateId)` copies a standalone saved workout into the end
-  of an existing program as a fresh program-owned day.
+  of an existing program as a fresh program-owned day. The new day and slots use add-only writes;
+  the owning program timestamp remains an update to the existing program row.
 - `addProgramRestDay(programId, name)` appends an explicit empty rest slot, and
   `setProgramDayRestStatus(programId, templateId, isRestDay)` toggles only an empty day between
   rest and training authoring states.
 - `duplicateProgramDay(programId, templateId)` inserts a fresh manual copy of the selected day after
   the source day with copied `TemplateExercise` prescriptions, copied cycle overlays for the copied
-  slots, and compacted day order.
+  slots, and compacted day order. Existing day-order rows are updated, while the copied day, slots,
+  and overlays use add-only writes so a fresh-id collision cannot overwrite another source row.
 - `deleteProgramDay(programId, templateId)` removes one program day and its slots, rejects deleting
   the final day, compacts day order, and preserves the current next-day template by identity when
   possible. A day referenced by any workout uses the revision-preserving deletion contract above;

@@ -3282,11 +3282,11 @@ export async function duplicateProgram(programId: string): Promise<string> {
     db.templateExercises,
     db.programCycleOverrides,
     async () => {
-    await db.programs.put(built.program)
-    if (built.workoutTemplates.length > 0) await db.workoutTemplates.bulkPut(built.workoutTemplates)
-    if (built.templateExercises.length > 0) await db.templateExercises.bulkPut(built.templateExercises)
+    await db.programs.add(built.program)
+    if (built.workoutTemplates.length > 0) await db.workoutTemplates.bulkAdd(built.workoutTemplates)
+    if (built.templateExercises.length > 0) await db.templateExercises.bulkAdd(built.templateExercises)
     if (built.programCycleOverrides.length > 0) {
-      await db.programCycleOverrides.bulkPut(built.programCycleOverrides)
+      await db.programCycleOverrides.bulkAdd(built.programCycleOverrides)
     }
     },
   )
@@ -3913,7 +3913,7 @@ export async function createProgramFromScratch(input: ProgramInput): Promise<str
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
   })
-  await db.programs.put(program)
+  await db.programs.add(program)
   return program.id
 }
 
@@ -3948,9 +3948,9 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
     generatedWorkouts,
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
-    await db.programs.put(program)
-    await db.workoutTemplates.bulkPut(workoutTemplates)
-    await db.templateExercises.bulkPut(templateExercises)
+    await db.programs.add(program)
+    await db.workoutTemplates.bulkAdd(workoutTemplates)
+    await db.templateExercises.bulkAdd(templateExercises)
   })
   return program.id
 }
@@ -4045,8 +4045,8 @@ export async function regenerateGeneratedProgram(programId: string): Promise<voi
           await db.workoutTemplates.bulkDelete(current.templates.map((template) => template.id))
         }
       }
-      await db.workoutTemplates.bulkPut(built.workoutTemplates)
-      await db.templateExercises.bulkPut(built.templateExercises)
+      await db.workoutTemplates.bulkAdd(built.workoutTemplates)
+      await db.templateExercises.bulkAdd(built.templateExercises)
       await db.programs.put(built.program)
     },
   )
@@ -4115,9 +4115,9 @@ export async function createProgramFromTemplates(input: ProgramFromTemplatesInpu
     sourceExercises,
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
-    await db.programs.put(program)
-    await db.workoutTemplates.bulkPut(workoutTemplates)
-    await db.templateExercises.bulkPut(templateExercises)
+    await db.programs.add(program)
+    await db.workoutTemplates.bulkAdd(workoutTemplates)
+    await db.templateExercises.bulkAdd(templateExercises)
   })
   return program.id
 }
@@ -4392,9 +4392,13 @@ export async function duplicateProgramDay(programId: string, templateId: string)
       currentTemplateId == null
         ? program.currentTemplateIndex
         : Math.max(0, built.workoutTemplates.findIndex((template) => template.id === currentTemplateId))
-    await db.workoutTemplates.bulkPut(built.workoutTemplates)
-    if (built.templateExercises.length > 0) await db.templateExercises.bulkPut(built.templateExercises)
-    if (duplicatedOverrides.length > 0) await db.programCycleOverrides.bulkPut(duplicatedOverrides)
+    const sourceTemplateIds = new Set(sourceTemplates.map((template) => template.id))
+    const updatedTemplates = built.workoutTemplates.filter((template) => sourceTemplateIds.has(template.id))
+    const duplicatedTemplates = built.workoutTemplates.filter((template) => !sourceTemplateIds.has(template.id))
+    if (updatedTemplates.length > 0) await db.workoutTemplates.bulkPut(updatedTemplates)
+    if (duplicatedTemplates.length > 0) await db.workoutTemplates.bulkAdd(duplicatedTemplates)
+    if (built.templateExercises.length > 0) await db.templateExercises.bulkAdd(built.templateExercises)
+    if (duplicatedOverrides.length > 0) await db.programCycleOverrides.bulkAdd(duplicatedOverrides)
     await db.programs.put({ ...program, currentTemplateIndex, updatedAt: now })
     duplicatedTemplateId = built.duplicatedTemplateId
     },
@@ -4419,8 +4423,8 @@ export async function addProgramDayFromTemplate(programId: string, templateId: s
       programOrderIndex,
       { now, programRevision: programRevisionOf(program) },
     )
-    await db.workoutTemplates.put(built.workoutTemplate)
-    await db.templateExercises.bulkPut(built.templateExercises)
+    await db.workoutTemplates.add(built.workoutTemplate)
+    await db.templateExercises.bulkAdd(built.templateExercises)
     await db.programs.put({ ...program, updatedAt: now })
     addedTemplateId = built.workoutTemplate.id
   })
@@ -4441,7 +4445,7 @@ export async function addProgramDay(programId: string, name: string): Promise<st
       now,
       programRevision: programRevisionOf(program),
     })
-    await db.workoutTemplates.put(template)
+    await db.workoutTemplates.add(template)
     await db.programs.put({ ...program, updatedAt: now })
     addedTemplateId = template.id
   })
@@ -4462,7 +4466,7 @@ export async function addProgramRestDay(programId: string, name: string): Promis
       now,
       programRevision: programRevisionOf(program),
     })
-    await db.workoutTemplates.put(template)
+    await db.workoutTemplates.add(template)
     await db.programs.put({ ...program, updatedAt: now })
     addedTemplateId = template.id
   })
@@ -4550,7 +4554,7 @@ export async function addProgramTemplateExercise(
         existing.length,
         settings.defaultRestSeconds,
       )
-      await db.templateExercises.put(templateExercise)
+      await db.templateExercises.add(templateExercise)
       await db.workoutTemplates.put({ ...template, updatedAt: now })
       await db.programs.put({ ...program, updatedAt: now })
       addedExerciseId = templateExercise.id
@@ -4707,8 +4711,8 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       )
       const pointer = advanceProgramPointer(program, templates.length)
 
-      await db.workouts.put(workout)
-      if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+      await db.workouts.add(workout)
+      if (workoutExercises.length > 0) await db.workoutExercises.bulkAdd(workoutExercises)
       await db.programs.put({ ...program, ...pointer, updatedAt: Date.now() })
       workoutId = workout.id
     },
