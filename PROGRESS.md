@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic body-metric/settings synchronization (2026-09-18):** Code review found that
+  body-metric create/update/delete wrote the snapshot and synchronized `Settings.bodyweightKg` in
+  separate transactions, so a failed settings write or concurrent edit could split the source
+  snapshot from the bodyweight consumed by recovery and strength. All three operations now share
+  one `bodyMetrics` + `settings` read-write transaction; added transaction-boundary and late-write
+  rollback coverage. No schema, backup-format, logged-set, or derived-engine change was made.
+  Focused coverage passes **306 tests / 1 file**; the full suite passes **1,886 tests / 139 files**
+  with zero unhandled errors, lint and TypeScript pass, and production build plus public-output
+  validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains paused and
+  primary is the only worktree.
+
 - **P4 — Add-only portable template imports (2026-09-18):** Code review found that portable
   program imports rejected generated-id collisions, but template imports used overwrite-capable
   `put`/`bulkPut` despite the fresh-id/additive contract. Template imports now use `add`/`bulkAdd`

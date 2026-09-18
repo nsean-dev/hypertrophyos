@@ -4,7 +4,6 @@ import {
   newId,
   getSettings,
   getPlanConfig,
-  updateSettings,
   DEFAULT_SETTINGS,
   DEFAULT_PLAN,
   MAX_FOCUS_EXERCISES,
@@ -5297,24 +5296,33 @@ async function syncBodyweightSettingFromLatestMetric(): Promise<void> {
     .reverse()
     .toArray()
   const latest = latestBodyweightMetricAt(metrics, Date.now())
-  if (latest?.bodyweightKg != null) await updateSettings({ bodyweightKg: latest.bodyweightKg })
+  if (latest?.bodyweightKg != null) {
+    const current = await getSettings({ createIfMissing: false })
+    await db.settings.put({ ...current, bodyweightKg: latest.bodyweightKg, id: 'singleton' })
+  }
 }
 
 export async function createBodyMetric(data: BodyMetricInput): Promise<string> {
   const metric = buildBodyMetricRecord(data)
-  await db.bodyMetrics.put(metric)
-  await syncBodyweightSettingFromLatestMetric()
+  await db.transaction('rw', db.bodyMetrics, db.settings, async () => {
+    await db.bodyMetrics.put(metric)
+    await syncBodyweightSettingFromLatestMetric()
+  })
   return metric.id
 }
 
 export async function updateBodyMetric(id: string, patch: BodyMetricInput): Promise<void> {
-  await db.bodyMetrics.update(id, normalizeBodyMetricPatch(patch))
-  await syncBodyweightSettingFromLatestMetric()
+  await db.transaction('rw', db.bodyMetrics, db.settings, async () => {
+    await db.bodyMetrics.update(id, normalizeBodyMetricPatch(patch))
+    await syncBodyweightSettingFromLatestMetric()
+  })
 }
 
 export async function deleteBodyMetric(id: string): Promise<void> {
-  await db.bodyMetrics.delete(id)
-  await syncBodyweightSettingFromLatestMetric()
+  await db.transaction('rw', db.bodyMetrics, db.settings, async () => {
+    await db.bodyMetrics.delete(id)
+    await syncBodyweightSettingFromLatestMetric()
+  })
 }
 
 export async function listBodyMetrics(asOf = Date.now()): Promise<BodyMetric[]> {

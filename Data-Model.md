@@ -236,6 +236,9 @@ Local body-composition snapshot. These records power the Body tab's weight/body-
 Body composition is evaluated as history, not as a forecast: future-dated imported or manually entered
 snapshots remain local source data and exportable, but do not become the latest snapshot, trend point,
 or synced bodyweight until their `logged_at` timestamp arrives. Exact-boundary snapshots remain visible.
+Creating, updating, or deleting a body-metric row and synchronizing the latest usable bodyweight into
+`Settings.bodyweightKg` share one read-write transaction over both tables, so the value consumed by
+recovery and strength cannot be left half-updated by a failed or concurrent write.
 
 ### ProgressPhoto
 Local progress photo record. Photos are private on-device source data for the Body tab; they do not

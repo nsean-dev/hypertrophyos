@@ -373,6 +373,7 @@ import {
   buildWorkoutRecordsFromTemplate,
   applyGymProfile,
   completeWorkout,
+  createBodyMetric,
   createGeneratedWorkout,
   createProgressPhoto,
   createStarterProgram,
@@ -8056,6 +8057,28 @@ describe('body metric and exercise feedback writers', () => {
 
     // Not merely stored: the est-1RM of every bodyweight movement is scored against this number.
     expect((await atomicDb.settings.get('singleton'))?.bodyweightKg).toBe(84)
+  })
+
+  it('commits a body metric and its bodyweight setting together', async () => {
+    atomicDb.transactionTables.length = 0
+
+    await createBodyMetric({ loggedAt: 1_000, bodyweightKg: 84 })
+
+    expect(await atomicDb.bodyMetrics.count()).toBe(1)
+    expect((await atomicDb.settings.get('singleton'))?.bodyweightKg).toBe(84)
+    expect(atomicTransactionTables()).toEqual(['bodyMetrics', 'settings'])
+  })
+
+  it('rolls back a body metric when its synchronized setting cannot be written', async () => {
+    atomicDb.failNext('settings', 'put')
+
+    await expect(createBodyMetric({ loggedAt: 1_000, bodyweightKg: 84 })).rejects.toThrow(
+      /injected settings\.put failure/i,
+    )
+
+    expect(await atomicDb.bodyMetrics.count()).toBe(0)
+    expect(await atomicDb.settings.count()).toBe(0)
+    expect(atomicTransactionTables()).toEqual(['bodyMetrics', 'settings'])
   })
 
   it('leaves fields the patch does not mention alone', async () => {
