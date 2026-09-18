@@ -1078,10 +1078,10 @@ describe('database mutation atomicity', () => {
   })
 
   it('does not leave a workout shell or slots when generated creation fails', async () => {
-    atomicDb.failNext('workoutExercises', 'bulkPut')
+    atomicDb.failNext('workoutExercises', 'bulkAdd')
 
     await expect(createGeneratedWorkout(generatedWorkout())).rejects.toThrow(
-      /injected workoutExercises\.bulkPut failure/i,
+      /injected workoutExercises\.bulkAdd failure/i,
     )
 
     expect(await atomicDb.workouts.count()).toBe(0)
@@ -1220,9 +1220,9 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(atomicDb.transactionTables).toEqual([])
 
-    atomicDb.failNext('workoutExercises', 'bulkPut')
+    atomicDb.failNext('workoutExercises', 'bulkAdd')
     await expect(createWorkoutFromOnDemand(listOnDemandWorkouts()[0].slug)).rejects.toThrow(
-      /injected workoutExercises\.bulkPut failure/i,
+      /injected workoutExercises\.bulkAdd failure/i,
     )
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.workoutExercises.count()).toBe(0)
@@ -1457,10 +1457,10 @@ describe('database mutation atomicity', () => {
     await atomicDb.workouts.put(workout)
     await atomicDb.workoutExercises.put(slot)
     const sourceBefore = await loggedSourceSnapshot()
-    atomicDb.failNext('templateExercises', 'bulkPut')
+    atomicDb.failNext('templateExercises', 'bulkAdd')
 
     await expect(saveWorkoutAsTemplate(workout.id)).rejects.toThrow(
-      /injected templateExercises\.bulkPut failure/i,
+      /injected templateExercises\.bulkAdd failure/i,
     )
 
     expect(await atomicDb.workoutTemplates.count()).toBe(0)
@@ -1525,6 +1525,22 @@ describe('database mutation atomicity', () => {
 
     expect(await backupSourceSnapshot()).toEqual(before)
     expect(atomicTransactionTables()).toEqual(['workoutTemplates', 'templateExercises', 'customExercises'])
+  })
+
+  it('rejects a fresh saved-workout id collision instead of overwriting an existing workout', async () => {
+    const template = tpl({ id: 'wt-start-collision', name: 'Start collision' })
+    const slot = te({ id: 'te-start-collision', templateId: template.id })
+    const existing = atomicWorkoutRecord({ id: 'w-start-collision', name: 'Do not overwrite' })
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(slot)
+    await atomicDb.workouts.put(existing)
+    const before = await loggedSourceSnapshot()
+    idControl.make = (prefix) => prefix === 'w' ? existing.id : `${prefix}_fresh`
+
+    await expect(createWorkoutFromTemplate(template.id)).rejects.toThrow(/already exists/i)
+
+    expect(await loggedSourceSnapshot()).toEqual(before)
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises'])
   })
 
   it('exports canonical timed prescriptions without mutating the saved source rows', async () => {

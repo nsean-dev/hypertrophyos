@@ -2,6 +2,16 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only fresh workout/template graphs (2026-09-18):** Code review found that generated,
+  on-demand, saved-template, and saved-template-duplicate paths minted fresh ids but used
+  overwrite-capable `put`/`bulkPut`. Those paths now use `add`/`bulkAdd`, so an id collision rejects
+  and rolls back instead of replacing an existing workout or saved template. Added forced
+  collision and late-write rollback coverage and updated the Saved Workouts contract. No schema,
+  backup-format, logged-set, or derived-engine change was made. Focused coverage passes **307
+  tests / 1 file**; the full suite passes **1,887 tests / 139 files** with zero unhandled errors,
+  lint and TypeScript pass, and production build plus public-output validation pass (**1,804 files /
+  1,746 exercise images**). Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Atomic body-metric/settings synchronization (2026-09-18):** Code review found that
   body-metric create/update/delete wrote the snapshot and synchronized `Settings.bodyweightKg` in
   separate transactions, so a failed settings write or concurrent edit could split the source

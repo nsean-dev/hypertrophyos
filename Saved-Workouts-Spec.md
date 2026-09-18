@@ -112,14 +112,16 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `saveWorkoutAsTemplate(workoutId, name?) → templateId` — captures the workout and ordered wes in
   one read-only transaction, **throws on a missing workout or 0 exercises**, then builds the fresh
   template from that consistent source snapshot; default name = `workout.name`; `source:
-  'from_workout'`; `sourceWorkoutId = workout.id`; one tx put + bulkPut. A concurrent source edit is
-  wholly before or after the snapshot, so the saved workout never mixes parent metadata with child
-  prescriptions.
+  'from_workout'`; `sourceWorkoutId = workout.id`; one tx add + bulkAdd. Fresh template/slot ids
+  use add-only writes, so an accidental collision rejects without overwriting an existing saved
+  workout. A concurrent source edit is wholly before or after the snapshot, so the saved workout
+  never mixes parent metadata with child prescriptions.
 - `createWorkoutFromTemplate(templateId) → workoutId` — captures the template and its ordered
   exercises in one read-only transaction, rejects an empty saved workout, and then performs one tx
-  put workout + bulkPut wes (no `exerciseSets` table — matches `createGeneratedWorkout`). The
-  parent/slot snapshot is wholly before or after a concurrent template edit, so a new workout never
-  mixes metadata from one saved version with prescriptions from another.
+  add workout + bulkAdd wes (no `exerciseSets` table — matches `createGeneratedWorkout`). Fresh
+  workout/slot ids reject collisions without overwriting an existing session. The parent/slot
+  snapshot is wholly before or after a concurrent template edit, so a new workout never mixes
+  metadata from one saved version with prescriptions from another.
 - `createWorkoutFromTemplateWithOptions(templateId, options) → workoutId` — uses that same atomic
   template/slot snapshot before optionally adapting its copied prescriptions. `original_template`
   keeps the saved targets, `latest_logged` uses the latest non-warm-up logged weight per exercise,
@@ -135,9 +137,10 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.
 - `duplicateTemplate(id)` — captures the saved-workout parent and ordered slots in one read-only
   transaction, then copies them into a fresh standalone template named `<original> Copy`, mints
-  fresh `wt`/`te` ids, re-indexes slots contiguously, and resets source/program provenance so the
-  copy cannot mutate the original or a future Program. A concurrent edit is wholly before or after
-  that source snapshot, so the copy cannot mix parent metadata with prescriptions.
+  fresh `wt`/`te` ids, inserts them with add-only semantics, re-indexes slots contiguously, and
+  resets source/program provenance so the copy cannot mutate the original or a future Program. A
+  concurrent edit is wholly before or after that source snapshot, so the copy cannot mix parent
+  metadata with prescriptions.
 - `moveTemplateExercise(templateExerciseId, direction)` — reorders a slot within its saved workout
   and compacts `orderIndex` values; boundary moves are no-ops except for order normalization.
 - `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and

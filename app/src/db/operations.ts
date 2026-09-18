@@ -640,8 +640,8 @@ export async function createGeneratedWorkout(gen: GeneratedWorkout): Promise<str
     selectionReasons: e.selectionReasons ?? [],
   }))
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
-    await db.workouts.put(workout)
-    await db.workoutExercises.bulkPut(wes)
+    await db.workouts.add(workout)
+    await db.workoutExercises.bulkAdd(wes)
   })
   return workoutId
 }
@@ -2396,8 +2396,8 @@ export async function saveWorkoutAsTemplate(workoutId: string, name?: string): P
     wes,
   })
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
-    await db.workoutTemplates.put(template)
-    await db.templateExercises.bulkPut(templateExercises)
+    await db.workoutTemplates.add(template)
+    await db.templateExercises.bulkAdd(templateExercises)
   })
   return template.id
 }
@@ -2407,8 +2407,8 @@ export async function createWorkoutFromTemplate(templateId: string): Promise<str
   const { template, templateExercises: tes } = await readTemplateSource(templateId)
   const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, tes)
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
-    await db.workouts.put(workout)
-    if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+    await db.workouts.add(workout)
+    if (workoutExercises.length > 0) await db.workoutExercises.bulkAdd(workoutExercises)
   })
   return workout.id
 }
@@ -2419,8 +2419,8 @@ export async function createWorkoutFromOnDemand(slug: string): Promise<string> {
   if (!definition) throw new Error('On-demand workout is not available.')
   const { workout, workoutExercises } = buildOnDemandWorkoutRecords(definition)
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
-    await db.workouts.put(workout)
-    await db.workoutExercises.bulkPut(workoutExercises)
+    await db.workouts.add(workout)
+    await db.workoutExercises.bulkAdd(workoutExercises)
   })
   return workout.id
 }
@@ -2700,8 +2700,8 @@ export async function createWorkoutFromTemplateWithOptions(
     progressionByTemplateExerciseId,
   })
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
-    await db.workouts.put(workout)
-    if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
+    await db.workouts.add(workout)
+    if (workoutExercises.length > 0) await db.workoutExercises.bulkAdd(workoutExercises)
   })
   return workout.id
 }
@@ -2740,8 +2740,8 @@ export async function duplicateTemplate(templateId: string): Promise<string> {
   const { template: source, templateExercises: sourceExercises } = await readTemplateSource(templateId)
   const { template, templateExercises } = buildDuplicatedTemplateRecords(source, sourceExercises)
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
-    await db.workoutTemplates.put(template)
-    if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
+    await db.workoutTemplates.add(template)
+    if (templateExercises.length > 0) await db.templateExercises.bulkAdd(templateExercises)
   })
   return template.id
 }
