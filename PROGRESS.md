@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Transactional portable custom-name validation (2026-09-18):** Code review found that
+  additive template/program imports checked custom canonical and alternate names only through the
+  hydrated cache, so a stale tab could import a persisted local alias and make name lookup
+  ambiguous. Portable imports now validate the whole custom pack against persisted rows and earlier
+  pack rows inside the existing insertion transaction; collisions reject before any program,
+  template, slot, or custom row is committed. Added a real-Dexie rollback regression for a stale-cache
+  alias collision. No schema, backup-format, logged-set, or derived-engine change was made. Focused
+  coverage passes **321 tests / 3 files**; the full suite passes **1,883 tests / 139 files** with zero
+  unhandled errors, lint and TypeScript pass, and production build plus public-output validation pass
+  (**1,804 files / 1,746 exercise images**). Dispatcher intake remains paused and primary is the only
+  worktree.
+
 - **P4 — Transactional custom-exercise name uniqueness (2026-09-18):** Code review found that
   custom canonical/alternate-name validation consulted only the in-memory content cache before
   writing, so concurrent saves or a stale tab could persist duplicate names. The Custom Exercise

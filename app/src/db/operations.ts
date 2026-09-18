@@ -518,6 +518,18 @@ function assertPersistedCustomExerciseNamesAvailable(
   }
 }
 
+/** Validate a portable pack against persisted rows and against every earlier row in the same pack. */
+function assertPersistedCustomExerciseBatchNamesAvailable(
+  exercises: readonly Exercise[],
+  persistedExercises: readonly Exercise[],
+): void {
+  const seen = [...persistedExercises]
+  for (const exercise of exercises) {
+    assertPersistedCustomExerciseNamesAvailable(exercise, undefined, seen)
+    seen.push(exercise)
+  }
+}
+
 export async function createCustomExercise(input: CustomExerciseInput): Promise<string> {
   const id = newId('custom')
   const exercise = buildCustomExerciseRecord(input, id)
@@ -3137,8 +3149,8 @@ export async function exportWorkoutTemplateJson(templateId: string): Promise<str
 export async function importWorkoutTemplateJson(text: string): Promise<string> {
   const exported = parseWorkoutTemplateExportJson(text)
   const { template, templateExercises, customExercises } = buildImportedTemplateRecords(exported)
-  for (const exercise of customExercises) assertCustomExerciseNamesAvailable(exercise)
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, db.customExercises, async () => {
+    assertPersistedCustomExerciseBatchNamesAvailable(customExercises, await db.customExercises.toArray())
     await db.workoutTemplates.put(template)
     if (templateExercises.length > 0) await db.templateExercises.bulkPut(templateExercises)
     if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
@@ -3203,7 +3215,6 @@ export async function importProgramJson(text: string): Promise<string> {
   const exported = parseProgramExportJson(text)
   const { program, workoutTemplates, templateExercises, programCycleOverrides, customExercises } =
     buildImportedProgramRecords(exported)
-  for (const exercise of customExercises) assertCustomExerciseNamesAvailable(exercise)
   await db.transaction(
     'rw',
     db.programs,
@@ -3212,6 +3223,7 @@ export async function importProgramJson(text: string): Promise<string> {
     db.programCycleOverrides,
     db.customExercises,
     async () => {
+      assertPersistedCustomExerciseBatchNamesAvailable(customExercises, await db.customExercises.toArray())
       // Portable import is additive. `add`/`bulkAdd` turn even an extraordinarily unlikely local id
       // collision into a transactional rejection instead of overwriting user-owned source rows.
       await db.programs.add(program)

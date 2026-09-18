@@ -4,7 +4,8 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { hydrateCustomExercises } from './content'
-import { createCustomExercise, updateCustomExercise } from './operations'
+import { buildCustomExerciseRecord } from '../lib/customExercise'
+import { createCustomExercise, importWorkoutTemplateJson, updateCustomExercise } from './operations'
 import type { CustomExerciseInput } from '../lib/customExercise'
 
 const input: CustomExerciseInput = {
@@ -67,5 +68,66 @@ describe('custom exercise persistence boundaries', () => {
       .rejects.toThrow(/alternate name/i)
     expect(await db.customExercises.get(firstId)).toMatchObject({ name: 'First Custom Press' })
     expect(await db.customExercises.get(secondId)).toMatchObject({ name: 'Second Custom Press' })
+  })
+
+  it('rejects persisted alias collisions during portable import before writing the pack', async () => {
+    await createCustomExercise({ ...input, name: 'Existing Local Press', aliases: ['Portable Collision Alias'] })
+    hydrateCustomExercises([])
+    const imported = buildCustomExerciseRecord(
+      { ...input, name: 'Imported Portable Press', aliases: ['Portable Collision Alias'] },
+      'custom_portable_source',
+    )
+    const text = JSON.stringify({
+      app: 'HypertrophyOS',
+      kind: 'workout_template',
+      version: 1,
+      exportedAt: 1,
+      data: {
+        template: {
+          id: 'wt_portable_collision',
+          name: 'Portable collision template',
+          notes: null,
+          source: 'manual',
+          sourceWorkoutId: null,
+          programId: null,
+          programOrderIndex: null,
+          programRevision: null,
+          isRestDay: false,
+          createdAt: 1,
+          updatedAt: 1,
+        },
+        templateExercises: [{
+          id: 'te_portable_collision',
+          templateId: 'wt_portable_collision',
+          exerciseId: imported.id,
+          orderIndex: 0,
+          isFocus: false,
+          supersetGroup: null,
+          targetSets: 3,
+          targetReps: 8,
+          targetWeightKg: 40,
+          setType: null,
+          minReps: null,
+          maxReps: null,
+          progressionMode: null,
+          tempoNotes: null,
+          targetRir: null,
+          targetDurationS: null,
+          roundDurationsS: null,
+          roundRestSeconds: null,
+          warmupSets: null,
+          restSeconds: 90,
+          createdAt: 1,
+          updatedAt: 1,
+        }],
+        customExercises: [imported],
+      },
+    })
+
+    await expect(importWorkoutTemplateJson(text)).rejects.toThrow(/alternate name/i)
+    expect(await db.workoutTemplates.count()).toBe(0)
+    expect(await db.templateExercises.count()).toBe(0)
+    expect(await db.customExercises.count()).toBe(1)
+    expect((await db.customExercises.toArray())[0]).toMatchObject({ name: 'Existing Local Press' })
   })
 })
