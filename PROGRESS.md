@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic saved-workout duplication snapshots (2026-09-18):** Code review found that
+  `duplicateTemplate` read a saved-workout parent and its slots in separate operations, allowing a
+  cross-tab edit to produce a copy with mixed metadata and prescriptions. The Saved Workouts and
+  Data Model contracts now require one read-only `WorkoutTemplate` + `TemplateExercise` snapshot
+  before building the fresh standalone copy; copy writes remain one read-write transaction. Added a
+  real-Dexie cross-connection regression covering the parent name and slot prescription together.
+  No schema, backup-format, logged-set, or derived-engine change was made. Focused coverage passes
+  **302 tests / 3 files**; the full suite passes **1,874 tests / 137 files** with zero unhandled
+  errors, lint and TypeScript pass, and production build plus public-output validation pass
+  (**1,804 files / 1,746 exercise images**). Dispatcher intake remains paused and primary is the
+  only worktree.
+
 - **P4 — Transactional workout-slot append ordering (2026-09-18):** Code review found that
   `addExerciseToWorkout` derived `orderIndex` from a row count outside a write transaction, so a
   deletion gap or concurrent add could reuse an existing position. The Workout Execution and Data

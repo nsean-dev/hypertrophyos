@@ -765,6 +765,11 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
   concurrent source edit is wholly before or after the snapshot rather than producing a template
   with mixed workout metadata and prescriptions. The source workout and its logged sets are never
   mutated, and an empty source workout is rejected before any template row is written.
+- **Template-duplication snapshot consistency:** duplicating a saved workout reads its
+  `WorkoutTemplate` and ordered `TemplateExercise` rows in one read-only transaction before
+  building the fresh copy. The subsequent template/slot writes remain one read-write transaction,
+  so a concurrent edit is wholly before or after the snapshot rather than producing a copy with
+  mixed saved-workout metadata and prescriptions; the source template remains unchanged.
 
 ---
 

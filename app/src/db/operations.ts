@@ -2298,8 +2298,8 @@ async function readWorkoutTemplateSource(workoutId: string): Promise<{
   })
 }
 
-/** Read a saved workout source block as one parent/child snapshot before instantiation. */
-async function readTemplateInstantiationSource(templateId: string): Promise<{
+/** Read a saved-workout parent and its ordered slots as one parent/child snapshot. */
+async function readTemplateSource(templateId: string): Promise<{
   template: WorkoutTemplate
   templateExercises: TemplateExercise[]
 }> {
@@ -2356,7 +2356,7 @@ export async function saveWorkoutAsTemplate(workoutId: string, name?: string): P
 
 /** Instantiate a fresh in-progress workout from a saved template. Returns the new workout id. */
 export async function createWorkoutFromTemplate(templateId: string): Promise<string> {
-  const { template, templateExercises: tes } = await readTemplateInstantiationSource(templateId)
+  const { template, templateExercises: tes } = await readTemplateSource(templateId)
   const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, tes)
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
     await db.workouts.put(workout)
@@ -2605,7 +2605,7 @@ export async function createWorkoutFromTemplateWithOptions(
   templateId: string,
   options: TemplateStartOptions = {}
 ): Promise<string> {
-  const { template, templateExercises: tes } = await readTemplateInstantiationSource(templateId)
+  const { template, templateExercises: tes } = await readTemplateSource(templateId)
 
   // Regeneration intentionally leaves the saved template untouched and delegates to the same
   // recovery/equipment-aware generator used by the primary Generate Workout action. It takes
@@ -2689,9 +2689,7 @@ export async function deleteTemplate(templateId: string): Promise<void> {
 }
 
 export async function duplicateTemplate(templateId: string): Promise<string> {
-  const source = await db.workoutTemplates.get(templateId)
-  if (!source) throw new Error('Template not found.')
-  const sourceExercises = await getTemplateExercises(templateId)
+  const { template: source, templateExercises: sourceExercises } = await readTemplateSource(templateId)
   const { template, templateExercises } = buildDuplicatedTemplateRecords(source, sourceExercises)
   await db.transaction('rw', db.workoutTemplates, db.templateExercises, async () => {
     await db.workoutTemplates.put(template)

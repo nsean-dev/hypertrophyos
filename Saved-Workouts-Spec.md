@@ -133,9 +133,11 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `renameTemplate(id, name)` — `name.trim() || 'Template'`, stamps `updatedAt` (matches
   `renameWorkout`). UI treats a cancelled prompt (`null`) as a no-op, distinct from empty string.
 - `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.
-- `duplicateTemplate(id)` — copies a saved workout into a fresh standalone template named
-  `<original> Copy`, mints fresh `wt`/`te` ids, re-indexes slots contiguously, and resets
-  source/program provenance so the copy cannot mutate the original or a future Program.
+- `duplicateTemplate(id)` — captures the saved-workout parent and ordered slots in one read-only
+  transaction, then copies them into a fresh standalone template named `<original> Copy`, mints
+  fresh `wt`/`te` ids, re-indexes slots contiguously, and resets source/program provenance so the
+  copy cannot mutate the original or a future Program. A concurrent edit is wholly before or after
+  that source snapshot, so the copy cannot mix parent metadata with prescriptions.
 - `moveTemplateExercise(templateExerciseId, direction)` — reorders a slot within its saved workout
   and compacts `orderIndex` values; boundary moves are no-ops except for order normalization.
 - `removeTemplateExercise(templateExerciseId)` — removes one slot, compacts remaining order, and
