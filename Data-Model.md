@@ -747,6 +747,12 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
   snapshot rather than producing a mixed parent/slot session. The template is never mutated and no
   logged set is created by instantiation; generator-based regeneration keeps its existing live
   context path after the template-existence check.
+- **Template-save snapshot consistency:** saving a workout as a reusable template reads its
+  `Workout` and ordered `WorkoutExercise` rows in one read-only transaction before building the
+  template records. The subsequent template/slot writes remain one read-write transaction, so a
+  concurrent source edit is wholly before or after the snapshot rather than producing a template
+  with mixed workout metadata and prescriptions. The source workout and its logged sets are never
+  mutated, and an empty source workout is rejected before any template row is written.
 
 ---
 

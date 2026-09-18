@@ -2281,6 +2281,23 @@ export async function getTemplateExercises(templateId: string): Promise<Template
   return db.templateExercises.where('templateId').equals(templateId).sortBy('orderIndex')
 }
 
+/** Read a workout source block as one parent/child snapshot before saving it as a template. */
+async function readWorkoutTemplateSource(workoutId: string): Promise<{
+  workout: Workout
+  workoutExercises: WorkoutExercise[]
+}> {
+  return db.transaction('r', db.workouts, db.workoutExercises, async () => {
+    const workout = await db.workouts.get(workoutId)
+    if (!workout) throw new Error('Workout not found.')
+    const workoutExercises = await db.workoutExercises
+      .where('workoutId')
+      .equals(workoutId)
+      .sortBy('orderIndex')
+    if (workoutExercises.length === 0) throw new Error('Add at least one exercise before saving a template.')
+    return { workout, workoutExercises }
+  })
+}
+
 /** Read a saved workout source block as one parent/child snapshot before instantiation. */
 async function readTemplateInstantiationSource(templateId: string): Promise<{
   template: WorkoutTemplate
@@ -2323,10 +2340,7 @@ export async function getTemplateExercisesForProgramCycle(
 
 /** Save a workout (active or past) as a reusable template. Throws on a missing or empty workout. */
 export async function saveWorkoutAsTemplate(workoutId: string, name?: string): Promise<string> {
-  const workout = await db.workouts.get(workoutId)
-  if (!workout) throw new Error('Workout not found.')
-  const wes = await db.workoutExercises.where('workoutId').equals(workoutId).sortBy('orderIndex')
-  if (wes.length === 0) throw new Error('Add at least one exercise before saving a template.')
+  const { workout, workoutExercises: wes } = await readWorkoutTemplateSource(workoutId)
   const { template, templateExercises } = buildTemplateFromWorkout({
     name: name ?? workout.name,
     source: 'from_workout',

@@ -109,9 +109,12 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 - `listTemplateSummaries() → { template, exerciseCount }[]` (one templates read + one grouped count).
 - `getTemplateExercises(templateId)` — `where('templateId').sortBy('orderIndex')`.
-- `saveWorkoutAsTemplate(workoutId, name?) → templateId` — reads workout + ordered wes; **throws on a
-  missing workout or 0 exercises**; default name = `workout.name`; `source: 'from_workout'`;
-  `sourceWorkoutId = workout.id`; one tx put + bulkPut.
+- `saveWorkoutAsTemplate(workoutId, name?) → templateId` — captures the workout and ordered wes in
+  one read-only transaction, **throws on a missing workout or 0 exercises**, then builds the fresh
+  template from that consistent source snapshot; default name = `workout.name`; `source:
+  'from_workout'`; `sourceWorkoutId = workout.id`; one tx put + bulkPut. A concurrent source edit is
+  wholly before or after the snapshot, so the saved workout never mixes parent metadata with child
+  prescriptions.
 - `createWorkoutFromTemplate(templateId) → workoutId` — captures the template and its ordered
   exercises in one read-only transaction, rejects an empty saved workout, and then performs one tx
   put workout + bulkPut wes (no `exerciseSets` table — matches `createGeneratedWorkout`). The

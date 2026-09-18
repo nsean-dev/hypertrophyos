@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic template-save source snapshots (2026-09-18):** Code review found the matching
+  parent/child consistency gap in `saveWorkoutAsTemplate`: it could read a workout name and its
+  exercise prescriptions from different cross-tab revisions. The Saved Workouts and Data Model
+  contracts now require one read-only `Workout` + `WorkoutExercise` snapshot before building the
+  reusable template; template and slot writes remain one read-write transaction, and the source
+  workout/logs are untouched. Added a real-Dexie cross-connection regression proving an atomic source
+  edit lands wholly after the saved template snapshot. No schema, logged-set, or backup-format
+  change was made. Focused coverage passes **302 tests / 3 files**; the full suite passes **1,870
+  tests / 133 files** with zero unhandled errors, lint and TypeScript pass, and production build plus
+  public-output validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains
+  paused and primary is the only worktree.
+
 - **P4 — Atomic saved-workout instantiation snapshots (2026-09-18):** Code review identified a
   cross-tab consistency gap in saved-workout starts: reading the template parent and its prescription
   rows separately could mix metadata from one saved version with slots from another. The Saved
