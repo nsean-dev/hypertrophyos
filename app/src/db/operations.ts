@@ -914,28 +914,30 @@ export async function saveExerciseFeedback(
   const cleanExerciseId = exerciseId.trim()
   if (!cleanExerciseId) throw new Error('Exercise id is required.')
   const id = exerciseFeedbackId(cleanExerciseId)
-  const current = await db.exerciseFeedback.get(id)
-  const record = buildExerciseFeedbackRecord(
-    cleanExerciseId,
-    {
-      rating: Object.prototype.hasOwnProperty.call(patch, 'rating')
-        ? patch.rating
-        : current?.rating,
-      recommendation: Object.prototype.hasOwnProperty.call(patch, 'recommendation')
-        ? patch.recommendation
-        : current?.recommendation,
-      restSeconds: Object.prototype.hasOwnProperty.call(patch, 'restSeconds')
-        ? patch.restSeconds
-        : current?.restSeconds,
-    },
-    { id, createdAt: current?.createdAt },
-  )
-  if (record.rating == null && record.recommendation == null && record.restSeconds == null) {
-    await db.exerciseFeedback.delete(id)
-    return null
-  }
-  await db.exerciseFeedback.put(record)
-  return record
+  return db.transaction('rw', db.exerciseFeedback, async () => {
+    const current = await db.exerciseFeedback.get(id)
+    const record = buildExerciseFeedbackRecord(
+      cleanExerciseId,
+      {
+        rating: Object.prototype.hasOwnProperty.call(patch, 'rating')
+          ? patch.rating
+          : current?.rating,
+        recommendation: Object.prototype.hasOwnProperty.call(patch, 'recommendation')
+          ? patch.recommendation
+          : current?.recommendation,
+        restSeconds: Object.prototype.hasOwnProperty.call(patch, 'restSeconds')
+          ? patch.restSeconds
+          : current?.restSeconds,
+      },
+      { id, createdAt: current?.createdAt },
+    )
+    if (record.rating == null && record.recommendation == null && record.restSeconds == null) {
+      await db.exerciseFeedback.delete(id)
+      return null
+    }
+    await db.exerciseFeedback.put(record)
+    return record
+  })
 }
 
 export async function clearExerciseFeedback(exerciseId: string): Promise<void> {

@@ -8097,6 +8097,21 @@ describe('body metric and exercise feedback writers', () => {
     }
   })
 
+  it('merges partial feedback patches inside one read-write transaction', async () => {
+    await saveExerciseFeedback('bench', { rating: 4, recommendation: 'more', restSeconds: 120 })
+    atomicDb.transactionTables.length = 0
+
+    const updated = await saveExerciseFeedback('bench', { recommendation: 'less' })
+
+    expect(updated).toMatchObject({
+      exerciseId: 'bench',
+      rating: 4,
+      recommendation: 'less',
+      restSeconds: 120,
+    })
+    expect(atomicTransactionTables()).toEqual(['exerciseFeedback'])
+  })
+
   /*
    * DELIBERATELY NOT TESTED: `clearExerciseFeedback`'s blank-id guard.
    *

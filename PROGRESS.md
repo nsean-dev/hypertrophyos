@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic exercise-feedback read-modify-write (2026-09-18):** Code review found that
+  `saveExerciseFeedback` read the current preference and wrote its merged record outside a
+  transaction, so nearby partial edits could erase fields supplied by another control. The
+  Exercise Feedback contract now performs the merge and empty-record deletion inside one
+  `exerciseFeedback` read-write transaction. Added regression coverage for partial-field
+  preservation and the transaction boundary. No schema, backup-format, logged-set, or derived-engine
+  change was made. Focused coverage passes **300 tests / 1 file**; the full suite passes **1,875
+  tests / 137 files** with zero unhandled errors, lint and TypeScript pass, and production build plus
+  public-output validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains
+  paused and primary is the only worktree.
+
 - **P4 — Atomic saved-workout duplication snapshots (2026-09-18):** Code review found that
   `duplicateTemplate` read a saved-workout parent and its slots in separate operations, allowing a
   cross-tab edit to produce a copy with mixed metadata and prescriptions. The Saved Workouts and

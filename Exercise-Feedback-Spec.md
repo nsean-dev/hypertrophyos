@@ -35,6 +35,11 @@ updates the current record instead of accumulating duplicate preference rows.
 If rating, recommendation, and rest target are all cleared, the record is deleted. Empty feedback
 therefore does not become a meaningless row in a backup.
 
+`saveExerciseFeedback` merges a partial patch with the current record inside one
+`exerciseFeedback` read-write transaction. This preserves fields omitted by one control when
+another partial update lands nearby; if the merged record is empty, its deletion occurs in that
+same transaction.
+
 ## Generator contract
 
 The generator receives an optional `exerciseFeedbackById` map. Omitting it preserves the existing
