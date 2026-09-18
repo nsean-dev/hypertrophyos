@@ -29,6 +29,9 @@ Each custom record uses the existing `Exercise` content shape and is stored in t
   canonical name is never duplicated as an alias; aliases are used by Library search and CSV
   exercise-name matching, and create/update operations reject aliases that resolve to another
   exercise or to a curated bundled import alias.
+- Create/update validation reads persisted custom rows and writes inside one `customExercises`
+  read-write transaction, so canonical and alternate-name uniqueness holds across concurrent
+  tabs; the in-memory content index is hydrated only after a successful commit.
 - Strength records may include an optional `bodyweightLoadFraction` override from `0` through
   `1.25` (stored as a fraction; the form displays `0` through `125%`). An omitted or `null`
   value uses the existing bundled estimate or generic `0.65` fallback; `0` intentionally

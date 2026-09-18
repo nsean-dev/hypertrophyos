@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Transactional custom-exercise name uniqueness (2026-09-18):** Code review found that
+  custom canonical/alternate-name validation consulted only the in-memory content cache before
+  writing, so concurrent saves or a stale tab could persist duplicate names. The Custom Exercise
+  contract now reads persisted custom rows, validates canonical and normalized alternate-name keys,
+  and writes inside one `customExercises` read-write transaction; the cache hydrates only after a
+  successful commit. Added real-Dexie coverage for stale-cache collisions, concurrent creates, and
+  update-time alias collisions. No schema, backup-format, logged-set, or derived-engine change was
+  made. Focused coverage passes **306 tests / 2 files**; the full suite passes **1,882 tests / 139
+  files** with zero unhandled errors, lint and TypeScript pass, and production build plus
+  public-output validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains
+  paused and primary is the only worktree.
+
 - **P4 — Atomic gym-profile source snapshots (2026-09-18):** Code review found that profile
   application, profile summaries, and explicit generated-program context read `GymProfile` and
   `GymEquipment` separately, while saving a profile built records from a plan read before its write

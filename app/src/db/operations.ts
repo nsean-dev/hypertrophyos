@@ -488,21 +488,57 @@ export function assertCustomExerciseNamesAvailable(exercise: Exercise, existingI
   }
 }
 
+/** Include persisted custom rows so validation remains correct before another tab hydrates its cache. */
+function assertPersistedCustomExerciseNamesAvailable(
+  exercise: Exercise,
+  existingId: string | undefined,
+  persistedExercises: readonly Exercise[],
+): void {
+  assertCustomExerciseNamesAvailable(exercise, existingId)
+
+  const occupied = new Map<string, Exercise>()
+  const addKeys = (name: string, owner: Exercise) => {
+    const exact = name.trim().toLowerCase()
+    if (exact) occupied.set(exact, owner)
+    const normalized = normalizeExerciseName(name)
+    if (normalized) occupied.set(normalized, owner)
+  }
+  for (const persisted of persistedExercises) {
+    if (persisted.id === existingId) continue
+    addKeys(persisted.name, persisted)
+    for (const alias of persisted.aliases ?? []) addKeys(alias, persisted)
+  }
+
+  for (const name of [exercise.name, ...(exercise.aliases ?? [])]) {
+    const exact = name.trim().toLowerCase()
+    const normalized = normalizeExerciseName(name)
+    if (!occupied.has(exact) && (!normalized || !occupied.has(normalized))) continue
+    if (name === exercise.name) throw new Error('An exercise with this name already exists.')
+    throw new Error(`Alternate name "${name}" already matches another exercise.`)
+  }
+}
+
 export async function createCustomExercise(input: CustomExerciseInput): Promise<string> {
   const id = newId('custom')
   const exercise = buildCustomExerciseRecord(input, id)
-  assertCustomExerciseNamesAvailable(exercise)
-  await db.customExercises.put(exercise)
+  await db.transaction('rw', db.customExercises, async () => {
+    const persistedExercises = await db.customExercises.toArray()
+    assertPersistedCustomExerciseNamesAvailable(exercise, undefined, persistedExercises)
+    await db.customExercises.put(exercise)
+  })
   upsertCustomExercise(exercise)
   return id
 }
 
 export async function updateCustomExercise(id: string, input: CustomExerciseInput): Promise<void> {
-  const existing = await db.customExercises.get(id)
-  if (!existing) throw new Error('Custom exercise not found.')
   const exercise = buildCustomExerciseRecord(input, id)
-  assertCustomExerciseNamesAvailable(exercise, id)
-  await db.customExercises.put(exercise)
+  await db.transaction('rw', db.customExercises, async () => {
+    const existing = await db.customExercises.get(id)
+    if (!existing) throw new Error('Custom exercise not found.')
+    const persistedExercises = await db.customExercises.toArray()
+    assertPersistedCustomExerciseNamesAvailable(exercise, id, persistedExercises)
+    await db.customExercises.put(exercise)
+  })
   upsertCustomExercise(exercise)
 }
 
