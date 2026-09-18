@@ -112,18 +112,21 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - `saveWorkoutAsTemplate(workoutId, name?) → templateId` — reads workout + ordered wes; **throws on a
   missing workout or 0 exercises**; default name = `workout.name`; `source: 'from_workout'`;
   `sourceWorkoutId = workout.id`; one tx put + bulkPut.
-- `createWorkoutFromTemplate(templateId) → workoutId` — reads template + exercises, rejects an empty
-  saved workout, and then performs one tx put workout + bulkPut wes (no `exerciseSets` table — matches
-  `createGeneratedWorkout`).
-- `createWorkoutFromTemplateWithOptions(templateId, options) → workoutId` — creates the same fresh
-  non-empty workout while optionally adapting its copied prescriptions. `original_template` keeps the saved
-  targets, `latest_logged` uses the latest non-warm-up logged weight per exercise, and
-  `current_recommendation` runs the pure progression engine against the latest logged exercise
+- `createWorkoutFromTemplate(templateId) → workoutId` — captures the template and its ordered
+  exercises in one read-only transaction, rejects an empty saved workout, and then performs one tx
+  put workout + bulkPut wes (no `exerciseSets` table — matches `createGeneratedWorkout`). The
+  parent/slot snapshot is wholly before or after a concurrent template edit, so a new workout never
+  mixes metadata from one saved version with prescriptions from another.
+- `createWorkoutFromTemplateWithOptions(templateId, options) → workoutId` — uses that same atomic
+  template/slot snapshot before optionally adapting its copied prescriptions. `original_template`
+  keeps the saved targets, `latest_logged` uses the latest non-warm-up logged weight per exercise,
+  and `current_recommendation` runs the pure progression engine against the latest logged exercise
   session using the active plan's rep range and equipment loading constraints. The template rows are
   never mutated; slots without usable recent working-set history keep their saved targets. When
-  `regenerate` is true, the operation instead delegates to the recovery/equipment-aware workout
-  generator and returns a fresh generated workout; this takes precedence over weight adaptation and
-  still creates no logged sets or changes to the saved template.
+  `regenerate` is true, the operation still validates the template through the snapshot, then
+  delegates to the recovery/equipment-aware workout generator and returns a fresh generated workout;
+  this takes precedence over weight adaptation and still creates no logged sets or changes to the
+  saved template.
 - `renameTemplate(id, name)` — `name.trim() || 'Template'`, stamps `updatedAt` (matches
   `renameWorkout`). UI treats a cancelled prompt (`null`) as a no-op, distinct from empty string.
 - `deleteTemplate(id)` — cascade delete `templateExercises` then the template, one tx.

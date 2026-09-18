@@ -2281,6 +2281,19 @@ export async function getTemplateExercises(templateId: string): Promise<Template
   return db.templateExercises.where('templateId').equals(templateId).sortBy('orderIndex')
 }
 
+/** Read a saved workout source block as one parent/child snapshot before instantiation. */
+async function readTemplateInstantiationSource(templateId: string): Promise<{
+  template: WorkoutTemplate
+  templateExercises: TemplateExercise[]
+}> {
+  return db.transaction('r', db.workoutTemplates, db.templateExercises, async () => {
+    const template = await db.workoutTemplates.get(templateId)
+    if (!template) throw new Error('Template not found.')
+    const templateExercises = await getTemplateExercises(templateId)
+    return { template, templateExercises }
+  })
+}
+
 /** Read a program day with the effective overlay for one zero-based cycle. */
 export async function getTemplateExercisesForProgramCycle(
   programId: string,
@@ -2329,9 +2342,7 @@ export async function saveWorkoutAsTemplate(workoutId: string, name?: string): P
 
 /** Instantiate a fresh in-progress workout from a saved template. Returns the new workout id. */
 export async function createWorkoutFromTemplate(templateId: string): Promise<string> {
-  const template = await db.workoutTemplates.get(templateId)
-  if (!template) throw new Error('Template not found.')
-  const tes = await getTemplateExercises(templateId)
+  const { template, templateExercises: tes } = await readTemplateInstantiationSource(templateId)
   const { workout, workoutExercises } = buildWorkoutRecordsFromTemplate(template, tes)
   await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
     await db.workouts.put(workout)
@@ -2580,15 +2591,13 @@ export async function createWorkoutFromTemplateWithOptions(
   templateId: string,
   options: TemplateStartOptions = {}
 ): Promise<string> {
-  const template = await db.workoutTemplates.get(templateId)
-  if (!template) throw new Error('Template not found.')
+  const { template, templateExercises: tes } = await readTemplateInstantiationSource(templateId)
 
   // Regeneration intentionally leaves the saved template untouched and delegates to the same
   // recovery/equipment-aware generator used by the primary Generate Workout action. It takes
   // precedence over weight adaptation because the generator chooses a fresh exercise prescription.
   if (options.regenerate) return generateAndCreateWorkout()
 
-  const tes = await getTemplateExercises(templateId)
   const asOf = Date.now()
   
   // Apply weight adaptation if requested

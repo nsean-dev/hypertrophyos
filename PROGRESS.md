@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic saved-workout instantiation snapshots (2026-09-18):** Code review identified a
+  cross-tab consistency gap in saved-workout starts: reading the template parent and its prescription
+  rows separately could mix metadata from one saved version with slots from another. The Saved
+  Workouts and Data Model contracts now require one read-only parent/child snapshot before standard
+  or adapted instantiation; the existing workout and slot writes remain one read-write transaction,
+  and regeneration keeps its live generator path after the snapshot validates template existence.
+  Added a real-Dexie cross-connection regression covering both start paths, including parent and slot
+  edits that commit atomically after the source snapshot. No schema, logged-set, or backup-format
+  change was made. Focused coverage passes **329 tests / 4 files**; the full suite passes **1,869
+  tests / 132 files** with zero unhandled errors, lint and TypeScript pass, and production build plus
+  public-output validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains
+  paused and primary is the only worktree.
+
 - **P4 — Atomic paused-workout resume (2026-09-18):** Code review found that `resumeWorkout` read a
   planned row and updated it outside a transaction, so a concurrent finish could be overwritten back
   to `in_progress` (or a concurrent delete could be reported as a successful resume). The transition

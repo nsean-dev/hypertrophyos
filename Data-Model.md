@@ -740,6 +740,13 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
   missing-source errors, and portable v1 shapes remain unchanged; JSON serialization occurs after
   the snapshot completes. Failed reads reject instead of returning partial files. Export writes no
   source/default rows and does not change the hydrated catalog, schema, or backup versions.
+- **Template-instantiation snapshot consistency:** starting a saved workout reads its
+  `WorkoutTemplate` and `TemplateExercise` rows in one read-only transaction before applying any
+  optional logged-history progression adaptation. The subsequent workout/slot writes remain one
+  read-write transaction, so a concurrent prescription edit is wholly before or after the source
+  snapshot rather than producing a mixed parent/slot session. The template is never mutated and no
+  logged set is created by instantiation; generator-based regeneration keeps its existing live
+  context path after the template-existence check.
 
 ---
 
