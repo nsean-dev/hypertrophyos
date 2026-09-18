@@ -375,6 +375,7 @@ import {
   applyGymProfile,
   completeWorkout,
   createBodyMetric,
+  createCustomExercise,
   createPastWorkout,
   createGeneratedWorkout,
   createProgressPhoto,
@@ -1389,6 +1390,21 @@ describe('database mutation atomicity', () => {
 
     await expect(logSet(existingSlot.id, { reps: 8, weightKg: 60 })).rejects.toThrow(/already exists/i)
     expect(await atomicDb.exerciseSets.toArray()).toEqual([{ ...existingSet, id: 's-manual-collision' }])
+  })
+
+  it('rejects a fresh custom-exercise id collision without replacing local content', async () => {
+    const existing = { id: 'custom_exercise_collision', name: 'Keep this custom exercise' }
+    await atomicDb.customExercises.put(existing)
+    idControl.make = (prefix) => prefix === 'custom' ? existing.id : `${prefix}_fresh`
+
+    await expect(createCustomExercise({
+      name: 'Fresh collision exercise',
+      level: 'intermediate',
+      mechanic: 'compound',
+      primaryMuscleGroupId: 1,
+    })).rejects.toThrow(/already exists/i)
+
+    expect(await atomicDb.customExercises.toArray()).toEqual([existing])
   })
 
   it('restores a deleted workout, slots, and sets when the final delete fails', async () => {

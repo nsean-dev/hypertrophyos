@@ -535,7 +535,7 @@ export async function createCustomExercise(input: CustomExerciseInput): Promise<
   await db.transaction('rw', db.customExercises, async () => {
     const persistedExercises = await db.customExercises.toArray()
     assertPersistedCustomExerciseNamesAvailable(exercise, undefined, persistedExercises)
-    await db.customExercises.put(exercise)
+    await db.customExercises.add(exercise)
   })
   upsertCustomExercise(exercise)
   return id

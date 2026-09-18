@@ -2,6 +2,16 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only custom exercise creation (2026-09-18):** Code review found that custom exercise
+  creation validated names transactionally but still used an overwrite-capable `put` for the fresh
+  `custom_` row. Creation now uses `add`, so a generated-id collision rejects without replacing
+  local content; updates and additive imports retain their intentional write semantics. Added a
+  forced collision regression and aligned the custom-exercise contract. No schema, backup-format,
+  logged-set, or derived-engine change was made. Focused coverage passes **319 tests / 2 files**;
+  the full suite passes **1,895 tests / 139 files** with zero unhandled errors, lint and TypeScript
+  pass, and production build plus public-output validation pass (**1,804 files / 1,746 exercise
+  images**). Dispatcher intake remains paused and primary is the only worktree.
+
 - **P4 — Add-only local snapshot graphs (2026-09-18):** Code review found that newly created body
   metrics, progress photos, and saved gym profiles still used overwrite-capable writes even though
   their ids are generated as fresh local source records. Parent and child creation now uses

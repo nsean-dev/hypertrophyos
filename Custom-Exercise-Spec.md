@@ -31,7 +31,8 @@ Each custom record uses the existing `Exercise` content shape and is stored in t
   to another exercise or to a curated bundled import alias.
 - Create/update validation reads persisted custom rows and writes inside one `customExercises`
   read-write transaction, so canonical and alternate-name uniqueness holds across concurrent
-  tabs; the in-memory content index is hydrated only after a successful commit.
+  tabs; fresh create rows use an add-only write so a generated-id collision cannot replace an
+  existing custom exercise. The in-memory content index is hydrated only after a successful commit.
 - Portable template/program imports apply the same persisted-name validation inside their additive
   insertion transaction, rejecting a local canonical or alternate-name collision before any
   imported program, template, slot, or custom row is committed.
