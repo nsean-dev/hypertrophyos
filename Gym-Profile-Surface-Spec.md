@@ -12,8 +12,13 @@ session.
 - `GymProfile` and `GymEquipment` remain the source records for named profiles.
 - `GymProfile.machineStationProfiles` carries optional named machine loading metadata; applying a
   profile copies it into `PlanConfig.machineStationProfiles` with the other loading fields.
-- Applying a profile uses the existing operation that copies equipment and loading fields into
-  `PlanConfig`, because the generator and progression paths read those copied plan fields.
+- Applying a profile uses one transaction over `GymProfile`, `GymEquipment`, and `PlanConfig` to
+  copy the parent profile and its equipment/loading fields together, because the generator and
+  progression paths read those copied plan fields. A saved profile is built from a plan read inside
+  the same profile/equipment/plan transaction, and explicit program generation captures a selected
+  profile plus its equipment rows in one read-only snapshot.
+- Profile summaries also read the parent and child tables in one read-only transaction, so a tab
+  cannot display a profile name from one revision with an equipment count from another.
 
 ## Workout-tab behavior
 

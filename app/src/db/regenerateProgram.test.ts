@@ -547,7 +547,9 @@ describe('generated program creation and regeneration', () => {
     expect(mocks.db.gymEquipment.where).not.toHaveBeenCalled()
     expect(mocks.computeWeeklyTargets).not.toHaveBeenCalled()
     expect(mocks.generateWorkout).not.toHaveBeenCalled()
-    expect(mocks.db.transaction.mock.calls.map(([mode]) => mode)).toEqual(['r'])
+    // One read captures the stored program source; the second validates its named profile and
+    // equipment children as one parent/child snapshot before generation can begin.
+    expect(mocks.db.transaction.mock.calls.map(([mode]) => mode)).toEqual(['r', 'r'])
     expect(mocks.db.programs.put).not.toHaveBeenCalled()
   })
 

@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Atomic gym-profile source snapshots (2026-09-18):** Code review found that profile
+  application, profile summaries, and explicit generated-program context read `GymProfile` and
+  `GymEquipment` separately, while saving a profile built records from a plan read before its write
+  transaction. The Gym Profile and Data Model contracts now keep those parent/child reads together;
+  apply/save operations include `PlanConfig` in the same transaction, and generation captures the
+  selected profile source in one read-only transaction. Added transaction-boundary coverage for
+  apply/save/summary and a real generation-path snapshot regression; updated the regeneration mock
+  contract for the additional source read. No schema, backup-format, logged-set, or derived-engine
+  change was made. Focused coverage passes **304 tests / 2 files**; the full suite passes **1,879
+  tests / 138 files** with zero unhandled errors, lint and TypeScript pass, and production build plus
+  public-output validation pass (**1,804 files / 1,746 exercise images**). Dispatcher intake remains
+  paused and primary is the only worktree.
+
 - **P4 — Atomic exercise-feedback read-modify-write (2026-09-18):** Code review found that
   `saveExerciseFeedback` read the current preference and wrote its merged record outside a
   transaction, so nearby partial edits could erase fields supplied by another control. The

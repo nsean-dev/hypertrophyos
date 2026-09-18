@@ -178,6 +178,9 @@ Device-local app preferences and launch state. These are user-owned records incl
 Named local equipment environments (e.g. "Home", "Commercial Gym"). A profile is a source record
 included in full JSON backup/restore. Applying a profile copies its equipment/loading fields into
 `PlanConfig` so the current generator/progression paths keep one read contract.
+Any operation that applies, summarizes, or uses a named profile captures its `GymProfile` parent and
+`GymEquipment` children in one transaction; saving a profile also reads the source `PlanConfig` in
+the same write boundary, so profile metadata and equipment cannot be mixed across concurrent edits.
 
 ### GymProfile
 | Field | Type | Notes |

@@ -5,7 +5,6 @@ import {
   getSettings,
   getPlanConfig,
   updateSettings,
-  updatePlanConfig,
   DEFAULT_SETTINGS,
   DEFAULT_PLAN,
   MAX_FOCUS_EXERCISES,
@@ -3403,12 +3402,20 @@ async function resolveProgramGenerationPlan(
   // source rows so changing My Plan cannot silently change the program's gym intent.
   if (input.gymProfileId == null) return generationPlan
 
-  const profile = await db.gymProfiles.get(input.gymProfileId)
-  if (!profile) throw new Error(`Gym profile ${input.gymProfileId} was not found.`)
-  const equipmentRows = await db.gymEquipment
-    .where('gymProfileId')
-    .equals(profile.id)
-    .sortBy('equipment')
+  const { profile, equipmentRows } = await db.transaction(
+    'r',
+    db.gymProfiles,
+    db.gymEquipment,
+    async () => {
+      const profile = await db.gymProfiles.get(input.gymProfileId as string)
+      if (!profile) throw new Error(`Gym profile ${input.gymProfileId} was not found.`)
+      const equipmentRows = await db.gymEquipment
+        .where('gymProfileId')
+        .equals(profile.id)
+        .sortBy('equipment')
+      return { profile, equipmentRows }
+    },
+  )
   return { ...generationPlan, ...gymProfilePlanPatch(profile, equipmentRows) }
 }
 
@@ -5448,56 +5455,61 @@ export function buildGymProfileRecords(
 }
 
 export async function listGymProfileSummaries(): Promise<GymProfileSummary[]> {
-  const profiles = await db.gymProfiles.orderBy('updatedAt').reverse().toArray()
-  if (profiles.length === 0) return []
-  const equipmentRows = await db.gymEquipment.toArray()
-  const byProfile = new Map<string, string[]>()
-  for (const row of equipmentRows) {
-    const list = byProfile.get(row.gymProfileId)
-    if (list) list.push(row.equipment)
-    else byProfile.set(row.gymProfileId, [row.equipment])
-  }
-  return profiles.map((profile) => ({
-    profile: {
-      ...profile,
-      bandResistanceKg: profile.bandResistanceKg ?? [],
-      machineStationProfiles: normalizeMachineStationProfiles(profile.machineStationProfiles),
-    },
-    equipment: (byProfile.get(profile.id) ?? []).sort(),
-  }))
+  return db.transaction('r', db.gymProfiles, db.gymEquipment, async () => {
+    const profiles = await db.gymProfiles.orderBy('updatedAt').reverse().toArray()
+    if (profiles.length === 0) return []
+    const equipmentRows = await db.gymEquipment.toArray()
+    const byProfile = new Map<string, string[]>()
+    for (const row of equipmentRows) {
+      const list = byProfile.get(row.gymProfileId)
+      if (list) list.push(row.equipment)
+      else byProfile.set(row.gymProfileId, [row.equipment])
+    }
+    return profiles.map((profile) => ({
+      profile: {
+        ...profile,
+        bandResistanceKg: profile.bandResistanceKg ?? [],
+        machineStationProfiles: normalizeMachineStationProfiles(profile.machineStationProfiles),
+      },
+      equipment: (byProfile.get(profile.id) ?? []).sort(),
+    }))
+  })
 }
 
 export async function savePlanAsGymProfile(name: string): Promise<string> {
-  const plan = await getPlanConfig()
-  const { profile, equipment } = buildGymProfileRecords({
-    name,
-    bodyweightOnly: plan.bodyweightOnly,
-    equipment: plan.equipment,
-    loadingIncrementKg: plan.loadingIncrementKg,
-    availableWeightsKg: plan.availableWeightsKg,
-    dumbbellWeightsKg: plan.dumbbellWeightsKg,
-    kettlebellWeightsKg: plan.kettlebellWeightsKg,
-    cableWeightsKg: plan.cableWeightsKg,
-    machineWeightsKg: plan.machineWeightsKg,
-    bandResistanceKg: plan.bandResistanceKg,
-    machineStationProfiles: plan.machineStationProfiles,
-    barWeightKg: plan.barWeightKg,
-    availablePlatesKg: plan.availablePlatesKg,
-  })
-  await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
+  return db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
+    const plan = await getPlanConfig()
+    const { profile, equipment } = buildGymProfileRecords({
+      name,
+      bodyweightOnly: plan.bodyweightOnly,
+      equipment: plan.equipment,
+      loadingIncrementKg: plan.loadingIncrementKg,
+      availableWeightsKg: plan.availableWeightsKg,
+      dumbbellWeightsKg: plan.dumbbellWeightsKg,
+      kettlebellWeightsKg: plan.kettlebellWeightsKg,
+      cableWeightsKg: plan.cableWeightsKg,
+      machineWeightsKg: plan.machineWeightsKg,
+      bandResistanceKg: plan.bandResistanceKg,
+      machineStationProfiles: plan.machineStationProfiles,
+      barWeightKg: plan.barWeightKg,
+      availablePlatesKg: plan.availablePlatesKg,
+    })
     await db.gymProfiles.put(profile)
     if (equipment.length > 0) await db.gymEquipment.bulkPut(equipment)
     const current = await getPlanConfig()
     await db.planConfig.put({ ...current, activeGymProfileId: profile.id })
+    return profile.id
   })
-  return profile.id
 }
 
 export async function applyGymProfile(profileId: string): Promise<void> {
-  const profile = await db.gymProfiles.get(profileId)
-  if (!profile) throw new Error('Gym profile not found.')
-  const equipment = await db.gymEquipment.where('gymProfileId').equals(profileId).sortBy('equipment')
-  await updatePlanConfig(gymProfilePlanPatch(profile, equipment))
+  await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
+    const profile = await db.gymProfiles.get(profileId)
+    if (!profile) throw new Error('Gym profile not found.')
+    const equipment = await db.gymEquipment.where('gymProfileId').equals(profileId).sortBy('equipment')
+    const current = await getPlanConfig()
+    await db.planConfig.put({ ...current, ...gymProfilePlanPatch(profile, equipment), id: 'singleton' })
+  })
 }
 
 export async function deleteGymProfile(profileId: string): Promise<void> {

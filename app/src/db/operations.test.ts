@@ -371,6 +371,7 @@ import {
   archiveProgram,
   buildTemplateFromWorkout,
   buildWorkoutRecordsFromTemplate,
+  applyGymProfile,
   completeWorkout,
   createGeneratedWorkout,
   createProgressPhoto,
@@ -397,9 +398,11 @@ import {
   importProgramJson,
   importWorkoutTemplateJson,
   listBodyMetrics,
+  listGymProfileSummaries,
   programRevisionOf,
   normalizeProgramRevision,
   saveExerciseFeedback,
+  savePlanAsGymProfile,
   clearExerciseFeedback,
   listExerciseFeedback,
   latestBodyMetric,
@@ -8120,6 +8123,94 @@ describe('body metric and exercise feedback writers', () => {
    * a blank id, so no row keyed that way is reachable in the first place. The guard is harmless, but
    * a green test that stays green when it is removed advertises protection that is not there.
    */
+})
+
+describe('gym profile persistence boundaries', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
+  it('applies a profile and its equipment into the plan in one transaction', async () => {
+    const { profile, equipment } = buildGymProfileRecords({
+      name: 'Commercial gym',
+      bodyweightOnly: false,
+      equipment: ['barbell', 'machine'],
+      loadingIncrementKg: 2.5,
+      availableWeightsKg: [20, 40],
+      dumbbellWeightsKg: [10, 20],
+      kettlebellWeightsKg: [16],
+      cableWeightsKg: [15],
+      machineWeightsKg: [30],
+      bandResistanceKg: [5],
+      barWeightKg: 20,
+      availablePlatesKg: [20, 10],
+    })
+    await atomicDb.gymProfiles.put(profile)
+    await atomicDb.gymEquipment.bulkPut(equipment)
+    await atomicDb.planConfig.put({ ...DEFAULT_PLAN, activeGymProfileId: null, equipment: [] })
+    atomicDb.transactionTables.length = 0
+
+    await applyGymProfile(profile.id)
+
+    expect(atomicTransactionTables()).toEqual(['gymProfiles', 'gymEquipment', 'planConfig'])
+    expect(await atomicDb.planConfig.get('singleton')).toMatchObject({
+      activeGymProfileId: profile.id,
+      equipment: ['barbell', 'machine'],
+      loadingIncrementKg: 2.5,
+      machineStationProfiles: [],
+    })
+  })
+
+  it('saves the source plan, profile records, and active pointer atomically', async () => {
+    await atomicDb.planConfig.put({
+      ...DEFAULT_PLAN,
+      bodyweightOnly: true,
+      equipment: ['dumbbell'],
+      loadingIncrementKg: 1.25,
+      availableWeightsKg: [12.5, 25],
+    })
+    atomicDb.transactionTables.length = 0
+
+    const profileId = await savePlanAsGymProfile('Home gym')
+
+    expect(atomicTransactionTables()).toEqual(['gymProfiles', 'gymEquipment', 'planConfig'])
+    expect(await atomicDb.gymProfiles.get(profileId)).toMatchObject({
+      name: 'Home gym',
+      bodyweightOnly: true,
+      loadingIncrementKg: 1.25,
+      availableWeightsKg: [12.5, 25],
+    })
+    expect(await atomicDb.gymEquipment.where({ gymProfileId: profileId }).toArray()).toEqual([])
+    expect(await atomicDb.planConfig.get('singleton')).toMatchObject({ activeGymProfileId: profileId })
+  })
+
+  it('reads profile summaries and equipment in one read-only transaction', async () => {
+    const { profile, equipment } = buildGymProfileRecords({
+      name: 'Home gym',
+      bodyweightOnly: false,
+      equipment: ['dumbbell'],
+      loadingIncrementKg: 1.25,
+      availableWeightsKg: [12.5],
+      dumbbellWeightsKg: [12.5],
+      kettlebellWeightsKg: [],
+      cableWeightsKg: [],
+      machineWeightsKg: [],
+      bandResistanceKg: [],
+      barWeightKg: 20,
+      availablePlatesKg: [10],
+    })
+    await atomicDb.gymProfiles.put(profile)
+    await atomicDb.gymEquipment.bulkPut(equipment)
+    atomicDb.transactionTables.length = 0
+
+    const summaries = await listGymProfileSummaries()
+
+    expect(atomicTransactionTables()).toEqual(['gymProfiles', 'gymEquipment'])
+    expect(summaries[0]).toMatchObject({
+      profile: { id: profile.id, name: 'Home gym' },
+      equipment: ['dumbbell'],
+    })
+  })
 })
 
 /*
