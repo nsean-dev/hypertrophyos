@@ -2,6 +2,31 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify non-guided log-card set-entry boundaries (2026-09-22; task 506):** Added focused
+  blur-edit coverage for blank, explicit-zero, and non-numeric weight input. Blank and invalid text
+  become `null`; an intentional `0` remains `0`, so an invalid entry cannot become a zero-weight set.
+  A rejected weight write is sent through the shared error surface with the retry action, and the
+  uncontrolled field keeps the lifter's typed value (`85`) because there is no edit form to reopen.
+  Warm-up and working rows are edited by their own source-set ids while their `W`/working markers
+  remain visible. `parseNonNegative`'s lexical rules are already covered by `num.test.ts`; this
+  change tests the reachable non-guided card event path. No production change was needed.
+
+  Mutation checks (each mutation was made red, then restored):
+
+  | mutation | caught by |
+  | --- | --- |
+  | change the blank/invalid weight fallback from `null` to `0` | blank and non-numeric weight edits |
+  | change the shared failure context from `Could not save set` | failed blurred weight edit |
+  | treat explicit `0` as empty | explicit-zero weight edit |
+  | update the parent workout exercise instead of the edited set id | warm-up/working row mapping (also surfaced an unhandled `ReferenceError`) |
+  | remove the warm-up `W` marker | warm-up/working row distinction |
+  | clear the input during blur | failed-write typed-value retention |
+
+  Verification: focused card suite passed (43/43); `npm --prefix app run lint` passed; full
+  `npm --prefix app run test` passed (1,999/1,999 tests; 139/139 files; unhandled=0);
+  `npm --prefix app run build` passed, including the public-build check (1,804 files; 1,746
+  exercise images); and `git diff --check` passed.
+
 - **P4 — Verify dashboard widget empty and partial states (2026-09-22):** expanded the first-screen
   Volume Mix, Top Exercises, and Recent PR widget coverage so unresolved loading, resolved empty,
   one-row/one-sided, and producer-capped states remain visibly distinct. Top Exercises and Recent

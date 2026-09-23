@@ -919,6 +919,127 @@ describe('ExerciseLogCard generated warm-ups', () => {
     })
   })
 
+  it('stores a blank edited weight as null rather than zero', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'blank-weight-set', weightKg: 80 }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    await user.clear(weightInput)
+    await user.tab()
+
+    await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledWith('blank-weight-set', { weightKg: null }))
+    expect(mocks.updateSet).not.toHaveBeenCalledWith('blank-weight-set', { weightKg: 0 })
+  })
+
+  it('keeps an explicitly entered zero weight as zero', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'zero-weight-set', weightKg: 80 }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    await user.clear(weightInput)
+    await user.type(weightInput, '0')
+    await user.tab()
+
+    await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledWith('zero-weight-set', { weightKg: 0 }))
+  })
+
+  it('stores a non-numeric edited weight as null rather than zero', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'invalid-weight-set', weightKg: 80 }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    await user.clear(weightInput)
+    await user.type(weightInput, 'not-a-weight')
+    await user.tab()
+
+    await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledWith('invalid-weight-set', { weightKg: null }))
+    expect(mocks.updateSet).not.toHaveBeenCalledWith('invalid-weight-set', { weightKg: 0 })
+  })
+
+  it('keeps warm-up and working rows mapped to their own sets through weight edits', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'warmup-weight-set', setIndex: 0, reps: 5, weightKg: 40, isWarmup: true }),
+      makeSet({ id: 'working-weight-set', setIndex: 1, reps: 8, weightKg: 80 }),
+    ])
+    const user = userEvent.setup()
+
+    renderCard()
+    const warmupWeight = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    const workingWeight = screen.getByRole('textbox', { name: 'Weight for set 2 in kilograms' })
+    const warmupRow = warmupWeight.closest('.workout-log-grid--row')
+    const workingRow = workingWeight.closest('.workout-log-grid--row')
+    if (!(warmupRow instanceof HTMLElement) || !(workingRow instanceof HTMLElement)) {
+      throw new Error('Set rows were not rendered')
+    }
+
+    expect(warmupRow.querySelector('.workout-log-set-number')?.textContent).toBe('W')
+    expect(workingRow.querySelector('.workout-log-set-number')?.textContent).toBe('2')
+
+    await user.clear(warmupWeight)
+    await user.type(warmupWeight, '45')
+    await user.tab()
+    await user.clear(workingWeight)
+    await user.type(workingWeight, '85')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('warmup-weight-set', { weightKg: 45 })
+      expect(mocks.updateSet).toHaveBeenCalledWith('working-weight-set', { weightKg: 85 })
+    })
+    expect(warmupRow.querySelector('.workout-log-set-number')?.textContent).toBe('W')
+    expect(workingRow.querySelector('.workout-log-set-number')?.textContent).toBe('2')
+  })
+
+  it('surfaces a failed blurred weight edit while keeping the typed value in the field', async () => {
+    const error = new Error('storage write failed')
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'failed-weight-set', weightKg: 80 }),
+    ])
+    mocks.updateSet.mockRejectedValueOnce(error)
+    mocks.surface.mockImplementationOnce(async (...args: unknown[]) => {
+      const [promise, context, retry] = args as [Promise<unknown>, string, () => Promise<unknown>]
+      try {
+        await promise
+      } catch (caught) {
+        mocks.reportError(caught, context, {
+          label: 'Retry',
+          onClick: () => void retry(),
+        })
+      }
+    })
+    const user = userEvent.setup()
+
+    renderCard()
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    await user.clear(weightInput)
+    await user.type(weightInput, '85')
+    await user.tab()
+
+    await waitFor(() => {
+      expect(mocks.updateSet).toHaveBeenCalledWith('failed-weight-set', { weightKg: 85 })
+      expect(mocks.surface).toHaveBeenCalledWith(
+        expect.anything(),
+        'Could not save set',
+        expect.any(Function),
+      )
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not save set',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+    })
+    expect(weightInput).toHaveValue('85')
+  })
+
   it('keeps a failed existing-note draft available and wires retry to the same atomic set', async () => {
     const error = new Error('storage write failed')
     vi.mocked(useLiveQuery).mockReturnValue([
