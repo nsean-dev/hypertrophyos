@@ -455,7 +455,11 @@ prescription editor offers explicit scopes:
 - `current_cycle` writes an additive `ProgramCycleOverride` for the selected slot at the program's
   current cycle pointer. The editor reads the effective overlay so a second edit composes on top of
   the current-cycle prescription or exercise replacement. Starting that cycle merges the overlay
-  before progression and deload logic; the shared source template remains unchanged.
+  before progression and deload logic; the shared source template remains unchanged. A composing
+  edit updates the existing overlay in place (keeping its id and `createdAt`); the first overlay for
+  a slot and cycle is a fresh row written add-only, so a generated-id collision rejects the edit
+  rather than replacing another cycle's overlay. Cycle-only exercise replacement follows the same
+  rule.
 
 All scopes update only future source/override rows and the owning timestamps in one transaction.
 They never rewrite existing `Workout`, `WorkoutExercise`, or `ExerciseSet` rows. Existing

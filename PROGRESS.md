@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Add-only workout CSV import and first cycle overrides (2026-09-22):** Continued the
+  add-only audit across every remaining `put`/`bulkPut` in `app/src`. Two creation paths were still
+  overwrite-capable. Workout CSV import mints fresh `Workout`/`WorkoutExercise`/`ExerciseSet` ids
+  on every run, so its `bulkPut` was never giving idempotent re-import; it now uses `bulkAdd` in the
+  same single transaction, and a collision rejects the whole import. The first current-cycle
+  `ProgramCycleOverride` for a slot (created by a `current_cycle` prescription edit or a cycle-only
+  exercise replacement) used `put` with a fresh `pco` id when no overlay existed; it now uses `add`,
+  while a composing edit still updates the existing overlay in place with its original id and
+  `createdAt`. Every other remaining `put`/`bulkPut` is a spread of an existing record (rename,
+  status, pointer, reorder), a singleton, a keyed upsert (`ExerciseFeedback`), the legacy
+  migration, or backup restore — intentional update/replace semantics, left unchanged. Added
+  forced-collision regressions for both paths and pinned the create/compose branches in
+  `replaceWorkoutExercise.test.ts`. A mutation check restored the old writes and confirmed all three
+  new or updated `operations.test.ts` cases fail. Updated `Data-Model.md` (CSV import contract) and
+  `Programs-Spec.md` (overlay create vs compose). No schema, backup-format, logged-set, or engine
+  change. Verification: full suite **1,897 / 139 files** (`unhandled=0`), lint clean, production
+  build plus public-output check (**1,804 files / 1,746 exercise images**), and `git diff --check`.
+  Dispatcher intake remains paused.
+
 - **P4 — Add-only custom exercise creation (2026-09-18):** Code review found that custom exercise
   creation validated names transactionally but still used an overwrite-capable `put` for the fresh
   `custom_` row. Creation now uses `add`, so a generated-id collision rejects without replacing

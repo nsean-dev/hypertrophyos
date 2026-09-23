@@ -2922,11 +2922,11 @@ export async function updateProgramTemplateExercisePrescription(
           updated,
           { now, baseExerciseId: row.exerciseId },
         )
-        await db.programCycleOverrides.put({
-          ...next,
-          id: existing?.id ?? next.id,
-          createdAt: existing?.createdAt ?? next.createdAt,
-        })
+        if (existing) {
+          await db.programCycleOverrides.put({ ...next, id: existing.id, createdAt: existing.createdAt })
+        } else {
+          await db.programCycleOverrides.add(next)
+        }
       }
     } else if (scope === 'this_day') {
       const updated = applyProgramTemplateExercisePrescriptionScope(
@@ -3064,11 +3064,11 @@ export async function replaceProgramCycleExercise(
           updated,
           { now, baseExerciseId: row.exerciseId },
         )
-        await db.programCycleOverrides.put({
-          ...next,
-          id: existing?.id ?? next.id,
-          createdAt: existing?.createdAt ?? next.createdAt,
-        })
+        if (existing) {
+          await db.programCycleOverrides.put({ ...next, id: existing.id, createdAt: existing.createdAt })
+        } else {
+          await db.programCycleOverrides.add(next)
+        }
       }
       await db.programs.put({ ...program, updatedAt: now })
     },
@@ -7548,11 +7548,11 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
   const sessions = groupRowsIntoSessions(rows)
   const { workouts, workoutExercises, exerciseSets, unmatched } = buildImportRecords(sessions)
 
-  // One atomic transaction, three bulkPut calls — far fewer round-trips than per-row.
+  // Fresh ids every import, so add-only: a collision rejects the whole import instead of overwriting.
   await db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
-    await db.workouts.bulkPut(workouts)
-    await db.workoutExercises.bulkPut(workoutExercises)
-    await db.exerciseSets.bulkPut(exerciseSets)
+    await db.workouts.bulkAdd(workouts)
+    await db.workoutExercises.bulkAdd(workoutExercises)
+    await db.exerciseSets.bulkAdd(exerciseSets)
   })
 
   return {

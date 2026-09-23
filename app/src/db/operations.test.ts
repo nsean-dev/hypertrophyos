@@ -1327,15 +1327,36 @@ describe('database mutation atomicity', () => {
       exerciseSets: await atomicDb.exerciseSets.toArray(),
     }
 
-    atomicDb.failNext('workoutExercises', 'bulkPut')
+    atomicDb.failNext('workoutExercises', 'bulkAdd')
     await expect(importWorkoutCsv(toWorkoutCsv([row()]))).rejects.toThrow(
-      /injected workoutExercises\.bulkPut failure/i,
+      /injected workoutExercises\.bulkAdd failure/i,
     )
 
     expect(await atomicDb.workouts.toArray()).toEqual(before.workouts)
     expect(await atomicDb.workoutExercises.toArray()).toEqual(before.workoutExercises)
     expect(await atomicDb.exerciseSets.toArray()).toEqual(before.exerciseSets)
     expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets'])
+  })
+
+  it('rejects a CSV import whose fresh workout id collides, without overwriting the existing log', async () => {
+    const existingWorkout = atomicWorkoutRecord({ id: 'w-import-collision', name: 'Keep this workout' })
+    const existingSlot = we({ id: 'we-import-keep', workoutId: existingWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })
+    const existingSet = atomicSet(existingSlot.id)
+    await atomicDb.workouts.put(existingWorkout)
+    await atomicDb.workoutExercises.put(existingSlot)
+    await atomicDb.exerciseSets.put(existingSet)
+    const before = {
+      workouts: await atomicDb.workouts.toArray(),
+      workoutExercises: await atomicDb.workoutExercises.toArray(),
+      exerciseSets: await atomicDb.exerciseSets.toArray(),
+    }
+    idControl.make = (prefix) => prefix === 'w' ? existingWorkout.id : `${prefix}_fresh`
+
+    await expect(importWorkoutCsv(toWorkoutCsv([row()]))).rejects.toThrow(/already exists/i)
+
+    expect(await atomicDb.workouts.toArray()).toEqual(before.workouts)
+    expect(await atomicDb.workoutExercises.toArray()).toEqual(before.workoutExercises)
+    expect(await atomicDb.exerciseSets.toArray()).toEqual(before.exerciseSets)
   })
 
   it('keeps create, log, and finish source rows unchanged when their writes fail', async () => {
@@ -3052,6 +3073,37 @@ describe('structured program-day mutation invariants', () => {
 describe('program cycle override scope boundaries', () => {
   beforeEach(() => {
     atomicDb.reset()
+  })
+
+  it('rejects a fresh cycle-override id collision without replacing another cycle\'s override', async () => {
+    const { program, slotA2 } = await seedProgramDayEditorState()
+    const prior = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex - 1,
+      slotA2.id,
+      { ...slotA2, targetSets: 6 },
+      { now: 20, makeId: () => 'pco-collision-prior' },
+    )
+    await atomicDb.programCycleOverrides.put(prior)
+    const overridesBefore = await atomicDb.programCycleOverrides.toArray()
+    const programBefore = await atomicDb.programs.get(program.id)
+    idControl.make = (prefix) => prefix === 'pco' ? prior.id : `${prefix}_fresh`
+
+    await expect(updateProgramTemplateExercisePrescription(
+      program.id,
+      slotA2.id,
+      { targetSets: 8 },
+      'current_cycle',
+    )).rejects.toThrow(/already exists/i)
+
+    const replacementExerciseId = EXERCISES.find((exercise) => exercise.id !== slotA2.exerciseId)?.id
+    if (!replacementExerciseId) throw new Error('Expected a replacement exercise fixture.')
+    await expect(replaceProgramCycleExercise(program.id, slotA2.id, replacementExerciseId)).rejects.toThrow(
+      /already exists/i,
+    )
+
+    expect(await atomicDb.programCycleOverrides.toArray()).toEqual(overridesBefore)
+    expect(await atomicDb.programs.get(program.id)).toEqual(programBefore)
   })
 
   it('creates and composes only the current-cycle override while preserving adjacent cycles and history', async () => {

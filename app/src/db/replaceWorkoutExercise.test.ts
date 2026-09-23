@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
       where: vi.fn(),
       delete: vi.fn(),
       bulkDelete: vi.fn(),
+      add: vi.fn(),
       put: vi.fn(),
       bulkPut: vi.fn(),
     },
@@ -182,6 +183,7 @@ describe('replaceWorkoutExercise', () => {
     })
     mocks.db.programCycleOverrides.delete.mockReset().mockResolvedValue(undefined)
     mocks.db.programCycleOverrides.bulkDelete.mockReset().mockResolvedValue(undefined)
+    mocks.db.programCycleOverrides.add.mockReset().mockResolvedValue(undefined)
     mocks.db.programCycleOverrides.put.mockReset().mockResolvedValue(undefined)
     mocks.db.programCycleOverrides.bulkPut.mockReset().mockResolvedValue(undefined)
     mocks.db.exerciseSets.where.mockReset().mockReturnValue({
@@ -426,7 +428,8 @@ describe('replaceWorkoutExercise', () => {
       'current_cycle',
     )
 
-    expect(mocks.db.programCycleOverrides.put).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.db.programCycleOverrides.put).not.toHaveBeenCalled()
+    expect(mocks.db.programCycleOverrides.add).toHaveBeenCalledWith(expect.objectContaining({
       id: 'id',
       programId: program.id,
       cycleIndex: 0,
@@ -488,6 +491,7 @@ describe('replaceWorkoutExercise', () => {
       exerciseId: replacementExercise.id,
       targetSets: 5,
     }))
+    expect(mocks.db.programCycleOverrides.add).not.toHaveBeenCalled()
     expect(mocks.db.programCycleOverrides.delete).not.toHaveBeenCalled()
     expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
   })
@@ -530,7 +534,8 @@ describe('replaceWorkoutExercise', () => {
     await replaceProgramCycleExercise(program.id, currentSlot.id, replacementExercise.id)
 
     expect(mocks.db.templateExercises.put).not.toHaveBeenCalled()
-    expect(mocks.db.programCycleOverrides.put).toHaveBeenCalledWith(expect.objectContaining({
+    expect(mocks.db.programCycleOverrides.put).not.toHaveBeenCalled()
+    expect(mocks.db.programCycleOverrides.add).toHaveBeenCalledWith(expect.objectContaining({
       id: 'id',
       programId: program.id,
       cycleIndex: 0,
