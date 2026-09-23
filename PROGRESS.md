@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify the volume primitives (2026-09-23):** Added direct boundary coverage for
+  `isWorkingSet` (warm-up, timed, zero-rep, and valid null-weight/bodyweight rows),
+  `segmentsForSet` (foreign-parent and post-`asOf` children), and
+  `effectiveSegmentRepCredit` (full reps plus half-credit partial reps). Existing higher-level
+  tests already implied the observable warm-up/timed/null-weight volume behavior, grouped-child
+  filtering, and segment arithmetic; the three exported primitive names themselves were
+  genuinely unguarded, with zero-rep working-set eligibility now pinned directly as well. No
+  production change was needed. Each boundary mutation was made red and restored.
+
+  Verification: focused volume suite passed (20/20); `npm --prefix app run lint` passed; full
+  suite passed (2,007/2,007 tests; 139/139 files; unhandled=0); `npm --prefix app run build`
+  passed, including the public-build check (1,804 files; 1,746 exercise images); and
+  `git diff --check` passed.
+
 - **P4 — Make the PlanScreen focus-budget fixture stateful (2026-09-23):** The mocked plan now
   applies every `updatePlanConfig` patch and notifies a mounted external-store hook, so repeated
   global focus-point edits accumulate and re-render like the app. Added the missing global-editor

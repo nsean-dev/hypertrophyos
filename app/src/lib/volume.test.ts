@@ -3,8 +3,11 @@ import { upsertCustomExercise, removeCustomExercise } from '../db/content'
 import { buildCustomExerciseRecord } from './customExercise'
 import {
   effectiveLoad,
+  effectiveSegmentRepCredit,
+  isWorkingSet,
   parentEffectiveLoad,
   segmentLoad,
+  segmentsForSet,
   summarizeVolumeMix,
   totalVolumeKg,
   volumeMixForSet,
@@ -51,6 +54,49 @@ function segment(partial: Partial<SetSegment> = {}): SetSegment {
 
 describe('volume', () => {
   afterEach(() => removeCustomExercise('custom_volume_push_up'))
+
+  describe('isWorkingSet', () => {
+    it('rejects a warm-up even when it has reps and weight', () => {
+      expect(isWorkingSet(set({ isWarmup: true }))).toBe(false)
+    })
+
+    it('rejects a timed row even when it has reps and weight', () => {
+      expect(isWorkingSet(set({ durationS: 30 }))).toBe(false)
+    })
+
+    it('rejects a zero-rep row', () => {
+      expect(isWorkingSet(set({ reps: 0 }))).toBe(false)
+    })
+
+    it('accepts a null-weight bodyweight row with positive reps', () => {
+      expect(isWorkingSet(set({ weightKg: null }))).toBe(true)
+    })
+  })
+
+  describe('segmentsForSet', () => {
+    it('returns only segments belonging to the requested grouped set', () => {
+      const parent = set({ id: 'parent', setType: 'drop' })
+      const own = segment({ id: 'own', exerciseSetId: parent.id })
+      const foreign = segment({ id: 'foreign', exerciseSetId: 'other-set' })
+
+      expect(segmentsForSet(parent, [own, foreign])).toEqual([own])
+    })
+
+    it('excludes segments logged after the as-of boundary', () => {
+      const parent = set({ id: 'parent', setType: 'myo' })
+      const boundary = segment({ id: 'boundary', exerciseSetId: parent.id, loggedAt: 100 })
+      const future = segment({ id: 'future', exerciseSetId: parent.id, loggedAt: 101 })
+
+      expect(segmentsForSet(parent, [boundary, future], 100)).toEqual([boundary])
+    })
+  })
+
+  describe('effectiveSegmentRepCredit', () => {
+    it('credits full reps plus half credit for each partial rep', () => {
+      expect(effectiveSegmentRepCredit(segment({ reps: 6 }))).toBe(6)
+      expect(effectiveSegmentRepCredit(segment({ reps: 6, partialReps: 2 }))).toBe(7)
+    })
+  })
 
   it('computes effective load as full reps x weight x multiplier when no partials are present', () => {
     expect(effectiveLoad(set({ reps: 8, weightKg: 80, multiplier: 1 }))).toBe(640)
