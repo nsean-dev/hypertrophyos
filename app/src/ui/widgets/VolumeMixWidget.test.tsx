@@ -14,6 +14,17 @@ vi.mock('../hooks', () => ({
 }))
 
 describe('VolumeMixWidget', () => {
+  it('renders a visible loading state while the volume summary is unresolved', () => {
+    useSettings.mockReturnValue({ units: 'kg' })
+    useVolumeMix.mockReturnValue(undefined)
+
+    render(<VolumeMixWidget />)
+
+    expect(screen.getByRole('status', { name: 'Loading volume mix' })).toBeVisible()
+    expect(screen.queryByTestId('empty-state')).toBeNull()
+    expect(screen.queryByText('No working-set volume this week')).toBeNull()
+  })
+
   it('shows the current-week external and bodyweight split for its scope', () => {
     useSettings.mockReturnValue({ units: 'kg' })
     useVolumeMix.mockReturnValue({
@@ -46,5 +57,23 @@ describe('VolumeMixWidget', () => {
 
     expect(screen.getByText('No working-set volume this week')).toBeVisible()
     expect(screen.getByText('Log working sets to see the external-load and bodyweight mix here.')).toBeVisible()
+    expect(screen.getByTestId('empty-state')).toBeVisible()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('renders a one-set bodyweight-only mix with singular copy and no empty state', () => {
+    useSettings.mockReturnValue({ units: 'kg' })
+    useVolumeMix.mockReturnValue({
+      externalLoadKg: 0,
+      bodyweightProxyKg: 520,
+      totalKg: 520,
+      workingSets: 1,
+    })
+
+    render(<VolumeMixWidget />)
+
+    expect(screen.getByRole('img', { name: '0% external load and 100% bodyweight proxy volume' })).toBeVisible()
+    expect(screen.getByText('1 working set · warm-ups and timed sets excluded')).toBeVisible()
+    expect(screen.queryByTestId('empty-state')).toBeNull()
   })
 })

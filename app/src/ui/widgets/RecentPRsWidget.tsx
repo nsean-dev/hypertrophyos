@@ -10,6 +10,7 @@ import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
 
 const RECENT_PR_WINDOW_DAYS = 30
+const RECENT_PR_DISPLAY_LIMIT = 3
 
 interface RecentPRsWidgetProps {
   programId?: string | null
@@ -39,7 +40,7 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
       exerciseMap,
       settings.bodyweightKg,
       minLoggedAt,
-      3,
+      RECENT_PR_DISPLAY_LIMIT,
       STRENGTH_CONFIG,
       now,
     )
@@ -136,6 +137,12 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
           </div>
         ))}
       </div>
+
+      {recentPRs.length === RECENT_PR_DISPLAY_LIMIT && (
+        <p className="mt-3 text-xs text-muted-deep">
+          Only the {RECENT_PR_DISPLAY_LIMIT} most recent personal records are shown; additional records are omitted.
+        </p>
+      )}
     </div>
   )
 }

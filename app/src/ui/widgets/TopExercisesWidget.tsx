@@ -5,6 +5,8 @@ import { useSettings, useTopExercises } from '../hooks'
 import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
 
+const TOP_EXERCISE_DISPLAY_LIMIT = 3
+
 interface TopExercisesWidgetProps {
   programId?: string | null
   scope?: DashboardAnalyticsScope
@@ -70,6 +72,12 @@ export function TopExercisesWidget({ programId, scope = 'all_workouts' }: TopExe
             <ExerciseRow key={item.exerciseId} item={item} rank={index + 1} units={settings.units} />
           ))}
         </div>
+      )}
+
+      {exercises.length === TOP_EXERCISE_DISPLAY_LIMIT && (
+        <p className="mt-3 text-xs text-muted-deep">
+          Only the top {TOP_EXERCISE_DISPLAY_LIMIT} exercises are shown; additional exercises are omitted.
+        </p>
       )}
 
       <p className="mt-3 text-xs text-muted-deep">

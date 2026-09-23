@@ -62,6 +62,8 @@ describe('RecentPRsWidget', () => {
     render(<RecentPRsWidget />)
 
     expect(screen.getByRole('status', { name: 'Loading recent personal records' })).toBeVisible()
+    expect(screen.getByTestId('loading-state')).toBeVisible()
+    expect(screen.queryByTestId('empty-state')).toBeNull()
     expect(screen.queryByText('No recent personal records')).toBeNull()
   })
 
@@ -84,11 +86,28 @@ describe('RecentPRsWidget', () => {
     expect(screen.getByText('231 lb')).toBeVisible()
   })
 
+  it('labels the three-record result when older records may be omitted', () => {
+    mocks.useLiveQuery.mockReturnValue({
+      asOf,
+      records: [
+        { set: { id: 'set-1', loggedAt: asOf, reps: 5, weightKg: 90 }, est1RM: 105, exerciseName: 'Bench press' },
+        { set: { id: 'set-2', loggedAt: asOf - 86_400_000, reps: 8, weightKg: 70 }, est1RM: 88.67, exerciseName: 'Cable row' },
+        { set: { id: 'set-3', loggedAt: asOf - 2 * 86_400_000, reps: 10, weightKg: 50 }, est1RM: 66.67, exerciseName: 'Goblet squat' },
+      ],
+    })
+
+    render(<RecentPRsWidget />)
+
+    expect(screen.getByText('Only the 3 most recent personal records are shown; additional records are omitted.')).toBeVisible()
+  })
+
   it('keeps the empty state when no validated records are recent', () => {
     render(<RecentPRsWidget />)
 
     expect(screen.getByText('No recent personal records')).toBeVisible()
     expect(screen.getByText(/Log working sets to track new records/)).toBeVisible()
+    expect(screen.getByTestId('empty-state')).toBeVisible()
+    expect(screen.queryByRole('status')).toBeNull()
   })
 
   it('labels unloaded records as bodyweight instead of displaying a zero load', () => {
@@ -121,6 +140,31 @@ describe('RecentPRsWidget', () => {
     render(<RecentPRsWidget />)
 
     expect(screen.getByText(/Yesterday • 5 reps/)).toBeVisible()
+  })
+
+  it('resolves a missing exercise link to the empty state instead of rendering a nameless record', async () => {
+    let query: (() => Promise<unknown>) | undefined
+    mocks.useLiveQuery.mockImplementation((candidate: () => Promise<unknown>) => {
+      query = candidate
+      return undefined
+    })
+    mocks.findRecentPersonalRecords.mockReturnValue([{
+      set: { id: 'unresolved-pr', loggedAt: asOf, reps: 5, weightKg: 90 },
+      exerciseId: 'missing-exercise',
+      est1RMKg: 105,
+    }])
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(asOf)
+
+    const view = render(<RecentPRsWidget />)
+    const resolved = await query?.()
+
+    expect(resolved).toEqual({ asOf, records: [] })
+
+    mocks.useLiveQuery.mockReturnValue(resolved)
+    view.rerender(<RecentPRsWidget />)
+    expect(screen.getByText('No recent personal records')).toBeVisible()
+    expect(screen.queryByText('undefined')).toBeNull()
+    clock.mockRestore()
   })
 
   it('threads one captured boundary through loading and PR selection', async () => {

@@ -2,6 +2,31 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify dashboard widget empty and partial states (2026-09-22):** expanded the first-screen
+  Volume Mix, Top Exercises, and Recent PR widget coverage so unresolved loading, resolved empty,
+  one-row/one-sided, and producer-capped states remain visibly distinct. Top Exercises and Recent
+  PRs now say when their documented three-row producer cap can omit additional rows. Recent PRs
+  also resolves a missing exercise link to its empty state instead of attempting to render a
+  nameless record. Existing producer filtering for unresolved Top Exercise links remains the
+  source contract; no defensive fallback row was added.
+
+  Mutation checks (each mutation was made red, then restored):
+
+  | mutation | caught by |
+  | --- | --- |
+  | remove the Volume Mix unresolved guard | `renders a visible loading state while the volume summary is unresolved` |
+  | change the Volume Mix zero-working-set branch | `explains the empty current-week state` |
+  | remove the Top Exercises unresolved guard | `renders a visible loading state while the ranked exercise result is unresolved` |
+  | change the Top Exercises empty branch | `explains the empty current-week state` |
+  | remove the Top Exercises three-row notice | `labels the producer-capped three-row list as incomplete` |
+  | remove Recent PR exercise-link filtering | `resolves a missing exercise link to the empty state instead of rendering a nameless record` |
+  | remove the Recent PR three-row notice | `labels the three-record result when older records may be omitted` |
+
+  Verification: focused widget suite passed (17/17); `npm --prefix app run lint` passed; full
+  `npm --prefix app run test` passed (1,994/1,994 tests; 139/139 files; unhandled=0);
+  `npm --prefix app run build` passed, including the public-build check (1,804 files; 1,746
+  exercise images); and `git diff --check` passed.
+
 - **P4 — Verify shipped exercise alias resolution (2026-09-22):** Added catalog-backed guards for
   all 69 curated aliases. Every target must identify exactly one bundled catalog exercise and the
   bundled resolver must return that target; no alias may exact-match or normalize to a different
