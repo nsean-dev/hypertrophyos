@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Dispatcher — commit messages come only from a task's `## On success` section (2026-09-23):**
+  commit `ffc6b2c` (task 516) landed with the message `done/`. `extract_commit_message` in the
+  local, untracked `.agents/dispatch/dispatch.sh` took the first backticked span on any line
+  containing "commit", so prose like "…arrived in `done/`" won. Replaying the old and new
+  extraction over all 344 completed task files: the old logic had produced three other wrong
+  messages (`PlanScreen.tsx` for 434, a bare hash `ecccd16` for 505, `createProgram` for 509), and
+  only 516 lacked an `On success` message at all. Extraction now reads only that section; a task
+  without one gets the existing default `dispatcher: complete <task>`. Validated inside WSL
+  (`bash -n`, LF endings, the five affected tasks). The script was edited only after pausing
+  intake, letting task 438 land (`dfb0083`), and stopping both WSL loops — including a stale
+  second `dispatch.sh` left from an earlier run. The past `done/` commit is left as history.
+  Separately, tasks 438/439/442/443/444 had failed on the local Ollama tier with request
+  timeouts (not task defects); they were moved to `tier: codex` and requeued, and 438 has since
+  landed.
+
 - **P4 — Deepened history as-of boundary coverage (2026-09-23):** Expanded the pure history-time
   contract tests across every null/present authored-timestamp combination, exact inclusive
   boundaries, future authored and logged rows, finite negative and non-finite as-of values,
