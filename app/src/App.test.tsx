@@ -3,6 +3,8 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { ReactElement } from 'react'
+import { Suspense } from 'react'
 import App from './App'
 
 const mocks = vi.hoisted(() => {
@@ -22,6 +24,7 @@ const mocks = vi.hoisted(() => {
     },
     createBrowserRouter: vi.fn(() => ({ kind: 'mock-router' })),
     RouterProvider: vi.fn(() => 'Mock router provider'),
+    Navigate: vi.fn(() => 'Mock redirect'),
     layout: route('Mock layout'),
     onboarding: route('Mock onboarding'),
     route,
@@ -34,6 +37,7 @@ vi.mock('dexie-react-hooks', () => ({
 
 vi.mock('react-router', () => ({
   createBrowserRouter: mocks.createBrowserRouter,
+  Navigate: mocks.Navigate,
   RouterProvider: mocks.RouterProvider,
 }))
 
@@ -93,6 +97,39 @@ function getBootstrapLoader(): () => Promise<unknown> {
   return loader as () => Promise<unknown>
 }
 
+type AppRoute = {
+  index?: boolean
+  path?: string
+  element?: ReactElement
+  children?: AppRoute[]
+}
+
+function getAppRoutes(): AppRoute[] {
+  const calls = mocks.createBrowserRouter.mock.calls as unknown as Array<[AppRoute[]]>
+  const routes = calls[0]?.[0]
+  expect(routes).toEqual(expect.any(Array))
+  return routes as AppRoute[]
+}
+
+function getChildRoute(predicate: (route: AppRoute) => boolean): AppRoute {
+  const route = getAppRoutes()[0]?.children?.find(predicate)
+  expect(route).toBeDefined()
+  return route as AppRoute
+}
+
+async function renderRouteScreen(predicate: (route: AppRoute) => boolean, label: string) {
+  const route = getChildRoute(predicate)
+  if (!route.element) throw new Error('Expected route to define a screen element')
+
+  render(
+    <Suspense fallback={<div>Loading route</div>}>
+      {route.element}
+    </Suspense>,
+  )
+
+  expect(await screen.findByText(label)).toBeVisible()
+}
+
 describe('app bootstrap states', () => {
   afterEach(() => {
     cleanup()
@@ -142,5 +179,44 @@ describe('app bootstrap states', () => {
     expect(mocks.db.customExercises.toArray).toHaveBeenCalledOnce()
     expect(mocks.hydrateCustomExercises).toHaveBeenCalledWith(customExercises)
     expect(mocks.db.settings.get).toHaveBeenCalledWith('singleton')
+  })
+})
+
+describe('app routing contracts', () => {
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('keeps every app route inside the Layout shell', () => {
+    const rootRoute = getAppRoutes()[0]
+
+    expect(rootRoute.element?.type).toBe(mocks.layout)
+  })
+
+  it('routes the default landing path to Workout Home', async () => {
+    await renderRouteScreen(route => route.index === true, 'Mock workout home')
+  })
+
+  it('routes the Body tab to the Body screen', async () => {
+    await renderRouteScreen(route => route.path === 'body', 'Mock body')
+  })
+
+  it('routes the Targets tab to the Targets screen', async () => {
+    await renderRouteScreen(route => route.path === 'targets', 'Mock targets')
+  })
+
+  it('routes the Log tab to the Log screen', async () => {
+    await renderRouteScreen(route => route.path === 'log', 'Mock log')
+  })
+
+  it('redirects an unknown path to the actionable Workout Home route', () => {
+    const unknownRoute = getChildRoute(route => route.path === '*')
+
+    expect(unknownRoute.element).toEqual(
+      expect.objectContaining({
+        type: mocks.Navigate,
+        props: expect.objectContaining({ to: '/', replace: true }),
+      }),
+    )
   })
 })

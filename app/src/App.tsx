@@ -1,5 +1,5 @@
 import { Suspense, lazy } from 'react'
-import { createBrowserRouter, RouterProvider } from 'react-router'
+import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, migrateLegacyDatabase } from './db/db'
 import { hydrateCustomExercises } from './db/content'
@@ -41,6 +41,7 @@ const router = createBrowserRouter([
       { path: 'library/:exerciseId', element: <ExerciseDetail /> },
       { path: 'exercise/:exerciseId/history', element: <ExerciseHistory /> },
       { path: 'settings', element: <Settings /> },
+      { path: '*', element: <Navigate to="/" replace /> },
     ],
   },
 ])

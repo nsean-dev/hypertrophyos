@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify app routing contracts (2026-09-23):** Added an explicit wildcard route that redirects
+  unknown paths to `/`, keeping a malformed or stale URL actionable on Workout Home instead of
+  leaving the lifter at React Router's generic route error. Added route-tree tests that render and
+  assert the Layout shell, default Workout Home landing route, and each tab destination separately:
+  Body, Targets, and Log. The wildcard's target and replace behavior are pinned as well. No data
+  or engine behavior changed.
+
+  Mutation checks (each mutation was made red, then restored): removing the wildcard, changing its
+  destination, changing the default landing screen, and swapping each tab's screen all failed the
+  corresponding routing assertion.
+
+  Verification: `npm --prefix app run lint` passed; full suite passed (2,029/2,029 tests; 139/139
+  files; unhandled=0); `npm --prefix app run build` passed, including the public-build check (1,804
+  files; 1,746 exercise images); and `git diff --check` passed.
+
 - **P4 — Verify the date and category helpers (2026-09-23):** Added direct `dayKeyYMD` coverage
   at a local-midnight boundary, for a late local evening whose UTC date is already tomorrow, and
   on both sides of the US spring-forward transition. Existing custom-record tests already covered
