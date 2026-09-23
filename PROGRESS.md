@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Hardened top-exercise insight boundaries (2026-09-23):** Expanded the pure derived-ranking
+  coverage for non-finite as-of/bodyweight/limit inputs, exact inclusive as-of rows, invalid reps,
+  weights, multipliers, and partial-rep combinations, zero-volume and unresolved metadata, shared
+  effective volume, unilateral sides, deterministic ties, bounded output, finite summaries, and
+  frozen source-array/map immutability. The existing pure implementation remains unchanged. Focused
+  `npm --prefix app run test -- --run src/lib/exerciseInsights.test.ts --maxWorkers=2 --reporter=verbose`
+  passed **17/17 tests; 1/1 file; unhandled=0**. Required gates: `npm --prefix app run lint` passed;
+  full `npm --prefix app run test -- --run --maxWorkers=2` passed **2,070/2,070 tests; 139/139
+  files; unhandled=0**; `npm --prefix app run build` passed (TypeScript, Vite, and public-build
+  validation; 1,804 files; 1,746 exercise images); and `git diff --check` passed.
+
 - **P4 — Deepened progression-session boundary coverage (2026-09-23):** Added behavior-level tests
   for the live current-recommendation history selector: empty requested exercise sets, unrelated
   workout slots, warm-up-only sessions, zero/repless sessions, older-session rejection,
