@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Dispatch workflow — stop completed tasks being requeued as orphans (2026-09-23):** Documented
+  the verified `active/` → `done/` completion hand-off in `.agents/dispatch/README.md`. The rule is
+  explicit: never suppress the move error with `2>/dev/null`; use a no-clobber move and assert that
+  the source is gone and the destination is a regular file before calling the task complete.
+  Startup orphan recovery sees only a task file left in `active/`, so it cannot distinguish a finished
+  commit from an abandoned worker. This was observed with `505-exercise-detail-contracts`, already
+  committed as `ecccd16` on 2026-09-09, and `479-max-effort-prompt-boundaries` on 2026-09-07; both
+  were requeued and would have caused duplicate work. This is documentation-only because the live
+  dispatcher already verifies automatic completion through `finish_task`/`move_task` and pauses on a
+  failed move; changing the running orphan-recovery script is unnecessary for this convention.
+
 - **Toolchain — add V8 coverage and branch-gap report (2026-09-23):** Added the deliberate,
   easily-reverted dev dependency `@vitest/coverage-v8@4.1.9`, matched to Vitest 4.1.9. The direct
   package is **24,663 bytes installed**; the lockfile adds 16 package entries (212 changed lines).
