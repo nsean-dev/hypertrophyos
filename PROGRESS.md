@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened workout-schedule boundary coverage (2026-09-23):** Expanded the pure schedule
+  tests for direct Saturday-to-Sunday and Sunday-to-Monday wrapping, the exact local-midnight
+  boundary with offset-bearing timestamps, invalid/duplicate schedule days, zero and negative
+  durations, empty or missing schedules, finite duration output, and frozen source-array
+  immutability. The helper implementation remains unchanged and pure. Focused
+  `npm --prefix app run test -- workoutSchedule.test.ts --run` passed (11/11 tests; 1/1 file;
+  unhandled=0). Required gates: `npm --prefix app run lint` (passed); `npm --prefix app run test`
+  passed (139/139 files; 2,051/2,051 tests; unhandled=0); `npm --prefix app run build` passed
+  (TypeScript, Vite, and public-build validation; 1,804 files; 1,746 exercise images);
+  `git diff --check` (passed).
+
 - **P4 — Verified body-metric trend boundaries (2026-09-23):** Added focused pure-helper coverage for
   empty and all-invalid snapshots, snapshot count/latest-timestamp semantics without numeric values,
   independent bodyweight/body-fat null gaps and chronological point bounds, stable latest/previous

@@ -52,10 +52,23 @@ describe('getWorkoutScheduleContext', () => {
 
   it('wraps the next training day across Saturday to Sunday', () => {
     expect(
-      getWorkoutScheduleContext({ scheduleDays: [1], sessionDurationMin: 30 }, saturdayNoon),
+      getWorkoutScheduleContext({ scheduleDays: [0], sessionDurationMin: 30 }, saturdayNoon),
     ).toMatchObject({
       dayLabel: 'Saturday',
       isTrainingDay: false,
+      nextTrainingDayLabel: 'Sunday',
+    })
+  })
+
+  it('keeps Sunday scheduled and resolves Monday as the next day across the weekend wrap', () => {
+    const sundayNoonInWeek = new Date(2026, 7, 9, 12).getTime()
+
+    expect(
+      getWorkoutScheduleContext({ scheduleDays: [0, 1, 3], sessionDurationMin: 30 }, sundayNoonInWeek),
+    ).toMatchObject({
+      dayOfWeek: 0,
+      dayLabel: 'Sunday',
+      isTrainingDay: true,
       nextTrainingDayLabel: 'Monday',
     })
   })
@@ -77,43 +90,58 @@ describe('getWorkoutScheduleContext', () => {
       isTrainingDay: true,
       nextTrainingDayLabel: 'Sunday',
     })
+    expect(getWorkoutScheduleContext(source, atMidnight + 1)).toMatchObject({
+      dayOfWeek: 1,
+      dayLabel: 'Monday',
+      isTrainingDay: true,
+      nextTrainingDayLabel: 'Sunday',
+    })
   })
 
-  it('ignores invalid and duplicate schedule days and handles an empty schedule', () => {
+  it('ignores invalid and duplicate schedule days without mutating the source array', () => {
+    const scheduleDays = Object.freeze([6, 2, 2, -1, 7, 2.5, Number.NaN, 0])
+
     expect(
       getWorkoutScheduleContext(
-        { scheduleDays: [-1, 0, 0, 7, 2.5, Number.NaN], sessionDurationMin: 0 },
+        { scheduleDays: scheduleDays as unknown as number[], sessionDurationMin: Number.NaN },
         sundayNoon,
       ),
     ).toMatchObject({
       isTrainingDay: true,
-      scheduledDayCount: 1,
-      nextTrainingDayLabel: 'Sunday',
+      scheduledDayCount: 3,
+      nextTrainingDayLabel: 'Tuesday',
       sessionDurationMin: 0,
     })
 
+    expect(scheduleDays).toEqual([6, 2, 2, -1, 7, 2.5, Number.NaN, 0])
+  })
+
+  it.each([0, -1, -45])('normalizes a %s-minute session duration to zero', (sessionDurationMin) => {
+    const result = getWorkoutScheduleContext({ scheduleDays: [0], sessionDurationMin }, sundayNoon)
+
+    expect(result.sessionDurationMin).toBe(0)
+    expect(Number.isFinite(result.sessionDurationMin)).toBe(true)
+  })
+
+  it('returns a rest day with no next day for an empty schedule', () => {
+    const scheduleDays: number[] = []
+
     expect(
-      getWorkoutScheduleContext({ scheduleDays: [], sessionDurationMin: 45 }, sundayNoon),
+      getWorkoutScheduleContext({ scheduleDays, sessionDurationMin: 45 }, sundayNoon),
     ).toMatchObject({
       isTrainingDay: false,
       scheduledDayCount: 0,
       nextTrainingDayLabel: null,
+      sessionDurationMin: 45,
     })
 
+    expect(scheduleDays).toEqual([])
+  })
+
+  it('treats a missing schedule and non-finite duration as an empty finite context', () => {
     expect(
       getWorkoutScheduleContext(
-        { scheduleDays: undefined as unknown as number[], sessionDurationMin: Number.NaN },
-        sundayNoon,
-      ),
-    ).toMatchObject({
-      isTrainingDay: false,
-      scheduledDayCount: 0,
-      nextTrainingDayLabel: null,
-      sessionDurationMin: 0,
-    })
-    expect(
-      getWorkoutScheduleContext(
-        { scheduleDays: [0], sessionDurationMin: Number.POSITIVE_INFINITY },
+        { scheduleDays: undefined as unknown as number[], sessionDurationMin: Number.POSITIVE_INFINITY },
         sundayNoon,
       ).sessionDurationMin,
     ).toBe(0)
