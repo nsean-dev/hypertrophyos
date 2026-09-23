@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened progression-session boundary coverage (2026-09-23):** Added behavior-level tests
+  for the live current-recommendation history selector: empty requested exercise sets, unrelated
+  workout slots, warm-up-only sessions, zero/repless sessions, older-session rejection,
+  equal-timestamp tie rejection, and deterministic set ordering while preserving effort fields.
+  Production progression behavior remains unchanged. Focused `operations.test.ts` passed
+  **320/320 tests** with zero unhandled errors; lint passed; the full suite passed **2,054 tests /
+  139 files** with zero unhandled errors; TypeScript, production build, and public-output
+  validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check` passed.
+  The local missing Windows Rolldown optional binding was repaired from the existing lockfile
+  without changing tracked dependencies. Dispatcher intake remains paused and primary is the only
+  worktree.
+
 - **P4 — Deepened workout-schedule boundary coverage (2026-09-23):** Expanded the pure schedule
   tests for direct Saturday-to-Sunday and Sunday-to-Monday wrapping, the exact local-midnight
   boundary with offset-bearing timestamps, invalid/duplicate schedule days, zero and negative

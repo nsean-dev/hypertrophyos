@@ -4758,6 +4758,89 @@ describe('progression history time boundaries', () => {
       { reps: 8, weightKg: 80, isWarmup: false, rir: null, hitFailure: false },
     ])
   })
+
+  it('returns no sessions for an empty request and ignores unrelated workout slots', () => {
+    const workoutExercises: Pick<WorkoutExercise, 'id' | 'exerciseId'>[] = [
+      { id: 'we-target', exerciseId: 'target' },
+      { id: 'we-other', exerciseId: 'other' },
+    ]
+    const sets = [
+      loggedSet({ id: 'target-set', workoutExerciseId: 'we-target', loggedAt: 10, reps: 8 }),
+      loggedSet({ id: 'other-set', workoutExerciseId: 'we-other', loggedAt: 20, reps: 12 }),
+    ]
+
+    expect(latestProgressionPerformanceByExerciseAt(workoutExercises, sets, new Set(), 100)).toEqual(new Map())
+    expect(latestProgressionPerformanceByExerciseAt(
+      workoutExercises,
+      sets,
+      new Set(['target']),
+      100,
+    )).toEqual(new Map([
+      ['target', [{ reps: 8, weightKg: 60, isWarmup: false, rir: null, hitFailure: false }]],
+    ]))
+  })
+
+  it('does not treat warm-up-only or zero/repless sessions as progression history', () => {
+    const workoutExercises: Pick<WorkoutExercise, 'id' | 'exerciseId'>[] = [
+      { id: 'we-warmup', exerciseId: 'warmup-only' },
+      { id: 'we-empty', exerciseId: 'empty' },
+    ]
+    const sets = [
+      loggedSet({ id: 'warmup', workoutExerciseId: 'we-warmup', isWarmup: true, reps: 8 }),
+      loggedSet({ id: 'zero', workoutExerciseId: 'we-empty', reps: 0 }),
+      loggedSet({ id: 'repless', workoutExerciseId: 'we-empty', reps: null }),
+    ]
+
+    expect(latestProgressionPerformanceByExerciseAt(
+      workoutExercises,
+      sets,
+      new Set(['warmup-only', 'empty']),
+      100,
+    )).toEqual(new Map())
+  })
+
+  it('keeps the newest session, rejects older and lower-id ties, and sorts its sets', () => {
+    const workoutExercises: Pick<WorkoutExercise, 'id' | 'exerciseId'>[] = [
+      { id: 'we_latest', exerciseId: 'bench' },
+      { id: 'we_older', exerciseId: 'bench' },
+      { id: 'we_equal_low', exerciseId: 'bench' },
+    ]
+    const sets = [
+      loggedSet({
+        id: 'latest-working',
+        workoutExerciseId: 'we_latest',
+        setIndex: 1,
+        loggedAt: 300,
+        reps: 10,
+        weightKg: 100,
+        rir: 1,
+        hitFailure: true,
+      }),
+      loggedSet({
+        id: 'latest-warmup',
+        workoutExerciseId: 'we_latest',
+        setIndex: 0,
+        loggedAt: 290,
+        reps: 5,
+        weightKg: 60,
+        isWarmup: true,
+      }),
+      loggedSet({ id: 'older', workoutExerciseId: 'we_older', loggedAt: 200, reps: 12, weightKg: 90 }),
+      loggedSet({ id: 'equal-low', workoutExerciseId: 'we_equal_low', loggedAt: 300, reps: 8, weightKg: 80 }),
+    ]
+
+    expect(latestProgressionPerformanceByExerciseAt(
+      workoutExercises,
+      sets,
+      new Set(['bench']),
+      300,
+    )).toEqual(new Map([
+      ['bench', [
+        { reps: 5, weightKg: 60, isWarmup: true, rir: null, hitFailure: false },
+        { reps: 10, weightKg: 100, isWarmup: false, rir: 1, hitFailure: true },
+      ]],
+    ]))
+  })
 })
 
 describe('recommendTemplateProgression', () => {
