@@ -2,15 +2,29 @@
 // milestone badges. Derived from completed workouts; pure and testable.
 import type { Workout } from '../types'
 
-const DAY_MS = 86_400_000
-const WEEK_MS = 7 * DAY_MS
+const DAYS_PER_WEEK = 7
+const MIN_WEEKLY_GOAL = 1
 
 /** Local Monday-00:00 week start containing `ms`. */
 function weekStartOf(ms: number): number {
   const d = new Date(ms)
   d.setHours(0, 0, 0, 0)
   const dayFromMon = (d.getDay() + 6) % 7
-  return d.getTime() - dayFromMon * DAY_MS
+  d.setDate(d.getDate() - dayFromMon)
+  return d.getTime()
+}
+
+/** Move by local calendar days so week boundaries survive daylight-offset changes. */
+function addLocalDays(ms: number, days: number): number {
+  const d = new Date(ms)
+  d.setDate(d.getDate() + days)
+  return d.getTime()
+}
+
+function normalizedWeeklyGoal(value: number): number {
+  return Number.isFinite(value)
+    ? Math.max(MIN_WEEKLY_GOAL, Math.round(value))
+    : MIN_WEEKLY_GOAL
 }
 
 export interface Badge {
@@ -45,7 +59,7 @@ export function computeAchievements(
     perWeek.set(ws, (perWeek.get(ws) ?? 0) + 1)
   }
 
-  const goal = Math.max(1, opts.workoutsPerWeek)
+  const goal = normalizedWeeklyGoal(opts.workoutsPerWeek)
   const thisWeekStart = weekStartOf(opts.now)
   const thisWeekDone = perWeek.get(thisWeekStart) ?? 0
 
@@ -54,10 +68,10 @@ export function computeAchievements(
   // streak — we start counting from last week instead.
   let streak = 0
   let cursor = thisWeekStart
-  if ((perWeek.get(cursor) ?? 0) < goal) cursor -= WEEK_MS
+  if ((perWeek.get(cursor) ?? 0) < goal) cursor = addLocalDays(cursor, -DAYS_PER_WEEK)
   while ((perWeek.get(cursor) ?? 0) >= goal) {
     streak++
-    cursor -= WEEK_MS
+    cursor = addLocalDays(cursor, -DAYS_PER_WEEK)
   }
 
   const badges: Badge[] = []

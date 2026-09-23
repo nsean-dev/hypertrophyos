@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepen achievement and streak boundary coverage (2026-09-22):** expanded pure achievement
+  coverage for completed-at-or-before-now filtering, planned/in-progress exclusion, repeated
+  workouts in one week, zero/negative weekly-goal normalization, Monday/Sunday boundary behavior,
+  current-week grace, exact workout/streak milestone thresholds, deterministic unique badge rows,
+  and optional positive-count PR badges. The streak cursor now advances by local calendar days so
+  Monday-based weeks remain stable across daylight-offset changes; no schema, backup, logged-set,
+  or persisted-derived-data contract changed. Verification: focused achievement gate
+  `npm --prefix app test -- --run src/engines/achievements.test.ts` passed (15/15 tests; 1/1 file);
+  `npm --prefix app run lint` passed; full `npm --prefix app run test -- --run` passed
+  (1,922/1,922 tests; 139/139 files; unhandled=0); `npm --prefix app run build` passed,
+  including `[public-build-check] deploy artifact looks safe and installable (1804 files; 1746
+  exercise images)`; and `git diff --check` passed. The build retains the known large-chunk warning.
+
 - **P4 — Verify calorie-estimation boundaries (2026-09-22):** expanded calorie-engine coverage for
   invalid bodyweights and duration overrides, exact rounding, custom configuration values, and
   filtering of warm-up, timed, repless, and invalid-rep rows. The pure engine now uses the shared
