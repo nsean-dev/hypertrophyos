@@ -2,6 +2,35 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify shared data hook contracts (2026-09-22):** expanded `hooks.test.ts` from the
+  existing boundary/config checks to cover every timestamped analytics hook and the
+  `useRecovery` projection. Each now distinguishes unresolved `undefined` from its real
+  resolved zero-history state and from a populated current-row state; the settings and plan
+  singleton hooks retain their documented usable-default contract while unresolved. Pinned the
+  inclusive recovery/strength/week/chart windows, captured as-of filtering for logged sets,
+  previous performance, and achievements, plus every hook dependency that must invalidate a
+  query when bodyweight, goal, scope, chart window, muscle, exercise, or plan input changes.
+  No production hook change was needed: the existing producer guarantees already match the
+  design contract.
+
+  Mutation checks (each mutation made its named guard fail, then was restored):
+
+  | mutation | caught by |
+  | --- | --- |
+  | coalesce `useTopExercises` unresolved output to `[]` | unresolved-vs-empty top-exercises state guard |
+  | return `undefined` for an actually empty top-exercise result | resolved-empty top-exercises state guard |
+  | remove `filterSetsAt` from `loadAnalyticsSets` | current/future analytics boundary guard |
+  | drop the recency lookback from `useStrengthSeries` | strength-series inclusive window guard |
+  | pass `now + 2` to previous-performance selection | future previous-set guard |
+  | pass `now + 1` to achievement derivation | future completed-workout guard |
+  | omit `weeks` from the strength-series dependency array | dependency-identity guard |
+  | return `[]` for the all-workout analytics scope | populated top-exercise row guard |
+
+  Verification: focused hook suite passed (82/82); `npm --prefix app run lint` passed; full
+  `npm --prefix app run test` passed (1,985/1,985 tests; 139/139 files; unhandled=0);
+  `npm --prefix app run build` passed, including the public-build check (1,804 files; 1,746
+  exercise images); and `git diff --check` passed.
+
 - **P4 — Deepen achievement and streak boundary coverage (2026-09-22):** expanded pure achievement
   coverage for completed-at-or-before-now filtering, planned/in-progress exclusion, repeated
   workouts in one week, zero/negative weekly-goal normalization, Monday/Sunday boundary behavior,

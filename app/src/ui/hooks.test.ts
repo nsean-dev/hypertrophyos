@@ -1,6 +1,9 @@
 // @vitest-environment node
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { RECOVERY_CONFIG } from '../engines/recovery'
+import { STRENGTH_CONFIG } from '../engines/strength'
+import { weekBounds } from '../engines/targets'
 import type { ExerciseSet } from '../types'
 
 const mocks = vi.hoisted(() => ({
@@ -11,8 +14,8 @@ const mocks = vi.hoisted(() => ({
       where: vi.fn(),
     },
     exerciseSetSegments: { where: vi.fn() },
-    workouts: { toArray: vi.fn(), where: vi.fn() },
-    workoutExercises: { toArray: vi.fn(), bulkGet: vi.fn() },
+    workouts: { toArray: vi.fn(), where: vi.fn(), bulkGet: vi.fn() },
+    workoutExercises: { toArray: vi.fn(), where: vi.fn(), bulkGet: vi.fn() },
   },
 }))
 
@@ -35,16 +38,147 @@ const {
   loadAnalyticsSets,
   useAchievements,
   usePlanConfig,
+  usePreviousExercisePerformance,
+  useRecovery,
   useRecoverySnapshot,
   useSettings,
   useStrength,
   useStrengthSeries,
   useStrengthTrend,
+  useExercise1RMSeries,
+  useMuscleScoreSeries,
   useTopExercises,
   useVolumeMix,
   useWeeklyTargetHistory,
   useWeeklyTargets,
 } = await import('./hooks')
+
+const BENCH_PRESS_ID = 'Barbell_Bench_Press_-_Medium_Grip'
+const NOW = 1_700_000_000_000
+const DAY_MS = 86_400_000
+
+type AsyncQuery = () => Promise<unknown>
+
+function resetDataMocks(): void {
+  mocks.useLiveQuery.mockReset()
+  mocks.db.exerciseSets.toArray.mockReset().mockResolvedValue([])
+  mocks.db.exerciseSets.where.mockReset().mockReturnValue({
+    aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    anyOf: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+  })
+  mocks.db.exerciseSetSegments.where.mockReset().mockReturnValue({
+    anyOf: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+  })
+  mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
+  mocks.db.workouts.bulkGet.mockReset().mockResolvedValue([])
+  mocks.db.workouts.where.mockReset().mockReturnValue({
+    equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+  })
+  mocks.db.workoutExercises.toArray.mockReset().mockResolvedValue([])
+  mocks.db.workoutExercises.where.mockReset().mockReturnValue({
+    equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+  })
+  mocks.db.workoutExercises.bulkGet.mockReset().mockResolvedValue([])
+}
+
+function captureQuery(
+  invokeHook: () => unknown,
+  prerequisiteValues: unknown[],
+): { unresolved: unknown; query: AsyncQuery } {
+  let query: AsyncQuery | undefined
+  for (const value of prerequisiteValues) mocks.useLiveQuery.mockReturnValueOnce(value)
+  mocks.useLiveQuery.mockImplementationOnce((candidate: AsyncQuery) => {
+    query = candidate
+    return undefined
+  })
+
+  const unresolved = invokeHook()
+  expect(query).toBeTypeOf('function')
+  return { unresolved, query: query! }
+}
+
+async function atAsOf<T>(query: () => Promise<T>): Promise<T> {
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
+  try {
+    return await query()
+  } finally {
+    clock.mockRestore()
+  }
+}
+
+function rangeRows(rows: ExerciseSet[]): { aboveOrEqual: ReturnType<typeof vi.fn> } {
+  const aboveOrEqual = vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue(rows) })
+  mocks.db.exerciseSets.where.mockReturnValue({
+    aboveOrEqual,
+    anyOf: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue(rows) }),
+  })
+  return { aboveOrEqual }
+}
+
+function installAnalyticsRows(asOf = NOW): ExerciseSet {
+  const current = set('current', 'we-current', asOf)
+  mocks.db.exerciseSets.toArray.mockResolvedValue([current])
+  rangeRows([current])
+  mocks.db.workoutExercises.bulkGet.mockResolvedValue([
+    { id: 'we-current', exerciseId: BENCH_PRESS_ID },
+  ])
+  return current
+}
+
+function installAchievementRows(asOf = NOW): void {
+  mocks.db.workouts.where.mockReturnValue({
+    equals: vi.fn().mockReturnValue({
+      toArray: vi.fn().mockResolvedValue([
+        {
+          id: 'workout-current',
+          name: 'Current workout',
+          status: 'completed',
+          source: 'manual',
+          startedAt: asOf - 10_000,
+          completedAt: asOf,
+          programId: null,
+          programTemplateId: null,
+          programCycleIndex: null,
+        },
+      ]),
+    }),
+  })
+}
+
+function previousExerciseInput(): {
+  id: string
+  workoutId: string
+  exerciseId: string
+} {
+  return { id: 'we-current', workoutId: 'workout-current', exerciseId: BENCH_PRESS_ID }
+}
+
+function installPreviousPerformanceRows(asOf = NOW): void {
+  const current = previousExerciseInput()
+  const previous = { id: 'we-previous', workoutId: 'workout-previous', exerciseId: BENCH_PRESS_ID }
+  mocks.db.workoutExercises.where.mockReturnValue({
+    equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([current, previous]) }),
+  })
+  mocks.db.workouts.bulkGet.mockResolvedValue([
+    {
+      id: 'workout-previous',
+      name: 'Previous workout',
+      status: 'completed',
+      source: 'manual',
+      startedAt: asOf - 20_000,
+      completedAt: asOf - 10_000,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
+    },
+  ])
+  mocks.db.exerciseSets.where.mockReturnValue({
+    aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+    anyOf: vi.fn().mockReturnValue({
+      toArray: vi.fn().mockResolvedValue([set('previous-set', 'we-previous', asOf - 10_000)]),
+    }),
+  })
+}
 
 function set(id: string, workoutExerciseId: string, loggedAt: number): ExerciseSet {
   return {
@@ -66,14 +200,382 @@ function set(id: string, workoutExerciseId: string, loggedAt: number): ExerciseS
   }
 }
 
+// Named wrappers keep the hook calls in custom-hook-shaped functions; oxlint can then apply the
+// Rules of Hooks without mistaking the data table below for a component or hook implementation.
+function usePreviousStateCase() {
+  return usePreviousExercisePerformance(previousExerciseInput())
+}
+
+function useRecoverySnapshotStateCase() {
+  return useRecoverySnapshot()
+}
+
+function useStrengthStateCase() {
+  return useStrength()
+}
+
+function useWeeklyTargetsStateCase() {
+  return useWeeklyTargets()
+}
+
+function useVolumeMixStateCase() {
+  return useVolumeMix()
+}
+
+function useTopExercisesStateCase() {
+  return useTopExercises()
+}
+
+function useWeeklyTargetHistoryStateCase() {
+  return useWeeklyTargetHistory(2)
+}
+
+function useStrengthSeriesStateCase() {
+  return useStrengthSeries(2)
+}
+
+function useStrengthTrendStateCase() {
+  return useStrengthTrend(2)
+}
+
+function useMuscleScoreSeriesStateCase() {
+  return useMuscleScoreSeries(1, 2)
+}
+
+function useExercise1RMSeriesStateCase() {
+  return useExercise1RMSeries(BENCH_PRESS_ID, 2)
+}
+
+function useAchievementsStateCase() {
+  return useAchievements()
+}
+
+function useSettingsDependencyCase() {
+  return useSettings()
+}
+
+function usePlanConfigDependencyCase() {
+  return usePlanConfig()
+}
+
+function useRecoveryDependencyCase() {
+  return useRecovery()
+}
+
+function useStrengthProgramDependencyCase() {
+  return useStrength('program-1')
+}
+
+function useWeeklyTargetsProgramDependencyCase() {
+  return useWeeklyTargets('program-1')
+}
+
+function useVolumeMixProgramDependencyCase() {
+  return useVolumeMix('program-1')
+}
+
+function useTopExercisesProgramDependencyCase() {
+  return useTopExercises('program-1')
+}
+
+function useWeeklyTargetHistoryProgramDependencyCase() {
+  return useWeeklyTargetHistory(8, 'program-1')
+}
+
+function useStrengthSeriesProgramDependencyCase() {
+  return useStrengthSeries(8, 'program-1')
+}
+
+function useStrengthTrendProgramDependencyCase() {
+  return useStrengthTrend(8, 'program-1')
+}
+
+function useMuscleScoreSeriesDependencyCase() {
+  return useMuscleScoreSeries(3, 8)
+}
+
+function useExercise1RMSeriesDependencyCase() {
+  return useExercise1RMSeries(BENCH_PRESS_ID, 8)
+}
+
+interface HookStateCase {
+  label: string
+  invoke: () => unknown
+  prerequisites: unknown[]
+  project?: (result: unknown) => unknown
+  installRows: () => void
+  assertEmpty: (result: unknown) => void
+  assertRows: (result: unknown) => void
+}
+
+interface AnalyticsWindowCase {
+  label: string
+  invoke: () => unknown
+  prerequisites: unknown[]
+  minLoggedAt: number
+}
+
+const hookStateCases: HookStateCase[] = [
+  {
+    label: 'previous performance',
+    invoke: usePreviousStateCase,
+    prerequisites: [],
+    installRows: () => installPreviousPerformanceRows(),
+    assertEmpty: (result) => expect(result).toBeNull(),
+    assertRows: (result) => {
+      expect(result).not.toBeNull()
+      expect((result as { sets: ExerciseSet[] }).sets).toHaveLength(1)
+    },
+  },
+  {
+    label: 'recovery snapshot',
+    invoke: useRecoverySnapshotStateCase,
+    prerequisites: [{ bodyweightKg: 80 }, { experience: 'intermediate' }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      const snapshot = result as { recovery: { recoveredPct: number }[] }
+      expect(snapshot.recovery).toHaveLength(14)
+      expect(snapshot.recovery.every((row) => row.recoveredPct === 100)).toBe(true)
+    },
+    assertRows: (result) => {
+      const snapshot = result as { recovery: { recoveredPct: number }[] }
+      expect(snapshot.recovery.some((row) => row.recoveredPct < 100)).toBe(true)
+    },
+  },
+  {
+    label: 'recovery projection',
+    invoke: useRecoveryDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }, { experience: 'intermediate' }],
+    project: (result) => (result as { recovery: unknown[] }).recovery,
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      const recovery = result as { recoveredPct: number }[]
+      expect(recovery).toHaveLength(14)
+      expect(recovery.every((row) => row.recoveredPct === 100)).toBe(true)
+    },
+    assertRows: (result) => {
+      const recovery = result as { recoveredPct: number }[]
+      expect(recovery.some((row) => row.recoveredPct < 100)).toBe(true)
+    },
+  },
+  {
+    label: 'strength scores',
+    invoke: useStrengthStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      const scores = result as { overall: number; perExercise: Map<string, number> }
+      expect(scores.overall).toBe(0)
+      expect(scores.perExercise.size).toBe(0)
+    },
+    assertRows: (result) => {
+      const scores = result as { overall: number; perExercise: Map<string, number> }
+      expect(scores.overall).toBeGreaterThan(0)
+      expect(scores.perExercise.has(BENCH_PRESS_ID)).toBe(true)
+    },
+  },
+  {
+    label: 'weekly target progress',
+    invoke: useWeeklyTargetsStateCase,
+    prerequisites: [{ goal: 'general' }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      const targets = result as { muscles: { completed: number }[]; overallPct: number }
+      expect(targets.muscles).toHaveLength(14)
+      expect(targets.muscles.every((muscle) => muscle.completed === 0)).toBe(true)
+      expect(targets.overallPct).toBe(0)
+    },
+    assertRows: (result) => {
+      const targets = result as { muscles: { completed: number }[] }
+      expect(targets.muscles.some((muscle) => muscle.completed > 0)).toBe(true)
+    },
+  },
+  {
+    label: 'volume mix',
+    invoke: useVolumeMixStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      const summary = result as { workingSets: number; totalKg: number }
+      expect(summary).toMatchObject({ workingSets: 0, totalKg: 0 })
+    },
+    assertRows: (result) => {
+      const summary = result as { workingSets: number; totalKg: number }
+      expect(summary.workingSets).toBe(1)
+      expect(summary.totalKg).toBeGreaterThan(0)
+    },
+  },
+  {
+    label: 'top exercises',
+    invoke: useTopExercisesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => expect(result).toEqual([]),
+    assertRows: (result) => {
+      expect(result).toHaveLength(1)
+      expect((result as { exerciseId: string }[])[0].exerciseId).toBe(BENCH_PRESS_ID)
+    },
+  },
+  {
+    label: 'weekly target history',
+    invoke: useWeeklyTargetHistoryStateCase,
+    prerequisites: [{ goal: 'general' }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      const history = result as { completed: number }[]
+      expect(history).toHaveLength(2)
+      expect(history.every((week) => week.completed === 0)).toBe(true)
+    },
+    assertRows: (result) => {
+      const history = result as { completed: number }[]
+      expect(history.some((week) => week.completed > 0)).toBe(true)
+    },
+  },
+  {
+    label: 'strength series',
+    invoke: useStrengthSeriesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => expect(result).toEqual([]),
+    assertRows: (result) => expect(result).toHaveLength(1),
+  },
+  {
+    label: 'strength trend',
+    invoke: useStrengthTrendStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => {
+      expect(result).toMatchObject({ series: [] })
+      expect((result as { strength: { overall: number } }).strength.overall).toBe(0)
+    },
+    assertRows: (result) => {
+      expect((result as { series: unknown[] }).series).toHaveLength(1)
+    },
+  },
+  {
+    label: 'muscle score series',
+    invoke: useMuscleScoreSeriesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => expect(result).toEqual([]),
+    assertRows: (result) => expect(result).toHaveLength(1),
+  },
+  {
+    label: 'exercise 1RM series',
+    invoke: useExercise1RMSeriesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    installRows: () => { installAnalyticsRows() },
+    assertEmpty: (result) => expect(result).toEqual([]),
+    assertRows: (result) => expect(result).toHaveLength(1),
+  },
+  {
+    label: 'achievements',
+    invoke: useAchievementsStateCase,
+    prerequisites: [{ workoutsPerWeek: 3 }],
+    installRows: () => { installAchievementRows() },
+    assertEmpty: (result) => {
+      const achievements = result as { totalWorkouts: number; badges: { earned: boolean }[] }
+      expect(achievements.totalWorkouts).toBe(0)
+      expect(achievements.badges.every((badge) => !badge.earned)).toBe(true)
+    },
+    assertRows: (result) => {
+      const achievements = result as { totalWorkouts: number }
+      expect(achievements.totalWorkouts).toBe(1)
+    },
+  },
+]
+
+const analyticsWindowCases: AnalyticsWindowCase[] = [
+  {
+    label: 'recovery',
+    invoke: useRecoverySnapshotStateCase,
+    prerequisites: [{ bodyweightKg: 80 }, { experience: 'intermediate' }],
+    minLoggedAt: NOW - RECOVERY_CONFIG.capacityWindowDays * DAY_MS,
+  },
+  {
+    label: 'current strength',
+    invoke: useStrengthStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: NOW - STRENGTH_CONFIG.recencyWindowDays * DAY_MS,
+  },
+  {
+    label: 'weekly target progress',
+    invoke: useWeeklyTargetsStateCase,
+    prerequisites: [{ goal: 'general' }],
+    minLoggedAt: weekBounds(NOW).start,
+  },
+  {
+    label: 'volume mix',
+    invoke: useVolumeMixStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: weekBounds(NOW).start,
+  },
+  {
+    label: 'top exercises',
+    invoke: useTopExercisesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: weekBounds(NOW).start,
+  },
+  {
+    label: 'weekly target history',
+    invoke: useWeeklyTargetHistoryStateCase,
+    prerequisites: [{ goal: 'general' }],
+    minLoggedAt: weekBounds(NOW).start - DAY_MS * 7,
+  },
+  {
+    label: 'strength series',
+    invoke: useStrengthSeriesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: NOW - (2 * 7 + STRENGTH_CONFIG.recencyWindowDays) * DAY_MS,
+  },
+  {
+    label: 'strength trend',
+    invoke: useStrengthTrendStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: NOW - (2 * 7 + STRENGTH_CONFIG.recencyWindowDays) * DAY_MS,
+  },
+  {
+    label: 'muscle score series',
+    invoke: useMuscleScoreSeriesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: NOW - (2 * 7 + STRENGTH_CONFIG.recencyWindowDays) * DAY_MS,
+  },
+  {
+    label: 'exercise 1RM series',
+    invoke: useExercise1RMSeriesStateCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    minLoggedAt: NOW - (2 * 7 + STRENGTH_CONFIG.recencyWindowDays) * DAY_MS,
+  },
+]
+
+describe('shared hook result states', () => {
+  beforeEach(() => {
+    resetDataMocks()
+  })
+
+  it.each(hookStateCases)('keeps unresolved distinct from a resolved empty result for $label', async (hookCase) => {
+    const { unresolved, query } = captureQuery(hookCase.invoke, hookCase.prerequisites)
+    expect(unresolved).toBeUndefined()
+
+    const resolvedEmpty = hookCase.project
+      ? hookCase.project(await atAsOf(query))
+      : await atAsOf(query)
+    hookCase.assertEmpty(resolvedEmpty)
+  })
+
+  it.each(hookStateCases)('exposes logged or completed rows after the query resolves for $label', async (hookCase) => {
+    const { unresolved, query } = captureQuery(hookCase.invoke, hookCase.prerequisites)
+    expect(unresolved).toBeUndefined()
+    hookCase.installRows()
+
+    const resolvedRows = await atAsOf(query)
+    hookCase.assertRows(hookCase.project ? hookCase.project(resolvedRows) : resolvedRows)
+  })
+})
+
 describe('loadAnalyticsSets', () => {
   beforeEach(() => {
-    mocks.useLiveQuery.mockReset()
-    mocks.db.exerciseSets.toArray.mockReset()
-    mocks.db.exerciseSets.where.mockReset()
-    mocks.db.workouts.toArray.mockReset()
-    mocks.db.workoutExercises.toArray.mockReset()
-    mocks.db.workoutExercises.bulkGet.mockReset().mockResolvedValue([])
+    resetDataMocks()
   })
 
   it('includes a set logged exactly at an inclusive lower boundary', async () => {
@@ -143,22 +645,96 @@ describe('loadAnalyticsSets', () => {
 
 })
 
+describe('analytics time windows', () => {
+  beforeEach(() => {
+    resetDataMocks()
+  })
+
+  it.each(analyticsWindowCases)('loads the inclusive history window required by $label', async (hookCase) => {
+    const { query } = captureQuery(hookCase.invoke, hookCase.prerequisites)
+    const range = rangeRows([])
+
+    await atAsOf(query)
+
+    expect(mocks.db.exerciseSets.where).toHaveBeenCalledWith('loggedAt')
+    expect(range.aboveOrEqual).toHaveBeenCalledWith(hookCase.minLoggedAt)
+  })
+
+  it.each(analyticsWindowCases)('does not expose a future logged row through $label', async (hookCase) => {
+    const current = set('current', 'we-current', NOW)
+    const future = set('future', 'we-future', NOW + 1)
+    const { query } = captureQuery(hookCase.invoke, hookCase.prerequisites)
+    rangeRows([current, future])
+    mocks.db.workoutExercises.bulkGet.mockResolvedValue([
+      { id: 'we-current', exerciseId: BENCH_PRESS_ID },
+      { id: 'we-future', exerciseId: BENCH_PRESS_ID },
+    ])
+
+    await atAsOf(query)
+
+    expect(mocks.db.workoutExercises.bulkGet).toHaveBeenCalledWith(['we-current'])
+  })
+
+  it('keeps a future set out of the selected previous performance', async () => {
+    resetDataMocks()
+    const current = previousExerciseInput()
+    const previous = { id: 'we-previous', workoutId: 'workout-previous', exerciseId: BENCH_PRESS_ID }
+    const { query } = captureQuery(() => usePreviousExercisePerformance(current), [])
+    mocks.db.workoutExercises.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([current, previous]) }),
+    })
+    mocks.db.workouts.bulkGet.mockResolvedValue([{
+      id: 'workout-previous',
+      name: 'Previous workout',
+      status: 'completed',
+      source: 'manual',
+      startedAt: NOW - 20_000,
+      completedAt: NOW - 10_000,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
+    }])
+    mocks.db.exerciseSets.where.mockReturnValue({
+      aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
+      anyOf: vi.fn().mockReturnValue({
+        toArray: vi.fn().mockResolvedValue([
+          set('previous-current', 'we-previous', NOW - 10_000),
+          set('previous-future', 'we-previous', NOW + 1),
+        ]),
+      }),
+    })
+
+    const selected = await atAsOf(query) as { sets: ExerciseSet[] }
+    expect(selected.sets.map((row) => row.id)).toEqual(['previous-current'])
+  })
+
+  it('counts only completed workouts through the captured evaluation time', async () => {
+    resetDataMocks()
+    const completed = {
+      id: 'workout-current',
+      name: 'Current workout',
+      status: 'completed',
+      source: 'manual',
+      startedAt: NOW - 10_000,
+      completedAt: NOW,
+      programId: null,
+      programTemplateId: null,
+      programCycleIndex: null,
+    }
+    const future = { ...completed, id: 'workout-future', completedAt: NOW + 1 }
+    const { query } = captureQuery(() => useAchievements(), [{ workoutsPerWeek: 3 }])
+    mocks.db.workouts.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([completed, future]) }),
+    })
+
+    const achievements = await atAsOf(query) as { totalWorkouts: number }
+    expect(achievements.totalWorkouts).toBe(1)
+  })
+})
+
 describe('dashboard derived hooks', () => {
   beforeEach(() => {
-    mocks.useLiveQuery.mockReset()
-    mocks.db.exerciseSets.toArray.mockReset().mockResolvedValue([])
-    mocks.db.exerciseSets.where.mockReset().mockReturnValue({
-      aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
-    })
-    mocks.db.exerciseSetSegments.where.mockReset().mockReturnValue({
-      anyOf: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
-    })
-    mocks.db.workouts.toArray.mockReset().mockResolvedValue([])
-    mocks.db.workouts.where.mockReset().mockReturnValue({
-      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue([]) }),
-    })
-    mocks.db.workoutExercises.toArray.mockReset().mockResolvedValue([])
-    mocks.db.workoutExercises.bulkGet.mockReset().mockResolvedValue([])
+    resetDataMocks()
   })
 
   async function expectOneCapturedClock(
@@ -323,5 +899,111 @@ describe('query dependencies', () => {
     // Targets are goal-derived and do not use bodyweight, so the goal is the dependency that
     // matters here.
     expect(depsOfLastQuery()).toEqual(['strength', 'program-3'])
+  })
+})
+
+interface DependencyCase {
+  label: string
+  invoke: () => unknown
+  prerequisites: unknown[]
+  dependencies: unknown[]
+}
+
+const dependencyCases: DependencyCase[] = [
+  { label: 'settings rows', invoke: useSettingsDependencyCase, prerequisites: [], dependencies: [] },
+  { label: 'plan rows', invoke: usePlanConfigDependencyCase, prerequisites: [], dependencies: [] },
+  {
+    label: 'previous performance',
+    invoke: usePreviousStateCase,
+    prerequisites: [],
+    dependencies: [BENCH_PRESS_ID, 'we-current', 'workout-current'],
+  },
+  {
+    label: 'recovery snapshot',
+    invoke: useRecoverySnapshotStateCase,
+    prerequisites: [{ bodyweightKg: 80 }, { experience: 'intermediate' }],
+    dependencies: [80, 'intermediate'],
+  },
+  {
+    label: 'recovery projection',
+    invoke: useRecoveryDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }, { experience: 'intermediate' }],
+    dependencies: [80, 'intermediate'],
+  },
+  {
+    label: 'current strength',
+    invoke: useStrengthProgramDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, 'program-1'],
+  },
+  {
+    label: 'weekly target progress',
+    invoke: useWeeklyTargetsProgramDependencyCase,
+    prerequisites: [{ goal: 'general' }],
+    dependencies: ['general', 'program-1'],
+  },
+  {
+    label: 'volume mix',
+    invoke: useVolumeMixProgramDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, 'program-1'],
+  },
+  {
+    label: 'top exercises',
+    invoke: useTopExercisesProgramDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, 'program-1'],
+  },
+  {
+    label: 'weekly target history',
+    invoke: useWeeklyTargetHistoryProgramDependencyCase,
+    prerequisites: [{ goal: 'general' }],
+    dependencies: ['general', 8, 'program-1'],
+  },
+  {
+    label: 'strength series',
+    invoke: useStrengthSeriesProgramDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, 8, 'program-1'],
+  },
+  {
+    label: 'strength trend',
+    invoke: useStrengthTrendProgramDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, 8, 'program-1'],
+  },
+  {
+    label: 'muscle score series',
+    invoke: useMuscleScoreSeriesDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, 3, 8],
+  },
+  {
+    label: 'exercise 1RM series',
+    invoke: useExercise1RMSeriesDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, BENCH_PRESS_ID, 8],
+  },
+  {
+    label: 'achievements',
+    invoke: useAchievementsStateCase,
+    prerequisites: [{ workoutsPerWeek: 3 }],
+    dependencies: [3],
+  },
+]
+
+describe('live query dependency identity', () => {
+  beforeEach(() => {
+    resetDataMocks()
+  })
+
+  it.each(dependencyCases)('includes every input whose change must rerun $label', (hookCase) => {
+    for (const value of hookCase.prerequisites) mocks.useLiveQuery.mockReturnValueOnce(value)
+    mocks.useLiveQuery.mockReturnValue(undefined)
+
+    hookCase.invoke()
+
+    const calls = mocks.useLiveQuery.mock.calls
+    expect(calls[calls.length - 1][1]).toEqual(hookCase.dependencies)
   })
 })
