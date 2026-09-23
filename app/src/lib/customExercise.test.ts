@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCustomExerciseRecord,
+  isCustomExerciseCategory,
   MAX_CUSTOM_SECONDARY_MUSCLES,
   normalizeCustomExerciseAliases,
 } from './customExercise'
@@ -380,5 +381,34 @@ describe('buildCustomExerciseRecord', () => {
       mechanic: null,
       primaryMuscleGroupId: 1,
     }, 'lift')).toThrow(/custom_/i)
+  })
+})
+
+describe('isCustomExerciseCategory', () => {
+  it('accepts the strength category', () => {
+    expect(isCustomExerciseCategory('strength')).toBe(true)
+  })
+
+  it('accepts the cardio category', () => {
+    expect(isCustomExerciseCategory('cardio')).toBe(true)
+  })
+
+  it('accepts the stretching category', () => {
+    expect(isCustomExerciseCategory('stretching')).toBe(true)
+  })
+
+  it.each([
+    ['missing', undefined],
+    ['null', null],
+    ['empty string', ''],
+    ['whitespace string', '  '],
+    ['unsupported string', 'plyometrics'],
+    ['wrong-case string', 'Strength'],
+    ['number', 1],
+    ['boolean', false],
+    ['array', []],
+    ['object', {}],
+  ] as const)('rejects a stored or imported %s category value', (_label, value) => {
+    expect(isCustomExerciseCategory(value)).toBe(false)
   })
 })

@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify the date and category helpers (2026-09-23):** Added direct `dayKeyYMD` coverage
+  at a local-midnight boundary, for a late local evening whose UTC date is already tomorrow, and
+  on both sides of the US spring-forward transition. Existing custom-record tests already covered
+  the accepted category outcomes indirectly; added individual direct assertions for `strength`,
+  `cardio`, and `stretching`, plus missing/null, unsupported, wrong-case, and JSON-compatible
+  wrong-type stored/imported values for `isCustomExerciseCategory`. No production change was
+  needed. Month-conversion and category-guard mutations each reddened their focused tests and were
+  restored.
+
+  Verification: focused helper suite passed (28/28); `npm --prefix app run lint` passed; full
+  suite passed (2,023/2,023 tests; 139/139 files; unhandled=0); `npm --prefix app run build`
+  passed, including the public-build check (1,804 files; 1,746 exercise images); and
+  `git diff --check` passed.
+
 - **P4 — Verify the volume primitives (2026-09-23):** Added direct boundary coverage for
   `isWorkingSet` (warm-up, timed, zero-rep, and valid null-weight/bodyweight rows),
   `segmentsForSet` (foreign-parent and post-`asOf` children), and
