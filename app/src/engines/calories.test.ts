@@ -36,14 +36,58 @@ describe('calories', () => {
   })
 
   it('excludes warm-ups and repless sets from the count', () => {
-    const sets = [set(), set({ id: 'w', isWarmup: true }), set({ id: 'c', reps: null })]
+    const sets = [
+      set(),
+      set({ id: 'w', isWarmup: true }),
+      set({ id: 'typed-warmup', setType: 'warmup' }),
+      set({ id: 'timed', setType: 'timed', reps: 8, durationS: 30 }),
+      set({ id: 'legacy-timed', reps: 8, durationS: 30 }),
+      set({ id: 'repless', reps: null }),
+      set({ id: 'zero-reps', reps: 0 }),
+      set({ id: 'negative-reps', reps: -1 }),
+      set({ id: 'nan-reps', reps: Number.NaN }),
+      set({ id: 'infinite-reps', reps: Number.POSITIVE_INFINITY }),
+    ]
     expect(estimateCalories(sets, 80)).toBe(estimateCalories([set()], 80))
   })
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'returns zero for invalid bodyweight %s',
+    (bodyweightKg) => {
+      const calories = estimateCalories([set()], bodyweightKg)
+      expect(calories).toBe(0)
+      expect(Number.isFinite(calories)).toBe(true)
+      expect(calories).toBeGreaterThanOrEqual(0)
+    },
+  )
 
   it('uses a real duration when provided', () => {
     const sets = [set()]
     const kcalPerMin = (CALORIES_CONFIG.met * 3.5 * 80) / 200
     expect(estimateCalories(sets, 80, 60)).toBe(Math.round(kcalPerMin * 60))
+  })
+
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'falls back to the set-derived duration for invalid override %s',
+    (durationMin) => {
+      const sets = [set(), set({ id: 's2' })]
+      const fallback = estimateCalories(sets, 80)
+      expect(estimateCalories(sets, 80, durationMin)).toBe(fallback)
+    },
+  )
+
+  it('uses custom config values for set-derived duration and calories', () => {
+    const config = { met: 4, secondsPerSet: 30, restSeconds: 30 }
+    const sets = [set(), set({ id: 's2' }), set({ id: 's3' })]
+    expect(estimateDurationMin(sets.length, config)).toBe(3)
+    expect(estimateCalories(sets, 70, undefined, config)).toBe(
+      Math.round(((config.met * 3.5 * 70) / 200) * 3),
+    )
+  })
+
+  it('rounds half calories up exactly after applying a positive duration override', () => {
+    const config = { met: 1, secondsPerSet: 60, restSeconds: 0 }
+    expect(estimateCalories([set()], 200, 1, config)).toBe(4)
   })
 
   it('is 0 with no bodyweight or no working sets', () => {

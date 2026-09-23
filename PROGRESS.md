@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify calorie-estimation boundaries (2026-09-22):** expanded calorie-engine coverage for
+  invalid bodyweights and duration overrides, exact rounding, custom configuration values, and
+  filtering of warm-up, timed, repless, and invalid-rep rows. The pure engine now uses the shared
+  effective-rep contract, rejects non-finite inputs, and returns a finite non-negative result
+  without moving any tunable values out of `CALORIES_CONFIG`. The referenced `Calories-Spec.md`
+  is not present in the repository; the existing Technical Design and Data Model contracts were
+  used, with no new behavior invented beyond their valid-working-set and derived-calorie rules.
+  Verification: focused `npm --prefix app run test -- calories.test.ts --run` passed (**17/17
+  tests; 1/1 file**); `npm --prefix app run lint` passed; `npm --prefix app run test` passed
+  (**1,913/1,913 tests; 139/139 files; unhandled=0**); `npm --prefix app run build` passed,
+  including `[public-build-check] deploy artifact looks safe and installable (1804 files; 1746
+  exercise images)`; and `git diff --check` passed. The build retains the known large-chunk
+  warning.
+
 - **P4 — Deep custom-exercise validation coverage (2026-09-22):** expanded the pure custom-row
   contract tests for trimmed and blank optional text, invalid runtime level/mechanic/category/
   tracking/laterality values, strength-only metadata combinations, alias casing/whitespace,
