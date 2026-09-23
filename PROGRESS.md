@@ -2,6 +2,36 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Toolchain — add V8 coverage and branch-gap report (2026-09-23):** Added the deliberate,
+  easily-reverted dev dependency `@vitest/coverage-v8@4.1.9`, matched to Vitest 4.1.9. The direct
+  package is **24,663 bytes installed**; the lockfile adds 16 package entries (212 changed lines).
+  Added `npm --prefix app run test:coverage` and explicit V8 text/JSON reporting in `vite.config.ts`.
+  This is a reporting tool, not a gate: no threshold was added, and the four existing gates are
+  unchanged. The generated `app/coverage` report is intentionally not committed; rerun the script
+  to regenerate it.
+
+  The full run passed **2,029 tests across 139 files**. Branch-arm coverage was **7,561/9,159
+  (82.6%)** for `app/src` and **4,435/5,275 (84.1%)** for `app/src/lib`, `app/src/engines`, and
+  `app/src/db`. The queue below ranks concrete branch points where at least one arm ran and at
+  least one arm did not; rates are branch arms, not statements.
+
+  | priority | location | result worth queuing |
+  | --- | --- | --- |
+  | P1 | `db/operations.ts:2045-2052`, `sameNumberArray` — **1/5** | Exercise the null-vs-array, length-mismatch, and element-mismatch arms used by cycle-overlay no-op detection; only the identity/equal path ran. |
+  | P1 | `db/operations.ts:2476-2534`, `latestProgressionPerformanceByExerciseAt` — **6/14** | Add cases for empty requested ids, unrelated slots, warm-up/repless-only sessions, and older/equal-timestamp session rejection. |
+  | P1 | `db/operations.ts:6755-6875`, `normalizeProgramExport` — **12/24** | Cover malformed arrays plus missing/revision-mismatched templates, rest-day exercises, duplicate overrides, and missing custom references. |
+  | P1 | `db/operations.ts:6894-7147`, `ensureBackupLinks` — **27/54** | Exercise the backup graph failures for missing provenance/parents, grouped-set segment ownership, custom-exercise references, rest-day exercises, and invalid cycle overrides. |
+  | P1 | `db/operations.ts:6176-6228`, `normalizeBackupSet` — **5/10** | Cover timed-set normalization and nullish multiplier/default-field arms, in addition to the already-covered ordinary strength rows. |
+  | P1 | `db/db.ts:273-368`, `doMigrateLegacyDatabase` — **3/6** | Add migration cases for absent legacy DB, existing current-user data, empty legacy data, and empty-vs-populated table writes. |
+  | P1 | `lib/enhancedWorkoutReport.ts:184-400`, `buildEnhancedWorkoutReport` — **8/16** | Cover missing workout, option/settings fallbacks for bodyweight/experience/goal/units, and the non-default report sections. |
+  | P1 | `engines/replacement.ts:90-120`, `movementReasons` — **6/12** | Add recommendation `less`/`exclude`, consistent/varied recency, and equipment/mechanic reason combinations; current tests hit only the positive/shared cases. |
+  | P1 | `lib/recentPRs.ts:21-76`, `findRecentPersonalRecords` — **5/10** | Cover non-positive estimates, first-vs-existing record replacement, default/zero limits, and timestamp/id tie-break sorting. |
+  | P2 | `engines/generator.ts:421-432`, `exactLoadsForExercise` — **4/8** | Exercise kettlebell, cable, and machine inventories plus the empty-inventory fallback. |
+  | P2 | `features/workout/GroupedSetDraftEditor.tsx:64,69` — **3/6** | Click Add/Remove and edit a non-selected bout so both the draft-array update arm and empty-draft action run. |
+  | P2 | `features/history/ExerciseHistory.tsx:39-61,249-269` — **62/91** | Add loader fixtures for missing/empty/hidden sessions and display rows with partial reps, timed/activity fields, notes, and non-normal set types. |
+  | P2 | `features/library/Library.tsx:65-117` — **113/162** | Exercise each filter exclusion and pick/offline-image action outcome; the current UI fixture covers the happy catalog path. |
+  | P2 | `features/history/Log.tsx:56-113,247-271` — **32/45** | Cover missing map buckets, past-workout duplicate-save guard, empty history, and capped-list/date/calorie display alternatives. |
+
 - **P4 — Verify app routing contracts (2026-09-23):** Added an explicit wildcard route that redirects
   unknown paths to `/`, keeping a malformed or stale URL actionable on Workout Home instead of
   leaving the lifter at React Router's generic route error. Added route-tree tests that render and

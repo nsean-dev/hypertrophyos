@@ -163,6 +163,11 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/testSetup.ts'],
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'json'],
+      reportsDirectory: './coverage',
+    },
     // Vitest 4's default `forks` pool starts a fresh child process for every isolated test file.
     // On this repo's WSL/DrvFS checkout those processes can take longer than Vitest's fixed worker
     // handshake timeout, silently leaving test files unexecuted unless the launcher catches it.
