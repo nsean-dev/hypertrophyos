@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { EXERCISES, findExerciseByName, normalizeExerciseName } from './content'
+import {
+  EXERCISES,
+  findBundledExerciseByName,
+  findExerciseByName,
+  normalizeExerciseName,
+} from './content'
 import { EXERCISE_ALIASES } from './exerciseAliases'
 
 const REPRESENTATIVE_ALIAS_IDS = {
@@ -31,6 +36,32 @@ describe('curated exercise alias map', () => {
 
     for (const [alias, exerciseId] of Object.entries(EXERCISE_ALIASES)) {
       expect(bundledIds.has(exerciseId), `${alias} -> ${exerciseId}`).toBe(true)
+    }
+  })
+
+  it('resolves every alias to exactly one shipped catalog exercise', () => {
+    const bundledExercises = EXERCISES.filter((exercise) => !exercise.isCustom)
+
+    for (const [alias, exerciseId] of Object.entries(EXERCISE_ALIASES)) {
+      const matches = bundledExercises.filter((exercise) => exercise.id === exerciseId)
+      expect(matches, `${alias} -> ${exerciseId} must identify one catalog row`).toHaveLength(1)
+      expect(findBundledExerciseByName(alias)?.id, alias).toBe(exerciseId)
+    }
+  })
+
+  it('does not let an alias shadow a different exercise canonical name', () => {
+    const bundledExercises = EXERCISES.filter((exercise) => !exercise.isCustom)
+
+    for (const [alias, exerciseId] of Object.entries(EXERCISE_ALIASES)) {
+      const normalizedAlias = normalizeExerciseName(alias)
+      const shadowingExercises = bundledExercises.filter((exercise) =>
+        exercise.id !== exerciseId && (
+          exercise.name.trim().toLowerCase() === alias ||
+          normalizeExerciseName(exercise.name) === normalizedAlias
+        ),
+      )
+
+      expect(shadowingExercises, `${alias} must not shadow another canonical exercise`).toEqual([])
     }
   })
 

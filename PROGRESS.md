@@ -2,6 +2,24 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verify shipped exercise alias resolution (2026-09-22):** Added catalog-backed guards for
+  all 69 curated aliases. Every target must identify exactly one bundled catalog exercise and the
+  bundled resolver must return that target; no alias may exact-match or normalize to a different
+  bundled exercise's canonical name. This is test-only alias coverage; set-type resolution remains
+  covered by its existing boundary suite and was intentionally left out of this alias-only task.
+
+  Mutation checks (each mutation made its named guard fail, then was restored):
+
+  | mutation | caught by |
+  | --- | --- |
+  | replace `bayesian curl`'s target with `__missing_catalog_exercise__` | `resolves every alias to exactly one shipped catalog exercise` |
+  | rename `bayesian curl` to the canonical `barbell bench press - medium grip` while retaining the curl target | `does not let an alias shadow a different exercise canonical name` |
+
+  Verification: focused alias suite passed (5/5); `npm --prefix app run lint` passed; full
+  `npm --prefix app test` passed (1,987/1,987 tests; 139/139 files; unhandled=0);
+  `npm --prefix app run build` passed, including the public-build check (1,804 files; 1,746
+  exercise images); and `git diff --check` passed.
+
 - **P4 — Verify shared data hook contracts (2026-09-22):** expanded `hooks.test.ts` from the
   existing boundary/config checks to cover every timestamped analytics hook and the
   `useRecovery` projection. Each now distinguishes unresolved `undefined` from its real
