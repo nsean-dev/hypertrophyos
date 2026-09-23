@@ -49,6 +49,38 @@ describe('summarizeBodyMetrics', () => {
     })
   })
 
+  it('keeps snapshot metadata when every numeric value is absent or invalid', () => {
+    const metrics = [
+      metric('newest-invalid', 30, null, Number.POSITIVE_INFINITY),
+      metric('middle-invalid', 20, Number.NaN, null),
+      metric('oldest-invalid', 10, Number.NEGATIVE_INFINITY, Number.NaN),
+    ]
+
+    expect(summarizeBodyMetrics(metrics)).toEqual({
+      latestSnapshotAt: 30,
+      snapshotCount: 3,
+      bodyweightKg: { latest: null, previous: null, series: [] },
+      bodyFatPct: { latest: null, previous: null, series: [] },
+    })
+  })
+
+  it('selects latest and previous values independently across null gaps and bounds chronological series', () => {
+    const metrics = [
+      metric('newest', 5, null, 30),
+      metric('weight-latest', 4, 84, null),
+      metric('fat-middle', 3, null, 28),
+      metric('weight-previous', 2, 82, null),
+      metric('oldest', 1, 80, 26),
+    ]
+
+    expect(summarizeBodyMetrics(metrics, 2)).toEqual({
+      latestSnapshotAt: 5,
+      snapshotCount: 5,
+      bodyweightKg: { latest: 84, previous: 82, series: [82, 84] },
+      bodyFatPct: { latest: 30, previous: 28, series: [28, 30] },
+    })
+  })
+
   it('uses ids as a deterministic tie-breaker without mutating input order', () => {
     const metrics = [
       metric('tie-a', 10, 80, 18),
@@ -110,6 +142,22 @@ describe('summarizeBodyMetrics', () => {
       expect(result.bodyFatPct.series).toEqual([18, 19, 20])
     },
   )
+
+  it('does not mutate a frozen query result array while sorting snapshots', () => {
+    const metrics = Object.freeze([
+      metric('old', 1, 80, 18),
+      metric('new', 3, 83, 20),
+      metric('middle', 2, 82, 19),
+    ])
+
+    expect(summarizeBodyMetrics(metrics)).toEqual({
+      latestSnapshotAt: 3,
+      snapshotCount: 3,
+      bodyweightKg: { latest: 83, previous: 82, series: [80, 82, 83] },
+      bodyFatPct: { latest: 20, previous: 19, series: [18, 19, 20] },
+    })
+    expect(metrics.map(({ id }) => id)).toEqual(['old', 'new', 'middle'])
+  })
 
   it('returns an empty summary when no snapshots have been recorded', () => {
     expect(summarizeBodyMetrics([])).toEqual({

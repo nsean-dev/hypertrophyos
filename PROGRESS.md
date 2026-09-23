@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Verified body-metric trend boundaries (2026-09-23):** Added focused pure-helper coverage for
+  empty and all-invalid snapshots, snapshot count/latest-timestamp semantics without numeric values,
+  independent bodyweight/body-fat null gaps and chronological point bounds, stable latest/previous
+  selection across gaps and tied timestamps, unusual finite and non-finite point limits, and frozen
+  query-result arrays. Production trend behavior is unchanged. Focused
+  `npm --prefix app run test -- --run src/lib/bodyMetricTrend.test.ts` passed (14/14 tests; 1/1 file;
+  unhandled=0). Required gates: `npm --prefix app run lint` (passed); `npm --prefix app run test`
+  passed (139/139 files; 2,045/2,045 tests; unhandled=0); `npm --prefix app run build` passed
+  (TypeScript, Vite, and public-build validation; 1,804 files; 1,746 exercise images);
+  `git diff --check` (passed).
+
 - **Dispatcher — commit messages come only from a task's `## On success` section (2026-09-23):**
   commit `ffc6b2c` (task 516) landed with the message `done/`. `extract_commit_message` in the
   local, untracked `.agents/dispatch/dispatch.sh` took the first backticked span on any line
