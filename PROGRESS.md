@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened history as-of boundary coverage (2026-09-23):** Expanded the pure history-time
+  contract tests across every null/present authored-timestamp combination, exact inclusive
+  boundaries, future authored and logged rows, finite negative and non-finite as-of values,
+  non-finite row timestamps, frozen readonly source arrays, generic non-set timestamp fields, and
+  completed-versus-live report boundaries. The source-of-truth helpers remain unchanged; filters
+  return new arrays without mutating their inputs. Focused `historyTime.test.ts` passed (20/20).
+  Required gates: `npm --prefix app run lint` (passed); `npm --prefix app run test` passed
+  (139/139 files; 2,042/2,042 tests; unhandled=0); `npm --prefix app run build` passed
+  (TypeScript, Vite, and public-build validation; 1,804 files; 1,746 exercise images);
+  `git diff --check` (passed).
+
 - **Dispatch workflow — stop completed tasks being requeued as orphans (2026-09-23):** Documented
   the verified `active/` → `done/` completion hand-off in `.agents/dispatch/README.md`. The rule is
   explicit: never suppress the move error with `2>/dev/null`; use a no-clobber move and assert that
