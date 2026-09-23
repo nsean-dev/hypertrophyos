@@ -3,6 +3,7 @@
 import '@testing-library/jest-dom/vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { useSyncExternalStore } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { PlanConfig, Program, TemplateExercise, WorkoutTemplate } from '../../types'
@@ -47,6 +48,8 @@ const mocks = vi.hoisted(() => ({
   updateProgramSettings: vi.fn(),
   importProgramJson: vi.fn(),
   plan: undefined as PlanConfig | undefined,
+  planRevision: 0,
+  planListeners: new Set<() => void>(),
   exercises: [
     { id: 'bench', name: 'Barbell Bench Press', category: 'strength' },
     { id: 'squat', name: 'Barbell Squat', category: 'powerlifting' },
@@ -64,11 +67,28 @@ vi.mock('dexie-react-hooks', () => ({
 vi.mock('../../db/db', () => ({
   db: mocks.db,
   MAX_FOCUS_EXERCISES: 3,
-  updatePlanConfig: (...args: unknown[]) => mocks.updatePlanConfig(...args),
+  updatePlanConfig: (patch: Partial<PlanConfig>) => {
+    if (!mocks.plan) throw new Error('Plan fixture was not initialized')
+    mocks.plan = { ...mocks.plan, ...patch }
+    mocks.planRevision += 1
+    for (const listener of mocks.planListeners) listener()
+    return mocks.updatePlanConfig(patch)
+  },
 }))
 
 vi.mock('../../ui/hooks', () => ({
-  usePlanConfig: () => mocks.plan,
+  usePlanConfig: () => {
+    useSyncExternalStore(
+      (listener) => {
+        mocks.planListeners.add(listener)
+        return () => mocks.planListeners.delete(listener)
+      },
+      () => mocks.planRevision,
+      () => mocks.planRevision,
+    )
+    if (!mocks.plan) throw new Error('Plan fixture was not initialized')
+    return mocks.plan
+  },
 }))
 
 vi.mock('../../db/operations', () => ({
@@ -212,6 +232,12 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
   }
 }
 
+beforeEach(() => {
+  mocks.plan = makePlan()
+  mocks.planRevision = 0
+  mocks.planListeners.clear()
+})
+
 function makeProgram(overrides: Partial<Program> = {}): Program {
   return {
     id: 'prog-test',
@@ -255,7 +281,6 @@ function getFieldInput(label: string, role: 'spinbutton' | 'textbox' = 'spinbutt
 
 describe('PlanScreen plan input edges', () => {
   beforeEach(() => {
-    mocks.plan = makePlan()
     mocks.updatePlanConfig.mockReset()
     mocks.updatePlanConfig.mockResolvedValue(undefined)
     mocks.savePlanAsGymProfile.mockReset()
@@ -1863,7 +1888,7 @@ describe('PlanScreen program emphasis editor', () => {
     render(<PlanScreen />)
 
     const add = screen.getByRole('button', { name: 'Add program focus point to Chest' })
-    // Seven presses against a budget of five.
+    // Seven presses against the mocked budget of three.
     for (let press = 0; press < 7; press += 1) await user.click(add)
     await user.click(screen.getByRole('button', { name: 'Generate from current plan' }))
 
@@ -1911,19 +1936,20 @@ describe('PlanScreen program emphasis editor', () => {
     expect(screen.getByRole('button', { name: 'Add program focus point to Back' })).toBeDisabled()
   })
 
-  /*
-   * NOT GUARDED, and deliberately not faked: the GLOBAL plan editor's budget.
-   *
-   * It keeps its own copy of this logic (task 504 found `setFocusPoints` twice), and its literals
-   * were replaced with the constant in the same change - but no test here can catch a reintroduced
-   * one. Its state comes from the mocked `plan`, which never updates between clicks, so every press
-   * writes 1 point instead of accumulating and the budget is never reached. A test asserting the
-   * observed "1" would pass whatever the limit said - a guard that cannot go red.
-   *
-   * Guarding it needs a stateful plan fixture that re-renders on write, which is a harness rebuild
-   * rather than a test. The program editor's clamp and gate ARE guarded above, and both were
-   * verified to redden when a literal is put back.
-   */
+  it('clamps global focus points at the shared budget', async () => {
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    for (let press = 0; press < PROGRAM_FOCUS_POINT_LIMIT + 4; press += 1) {
+      await user.click(screen.getByRole('button', { name: 'Add focus point to Chest' }))
+    }
+
+    expect(mocks.plan?.focusMuscleTargets).toEqual([
+      { muscleGroupId: 1, points: PROGRAM_FOCUS_POINT_LIMIT },
+    ])
+    expect(screen.getByRole('button', { name: 'Add focus point to Back' })).toBeDisabled()
+  })
+
   it('will not let one muscle be both focused and deprioritized', async () => {
     const user = userEvent.setup()
     render(<PlanScreen />)

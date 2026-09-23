@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Make the PlanScreen focus-budget fixture stateful (2026-09-23):** The mocked plan now
+  applies every `updatePlanConfig` patch and notifies a mounted external-store hook, so repeated
+  global focus-point edits accumulate and re-render like the app. Added the missing global-editor
+  clamp guard against the deliberately mocked three-point limit; the prior note saying this area
+  was unguarded is removed. No production change was needed.
+
+  Mutation check: restoring the global clamp's literal `5` made the new guard fail with five stored
+  points instead of the mocked limit of three, then the production line was restored. Focused
+  PlanScreen suite passed (49/49). Final verification: `npm --prefix app run lint` passed; full
+  suite passed (2,000/2,000 tests; 139/139 files; unhandled=0); `npm --prefix app run build` passed,
+  including the public-build check (1,804 files; 1,746 exercise images); and `git diff --check`
+  passed.
+
 - **P4 — Verify non-guided log-card set-entry boundaries (2026-09-22; task 506):** Added focused
   blur-edit coverage for blank, explicit-zero, and non-numeric weight input. Blank and invalid text
   become `null`; an intentional `0` remains `0`, so an invalid entry cannot become a zero-weight set.
