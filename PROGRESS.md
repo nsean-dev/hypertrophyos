@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened portable program-export validation coverage (2026-09-23):** Added behavior-level
+  tests for malformed child collections, mismatched program revisions, foreign program links,
+  invalid cycles, missing template-exercise links, and missing focus-lift custom definitions before
+  additive import. Production validation behavior remains unchanged. Focused `operations.test.ts`
+  passed **325/325 tests; 1/1 file; unhandled=0**. The post-consolidation full suite passed
+  **2,070/2,070 tests; 139/139 files; unhandled=0**; lint, TypeScript, production build, and
+  public-output validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check`
+  passed. Dispatcher intake remains paused and the primary is the only worktree.
+
 - **P4 — Hardened top-exercise insight boundaries (2026-09-23):** Expanded the pure derived-ranking
   coverage for non-finite as-of/bodyweight/limit inputs, exact inclusive as-of rows, invalid reps,
   weights, multipliers, and partial-rep combinations, zero-volume and unresolved metadata, shared

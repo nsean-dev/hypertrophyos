@@ -6273,9 +6273,51 @@ describe('Program JSON export/import', () => {
     expect(() => parseProgramExportJson('{nope')).toThrow(/not valid JSON/i)
   })
 
+  it.each([
+    ['workoutTemplates', 'workoutTemplates must be an array', (fixture: ReturnType<typeof programExportFixture>) => {
+      ;(fixture.data as unknown as Record<string, unknown>).workoutTemplates = null
+    }],
+    ['templateExercises', 'templateExercises must be an array', (fixture: ReturnType<typeof programExportFixture>) => {
+      ;(fixture.data as unknown as Record<string, unknown>).templateExercises = {}
+    }],
+    ['programCycleOverrides', 'programCycleOverrides must be an array', (fixture: ReturnType<typeof programExportFixture>) => {
+      ;(fixture.data as unknown as Record<string, unknown>).programCycleOverrides = {}
+    }],
+  ])('rejects a non-array %s collection before import', (_label, message, mutate) => {
+    const fixture = programExportFixture()
+    mutate(fixture)
+
+    expect(() => normalizeProgramExport(fixture)).toThrow(new RegExp(message, 'i'))
+  })
+
+  it('rejects program revision and cycle links that do not belong to the exported graph', () => {
+    const mismatchedRevision = programExportFixture()
+    ;(mismatchedRevision.data.workoutTemplates[0] as unknown as Record<string, unknown>).programRevision = 1
+    expect(() => normalizeProgramExport(mismatchedRevision)).toThrow(/different program revision/i)
+
+    const wrongProgram = programExportFixture()
+    ;(wrongProgram.data.programCycleOverrides[0] as unknown as Record<string, unknown>).programId = 'other'
+    expect(() => normalizeProgramExport(wrongProgram)).toThrow(/different program/i)
+
+    const invalidCycle = programExportFixture()
+    ;(invalidCycle.data.programCycleOverrides[0] as unknown as Record<string, unknown>).cycleIndex = 4
+    expect(() => normalizeProgramExport(invalidCycle)).toThrow(/invalid cycle/i)
+
+    const missingSlot = programExportFixture()
+    ;(missingSlot.data.programCycleOverrides[0] as unknown as Record<string, unknown>).templateExerciseId = 'missing'
+    expect(() => normalizeProgramExport(missingSlot)).toThrow(/missing template exercise/i)
+  })
+
   it('rejects a portable program custom reference without its definition', () => {
     const fixture = programExportFixture()
     fixture.data.programCycleOverrides[0].exerciseId = 'custom_missing'
+
+    expect(() => normalizeProgramExport(fixture)).toThrow(/missing custom exercise/i)
+  })
+
+  it('rejects a focus-lift custom reference without its definition', () => {
+    const fixture = programExportFixture()
+    fixture.data.program.focusExerciseIds = ['custom_missing']
 
     expect(() => normalizeProgramExport(fixture)).toThrow(/missing custom exercise/i)
   })
