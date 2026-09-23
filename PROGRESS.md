@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deep custom-exercise validation coverage (2026-09-22):** expanded the pure custom-row
+  contract tests for trimmed and blank optional text, invalid runtime level/mechanic/category/
+  tracking/laterality values, strength-only metadata combinations, alias casing/whitespace,
+  unsorted and capped canonical secondary links, inclusive `0..1.25` bodyweight-fraction
+  boundaries, optional-field omission, and caller/output-array independence. The builder now
+  omits `bodyweightLoadFraction` for cardio and stretching rows while retaining the existing
+  numeric validation and strength fallback semantics. No schema, backup-format, logged-set, or
+  derived-engine contract changed. Verification: `npm --prefix app run lint` passed; `npm --prefix
+  app run test` passed (**1,901/1,901 tests; 139/139 files; unhandled=0**); `npm --prefix app run
+  build` passed, including `[public-build-check] deploy artifact looks safe and installable (1804
+  files; 1746 exercise images)`; and `git diff --check` passed.
+
 - **P4 — Add-only workout CSV import and first cycle overrides (2026-09-22):** Continued the
   add-only audit across every remaining `put`/`bulkPut` in `app/src`. Two creation paths were still
   overwrite-capable. Workout CSV import mints fresh `Workout`/`WorkoutExercise`/`ExerciseSet` ids

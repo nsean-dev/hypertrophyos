@@ -131,7 +131,9 @@ export function buildCustomExerciseRecord(input: CustomExerciseInput, id: string
     muscles: canonicalMuscles(input),
     ...(note ? { note } : {}),
     ...(aliases.length > 0 ? { aliases } : {}),
-    ...(input.bodyweightLoadFraction !== undefined ? { bodyweightLoadFraction } : {}),
+    ...(category === 'strength' && input.bodyweightLoadFraction !== undefined
+      ? { bodyweightLoadFraction }
+      : {}),
     ...(category === 'strength' && input.trackingMetric != null
       ? { trackingMetric: input.trackingMetric }
       : {}),
