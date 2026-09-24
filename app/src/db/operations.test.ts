@@ -6179,6 +6179,13 @@ describe('Program JSON export/import', () => {
     expect(fixture).toEqual(before)
   })
 
+  it('defaults an omitted cycle-override collection for legacy program packs', () => {
+    const fixture = programExportFixture()
+    delete (fixture.data as unknown as Record<string, unknown>).programCycleOverrides
+
+    expect(normalizeProgramExport(fixture).data.programCycleOverrides).toEqual([])
+  })
+
   it('preserves valid rest slots and rejects exercise rows under them', () => {
     const fixture = programExportFixture()
     fixture.data.workoutTemplates = [
