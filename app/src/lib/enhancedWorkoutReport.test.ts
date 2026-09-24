@@ -844,6 +844,155 @@ describe('enhancedWorkoutReport', () => {
     expect(report.exercises).toEqual([{ name: 'Unknown Exercise', sets: [expect.any(Object)] }])
     expect(report.prs).toEqual([])
   })
+
+  it('rejects missing workouts and honors explicit report settings', async () => {
+    vi.mocked(db.workouts.get).mockResolvedValue(undefined as never)
+
+    await expect(buildEnhancedWorkoutReport('missing-workout'))
+      .rejects.toThrow('Workout missing-workout not found')
+
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    mockReportFixture({ workout: { completedAt, startedAt: completedAt } })
+    vi.mocked(db.settings.get).mockResolvedValue({ bodyweightKg: Number.NaN, units: 'lb' } as never)
+    vi.mocked(db.planConfig.get).mockResolvedValue({ experience: 'advanced', goal: 'endurance' } as never)
+
+    const report = await buildEnhancedWorkoutReport('current-workout', {
+      bodyweightKg: 82,
+      experience: 'beginner',
+      goal: 'strength',
+    })
+
+    expect(report.durationMin).toBeUndefined()
+    expect(report.units).toBe('lb')
+    const targetCall = vi.mocked(computeWeeklyTargets).mock.calls.slice(-1)[0]
+    expect(targetCall?.[2]).toEqual(expect.objectContaining({ goal: 'strength' }))
+    const recoveryCall = vi.mocked(computeRecovery).mock.calls.slice(-1)[0]
+    expect(recoveryCall?.[2]).toEqual(expect.objectContaining({
+      bodyweightKg: 82,
+      experience: 'beginner',
+    }))
+  })
+
+  it('formats target and recovery thresholds into combined next-session guidance', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('pr-slot', 'bench', 0)
+    const set = reportSet('pr-set', slot.id, 0, completedAt)
+    mockReportFixture({ workout: { completedAt }, workoutExercises: [slot], sets: [set] })
+    vi.mocked(findPRSetIds).mockReturnValue(new Set(['pr-set']))
+    vi.mocked(setEst1RM).mockReturnValue(101)
+    vi.mocked(computeWeeklyTargets).mockReturnValue({
+      overallPct: 125,
+      muscles: [
+        { muscleGroupId: 1, target: 10, completed: 0 },
+        { muscleGroupId: 2, target: 10, completed: 10 },
+        { muscleGroupId: 3, target: 10, completed: 12 },
+      ],
+    })
+    vi.mocked(computeRecovery).mockReturnValue([
+      { muscleGroupId: 3, recoveredPct: 20, fatigue: 7, lastTrainedAt: -1 },
+      { muscleGroupId: 1, recoveredPct: 50, fatigue: Number.NaN, lastTrainedAt: completedAt - 1 },
+      { muscleGroupId: 2, recoveredPct: 75, fatigue: 4, lastTrainedAt: null },
+      { muscleGroupId: 4, recoveredPct: 90, fatigue: 0, lastTrainedAt: null },
+      { muscleGroupId: 5, recoveredPct: 101, fatigue: 1, lastTrainedAt: completedAt },
+    ] as never)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.muscleTargetProgress).toMatchObject({ overallPct: 100, goalsHit: 2, totalMuscles: 3 })
+    expect(report.muscleTargetProgress.muscles).toEqual(expect.arrayContaining([
+      expect.objectContaining({ muscleGroupId: 1, progressPct: 0, status: 'behind' }),
+      expect.objectContaining({ muscleGroupId: 2, progressPct: 100, status: 'met' }),
+      expect.objectContaining({ muscleGroupId: 3, progressPct: 100, status: 'exceeded' }),
+    ]))
+    expect(report.recoveryImpact).toMatchObject({ overallRecovery: 67 })
+    expect(report.recoveryImpact.muscles).toEqual(expect.arrayContaining([
+      expect.objectContaining({ muscleGroupId: 3, recoveredPct: 20, status: 'fatigued', lastTrainedAt: null }),
+      expect.objectContaining({ muscleGroupId: 2, recoveredPct: 75, status: 'recovering' }),
+      expect.objectContaining({ muscleGroupId: 4, recoveredPct: 90, status: 'fresh' }),
+      expect.objectContaining({ muscleGroupId: 5, recoveredPct: 100, status: 'fresh' }),
+    ]))
+    expect(report.nextSessionHints).toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'muscle_focus', priority: 'high' }),
+      expect.objectContaining({ type: 'recovery_advisory', priority: 'high', message: expect.stringContaining('20%') }),
+      expect.objectContaining({ type: 'progression', message: 'New PR set on Mock bench' }),
+      expect.objectContaining({ type: 'recovery_advisory', priority: 'medium', message: 'Overall recovery is 67%' }),
+    ]))
+  })
+
+  it('omits a PR when its estimated one-rep max is not finite', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('invalid-pr-slot', 'bench', 0)
+    const set = reportSet('invalid-pr-set', slot.id, 0, completedAt)
+    mockReportFixture({ workout: { completedAt }, workoutExercises: [slot], sets: [set] })
+    vi.mocked(findPRSetIds).mockReturnValue(new Set(['invalid-pr-set']))
+    vi.mocked(setEst1RM).mockReturnValue(Number.NaN)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.prs).toEqual([])
+    expect(report.nextSessionHints).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ type: 'progression' }),
+    ]))
+  })
+
+  it('serializes optional PR, target, recovery, and priority branches', () => {
+    const text = enhancedReportToText({
+      workoutId: 'text-branches',
+      workoutName: 'Text Branches',
+      completedAt: null,
+      completedExerciseCount: 3,
+      volumeKg: 1800,
+      calories: 0,
+      units: 'lb',
+      prs: [{
+        exerciseId: 'bench',
+        exerciseName: 'Bench',
+        prType: 'est1RM',
+        value: 100,
+        setDetails: { reps: 5, weightKg: 25, multiplier: 1 },
+      }],
+      muscleTargetProgress: {
+        weekStart: 0,
+        weekEnd: 0,
+        muscles: [
+          { muscleGroupId: 1, muscleName: 'Shoulders', target: 10, completed: 0, progressPct: 0, status: 'behind' },
+        ],
+        overallPct: 125,
+        goalsHit: 2.6,
+        totalMuscles: 3.4,
+      },
+      recoveryImpact: {
+        muscles: [],
+        overallRecovery: -1,
+        mostFatiguedMuscles: ['Chest'],
+        mostFreshMuscles: ['Calves'],
+      },
+      nextSessionHints: [
+        { type: 'technique', priority: 'high', message: 'High hint', suggestion: 'Use control' },
+        { type: 'progression', priority: 'medium', message: 'Medium hint' },
+        { type: 'recovery_advisory', priority: 'low', message: 'Low hint' },
+      ],
+      exercises: [{
+        name: 'Bench',
+        sets: [
+          { reps: 8, weightKg: 50, isWarmup: true, multiplier: 2, partialReps: 3, rir: 0, hitFailure: true },
+          { reps: null, weightKg: 0, isWarmup: false, multiplier: 1, setType: 'timed', rir: null, hitFailure: false },
+        ],
+      }],
+    } as unknown as Parameters<typeof enhancedReportToText>[0])
+
+    expect(text).toContain('Not completed')
+    expect(text).toContain('1 exercises - 3968 lb volume')
+    expect(text).toContain('Bench: 5 reps x 55.1 lb (est 1RM: 220.5 lb)')
+    expect(text).toContain('Behind: Shoulders')
+    expect(text).toContain('Most fatigued: Chest')
+    expect(text).toContain('Most fresh: Calves')
+    expect(text).toContain('🔴 High hint')
+    expect(text).toContain('🟡 Medium hint')
+    expect(text).toContain('🟢 Low hint')
+    expect(text).toContain('W1. 8 reps +3 partial x 110.2 lb (x2) · Warm-up - RIR 0, failure')
+    expect(text).toContain('2. - · Timed')
+  })
 })
 
 /*

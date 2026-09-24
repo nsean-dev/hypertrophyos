@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened enhanced workout-report coverage (2026-09-23):** Added behavior-level tests for
+  missing workouts, explicit bodyweight/experience/goal precedence, invalid duration fallback,
+  target and recovery status thresholds, combined next-session advisories, non-finite PR estimates,
+  and optional text serialization branches. Production report behavior remains unchanged. Focused
+  `enhancedWorkoutReport.test.ts` passed **19/19 tests; 1/1 file; unhandled=0**; focused coverage
+  reached **98.85% statements / 88.68% branches**. The full suite passed **2,100/2,100 tests;
+  139/139 files; unhandled=0**; lint, TypeScript, production build, and public-output validation
+  passed (**1,804 files / 1,746 exercise images**); and `git diff --check` passed.
+
 - **P4 — Deepened replacement reason coverage (2026-09-23):** Added behavior-level tests for
   “recommended less” feedback, metadata-free current movements, familiar consistent recency,
   novel varied recency, and exact mechanic/equipment reason matching. Production replacement
