@@ -1245,6 +1245,45 @@ describe('generator', () => {
     })
   })
 
+  it('falls back through the exact-load hierarchy when an equipment inventory is empty', () => {
+    const kettlebellExercise = EXERCISES.find((exercise) => exercise.equipment === 'kettlebells')
+    const cableExercise = EXERCISES.find((exercise) => exercise.equipment === 'cable')
+    const machineExercise = EXERCISES.find((exercise) => exercise.equipment === 'machine')
+    const genericExercise = EXERCISES.find((exercise) => exercise.equipment === 'body only')
+    expect(kettlebellExercise).toBeDefined()
+    expect(cableExercise).toBeDefined()
+    expect(machineExercise).toBeDefined()
+    expect(genericExercise).toBeDefined()
+
+    const plan = {
+      ...PLAN,
+      availableWeightsKg: [100],
+      kettlebellWeightsKg: [12.5],
+      cableWeightsKg: [22.5],
+      machineWeightsKg: [30],
+      machineStationProfiles: [{
+        id: 'empty-station',
+        name: 'Empty station',
+        exerciseIds: [machineExercise!.id],
+        availableWeightsKg: [],
+        loadingIncrementKg: 1.25,
+      }],
+    }
+
+    expect(loadingConstraintsForExercise(plan, kettlebellExercise!)).toMatchObject({
+      availableWeightsKg: [12.5],
+    })
+    expect(loadingConstraintsForExercise(plan, cableExercise!)).toMatchObject({
+      availableWeightsKg: [22.5],
+    })
+    expect(loadingConstraintsForExercise(plan, machineExercise!)).toMatchObject({
+      availableWeightsKg: [30],
+    })
+    expect(loadingConstraintsForExercise(plan, genericExercise!)).toMatchObject({
+      availableWeightsKg: [100],
+    })
+  })
+
   it('passes the configured bar floor only to barbell-loaded exercises', () => {
     const barbellExercise = EXERCISES.find((exercise) => exercise.equipment === 'barbell')
     const ezBarExercise = EXERCISES.find((exercise) => exercise.equipment === 'e-z curl bar')
