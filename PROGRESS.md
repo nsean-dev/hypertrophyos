@@ -2,6 +2,16 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered grouped-set draft editing actions (2026-09-23):** Added a dedicated public-entry
+  component test for adding a bout from an existing draft, removing drafts, editing a non-selected
+  bout (including failure state), removing to an empty list, and adding again with the parent-load
+  fallback. Production grouped-set behavior remains unchanged. Focused
+  `GroupedSetDraftEditor.test.tsx` passed **1/1 test; 1/1 file; unhandled=0** and reached **100%
+  statements, branches, and functions** for `GroupedSetDraftEditor.tsx`. The full suite passed
+  **2,111/2,111 tests; 141/141 files; unhandled=0**; lint, TypeScript, production build, and
+  public-output validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check`
+  passed.
+
 - **P4 — Covered legacy database migration guards (2026-09-23):** Added isolated-module tests for
   no legacy database, current-data preservation, an existing but empty legacy database, all
   populated legacy tables, and sparse-table write guards. The tests also explicitly remove the
