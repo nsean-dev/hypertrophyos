@@ -72,6 +72,16 @@ describe('selectAnalyticsSets', () => {
     expect(selectAnalyticsSets(sets, workoutExercises, workouts, 'program-1')).toEqual([sets[0]])
   })
 
+  it('returns every logged row for the undefined all-workouts scope', () => {
+    const allSets = [...sets, set('orphan-set', 'missing-slot')]
+
+    expect(selectAnalyticsSets(allSets, [], [], undefined)).toBe(allSets)
+  })
+
+  it('keeps an unavailable null scope empty even when matching program data exists', () => {
+    expect(selectAnalyticsSets(sets, workoutExercises, workouts, null)).toEqual([])
+  })
+
   it('excludes sets with missing workout or workout-exercise parents', () => {
     const scopedWorkouts = [workout('program-workout', 'program-1')]
     const scopedWorkoutExercises = [
@@ -111,10 +121,12 @@ describe('selectAnalyticsSets', () => {
     ])
   })
 
-  it('does not duplicate sets when parent references repeat', () => {
+  it('does not duplicate output when parent rows repeat and keeps repeated parent ids', () => {
     const programWorkout = workout('program-workout', 'program-1')
     const programSlot = workoutExercise('program-slot', 'program-workout')
-    const scopedSets = [set('program-set', 'program-slot')]
+    const firstSet = set('program-set-1', 'program-slot')
+    const secondSet = set('program-set-2', 'program-slot')
+    const scopedSets = [firstSet, secondSet]
 
     expect(selectAnalyticsSets(
       scopedSets,
@@ -124,25 +136,32 @@ describe('selectAnalyticsSets', () => {
     )).toEqual(scopedSets)
   })
 
-  it('does not mutate source arrays while selecting a concrete scope', () => {
-    const sourceWorkouts = [workout('program-workout', 'program-1'), workout('other-workout', null)]
+  it('does not mutate source arrays while selecting any scope', () => {
+    const sourceWorkouts = [workout('other-workout', null), workout('program-workout', 'program-1')]
     const sourceWorkoutExercises = [
-      workoutExercise('program-slot', 'program-workout'),
       workoutExercise('other-slot', 'other-workout'),
+      workoutExercise('program-slot', 'program-workout'),
     ]
-    const sourceSets = [set('program-set', 'program-slot'), set('other-set', 'other-slot')]
+    const sourceSets = [set('other-set', 'other-slot'), set('program-set', 'program-slot')]
     const before = structuredClone({ sourceSets, sourceWorkoutExercises, sourceWorkouts })
 
     expect(selectAnalyticsSets(sourceSets, sourceWorkoutExercises, sourceWorkouts, 'program-1')).toEqual([
-      sourceSets[0],
+      sourceSets[1],
     ])
+    expect(selectAnalyticsSets(sourceSets, sourceWorkoutExercises, sourceWorkouts, undefined)).toBe(sourceSets)
+    expect(selectAnalyticsSets(sourceSets, sourceWorkoutExercises, sourceWorkouts, null)).toEqual([])
     expect(sourceSets).toEqual(before.sourceSets)
     expect(sourceWorkoutExercises).toEqual(before.sourceWorkoutExercises)
     expect(sourceWorkouts).toEqual(before.sourceWorkouts)
   })
 
-  it('preserves the all-workouts default and keeps an unavailable scope empty', () => {
-    expect(selectAnalyticsSets(sets, workoutExercises, workouts, undefined)).toBe(sets)
-    expect(selectAnalyticsSets(sets, workoutExercises, workouts, null)).toEqual([])
+  it('returns empty results for empty inputs without requiring parent rows', () => {
+    const emptySets: ExerciseSet[] = []
+    const emptyWorkoutExercises: WorkoutExercise[] = []
+    const emptyWorkouts: Workout[] = []
+
+    expect(selectAnalyticsSets(emptySets, emptyWorkoutExercises, emptyWorkouts, undefined)).toBe(emptySets)
+    expect(selectAnalyticsSets(emptySets, emptyWorkoutExercises, emptyWorkouts, null)).toEqual([])
+    expect(selectAnalyticsSets(emptySets, emptyWorkoutExercises, emptyWorkouts, 'program-1')).toEqual([])
   })
 })

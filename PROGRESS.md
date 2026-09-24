@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened analytics scope selection coverage (2026-09-23):** Expanded pure selector coverage
+  for undefined all-workouts scope (including orphan rows), null unavailable active-program scope,
+  selected-program workout-to-slot filtering, missing parents, repeated parent ids and duplicate
+  parent rows without duplicated output, empty inputs, and source-array immutability across all
+  scope branches. The selector implementation remains unchanged. Focused
+  `npm --prefix app run test -- --run src/lib/analyticsScope.test.ts --maxWorkers=2 --reporter=verbose`
+  passed **8/8 tests; 1/1 file; unhandled=0**. Required gates: `npm --prefix app run lint` passed;
+  `npm --prefix app run test` passed **2,085/2,085 tests; 139/139 files; unhandled=0**;
+  `npm --prefix app run build` passed (TypeScript, Vite, and public-build validation; **1,804 files;
+  1,746 exercise images**); and `git diff --check` passed.
+
 - **P4 — Deepened portable program-export validation coverage (2026-09-23):** Added behavior-level
   tests for malformed child collections, mismatched program revisions, foreign program links,
   invalid cycles, missing template-exercise links, and missing focus-lift custom definitions before
