@@ -2,6 +2,32 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered recovery engine edge arms (2026-09-24):** Added numeric public-entry assertions for
+  missing/zero ordinary and grouped-parent multipliers, zero or absent ordinary weight, non-positive
+  reps and non-finite/zero grouped-segment weight, missing `baseCapacity`/`experienceMult`/
+  `halfLifeHours` entries, warm-up exclusion, and zero-capacity ratio handling. Production recovery
+  behavior and the design docs remain unchanged. Focused `recovery.test.ts` passed **30/30 tests;
+  1/1 file; unhandled=0**.
+
+  Fresh V8 coverage (`npm --prefix app run test:coverage`) changed the named recovery branch-arm
+  counts as follows:
+
+  - `effectiveSetLoad`: **8/10 -> 10/10**
+  - `effectiveSegmentLoad`: **8/11 -> 11/11**
+  - `capacityFor`: **8/10 -> 10/10**
+  - `computeRecovery`: **35/38 -> 38/38**
+  - `recovery.ts` total: **63/73 -> 73/73** (including `decay`: **4/4 -> 4/4**)
+
+  Mutation-check: each of the 10 newly covered arms was temporarily broken and made a focused
+  recovery assertion fail, then restored: both multiplier fallbacks, ordinary invalid weight,
+  grouped non-positive reps, grouped invalid weight, all three config defaults, warm-up skipping,
+  and zero-capacity ratio handling. Coverage output remains uncommitted.
+
+  Gates: `npm --prefix app run lint` PASS (`oxlint`); `npm --prefix app run test -- --run
+  --maxWorkers=2` PASS (**2,206/2,206 tests; 141/141 files; unhandled=0**); `npm --prefix app run
+  build` PASS (TypeScript, Vite, and public-build validation; **1,804 files; 1,746 exercise
+  images**); and `git diff --check` PASS.
+
 - **P4 — Covered remaining backup graph link outcomes (2026-09-24):** Added public
   `normalizeHypertrophyOSBackup` coverage for null saved-workout provenance, valid non-workout
   templates without provenance, missing workout template links, cross-program template and cycle

@@ -99,6 +99,16 @@ describe('effectiveSetLoad', () => {
     expect(effectiveSetLoad(set({ reps: 10, weightKg: 20, multiplier: 2 }), CHEST.id, 80, 0.65)).toBe(400)
   })
 
+  it('defaults missing or zero multipliers and ignores zero or absent weight', () => {
+    const legacySet: Partial<ExerciseSet> = { ...set() }
+    delete legacySet.multiplier
+
+    expect(effectiveSetLoad(legacySet as ExerciseSet, CHEST.id, 80, 0.65)).toBe(640)
+    expect(effectiveSetLoad(set({ multiplier: 0 }), CHEST.id, 80, 0.65)).toBe(640)
+    expect(effectiveSetLoad(set({ weightKg: 0 }), CHEST.id, 80, 0.65)).toBe(0)
+    expect(effectiveSetLoad(set({ weightKg: null }), CHEST.id, 80, 0.65)).toBe(0)
+  })
+
   it('adds half-rep load credit for logged partial reps', () => {
     expect(effectiveSetLoad(set({ reps: 10, partialReps: 2, weightKg: 80 }), CHEST.id, 80, 0.65)).toBe(880)
   })
@@ -151,6 +161,44 @@ describe('effectiveSetLoad', () => {
       80,
       0.65,
     )).toBeCloseTo(6 * 80 * 0.65, 5)
+
+    const legacyParent: Partial<ExerciseSet> = { ...parent }
+    delete legacyParent.multiplier
+    expect(effectiveSegmentLoad(
+      segment({ reps: 5, weightKg: 30 }),
+      legacyParent as ExerciseSet,
+      CHEST.id,
+      80,
+      0.65,
+    )).toBe(150)
+    expect(effectiveSegmentLoad(
+      segment({ reps: 5, weightKg: 30 }),
+      { ...parent, multiplier: 0 },
+      CHEST.id,
+      80,
+      0.65,
+    )).toBe(150)
+    expect(effectiveSegmentLoad(
+      segment({ reps: 0, weightKg: 30 }),
+      parent,
+      CHEST.id,
+      80,
+      0.65,
+    )).toBe(0)
+    expect(effectiveSegmentLoad(
+      segment({ reps: 5, weightKg: Number.NaN }),
+      parent,
+      CHEST.id,
+      80,
+      0.65,
+    )).toBe(0)
+    expect(effectiveSegmentLoad(
+      segment({ reps: 5, weightKg: 0 }),
+      parent,
+      CHEST.id,
+      80,
+      0.65,
+    )).toBe(0)
   })
 })
 
@@ -166,6 +214,42 @@ describe('computeRecovery', () => {
     // recovered = 100 x (1 - 1267/2000) ~= 37
     expect(chest.recoveredPct).toBe(37)
     expect(chest.lastTrainedAt).toBe(NOW - 24 * HOUR)
+  })
+
+  it('uses recovery defaults when muscle config entries are missing', () => {
+    const config = {
+      ...RECOVERY_CONFIG,
+      halfLifeHours: {} as Record<number, number>,
+      baseCapacity: {} as Record<number, number>,
+      experienceMult: {} as typeof RECOVERY_CONFIG.experienceMult,
+    }
+    const chest = computeRecovery([set({ loggedAt: NOW - 36 * HOUR })], map, { ...opts, config })
+      .find((state) => state.muscleGroupId === 1)!
+
+    expect(chest.fatigue).toBeCloseTo(320 / 1500, 10)
+    expect(chest.recoveredPct).toBe(79)
+  })
+
+  it('skips warm-up sets without training or fatiguing the muscle', () => {
+    const chest = computeRecovery([set({ isWarmup: true })], map, opts)
+      .find((state) => state.muscleGroupId === 1)!
+
+    expect(chest.fatigue).toBe(0)
+    expect(chest.recoveredPct).toBe(100)
+    expect(chest.lastTrainedAt).toBeNull()
+  })
+
+  it('uses a zero fatigue ratio when capacity is zero', () => {
+    const config = {
+      ...RECOVERY_CONFIG,
+      baseCapacity: { ...RECOVERY_CONFIG.baseCapacity, 1: 0 },
+    }
+    const chest = computeRecovery([set({ loggedAt: NOW })], map, { ...opts, config })
+      .find((state) => state.muscleGroupId === 1)!
+
+    expect(chest.fatigue).toBe(0)
+    expect(chest.recoveredPct).toBe(100)
+    expect(chest.lastTrainedAt).toBe(NOW)
   })
 
   it('adds valid grouped bouts as fatigue events without increasing the logical set count', () => {
