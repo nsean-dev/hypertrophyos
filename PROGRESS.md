@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered generator request normalization (2026-09-24):** Added public
+  `generateAndCreateWorkout` coverage for string split-day shorthand, nullish options, supported and
+  unsupported split days, the day/muscle-group conflict, malformed/blank/non-string/unavailable/
+  duplicate/empty equipment, and a missing workout-exercise history lookup. Invalid requests assert
+  that history is not read and that no workout or workout-exercise rows are written. Production
+  `operations.ts` behavior and the design docs remain unchanged. The task-scoped 11/22 missed arms
+  for each named normalization helper are now covered; the direct V8 `coverage-final.json`
+  source-range counts were `normalizeGenerateWorkoutOptions` **37/52 -> 51/52** and
+  `getCurrentGeneratorInput` **30/42 -> 33/42** (the remaining raw-map arms are outside the listed
+  cases). Mutation checks made each listed arm fail and restored it: shorthand/nullish fallback,
+  supported/unsupported day handling, the conflict guard, every equipment validation/deduplication
+  arm, and the missing-row guard. Focused `operations.test.ts` passed **351/351 tests**. Gates:
+  `npm --prefix app run lint` passed; `npm --prefix app run test -- --run --maxWorkers=2` passed
+  (**2,132/2,132 tests; 141/141 files; unhandled=0**); `npm --prefix app run build` passed
+  (TypeScript, Vite, and public-build validation; **1,804 files; 1,746 exercise images**); and
+  `git diff --check` passed. No `app/coverage` output was committed.
+
 - **P4 — Covered remaining history Log branch gaps (2026-09-24):** Added rendered-screen coverage for
   repeated set buckets and missing segment/content/timestamp fallbacks, the pending past-workout
   duplicate-submit guard, the resolved empty history action, the final partial capped-list reveal,

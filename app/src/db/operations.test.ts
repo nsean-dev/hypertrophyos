@@ -1118,20 +1118,107 @@ describe('database mutation atomicity', () => {
   })
 
   it('rejects invalid Pick Muscles controls before creating any workout state', async () => {
-    await expect(generateAndCreateWorkout({ muscleGroupIds: [] })).rejects.toThrow(/at least one muscle/i)
-    await expect(generateAndCreateWorkout({ muscleGroupIds: [999] })).rejects.toThrow(/canonical muscle-group ids/i)
-    await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionDurationMin: 9 })).rejects.toThrow(/10 and 180/i)
-    await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionEquipment: [] })).rejects.toThrow(/at least one equipment/i)
-    await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionEquipment: ['missing machine'] })).rejects.toThrow(/not available/i)
-    await expect(generateAndCreateWorkout({
-      muscleGroupIds: [1],
-      sessionBodyweightOnly: true,
-      sessionEquipment: ['barbell'],
-    })).rejects.toThrow(/either bodyweight-only mode or specific equipment/i)
+    const historyRead = vi.spyOn(atomicDb.exerciseSets, 'where').mockImplementation(() => {
+      throw new Error('history should not be read for invalid generator options')
+    })
+    try {
+      await expect(generateAndCreateWorkout({ muscleGroupIds: [] })).rejects.toThrow(/at least one muscle/i)
+      await expect(generateAndCreateWorkout({ muscleGroupIds: [999] })).rejects.toThrow(/canonical muscle-group ids/i)
+      await expect(generateAndCreateWorkout('not-a-split-day' as unknown as Parameters<typeof generateAndCreateWorkout>[0])).rejects.toThrow(
+        /unsupported workout split day/i,
+      )
+      await expect(generateAndCreateWorkout({ day: 'full', muscleGroupIds: [1] })).rejects.toThrow(
+        /either a split day or explicit muscles/i,
+      )
+      await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionDurationMin: 9 })).rejects.toThrow(/10 and 180/i)
+      await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionEquipment: [] })).rejects.toThrow(/at least one equipment/i)
+      await expect(generateAndCreateWorkout({
+        muscleGroupIds: [1],
+        sessionEquipment: 'barbell' as unknown as string[],
+      })).rejects.toThrow(/session equipment must be a list/i)
+      await expect(generateAndCreateWorkout({
+        muscleGroupIds: [1],
+        sessionEquipment: [''],
+      })).rejects.toThrow(/available equipment labels/i)
+      await expect(generateAndCreateWorkout({
+        muscleGroupIds: [1],
+        sessionEquipment: [42 as unknown as string],
+      })).rejects.toThrow(/available equipment labels/i)
+      await expect(generateAndCreateWorkout({ muscleGroupIds: [1], sessionEquipment: ['missing machine'] })).rejects.toThrow(/not available/i)
+      await expect(generateAndCreateWorkout({
+        muscleGroupIds: [1],
+        sessionBodyweightOnly: true,
+        sessionEquipment: ['barbell'],
+      })).rejects.toThrow(/either bodyweight-only mode or specific equipment/i)
+    } finally {
+      historyRead.mockRestore()
+    }
 
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(atomicDb.transactionTables).toEqual([])
+  })
+
+  it('accepts split-day shorthand and nullish options through the public generator entry point', async () => {
+    const splitDayId = await generateAndCreateWorkout('full')
+    expect(await atomicDb.workouts.get(splitDayId)).toMatchObject({
+      id: splitDayId,
+      name: 'Full Body',
+      source: 'generated',
+    })
+
+    atomicDb.reset()
+    const nullOptionsId = await generateAndCreateWorkout(
+      null as unknown as Parameters<typeof generateAndCreateWorkout>[0],
+    )
+    expect(await atomicDb.workouts.get(nullOptionsId)).toMatchObject({
+      id: nullOptionsId,
+      name: 'Push Day',
+      source: 'generated',
+    })
+
+    atomicDb.reset()
+    const undefinedOptionsId = await generateAndCreateWorkout()
+    expect(await atomicDb.workouts.get(undefinedOptionsId)).toMatchObject({
+      id: undefinedOptionsId,
+      name: 'Push Day',
+      source: 'generated',
+    })
+  })
+
+  it('de-duplicates valid session equipment before creating the generated workout', async () => {
+    const workoutId = await generateAndCreateWorkout({
+      muscleGroupIds: [1],
+      sessionEquipment: ['barbell', 'barbell'],
+    })
+
+    const workout = await atomicDb.workouts.get(workoutId) as unknown as Workout
+    expect(workout.generationReasons).toContain(
+      'Session equipment was limited to barbell for this workout.',
+    )
+    expect(workout.generationReasons).not.toContain(
+      'Session equipment was limited to barbell, barbell for this workout.',
+    )
+    expect(await atomicDb.workoutExercises.count()).toBeGreaterThan(0)
+  })
+
+  it('ignores a missing workout-exercise history row while generating a fresh workout', async () => {
+    const orphanSet = loggedSet({
+      id: 'orphan-generator-history-set',
+      workoutExerciseId: 'missing-generator-history-slot',
+      loggedAt: Date.now() - 1_000,
+    })
+    await atomicDb.exerciseSets.put(orphanSet)
+
+    const workoutId = await generateAndCreateWorkout({ muscleGroupIds: [1] })
+
+    expect(await atomicDb.workouts.get(workoutId)).toMatchObject({
+      id: workoutId,
+      source: 'generated',
+      status: 'in_progress',
+    })
+    expect(await atomicDb.exerciseSets.get(orphanSet.id)).toEqual(orphanSet)
+    expect(await atomicDb.workoutExercises.count()).toBeGreaterThan(0)
   })
 
   it('applies one-session overrides without rewriting the saved plan', async () => {
