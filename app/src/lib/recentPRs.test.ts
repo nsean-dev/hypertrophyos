@@ -120,11 +120,27 @@ describe('findRecentPersonalRecords', () => {
       set({ id: 'infinite-time', loggedAt: Number.POSITIVE_INFINITY }),
       set({ id: 'infinite-load', weightKg: Number.POSITIVE_INFINITY }),
       set({ id: 'infinite-reps', reps: Number.POSITIVE_INFINITY }),
+      set({ id: 'negative-multiplier', multiplier: -1 }),
     ]
 
     expect(findRecentPersonalRecords(malformed, mapping, 85, CUTOFF, 3, undefined, NOW)).toEqual([])
     expect(findRecentPersonalRecords([set()], mapping, 85, Number.NaN, 3, undefined, NOW)).toEqual([])
     expect(findRecentPersonalRecords([set()], mapping, 85, CUTOFF, 3, undefined, Number.NaN)).toEqual([])
+  })
+
+  it('normalizes negative limits and restores the default for a non-finite limit', () => {
+    const sets = [
+      set({ id: 'bench-pr', workoutExerciseId: 'bench', weightKg: 90, loggedAt: NOW - DAY_MS }),
+      set({ id: 'pullup-pr', workoutExerciseId: 'pullup', weightKg: null, loggedAt: NOW - 2 * DAY_MS }),
+    ]
+    const mapping = new Map([
+      ['bench', 'Barbell_Bench_Press_-_Medium_Grip'],
+      ['pullup', 'Pullups'],
+    ])
+
+    expect(findRecentPersonalRecords(sets, mapping, 80, CUTOFF, -1, undefined, NOW)).toEqual([])
+    expect(findRecentPersonalRecords(sets, mapping, 80, CUTOFF, Number.NaN, undefined, NOW))
+      .toHaveLength(2)
   })
 })
 
