@@ -2,6 +2,14 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Added a real Dexie schema-upgrade guard (2026-09-23):** Added a fake-IndexedDB test that
+  opens a v1 database through the current v11 schema, verifies all 16 current tables and the
+  compound set-segment index, and confirms legacy workout/set rows survive the upgrade. Production
+  schema behavior remains unchanged. Focused `dbSchema.test.ts` passed **1/1 test; 1/1 file;
+  unhandled=0**. The full suite passed **2,103/2,103 tests; 140/140 files; unhandled=0**; lint,
+  TypeScript, production build, and public-output validation passed (**1,804 files / 1,746 exercise
+  images**); and `git diff --check` passed.
+
 - **P4 — Deepened generator exact-load fallback coverage (2026-09-23):** Added behavior-level tests
   for kettlebell and cable checkpoints, machine inventories when a mapped station has no loads, and
   generic inventory fallback when no equipment-specific list applies. Production generator behavior
