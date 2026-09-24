@@ -32,8 +32,10 @@ logged `ExerciseSet` source of truth.
 - If a focus lift was selected, the session explains whether it came from the user's focus-lift
   list or from the top eligible compound fallback.
 - Exercise reasons identify the primary muscle, movement family/coverage, and relevant
-  continuity, variety, feedback, focus, or activity context. Reasons are deterministic and do not
-  expose internal ranking scores or tunable constants.
+  continuity, variety, feedback, focus, or activity context. A single-primary movement uses
+  `Primary mover for X.`; a movement with multiple primary muscles lists all of them as
+  `Primary movement for X and Y.` (with the canonical order from the exercise record). Reasons
+  are deterministic and do not expose internal ranking scores or tunable constants.
 - Manual, imported, template, program, and on-demand records receive empty arrays because they do
   not have a live generator-selection context. Their existing progression reasons remain intact.
 - Replacing an unlogged exercise clears both exercise-specific progression and selection reasons;

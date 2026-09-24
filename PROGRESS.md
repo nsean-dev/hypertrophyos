@@ -2,6 +2,28 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered generator selection reasons (2026-09-24):** Added public `generateWorkout`
+  assertions for the exact single-primary, multi-primary, consistent/recent, recommend-more, and
+  rating-above-three selection reasons, including deterministic repeated-input output and the
+  neutral 3/5 rating omission. A real explainability defect was exposed: the bundled
+  multi-primary movement was always labeled only for the currently allocated muscle, making the
+  existing all-primary fallback unreachable. Generation now uses that fallback for multi-primary
+  movements, and `Generator-Explainability-Spec.md` documents the exact `Primary movement for X
+  and Y.` contract. No recovery, progression, logging, schema, or backup behavior changed.
+
+  Fresh V8 coverage (`npm --prefix app run test:coverage`) changed `selectionReasonsFor` from
+  **25/32 -> 31/32 branch arms**. The single remaining arm is the defensive no-primary outcome
+  inside the fallback; valid generated strength selections always have at least one primary
+  muscle. Coverage output remains uncommitted.
+
+  Mutation-check: temporarily broke the multi-primary fallback, the single-primary reason,
+  consistent/recent continuity, recommend-more feedback, the rating-above-three threshold, and
+  the at-or-below-three omission; each focused assertion failed, then every mutation was
+  restored. Gates: `npm --prefix app run lint` PASS (`oxlint`); `npm --prefix app run test -- --run
+  --maxWorkers=2` PASS (**2,210/2,210 tests; 141/141 files; unhandled=0**); `npm --prefix app run
+  build` PASS (TypeScript, Vite, and public-build validation; **1,804 files; 1,746 exercise
+  images**); and `git diff --check` PASS.
+
 - **P4 — Covered recovery engine edge arms (2026-09-24):** Added numeric public-entry assertions for
   missing/zero ordinary and grouped-parent multipliers, zero or absent ordinary weight, non-positive
   reps and non-finite/zero grouped-segment weight, missing `baseCapacity`/`experienceMult`/

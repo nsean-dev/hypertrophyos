@@ -1082,12 +1082,20 @@ function selectExercises(
     if (exSets < 1) return false
 
     const ex = pool[0]
+    const primaryMuscleCount = ex.muscles.filter((muscle) => muscle.role === 'primary').length
     used.add(ex.id)
     chosen.push({
       ex,
       primaryMuscle: muscleId,
       sets: exSets,
-      selectionReasons: selectionReasonsFor(ex, input, muscleId, focusOrder),
+      // A movement with multiple primary muscles should explain the complete primary coverage,
+      // rather than claiming that the currently allocated muscle is its only primary target.
+      selectionReasons: selectionReasonsFor(
+        ex,
+        input,
+        primaryMuscleCount > 1 ? undefined : muscleId,
+        focusOrder,
+      ),
     })
     movementSignatureCounts.set(
       exerciseMovementSignature(ex),

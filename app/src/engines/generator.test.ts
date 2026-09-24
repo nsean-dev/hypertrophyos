@@ -126,6 +126,35 @@ function generatedExercise(exerciseId: string, overrides: Partial<GeneratedExerc
   }
 }
 
+const STRENGTH_CATEGORIES = new Set(['strength', 'powerlifting', 'olympic weightlifting', 'strongman'])
+
+function excludeOtherStrengthCandidates(
+  muscleGroupId: number,
+  targetExerciseId: string,
+  equipment: string,
+): Map<string, ExerciseFeedback> {
+  return new Map(
+    EXERCISES
+      .filter((exercise) =>
+        exercise.id !== targetExerciseId &&
+        exercise.equipment === equipment &&
+        STRENGTH_CATEGORIES.has(exercise.category) &&
+        exercise.muscles.some(
+          (muscle) => muscle.muscleGroupId === muscleGroupId && muscle.role === 'primary',
+        ),
+      )
+      .map((exercise) => [exercise.id, {
+        id: `feedback:${exercise.id}`,
+        exerciseId: exercise.id,
+        rating: null,
+        recommendation: 'exclude',
+        restSeconds: null,
+        createdAt: 1,
+        updatedAt: 1,
+      }]),
+  )
+}
+
 describe('generator', () => {
   it('applies transient duration and equipment overrides without mutating the saved plan', () => {
     const resolved = applyGeneratorSessionOverrides(PLAN, {
@@ -249,6 +278,117 @@ describe('generator', () => {
     const gen = generateWorkout(input({ day: 'push', plan: { ...PLAN, exerciseVariability: variability } }))
 
     expect(gen.generationReasons).toContain(reason)
+  })
+
+  it('explains a single-primary selection and keeps the result deterministic', () => {
+    const options = {
+      muscleGroupIds: [1],
+      plan: { ...PLAN, focusExercisesEnabled: false },
+    }
+    const first = generateWorkout(input(options))
+    const second = generateWorkout(input(options))
+    const chestExercise = first.exercises[0]
+
+    expect(first).toEqual(second)
+    expect(chestExercise.selectionReasons).toContain('Primary mover for Chest.')
+  })
+
+  it('lists every primary muscle for a multi-primary movement', () => {
+    const targetId = 'Biceps_Curl_To_Shoulder_Press'
+    const feedback = excludeOtherStrengthCandidates(2, targetId, 'dumbbell')
+    const generated = generateWorkout(input({
+      muscleGroupIds: [2],
+      plan: { ...PLAN, equipment: ['dumbbell'], focusExercisesEnabled: false },
+      exerciseFeedbackById: feedback,
+    }))
+    const target = generated.exercises.find((exercise) => exercise.exerciseId === targetId)
+
+    expect(target).toBeDefined()
+    expect(target?.selectionReasons).toEqual([
+      'Primary movement for Biceps and Shoulders.',
+      'Compound movement supports time-efficient coverage.',
+      'Also credits Triceps, Forearms as secondary work.',
+    ])
+  })
+
+  it('explains continuity for a recently used lift under consistent variability', () => {
+    const targetId = 'Leg_Extensions'
+    const generated = generateWorkout(input({
+      muscleGroupIds: [9],
+      plan: {
+        ...PLAN,
+        equipment: ['machine'],
+        focusExercisesEnabled: false,
+        exerciseVariability: 'consistent',
+      },
+      recentExerciseIds: new Set([targetId]),
+      exerciseFeedbackById: excludeOtherStrengthCandidates(9, targetId, 'machine'),
+    }))
+    const target = generated.exercises.find((exercise) => exercise.exerciseId === targetId)
+
+    expect(target).toBeDefined()
+    expect(target?.selectionReasons).toEqual([
+      'Primary mover for Quadriceps.',
+      'Isolation movement fills targeted muscle volume.',
+      'Kept a recently used lift for continuity.',
+    ])
+  })
+
+  it('explains recommend-more feedback and distinguishes ratings above three', () => {
+    const targetId = 'Leg_Extensions'
+    const plan = {
+      ...PLAN,
+      equipment: ['machine'],
+      focusExercisesEnabled: false,
+    }
+    const supportedFeedback = excludeOtherStrengthCandidates(9, targetId, 'machine')
+    supportedFeedback.set(targetId, {
+      id: `feedback:${targetId}`,
+      exerciseId: targetId,
+      rating: 5,
+      recommendation: 'more',
+      restSeconds: null,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    const supportedInput = {
+      muscleGroupIds: [9],
+      plan,
+      exerciseFeedbackById: supportedFeedback,
+    }
+    const supported = generateWorkout(input(supportedInput))
+    const repeated = generateWorkout(input(supportedInput))
+    const supportedSlot = supported.exercises.find((exercise) => exercise.exerciseId === targetId)
+
+    expect(supported).toEqual(repeated)
+    expect(supportedSlot?.selectionReasons).toEqual([
+      'Primary mover for Quadriceps.',
+      'Isolation movement fills targeted muscle volume.',
+      'Your recommend-more preference supported this choice.',
+      'Your 5/5 exercise rating supported this choice.',
+    ])
+
+    const neutralRatingFeedback = excludeOtherStrengthCandidates(9, targetId, 'machine')
+    neutralRatingFeedback.set(targetId, {
+      id: `feedback:${targetId}`,
+      exerciseId: targetId,
+      rating: 3,
+      recommendation: null,
+      restSeconds: null,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    const neutralRating = generateWorkout(input({
+      ...supportedInput,
+      exerciseFeedbackById: neutralRatingFeedback,
+    }))
+    const neutralSlot = neutralRating.exercises.find((exercise) => exercise.exerciseId === targetId)
+
+    expect(neutralSlot?.selectionReasons).toEqual([
+      'Primary mover for Quadriceps.',
+      'Isolation movement fills targeted muscle volume.',
+    ])
+    expect(neutralSlot?.selectionReasons).not.toContain('Your 3/5 exercise rating supported this choice.')
   })
 
   it.each([
