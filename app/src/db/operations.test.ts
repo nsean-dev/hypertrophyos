@@ -523,6 +523,102 @@ function portableCustomExercise(id = 'custom_exported_press') {
   )
 }
 
+function portableCustomDefinition(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return structuredClone({ ...portableCustomExercise(), ...overrides }) as Record<string, unknown>
+}
+
+type PortableCustomDataMutator = (data: Record<string, unknown>) => void
+
+const portableCustomImportValidationCases: readonly [
+  string,
+  PortableCustomDataMutator,
+  RegExp,
+][] = [
+  ['isCustom false', (data) => {
+    const custom = portableCustomDefinition({ isCustom: false })
+    data.customExercises = [custom]
+  }, /user custom exercise/i],
+  ['source other than user', (data) => {
+    const custom = portableCustomDefinition({ source: 'wger' })
+    data.customExercises = [custom]
+  }, /user custom exercise/i],
+  ['non-empty images', (data) => {
+    const custom = portableCustomDefinition({ images: ['custom.jpg'] })
+    data.customExercises = [custom]
+  }, /images.*empty/i],
+  ['missing muscles', (data) => {
+    const custom = portableCustomDefinition()
+    delete custom.muscles
+    data.customExercises = [custom]
+  }, /muscles.*primary/i],
+  ['empty muscles', (data) => {
+    const custom = portableCustomDefinition({ muscles: [] })
+    data.customExercises = [custom]
+  }, /muscles.*primary/i],
+  ['unexpected primary muscle weight', (data) => {
+    const custom = portableCustomDefinition({
+      muscles: [{ muscleGroupId: 2, role: 'primary', weight: 0.5 }],
+    })
+    data.customExercises = [custom]
+  }, /weight.*role/i],
+  ['two primary muscles', (data) => {
+    const custom = portableCustomDefinition({
+      muscles: [
+        { muscleGroupId: 2, role: 'primary', weight: 1 },
+        { muscleGroupId: 3, role: 'primary', weight: 1 },
+      ],
+    })
+    data.customExercises = [custom]
+  }, /one primary muscle/i],
+  ['zero primary muscles', (data) => {
+    const custom = portableCustomDefinition({
+      muscles: [{ muscleGroupId: 2, role: 'secondary', weight: 0.5 }],
+    })
+    data.customExercises = [custom]
+  }, /one primary muscle/i],
+  ['id without the custom prefix', (data) => {
+    const custom = portableCustomDefinition({ id: 'exported_press' })
+    data.customExercises = [custom]
+  }, /custom_.*prefix/i],
+  ['blank name', (data) => {
+    const custom = portableCustomDefinition({ name: '   ' })
+    data.customExercises = [custom]
+  }, /name.*non-empty/i],
+  ['bundled canonical name', (data) => {
+    const custom = portableCustomDefinition({ name: 'Pushups' })
+    data.customExercises = [custom]
+  }, /duplicates bundled exercise/i],
+  ['duplicate custom names', (data) => {
+    data.customExercises = [
+      portableCustomDefinition({ id: 'custom_first', name: 'Same Portable Press', aliases: [] }),
+      portableCustomDefinition({ id: 'custom_second', name: 'Same Portable Press', aliases: [] }),
+    ]
+  }, /duplicate custom exercise name/i],
+  ['alias matching a bundled exercise', (data) => {
+    const custom = portableCustomDefinition({ aliases: ['Pushups'] })
+    data.customExercises = [custom]
+  }, /matches bundled exercise/i],
+  ['alias matching another custom name', (data) => {
+    data.customExercises = [
+      portableCustomDefinition({ id: 'custom_first', name: 'First Portable Press', aliases: [] }),
+      portableCustomDefinition({
+        id: 'custom_second',
+        name: 'Second Portable Press',
+        aliases: ['First Portable Press'],
+      }),
+    ]
+  }, /conflicts with a custom exercise name/i],
+  ['alias duplicating another custom alias', (data) => {
+    data.customExercises = [
+      portableCustomDefinition({ id: 'custom_first', name: 'First Portable Press', aliases: ['Shared Alias'] }),
+      portableCustomDefinition({ id: 'custom_second', name: 'Second Portable Press', aliases: ['Shared Alias'] }),
+    ]
+  }, /duplicate custom exercise alias/i],
+  ['customExercises not an array', (data) => {
+    data.customExercises = { invalid: true }
+  }, /customExercises must be an array/i],
+]
+
 function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
   return {
     id: 'we_x',
@@ -5979,6 +6075,10 @@ describe('template exercise editing helpers', () => {
 })
 
 describe('Workout template JSON export/import', () => {
+  beforeEach(() => {
+    atomicDb.reset()
+  })
+
   function templateExportFixture() {
     return {
       app: 'HypertrophyOS',
@@ -6017,6 +6117,28 @@ describe('Workout template JSON export/import', () => {
         customExercises: [] as unknown[],
       },
     }
+  }
+
+  async function seedPortableTemplate(
+    customExercises: readonly ReturnType<typeof portableCustomExercise>[],
+  ): Promise<string> {
+    const template = tpl({
+      id: 'wt_custom_validation',
+      name: 'Custom validation template',
+      source: 'manual',
+      sourceWorkoutId: null,
+    })
+    await atomicDb.workoutTemplates.put(template)
+    for (const [index, custom] of customExercises.entries()) {
+      await atomicDb.customExercises.put(custom)
+      await atomicDb.templateExercises.put(te({
+        id: `te_custom_validation_${index}`,
+        templateId: template.id,
+        exerciseId: custom.id,
+        orderIndex: index,
+      }))
+    }
+    return template.id
   }
 
   it('normalizes a portable template file with backup-grade sanitation', () => {
@@ -6110,6 +6232,127 @@ describe('Workout template JSON export/import', () => {
     ])
     expect(result.templateExercises.find((exercise) => exercise.exerciseId === 'custom_2')).toBeDefined()
     expect(result.templateExercises.some((exercise) => exercise.exerciseId === custom.id)).toBe(false)
+  })
+
+  it.each(portableCustomImportValidationCases)(
+    'rejects %s before a portable template import writes anything',
+    async (_name, mutate, error) => {
+      const fixture = templateExportFixture()
+      mutate(fixture.data as unknown as Record<string, unknown>)
+      const before = await backupSourceSnapshot()
+
+      await expect(importWorkoutTemplateJson(JSON.stringify(fixture))).rejects.toThrow(error)
+
+      expect(await backupSourceSnapshot()).toEqual(before)
+      expect(atomicDb.transactionTables).toEqual([])
+    },
+  )
+
+  it('normalizes blank portable aliases away while preserving the usable aliases', () => {
+    const fixture = templateExportFixture()
+    const custom = portableCustomExercise()
+    custom.aliases = ['   ', 'Useful Export Alias']
+    fixture.data.customExercises = [custom]
+
+    const normalized = normalizeWorkoutTemplateExport(fixture)
+
+    expect(normalized.data.customExercises?.[0]?.aliases).toEqual(['Useful Export Alias'])
+  })
+
+  it.each([
+    ['blank persisted name', (customExercises: ReturnType<typeof portableCustomExercise>[]) => {
+      customExercises[0]!.name = '   '
+    }, /must have a name/i],
+    ['bundled persisted name', (customExercises: ReturnType<typeof portableCustomExercise>[]) => {
+      customExercises[0]!.name = 'Pushups'
+    }, /duplicates bundled exercise/i],
+    ['duplicate persisted names', (customExercises: ReturnType<typeof portableCustomExercise>[]) => {
+      customExercises.push(portableCustomExercise('custom_second_validation'))
+      customExercises[1]!.name = customExercises[0]!.name
+      customExercises[1]!.aliases = []
+    }, /duplicate custom exercise name/i],
+    ['alias matching another persisted custom name', (customExercises: ReturnType<typeof portableCustomExercise>[]) => {
+      customExercises[0]!.name = 'First Persisted Press'
+      const second = portableCustomExercise('custom_second_validation')
+      second.name = 'Second Persisted Press'
+      second.aliases = ['First Persisted Press']
+      customExercises.push(second)
+    }, /conflicts with a custom exercise name/i],
+    ['duplicate persisted aliases', (customExercises: ReturnType<typeof portableCustomExercise>[]) => {
+      customExercises[0]!.aliases = ['Shared Persisted Alias']
+      const second = portableCustomExercise('custom_second_validation')
+      second.name = 'Second Persisted Press'
+      second.aliases = ['Shared Persisted Alias']
+      customExercises.push(second)
+    }, /duplicate custom exercise alias/i],
+    ['alias matching a bundled exercise', (customExercises: ReturnType<typeof portableCustomExercise>[]) => {
+      customExercises[0]!.aliases = ['Pushups']
+    }, /matches bundled exercise/i],
+  ] as const)(
+    'rejects %s while exporting a portable custom definition',
+    async (_name, mutate, error) => {
+      const customExercises = [portableCustomExercise('custom_first_validation')]
+      mutate(customExercises)
+      const templateId = await seedPortableTemplate(customExercises)
+      const before = await backupSourceSnapshot()
+
+      await expect(exportWorkoutTemplateJson(templateId)).rejects.toThrow(error)
+
+      expect(await backupSourceSnapshot()).toEqual(before)
+    },
+  )
+
+  it('skips blank aliases while exporting a portable custom definition', async () => {
+    const custom = portableCustomExercise('custom_blank_alias_validation')
+    custom.aliases = ['   ', 'Kept Persisted Alias']
+    const templateId = await seedPortableTemplate([custom])
+    const before = await backupSourceSnapshot()
+
+    const exported = JSON.parse(await exportWorkoutTemplateJson(templateId)) as {
+      data: { customExercises: ReturnType<typeof portableCustomExercise>[] }
+    }
+
+    expect(exported.data.customExercises).toHaveLength(1)
+    expect(exported.data.customExercises[0]?.aliases).toEqual(['   ', 'Kept Persisted Alias'])
+    expect(await backupSourceSnapshot()).toEqual(before)
+  })
+
+  it('rejects a portable export row that does not retain the custom id prefix', async () => {
+    const custom = portableCustomExercise('custom_proxy_validation')
+    const template = tpl({
+      id: 'wt_proxy_validation',
+      name: 'Proxy validation template',
+      source: 'manual',
+      sourceWorkoutId: null,
+    })
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(te({
+      id: 'te_proxy_validation',
+      templateId: template.id,
+      exerciseId: custom.id,
+    }))
+    const before = await backupSourceSnapshot()
+    let idReads = 0
+    const corrupt = new Proxy(custom, {
+      get(target, property, receiver) {
+        if (property === 'id') {
+          idReads += 1
+          return idReads === 1 ? custom.id : 'portable_id_without_prefix'
+        }
+        return Reflect.get(target, property, receiver)
+      },
+    })
+    const read = vi.spyOn(atomicDb.customExercises, 'toArray')
+      .mockResolvedValue([corrupt as unknown as AtomicMemoryRow])
+
+    try {
+      await expect(exportWorkoutTemplateJson(template.id)).rejects.toThrow(/custom_.*prefix/i)
+    } finally {
+      read.mockRestore()
+    }
+
+    expect(idReads).toBeGreaterThan(1)
+    expect(await backupSourceSnapshot()).toEqual(before)
   })
 
   it('rejects a portable template custom exercise reference without its definition', () => {
@@ -6451,6 +6694,20 @@ describe('Program JSON export/import', () => {
     expect(result.programCycleOverrides[0]?.exerciseId).toBe('custom_2')
     expect(result.templateExercises.some((exercise) => exercise.exerciseId === custom.id)).toBe(false)
   })
+
+  it.each(portableCustomImportValidationCases)(
+    'rejects %s before a portable program import writes anything',
+    async (_name, mutate, error) => {
+      const fixture = programExportFixture()
+      mutate(fixture.data as unknown as Record<string, unknown>)
+      const before = await backupSourceSnapshot()
+
+      await expect(importProgramJson(JSON.stringify(fixture))).rejects.toThrow(error)
+
+      expect(await backupSourceSnapshot()).toEqual(before)
+      expect(atomicDb.transactionTables).toEqual([])
+    },
+  )
 
   it('round-trips program emphasis in portable exports while keeping legacy links fresh', () => {
     const base = programExportFixture()
@@ -7821,6 +8078,88 @@ describe('HypertrophyOS JSON backup', () => {
         source: 'user',
       },
     ])
+  })
+
+  it('accepts null custom mechanic and laterality defaults on the backup path', () => {
+    const fixture = v6CustomFixture()
+    const custom = (fixture.data.customExercises as Record<string, unknown>[])[0]!
+    custom.mechanic = null
+    custom.laterality = null
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+    const normalized = backup.data.customExercises[0]
+
+    expect(normalized?.mechanic).toBeNull()
+    expect(normalized).not.toHaveProperty('laterality')
+  })
+
+  it.each([
+    ['isCustom false', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.isCustom = false
+    }, /user custom exercise/i],
+    ['source other than user', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.source = 'wger'
+    }, /user custom exercise/i],
+    ['non-empty images', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.images = ['custom.jpg']
+    }, /images.*empty/i],
+    ['missing muscles', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      delete (fixture.data.customExercises as Record<string, unknown>[])[0]!.muscles
+    }, /muscles.*primary/i],
+    ['empty muscles', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.muscles = []
+    }, /muscles.*primary/i],
+    ['unexpected primary muscle weight', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.muscles = [
+        { muscleGroupId: 2, role: 'primary', weight: 0.5 },
+      ]
+    }, /weight.*role/i],
+    ['two primary muscles', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.muscles = [
+        { muscleGroupId: 2, role: 'primary', weight: 1 },
+        { muscleGroupId: 3, role: 'primary', weight: 1 },
+      ]
+    }, /one primary muscle/i],
+    ['zero primary muscles', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.muscles = [
+        { muscleGroupId: 2, role: 'secondary', weight: 0.5 },
+      ]
+    }, /one primary muscle/i],
+    ['id without the custom prefix', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.id = 'backup_press'
+    }, /custom_.*prefix/i],
+    ['blank name', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.customExercises as Record<string, unknown>[])[0]!.name = '   '
+    }, /name.*non-empty/i],
+    ['duplicate custom names', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      const custom = (fixture.data.customExercises as Record<string, unknown>[])[0]!
+      ;(fixture.data.customExercises as Record<string, unknown>[]).push({
+        ...custom,
+        id: 'custom_second_backup_press',
+        aliases: [],
+      })
+    }, /duplicate.*custom exercise name/i],
+    ['alias matching another custom name', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      const first = (fixture.data.customExercises as Record<string, unknown>[])[0]!
+      first.name = 'First Backup Press'
+      ;(fixture.data.customExercises as Record<string, unknown>[]).push({
+        ...first,
+        id: 'custom_second_backup_press',
+        name: 'Second Backup Press',
+        aliases: ['First Backup Press'],
+      })
+    }, /conflicts with a custom exercise name/i],
+    ['customExercises not an array', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data as Record<string, unknown>).customExercises = { invalid: true }
+    }, /customExercises must be an array/i],
+  ] as const)('rejects %s without writing backup source data', async (_name, mutate, error) => {
+    const fixture = v6CustomFixture()
+    mutate(fixture)
+    const before = await backupSourceSnapshot()
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(error)
+
+    expect(await backupSourceSnapshot()).toEqual(before)
   })
 
   it('restores custom aliases without changing the backup version and rejects collisions', () => {

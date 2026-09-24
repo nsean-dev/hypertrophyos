@@ -5323,3 +5323,28 @@ trimming is unrelated.
 
 Gates: lint green, test green (1800 passed / 128 files), build green, `git diff --check` green for
 these files.
+
+## 2026-09-24 - P4: cover custom exercise import validation
+
+Added rejecting fixtures for custom-exercise backup and portable import validation through the public
+`normalizeHypertrophyOSBackup`, `importWorkoutTemplateJson`, and `importProgramJson` entry points.
+Portable export tests also exercise the public path that validates persisted custom definitions. Each
+fixture asserts an error message naming the malformed field and that the source snapshot and fake
+database remain unchanged. The accepting path now covers blank-alias skipping plus nullable
+`laterality` and `mechanic` defaults. No production change or spec update was needed.
+
+Fresh V8 coverage (`npm --prefix app run test:coverage`) changed the named branch-arm counts as follows:
+
+- `normalizeBackupCustomExercise`: 30/38 -> 38/38 (8 missed -> 0)
+- `ensurePortableCustomExerciseDefinitions`: 10/18 -> 18/18 (8 missed -> 0)
+- overall branch arms: 84.3% -> 84.9% (7797/9183)
+
+Mutation-check: temporarily broke each of the 16 newly covered arms one at a time and confirmed a
+new test failed, then restored the source. The checks covered custom/source, images, missing/empty
+muscles, muscle weight, two/zero primaries, nullable laterality/mechanic, custom ID prefix, blank
+name, bundled name, duplicate name, blank alias skip, custom-name alias collision, duplicate alias,
+and bundled alias validation.
+
+Gates: lint PASS (`oxlint`); test PASS (2187 passed / 141 files, unhandled=0); build PASS
+(`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
+PASS. Coverage output remains uncommitted.
