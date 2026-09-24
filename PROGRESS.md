@@ -2,6 +2,14 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened backup logged-set normalization coverage (2026-09-23):** Added restore-path tests
+  for timed logged sets clearing reps, load, partial reps, and RIR; and for rejecting drop/myo rows
+  that are also warm-ups or timed. Production normalization behavior remains unchanged. Focused
+  `operations.test.ts` passed **346/346 tests; 1/1 file; unhandled=0**. The full suite passed
+  **2,093/2,093 tests; 139/139 files; unhandled=0**; lint, TypeScript, production build, and
+  public-output validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check`
+  passed.
+
 - **P4 — Deepened cycle-overlay schedule equality coverage (2026-09-23):** Added behavior-level tests
   through `updateProgramTemplateExercisePrescription` for null-versus-populated timed schedules,
   unequal legacy-shaped schedule lengths, unequal schedule elements, and equal-but-distinct arrays

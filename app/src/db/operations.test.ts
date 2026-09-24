@@ -6928,6 +6928,42 @@ describe('HypertrophyOS JSON backup', () => {
     expect(normalizeHypertrophyOSBackup(withPlannedDrop).data.workoutExercises[0].setType).toBe('drop')
   })
 
+  it('normalizes a timed logged-set backup and clears strength-only fields', () => {
+    const fixture = backupFixture()
+    Object.assign(fixture.data.exerciseSets[0], {
+      reps: 10,
+      weightKg: 60,
+      durationS: 30,
+      partialReps: 2.6,
+      rir: 5,
+      multiplier: 2,
+      setType: null,
+    })
+
+    expect(normalizeHypertrophyOSBackup(fixture).data.exerciseSets[0]).toMatchObject({
+      setType: 'timed',
+      isWarmup: false,
+      reps: null,
+      weightKg: null,
+      durationS: 30,
+      partialReps: null,
+      rir: null,
+      multiplier: 2,
+    })
+  })
+
+  it.each([
+    ['drop', { setType: 'drop', isWarmup: true }, /warm-up.*drop/i],
+    ['myo', { setType: 'myo', isWarmup: true }, /warm-up.*myo/i],
+    ['timed drop', { setType: 'drop', durationS: 30 }, /timed.*drop/i],
+    ['timed myo', { setType: 'myo', durationS: 30 }, /timed.*myo/i],
+  ])('rejects a backup set that is both %s and incompatible', (_label, patch, error) => {
+    const fixture = backupFixture()
+    Object.assign(fixture.data.exerciseSets[0], patch)
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(error)
+  })
+
   it('is idempotent and does not mutate an already-normalized current backup', () => {
     const once = normalizeHypertrophyOSBackup(v8CycleReplacementFixture())
     const snapshot = structuredClone(once)
