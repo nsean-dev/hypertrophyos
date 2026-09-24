@@ -175,6 +175,11 @@ import {
 } from './db'
 import type { PlanConfig, Settings } from '../types'
 
+async function loadFreshDbModule() {
+  vi.resetModules()
+  return import('./db')
+}
+
 describe('early database schema upgrades', () => {
   beforeEach(async () => {
     vi.restoreAllMocks()
@@ -444,6 +449,88 @@ describe('early database schema upgrades', () => {
       workoutsPerWeek: 3,
       focusExerciseIds: ['legacy-bench'],
     })
+  })
+
+  it('skips migration when the legacy database does not exist', async () => {
+    MockDexie.databases.delete('workout-app')
+    const freshDb = await loadFreshDbModule()
+
+    await freshDb.migrateLegacyDatabase()
+
+    await expect(freshDb.db.workouts.count()).resolves.toBe(0)
+    await expect(freshDb.db.settings.count()).resolves.toBe(0)
+  })
+
+  it('preserves current data when the legacy database also has rows', async () => {
+    const freshDb = await loadFreshDbModule()
+    const current = freshDb.db as unknown as InstanceType<typeof MockDexie>
+    const legacy = new MockDexie('workout-app')
+
+    await current.workouts.put({ id: 'current-workout' })
+    await legacy.workouts.put({ id: 'legacy-workout' })
+
+    await freshDb.migrateLegacyDatabase()
+
+    await expect(current.workouts.toArray()).resolves.toEqual([{ id: 'current-workout' }])
+  })
+
+  it('ignores an existing but empty legacy database', async () => {
+    const freshDb = await loadFreshDbModule()
+    const current = freshDb.db as unknown as InstanceType<typeof MockDexie>
+
+    new MockDexie('workout-app')
+    await freshDb.migrateLegacyDatabase()
+
+    await expect(current.workouts.count()).resolves.toBe(0)
+    await expect(current.settings.count()).resolves.toBe(0)
+  })
+
+  it('copies every populated legacy table into the current database', async () => {
+    const freshDb = await loadFreshDbModule()
+    const current = freshDb.db as unknown as InstanceType<typeof MockDexie>
+    const legacy = new MockDexie('workout-app')
+    const tableNames = [
+      'workouts',
+      'workoutExercises',
+      'exerciseSets',
+      'exerciseSetSegments',
+      'settings',
+      'planConfig',
+      'bodyMetrics',
+      'progressPhotos',
+      'gymProfiles',
+      'gymEquipment',
+      'programs',
+      'workoutTemplates',
+      'templateExercises',
+      'programCycleOverrides',
+      'exerciseFeedback',
+      'customExercises',
+    ] as const
+
+    for (const [index, tableName] of tableNames.entries()) {
+      await legacy[tableName].put({ id: `legacy-${index}` })
+    }
+
+    await freshDb.migrateLegacyDatabase()
+
+    for (const tableName of tableNames) {
+      await expect(current[tableName].count()).resolves.toBe(1)
+    }
+  })
+
+  it('keeps empty write guards inactive when only one legacy table has data', async () => {
+    const freshDb = await loadFreshDbModule()
+    const current = freshDb.db as unknown as InstanceType<typeof MockDexie>
+    const legacy = new MockDexie('workout-app')
+
+    await legacy.bodyMetrics.put({ id: 'legacy-metric' })
+    await freshDb.migrateLegacyDatabase()
+
+    await expect(current.bodyMetrics.count()).resolves.toBe(1)
+    await expect(current.workouts.count()).resolves.toBe(0)
+    await expect(current.settings.count()).resolves.toBe(0)
+    await expect(current.planConfig.count()).resolves.toBe(0)
   })
 
   it('clamps focus exercise ids to unique non-empty values and three selections', async () => {

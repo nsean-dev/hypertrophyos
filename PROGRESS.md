@@ -2,6 +2,16 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered legacy database migration guards (2026-09-23):** Added isolated-module tests for
+  no legacy database, current-data preservation, an existing but empty legacy database, all
+  populated legacy tables, and sparse-table write guards. The tests also explicitly remove the
+  mock legacy database object so the no-database case cannot be mistaken for an empty database.
+  Production migration behavior remains unchanged. Focused `db.test.ts` passed **23/23 tests; 1/1
+  file; unhandled=0**; focused `db.ts` coverage reached **95.33% statements / 89.28% branches**,
+  with all migration branches covered. The full suite passed **2,110/2,110 tests; 140/140 files;
+  unhandled=0**; lint, TypeScript, production build, and public-output validation passed (**1,804
+  files / 1,746 exercise images**); and `git diff --check` passed.
+
 - **P4 — Covered legacy program-pack defaults (2026-09-23):** Added a compatibility test proving
   that a portable program export with no `programCycleOverrides` collection normalizes to an empty
   override list before import. Production import behavior remains unchanged. Focused
