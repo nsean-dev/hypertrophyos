@@ -4952,6 +4952,32 @@ describe('progression history time boundaries', () => {
       ]],
     ]))
   })
+
+  it('keeps a higher-id equal-time session and sorts equal-index sets by logged time', () => {
+    const workoutExercises: Pick<WorkoutExercise, 'id' | 'exerciseId'>[] = [
+      { id: 'we-a', exerciseId: 'bench' },
+      { id: 'we-z', exerciseId: 'bench' },
+      { id: 'we-empty', exerciseId: '' },
+    ]
+    const sets = [
+      loggedSet({ id: 'low-session', workoutExerciseId: 'we-a', loggedAt: 300, reps: 8, weightKg: 80 }),
+      loggedSet({ id: 'high-late', workoutExerciseId: 'we-z', setIndex: 0, loggedAt: 300, reps: 10, weightKg: 100 }),
+      loggedSet({ id: 'high-early', workoutExerciseId: 'we-z', setIndex: 0, loggedAt: 290, reps: 9, weightKg: 90 }),
+      loggedSet({ id: 'empty-exercise', workoutExerciseId: 'we-empty', loggedAt: 300, reps: 8 }),
+    ]
+
+    expect(latestProgressionPerformanceByExerciseAt(
+      workoutExercises,
+      sets,
+      new Set(['bench', '']),
+      300,
+    )).toEqual(new Map([
+      ['bench', [
+        { reps: 9, weightKg: 90, isWarmup: false, rir: null, hitFailure: false },
+        { reps: 10, weightKg: 100, isWarmup: false, rir: null, hitFailure: false },
+      ]],
+    ]))
+  })
 })
 
 describe('recommendTemplateProgression', () => {

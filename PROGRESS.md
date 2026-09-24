@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Closed progression-history tie-break coverage (2026-09-23):** Added a behavior-level test
+  for the empty exercise-id defensive mapping, equal-timestamp session selection, and equal-index
+  set ordering by logged time in `latestProgressionPerformanceByExerciseAt`. Production progression
+  behavior remains unchanged. Focused `operations.test.ts` passed **347/347 tests; 1/1 file;
+  unhandled=0**, and the helper's previously uncovered branch arms are now exercised. The full suite
+  passed **2,104/2,104 tests; 140/140 files; unhandled=0**; lint, TypeScript, production build, and
+  public-output validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check`
+  passed.
+
 - **P4 — Added a real Dexie schema-upgrade guard (2026-09-23):** Added a fake-IndexedDB test that
   opens a v1 database through the current v11 schema, verifies all 16 current tables and the
   compound set-segment index, and confirms legacy workout/set rows survive the upgrade. Production
