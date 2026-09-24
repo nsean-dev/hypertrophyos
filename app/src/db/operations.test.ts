@@ -8130,6 +8130,85 @@ describe('HypertrophyOS JSON backup', () => {
     expect(() => normalizeHypertrophyOSBackup(programWithoutDayLink)).toThrow(/missing program provenance/i)
   })
 
+  it('rejects a workout exercise whose parent workout is missing', () => {
+    const fixture = backupFixture()
+    fixture.data.workoutExercises[0].workoutId = 'missing'
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/missing workout/i)
+  })
+
+  it('rejects a program that points to a missing gym profile', () => {
+    const fixture = v4ProgramFixture()
+    ;(fixture.data.programs as Record<string, unknown>[])[0].gymProfileId = 'missing'
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/missing gym profile/i)
+  })
+
+  it('rejects exercises under a program rest day', () => {
+    const fixture = v4ProgramFixture()
+    ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].isRestDay = true
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/rest day.*cannot contain exercises/i)
+  })
+
+  it.each([
+    ['warm-up parent', (parent: Record<string, unknown>) => {
+      parent.isWarmup = true
+      parent.setType = 'warmup'
+    }, /warm-up set/i],
+    ['non-grouped parent', (parent: Record<string, unknown>) => {
+      parent.setType = 'normal'
+    }, /non-grouped set/i],
+    ['non-contiguous segment indexes', (_parent: Record<string, unknown>, segments: Record<string, unknown>[]) => {
+      segments[0].segmentIndex = 2
+    }, /non-contiguous segment indexes/i],
+    ['duplicate segment indexes', (_parent: Record<string, unknown>, segments: Record<string, unknown>[]) => {
+      segments.push({ ...segments[0], id: 'segment_backup_duplicate' })
+    }, /duplicate or non-contiguous segment indexes/i],
+  ])('rejects a grouped-set backup with a %s', (_label, mutate, error) => {
+    const fixture = v9SetSegmentsFixture()
+    const parent = (fixture.data.exerciseSets as Record<string, unknown>[])[0]
+    const segments = (fixture.data as Record<string, unknown>).exerciseSetSegments as Record<string, unknown>[]
+    mutate(parent, segments)
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(error)
+  })
+
+  it.each([
+    ['an invalid cycle', (override: Record<string, unknown>) => {
+      override.cycleIndex = 8
+    }, /invalid cycle/i],
+    ['a missing program', (override: Record<string, unknown>) => {
+      override.programId = 'missing'
+    }, /missing program/i],
+    ['a duplicate cycle/template key', (_override: Record<string, unknown>, overrides: Record<string, unknown>[]) => {
+      overrides.push({ ...overrides[0], id: 'pco_duplicate' })
+    }, /duplicate program cycle override/i],
+  ])('rejects a backup program cycle override with %s', (_label, mutate, error) => {
+    const fixture = v4ProgramFixture()
+    const overrides = fixture.data.programCycleOverrides as Record<string, unknown>[]
+    mutate(overrides[0], overrides)
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(error)
+  })
+
+  it.each([
+    ['template exercise', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.templateExercises as Record<string, unknown>[])[0].exerciseId = 'custom_missing'
+    }],
+    ['exercise feedback', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.exerciseFeedback as Record<string, unknown>[])[0].exerciseId = 'custom_missing'
+    }],
+    ['cycle override', (fixture: ReturnType<typeof v6CustomFixture>) => {
+      ;(fixture.data.programCycleOverrides as Record<string, unknown>[])[0].exerciseId = 'custom_missing'
+    }],
+  ])('rejects a missing custom link from a %s row', (_label, mutate) => {
+    const fixture = v6CustomFixture()
+    mutate(fixture)
+
+    expect(() => normalizeHypertrophyOSBackup(fixture)).toThrow(/missing custom exercise/i)
+  })
+
   it('rejects an orphan template exercise', () => {
     const f = v2Fixture()
     ;(f.data.templateExercises as { templateId: string }[])[0].templateId = 'missing'

@@ -13,6 +13,15 @@
   `npm --prefix app run build` passed (TypeScript, Vite, and public-build validation; **1,804 files;
   1,746 exercise images**); and `git diff --check` passed.
 
+- **P4 — Deepened backup-graph validation coverage (2026-09-23):** Added behavior-level tests for
+  missing workout parents and program gym profiles, exercises under rest days, grouped-set segment
+  parent/index ownership, invalid or duplicate cycle overrides, and missing custom links on template,
+  feedback, and cycle rows. Production validation behavior remains unchanged. Focused
+  `operations.test.ts` passed **338/338 tests; 1/1 file; unhandled=0**. The full suite passed
+  **2,085/2,085 tests; 139/139 files; unhandled=0**; lint, TypeScript, production build, and
+  public-output validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check`
+  passed.
+
 - **P4 — Deepened portable program-export validation coverage (2026-09-23):** Added behavior-level
   tests for malformed child collections, mismatched program revisions, foreign program links,
   invalid cycles, missing template-exercise links, and missing focus-lift custom definitions before
