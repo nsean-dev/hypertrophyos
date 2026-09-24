@@ -2,6 +2,22 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design/code sync — primary contract audit (2026-09-23):** Re-read the current primary against
+  `Data-Model.md`, `Dataset-Profile.md`, `Recovery-Model-Spec.md`, `Workout-Generator-Spec.md`,
+  `Strength-Scoring-Spec.md`, and the local-first scope/invariant rules. Runtime schema fields,
+  kg-internal storage, normalized 1.0/0.5 muscle links, the 14-group taxonomy, grouped-set
+  recovery/volume handling, future-row boundaries, generator stages/configuration, parent-only
+  strength/PR math, and the no-video/no-social boundary match the shipped code. Two previously
+  identified documentation-only drifts remain: `Data-Model.md` lists display `units` on
+  `PlanConfig` even though the source record is `Settings`, and the design summaries still model
+  persisted `StrengthScore`/weekly/recovery caches plus an `ExerciseSet.is_pr` field while the
+  implementation derives those views from logged source rows on demand. The recommended change
+  is to reconcile the design wording, not add runtime persistence; no design document was changed
+  without confirmation. No source behavior changed. The primary remained clean, the dispatcher
+  remained paused with an empty queue, and the last full gates remain green at **2,111/2,111 tests;
+  141/141 files; unhandled=0**, lint, TypeScript, production build/public-output validation, and
+  `git diff --check`.
+
 - **P4 — Covered grouped-set draft editing actions (2026-09-23):** Added a dedicated public-entry
   component test for adding a bout from an existing draft, removing drafts, editing a non-selected
   bout (including failure state), removing to an empty list, and adding again with the parent-load
