@@ -15,6 +15,17 @@ import ExerciseHistory from './ExerciseHistory'
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
+  exerciseId: 'bench-press' as string | undefined,
+}))
+
+const dbMock = vi.hoisted(() => ({
+  workoutExercises: { where: vi.fn() },
+  exerciseSets: { where: vi.fn() },
+  workouts: { get: vi.fn() },
+}))
+
+const operationsMock = vi.hoisted(() => ({
+  setSegmentsBySet: vi.fn(),
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -23,10 +34,14 @@ vi.mock('dexie-react-hooks', () => ({
 
 vi.mock('react-router', () => ({
   useNavigate: () => mocks.navigate,
-  useParams: () => ({ exerciseId: 'bench-press' }),
+  useParams: () => ({ exerciseId: mocks.exerciseId }),
 }))
 
-vi.mock('../../db/db', () => ({ db: {} }))
+vi.mock('../../db/db', () => ({ db: dbMock }))
+
+vi.mock('../../db/operations', () => ({
+  setSegmentsBySet: (...args: unknown[]) => operationsMock.setSegmentsBySet(...args),
+}))
 
 vi.mock('../../db/content', () => ({
   getExercise: vi.fn(),
@@ -191,9 +206,25 @@ function mockHistoryQueries(sessions: HistorySession[]): void {
     (String(query).includes('setSegmentsBySet') ? new Map() : sessions) as never)
 }
 
+function captureSessionQuery(): { query: () => Promise<unknown> } {
+  let query: (() => Promise<unknown>) | undefined
+  vi.mocked(useLiveQuery).mockImplementation((candidate) => {
+    if (!query) query = candidate as () => Promise<unknown>
+    return undefined as never
+  })
+  renderExerciseHistory()
+  if (!query) throw new Error('Exercise history query was not registered')
+  return { query }
+}
+
 describe('ExerciseHistory', () => {
   beforeEach(() => {
     mocks.navigate.mockReset()
+    mocks.exerciseId = 'bench-press'
+    dbMock.workoutExercises.where.mockReset()
+    dbMock.exerciseSets.where.mockReset()
+    dbMock.workouts.get.mockReset()
+    operationsMock.setSegmentsBySet.mockReset().mockResolvedValue(new Map())
     vi.mocked(getExercise).mockReset().mockReturnValue(EXERCISE)
     vi.mocked(useSettings).mockReset().mockReturnValue(SETTINGS)
     vi.mocked(usePlanConfig).mockReset().mockReturnValue(PLAN)
@@ -228,6 +259,101 @@ describe('ExerciseHistory', () => {
 
     expect(screen.getByRole('status', { name: 'Loading exercise history' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: EXERCISE.name })).not.toBeInTheDocument()
+  })
+
+  it('explains a missing exercise and returns to the library', async () => {
+    mocks.exerciseId = undefined
+    vi.mocked(getExercise).mockReturnValue(undefined)
+    const user = userEvent.setup()
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('Exercise not found')).toBeVisible()
+    expect(screen.getByText('This exercise is no longer available. Return to the library and choose another one.')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Open exercise library' }))
+    expect(mocks.navigate).toHaveBeenCalledWith('/library')
+  })
+
+  it('loads only visible logged rows, applies workout fallbacks, and sorts newest first', async () => {
+    const now = Date.now()
+    const newestSet = exerciseSet('set-newest', 0, { workoutExerciseId: 'we-newest', loggedAt: now - 100 })
+    const olderSet = exerciseSet('set-older', 0, { workoutExerciseId: 'we-older', loggedAt: now - 500 })
+    const missingWorkoutSet = exerciseSet('set-missing-workout', 0, {
+      workoutExerciseId: 'we-missing-workout',
+      loggedAt: now - 300,
+    })
+    const futureSet = exerciseSet('set-future', 0, {
+      workoutExerciseId: 'we-future-set',
+      loggedAt: now + 100_000,
+    })
+    const hiddenWorkoutSet = exerciseSet('set-hidden-workout', 0, {
+      workoutExerciseId: 'we-hidden-workout',
+      loggedAt: now - 400,
+    })
+    const workoutExercises = [
+      { ...WORKOUT_EXERCISE, id: 'we-older', workoutId: 'w-older' },
+      { ...WORKOUT_EXERCISE, id: 'we-hidden-workout', workoutId: 'w-hidden' },
+      { ...WORKOUT_EXERCISE, id: 'we-future-set', workoutId: 'w-future-set' },
+      { ...WORKOUT_EXERCISE, id: 'we-missing-workout', workoutId: 'w-missing' },
+      { ...WORKOUT_EXERCISE, id: 'we-newest', workoutId: 'w-newest' },
+      { ...WORKOUT_EXERCISE, id: 'we-no-sets', workoutId: 'w-no-sets' },
+    ]
+    const setsByWorkoutExercise = new Map([
+      ['we-older', [olderSet]],
+      ['we-hidden-workout', [hiddenWorkoutSet]],
+      ['we-future-set', [futureSet]],
+      ['we-missing-workout', [missingWorkoutSet]],
+      ['we-newest', [newestSet]],
+      ['we-no-sets', []],
+    ])
+    const workouts = new Map([
+      ['w-older', { name: 'Older workout', startedAt: now - 500, completedAt: null }],
+      ['w-hidden', { name: 'Future completion', startedAt: now - 400, completedAt: now + 100_000 }],
+      ['w-future-set', { name: 'Future set workout', startedAt: now, completedAt: null }],
+      ['w-newest', { name: 'Newest workout', startedAt: now - 100, completedAt: now - 100 }],
+      ['w-no-sets', { name: 'Empty workout', startedAt: now - 50, completedAt: now - 50 }],
+    ])
+
+    dbMock.workoutExercises.where.mockReturnValue({
+      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue(workoutExercises) }),
+    })
+    dbMock.exerciseSets.where.mockImplementation(() => ({
+      equals: (workoutExerciseId: string) => ({
+        sortBy: vi.fn().mockResolvedValue(setsByWorkoutExercise.get(workoutExerciseId) ?? []),
+      }),
+    }))
+    dbMock.workouts.get.mockImplementation((workoutId: string) => Promise.resolve(workouts.get(workoutId)))
+
+    const { query } = captureSessionQuery()
+    const result = await query() as HistorySession[]
+
+    expect(result.map((session) => session.workoutName)).toEqual([
+      'Newest workout',
+      'Workout',
+      'Older workout',
+    ])
+    expect(result.map((session) => session.date)).toEqual([
+      now - 100,
+      now - 300,
+      now - 500,
+    ])
+    expect(result[1].sets).toEqual([missingWorkoutSet])
+  })
+
+  it('loads grouped-set child bouts for the currently resolved sessions', async () => {
+    const session = historySession({ sets: [exerciseSet('set-with-bouts', 0)] })
+    const callbacks: Array<() => Promise<unknown>> = []
+    vi.mocked(useLiveQuery).mockImplementation((candidate) => {
+      callbacks.push(candidate as () => Promise<unknown>)
+      return callbacks.length === 1 ? [session] as never : undefined as never
+    })
+
+    renderExerciseHistory()
+    expect(callbacks).toHaveLength(2)
+
+    await callbacks[1]()
+    expect(operationsMock.setSegmentsBySet).toHaveBeenCalledWith(['set-with-bouts'])
   })
 
   it('renders the empty history state and navigates back', async () => {
