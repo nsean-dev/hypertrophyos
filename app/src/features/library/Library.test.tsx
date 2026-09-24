@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import type { ComponentProps } from 'react'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createCustomExercise } from '../../db/operations'
 import Library from './Library'
 
 const testData = vi.hoisted(() => {
@@ -19,7 +21,7 @@ const testData = vi.hoisted(() => {
     equipment: 'dumbbell',
     category: 'strength',
     instructions: [],
-    images: ['incline-dumbbell-press/start.jpg'],
+    images: ['incline-dumbbell-press/start.jpg', 'incline-dumbbell-press/end.jpg'],
     muscles: [
       { muscleGroupId: 1, role: 'primary', weight: 1 },
       { muscleGroupId: 3, role: 'secondary', weight: 0.5 },
@@ -69,6 +71,10 @@ const offlineImageMocks = vi.hoisted(() => ({
   cacheImageUrls: vi.fn(),
 }))
 
+const errorMocks = vi.hoisted(() => ({
+  reportError: vi.fn(),
+}))
+
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }))
@@ -96,12 +102,38 @@ vi.mock('../../lib/offlineImages', () => ({
   LIBRARY_OFFLINE_EXERCISE_LIMIT: 50,
 }))
 
-function renderLibrary() {
+vi.mock('../../ui/errors', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../ui/errors')>()
+  return {
+    ...actual,
+    reportError: (...args: unknown[]) => errorMocks.reportError(...args),
+  }
+})
+
+function DetailRoute() {
+  const location = useLocation()
+  return (
+    <>
+      <h1>Exercise detail</h1>
+      <p data-testid="detail-location">{location.pathname}{location.search}</p>
+    </>
+  )
+}
+
+function renderLibrary({
+  initialEntries = ['/library'],
+  onPick,
+  pickMode = false,
+}: {
+  initialEntries?: string[]
+  onPick?: ComponentProps<typeof Library>['onPick']
+  pickMode?: boolean
+} = {}) {
   return render(
-    <MemoryRouter initialEntries={['/library']}>
+    <MemoryRouter initialEntries={initialEntries}>
       <Routes>
-        <Route path="/library" element={<Library />} />
-        <Route path="/library/:exerciseId" element={<h1>Exercise detail</h1>} />
+        <Route path="/library" element={<Library onPick={onPick} pickMode={pickMode} />} />
+        <Route path="/library/:exerciseId" element={<DetailRoute />} />
       </Routes>
     </MemoryRouter>,
   )
@@ -115,11 +147,13 @@ describe('Library exercise entries', () => {
   beforeEach(() => {
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
     offlineImageMocks.cacheImageUrls.mockReset().mockResolvedValue({
-      requested: 1,
-      saved: 1,
+      requested: 2,
+      saved: 2,
       failed: 0,
       unsupported: false,
     })
+    errorMocks.reportError.mockReset()
+    vi.mocked(createCustomExercise).mockReset().mockResolvedValue('custom-new')
   })
 
   it('keeps bundled exercises available while custom content is unresolved', () => {
@@ -151,6 +185,20 @@ describe('Library exercise entries', () => {
     expect(screen.queryByText('Showing 3 of 3 exercises')).toBeNull()
   })
 
+  it('clears the search and filters from the filtered empty state', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.selectOptions(screen.getByDisplayValue('All equipment'), 'dumbbell')
+    await user.type(screen.getByPlaceholderText('Search exercises...'), 'not an exercise')
+
+    await user.click(await screen.findByRole('button', { name: 'Clear search and filters' }))
+
+    await waitFor(() => expect(screen.getByText('Showing 3 of 3 exercises')).toBeVisible())
+    expect(screen.getByPlaceholderText('Search exercises...')).toHaveValue('')
+    expect(screen.getByDisplayValue('All equipment')).toHaveValue('')
+  })
+
   it('applies active equipment and category filters to the result list', async () => {
     const user = userEvent.setup()
     renderLibrary()
@@ -165,6 +213,55 @@ describe('Library exercise entries', () => {
     expect(screen.getByRole('button', { name: 'Clear all filters' })).toBeVisible()
     expect(screen.getByText(/Equipment: dumbbell/)).toBeVisible()
     expect(screen.getByText(/Category: strength/)).toBeVisible()
+  })
+
+  it('applies every filter control and clears each active filter chip', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.selectOptions(screen.getByDisplayValue('All muscles'), '1')
+    await user.selectOptions(screen.getByDisplayValue('All equipment'), 'dumbbell')
+    await user.selectOptions(screen.getByDisplayValue('All levels'), 'intermediate')
+    await user.selectOptions(screen.getByDisplayValue('All mechanics'), 'compound')
+    await user.selectOptions(screen.getByDisplayValue('All forces'), 'push')
+    await user.selectOptions(screen.getByDisplayValue('All categories'), 'strength')
+    await user.click(screen.getByRole('button', { name: 'Push' }))
+
+    expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear muscle filter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear equipment filter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear level filter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear mechanic filter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear force filter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear category filter' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Clear movement pattern filter' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Clear muscle filter' }))
+    await user.click(screen.getByRole('button', { name: 'Clear equipment filter' }))
+    await user.click(screen.getByRole('button', { name: 'Clear level filter' }))
+    await user.click(screen.getByRole('button', { name: 'Clear mechanic filter' }))
+    await user.click(screen.getByRole('button', { name: 'Clear force filter' }))
+    await user.click(screen.getByRole('button', { name: 'Clear category filter' }))
+    await user.click(screen.getByRole('button', { name: 'Clear movement pattern filter' }))
+
+    expect(screen.getByText('Showing 3 of 3 exercises')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Clear all filters' })).toBeNull()
+  })
+
+  it('toggles a movement pattern filter and exposes its pressed state', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    const push = screen.getByRole('button', { name: 'Push' })
+    expect(push).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(push)
+    expect(push).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible()
+
+    await user.click(push)
+    expect(push).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('Showing 3 of 3 exercises')).toBeVisible()
   })
 
   it('shows an exercise equipment label and canonical muscle labels', () => {
@@ -207,6 +304,56 @@ describe('Library exercise entries', () => {
     expect(screen.getByRole('heading', { name: 'Exercise detail' })).toBeVisible()
   })
 
+  it('keeps the workout picker route in the detail URL', async () => {
+    const user = userEvent.setup()
+    renderLibrary({ initialEntries: ['/library?pick=workout-42'] })
+
+    expect(screen.getByRole('heading', { name: 'Add exercise' })).toBeVisible()
+    expect(getExerciseCard('Incline Dumbbell Press')).toHaveTextContent('+')
+
+    await user.click(getExerciseCard('Incline Dumbbell Press'))
+
+    expect(screen.getByTestId('detail-location')).toHaveTextContent(
+      '/library/incline-dumbbell-press?pick=workout-42',
+    )
+  })
+
+  it('uses the direct picker callback without navigating', async () => {
+    const user = userEvent.setup()
+    const onPick = vi.fn()
+    renderLibrary({ onPick })
+
+    await user.click(getExerciseCard('Incline Dumbbell Press'))
+
+    expect(onPick).toHaveBeenCalledWith(testData.exercises[0])
+    expect(screen.getByRole('heading', { name: 'Exercise library' })).toBeVisible()
+  })
+
+  it('opens and cancels the custom exercise form', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.click(screen.getByRole('button', { name: '+ Custom exercise' }))
+    expect(screen.getByRole('heading', { name: 'Create custom exercise' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.queryByRole('heading', { name: 'Create custom exercise' })).toBeNull()
+  })
+
+  it('navigates to a newly created custom exercise while preserving picker context', async () => {
+    const user = userEvent.setup()
+    renderLibrary({ initialEntries: ['/library?pick=workout-42'] })
+
+    await user.click(screen.getByRole('button', { name: '+ Custom exercise' }))
+    await user.type(screen.getByRole('textbox', { name: 'Name' }), 'Cable Fly Custom')
+    await user.click(screen.getByRole('button', { name: 'Create exercise' }))
+
+    await waitFor(() => expect(screen.getByTestId('detail-location')).toHaveTextContent(
+      '/library/custom-new?pick=workout-42',
+    ))
+    expect(createCustomExercise).toHaveBeenCalled()
+  })
+
   it('searches custom alternate names while displaying the canonical exercise name', async () => {
     const user = userEvent.setup()
     renderLibrary()
@@ -229,6 +376,18 @@ describe('Library exercise entries', () => {
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()
   })
 
+  it('clears a non-empty search with the inline search button', async () => {
+    const user = userEvent.setup()
+    renderLibrary()
+
+    await user.type(screen.getByPlaceholderText('Search exercises...'), 'bike')
+    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+
+    expect(screen.getByPlaceholderText('Search exercises...')).toHaveValue('')
+    await waitFor(() => expect(screen.getByText('Showing 3 of 3 exercises')).toBeVisible())
+  })
+
   it('saves photos for the bounded first set of matching exercises', async () => {
     const user = userEvent.setup()
     renderLibrary()
@@ -238,15 +397,87 @@ describe('Library exercise entries', () => {
 
     expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledWith([
       '/test-images/incline-dumbbell-press/start.jpg',
+      '/test-images/incline-dumbbell-press/end.jpg',
     ])
     expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
+
+    await user.selectOptions(screen.getByDisplayValue('All categories'), 'strength')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save filtered photos offline' })).toBeVisible())
+  })
+
+  it('reports partial and unsupported offline photo saves', async () => {
+    const user = userEvent.setup()
+    offlineImageMocks.cacheImageUrls.mockResolvedValueOnce({
+      requested: 2,
+      saved: 1,
+      failed: 1,
+      unsupported: false,
+    })
+    renderLibrary()
+
+    await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
+    expect(screen.getByText('Some filtered photos were saved; the rest were not. Workouts and backups are safe. Retry when online.')).toBeVisible()
+
+    offlineImageMocks.cacheImageUrls.mockResolvedValueOnce({
+      requested: 2,
+      saved: 0,
+      failed: 2,
+      unsupported: true,
+    })
+    await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
+    expect(screen.getByText('Offline photo storage is not available in this browser.')).toBeVisible()
+  })
+
+  it('reports thrown offline-cache errors and exposes a retry action', async () => {
+    const user = userEvent.setup()
+    const error = new Error('cache write failed')
+    offlineImageMocks.cacheImageUrls.mockRejectedValueOnce(error).mockResolvedValueOnce({
+      requested: 2,
+      saved: 2,
+      failed: 0,
+      unsupported: false,
+    })
+    renderLibrary()
+
+    await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
+    await waitFor(() => expect(errorMocks.reportError).toHaveBeenCalledWith(
+      error,
+      'Could not save filtered exercise photos offline',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    ))
+    expect(screen.getByText('No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.')).toBeVisible()
+
+    const retry = errorMocks.reportError.mock.calls[0][2].onClick as () => void
+    await act(async () => {
+      retry()
+      await Promise.resolve()
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible())
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not submit a second offline save while the first is pending', async () => {
+    const user = userEvent.setup()
+    let resolveCache: ((value: { requested: number; saved: number; failed: number; unsupported: boolean }) => void) | undefined
+    offlineImageMocks.cacheImageUrls.mockReturnValueOnce(new Promise((resolve) => {
+      resolveCache = resolve
+    }))
+    renderLibrary()
+
+    const save = screen.getByRole('button', { name: 'Save filtered photos offline' })
+    await user.click(save)
+    expect(screen.getByRole('button', { name: 'Saving filtered photos...' })).toBeDisabled()
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledTimes(1)
+
+    resolveCache?.({ requested: 2, saved: 2, failed: 0, unsupported: false })
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible())
   })
 
   it('reports a failed save for filtered photos', async () => {
     offlineImageMocks.cacheImageUrls.mockResolvedValue({
-      requested: 1,
+      requested: 2,
       saved: 0,
-      failed: 1,
+      failed: 2,
       unsupported: false,
     })
     const user = userEvent.setup()

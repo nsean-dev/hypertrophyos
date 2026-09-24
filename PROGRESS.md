@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened Library surface coverage (2026-09-23):** Added behavior-level coverage for all
+  filter controls and removable chips, movement-pattern pressed state, filtered empty-state reset,
+  inline search clearing, picker URL/callback behavior, custom-exercise navigation, and every
+  filtered-photo cache outcome (saved, partial, unsupported, failed, thrown error with retry, and
+  in-flight duplicate prevention). Production Library behavior remains unchanged. Focused
+  `Library.test.tsx` passed **24/24 tests; 1/1 file; unhandled=0** and reached **98.54% statements,
+  93.2% branches, 98.38% functions, and 100% lines** for `Library.tsx`; lint and `git diff --check`
+  passed before the final full verification.
+
 - **Design/code sync — primary contract audit (2026-09-23):** Re-read the current primary against
   `Data-Model.md`, `Dataset-Profile.md`, `Recovery-Model-Spec.md`, `Workout-Generator-Spec.md`,
   `Strength-Scoring-Spec.md`, and the local-first scope/invariant rules. Runtime schema fields,
