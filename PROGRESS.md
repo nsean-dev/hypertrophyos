@@ -5446,3 +5446,28 @@ series filtering, per-muscle and per-exercise missing lookups, and the equal-id 
 Gates: lint PASS (`npm --prefix app run lint`); test PASS (2202 passed / 141 files, unhandled=0);
 build PASS (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images);
 `git diff --check` PASS.
+
+## 2026-09-24 - P4: cover set segment update arms
+
+Added real Dexie-backed tests in `app/src/db/setSegments.test.ts` for every `updateSetSegment`
+patch field, including stored-value sanitization and parent-set immutability, plus missing segment
+and missing-parent errors. The neighboring delete path now asserts absent-child no-op behavior,
+gap reindexing, and the no-sibling-change path does not issue a bulk write. No production code or
+design spec needed to change.
+
+Fresh V8 coverage changed the named branch-arm counts as follows:
+
+- `updateSetSegment`: **9/18 -> 18/18**
+- `deleteSetSegment`: **2/4 -> 4/4**
+- combined named paths: **11/22 -> 22/22**
+
+Mutation-check: temporarily broke each of the 19 newly covered behaviors one at a time and
+confirmed a new test failed, then restored the source. The checks covered the missing-segment and
+missing-parent guards; reps, weight, partial-reps, RIR, failure-flag, rest, and timestamp update
+normalization; the absent arm of each patch-field condition; absent-child no-op; actual child
+deletion; and both reindex write/no-write outcomes.
+
+Gates: lint PASS (`npm --prefix app run lint`); test PASS (`npm --prefix app run test -- --run
+--maxWorkers=2`: 2220/2220 tests, 141/141 files, unhandled=0); build PASS (`tsc -b`, Vite, and
+public-build check: 1804 files / 1746 exercise images); `git diff --check` PASS. Coverage output
+remains uncommitted.

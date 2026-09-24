@@ -1,11 +1,18 @@
-import { describe, expect, it } from 'vitest'
-import { DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
+// @vitest-environment node
+
+import 'fake-indexeddb/auto'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db, DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
 import {
   buildSetSegmentRecord,
+  deleteSetSegment,
+  listSetSegments,
   normalizeHypertrophyOSBackup,
   renumberSetSegments,
+  updateSetSegment,
 } from './operations'
 import type { ExerciseSet, SetSegment } from '../types'
+import type { SetSegmentPatch } from './operations'
 
 function parentSet(partial: Partial<ExerciseSet> = {}): ExerciseSet {
   return {
@@ -98,6 +105,112 @@ describe('SetSegment record contract', () => {
       ['c', 2],
     ])
     expect(rows).toEqual(before)
+  })
+})
+
+const updateCases: Array<{
+  label: string
+  patch: SetSegmentPatch
+  expected: Partial<SetSegment>
+}> = [
+  { label: 'reps', patch: { reps: 7.6 }, expected: { reps: 8 } },
+  { label: 'weightKg', patch: { weightKg: -4 }, expected: { weightKg: null } },
+  { label: 'partialReps', patch: { partialReps: -2 }, expected: { partialReps: null } },
+  { label: 'rir', patch: { rir: 17 }, expected: { rir: 10 } },
+  { label: 'hitFailure', patch: { hitFailure: false }, expected: { hitFailure: false } },
+  { label: 'restSeconds', patch: { restSeconds: -10 }, expected: { restSeconds: null } },
+  { label: 'loggedAt', patch: { loggedAt: undefined }, expected: { loggedAt: 5_000 } },
+]
+
+describe('live SetSegment mutations', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await db.delete()
+  })
+
+  it.each(updateCases)('updates only the $label field and sanitizes the stored value', async ({
+    patch,
+    expected,
+  }) => {
+    const parent = parentSet()
+    const child = segment({
+      reps: 4,
+      weightKg: 40,
+      partialReps: 1,
+      rir: 2,
+      hitFailure: true,
+      restSeconds: 30,
+      loggedAt: 5_000,
+    })
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.put(child)
+
+    await updateSetSegment(child.id, patch)
+
+    expect(await db.exerciseSetSegments.get(child.id)).toEqual({ ...child, ...expected })
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+  })
+
+  it('rejects a missing segment id without modifying an existing row or its parent', async () => {
+    const parent = parentSet()
+    const child = segment()
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.put(child)
+
+    await expect(updateSetSegment('missing-segment', { reps: 12 })).rejects.toThrow(
+      /set segment not found/i,
+    )
+
+    expect(await db.exerciseSetSegments.get(child.id)).toEqual(child)
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+  })
+
+  it('rejects a segment whose parent set is missing without modifying the orphan row', async () => {
+    const orphan = segment({ exerciseSetId: 'missing-parent' })
+    await db.exerciseSetSegments.put(orphan)
+
+    await expect(updateSetSegment(orphan.id, { weightKg: 25 })).rejects.toThrow(
+      /missing parent set/i,
+    )
+
+    expect(await db.exerciseSetSegments.get(orphan.id)).toEqual(orphan)
+    expect(await db.exerciseSets.toArray()).toEqual([])
+  })
+
+  it('deletes absent children as a no-op and only writes when sibling indexes change', async () => {
+    const parent = parentSet()
+    const first = segment({ id: 'segment-a', segmentIndex: 0 })
+    const second = segment({ id: 'segment-b', segmentIndex: 1 })
+    const third = segment({ id: 'segment-c', segmentIndex: 2 })
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.bulkPut([first, second, third])
+    const bulkPut = vi.spyOn(db.exerciseSetSegments, 'bulkPut')
+
+    await deleteSetSegment('missing-segment')
+    expect(await listSetSegments(parent.id)).toEqual([first, second, third])
+    expect(bulkPut).not.toHaveBeenCalled()
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+
+    await deleteSetSegment(second.id)
+    expect(await listSetSegments(parent.id)).toEqual([first, { ...third, segmentIndex: 1 }])
+    expect(bulkPut).toHaveBeenCalledTimes(1)
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+
+    bulkPut.mockClear()
+    await deleteSetSegment(third.id)
+    expect(await listSetSegments(parent.id)).toEqual([first])
+    expect(bulkPut).not.toHaveBeenCalled()
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+
+    await deleteSetSegment(third.id)
+    expect(await listSetSegments(parent.id)).toEqual([first])
+    expect(bulkPut).not.toHaveBeenCalled()
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
   })
 })
 
