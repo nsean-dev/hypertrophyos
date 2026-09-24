@@ -42,6 +42,13 @@ function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
   }
 }
 
+describe('recencyWeight', () => {
+  it('returns zero when the half-life is non-positive', () => {
+    expect(recencyWeight(7, 0)).toBe(0)
+    expect(recencyWeight(7, -1)).toBe(0)
+  })
+})
+
 describe('est1RM', () => {
   it('Epley: 80 x 5 -> ~93.3kg (spec worked example)', () => {
     expect(est1RM(80, 5, 12)).toBeCloseTo(93.33, 1)
@@ -83,6 +90,12 @@ describe('est1RM', () => {
       expect(workingWeightFromEst1RM(est1RM(80, reps, 12), reps)).toBeCloseTo(80, 5)
     }
   })
+  it('returns zero for non-finite or non-positive estimates and rep targets', () => {
+    expect(workingWeightFromEst1RM(Number.NaN, 5)).toBe(0)
+    expect(workingWeightFromEst1RM(0, 5)).toBe(0)
+    expect(workingWeightFromEst1RM(100, Number.NaN)).toBe(0)
+    expect(workingWeightFromEst1RM(100, 0)).toBe(0)
+  })
 })
 
 describe('setEst1RM', () => {
@@ -91,6 +104,16 @@ describe('setEst1RM', () => {
   it('uses multiplier for loaded sets', () => {
     expect(setEst1RM(set({ weightKg: 20, reps: 10, multiplier: 2 }), CHEST.id, 85, STRENGTH_CONFIG)).toBeCloseTo(
       est1RM(40, 10, 12),
+      5,
+    )
+  })
+  it('defaults a zero multiplier to one for bodyweight and loaded sets', () => {
+    expect(setEst1RM(set({ weightKg: 20, multiplier: 0 }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
+      est1RM(100, 5, STRENGTH_CONFIG.repCap),
+      5,
+    )
+    expect(setEst1RM(set({ weightKg: 20, multiplier: 0 }), CHEST.id, 85, STRENGTH_CONFIG)).toBeCloseTo(
+      est1RM(20, 5, STRENGTH_CONFIG.repCap),
       5,
     )
   })
@@ -170,6 +193,60 @@ describe('computeStrength', () => {
   it('leaves untrained muscles at 0', () => {
     const scores = computeStrength([set()], map, { now: NOW, bodyweightKg: 85 })
     expect(scores.perMuscle.find((s) => s.muscleGroupId === 9)!.score).toBe(0) // quads
+  })
+
+  it('skips sets whose workout exercise has no exercise-id mapping', () => {
+    const scores = computeStrength([set({ workoutExerciseId: 'missing-we' })], new Map(), {
+      now: NOW,
+      bodyweightKg: 85,
+    })
+    expect(scores.perExercise).toEqual(new Map())
+    expect(scores.overall).toBe(0)
+  })
+
+  it('skips sets whose estimated 1RM is zero', () => {
+    const scores = computeStrength([set({ weightKg: 0 })], map, { now: NOW, bodyweightKg: 85 })
+    expect(scores.perExercise).toEqual(new Map())
+    expect(scores.overall).toBe(0)
+  })
+
+  it('does not aggregate muscle scores when bodyweight is zero', () => {
+    const scores = computeStrength([set()], map, { now: NOW, bodyweightKg: 0 })
+    expect(scores.perExercise.get(CHEST.id)).toBeCloseTo(est1RM(80, 5, STRENGTH_CONFIG.repCap), 5)
+    expect(scores.perMuscle.every((score) => score.score === 0)).toBe(true)
+    expect(scores.overall).toBe(0)
+  })
+
+  it('skips a mapped exercise that is missing from the exercise library', () => {
+    const missingExerciseId = 'missing-exercise'
+    const scores = computeStrength(
+      [set({ weightKg: null })],
+      new Map([['we1', missingExerciseId]]),
+      { now: NOW, bodyweightKg: 85 },
+    )
+    expect(scores.perExercise.get(missingExerciseId)).toBeGreaterThan(0)
+    expect(scores.perMuscle.every((score) => score.score === 0)).toBe(true)
+    expect(scores.overall).toBe(0)
+  })
+
+  it('uses ratio 1 and region weight 0.5 when those config entries are missing', () => {
+    const config = {
+      ...STRENGTH_CONFIG,
+      refRatio: { 2: 2, 3: 3, 14: 4 } as Record<number, number>,
+      regionWeight: { 2: 1, 3: 1, 14: 1 } as Record<number, number>,
+    }
+    const scores = computeStrength([set({ weightKg: 40 })], map, {
+      now: NOW,
+      bodyweightKg: 85,
+      config,
+    })
+    const chest = scores.perMuscle.find((score) => score.muscleGroupId === 1)!
+    const shoulders = scores.perMuscle.find((score) => score.muscleGroupId === 2)!
+    const triceps = scores.perMuscle.find((score) => score.muscleGroupId === 3)!
+    const abdominals = scores.perMuscle.find((score) => score.muscleGroupId === 14)!
+    const expectedChest = Math.min(config.scoreCap, Math.round(config.scoreAnchor * (est1RM(40, 5, config.repCap) / 85)))
+    expect(chest.score).toBe(expectedChest)
+    expect(scores.overall).toBe(Math.round((chest.score * 0.5 + shoulders.score + triceps.score + abdominals.score) / 3.5))
   })
 
   it('ignores sets outside the recency window', () => {
@@ -278,6 +355,24 @@ describe('computeStrengthSeries', () => {
     expect(ex.length).toBeGreaterThanOrEqual(2)
     expect(ex[ex.length - 1].value).toBeCloseTo(est1RM(110, 5, 12), 1)
   })
+
+  it('drops an active day when its recency window contains no sets', () => {
+    const config = { ...STRENGTH_CONFIG, recencyWindowDays: 0 }
+    expect(computeExercise1RMSeries(
+      [set({ loggedAt: NOW - 86_400_000 })],
+      map,
+      CHEST.id,
+      { now: NOW, bodyweightKg: 85, weeks: 1, config },
+    )).toEqual([])
+  })
+
+  it('omits null and zero values for muscle, exercise, and overall series', () => {
+    const options = { now: NOW, bodyweightKg: 85, weeks: 1 }
+    const sets = [set()]
+    expect(computeMuscleScoreSeries(sets, map, 999, options)).toEqual([])
+    expect(computeExercise1RMSeries(sets, map, 'missing-exercise', options)).toEqual([])
+    expect(computeStrengthSeries(sets, map, { ...options, bodyweightKg: 0 })).toEqual([])
+  })
 })
 
 describe('findPRSetIds', () => {
@@ -344,5 +439,13 @@ describe('findPRSetIds', () => {
     for (const ordering of [sets, [...sets].reverse()]) {
       expect([...findPRSetIds(ordering, CHEST.id, 85)]).toEqual(['a-set'])
     }
+  })
+
+  it('treats identical ids as equal in the final sort key', () => {
+    const sets = [
+      set({ id: 'same-set', setIndex: 0, weightKg: 100, loggedAt: NOW }),
+      set({ id: 'same-set', setIndex: 0, weightKg: 100, loggedAt: NOW }),
+    ]
+    expect([...findPRSetIds(sets, CHEST.id, 85)]).toEqual(['same-set'])
   })
 })

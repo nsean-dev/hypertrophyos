@@ -5375,3 +5375,26 @@ and bundled alias validation.
 Gates: lint PASS (`oxlint`); test PASS (2187 passed / 141 files, unhandled=0); build PASS
 (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
 PASS. Coverage output remains uncommitted.
+
+## 2026-09-24 - P4: cover strength engine edge arms
+
+Added outcome-asserting tests through the public strength-engine entry points for non-positive
+recency half-lives, invalid inverse-est-1RM inputs, both falsy multiplier fallbacks, unresolved
+workout-exercise mappings, zero estimates, zero bodyweight aggregation, missing exercise content,
+missing `refRatio`/`regionWeight` defaults, empty series windows, omitted null/zero series values,
+missing muscle/exercise series lookups, and equal-id PR sorting. No production code or design spec
+needed to change.
+
+Fresh V8 coverage changed the named branch-arm count from 89/103 (86.4%) to 103/103 (100.0%) for
+`app/src/engines/strength.ts`. Final overall branch coverage was 7814/9183 (85.1%). Coverage
+output remains uncommitted.
+
+Mutation-check: temporarily broke each of the 15 newly covered arms one at a time and confirmed a
+new test failed, then restored the source. The checks covered the half-life guard, invalid inverse
+inputs, bodyweight and loaded multiplier fallbacks, unresolved mapping, zero est-1RM, zero
+bodyweight aggregation, exercise lookup miss, both config defaults, empty series window, null/zero
+series filtering, per-muscle and per-exercise missing lookups, and the equal-id comparator arm.
+
+Gates: lint PASS (`npm --prefix app run lint`); test PASS (2202 passed / 141 files, unhandled=0);
+build PASS (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images);
+`git diff --check` PASS.
