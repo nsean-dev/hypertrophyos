@@ -176,6 +176,70 @@ describe('replacement engine', () => {
     expect(excluded[0].reasons).toContain('Excluded preference fallback')
   })
 
+  it('explains a less recommendation without requiring current movement metadata', () => {
+    const feedback: ExerciseFeedback = {
+      id: 'feedback-dumbbell-less',
+      exerciseId: 'dumbbell',
+      rating: 3,
+      recommendation: 'less',
+      restSeconds: null,
+      createdAt: 1,
+      updatedAt: 1,
+    }
+    const result = listReplacementCandidates(
+      exercise({ id: 'metadata-free-current', mechanic: null, equipment: null }),
+      {
+        plan: BEGINNER_PLAN,
+        exerciseFeedbackById: new Map([[feedback.exerciseId, feedback]]),
+      },
+    )
+    const dumbbell = result.find((candidate) => candidate.exercise.id === 'dumbbell')
+
+    expect(dumbbell?.reasons).toEqual(expect.arrayContaining([
+      'Shares primary Chest',
+      'Shares Triceps',
+      'Marked as recommended less',
+    ]))
+    expect(dumbbell?.reasons).not.toContain('Same compound movement')
+  })
+
+  it('explains familiar consistent choices and novel varied choices', () => {
+    const recent = new Set(['same-bar'])
+    const consistent = listReplacementCandidates(exercise(), {
+      plan: { ...BEGINNER_PLAN, exerciseVariability: 'consistent' },
+      recentExerciseIds: recent,
+    })
+    const varied = listReplacementCandidates(exercise(), {
+      plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
+      recentExerciseIds: recent,
+    })
+
+    expect(consistent.find((candidate) => candidate.exercise.id === 'same-bar')?.reasons)
+      .toContain('Keeps a familiar movement')
+    expect(varied.find((candidate) => candidate.exercise.id === 'dumbbell')?.reasons)
+      .toContain('Adds movement variety')
+  })
+
+  it('keeps mechanic and equipment explanations tied to exact matches', () => {
+    const isolated = exercise({
+      id: 'isolated',
+      name: 'Dumbbell Isolation',
+      mechanic: 'isolation',
+      equipment: 'dumbbell',
+    })
+    candidates.push(isolated)
+    try {
+      const candidate = listReplacementCandidates(exercise(), { plan: BEGINNER_PLAN })
+        .find((item) => item.exercise.id === isolated.id)
+
+      expect(candidate?.reasons).toEqual(expect.arrayContaining(['Shares primary Chest', 'Shares Triceps']))
+      expect(candidate?.reasons).not.toContain('Same compound movement')
+      expect(candidate?.reasons).not.toContain('Same barbell equipment')
+    } finally {
+      candidates.pop()
+    }
+  })
+
   it('applies variability preferences', () => {
     const varied = listReplacementCandidates(exercise(), {
       plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
