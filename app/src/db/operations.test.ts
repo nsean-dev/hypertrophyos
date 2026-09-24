@@ -7919,6 +7919,11 @@ describe('HypertrophyOS JSON backup', () => {
       ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].sourceWorkoutId = '   '
       return fixture
     }, /sourceWorkoutId|missing.*source workout/i],
+    ['a saved-from-workout template with a null source id', () => {
+      const fixture = v2Fixture()
+      ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].sourceWorkoutId = null
+      return fixture
+    }, /sourceWorkoutId|missing.*source workout/i],
     ['a manual template carrying saved-workout provenance', () => {
       const fixture = v2Fixture()
       ;(fixture.data.workoutTemplates as Record<string, unknown>[])[0].source = 'manual'
@@ -7949,6 +7954,18 @@ describe('HypertrophyOS JSON backup', () => {
 
     expect(normalizeHypertrophyOSBackup(fixture).data.workoutTemplates[0].sourceWorkoutId)
       .toBe('discarded-workout')
+  })
+
+  it('accepts a non-workout template without source-workout provenance', () => {
+    const fixture = v2Fixture()
+    const template = (fixture.data.workoutTemplates as Record<string, unknown>[])[0]!
+    template.source = 'manual'
+    template.sourceWorkoutId = null
+
+    expect(normalizeHypertrophyOSBackup(fixture).data.workoutTemplates[0]).toMatchObject({
+      source: 'manual',
+      sourceWorkoutId: null,
+    })
   })
 
   it('restores v3 gym profiles and validates the active plan link', () => {
@@ -8030,6 +8047,21 @@ describe('HypertrophyOS JSON backup', () => {
         restSeconds: 120,
       },
     ])
+  })
+
+  it('defaults omitted focus and machine-station metadata collections on every backup graph owner', () => {
+    const fixture = v6CustomFixture()
+    delete (fixture.data.planConfig as Record<string, unknown>).focusExerciseIds
+    delete (fixture.data.planConfig as Record<string, unknown>).machineStationProfiles
+    delete (fixture.data.programs as Record<string, unknown>[])[0].focusExerciseIds
+    delete (fixture.data.gymProfiles as Record<string, unknown>[])[0].machineStationProfiles
+
+    const backup = normalizeHypertrophyOSBackup(fixture)
+
+    expect(backup.data.planConfig.focusExerciseIds).toEqual([])
+    expect(backup.data.planConfig.machineStationProfiles).toEqual([])
+    expect(backup.data.programs[0]?.focusExerciseIds).toEqual([])
+    expect(backup.data.gymProfiles[0]?.machineStationProfiles).toEqual([])
   })
 
   it('round-trips v5 exercise feedback and rejects duplicate exercise rows', () => {
@@ -8176,6 +8208,14 @@ describe('HypertrophyOS JSON backup', () => {
       'Landmine Press Alt',
       'Press From a Landmine',
     ])
+
+    const blankAlias = v6CustomFixture()
+    ;(blankAlias.data.customExercises as Record<string, unknown>[])[0].aliases = [
+      '   ',
+      '  Kept Backup Alias  ',
+    ]
+    expect(normalizeHypertrophyOSBackup(blankAlias).data.customExercises[0].aliases)
+      .toEqual(['Kept Backup Alias'])
 
     const bundledAlias = v6CustomFixture()
     ;(bundledAlias.data.customExercises as Record<string, unknown>[])[0].aliases = ['Pushups']
@@ -8712,9 +8752,38 @@ describe('HypertrophyOS JSON backup', () => {
     ;(missingWorkoutProgram.data.workouts as Record<string, unknown>[])[0].programId = 'missing'
     expect(() => normalizeHypertrophyOSBackup(missingWorkoutProgram)).toThrow(/missing program/i)
 
+    const missingWorkoutTemplate = v4ProgramFixture()
+    ;(missingWorkoutTemplate.data.workouts as Record<string, unknown>[])[0].programTemplateId = 'missing'
+    expect(() => normalizeHypertrophyOSBackup(missingWorkoutTemplate)).toThrow(/missing program template/i)
+
     const mismatchedWorkoutTemplate = v4ProgramFixture()
     ;(mismatchedWorkoutTemplate.data.workoutTemplates as Record<string, unknown>[])[0].programId = null
     expect(() => normalizeHypertrophyOSBackup(mismatchedWorkoutTemplate)).toThrow(/outside its program template/i)
+
+    const crossProgramTemplate = v4ProgramFixture()
+    ;(crossProgramTemplate.data.programs as Record<string, unknown>[]).push({
+      ...(crossProgramTemplate.data.programs as Record<string, unknown>[])[0],
+      id: 'prog_2',
+      name: 'Second Block',
+      status: 'library',
+    })
+    ;(crossProgramTemplate.data.workoutTemplates as Record<string, unknown>[])[0].programId = 'prog_2'
+    expect(() => normalizeHypertrophyOSBackup(crossProgramTemplate)).toThrow(/outside its program template/i)
+
+    const crossProgramOverride = v4ProgramFixture()
+    ;(crossProgramOverride.data.programs as Record<string, unknown>[]).push({
+      ...(crossProgramOverride.data.programs as Record<string, unknown>[])[0],
+      id: 'prog_2',
+      name: 'Second Block',
+      status: 'library',
+    })
+    ;(crossProgramOverride.data.workoutTemplates as Record<string, unknown>[])[0].programId = 'prog_2'
+    const workout = (crossProgramOverride.data.workouts as Record<string, unknown>[])[0]!
+    workout.source = 'manual'
+    workout.programId = null
+    workout.programTemplateId = null
+    workout.programCycleIndex = null
+    expect(() => normalizeHypertrophyOSBackup(crossProgramOverride)).toThrow(/outside its program/i)
 
     const duplicateActive = v4ProgramFixture()
     ;(duplicateActive.data.programs as Record<string, unknown>[]).push({
@@ -8765,6 +8834,9 @@ describe('HypertrophyOS JSON backup', () => {
     ['non-grouped parent', (parent: Record<string, unknown>) => {
       parent.setType = 'normal'
     }, /non-grouped set/i],
+    ['timed parent', (parent: Record<string, unknown>) => {
+      parent.durationS = 30
+    }, /timed.*(?:drop|set)/i],
     ['non-contiguous segment indexes', (_parent: Record<string, unknown>, segments: Record<string, unknown>[]) => {
       segments[0].segmentIndex = 2
     }, /non-contiguous segment indexes/i],

@@ -2,6 +2,33 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered remaining backup graph link outcomes (2026-09-24):** Added public
+  `normalizeHypertrophyOSBackup` coverage for null saved-workout provenance, valid non-workout
+  templates without provenance, missing workout template links, cross-program template and cycle
+  override ownership, timed grouped parents, blank aliases, and omitted focus/station metadata on
+  plan, program, and gym-profile records. Existing backup-path assertions already cover the custom
+  id/name/alias validation and duplicate feedback outcomes, so those cases were extended only where
+  needed. Valid backup graphs continue to normalize successfully. No production or design-doc change
+  was needed: nine remaining `ensureBackupLinks` arms are defensive checks shadowed by earlier
+  normalization (timed grouped-set rejection, deterministic feedback ids, custom id/name/alias
+  sanitation, and normalized optional arrays), so changing runtime behavior solely to reach them would
+  contradict the backup contract.
+
+  Fresh V8 coverage (`npm --prefix app run test:coverage`) changed the counts as follows:
+
+  - `ensureBackupLinks`: **127/139 -> 130/139** branch arms
+  - overall branch arms: **7797/9183 -> 7800/9183**
+
+  Mutation-check: disabling the saved-workout null-source guard, missing workout-template guard, and
+  cross-program cycle-override ownership guard each made the focused backup test fail; all mutations
+  were restored. The public normalization tests also assert the observable rejection/default behavior
+  for the normalization-shadowed cases. Coverage output remains uncommitted.
+
+  Gates: `npm --prefix app run lint` PASS (`oxlint`); `npm --prefix app run test -- --run
+  --maxWorkers=2` PASS (**2191/2191 tests; 141/141 files; unhandled=0**); `npm --prefix app run build`
+  PASS (TypeScript, Vite, and public-build validation; **1804 files; 1746 exercise images**); and
+  `git diff --check` PASS.
+
 - **P4 — Covered generator request normalization (2026-09-24):** Added public
   `generateAndCreateWorkout` coverage for string split-day shorthand, nullish options, supported and
   unsupported split days, the day/muscle-group conflict, malformed/blank/non-string/unavailable/
