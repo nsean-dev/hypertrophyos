@@ -3190,6 +3190,117 @@ describe('program cycle override scope boundaries', () => {
     ])
   })
 
+  it('distinguishes null and populated timed schedules when deciding cycle overlays', async () => {
+    const { program, slotA2, slotC } = await seedProgramDayEditorState()
+    const nullSource = {
+      ...slotA2,
+      targetSets: 2,
+      targetDurationS: 30,
+      targetReps: null,
+      targetWeightKg: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+    }
+    const populatedSource = {
+      ...slotC,
+      targetSets: 2,
+      targetDurationS: 30,
+      targetReps: null,
+      targetWeightKg: null,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+    }
+    await atomicDb.templateExercises.bulkPut([nullSource, populatedSource])
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      nullSource.id,
+      { roundDurationsS: [30, 45], roundRestSeconds: [15, 20] },
+      'current_cycle',
+    )
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      populatedSource.id,
+      { roundDurationsS: null, roundRestSeconds: null },
+      'current_cycle',
+    )
+
+    const overrides = await atomicDb.programCycleOverrides.toArray()
+    expect(overrides.find((override) => override.templateExerciseId === nullSource.id)).toMatchObject({
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+    })
+    expect(overrides.find((override) => override.templateExerciseId === populatedSource.id)).toMatchObject({
+      roundDurationsS: null,
+      roundRestSeconds: null,
+    })
+  })
+
+  it('compares timed schedules with unequal lengths even when other fields match', async () => {
+    const { program, slotA2 } = await seedProgramDayEditorState()
+    const source = {
+      ...slotA2,
+      targetSets: 3,
+      targetDurationS: 30,
+      targetReps: null,
+      targetWeightKg: null,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+    }
+    await atomicDb.templateExercises.put(source)
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      source.id,
+      { roundDurationsS: [30, 45, 60], roundRestSeconds: [15, 20, 25] },
+      'current_cycle',
+    )
+
+    const override = (await atomicDb.programCycleOverrides.where('programId').equals(program.id).toArray())
+      .find((row) => row.templateExerciseId === source.id)
+    expect(override).toMatchObject({
+      targetSets: 3,
+      roundDurationsS: [30, 45, 60],
+      roundRestSeconds: [15, 20, 25],
+    })
+  })
+
+  it('compares equal-length timed schedules by their elements and removes a redundant overlay', async () => {
+    const { program, slotA2 } = await seedProgramDayEditorState()
+    const source = {
+      ...slotA2,
+      targetSets: 2,
+      targetDurationS: 30,
+      targetReps: null,
+      targetWeightKg: null,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [15, 20],
+    }
+    await atomicDb.templateExercises.put(source)
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      source.id,
+      { roundDurationsS: [30, 50], roundRestSeconds: [15, 25] },
+      'current_cycle',
+    )
+    const override = (await atomicDb.programCycleOverrides.where('programId').equals(program.id).toArray())
+      .find((row) => row.templateExerciseId === source.id)
+    expect(override).toMatchObject({
+      roundDurationsS: [30, 50],
+      roundRestSeconds: [15, 25],
+    })
+
+    await updateProgramTemplateExercisePrescription(
+      program.id,
+      source.id,
+      { roundDurationsS: [30, 45], roundRestSeconds: [15, 20] },
+      'current_cycle',
+    )
+    expect((await atomicDb.programCycleOverrides.where('programId').equals(program.id).toArray())
+      .find((row) => row.templateExerciseId === source.id)).toBeUndefined()
+  })
+
   it('deletes only a redundant current-cycle overlay when its prescription resets to the source', async () => {
     const { program, dayA, slotA1, overrideA, overrideB } = await seedProgramDayEditorState()
     const prior = buildProgramCycleOverrideRecord(

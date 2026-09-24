@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Deepened cycle-overlay schedule equality coverage (2026-09-23):** Added behavior-level tests
+  through `updateProgramTemplateExercisePrescription` for null-versus-populated timed schedules,
+  unequal legacy-shaped schedule lengths, unequal schedule elements, and equal-but-distinct arrays
+  that should remove a redundant overlay. Production overlay behavior remains unchanged. Focused
+  `operations.test.ts` passed **341/341 tests; 1/1 file; unhandled=0**. The full suite passed
+  **2,088/2,088 tests; 139/139 files; unhandled=0**; lint, TypeScript, production build, and
+  public-output validation passed (**1,804 files / 1,746 exercise images**); and `git diff --check`
+  passed.
+
 - **P4 — Deepened analytics scope selection coverage (2026-09-23):** Expanded pure selector coverage
   for undefined all-workouts scope (including orphan rows), null unavailable active-program scope,
   selected-program workout-to-slot filtering, missing parents, repeated parent ids and duplicate
