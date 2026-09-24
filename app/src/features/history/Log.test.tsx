@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { Settings } from '../../types'
@@ -164,6 +164,36 @@ describe('Log past-workout flow', () => {
     expect(screen.getByRole('button', { name: 'Create past workout' })).toBeEnabled()
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
+
+  it('ignores a second submit while the first past-workout save is pending', async () => {
+    let resolveCreate: ((id: string) => void) | undefined
+    mocks.createPastWorkout.mockImplementation(
+      () => new Promise<string>((resolve) => {
+        resolveCreate = resolve
+      }),
+    )
+
+    const user = userEvent.setup()
+    render(<Log />)
+
+    await user.click(screen.getByRole('button', { name: '+ Add past workout' }))
+    const form = document.getElementById('past-workout-form')
+    if (!form) throw new Error('Past-workout form was not rendered')
+
+    fireEvent.submit(form)
+    await waitFor(() => {
+      expect(mocks.createPastWorkout).toHaveBeenCalledOnce()
+      expect(screen.getByRole('button', { name: 'Creating...' })).toBeDisabled()
+    })
+
+    // Submit the rendered form directly as a second browser submit. The disabled button prevents a
+    // normal click, but the guard must also protect against a keyboard or programmatic submit.
+    fireEvent.submit(form)
+    expect(mocks.createPastWorkout).toHaveBeenCalledOnce()
+
+    resolveCreate?.('w-pending')
+    await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/workout/w-pending'))
+  })
 })
 
 /*
@@ -210,6 +240,28 @@ describe('Log history windowing', () => {
     expect(screen.getByText('Session 50')).toBeVisible()
     expect(screen.getByText('Session 99')).toBeVisible()
     expect(screen.queryByText('Session 100')).toBeNull()
+  })
+
+  it('uses the remaining-count label for a final partial window', () => {
+    const partial = Array.from({ length: 51 }, (_, i) => ({
+      ...summary,
+      id: `w-partial-${i}`,
+      name: `Partial session ${i}`,
+      date: summary.date - i * 86_400_000,
+    }))
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(partial)
+
+    render(<Log />)
+
+    expect(screen.getByText(/Showing your 50 most recent workouts of 51/)).toBeVisible()
+    const reveal = screen.getByRole('button', { name: 'Show 1 more' })
+    expect(reveal).toBeVisible()
+
+    fireEvent.click(reveal)
+
+    expect(screen.getByText('Partial session 50')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Show .* more/ })).toBeNull()
+    expect(screen.queryByText(/Showing your/)).toBeNull()
   })
 })
 
@@ -306,5 +358,122 @@ describe('Log history in pounds', () => {
     // The number and the word "volume" are separate text nodes, so match the formatted value.
     expect(screen.getByText(/1058 lb/)).toBeVisible()
     expect(screen.queryByText(/480 lb/)).toBeNull()
+  })
+})
+
+function useRenderedLiveQuery<T>(querier: () => Promise<T>): T | undefined {
+  const queryRef = useRef(querier)
+  const [value, setValue] = useState<T>()
+
+  useEffect(() => {
+    let active = true
+    void queryRef.current().then((result) => {
+      if (active) setValue(result)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  return value
+}
+
+describe('Log rendered database summary alternatives', () => {
+  afterEach(() => {
+    vi.mocked(useLiveQuery).mockReset()
+    vi.mocked(getExercise).mockReset()
+  })
+
+  it('renders repeated set buckets, missing content/date buckets, and calorie alternatives', async () => {
+    const now = Date.now()
+    const startedOnlyAt = now - 86_400_000
+    const workouts = [
+      {
+        id: 'w-started-only',
+        name: 'Started-only workout',
+        status: 'completed',
+        completedAt: null,
+        startedAt: startedOnlyAt,
+      },
+      {
+        id: 'w-no-authored-time',
+        name: 'Undated workout',
+        status: 'completed',
+        completedAt: null,
+        startedAt: null,
+      },
+    ]
+    const workoutExercises = [
+      { id: 'we-bench', workoutId: 'w-started-only', exerciseId: 'bench', orderIndex: 0 },
+      { id: 'we-missing', workoutId: 'w-started-only', exerciseId: 'missing', orderIndex: 1 },
+    ]
+    const exerciseSets = [
+      {
+        id: 'set-1',
+        workoutExerciseId: 'we-bench',
+        setIndex: 0,
+        reps: 8,
+        weightKg: 10,
+        durationS: null,
+        setType: 'drop',
+        isWarmup: false,
+        multiplier: 1,
+        partialReps: null,
+        loggedAt: now - 2_000,
+      },
+      {
+        id: 'set-2',
+        workoutExerciseId: 'we-bench',
+        setIndex: 1,
+        reps: 10,
+        weightKg: 12,
+        durationS: null,
+        setType: 'normal',
+        isWarmup: false,
+        multiplier: 1,
+        partialReps: null,
+        loggedAt: now - 1_000,
+      },
+    ]
+
+    dbMock.workouts.where.mockReturnValue({
+      equals: () => ({ toArray: async () => workouts }),
+    })
+    dbMock.workoutExercises.toArray.mockResolvedValue(workoutExercises)
+    dbMock.exerciseSets.toArray.mockResolvedValue(exerciseSets)
+    vi.mocked(getExercise).mockImplementation((id: string) => (
+      id === 'bench' ? ({ id, name: 'Bench Press' } as ReturnType<typeof getExercise>) : undefined
+    ))
+    vi.mocked(useLiveQuery).mockImplementation(useRenderedLiveQuery as never)
+
+    render(<Log />)
+
+    await waitFor(() => expect(screen.getByText('Started-only workout')).toBeVisible())
+
+    const datedCard = screen.getByRole('link', { name: /Started-only workout/ })
+    expect(datedCard).toHaveTextContent(
+      `2 exercises · 2 sets · 200 kg volume · 27 kcal${' '}`.trim(),
+    )
+    expect(datedCard).toHaveTextContent('Bench Press · —')
+    expect(datedCard).toHaveTextContent(new Date(startedOnlyAt).toLocaleDateString())
+
+    const undatedCard = screen.getByRole('link', { name: /Undated workout 0 exercises/ })
+    expect(undatedCard).toHaveTextContent('0 exercises · 0 sets · 0 kg volume')
+    expect(undatedCard).not.toHaveTextContent('kcal')
+    expect(undatedCard.querySelectorAll('p')[1]?.textContent).toBe('')
+  })
+})
+
+describe('Log empty history', () => {
+  it('renders the single empty-history state and opens its add form', async () => {
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue([])
+    const user = userEvent.setup()
+
+    render(<Log />)
+
+    expect(screen.getByText('No completed workouts yet')).toBeVisible()
+    expect(screen.getByText('History stays empty until a workout is completed.')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Add past workout' }))
+    expect(screen.getByRole('heading', { name: 'Add past workout' })).toBeVisible()
   })
 })

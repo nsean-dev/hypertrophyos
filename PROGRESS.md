@@ -2,6 +2,23 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered remaining history Log branch gaps (2026-09-24):** Added rendered-screen coverage for
+  repeated set buckets and missing segment/content/timestamp fallbacks, the pending past-workout
+  duplicate-submit guard, the resolved empty history action, the final partial capped-list reveal,
+  blank dates, and zero-calorie omission. Production `Log.tsx` behavior remains unchanged. Focused
+  `Log.test.tsx` passed **12/12 tests; 1/1 file; unhandled=0**. V8 branch-arm coverage for
+  `Log.tsx` improved from **32/45 (71.11%)** to **42/45 (93.33%)**; the three remaining arms are
+  the optional achievements/badge rendering block outside this task's specified gap range.
+  Mutation checks were made red and restored for set-bucket creation and append, both authored-date
+  fallbacks, missing segments, missing exercise names, the pending-save guard, the empty-history
+  branch, blank-date display, zero-calorie display, and the final partial-window cap label. The
+  reporting-only unfiltered coverage invocation stalled before Vitest startup in this environment;
+  the filtered `test:coverage` run completed and produced the cited V8 count. No `app/coverage`
+  output was committed. Gates: `npm --prefix app run lint` passed; `npm --prefix app run test --
+  --run --maxWorkers=2` passed (**2,129/2,129 tests; 141/141 files; unhandled=0**);
+  `npm --prefix app run build` passed (TypeScript, Vite, and public-build validation; **1,804 files;
+  1,746 exercise images**); and `git diff --check` passed.
+
 - **P4 — Deepened Library surface coverage (2026-09-23):** Added behavior-level coverage for all
   filter controls and removable chips, movement-pattern pressed state, filtered empty-state reset,
   inline search clearing, picker URL/callback behavior, custom-exercise navigation, and every
