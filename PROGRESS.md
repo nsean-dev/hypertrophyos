@@ -2,6 +2,32 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered planned report labels and content normalization (2026-09-24):** Added outcome
+  assertions for open, singular, plural, and no-round timed prescriptions; singular-set and
+  fixed-range rep labels; equal-bound target suppression; and target-reps-only slots. Added a
+  public-entry-point normalization fixture for unknown levels, empty/absent/present instructions,
+  equipment backfill and null fallback, absent images, and reuse of the in-flight instruction
+  loading promise. No production behavior or design spec needed to change.
+
+  Fresh V8 coverage (`npm --prefix app run test:coverage`) changed the named branch-arm counts as
+  follows:
+
+  - `plannedPrescriptionLabel`: **42/52 -> 51/52** (the remaining arm is the defensive `No
+    prescription` fallback)
+  - `normalize`: **21/26 -> 26/26**
+  - `loadBundledInstructions`: **9/11 -> 10/11** (the remaining arm is the non-OK fetch response)
+
+  Mutation-check: temporarily broke each targeted report and normalization arm, including timed
+  open/singular/plural labels, singular sets, fixed ranges, equal-bound targets, target-only reps,
+  open sets, enum fallback, instruction fallback/preservation, both equipment fallbacks, absent
+  images, and cached-promise reuse; each focused assertion failed, then every mutation was restored.
+  Coverage output remains uncommitted.
+
+  Gates: `npm --prefix app run lint` PASS (`oxlint`); `npm --prefix app run test -- --run
+  --maxWorkers=2` PASS (**2,222/2,222 tests; 141/141 files; unhandled=0**); `npm --prefix app run
+  build` PASS (TypeScript, Vite, and public-build validation; **1,804 files; 1,746 exercise
+  images**); and `git diff --check` PASS.
+
 - **P4 — Covered generator selection reasons (2026-09-24):** Added public `generateWorkout`
   assertions for the exact single-primary, multi-primary, consistent/recent, recommend-more, and
   rating-above-three selection reasons, including deterministic repeated-input output and the

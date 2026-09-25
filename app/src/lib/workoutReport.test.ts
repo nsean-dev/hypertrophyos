@@ -309,4 +309,79 @@ describe('planned report: a prescription with nothing valid still says something
     expect(text).toContain('1 timed rounds')
     expect(text).not.toMatch(/NaN|-5s|\b0s\b/)
   })
+
+  it('labels timed targets and boundary rep prescriptions', () => {
+    const text = buildPlannedWorkoutReport({
+      workoutName: 'Boundary plan',
+      statusLabel: 'Planned',
+      units: 'kg',
+      exercises: [
+        {
+          name: 'Open interval',
+          targetSets: null,
+          targetReps: null,
+          targetWeightKg: null,
+          targetDurationS: 30,
+          restSeconds: null,
+        },
+        {
+          name: 'Single interval',
+          targetSets: 1,
+          targetReps: null,
+          targetWeightKg: null,
+          targetDurationS: 30,
+          restSeconds: null,
+        },
+        {
+          name: 'Repeated intervals',
+          targetSets: 3,
+          targetReps: null,
+          targetWeightKg: null,
+          targetDurationS: 30,
+          restSeconds: null,
+        },
+        {
+          name: 'Single set',
+          targetSets: 1,
+          targetReps: 8,
+          targetWeightKg: null,
+          restSeconds: null,
+        },
+        {
+          name: 'Fixed reps',
+          targetSets: 2,
+          targetReps: 8,
+          minReps: 8,
+          maxReps: 8,
+          targetWeightKg: null,
+          restSeconds: null,
+        },
+        {
+          name: 'Bounded reps',
+          targetSets: 2,
+          targetReps: 8,
+          minReps: 8,
+          maxReps: 12,
+          targetWeightKg: null,
+          restSeconds: null,
+        },
+        {
+          name: 'Reps only',
+          targetSets: null,
+          targetReps: 6,
+          targetWeightKg: null,
+          restSeconds: null,
+        },
+      ],
+    })
+
+    expect(text).toContain('1. Open interval\n30s timed\n')
+    expect(text).toContain('2. Single interval\n1 timed round · 30s each\n')
+    expect(text).toContain('3. Repeated intervals\n3 timed rounds · 30s each\n')
+    expect(text).toContain('4. Single set\n1 set · 8 reps\n')
+    expect(text).toContain('5. Fixed reps\n2 sets · 8 reps\n')
+    expect(text).toContain('6. Bounded reps\n2 sets · 8-12 reps\n')
+    expect(text).not.toContain('target 8')
+    expect(text).toMatch(/7\. Reps only\nOpen sets · 6 reps$/)
+  })
 })

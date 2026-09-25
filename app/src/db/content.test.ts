@@ -1,6 +1,14 @@
-import { afterEach, describe, it, expect } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import bundledInstructions from '../../public/exercise-instructions.json'
-import { EQUIPMENT, EXERCISES, findExerciseByName, getExercise, hydrateCustomExercises, imageUrl, normalizeSearchText } from './content'
+import {
+  EQUIPMENT,
+  EXERCISES,
+  findExerciseByName,
+  getExercise,
+  hydrateCustomExercises,
+  imageUrl,
+  normalizeSearchText,
+} from './content'
 import rawExercises from '../data/exercises.json'
 import {
   FORCE_BACKFILL,
@@ -863,6 +871,122 @@ describe('custom exercise content hydration', () => {
       'Barbell_Bench_Press_-_Medium_Grip',
     )
     expect(EQUIPMENT).toEqual(bundledEquipment)
+  })
+})
+
+describe('content normalization edge cases', () => {
+  afterEach(() => {
+    vi.doUnmock('../data/exercisesLean.json')
+    vi.resetModules()
+  })
+
+  it('normalizes unusual source shapes through public content lookups', async () => {
+    const rawRows = [
+      {
+        id: 'unknown-level',
+        name: 'Unknown Level',
+        force: null,
+        level: 'advanced',
+        mechanic: null,
+        equipment: 'barbell',
+        category: 'strength',
+        primaryMuscles: ['chest'],
+        secondaryMuscles: [],
+        images: [],
+      },
+      {
+        id: 'empty-instructions',
+        name: 'Empty Instructions',
+        force: null,
+        level: 'beginner',
+        mechanic: null,
+        equipment: 'barbell',
+        category: 'strength',
+        primaryMuscles: ['chest'],
+        secondaryMuscles: [],
+        instructions: [],
+        images: [],
+      },
+      {
+        id: 'absent-instructions',
+        name: 'Absent Instructions',
+        force: null,
+        level: 'beginner',
+        mechanic: null,
+        equipment: 'barbell',
+        category: 'strength',
+        primaryMuscles: ['chest'],
+        secondaryMuscles: [],
+        images: [],
+      },
+      {
+        id: 'inline-instructions',
+        name: 'Inline Instructions',
+        force: null,
+        level: 'beginner',
+        mechanic: null,
+        equipment: 'barbell',
+        category: 'strength',
+        primaryMuscles: ['chest'],
+        secondaryMuscles: [],
+        instructions: ['Keep this step'],
+        images: [],
+      },
+      {
+        id: 'Adductor_Groin',
+        name: 'Backfilled Equipment',
+        force: 'static',
+        level: 'intermediate',
+        mechanic: null,
+        equipment: null,
+        category: 'stretching',
+        primaryMuscles: ['adductors'],
+        secondaryMuscles: [],
+      },
+      {
+        id: 'no-equipment',
+        name: 'No Equipment',
+        force: null,
+        level: 'beginner',
+        mechanic: null,
+        equipment: null,
+        category: 'strength',
+        primaryMuscles: ['chest'],
+        secondaryMuscles: [],
+        images: [],
+      },
+    ]
+
+    vi.resetModules()
+    vi.doMock('../data/exercisesLean.json', () => ({ default: rawRows }))
+    const content = await import('./content')
+
+    expect(content.getExercise('unknown-level')?.level).toBe('beginner')
+    expect(content.getExercise('empty-instructions')?.instructions).toEqual([])
+    expect(content.getExercise('absent-instructions')?.instructions).toEqual([])
+    expect(content.getExercise('inline-instructions')?.instructions).toEqual(['Keep this step'])
+    expect(content.getExercise('Adductor_Groin')).toMatchObject({
+      equipment: 'body only',
+      images: [],
+    })
+    expect(content.getExercise('no-equipment')?.equipment).toBeNull()
+
+    let resolveFetch!: (response: Response | PromiseLike<Response>) => void
+    const fetchStub = vi.fn(() => new Promise<Response>((resolve) => {
+      resolveFetch = resolve
+    }))
+    const firstLoad = content.loadBundledInstructions(fetchStub)
+    const secondLoad = content.loadBundledInstructions(fetchStub)
+
+    expect(secondLoad).toBe(firstLoad)
+    expect(fetchStub).toHaveBeenCalledTimes(1)
+
+    resolveFetch({
+      ok: true,
+      json: async () => ({}),
+    } as Response)
+    await firstLoad
+    expect(content.bundledInstructionsLoaded()).toBe(true)
   })
 })
 
