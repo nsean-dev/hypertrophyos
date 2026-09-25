@@ -5619,6 +5619,72 @@ Gates: lint PASS (`oxlint`); test PASS (2187 passed / 141 files, unhandled=0); b
 (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
 PASS. Coverage output remains uncommitted.
 
+## 2026-09-25 - P4: cover WorkoutHome branch gaps
+
+Fresh V8 coverage (`npm --prefix app run test:coverage`) reports `245/330` covered branch arms in
+`app/src/features/workout/WorkoutHome.tsx` (`85` missed). The selected largest relevant named
+render functions are `WorkoutHome` (`209/274`, 65 missed), `TemplateExerciseEditor` (`27/43`, 16
+missed), and `Toggle` (`2/4`, 2 missed). Before writing tests, the partially-covered branch points
+were recorded exactly as follows (counts are covered-arm counts in source order):
+
+- `WorkoutHome`: `if (workoutStartPending || activeWorkout != null) return` (`0,1`);
+  `current.includes(id) ? current.filter(...) : [...current, id]` (`0,21`);
+  `if (workoutStartPending || activeWorkout != null || selectedMuscleIds.length === 0) return`
+  (`0,7`); `if (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0)` (`0,5`);
+  `if (mode === 'custom' && sessionEquipment.length === 0 && plan.equipment.length > 0)` (`0,7`);
+  `current.includes(equipment) ? current.filter(...) : [...current, equipment]` (`0,3`);
+  `if (workoutStartPending || active?.length) return` (`0,1`);
+  `if (switchingProfile || plan.activeGymProfileId === profileId) return` (`0,2`);
+  `if (startingProgram || skippingProgram) return` (`0,1`);
+  `if (workoutStartPending || activeWorkout != null)` in `startOnDemand` (`0,2`);
+  `if (!file) return` (`0,1`); `activeProgram?.program.id ?? null` (`1,0`);
+  `activeGymProfile.profile.machineStationProfiles?.length ?? 0` (`96,0`);
+  `if (activeProgramDay?.template.isRestDay === true) ... else ...` (`1,0`);
+  `skippingProgram === activeProgram.program.id ? 'Skipping...' : 'Skip rest day'` (`0,1`);
+  `startingProgram === activeProgram.program.id ? 'Starting...' : 'Start next'` (`0,4`);
+  `workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'workout'` (`196,0`);
+  `templateMessage && <p ...>` (`111,0`); `busyTemplate === template.id ? 'Starting...' : ...`
+  (`0,7`); `exerciseCount === 1 ? 'exercise' : 'exercises'` (`6,0`);
+  `expandedTemplate === template.id ? null : template.id` (`0,3`);
+  `exportingTemplate === template.id ? 'Exporting...' : 'Export'` (`0,7`);
+  `duplicatingTemplate === template.id ? 'Duplicating...' : 'Duplicate'` (`0,7`);
+  `templateOptions[template.id]?.regenerate && <p ...>` (`3,0`);
+  `recentSorted.length === 0 ? <EmptyState ...> : ...` (`108,0`);
+  `w.completedAt ? new Date(w.completedAt).toLocaleDateString() : ''` (`0,0`);
+  `recentSorted.length > 0 && <section ...>` (`111,0`).
+- `TemplateExerciseEditor`: `(feedbackRows ?? [])` (`6,0`); `if (editingSlot || replacementBusy)`
+  in `replaceSlot` (`0,1`); `if (exercises === undefined)` (`0,6`); `if (exercises.length === 0)`
+  (`0,6`); `exercise?.category == null || exercise.category === 'strength'` (`6,0`);
+  `replacementCandidates.length === 0 ? <EmptyState ...> : ...` (`0,2`); and
+  `replacementSlot === slot.id ? null : slot.id` (`0,1`).
+- `Toggle`: `on ? 'bg-accent' : 'bg-raised'` (`0,3`) and `on ? 'left-[22px]' : 'left-0.5'`
+  (`0,3`).
+
+Rendered tests covered the selected four functions and the requested dashboard states: gym profiles
+with and without machine stations, all-workouts versus active-program analytics, paused and in-progress
+sessions, training and rest schedule context, saved-workout loading/empty/edit/start/export/duplicate
+states, and empty/available/blocked on-demand catalog states. The selected function counts were:
+
+- `WorkoutHome`: **120/127 -> 127/127** (7 missed -> 0)
+- saved-workout row callback `(anonymous_75)`: **21/26 -> 26/26** (5 missed -> 0)
+- `TemplateExerciseEditor`: **2/4 -> 4/4** (2 missed -> 0)
+- `Toggle`: **2/4 -> 4/4** (2 missed -> 0)
+
+The full `WorkoutHome.tsx` file changed from **245/330** covered branch arms (85 missed) to
+**282/330** (48 missed). No production code or design spec needed to change.
+
+Mutation-check: temporarily broke each newly covered selected-function arm one at a time and
+confirmed a focused rendered test failed, then restored the source. Checks covered the no-machine-
+station fallback; active-program training and rest-day pending labels/actions; stale active-program
+analytics fallback; successful import confirmation; saved-workout loading and empty editor states;
+no replacement candidates; both Toggle track/thumb states; recent-session local-data rendering;
+saved-workout export and duplicate pending labels; and the active-session on-demand disabled state.
+
+Gates: lint PASS (`npm --prefix app run lint`); full test PASS (`npm --prefix app run test -- --run
+--maxWorkers=2`: 2258/2258 tests, 141/141 files, unhandled=0); build PASS (`tsc -b`, Vite,
+and public-build check: 1804 files / 1746 exercise images); `git diff --check` PASS. Coverage
+output remains uncommitted.
+
 ## 2026-09-24 - P4: cover strength engine edge arms
 
 Added outcome-asserting tests through the public strength-engine entry points for non-positive

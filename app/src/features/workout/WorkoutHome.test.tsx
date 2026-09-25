@@ -16,6 +16,9 @@ const mocks = vi.hoisted(() => ({
   reportError: vi.fn(),
   createWorkout: vi.fn(),
   createWorkoutFromOnDemand: vi.fn(),
+  createWorkoutFromTemplateWithOptions: vi.fn(),
+  duplicateTemplate: vi.fn(),
+  exportWorkoutTemplateJson: vi.fn(),
   generateAndCreateWorkout: vi.fn(),
   importWorkoutTemplateJson: vi.fn(),
   resumeWorkout: vi.fn(),
@@ -24,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   listReplacementCandidates: vi.fn(),
   replaceTemplateExercise: vi.fn(),
   skipProgramRestDay: vi.fn(),
+  createWorkoutFromProgramNextDay: vi.fn(),
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
   equipment: ['barbell', 'dumbbell'],
@@ -117,11 +121,11 @@ vi.mock('../../db/operations', () => ({
   applyGymProfile: (...args: unknown[]) => mocks.applyGymProfile(...args),
   createWorkout: (...args: unknown[]) => mocks.createWorkout(...args),
   createWorkoutFromOnDemand: (...args: unknown[]) => mocks.createWorkoutFromOnDemand(...args),
-  createWorkoutFromProgramNextDay: vi.fn(),
-  createWorkoutFromTemplateWithOptions: vi.fn(),
+  createWorkoutFromProgramNextDay: (...args: unknown[]) => mocks.createWorkoutFromProgramNextDay(...args),
+  createWorkoutFromTemplateWithOptions: (...args: unknown[]) => mocks.createWorkoutFromTemplateWithOptions(...args),
   deleteTemplate: vi.fn(),
-  duplicateTemplate: vi.fn(),
-  exportWorkoutTemplateJson: vi.fn(),
+  duplicateTemplate: (...args: unknown[]) => mocks.duplicateTemplate(...args),
+  exportWorkoutTemplateJson: (...args: unknown[]) => mocks.exportWorkoutTemplateJson(...args),
   generateAndCreateWorkout: (...args: unknown[]) => mocks.generateAndCreateWorkout(...args),
   getTemplateExercises: vi.fn(),
   importWorkoutTemplateJson: (...args: unknown[]) => mocks.importWorkoutTemplateJson(...args),
@@ -163,10 +167,10 @@ vi.mock('../../ui/widgets', () => ({
   NextWorkoutWidget: () => null,
   RecoveryStatusWidget: () => null,
   WeeklyTargetWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
-    <span data-testid="weekly-target-scope">{scope}:{programId ?? 'all'}</span>
+    <span data-testid="weekly-target-scope">{scope}:{programId === null ? 'none' : programId ?? 'all'}</span>
   ),
   StrengthTrendWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
-    <span data-testid="strength-trend-scope">{scope}:{programId ?? 'all'}</span>
+    <span data-testid="strength-trend-scope">{scope}:{programId === null ? 'none' : programId ?? 'all'}</span>
   ),
   RecentPRsWidget: ({ scope, programId }: { scope?: string; programId?: string | null }) => (
     <span data-testid="recent-pr-scope">{scope}:{programId ?? 'all'}</span>
@@ -307,6 +311,9 @@ describe('WorkoutHome paused sessions', () => {
     mocks.reportError.mockReset()
     mocks.createWorkout.mockReset().mockResolvedValue('blank-workout')
     mocks.createWorkoutFromOnDemand.mockReset().mockResolvedValue('on-demand-workout')
+    mocks.createWorkoutFromTemplateWithOptions.mockReset().mockResolvedValue('template-workout')
+    mocks.duplicateTemplate.mockReset().mockResolvedValue('duplicated-template')
+    mocks.exportWorkoutTemplateJson.mockReset().mockResolvedValue('{}')
     mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
     mocks.importWorkoutTemplateJson.mockReset().mockResolvedValue('imported-template')
     mocks.resumeWorkout.mockReset().mockResolvedValue(undefined)
@@ -315,6 +322,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.listReplacementCandidates.mockReset().mockReturnValue([])
     mocks.replaceTemplateExercise.mockReset().mockResolvedValue(undefined)
     mocks.skipProgramRestDay.mockReset().mockResolvedValue(undefined)
+    mocks.createWorkoutFromProgramNextDay.mockReset().mockResolvedValue('program-workout')
     mocks.updateTemplateExercisePrescription.mockReset().mockResolvedValue(undefined)
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
     mocks.onDemandWorkouts = []
@@ -345,6 +353,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByText('No completed workouts yet')).toBeVisible()
     expect(screen.getByText('Import a template to add your first reusable workout.')).toBeVisible()
     expect(screen.getByText('Inline plan settings')).toBeVisible()
+    expect(screen.getByText('No on-demand workouts are available in this app build.')).toBeVisible()
     expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()
     expect(screen.queryByText('Paused workouts')).not.toBeInTheDocument()
@@ -394,6 +403,22 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.queryByText('Saved workout imported.')).not.toBeInTheDocument()
   })
 
+  it('confirms a successful saved-workout import on the rendered screen', async () => {
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+    const input = document.querySelector('input[accept=".json,application/json"]')
+    if (!(input instanceof HTMLInputElement)) throw new Error('Template import input was not rendered')
+    const file = new File(['{"kind":"template"}'], 'saved-workout.json', { type: 'application/json' })
+    Object.defineProperty(file, 'text', { value: vi.fn().mockResolvedValue('{"kind":"template"}') })
+
+    await user.upload(input, file)
+
+    await waitFor(() => {
+      expect(mocks.importWorkoutTemplateJson).toHaveBeenCalledWith('{"kind":"template"}')
+      expect(screen.getByText('Saved workout imported.')).toBeVisible()
+    })
+  })
+
   it('shows paused workouts newest-first and resumes the selected session', async () => {
     const user = userEvent.setup()
     render(<WorkoutHome />)
@@ -426,6 +451,15 @@ describe('WorkoutHome paused sessions', () => {
       expect(mocks.applyGymProfile).toHaveBeenCalledWith('gp-commercial')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it('shows an active profile with no configured machine stations', () => {
+    mocks.plan = makePlan({ activeGymProfileId: 'gp-commercial' })
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByRole('heading', { name: 'Commercial gym' })).toBeVisible()
+    expect(screen.getByText('3 equipment · 0 machine stations · 1.25 kg step')).toBeVisible()
   })
 
   it('generates a picked-muscle session with transient duration and equipment controls', async () => {
@@ -660,28 +694,136 @@ describe('WorkoutHome paused sessions', () => {
   })
 
   it('shows and skips the active program rest slot without starting a workout', async () => {
-    const values = [
-      [],
-      pausedWorkouts,
-      [],
-      [],
-      [activeProgram],
-      gymProfiles,
-      [{ template: { id: 'rest-1', name: 'Recovery day', isRestDay: true }, exerciseCount: 0 }],
-    ]
-    let callIndex = 0
-    vi.mocked(useLiveQuery).mockImplementation(() => values[callIndex++] as never)
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes("'in_progress'")) return []
+      if (source.includes("'planned'")) return pausedWorkouts
+      if (source.includes("'completed'")) return []
+      if (source.includes('listTemplateSummaries')) return []
+      if (source.includes('listProgramSummaries')) return [activeProgram]
+      if (source.includes('listGymProfileSummaries')) return gymProfiles
+      if (source.includes('listProgramDaySummaries')) {
+        return [{ template: { id: 'rest-1', name: 'Recovery day', isRestDay: true }, exerciseCount: 0 }]
+      }
+      return []
+    }) as never)
     const user = userEvent.setup()
+    let resolveSkip!: () => void
+    mocks.skipProgramRestDay.mockReturnValueOnce(new Promise<void>((resolve) => {
+      resolveSkip = resolve
+    }))
 
     render(<WorkoutHome />)
 
     expect(screen.getByText('Next: Recovery day · rest day')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Skip rest day' }))
+    expect(screen.getByRole('button', { name: 'Skipping...' })).toBeDisabled()
+
+    await act(async () => {
+      resolveSkip()
+      await Promise.resolve()
+    })
 
     await waitFor(() => {
       expect(mocks.skipProgramRestDay).toHaveBeenCalledWith('prog-strength')
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
+  })
+
+  it('starts a populated active program training day and exposes the pending state', async () => {
+    const trainingProgram: ProgramSummary = {
+      ...activeProgram,
+      program: {
+        ...activeProgram.program,
+        scheduleDays: [new Date().getDay()],
+        sessionDurationMin: 55,
+      },
+    }
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes("'in_progress'")) return []
+      if (source.includes("'planned'")) return pausedWorkouts
+      if (source.includes("'completed'")) return []
+      if (source.includes('listTemplateSummaries')) return []
+      if (source.includes('listProgramSummaries')) return [trainingProgram]
+      if (source.includes('listGymProfileSummaries')) return gymProfiles
+      if (source.includes('listProgramDaySummaries')) {
+        return [{ template: { id: 'day-1', name: 'Build day' }, exerciseCount: 1 }]
+      }
+      return []
+    }) as never)
+    let resolveStart!: (workoutId: string) => void
+    mocks.createWorkoutFromProgramNextDay.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        resolveStart = resolve
+      }),
+    )
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByText('Training day · 55 minutes')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Start next' }))
+
+    expect(mocks.createWorkoutFromProgramNextDay).toHaveBeenCalledWith('prog-strength')
+    expect(screen.getByRole('button', { name: 'Starting...' })).toBeDisabled()
+
+    await act(async () => {
+      resolveStart('program-workout')
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(mocks.navigate).toHaveBeenCalledWith('/workout/program-workout')
+    })
+  })
+
+  it('shows recent completed sessions and the local backup affordance', async () => {
+    const recentWorkouts: Workout[] = [
+      {
+        id: 'recent-complete',
+        name: 'Completed upper day',
+        status: 'completed',
+        source: 'manual',
+        startedAt: 3_000,
+        completedAt: 4_000,
+        programId: null,
+        programTemplateId: null,
+        programCycleIndex: null,
+        generationReasons: [],
+      },
+      {
+        id: 'recent-open-ended',
+        name: 'Completed without finish time',
+        status: 'completed',
+        source: 'manual',
+        startedAt: 2_000,
+        completedAt: null,
+        programId: null,
+        programTemplateId: null,
+        programCycleIndex: null,
+        generationReasons: [],
+      },
+    ]
+    let callIndex = 0
+    vi.mocked(useLiveQuery).mockImplementation(() => {
+      const values = [[], pausedWorkouts, recentWorkouts, [], [], gymProfiles, []]
+      return values[callIndex++] as never
+    })
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+
+    expect(screen.getByText('Completed upper day')).toBeVisible()
+    expect(screen.getByText('Completed without finish time')).toBeVisible()
+    const completedRow = screen.getByText('Completed upper day').closest('li')
+    const openEndedRow = screen.getByText('Completed without finish time').closest('li')
+    if (!completedRow || !openEndedRow) throw new Error('Recent workout rows were not rendered')
+    expect(within(completedRow).getByRole('button')).toHaveTextContent(new Date(4_000).toLocaleDateString())
+    expect(within(openEndedRow).getByRole('button').textContent).toMatch(/^Completed without finish time\s*$/)
+    expect(screen.getByText(/Your log is saved on this device/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: /Completed upper day/ }))
+
+    expect(mocks.navigate).toHaveBeenCalledWith('/log/recent-complete')
   })
 
   it('does not offer a start action for an empty active program day', () => {
@@ -730,6 +872,32 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByText('Showing Strength Block history.')).toBeVisible()
   })
 
+  it('keeps active-program analytics empty when the selected program disappears', async () => {
+    let currentPrograms: ProgramSummary[] = [activeProgram]
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes("'in_progress'")) return []
+      if (source.includes("'planned'")) return pausedWorkouts
+      if (source.includes("'completed'")) return []
+      if (source.includes('listTemplateSummaries')) return []
+      if (source.includes('listProgramSummaries')) return currentPrograms
+      if (source.includes('listGymProfileSummaries')) return gymProfiles
+      if (source.includes('listProgramDaySummaries')) return []
+      return []
+    }) as never)
+    const user = userEvent.setup()
+    const view = render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Active program' }))
+    expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('active_program:prog-strength')
+
+    currentPrograms = []
+    view.rerender(<WorkoutHome />)
+
+    expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('active_program:none')
+    expect(screen.getByTestId('strength-trend-scope')).toHaveTextContent('active_program:none')
+  })
+
   it('keeps an empty saved workout visible without offering a broken start', () => {
     const emptyTemplate: TemplateSummary = {
       template: {
@@ -759,6 +927,137 @@ describe('WorkoutHome paused sessions', () => {
     expect(startButton).toHaveAttribute('title', 'Add an exercise before starting this saved workout.')
     expect(within(row).getByRole('button', { name: 'Edit' })).toBeVisible()
     expect(within(row).getByRole('button', { name: 'Export' })).toBeVisible()
+  })
+
+  it('renders saved-workout loading and empty editor states after entry', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-editor-states',
+        name: 'Editor states',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 0,
+    }
+    let editorRows: TemplateExercise[] | undefined
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return editorRows
+      return []
+    }) as never)
+    const user = userEvent.setup()
+    const view = render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('status', { name: 'Loading saved workout exercises' })).toBeVisible()
+
+    editorRows = []
+    view.rerender(<WorkoutHome />)
+
+    expect(screen.getByText('No exercises in this saved workout')).toBeVisible()
+    expect(screen.getByText('Add an exercise above to build this reusable workout.')).toBeVisible()
+  })
+
+  it('starts a multi-exercise saved workout and exposes its in-flight state', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-lower',
+        name: 'Lower day',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 2,
+    }
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      if (String(query).includes('listTemplateSummaries')) return [savedTemplate]
+      return []
+    }) as never)
+    let resolveStart!: (workoutId: string) => void
+    mocks.createWorkoutFromTemplateWithOptions.mockReturnValueOnce(
+      new Promise<string>((resolve) => {
+        resolveStart = resolve
+      }),
+    )
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    const row = screen.getByText('Lower day').closest('li')
+    if (!row) throw new Error('Saved workout row was not rendered')
+    expect(within(row).getByText('2 exercises · tap to start')).toBeVisible()
+
+    await user.click(within(row).getByRole('button', { name: /Lower day/ }))
+
+    expect(mocks.createWorkoutFromTemplateWithOptions).toHaveBeenCalledWith('wt-lower', {})
+    expect(within(row).getByText('Starting...')).toBeVisible()
+
+    await act(async () => {
+      resolveStart('template-workout')
+      await Promise.resolve()
+    })
+    await waitFor(() => {
+      expect(mocks.navigate).toHaveBeenCalledWith('/workout/template-workout')
+    })
+  })
+
+  it('exposes saved-workout export and duplicate progress states', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-actions',
+        name: 'Action day',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 1,
+    }
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      if (String(query).includes('listTemplateSummaries')) return [savedTemplate]
+      return []
+    }) as never)
+    const createObjectURL = vi.fn().mockReturnValue('blob:saved-workout')
+    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL: vi.fn() })
+    const anchorClick = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    let resolveExport!: (json: string) => void
+    mocks.exportWorkoutTemplateJson.mockReturnValueOnce(new Promise<string>((resolve) => {
+      resolveExport = resolve
+    }))
+    let resolveDuplicate!: () => void
+    mocks.duplicateTemplate.mockReturnValueOnce(new Promise<void>((resolve) => {
+      resolveDuplicate = resolve
+    }))
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    const row = screen.getByText('Action day').closest('li')
+    if (!row) throw new Error('Saved workout row was not rendered')
+
+    await user.click(within(row).getByRole('button', { name: 'Export' }))
+    expect(within(row).getByRole('button', { name: 'Exporting...' })).toBeDisabled()
+    resolveExport('{}')
+    await waitFor(() => expect(screen.getByText('Saved workout exported.')).toBeVisible())
+
+    await user.click(within(row).getByRole('button', { name: 'Duplicate' }))
+    expect(within(row).getByRole('button', { name: 'Duplicating...' })).toBeDisabled()
+    resolveDuplicate()
+    await waitFor(() => expect(screen.getByText('Saved workout duplicated.')).toBeVisible())
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
+    anchorClick.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   it('edits and saves a saved workout prescription without changing its exercise identity', async () => {
@@ -799,7 +1098,19 @@ describe('WorkoutHome paused sessions', () => {
     const user = userEvent.setup()
 
     render(<WorkoutHome />)
+    const row = screen.getByText('Upper day').closest('li')
+    if (!row) throw new Error('Saved workout row was not rendered')
+    expect(within(row).getByText('1 exercise · tap to start')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const regenerateToggle = screen.getByRole('button', { name: 'Generate fresh workout from current recovery' })
+    const regenerateSpans = regenerateToggle.querySelectorAll('span')
+    expect(regenerateSpans[1]).toHaveClass('bg-raised')
+    expect(regenerateSpans[2]).toHaveClass('left-0.5')
+    await user.click(regenerateToggle)
+    expect(screen.getByText('Uses your current plan, recovery, and equipment. The saved template stays unchanged.')).toBeVisible()
+    expect(screen.getByDisplayValue('Keep template weights')).toBeDisabled()
+    expect(regenerateSpans[1]).toHaveClass('bg-accent')
+    expect(regenerateSpans[2]).toHaveClass('left-[22px]')
 
     await user.clear(screen.getByRole('spinbutton', { name: 'Sets for bench' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Sets for bench' }), '5')
@@ -864,6 +1175,7 @@ describe('WorkoutHome paused sessions', () => {
       if (source.includes('getTemplateExercises')) return [slot]
       return []
     }) as never)
+    mocks.getExercise.mockReturnValue({ id: 'treadmill', name: 'treadmill', category: 'cardio' })
     const user = userEvent.setup()
 
     render(<WorkoutHome />)
@@ -951,6 +1263,56 @@ describe('WorkoutHome paused sessions', () => {
       expect(mocks.replaceTemplateExercise).toHaveBeenCalledWith('te-bench', 'replacement')
     })
   })
+
+  it('explains when a saved exercise has no eligible replacement', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-no-replacement',
+        name: 'No replacement day',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 1,
+    }
+    const slot: TemplateExercise = {
+      id: 'te-unknown',
+      templateId: 'wt-no-replacement',
+      exerciseId: 'unknown-exercise',
+      orderIndex: 0,
+      isFocus: false,
+      supersetGroup: null,
+      targetSets: 2,
+      targetReps: 10,
+      targetWeightKg: null,
+      targetDurationS: null,
+      warmupSets: null,
+      restSeconds: 60,
+    }
+    mocks.getExercise.mockReturnValue({ id: 'unknown-exercise', name: 'Unknown exercise', category: 'strength' })
+    mocks.listReplacementCandidates.mockReturnValue([])
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return [slot]
+      return []
+    }) as never)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const row = screen.getByText('Unknown exercise').closest('li')
+    if (!row) throw new Error('Saved exercise row was not rendered')
+    await user.click(within(row).getByRole('button', { name: 'Replace' }))
+
+    expect(screen.getByText('No eligible alternatives')).toBeVisible()
+    await user.click(within(row).getByRole('button', { name: 'Close' }))
+    expect(screen.queryByText('No eligible alternatives')).not.toBeInTheDocument()
+  })
 })
 
 /*
@@ -983,6 +1345,8 @@ describe('WorkoutHome with a workout already in progress', () => {
     mocks.navigate.mockReset()
     mocks.createWorkout.mockReset().mockResolvedValue('blank-workout')
     mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
+    mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
+    mocks.onDemandWorkouts = []
   })
 
   it('offers the live session instead of any way to start another', () => {
@@ -994,6 +1358,14 @@ describe('WorkoutHome with a workout already in progress', () => {
      */
     expect(screen.getByText('Live session')).toBeVisible()
     expect(screen.queryByRole('button', { name: '+ Start blank' })).toBeNull()
+  })
+
+  it('keeps on-demand catalog entries visible but unavailable during the live session', () => {
+    mocks.onDemandWorkouts = [onDemandWorkout]
+    renderWithActiveWorkout()
+
+    expect(screen.getByText('Bodyweight Foundation')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start Bodyweight Foundation' })).toBeDisabled()
   })
 
   it('resumes the session in progress rather than creating another', async () => {
