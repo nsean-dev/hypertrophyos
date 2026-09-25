@@ -2,6 +2,34 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered WorkoutDetail row-rendering branches (2026-09-24):** Added rendered
+  `WorkoutDetail` coverage for the legacy exercise fallback, missing progression/selection arrays
+  and the recommendation fallback, grouped drop/myo rows with child-bout-derived effective load,
+  partial and missing reps, non-positive weight display, non-normal set labels, multiplier display,
+  pound display, timed/activity rows, notes, and a completed workout with no report sections. All
+  assertions use the rendered public component; no production or design-doc change was needed.
+
+  Fresh focused V8 coverage (`npm --prefix app run test:coverage --
+  src/features/history/WorkoutDetail.test.tsx --run --maxWorkers=1 --no-file-parallelism`) changed
+  the named branch-arm counts as follows:
+
+  - `WorkoutDetail.tsx` total: **139/192 -> 149/192**
+  - row-rendering range (lines 494–561): **44/56 -> 54/56**
+
+  The two remaining row-rendering arms are defensive repeated `?? []` fallbacks inside `.map()`
+  calls; valid array-valued records cannot reach them after the preceding length checks.
+
+  Mutation-check: temporarily broke each newly covered outcome and confirmed the focused rendered
+  test failed, then restored every mutation: exercise-name fallback, outer progression-array
+  fallback, recommendation label fallback, inner progression-array fallback, selection-array
+  fallback, missing-reps placeholder, partial-reps suffix, positive-weight guard, non-normal set
+  label, and non-unit multiplier suffix. Coverage output remains uncommitted.
+
+  Gates: `npm --prefix app run lint` PASS (`oxlint`); `npm --prefix app run test -- --run
+  --maxWorkers=2` PASS (**2,229/2,229 tests; 141/141 files; unhandled=0**); `npm --prefix app run
+  build` PASS (TypeScript, Vite, and public-build validation; **1,804 files; 1,746 exercise
+  images**); and `git diff --check` PASS.
+
 - **Design/code sync — reconciled the two documented drifts (2026-09-24):** Both came from the
   2026-09-23 primary contract audit and were held for confirmation; the user confirmed rewording
   the design rather than adding runtime persistence. (1) `Data-Model.md` listed display `units` on

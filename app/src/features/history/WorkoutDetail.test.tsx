@@ -9,7 +9,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { saveWorkoutAsTemplate } from '../../db/operations'
 import { useSettings } from '../../ui/hooks'
 import { localDayKey } from '../../lib/date'
-import type { Exercise, ExerciseSet, Settings, Workout, WorkoutExercise } from '../../types'
+import type { Exercise, ExerciseSet, SetSegment, Settings, Workout, WorkoutExercise } from '../../types'
 import WorkoutDetail from './WorkoutDetail'
 
 const routerMocks = vi.hoisted(() => ({
@@ -264,6 +264,88 @@ const ACTIVITY_DATA = {
   ],
 }
 
+const LEGACY_DETAIL_WE: WorkoutExercise = {
+  ...ROW_WE,
+  id: 'we-legacy-detail',
+  exerciseId: 'unresolved-exercise',
+  progressionAction: 'hold',
+}
+Reflect.deleteProperty(LEGACY_DETAIL_WE, 'progressionReasons')
+Reflect.deleteProperty(LEGACY_DETAIL_WE, 'selectionReasons')
+
+const RECOMMENDATION_DETAIL_WE: WorkoutExercise = {
+  ...ROW_WE,
+  id: 'we-recommendation-detail',
+  progressionAction: null,
+  progressionReasons: ['Keep the current load for one more session.'],
+}
+Reflect.deleteProperty(RECOMMENDATION_DETAIL_WE, 'selectionReasons')
+
+const GROUPED_DETAIL_SEGMENTS: Map<string, SetSegment[]> = new Map([
+  ['set-detail-drop', [{
+    id: 'segment-detail-drop',
+    exerciseSetId: 'set-detail-drop',
+    segmentIndex: 0,
+    reps: 4,
+    weightKg: 10,
+    partialReps: 0,
+    rir: null,
+    hitFailure: false,
+    restSeconds: null,
+    loggedAt: STARTED_AT + 1,
+  }]],
+  ['set-detail-myo', [{
+    id: 'segment-detail-myo',
+    exerciseSetId: 'set-detail-myo',
+    segmentIndex: 0,
+    reps: 3,
+    weightKg: 5,
+    partialReps: 0,
+    rir: null,
+    hitFailure: false,
+    restSeconds: 15,
+    loggedAt: STARTED_AT + 2,
+  }]],
+])
+
+const ROW_EDGE_DATA = {
+  workout: WORKOUT,
+  segmentsBySet: GROUPED_DETAIL_SEGMENTS,
+  blocks: [
+    {
+      we: LEGACY_DETAIL_WE,
+      exercise: undefined,
+      sets: [
+        exerciseSet('set-detail-drop', LEGACY_DETAIL_WE.id, 0, {
+          reps: 8,
+          weightKg: 20,
+          partialReps: 2,
+          multiplier: 1.5,
+          setType: 'drop',
+        }),
+        exerciseSet('set-detail-myo', LEGACY_DETAIL_WE.id, 1, {
+          reps: 5,
+          weightKg: 10,
+          setType: 'myo',
+        }),
+        exerciseSet('set-detail-missing-reps', LEGACY_DETAIL_WE.id, 2, {
+          reps: null,
+          weightKg: null,
+        }),
+        exerciseSet('set-detail-zero-weight', LEGACY_DETAIL_WE.id, 3, {
+          reps: 6,
+          weightKg: 0,
+        }),
+      ],
+    },
+    {
+      we: RECOMMENDATION_DETAIL_WE,
+      exercise: ROW,
+      sets: [],
+    },
+  ],
+}
+
 const PLANNED_DATA = {
   workout: PLANNED_WORKOUT,
   segmentsBySet: new Map(),
@@ -486,6 +568,35 @@ describe('WorkoutDetail', () => {
     const activityCard = screen.getByRole('link', { name: TREADMILL.name }).parentElement
     expect(activityCard).not.toBeNull()
     expect(within(activityCard!).getByText('2:00 timed · 1000 m · 2% · resistance 4')).toBeVisible()
+  })
+
+  it('renders legacy and grouped set rows when a completed workout has no report sections', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue(ROW_EDGE_DATA)
+
+    renderDetail()
+    await waitFor(() => {
+      expect(screen.queryByRole('status', { name: 'Building workout report' })).not.toBeInTheDocument()
+    })
+
+    expect(screen.queryByRole('heading', { name: 'Post-workout report' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'unresolved-exercise' })).toBeVisible()
+
+    const legacyCard = screen.getByRole('link', { name: 'unresolved-exercise' }).parentElement
+    const recommendationCard = screen.getByRole('link', { name: ROW.name }).parentElement
+    if (!legacyCard || !recommendationCard) throw new Error('Expected both detail cards.')
+
+    const holdLabel = within(legacyCard).getByText('Hold')
+    expect(holdLabel).toBeVisible()
+    expect(holdLabel.parentElement?.querySelectorAll('p')).toHaveLength(1)
+    expect(within(legacyCard).getByText('8 reps +2 partial x 20 kg · Drop set (x1.5)')).toBeVisible()
+    expect(within(legacyCard).getByText('330 kg')).toBeVisible()
+    expect(within(legacyCard).getByText('5 reps x 10 kg · Myo-reps')).toBeVisible()
+    expect(within(legacyCard).getByText('65 kg')).toBeVisible()
+    expect(within(legacyCard).getByText('— reps')).toBeVisible()
+    expect(within(legacyCard).getByText('6 reps')).toBeVisible()
+    expect(within(recommendationCard).getByText('Recommendation')).toBeVisible()
+    expect(within(recommendationCard).getByText('Keep the current load for one more session.')).toBeVisible()
+    expect(within(recommendationCard).queryByText('Why this exercise?', { exact: true })).not.toBeInTheDocument()
   })
 
   it('builds and copies the formatted enhanced report', async () => {
