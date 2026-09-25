@@ -2588,6 +2588,263 @@ describe('logged-set validation and source boundaries', () => {
     expect(await programSourceSnapshot()).toEqual(sourceBefore)
     expect(await loggedSourceSnapshot()).toEqual(workoutBefore)
   })
+
+  it('rejects every stale or invalid program-replacement state without mutating sources', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+
+    const expectRejectedWithoutMutation = async (
+      operation: () => Promise<unknown>,
+      message: RegExp,
+    ) => {
+      const sourceBefore = await programSourceSnapshot()
+      const historyBefore = await loggedSourceSnapshot()
+      await expect(operation()).rejects.toThrow(message)
+      expect(await programSourceSnapshot()).toEqual(sourceBefore)
+      expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+    }
+
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout('we-missing-original', '   '),
+      /original exercise is required/i,
+    )
+
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout('we-replacement-missing', ATOMIC_EXERCISE_ID),
+      /workout exercise was not found/i,
+    )
+
+    atomicDb.reset()
+    const currentSlot = await seedSlot({
+      id: 'we-replacement-current',
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout(currentSlot.id, ATOMIC_EXERCISE_ID),
+      /has not been replaced/i,
+    )
+
+    atomicDb.reset()
+    const unknownReplacementSlot = await seedSlot({
+      id: 'we-replacement-unknown',
+      exerciseId: '__deleted-exercise__',
+    })
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout(unknownReplacementSlot.id, ATOMIC_EXERCISE_ID),
+      /replacement exercise was not found/i,
+    )
+
+    atomicDb.reset()
+    const loggedSlot = await seedSlot({
+      id: 'we-replacement-logged',
+      exerciseId: replacementId,
+    })
+    await atomicDb.exerciseSets.put(loggedSet({ workoutExerciseId: loggedSlot.id }))
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout(loggedSlot.id, ATOMIC_EXERCISE_ID),
+      /after a set has been logged/i,
+    )
+
+    atomicDb.reset()
+    const manualWorkout = atomicWorkoutRecord({ id: 'w-replacement-manual' })
+    const manualSlot = await seedSlot({
+      id: 'we-replacement-manual',
+      workoutId: manualWorkout.id,
+      exerciseId: replacementId,
+    })
+    await atomicDb.workouts.put(manualWorkout)
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout(manualSlot.id, ATOMIC_EXERCISE_ID),
+      /not from a structured program/i,
+    )
+
+    atomicDb.reset()
+    const missingProgramWorkout = atomicWorkoutRecord({
+      id: 'w-replacement-missing-program',
+      source: 'program',
+      programId: 'prog-replacement-missing',
+      programTemplateId: 'wt-replacement-missing-program',
+      programCycleIndex: 0,
+    })
+    const missingProgramSlot = await seedSlot({
+      id: 'we-replacement-missing-program',
+      workoutId: missingProgramWorkout.id,
+      exerciseId: replacementId,
+    })
+    await atomicDb.workouts.put(missingProgramWorkout)
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout(missingProgramSlot.id, ATOMIC_EXERCISE_ID),
+      /program not found/i,
+    )
+
+    atomicDb.reset()
+    const staleProgram = atomicProgramRecord({ id: 'prog-replacement-stale', revision: 1 })
+    const staleTemplate = tpl({
+      id: 'wt-replacement-stale',
+      programId: staleProgram.id,
+      programOrderIndex: 0,
+      programRevision: 0,
+    })
+    const staleWorkout = atomicWorkoutRecord({
+      id: 'w-replacement-stale',
+      source: 'program',
+      programId: staleProgram.id,
+      programTemplateId: staleTemplate.id,
+      programCycleIndex: 0,
+    })
+    const staleSlot = await seedSlot({
+      id: 'we-replacement-stale',
+      workoutId: staleWorkout.id,
+      exerciseId: replacementId,
+    })
+    await atomicDb.programs.put(staleProgram)
+    await atomicDb.workoutTemplates.put(staleTemplate)
+    await atomicDb.workouts.put(staleWorkout)
+    await expectRejectedWithoutMutation(
+      () => applyProgramReplacementFromWorkout(staleSlot.id, ATOMIC_EXERCISE_ID),
+      /program day does not belong/i,
+    )
+  })
+
+  it('leaves source overlays and logged history unchanged when a replacement no longer maps to a source slot', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const program = atomicProgramRecord({ id: 'prog-replacement-unmapped' })
+    const template = tpl({
+      id: 'wt-replacement-unmapped',
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    const source = te({
+      id: 'te-replacement-unmapped',
+      templateId: template.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 1,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+    const overlay = buildProgramCycleOverrideRecord(
+      program.id,
+      0,
+      source.id,
+      { ...source, targetSets: 5 },
+      { now: 10, makeId: () => 'pco-replacement-unmapped' },
+    )
+    const workout = atomicWorkoutRecord({
+      id: 'w-replacement-unmapped',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+    })
+    const currentSlot = we({
+      id: 'we-replacement-unmapped',
+      workoutId: workout.id,
+      exerciseId: replacementId,
+      orderIndex: 0,
+    })
+    const history = atomicWorkoutRecord({
+      id: 'w-replacement-unmapped-history',
+      status: 'completed',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+      completedAt: 1_700_000_100_000,
+    })
+    const historySlot = we({
+      id: 'we-replacement-unmapped-history',
+      workoutId: history.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 1,
+    })
+    const historySet = atomicSet(historySlot.id)
+
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(source)
+    await atomicDb.programCycleOverrides.put(overlay)
+    await atomicDb.workouts.bulkPut([workout, history])
+    await atomicDb.workoutExercises.bulkPut([currentSlot, historySlot])
+    await atomicDb.exerciseSets.put(historySet)
+    const sourceBefore = await programSourceSnapshot()
+    const historyBefore = await loggedSourceSnapshot()
+
+    await expect(
+      applyProgramReplacementFromWorkout(currentSlot.id, ATOMIC_EXERCISE_ID),
+    ).rejects.toThrow(/program day no longer matches/i)
+
+    expect(await programSourceSnapshot()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+  })
+
+  it('updates a matching source slot without deleting absent overlays or changing history', async () => {
+    const replacementId = EXERCISES.find((exercise) => exercise.id !== ATOMIC_EXERCISE_ID)?.id
+    if (!replacementId) throw new Error('Expected a second bundled exercise fixture.')
+    const program = atomicProgramRecord({ id: 'prog-replacement-no-overlay' })
+    const template = tpl({
+      id: 'wt-replacement-no-overlay',
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    const source = te({
+      id: 'te-replacement-no-overlay',
+      templateId: template.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 0,
+      targetSets: 4,
+      targetWeightKg: 85,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+    const workout = atomicWorkoutRecord({
+      id: 'w-replacement-no-overlay',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+    })
+    const currentSlot = we({
+      id: 'we-replacement-no-overlay',
+      workoutId: workout.id,
+      exerciseId: replacementId,
+      orderIndex: 0,
+    })
+    const history = atomicWorkoutRecord({
+      id: 'w-replacement-no-overlay-history',
+      status: 'completed',
+      completedAt: 1_700_000_100_000,
+    })
+    const historySlot = we({
+      id: 'we-replacement-no-overlay-history',
+      workoutId: history.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    const historySet = atomicSet(historySlot.id)
+
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(source)
+    await atomicDb.workouts.bulkPut([workout, history])
+    await atomicDb.workoutExercises.bulkPut([currentSlot, historySlot])
+    await atomicDb.exerciseSets.put(historySet)
+    const historyBefore = await loggedSourceSnapshot()
+
+    await applyProgramReplacementFromWorkout(currentSlot.id, ATOMIC_EXERCISE_ID)
+
+    expect(await atomicDb.templateExercises.get(source.id)).toMatchObject({
+      ...source,
+      exerciseId: replacementId,
+      targetWeightKg: null,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: null,
+      tempoNotes: null,
+    })
+    expect(await atomicDb.programCycleOverrides.toArray()).toEqual([])
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+  })
 })
 
 describe('structured program lifecycle boundaries', () => {
@@ -2874,6 +3131,113 @@ describe('structured program lifecycle boundaries', () => {
     expect((await atomicDb.programs.get(completed.program.id))?.status).toBe('completed')
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.exerciseSets.count()).toBe(0)
+  })
+
+  it('rejects missing, inactive, rest, and empty current program days without writing source or history', async () => {
+    const inactive = await seedLifecycleProgram({
+      id: 'prog-next-inactive',
+      status: 'library',
+    })
+    const rest = await seedLifecycleProgram({
+      id: 'prog-next-rest',
+      status: 'active',
+    })
+    const empty = await seedLifecycleProgram({
+      id: 'prog-next-empty',
+      status: 'active',
+    })
+    await atomicDb.workoutTemplates.put({ ...rest.days[0], isRestDay: true })
+    await atomicDb.templateExercises.delete(empty.slots[0].id)
+    const sourceBefore = await programSourceSnapshot()
+    const historyBefore = await loggedSourceSnapshot()
+
+    await expect(createWorkoutFromProgramNextDay('prog-next-missing')).rejects.toThrow(
+      /program not found/i,
+    )
+    await expect(createWorkoutFromProgramNextDay(inactive.program.id)).rejects.toThrow(
+      /must be active/i,
+    )
+    await expect(createWorkoutFromProgramNextDay(rest.program.id)).rejects.toThrow(
+      /current program day is a rest day/i,
+    )
+    await expect(createWorkoutFromProgramNextDay(empty.program.id)).rejects.toThrow(
+      /program day has no exercises/i,
+    )
+
+    expect(await programSourceSnapshot()).toEqual(sourceBefore)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+  })
+
+  it('starts a legacy program slot with unknown content and a missing deload mode without changing its source prescription', async () => {
+    const program = atomicProgramRecord({
+      id: 'prog-next-legacy',
+      status: 'active',
+      cycleCount: 2,
+      deloadMode: undefined as never,
+    })
+    const template = tpl({
+      id: 'wt-next-legacy',
+      name: 'Legacy day',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    const sourceSlot = te({
+      id: 'te-next-legacy',
+      templateId: template.id,
+      exerciseId: '__removed-from-library__',
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 60,
+    })
+    const history = atomicWorkoutRecord({
+      id: 'w-next-legacy-history',
+      status: 'completed',
+      completedAt: 1_700_000_100_000,
+    })
+    const historySlot = we({
+      id: 'we-next-legacy-history',
+      workoutId: history.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+    })
+    const historySet = atomicSet(historySlot.id)
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(sourceSlot)
+    await atomicDb.workouts.put(history)
+    await atomicDb.workoutExercises.put(historySlot)
+    await atomicDb.exerciseSets.put(historySet)
+    const historyBefore = await loggedSourceSnapshot()
+
+    const workoutId = await createWorkoutFromProgramNextDay(program.id)
+
+    expect(await atomicDb.workouts.get(workoutId)).toMatchObject({
+      source: 'program',
+      programId: program.id,
+      programTemplateId: template.id,
+      programCycleIndex: 0,
+    })
+    expect(await atomicDb.workoutExercises.where({ workoutId }).toArray()).toEqual([
+      expect.objectContaining({
+        exerciseId: sourceSlot.exerciseId,
+        targetSets: sourceSlot.targetSets,
+        targetReps: sourceSlot.targetReps,
+        targetWeightKg: sourceSlot.targetWeightKg,
+      }),
+    ])
+    expect(await atomicDb.templateExercises.get(sourceSlot.id)).toEqual(sourceSlot)
+    expect(await atomicDb.programCycleOverrides.toArray()).toEqual([])
+    expect(await atomicDb.workouts.get(history.id)).toEqual(history)
+    expect(await atomicDb.workoutExercises.get(historySlot.id)).toEqual(historySlot)
+    expect(await atomicDb.exerciseSets.get(historySet.id)).toEqual(historySet)
+    expect(await atomicDb.exerciseSets.count()).toBe(historyBefore.exerciseSets.length)
+    expect(await atomicDb.programs.get(program.id)).toMatchObject({
+      status: 'active',
+      currentCycleIndex: 1,
+      currentTemplateIndex: 0,
+    })
   })
 
   it('deletes an unstarted program, refuses historical deletion, and rejects missing ids', async () => {
@@ -3203,6 +3567,169 @@ describe('structured program-day mutation invariants', () => {
     await expectCurrentDay(dayB.id)
     expect(await atomicDb.templateExercises.where('templateId').equals(copiedDayId).toArray()).toEqual([])
     await expectHistoryUnchanged()
+  })
+
+  it('duplicates legacy and timed overlays with warm-up semantics while preserving a missing current pointer', async () => {
+    await expect(duplicateProgramDay('prog-duplicate-missing', 'wt-missing')).rejects.toThrow(
+      /program not found/i,
+    )
+
+    const program = atomicProgramRecord({
+      id: 'prog-duplicate-overlays',
+      currentCycleIndex: 1,
+      currentTemplateIndex: 1,
+      cycleCount: 3,
+    })
+    const day = tpl({
+      id: 'wt-duplicate-overlays',
+      name: 'Overlay day',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: 0,
+      programRevision: program.revision,
+    })
+    // A legacy/malformed current day without an id has no current-template identity, so the
+    // operation must preserve the numeric pointer while still duplicating the requested source.
+    const currentDay = tpl({
+      id: null as never,
+      name: 'Legacy current day',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: program.id,
+      programOrderIndex: 1,
+      programRevision: program.revision,
+    })
+    const legacySource = te({
+      id: 'te-duplicate-legacy',
+      templateId: day.id,
+      exerciseId: ATOMIC_EXERCISE_ID,
+      orderIndex: 0,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+    const timedSource = te({
+      id: 'te-duplicate-timed',
+      templateId: day.id,
+      exerciseId: EXERCISES[1].id,
+      orderIndex: 1,
+      targetSets: 2,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 30],
+      roundRestSeconds: [10, 10],
+      warmupSets: null,
+    })
+    const legacyOverlay = structuredClone(buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex,
+      legacySource.id,
+      { ...legacySource, targetSets: 5 },
+      { now: 10, makeId: () => 'pco-duplicate-legacy' },
+    ))
+    delete legacyOverlay.warmupSets
+    const timedOverlay = buildProgramCycleOverrideRecord(
+      program.id,
+      program.currentCycleIndex,
+      timedSource.id,
+      { ...timedSource, targetDurationS: 45, warmupSets: [{ reps: 2, weightKg: 20 }] },
+      { now: 11, makeId: () => 'pco-duplicate-timed' },
+    )
+    timedOverlay.warmupSets = [{ reps: 2, weightKg: 20 }]
+    const history = atomicWorkoutRecord({
+      id: 'w-duplicate-overlay-history',
+      status: 'completed',
+      source: 'program',
+      programId: program.id,
+      programTemplateId: day.id,
+      programCycleIndex: program.currentCycleIndex,
+      completedAt: 1_700_000_100_000,
+    })
+    const historySlot = we({
+      id: 'we-duplicate-overlay-history',
+      workoutId: history.id,
+      exerciseId: legacySource.exerciseId,
+    })
+    const historySet = atomicSet(historySlot.id)
+
+    await atomicDb.programs.put(program)
+    await atomicDb.workoutTemplates.bulkPut([day, currentDay])
+    await atomicDb.templateExercises.bulkPut([legacySource, timedSource])
+    await atomicDb.programCycleOverrides.bulkPut([legacyOverlay, timedOverlay])
+    await atomicDb.workouts.put(history)
+    await atomicDb.workoutExercises.put(historySlot)
+    await atomicDb.exerciseSets.put(historySet)
+    const historyBefore = await loggedSourceSnapshot()
+
+    const duplicatedDayId = await duplicateProgramDay(program.id, day.id)
+
+    const duplicatedDay = await atomicDb.workoutTemplates.get(duplicatedDayId)
+    const duplicatedSlots = await atomicDb.templateExercises
+      .where('templateId')
+      .equals(duplicatedDayId)
+      .sortBy('orderIndex')
+    const duplicatedOverrides = (await atomicDb.programCycleOverrides.toArray()).filter(
+      (override) => duplicatedSlots.some((slot) => slot.id === override.templateExerciseId),
+    )
+    const duplicatedLegacySlot = duplicatedSlots[0]
+    const duplicatedTimedSlot = duplicatedSlots[1]
+    const copiedLegacy = duplicatedOverrides.find(
+      (override) => override.templateExerciseId === duplicatedLegacySlot?.id,
+    )
+    const copiedTimed = duplicatedOverrides.find(
+      (override) => override.templateExerciseId === duplicatedTimedSlot?.id,
+    )
+
+    expect(duplicatedDay).toMatchObject({
+      id: duplicatedDayId,
+      name: 'Overlay day Copy',
+      programId: program.id,
+      programOrderIndex: 1,
+      isRestDay: false,
+    })
+    expect(duplicatedSlots.map((slot) => slot.orderIndex)).toEqual([0, 1])
+    expect(duplicatedSlots.map((slot) => slot.templateId)).toEqual([duplicatedDayId, duplicatedDayId])
+    expect(duplicatedOverrides).toHaveLength(2)
+    expect(copiedLegacy).toMatchObject({
+      cycleIndex: legacyOverlay.cycleIndex,
+      exerciseId: legacyOverlay.exerciseId,
+      targetSets: legacyOverlay.targetSets,
+      templateExerciseId: duplicatedLegacySlot?.id,
+    })
+    expect(copiedLegacy?.id).not.toBe(legacyOverlay.id)
+    expect('warmupSets' in (copiedLegacy ?? {})).toBe(false)
+    expect(copiedTimed).toMatchObject({
+      cycleIndex: timedOverlay.cycleIndex,
+      exerciseId: timedOverlay.exerciseId,
+      targetDurationS: timedOverlay.targetDurationS,
+      templateExerciseId: duplicatedTimedSlot?.id,
+      warmupSets: null,
+    })
+    expect(copiedTimed?.id).not.toBe(timedOverlay.id)
+
+    const updatedSourceDay = await atomicDb.workoutTemplates.get(day.id)
+    expect(updatedSourceDay).toMatchObject({ ...day, updatedAt: expect.any(Number) })
+    expect(Number(updatedSourceDay?.updatedAt)).toBeGreaterThan(day.updatedAt)
+    const updatedCurrentDay = await atomicDb.workoutTemplates.get(currentDay.id)
+    expect(updatedCurrentDay).toMatchObject({
+      ...currentDay,
+      programOrderIndex: 2,
+      updatedAt: expect.any(Number),
+    })
+    expect(Number(updatedCurrentDay?.updatedAt)).toBeGreaterThan(currentDay.updatedAt)
+    expect(await atomicDb.templateExercises.bulkGet([legacySource.id, timedSource.id])).toEqual([
+      legacySource,
+      timedSource,
+    ])
+    expect(await atomicDb.programCycleOverrides.bulkGet([legacyOverlay.id, timedOverlay.id])).toEqual([
+      legacyOverlay,
+      timedOverlay,
+    ])
+    expect(await atomicDb.workouts.get(history.id)).toEqual(history)
+    expect(await atomicDb.workoutExercises.get(historySlot.id)).toEqual(historySlot)
+    expect(await atomicDb.exerciseSets.get(historySet.id)).toEqual(historySet)
+    expect(await loggedSourceSnapshot()).toEqual(historyBefore)
+    expect((await atomicDb.programs.get(program.id))?.currentTemplateIndex).toBe(1)
   })
 
   it('rejects or rolls back day edits without leaving partial source rows', async () => {
@@ -5443,6 +5970,78 @@ describe('buildProgramRecordsFromTemplates', () => {
     expect(() =>
       buildProgramRecordsFromTemplates(input, [tpl({ id: 'wt_empty' })], []),
     ).toThrow(/at least one exercise/i)
+  })
+
+  it('rejects empty, duplicate, and orphan source graphs with outcome-specific errors', () => {
+    expect(() => buildProgramRecordsFromTemplates(input, [], [])).toThrow(/choose at least one saved workout/i)
+
+    expect(() =>
+      buildProgramRecordsFromTemplates(
+        input,
+        [tpl({ id: 'wt_duplicate' }), tpl({ id: 'wt_duplicate' })],
+        [],
+      ),
+    ).toThrow(/days must be unique/i)
+
+    expect(() =>
+      buildProgramRecordsFromTemplates(
+        input,
+        [tpl({ id: 'wt_source' })],
+        [te({ id: 'te_orphan-source', templateId: 'wt_missing' })],
+      ),
+    ).toThrow(/points to a missing template/i)
+
+    expect(() =>
+      buildProgramRecordsFromTemplates(
+        input,
+        [tpl({ id: 'wt_blank', name: '   ' })],
+        [],
+      ),
+    ).toThrow(/program day "day" needs at least one exercise/i)
+  })
+
+  it('copies blank names and clears warm-ups for a timed source slot', () => {
+    const sourceTemplate = tpl({
+      id: 'wt_timed_blank',
+      name: '   ',
+      source: 'from_workout',
+      sourceWorkoutId: 'w_timed_source',
+    })
+    const sourceExercise = te({
+      id: 'te_timed_source',
+      templateId: sourceTemplate.id,
+      targetSets: 2,
+      targetReps: null,
+      targetWeightKg: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [10, 20],
+      warmupSets: [{ reps: 5, weightKg: 20 }],
+    })
+
+    const result = buildProgramRecordsFromTemplates(
+      input,
+      [sourceTemplate],
+      [sourceExercise],
+      { now: 8000, makeId: idGen() },
+    )
+
+    expect(result.workoutTemplates[0]).toMatchObject({
+      name: 'Day 1',
+      source: 'manual',
+      sourceWorkoutId: null,
+      programId: result.program.id,
+    })
+    expect(result.templateExercises[0]).toMatchObject({
+      targetDurationS: 30,
+      targetReps: null,
+      targetWeightKg: null,
+      roundDurationsS: [30, 45],
+      roundRestSeconds: [10, 20],
+      warmupSets: null,
+    })
+    expect(sourceTemplate.name).toBe('   ')
+    expect(sourceExercise.warmupSets).toEqual([{ reps: 5, weightKg: 20 }])
   })
 })
 

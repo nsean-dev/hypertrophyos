@@ -2,6 +2,81 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered program-flow operation arms (2026-09-25):** Added public-entry-point tests for
+  replacement, next-day program starts, day duplication, and template-record building. The tests
+  assert source rows, overlays, logged history, pointers, and outcome-specific errors before and
+  after each operation; no production code or design-spec change was needed.
+
+  Fresh focused V8 coverage changed the requested target branch-arm counts as follows:
+
+  - `applyProgramReplacementFromWorkout` transaction callback: **8/16 -> 16/16**
+  - `createWorkoutFromProgramNextDay`: **6/12 -> 12/12**
+  - `duplicateProgramDay`: **5/10 -> 10/10**
+  - `buildProgramRecordsFromTemplates`: **6/12 -> 12/12**
+
+  The raw named-function totals are `28/28` for `applyProgramReplacementFromWorkout`, `15/16`
+  for `createWorkoutFromProgramNextDay`, `18/20` for `duplicateProgramDay`, and `21/22` for
+  `buildProgramRecordsFromTemplates`. The remaining raw arms are defensive guards unreachable
+  through valid persisted records: the non-empty workout-exercise assertion, an impossible missing
+  duplicated exercise, the empty duplicated-template assertion, and the missing template-id
+  assertion.
+
+  Mutation-check: temporarily broke all **25** requested target arms (8 + 6 + 5 + 6) and confirmed
+  a focused outcome assertion failed for each mutation, then restored every mutation. The checked
+  outcomes include missing/stale replacement provenance, unchanged and unknown replacements,
+  logged-set protection, source-slot mismatch, rest/empty next-day pointers, cycle-compatible
+  template starts, legacy overlays, timed warm-up clearing, missing current pointers, empty and
+  duplicate source graphs, orphan exercises, and blank-name fallbacks.
+
+  Gates:
+
+  - `npm --prefix app run lint` — **PASS** (`oxlint`).
+  - `npm --prefix app run test -- --run src/db/operations.test.ts --maxWorkers=2 --pool=forks` —
+    **PASS**, **418/418 tests**, 1/1 file.
+  - `npm --prefix app run build` — **PASS** (TypeScript, Vite, and public-build validation;
+    **1,804 files; 1,746 exercise images**).
+  - `git diff --check` — **PASS**.
+  - Required `npm --prefix app run test -- --run --maxWorkers=2` — **environment-blocked**, not
+    an assertion failure: **139/141 files** and **2,198 tests** passed, but two worker starts
+    timed out, leaving `src/features/workout/ExerciseLogCard.test.tsx` and
+    `src/lib/units.test.ts` unexecuted (unhandled=2). A `--pool=forks` retry reached **140/141
+    files and 2,221 tests** before one `Library.test.tsx` worker timed out; a
+    `--no-file-parallelism` retry reached **136/141 files and 2,223 tests** before five worker
+    starts timed out. The launcher correctly rejected each incomplete suite. No assertion failure
+    occurred in these full-suite attempts.
+
+  Coverage output remains uncommitted. The exact baseline branch points and counts are retained in
+  the following 2026-09-24 entry.
+
+- **P4 — Baseline for program-flow operation arms (2026-09-24):** The requested fresh V8 run
+  (`npm --prefix app run test:coverage`) generated `app/coverage/coverage-final.json` before the
+  harness exited nonzero without a terminal report. Before adding tests, the named target subset
+  was recorded as **8 missed of 16 arms** in the `applyProgramReplacementFromWorkout` transaction
+  callback, **6 of 12** in `createWorkoutFromProgramNextDay`, **5 of 10** in `duplicateProgramDay`,
+  and **6 of 12** in `buildProgramRecordsFromTemplates`.
+
+  The exact partially-covered branch arms were:
+
+  - `applyProgramReplacementFromWorkout`: missing `workoutExercise` (line 4884); the session slot
+    still equals `cleanOriginalExerciseId` (4885); unknown replacement content (4888); existing
+    logged sets (4893); non-program/missing-provenance workout (4898–4903); missing program
+    (4908); missing/stale current program template (4910); and the no-overlay arm of
+    `overrides.length > 0` (4934).
+  - `createWorkoutFromProgramNextDay`: missing program (4643); non-active program (4644); current
+    rest day (4653); current day with no exercises (4665); missing content in the loading-constraint
+    lookup (the false arm of 4684); and the legacy missing `deloadMode` fallback at 4695.
+  - `duplicateProgramDay`: missing program (4343); no current template id from the nullish lookup
+    at 4346; a legacy overlay without its `warmupSets` property (false arm of 4380); a timed
+    overlay that clears warm-ups (false arm of 4382); and the `currentTemplateId == null` pointer
+    preservation arm at 4392.
+  - `buildProgramRecordsFromTemplates`: empty source templates (1502); duplicate source day ids
+    (1505); blank copied-day name fallback (false arm of 1522); an exercise pointing to a missing
+    source template (1536); blank source-day name fallback in the empty-day error (false arm of
+    1550); and timed-slot warm-up clearing (false arm of 1559).
+
+  These are the baseline targets for the public-entry-point tests below; coverage output remains
+  uncommitted.
+
 - **P4 — Covered WorkoutDetail row-rendering branches (2026-09-24):** Added rendered
   `WorkoutDetail` coverage for the legacy exercise fallback, missing progression/selection arrays
   and the recommendation fallback, grouped drop/myo rows with child-bout-derived effective load,
