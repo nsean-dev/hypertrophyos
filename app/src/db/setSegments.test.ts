@@ -119,7 +119,7 @@ const updateCases: Array<{
   { label: 'rir', patch: { rir: 17 }, expected: { rir: 10 } },
   { label: 'hitFailure', patch: { hitFailure: false }, expected: { hitFailure: false } },
   { label: 'restSeconds', patch: { restSeconds: -10 }, expected: { restSeconds: null } },
-  { label: 'loggedAt', patch: { loggedAt: undefined }, expected: { loggedAt: 5_000 } },
+  { label: 'loggedAt', patch: { loggedAt: 6_000 }, expected: { loggedAt: 6_000 } },
 ]
 
 describe('live SetSegment mutations', () => {

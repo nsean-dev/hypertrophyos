@@ -5497,3 +5497,9 @@ Gates: lint PASS (`npm --prefix app run lint`); test PASS (`npm --prefix app run
 --maxWorkers=2`: 2220/2220 tests, 141/141 files, unhandled=0); build PASS (`tsc -b`, Vite, and
 public-build check: 1804 files / 1746 exercise images); `git diff --check` PASS. Coverage output
 remains uncommitted.
+
+Review follow-up: changed the `loggedAt` update case from an undefined patch that expected the
+original timestamp to a valid 5000 -> 6000 update, so the test now verifies that the field is
+actually applied. Revalidation: lint PASS; full test PASS (2222/2222 tests, 141/141 files,
+unhandled=0); build and public-build check PASS (1804 files / 1746 exercise images);
+`git diff --check` PASS.
