@@ -2,6 +2,59 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Covered backup export and prescription-apply arms (2026-09-25):** Added public-entry-point
+  tests for parsed backup JSON, including absent singleton settings/plan defaults, empty tables, and
+  deterministic ordering for every exported array. Added prescription tests for timed/rep-based
+  switching, incompatible-field clearing, timed warm-up plans, nullable bounds and load/RIR/rest
+  clearing, and value-equal no-op patches. No production code or design-spec change was needed.
+
+  The stable V8 focused coverage rerun (`operations.test.ts`, `backupSnapshot.test.ts`,
+  `programDayHistory.test.ts`, and `regenerationConcurrency.test.ts`) changed the exact target
+  branch-arm counts as follows:
+
+  - `exportHypertrophyOSBackup` workout-order serialization callback: **3/8 -> 8/8**
+  - `applyTemplateExercisePrescription`: **41/46 -> 46/46**
+
+  Mutation-check: temporarily broke each of the five export-order arms (both started/completed
+  fallbacks, both zero fallbacks, and the timestamp-tie ID comparison) and each of the five
+  prescription arms (target sets, target weight, one-sided min/max rep handling, target RIR, and
+  rest seconds); a new outcome assertion failed for every mutation, then all mutations were
+  restored.
+
+  Gates:
+
+  - `npm --prefix app run lint` — **PASS** (`oxlint`).
+  - `npm --prefix app run test -- --run --maxWorkers=2` — **PASS**, **141/141 files** and
+    **2,248/2,248 tests**; test integrity reported `unhandled=0`.
+  - `npm --prefix app run build` — **PASS** (TypeScript, Vite, and public-build validation;
+    **1,804 files; 1,746 exercise images**).
+  - `git diff --check` — **PASS**.
+
+  Coverage output remains uncommitted.
+
+- **P4 — Baseline for backup-export and prescription-apply arms (2026-09-25):** The requested
+  `npm --prefix app run test:coverage` launcher run reached the full suite but exited before
+  producing a merged report on this worker; a stable V8 database-focused run over the existing
+  backup/program operation files produced the baseline report before any test edits. The export
+  workout-order serialization callback covered **3/8** branch arms, and
+  `applyTemplateExercisePrescription` covered **41/46** named-function arms.
+
+  The exact zero-count arms recorded before adding tests were:
+
+  - `exportHypertrophyOSBackup` workout sort callback: the fallback from `a.startedAt` to
+    `a.completedAt`, the fallback from `a.completedAt` to `0`, the corresponding `b.startedAt`
+    to `b.completedAt` fallback, the corresponding `b.completedAt` to `0` fallback, and the
+    `a.id.localeCompare(b.id)` tie-break arm after the timestamp difference (`operations.ts`
+    lines 7272–7274 at baseline; line numbers may drift with test-only edits).
+  - `applyTemplateExercisePrescription`: the nullish fallback in `patch.targetSets ?? null`
+    (2185), the nullish fallback in `patch.targetWeightKg ?? null` (2191), the false arm of
+    `'minReps' in patch ? patch.minReps : next.minReps` when only `maxReps` is patched (2198),
+    the nullish fallback in `patch.targetRir ?? null` (2211), and the nullish fallback in
+    `patch.restSeconds ?? null` (2245).
+
+  These are the pre-edit coverage targets for the public-entry-point tests below; coverage output
+  remains uncommitted.
+
 - **P4 — Covered program-flow operation arms (2026-09-25):** Added public-entry-point tests for
   replacement, next-day program starts, day duplication, and template-record building. The tests
   assert source rows, overlays, logged history, pointers, and outcome-specific errors before and

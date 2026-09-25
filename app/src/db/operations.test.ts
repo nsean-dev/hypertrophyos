@@ -6439,6 +6439,121 @@ describe('template exercise editing helpers', () => {
     expect(applyTemplateExercisePrescription(authored, { targetDurationS: 30 }).warmupSets).toBeNull()
   })
 
+  it('switches a slot between timed and rep-based prescriptions without retaining incompatible fields', () => {
+    const source = te({
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 60,
+      setType: 'backoff',
+      minReps: 6,
+      maxReps: 10,
+      progressionMode: 'reps_first',
+      tempoNotes: 'controlled eccentric',
+      targetRir: 2,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    const timed = applyTemplateExercisePrescription(source, {
+      targetDurationS: 30,
+      roundDurationsS: [30, 35, 40],
+      roundRestSeconds: [10, 15, 20],
+      warmupSets: [{ reps: 3, weightKg: 20 }],
+    })
+
+    expect(timed).toMatchObject({
+      targetSets: 3,
+      targetReps: null,
+      targetWeightKg: null,
+      setType: null,
+      minReps: null,
+      maxReps: null,
+      progressionMode: null,
+      tempoNotes: null,
+      targetRir: null,
+      targetDurationS: 30,
+      roundDurationsS: [30, 35, 40],
+      roundRestSeconds: [10, 15, 20],
+      warmupSets: null,
+    })
+
+    const repBased = applyTemplateExercisePrescription(timed, {
+      targetDurationS: null,
+      targetReps: 10,
+      targetWeightKg: 65,
+      setType: 'normal',
+      minReps: 8,
+      maxReps: 12,
+      progressionMode: 'weight_first',
+      tempoNotes: '2-1-2',
+      targetRir: 1,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    expect(repBased).toMatchObject({
+      targetReps: 10,
+      targetWeightKg: 65,
+      setType: 'normal',
+      minReps: 8,
+      maxReps: 12,
+      progressionMode: 'weight_first',
+      tempoNotes: '2-1-2',
+      targetRir: 1,
+      targetDurationS: null,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+    expect(source).toMatchObject({
+      targetReps: 8,
+      targetWeightKg: 60,
+      setType: 'backoff',
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+  })
+
+  it('clears nullable prescription fields and preserves a no-op patch as a value-equal copy', () => {
+    const source = te({
+      targetSets: 4,
+      targetReps: 8,
+      targetWeightKg: 70,
+      setType: null,
+      minReps: 6,
+      maxReps: 10,
+      targetRir: 2,
+      tempoNotes: null,
+      restSeconds: 120,
+      roundDurationsS: null,
+      roundRestSeconds: null,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+    })
+
+    const cleared = applyTemplateExercisePrescription(
+      te({ minReps: null, maxReps: null }),
+      {
+        targetSets: null,
+        targetWeightKg: null,
+        maxReps: null,
+        targetRir: null,
+        restSeconds: null,
+      },
+    )
+    expect(cleared).toMatchObject({
+      targetSets: null,
+      targetWeightKg: null,
+      minReps: null,
+      maxReps: null,
+      targetRir: null,
+      restSeconds: null,
+    })
+    expect(() => applyTemplateExercisePrescription(te({ minReps: 6, maxReps: 10 }), { maxReps: null }))
+      .toThrow(/set together/i)
+
+    const unchanged = applyTemplateExercisePrescription(source, {})
+    expect(unchanged).toEqual(source)
+    expect(unchanged).not.toBe(source)
+    expect(unchanged.warmupSets).not.toBe(source.warmupSets)
+  })
+
   it('applies program prescription scope to the selected slot or matching exercise slots', () => {
     const source = [
       te({ id: 'te_a', templateId: 'wt_a', exerciseId: 'bench', targetSets: 3 }),
@@ -7664,6 +7779,127 @@ describe('HypertrophyOS JSON backup', () => {
     expect(exported.data.exerciseSets).toEqual([
       expect.objectContaining({ id: 's_backup', workoutExerciseId: 'we_backup' }),
     ])
+  })
+
+  it('orders every populated export array by its documented stable keys', async () => {
+    await atomicDb.workouts.bulkPut([
+      atomicWorkoutRecord({ id: 'w-started', startedAt: 100, completedAt: null }),
+      atomicWorkoutRecord({ id: 'w-zero-b', startedAt: null, completedAt: null }),
+      atomicWorkoutRecord({ id: 'w-completed', startedAt: null, completedAt: 100 }),
+      atomicWorkoutRecord({ id: 'w-zero-a', startedAt: null, completedAt: null, generationReasons: undefined }),
+    ])
+    await atomicDb.workoutExercises.bulkPut([
+      we({ id: 'we-z', workoutId: 'w-z', orderIndex: 0 }),
+      { ...we({ id: 'we-c', workoutId: 'w-a', orderIndex: 1 }), selectionReasons: undefined },
+      we({ id: 'we-a', workoutId: 'w-a', orderIndex: 2 }),
+      we({ id: 'we-b', workoutId: 'w-a', orderIndex: 1 }),
+    ])
+    await atomicDb.exerciseSets.bulkPut([
+      loggedSet({ id: 'set-last', workoutExerciseId: 'we-z', loggedAt: 20 }),
+      loggedSet({ id: 'set-c', workoutExerciseId: 'we-b', setIndex: 1, loggedAt: 10 }),
+      loggedSet({ id: 'set-a', workoutExerciseId: 'we-a', setIndex: 1, loggedAt: 10 }),
+      loggedSet({ id: 'set-b', workoutExerciseId: 'we-a', setIndex: 1, loggedAt: 10 }),
+    ])
+    await atomicDb.exerciseSetSegments.bulkPut([
+      { id: 'segment-c', exerciseSetId: 'set-b', segmentIndex: 0, reps: 4, weightKg: 20, partialReps: null, rir: null, hitFailure: false, restSeconds: null, loggedAt: 10 },
+      { id: 'segment-b', exerciseSetId: 'set-a', segmentIndex: 1, reps: 4, weightKg: 20, partialReps: null, rir: null, hitFailure: false, restSeconds: null, loggedAt: 10 },
+      { id: 'segment-z', exerciseSetId: 'set-a', segmentIndex: 0, reps: 4, weightKg: 20, partialReps: null, rir: null, hitFailure: false, restSeconds: null, loggedAt: 10 },
+      { id: 'segment-a', exerciseSetId: 'set-a', segmentIndex: 0, reps: 4, weightKg: 20, partialReps: null, rir: null, hitFailure: false, restSeconds: null, loggedAt: 10 },
+    ])
+    await atomicDb.bodyMetrics.bulkPut([
+      { id: 'bm-b', loggedAt: 10, bodyweightKg: 80, bodyFatPct: null, chestCm: null, waistCm: null, hipsCm: null, armCm: null, thighCm: null, note: null },
+      { id: 'bm-c', loggedAt: 20, bodyweightKg: 80, bodyFatPct: null, chestCm: null, waistCm: null, hipsCm: null, armCm: null, thighCm: null, note: null },
+      { id: 'bm-a', loggedAt: 10, bodyweightKg: 80, bodyFatPct: null, chestCm: null, waistCm: null, hipsCm: null, armCm: null, thighCm: null, note: null },
+    ])
+    await atomicDb.progressPhotos.bulkPut([
+      { id: 'pp-b', takenAt: 10, pose: 'front', imageDataUrl: 'data:image/png;base64,b', note: null, createdAt: 1 },
+      { id: 'pp-a', takenAt: 10, pose: 'front', imageDataUrl: 'data:image/png;base64,a', note: null, createdAt: 1 },
+      { id: 'pp-c', takenAt: 20, pose: 'front', imageDataUrl: 'data:image/png;base64,c', note: null, createdAt: 1 },
+    ])
+
+    const gymProfile = (id: string, updatedAt: number, includeBand = true) => ({
+      id,
+      name: id,
+      bodyweightOnly: false,
+      loadingIncrementKg: 1,
+      availableWeightsKg: [],
+      dumbbellWeightsKg: [],
+      kettlebellWeightsKg: [],
+      cableWeightsKg: [],
+      machineWeightsKg: [],
+      ...(includeBand ? { bandResistanceKg: [5] } : {}),
+      barWeightKg: 20,
+      availablePlatesKg: [],
+      createdAt: 1,
+      updatedAt,
+    })
+    await atomicDb.gymProfiles.bulkPut([
+      gymProfile('gp-b', 20),
+      gymProfile('gp-c', 10),
+      gymProfile('gp-a', 10, false),
+    ])
+    await atomicDb.gymEquipment.bulkPut([
+      { id: 'ge-c', gymProfileId: 'gp-b', equipment: 'dumbbell' },
+      { id: 'ge-b', gymProfileId: 'gp-a', equipment: 'dumbbell' },
+      { id: 'ge-a', gymProfileId: 'gp-a', equipment: 'dumbbell' },
+      { id: 'ge-d', gymProfileId: 'gp-a', equipment: 'machine' },
+    ])
+    await atomicDb.programs.bulkPut([
+      atomicProgramRecord({ id: 'prog-b', updatedAt: 20 }),
+      atomicProgramRecord({ id: 'prog-c', updatedAt: 10 }),
+      atomicProgramRecord({ id: 'prog-a', updatedAt: 10 }),
+    ])
+    await atomicDb.workoutTemplates.bulkPut([
+      tpl({ id: 'wt-b', updatedAt: 20 }),
+      tpl({ id: 'wt-c', updatedAt: 10 }),
+      tpl({ id: 'wt-a', updatedAt: 10 }),
+    ])
+    await atomicDb.templateExercises.bulkPut([
+      te({ id: 'te-c', templateId: 'wt-b', orderIndex: 0 }),
+      te({ id: 'te-b', templateId: 'wt-a', orderIndex: 1 }),
+      te({ id: 'te-a', templateId: 'wt-a', orderIndex: 1 }),
+      te({ id: 'te-d', templateId: 'wt-a', orderIndex: 2 }),
+    ])
+    await atomicDb.programCycleOverrides.bulkPut([
+      { id: 'pco-d', programId: 'prog-b', cycleIndex: 1, templateExerciseId: 'te-b' },
+      { id: 'pco-c', programId: 'prog-a', cycleIndex: 1, templateExerciseId: 'te-b' },
+      { id: 'pco-b', programId: 'prog-a', cycleIndex: 1, templateExerciseId: 'te-a' },
+      { id: 'pco-a', programId: 'prog-a', cycleIndex: 1, templateExerciseId: 'te-a' },
+    ])
+    await atomicDb.exerciseFeedback.bulkPut([
+      { id: 'feedback-z', exerciseId: 'exercise-z', rating: null, recommendation: null, updatedAt: 20 },
+      { id: 'feedback-b', exerciseId: 'exercise-b', rating: null, recommendation: null, updatedAt: 10 },
+      { id: 'feedback-a', exerciseId: 'exercise-a', rating: null, recommendation: null, updatedAt: 10 },
+    ])
+    await atomicDb.customExercises.bulkPut([
+      portableCustomExercise('custom_export_b'),
+      portableCustomExercise('custom_export_a'),
+    ])
+
+    const exported = JSON.parse(await exportHypertrophyOSBackup()) as {
+      data: Record<string, unknown>
+    }
+    const ids = (key: string) => (exported.data[key] as { id: string }[]).map((row) => row.id)
+
+    expect(exported.data.settings).toEqual(DEFAULT_SETTINGS)
+    expect(exported.data.planConfig).toEqual(DEFAULT_PLAN)
+    expect(ids('workouts')).toEqual(['w-zero-a', 'w-zero-b', 'w-completed', 'w-started'])
+    expect((exported.data.workouts as { id: string; generationReasons: string[] }[])[0]?.generationReasons).toEqual([])
+    expect(ids('workoutExercises')).toEqual(['we-b', 'we-c', 'we-a', 'we-z'])
+    expect((exported.data.workoutExercises as { id: string; selectionReasons: string[] }[])[1]?.selectionReasons).toEqual([])
+    expect(ids('exerciseSets')).toEqual(['set-a', 'set-b', 'set-c', 'set-last'])
+    expect(ids('exerciseSetSegments')).toEqual(['segment-a', 'segment-z', 'segment-b', 'segment-c'])
+    expect(ids('bodyMetrics')).toEqual(['bm-a', 'bm-b', 'bm-c'])
+    expect(ids('progressPhotos')).toEqual(['pp-a', 'pp-b', 'pp-c'])
+    expect(ids('gymProfiles')).toEqual(['gp-a', 'gp-c', 'gp-b'])
+    expect((exported.data.gymProfiles as { id: string; bandResistanceKg: number[] }[])[0]?.bandResistanceKg).toEqual([])
+    expect(ids('gymEquipment')).toEqual(['ge-a', 'ge-b', 'ge-d', 'ge-c'])
+    expect(ids('programs')).toEqual(['prog-a', 'prog-c', 'prog-b'])
+    expect(ids('workoutTemplates')).toEqual(['wt-a', 'wt-c', 'wt-b'])
+    expect(ids('templateExercises')).toEqual(['te-a', 'te-b', 'te-d', 'te-c'])
+    expect(ids('programCycleOverrides')).toEqual(['pco-a', 'pco-b', 'pco-c', 'pco-d'])
+    expect(ids('exerciseFeedback')).toEqual(['feedback-a', 'feedback-b', 'feedback-z'])
+    expect(ids('customExercises')).toEqual(['custom_export_a', 'custom_export_b'])
   })
 
   it('round-trips canonical long notes on their exact warm-up and working-set records', async () => {
