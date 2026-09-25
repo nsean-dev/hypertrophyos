@@ -92,7 +92,7 @@ Full detail in `Data-Model.md`. Entities:
 - **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (one logical set/rest-period
   unit) → optional ordered `SetSegment` children for drop/myo bouts. The workout CSV preserves the
   parent row; the full JSON backup preserves the complete normalized log.
-- **Derived (cached, rebuildable):** `MuscleRecoveryState`, `StrengthScore` (time-series), `WeeklyTarget` + `MuscleTargetProgress`.
+- **Derived (computed on demand, not stored):** `MuscleRecoveryState`, `StrengthScore` (time-series), `WeeklyTarget` + `MuscleTargetProgress`, and personal records. The pure engines derive them from source rows at read time; none is a Dexie table or backup field.
 
 For load-based volume and recovery, a working bout's **effective rep credit** is
 `full_reps + (partial_reps × 0.5)`, and its effective load is that credit × `weight_kg ×

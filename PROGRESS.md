@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design/code sync — reconciled the two documented drifts (2026-09-24):** Both came from the
+  2026-09-23 primary contract audit and were held for confirmation; the user confirmed rewording
+  the design rather than adding runtime persistence. (1) `Data-Model.md` listed display `units` on
+  `PlanConfig`; the field lives only on `Settings`, so the `PlanConfig` row is removed and the
+  `Settings` row says it is the only home. (2) `Data-Model.md`, `Technical-Design-Document.md`, and
+  `Strength-Scoring-Spec.md` described persisted `StrengthScore`/recovery/weekly-target caches and an
+  `ExerciseSet.is_pr` flag. Verified against `types.ts` and the Dexie schema: none exists. Those
+  views are now documented as computed on demand from source rows; PRs as the running est-1RM best
+  from `findPRSetIds`, noting that only the est-1RM PR type is implemented (max-reps-at-weight and
+  max-weight were described but never built). The stale recovery "model sketch, to be designed
+  later" paragraph now points to `Recovery-Model-Spec.md`. Docs only; no source, schema, or backup
+  change.
+
 - **P4 — Covered planned report labels and content normalization (2026-09-24):** Added outcome
   assertions for open, singular, plural, and no-round timed prescriptions; singular-set and
   fixed-range rep labels; equal-bound target suppression; and target-reps-only slots. Added a

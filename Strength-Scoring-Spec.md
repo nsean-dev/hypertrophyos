@@ -163,13 +163,12 @@ replace.
 
 ## 4. Time-series, PRs, and averages
 
-**Time-series:** recompute scores **as of each day the user trained**, storing one `StrengthScore` row per scope (exercise / muscle / overall) per active day. This produces the Body-tab charts (Week / Month / 6 Months / Year) and "your average" directly.
+**Time-series:** compute scores **as of each day the user trained**, one point per scope (exercise / muscle / overall) per active day (`computeStrengthSeries`, `computeMuscleScoreSeries`, `computeExercise1RMSeries`). The series is derived when a chart asks for it; no `StrengthScore` rows are stored. This produces the Body-tab charts (Week / Month / 6 Months / Year) and "your average" directly.
 
-**Personal records:** on logging a set, compare its est_1rm to the exercise's prior best.
-- If it exceeds the prior best → flag `ExerciseSet.is_pr = true` and surface the trophy/record indicator (seen in the workout summary).
-- Track PR types the UI shows: max est-1RM, max reps at a weight, max weight. Each is a simple per-exercise running max.
+**Personal records:** a working set is a PR when its est-1RM exceeds that exercise's prior running best (`findPRSetIds`). PRs are derived on demand from the logged sets and never stored, so there is no `ExerciseSet.is_pr` flag to go stale when a set is edited or deleted. Recent-PR widgets and the workout report both read this derivation, respecting the same as-of boundary so a later set cannot relabel an earlier one.
+- The implemented PR type is max est-1RM. Max reps at a weight and max weight are not tracked today; add them as further pure derivations if the UI needs them.
 
-**Averages:** "Your Average" = mean of the score series over the selected timeframe; "Personal Record" = series max. Both are trivial queries over `StrengthScore`.
+**Averages:** "Your Average" = mean of the score series over the selected timeframe; "Personal Record" = series max. Both are computed from the derived series.
 
 ---
 
@@ -193,7 +192,7 @@ User benches 80 kg × 5 (working set), bodyweight 85 kg.
 est_1rm = 80 × (1 + 5/30) = 80 × 1.167 = 93.3 kg
 exercise_index = 93.3 / 85 = 1.10  → bench strength-to-bw ratio
 ```
-If this beats their prior bench est-1RM (say 90 kg) → `is_pr = true`, record surfaced.
+If this beats their prior bench est-1RM (say 90 kg), the derivation marks it as a PR and the record is surfaced; nothing is written to the set.
 
 Chest muscle score blends bench (primary, index 1.10), incline press (primary), dips, etc., recency-weighted, ×100 → e.g. a Chest score in the low 90s — matching the kind of number on the reference Body screen. Overall blends all 14 muscles by region weight into a single ~90.
 

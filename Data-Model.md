@@ -30,9 +30,9 @@ Program ──< WorkoutTemplate ──< TemplateExercise
 Program ──< ProgramCycleOverride >── TemplateExercise
 Workout ──< WorkoutExercise ──< ExerciseSet ──< SetSegment
 ProgressPhoto
-MuscleRecoveryState (1 per MuscleGroup, derived)
-WeeklyTarget ──< MuscleTargetProgress (derived)
-StrengthScore (per Exercise & per MuscleGroup, derived, time-series)
+MuscleRecoveryState (1 per MuscleGroup, derived on demand, not stored)
+WeeklyTarget ──< MuscleTargetProgress (derived on demand, not stored)
+StrengthScore (per Exercise & per MuscleGroup, derived on demand time-series, not stored)
 ```
 
 ---
@@ -142,7 +142,6 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | warmup_sets_enabled | bool | |
 | circuits_supersets_enabled | bool | |
 | timed_intervals_enabled | bool | |
-| units | enum | kg / lb (display only) |
 | cardio_enabled / stretching_enabled | bool | |
 | active_gym_profile_id | FK? | selected `GymProfile`; generator still reads the copied plan fields below |
 | goal | enum | build_muscle / strength / endurance / general |
@@ -169,7 +168,7 @@ Device-local app preferences and launch state. These are user-owned records incl
 | Field | Type | Notes |
 |---|---|---|
 | id | singleton PK | |
-| units | enum | kg / lb display preference |
+| units | enum | kg / lb display preference; the only home of this field (it is not on `PlanConfig`) |
 | default_rest_seconds | int | default rest timer duration |
 | bodyweight_kg | float | kg internally; latest body metric may update it |
 | onboarding_completed_at | datetime? | null means show first-run setup |
@@ -375,7 +374,10 @@ An exercise slot within a workout, in order.
 | rir | int? | | reps in reserve, 0–10; optional effort signal for progression |
 | hit_failure | bool | | true when the set reached failure / no more reps |
 | logged_at | datetime | Date | |
-| is_pr | bool | | derived flag |
+
+> There is no stored `is_pr` flag. Personal records are derived on demand (`findPRSetIds` in
+> `engines/strength.ts`) as a running all-time best est-1RM per exercise over working sets, so
+> editing or deleting a logged set can never leave a stale PR marker behind.
 
 > For load-based volume and recovery, **effective rep credit** = `full_reps + (partial_reps × 0.5)`;
 > effective load = effective rep credit × `weight_kg × multiplier` (working sets only), plus the
@@ -685,7 +687,11 @@ instantiated.
 
 ## Derived / computed entities
 
-These are **caches** recomputed from `ExerciseSet`. Stored for performance; rebuildable anytime.
+These are **computed on demand** from the source rows (`ExerciseSet`, its `SetSegment` children,
+`Workout`, `PlanConfig`, `Settings`, and exercise content) by the pure engines. None of them is a
+Dexie table or a backup field; the tables below describe the shape each engine returns, not stored
+records. Nothing needs rebuilding after an import, restore, edit, or delete: the next read derives
+the current view. Adding a persisted cache later is a deliberate schema decision, not the default.
 
 ### MuscleRecoveryState (1 per muscle group)
 The recovery model's output — powers the body map and the generator.
@@ -697,7 +703,9 @@ The recovery model's output — powers the body map and the generator.
 | last_trained_at | datetime? | |
 | recovered_pct | float | 1 − fatigue, shown on the body map |
 
-*Model sketch (to be designed in detail later): each logged set adds fatigue to its muscles proportional to `effective_load × exercise_muscle.weight`; fatigue decays exponentially with a per-muscle recovery half-life. Documented separately when we build the engine.*
+Each working set (and grouped child bout) adds fatigue to its muscles proportional to
+`effective_load × exercise_muscle.weight`, decaying exponentially with a per-muscle half-life. The
+implemented model, constants, and worked examples live in `Recovery-Model-Spec.md`.
 
 ### StrengthScore (time-series)
 | Field | Type | Notes |
@@ -705,7 +713,7 @@ The recovery model's output — powers the body map and the generator.
 | scope | enum | exercise / muscle_group / overall |
 | ref_id | FK | exercise or muscle id (null for overall) |
 | value | float | est-1RM (exercise) or aggregate "strength score" (muscle/overall) |
-| computed_for_date | date | one point per day with activity |
+| computed_for_date | date | one point per day with activity, computed when a chart asks for the series |
 
 The current strength engine uses the Epley formula documented in `Strength-Scoring-Spec.md` for exercise values and derives the muscle/overall scores from those values. Exercise History derives projected 3RM and 10RM loads by inverting the same formula; these presentation metrics are not persisted as additional source records.
 
