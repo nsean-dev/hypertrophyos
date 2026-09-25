@@ -34,8 +34,10 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - A session with no working sets receives a clear empty-session warning, but the user may still
   confirm. Confirming preserves the existing completion operation and opens the completed report;
   **Keep editing** leaves the workout `in_progress` and all rows unchanged.
-- The completion action is guarded against double taps. A failed completion leaves the confirmation
-  open and keeps the action available for retry.
+- The completion action acquires a synchronous in-flight guard before starting persistence, so rapid
+  repeated events cannot start duplicate completions before the disabled state renders. A failed
+  completion releases the guard, leaves the confirmation open, and keeps the action available for
+  retry.
 
 ## Discard confirmation
 
@@ -47,8 +49,16 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - **Keep workout** closes the confirmation without changing the `Workout`, `WorkoutExercise`, or
   `ExerciseSet` rows. Confirming permanently removes the local session and its child rows, then
   returns to Workout Home; the user is told to use Pause when they may want to resume later.
-- The destructive action is guarded against double taps. A failed delete leaves the confirmation
-  open, reports the failure, and keeps the action available for retry.
+- The destructive action acquires a synchronous in-flight guard before starting persistence, so rapid
+  repeated events cannot start duplicate deletes before the disabled state renders. A failed delete
+  releases the guard, leaves the confirmation open, reports the failure, and keeps the action
+  available for retry.
+
+## Other one-shot active-workout actions
+
+- Pause and save-as-template acquire synchronous in-flight guards before starting their operations;
+  disabled/loading controls provide feedback but are not the only protection against rapid repeated
+  events. Completion or failure releases the guard, and a failed operation remains retryable.
 
 ## Rest-timer behavior
 
@@ -280,8 +290,9 @@ callbacks, pause/resume retention, restart/skip semantics, preservation of the c
 the incoming rest prescription changes, completion feedback, accessible status, and finite
 non-negative countdown formatting.
 Active-workout coverage proves finish confirmation, working-set/exercise counts, warm-up exclusion,
-empty-session warning, keep-editing behavior, double-tap guarding, and retry after a completion
-failure. It also proves discard confirmation, all-row counting including warm-ups, cancellation,
-double-tap guarding, navigation after successful deletion, and retry after a delete failure.
+empty-session warning, keep-editing behavior, synchronous rapid-event guarding, and retry after a
+completion failure. It also proves discard confirmation, all-row counting including warm-ups,
+cancellation, synchronous rapid-event guarding, navigation after successful deletion, and retry after
+a delete failure. Pause and template-save single-flight behavior are verified the same way.
 Guided-card coverage also proves display-unit conversion and persistence of edited effort fields,
 notes, partial reps, and multipliers, plus the explicit delete confirmation path.

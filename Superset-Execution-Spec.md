@@ -33,6 +33,9 @@ two-member superset or a three-member circuit; both use the existing field and e
   at the first selected position while compacting `orderIndex`.
 - Existing groups can be ungrouped from the same editor. Grouping and ungrouping change only
   `WorkoutExercise` metadata/order; they never create, rewrite, or delete `ExerciseSet` rows.
+- Grouping and ungrouping are single-flight operations: acquire a synchronous in-flight guard before
+  persistence, release it on success or failure, and do not rely only on a rendered disabled state
+  to prevent rapid duplicate requests.
 - Manual grouping does not rewrite target reps, target weight, or rest prescriptions. Cardio and
   timed/stretching slots are not offered as manual superset selections.
 - Existing `WorkoutExercise` fields remain the source of truth. No database, backup, or analytics

@@ -5619,6 +5619,38 @@ Gates: lint PASS (`oxlint`); test PASS (2187 passed / 141 files, unhandled=0); b
 (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
 PASS. Coverage output remains uncommitted.
 
+## 2026-09-25 - P4: cover ActiveWorkout branch gaps (baseline)
+
+Regenerated V8 coverage with `npm --prefix app run test:coverage` before changing tests. The
+generated `ActiveWorkout.tsx` report covered **192/227 branch arms** (35 missed). The exact
+partially-covered branch arms were:
+
+- `workoutId ? db.workouts.get(workoutId) : undefined` (line 69): both arms;
+  `workoutId ? db.workoutExercises... : []` (line 75): both arms.
+- `if (exercises == null)` (line 79): both arms; `if (allSets == null)` (line 84): both arms;
+  `exercises ?? EMPTY_EXERCISES` (line 88): nullish fallback arm.
+- `if (allSets == null) return` in the guided-index effect (line 111): return arm;
+  `if (trigger?.isConnected && !trigger.disabled)` (line 122): false arm;
+  `if (event.key !== 'Escape') return` (line 137): return arm.
+- `if (exercises === undefined || allSets === undefined || segmentsBySet === undefined)` (line
+  163): loading-return arm; the nullish fallback arms of `allSets ?? []` in volume/working-set
+  calculations (lines 172-173), `allSets?.length ?? 0` (line 176), and
+  `workout.generationReasons ?? []` (line 178).
+- The third fallback of `sessionRestOverride ?? seconds ?? settings.defaultRestSeconds` (line
+  188); the blank-input return of `applySessionRestOverride` (line 194); and its invalid-input
+  return (line 200).
+- The in-flight guards in `pause`, `finish`, `discard`, and `saveTemplate` (lines 217, 231, 245,
+  and 259); the already-selected arm of `toggleSupersetSelection` (line 273); the early-return
+  arm of `groupSelectedExercises` (line 281); and the in-flight guard of `ungroup` (line 296).
+- The `sessionRestError` alert branch (line 409), successful `templateStatus` branch (line 615),
+  the `!setsReady` discard and finish branches (lines 627 and 675), singular discard-set copy
+  (line 635), singular finish-set copy (line 684), singular finish-exercise copy (line 685), and
+  the empty-string fallback of `workoutId ?? ''` passed to `RestTimer` (line 776).
+
+The coverage command exited non-zero after producing the report; the branch baseline above is
+from the generated report, and the required gates will be rerun after the rendered tests are
+added. Coverage output remains uncommitted.
+
 ## 2026-09-25 - P4: cover WorkoutHome branch gaps
 
 Fresh V8 coverage (`npm --prefix app run test:coverage`) reports `245/330` covered branch arms in
@@ -5788,5 +5820,26 @@ saved-workout loading/addable/selection/busy states; and the empty-day outcome.
 
 Gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- --run --maxWorkers=2`
 PASS (2237/2237 tests, 141/141 files, unhandled=0); `npm --prefix app run build` PASS
+(`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
+PASS. Coverage output remains uncommitted.
+
+## 2026-09-25 - P4: cover ActiveWorkout branch gaps
+
+Rendered ActiveWorkout coverage now exercises the route-id query/fallbacks, unresolved and null
+query states, guided and standard execution, rest override apply/clear/invalid behavior, confirmation
+loading and summaries, focus/Escape behavior, template feedback, and superset selection and group
+execution. Fresh V8 coverage moved `ActiveWorkout.tsx` from **192/227 to 227/227 branch arms**;
+all 35 previously missed arms are covered.
+
+Rendered rapid double-click checks exposed a real race: disabled state updates alone could arrive
+after a second persistence request had already started. Pause, finish, discard, template-save,
+group, and ungroup now acquire synchronous in-flight guards before persistence and release them on
+success or failure. The execution and superset specs now state this contract. Mutation checks
+individually killed the new route/loading/null-data and fallback behaviors, focus and key guards,
+rest override branches and feedback, confirmation states and singular copy, template success,
+superset selection, and each duplicate-action guard; every temporary mutation was restored.
+
+Gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- --run --maxWorkers=2`
+PASS (2268/2268 tests, 141/141 files, unhandled=0); `npm --prefix app run build` PASS
 (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
 PASS. Coverage output remains uncommitted.

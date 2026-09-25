@@ -53,6 +53,11 @@ export default function ActiveWorkout() {
   const [selectedForSuperset, setSelectedForSuperset] = useState<string[]>([])
   const [supersetBusy, setSupersetBusy] = useState(false)
   const [supersetMessage, setSupersetMessage] = useState<string | null>(null)
+  const savingTemplateRef = useRef(false)
+  const finishingRef = useRef(false)
+  const discardingRef = useRef(false)
+  const pausingRef = useRef(false)
+  const supersetBusyRef = useRef(false)
   const dialogReturnFocusRef = useRef<HTMLButtonElement | null>(null)
   const finishCancelRef = useRef<HTMLButtonElement>(null)
   const discardCancelRef = useRef<HTMLButtonElement>(null)
@@ -214,58 +219,71 @@ export default function ActiveWorkout() {
   }
 
   async function pause() {
-    if (pausing) return
+    if (pausingRef.current) return
+    pausingRef.current = true
     setPausing(true)
     try {
       await pauseWorkout(workout!.id)
     } catch (err) {
-      reportError(err, 'Could not pause workout', { label: 'Retry', onClick: () => void pause() })
+      pausingRef.current = false
       setPausing(false)
+      reportError(err, 'Could not pause workout', { label: 'Retry', onClick: () => void pause() })
       return
     }
+    pausingRef.current = false
     setPausing(false)
     navigate('/')
   }
 
   async function finish() {
-    if (finishing) return
+    if (finishingRef.current) return
+    finishingRef.current = true
     setFinishing(true)
     try {
       await completeWorkout(workout!.id)
     } catch (err) {
-      reportError(err, 'Could not finish workout', { label: 'Retry', onClick: () => void finish() })
+      finishingRef.current = false
       setFinishing(false)
+      reportError(err, 'Could not finish workout', { label: 'Retry', onClick: () => void finish() })
       return
     }
+    finishingRef.current = false
     setFinishing(false)
     navigate(`/log/${workout!.id}`)
   }
 
   async function discard() {
-    if (discarding) return
+    if (discardingRef.current) return
+    discardingRef.current = true
     setDiscarding(true)
     try {
       await deleteWorkout(workout!.id)
     } catch (err) {
-      reportError(err, 'Could not discard workout', { label: 'Retry', onClick: () => void discard() })
+      discardingRef.current = false
       setDiscarding(false)
+      reportError(err, 'Could not discard workout', { label: 'Retry', onClick: () => void discard() })
       return
     }
+    discardingRef.current = false
     setDiscarding(false)
     navigate('/')
   }
 
   async function saveTemplate() {
-    if (savingTemplate) return // double-tap guard: saving is not idempotent
+    if (savingTemplateRef.current) return // Saving is not idempotent; acquire before state rerenders.
+    savingTemplateRef.current = true
     setSavingTemplate(true)
     try {
       await saveWorkoutAsTemplate(workout!.id)
       setTemplateStatus('Saved to your templates')
     } catch (err) {
-      reportError(err, 'Could not save template', { label: 'Retry', onClick: () => void saveTemplate() })
-    } finally {
+      savingTemplateRef.current = false
       setSavingTemplate(false)
+      reportError(err, 'Could not save template', { label: 'Retry', onClick: () => void saveTemplate() })
+      return
     }
+    savingTemplateRef.current = false
+    setSavingTemplate(false)
   }
 
   function toggleSupersetSelection(exerciseId: string) {
@@ -278,7 +296,8 @@ export default function ActiveWorkout() {
   }
 
   async function groupSelectedExercises() {
-    if (supersetBusy || selectedForSuperset.length < 2) return
+    if (supersetBusyRef.current || selectedForSuperset.length < 2) return
+    supersetBusyRef.current = true
     setSupersetBusy(true)
     setSupersetMessage(null)
     try {
@@ -288,12 +307,14 @@ export default function ActiveWorkout() {
     } catch (err) {
       reportError(err, 'Could not group exercises', { label: 'Retry', onClick: () => void groupSelectedExercises() })
     } finally {
+      supersetBusyRef.current = false
       setSupersetBusy(false)
     }
   }
 
   async function ungroup(group: number) {
-    if (supersetBusy) return
+    if (supersetBusyRef.current) return
+    supersetBusyRef.current = true
     setSupersetBusy(true)
     setSupersetMessage(null)
     try {
@@ -302,6 +323,7 @@ export default function ActiveWorkout() {
     } catch (err) {
       reportError(err, 'Could not ungroup exercises', { label: 'Retry', onClick: () => void ungroup(group) })
     } finally {
+      supersetBusyRef.current = false
       setSupersetBusy(false)
     }
   }

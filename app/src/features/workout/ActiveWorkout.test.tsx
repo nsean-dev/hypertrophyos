@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { db } from '../../db/db'
 import type { ExerciseSet, Workout, WorkoutExercise } from '../../types'
 import ActiveWorkout from './ActiveWorkout'
 
@@ -68,10 +69,12 @@ let workoutRow: Workout | undefined = workout
 let workoutExerciseRows: WorkoutExercise[] = [workoutExercise]
 let setRows: ExerciseSet[] = []
 let workoutQueryState: 'ready' | 'loading' | 'missing' = 'ready'
+let workoutIdParam: string | undefined = workout.id
+let dataQueryState: 'ready' | 'loading-exercises' | 'null-sets' = 'ready'
 
 vi.mock('react-router', () => ({
   useNavigate: () => mocks.navigate,
-  useParams: () => ({ workoutId: workout.id }),
+  useParams: () => ({ workoutId: workoutIdParam }),
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -80,9 +83,19 @@ vi.mock('dexie-react-hooks', () => ({
 
 vi.mock('../../db/db', () => ({
   db: {
-    exerciseSets: {},
-    workoutExercises: {},
-    workouts: {},
+    exerciseSets: {
+      where: vi.fn(() => ({
+        anyOf: vi.fn(() => ({ toArray: vi.fn(() => []) })),
+      })),
+    },
+    workoutExercises: {
+      where: vi.fn(() => ({
+        equals: vi.fn(() => ({ sortBy: vi.fn(() => []) })),
+      })),
+    },
+    workouts: {
+      get: vi.fn(() => undefined),
+    },
   },
 }))
 
@@ -97,6 +110,7 @@ vi.mock('../../db/operations', () => ({
   pauseWorkout: (...args: unknown[]) => mocks.pauseWorkout(...args),
   renameWorkout: (...args: unknown[]) => mocks.renameWorkout(...args),
   saveWorkoutAsTemplate: (...args: unknown[]) => mocks.saveWorkoutAsTemplate(...args),
+  setSegmentsBySet: vi.fn(() => new Map()),
   ungroupWorkoutExercises: (...args: unknown[]) => mocks.ungroupWorkoutExercises(...args),
 }))
 
@@ -205,19 +219,30 @@ vi.mock('./ActivityLogCard', () => ({
 }))
 
 vi.mock('./RestTimer', () => ({
-  default: ({ seconds }: { seconds: number }) => (
-    <div data-testid="rest-timer" data-seconds={seconds} />
+  default: ({ seconds, workoutId }: { seconds: number; workoutId: string }) => (
+    <div data-testid="rest-timer" data-seconds={seconds} data-workout-id={workoutId} />
   ),
 }))
 
 function liveQueryResult(query: () => unknown, defaultResult?: unknown) {
+  // Execute the production query callbacks even though this test double supplies deterministic
+  // rows below. This keeps their route-id and null-loading guards observable through the screen.
+  void query()
   const source = String(query)
   if (source.includes('db.workouts.get')) {
     if (workoutQueryState === 'loading') return defaultResult
     return workoutQueryState === 'missing' ? undefined : workoutRow
   }
-  if (source.includes('db.workoutExercises.where')) return workoutExerciseRows
-  if (source.includes('db.exerciseSets.where')) return setRows
+  if (source.includes('db.workoutExercises.where')) {
+    return dataQueryState === 'loading-exercises' ? undefined : workoutExerciseRows
+  }
+  if (source.includes('db.exerciseSets.where')) {
+    return dataQueryState === 'loading-exercises'
+      ? setRows
+      : dataQueryState === 'null-sets'
+        ? null
+        : setRows
+  }
   if (source.includes('setSegmentsBySet')) return new Map()
   return undefined
 }
@@ -253,12 +278,21 @@ function guidedToggle() {
   return within(toggleRegion).getByRole('button')
 }
 
+function fireRapidDoubleClick(button: HTMLElement) {
+  act(() => {
+    fireEvent.click(button)
+    fireEvent.click(button)
+  })
+}
+
 describe('ActiveWorkout finish flow', () => {
   beforeEach(() => {
     workoutRow = workout
+    workoutIdParam = workout.id
     workoutExerciseRows = [workoutExercise]
     setRows = []
     workoutQueryState = 'ready'
+    dataQueryState = 'ready'
     mocks.completeWorkout.mockReset().mockResolvedValue(undefined)
     mocks.deleteWorkout.mockReset().mockResolvedValue(undefined)
     mocks.groupWorkoutExercises.mockReset().mockResolvedValue(3)
@@ -270,6 +304,9 @@ describe('ActiveWorkout finish flow', () => {
     mocks.saveWorkoutAsTemplate.mockReset().mockResolvedValue(undefined)
     mocks.surface.mockReset()
     mocks.ungroupWorkoutExercises.mockReset().mockResolvedValue(undefined)
+    vi.mocked(db.workouts.get).mockClear()
+    vi.mocked(db.workoutExercises.where).mockClear()
+    vi.mocked(db.exerciseSets.where).mockClear()
     vi.mocked(useLiveQuery)
       .mockReset()
       .mockImplementation((query, _deps, defaultResult) =>
@@ -287,6 +324,8 @@ describe('ActiveWorkout finish flow', () => {
 
     expect(screen.getByRole('status', { name: 'Loading active workout' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
+    expect(db.workouts.get).toHaveBeenCalledWith(workout.id)
+    expect(db.workoutExercises.where).toHaveBeenCalledWith('workoutId')
   })
 
   it('shows a recoverable not-found state after the workout query resolves without a row', () => {
@@ -297,6 +336,48 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Workout not found')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Open Workout Home' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
+  })
+
+  it('keeps the rendered screen in loading state while exercise data is unresolved', () => {
+    dataQueryState = 'loading-exercises'
+
+    renderWorkout()
+
+    expect(screen.getByRole('status', { name: 'Loading active workout' })).toBeVisible()
+    expect(screen.queryByText('Workout rest override')).not.toBeInTheDocument()
+  })
+
+  it('renders null set data as an empty, guided session and shows both pending-set dialogs', async () => {
+    dataQueryState = 'null-sets'
+    workoutRow = { ...workout, generationReasons: undefined }
+    const user = userEvent.setup()
+
+    renderWorkout()
+
+    expect(screen.getByText('0 kg volume')).toBeVisible()
+    expect(screen.queryByText('Why this workout?', { exact: true })).not.toBeInTheDocument()
+
+    await user.click(guidedToggle())
+    expect(screen.getByText('Exercise 1 of 1')).toBeVisible()
+    expect(screen.getByText('Guided exercise: bench-press')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Checking logged sets...')
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('Checking logged sets...')
+    await user.click(screen.getByRole('button', { name: 'Keep workout' }))
+  })
+
+  it('uses an empty route id for the rendered rest timer fallback', () => {
+    workoutIdParam = undefined
+
+    renderWorkout()
+
+    expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-workout-id', '')
+    expect(db.workouts.get).not.toHaveBeenCalled()
+    expect(db.workoutExercises.where).not.toHaveBeenCalled()
   })
 
   it('shows the generator context for the active session', async () => {
@@ -327,6 +408,9 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
 
     expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90')
+    await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
+    expect(screen.getByText(/Using each exercise's rest target/)).toBeVisible()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     await user.type(screen.getByRole('spinbutton', { name: 'Workout rest override (seconds)' }), '45')
     await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
 
@@ -336,6 +420,28 @@ describe('ActiveWorkout finish flow', () => {
 
     await user.click(screen.getByRole('button', { name: 'Use exercise rest targets' }))
     await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
+    await waitFor(() => expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90'))
+  })
+
+  it('reports an invalid rest override without changing the workout', async () => {
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.type(screen.getByRole('spinbutton', { name: 'Workout rest override (seconds)' }), '-1')
+    await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Enter a non-negative number of seconds')
+    expect(screen.getByText(/Using each exercise's rest target/)).toBeVisible()
+    expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90')
+  })
+
+  it('uses the Settings rest default when the logged callback has no exercise target', async () => {
+    workoutExerciseRows = [{ ...workoutExercise, restSeconds: null }]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
+
     await waitFor(() => expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90'))
   })
 
@@ -369,10 +475,28 @@ describe('ActiveWorkout finish flow', () => {
 
     const finishTrigger = screen.getByRole('button', { name: 'Finish workout' })
     await user.click(finishTrigger)
+    fireEvent.keyDown(document, { key: 'Enter' })
+    expect(screen.getByRole('dialog')).toBeVisible()
     await user.keyboard('{Escape}')
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(document.activeElement).toBe(finishTrigger)
+  })
+
+  it('does not focus a confirmation trigger that was removed before closing', async () => {
+    const user = userEvent.setup()
+    renderWorkout()
+
+    const finishTrigger = screen.getByRole('button', { name: 'Finish workout' })
+    const focusSpy = vi.spyOn(finishTrigger, 'focus')
+    await user.click(finishTrigger)
+    focusSpy.mockClear()
+    finishTrigger.remove()
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(focusSpy).not.toHaveBeenCalled()
+    expect(document.activeElement).not.toBe(finishTrigger)
   })
 
   it('summarizes logged working sets and lets the user keep editing', async () => {
@@ -408,6 +532,20 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByRole('button', { name: 'Confirm finish' }))
 
     await waitFor(() => expect(mocks.completeWorkout).toHaveBeenCalledWith(workout.id))
+  })
+
+  it('uses singular discard and finish copy for one logged working set', async () => {
+    setRows = [makeSet({ id: 'working-1' })]
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Finish workout' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 working set across 1 exercise will be saved to history.')
+    await user.click(screen.getByRole('button', { name: 'Keep editing' }))
+
+    await user.click(screen.getByRole('button', { name: 'Discard' }))
+    expect(screen.getByRole('dialog')).toHaveTextContent('1 logged set, including warm-ups')
+    await user.click(screen.getByRole('button', { name: 'Keep workout' }))
   })
 
   it('counts mixed strength and activity source rows in the finish summary', async () => {
@@ -473,11 +611,10 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
     await user.click(screen.getByRole('button', { name: 'Discard' }))
     const discardButton = screen.getByRole('button', { name: 'Discard workout' })
-    await user.click(discardButton)
-    await user.click(discardButton)
+    fireRapidDoubleClick(discardButton)
 
     expect(mocks.deleteWorkout).toHaveBeenCalledOnce()
-    expect(discardButton).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Discarding...' })).toBeDisabled()
 
     resolveDelete?.()
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'))
@@ -495,11 +632,10 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
     await user.click(screen.getByRole('button', { name: 'Finish workout' }))
     const confirmButton = screen.getByRole('button', { name: 'Confirm finish' })
-    await user.click(confirmButton)
-    await user.click(confirmButton)
+    fireRapidDoubleClick(confirmButton)
 
     expect(mocks.completeWorkout).toHaveBeenCalledOnce()
-    expect(confirmButton).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Finishing...' })).toBeDisabled()
     expect(document.activeElement).toBe(screen.getByRole('dialog'))
 
     resolveCompletion?.()
@@ -525,11 +661,9 @@ describe('ActiveWorkout finish flow', () => {
         resolvePause = resolve
       }),
     )
-    const user = userEvent.setup()
-
     renderWorkout()
     const pauseButton = screen.getByRole('button', { name: 'Pause' })
-    await user.click(pauseButton)
+    fireRapidDoubleClick(pauseButton)
 
     expect(mocks.pauseWorkout).toHaveBeenCalledOnce()
     expect(screen.getByRole('button', { name: 'Pausing...' })).toBeDisabled()
@@ -616,6 +750,35 @@ describe('ActiveWorkout finish flow', () => {
     expect(mocks.navigate).not.toHaveBeenCalled()
   })
 
+  it('confirms a successful template save in the rendered screen', async () => {
+    const user = userEvent.setup()
+
+    renderWorkout()
+    await user.click(screen.getByRole('button', { name: 'Save as template' }))
+
+    await waitFor(() => expect(mocks.saveWorkoutAsTemplate).toHaveBeenCalledWith(workout.id))
+    expect(screen.getByText('Saved to your templates')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Save as template' })).toBeEnabled()
+  })
+
+  it('guards a pending template save against a second rendered click', async () => {
+    let resolveSave: (() => void) | undefined
+    mocks.saveWorkoutAsTemplate.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        resolveSave = resolve
+      }),
+    )
+    renderWorkout()
+    const saveButton = screen.getByRole('button', { name: 'Save as template' })
+    fireRapidDoubleClick(saveButton)
+
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+    expect(mocks.saveWorkoutAsTemplate).toHaveBeenCalledOnce()
+
+    resolveSave?.()
+    await waitFor(() => expect(screen.getByText('Saved to your templates')).toBeVisible())
+  })
+
   it('switches between the standard all-exercise view and guided mode', async () => {
     workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
     const user = userEvent.setup()
@@ -690,6 +853,9 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
     await user.click(screen.getByRole('button', { name: 'Edit supersets' }))
     await user.click(screen.getByRole('button', { name: 'Select Bench Press for superset' }))
+    await user.click(screen.getByRole('button', { name: 'Select Bench Press for superset' }))
+    expect(screen.getByRole('button', { name: 'Select Bench Press for superset' })).toHaveAttribute('aria-pressed', 'false')
+    await user.click(screen.getByRole('button', { name: 'Select Bench Press for superset' }))
     await user.click(screen.getByRole('button', { name: 'Select Overhead Press for superset' }))
     await user.click(screen.getByRole('button', { name: 'Group selected exercises' }))
 
@@ -712,6 +878,56 @@ describe('ActiveWorkout finish flow', () => {
     await waitFor(() => {
       expect(mocks.ungroupWorkoutExercises).toHaveBeenCalledWith(workout.id, 3)
     })
+  })
+
+  it('guards grouping and ungrouping while each superset operation is pending', async () => {
+    workoutExerciseRows = [workoutExercise, secondWorkoutExercise]
+    mocks.getExercise.mockImplementation((id: string) => ({
+      id,
+      name: id === 'bench-press' ? 'Bench Press' : 'Overhead Press',
+      category: 'strength',
+    }))
+    let resolveGroup: (() => void) | undefined
+    mocks.groupWorkoutExercises.mockImplementation(
+      () => new Promise<number>((resolve) => {
+        resolveGroup = () => resolve(3)
+      }),
+    )
+    const user = userEvent.setup()
+    const view = renderWorkout()
+
+    await user.click(screen.getByRole('button', { name: 'Edit supersets' }))
+    await user.click(screen.getByRole('button', { name: 'Select Bench Press for superset' }))
+    await user.click(screen.getByRole('button', { name: 'Select Overhead Press for superset' }))
+    const groupButton = screen.getByRole('button', { name: 'Group selected exercises' })
+    fireRapidDoubleClick(groupButton)
+
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+    expect(mocks.groupWorkoutExercises).toHaveBeenCalledOnce()
+
+    resolveGroup?.()
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Superset S3 created.'))
+
+    workoutExerciseRows = [
+      { ...workoutExercise, supersetGroup: 3 },
+      { ...secondWorkoutExercise, supersetGroup: 3 },
+    ]
+    view.rerender(<ActiveWorkout />)
+    await user.click(screen.getByRole('button', { name: 'Close superset editor' }))
+    await user.click(screen.getByRole('button', { name: 'Edit supersets' }))
+
+    let resolveUngroup: (() => void) | undefined
+    mocks.ungroupWorkoutExercises.mockImplementation(
+      () => new Promise<void>((resolve) => {
+        resolveUngroup = resolve
+      }),
+    )
+    const ungroupButton = screen.getByRole('button', { name: 'Ungroup S3' })
+    fireRapidDoubleClick(ungroupButton)
+    expect(mocks.ungroupWorkoutExercises).toHaveBeenCalledOnce()
+
+    resolveUngroup?.()
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Superset S3 ungrouped.'))
   })
 
   it('keeps warm-up-planned slots out of the manual superset editor', async () => {
