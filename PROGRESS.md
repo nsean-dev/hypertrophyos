@@ -5566,3 +5566,33 @@ restored.
 Gates: lint PASS; full test PASS (2228/2228 tests, 141/141 files, unhandled=0); build PASS
 (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
 PASS. Coverage output remains uncommitted.
+
+## 2026-09-24 - P4: cover PlanScreen branch gaps
+
+Added rendered PlanScreen coverage using the stateful program/day fixture for the four largest
+direct named-function gaps: `PlanScreen` (10 missed arms), `ProgramCreator` (2),
+`ProgramDayEditor` (3), and `ProgramDayList` (9). The tests assert focus-search empty and
+overflow outcomes, disabled focus inheritance, singular generated-day copy, active gym-profile
+and equipment/load summaries, program/day and saved-workout loading states, empty/rest-day
+surfaces, saved-workout addition/busy state, and unmatched exercise searches. No production code
+or design spec needed to change.
+
+Fresh V8 coverage for `app/src/features/plan/PlanScreen.tsx` changed from 411/572 covered branch
+arms (161 missed) to 451/572 (121 missed). The selected named functions changed as follows:
+
+- `PlanScreen`: 33/43 -> 43/43 (10 missed -> 0)
+- `ProgramCreator`: 22/24 -> 24/24 (2 missed -> 0)
+- `ProgramDayEditor`: 17/20 -> 20/20 (3 missed -> 0)
+- `ProgramDayList`: 11/20 -> 20/20 (9 missed -> 0)
+
+Mutation-check: temporarily broke each newly covered arm one at a time and confirmed a rendered
+test failed, then restored the source. The checks covered the disabled-focus hint; global focus
+search empty state and overflow helper; active/non-empty gym profile; selected equipment; all
+four equipment load summaries; disabled focus inheritance and singular generated-day copy; day
+loading, explicit-rest, and no-match editor states; day-list loading, template fallback and
+saved-workout loading/addable/selection/busy states; and the empty-day outcome.
+
+Gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- --run --maxWorkers=2`
+PASS (2237/2237 tests, 141/141 files, unhandled=0); `npm --prefix app run build` PASS
+(`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
+PASS. Coverage output remains uncommitted.

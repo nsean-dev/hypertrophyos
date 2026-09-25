@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   },
   archiveProgram: vi.fn(),
   addProgramDay: vi.fn(),
+  addProgramDayFromTemplate: vi.fn(),
   addProgramRestDay: vi.fn(),
   addProgramTemplateExercise: vi.fn(),
   createGeneratedProgram: vi.fn(),
@@ -93,7 +94,7 @@ vi.mock('../../ui/hooks', () => ({
 
 vi.mock('../../db/operations', () => ({
   addProgramDay: (...args: unknown[]) => mocks.addProgramDay(...args),
-  addProgramDayFromTemplate: vi.fn(),
+  addProgramDayFromTemplate: (...args: unknown[]) => mocks.addProgramDayFromTemplate(...args),
   addProgramRestDay: (...args: unknown[]) => mocks.addProgramRestDay(...args),
   addProgramTemplateExercise: (...args: unknown[]) => mocks.addProgramTemplateExercise(...args),
   applyGymProfile: vi.fn(),
@@ -265,6 +266,47 @@ function makeProgram(overrides: Partial<Program> = {}): Program {
   }
 }
 
+function makeTemplate(program: Program, overrides: Partial<WorkoutTemplate> = {}): WorkoutTemplate {
+  return {
+    id: `${program.id}-day-1`,
+    name: 'Day 1',
+    notes: null,
+    source: 'manual',
+    sourceWorkoutId: null,
+    programId: program.id,
+    programOrderIndex: 0,
+    programRevision: 0,
+    isRestDay: false,
+    createdAt: 1,
+    updatedAt: 2,
+    ...overrides,
+  }
+}
+
+function mockProgramQueries({
+  program,
+  days,
+  templates,
+  exercises,
+}: {
+  program: Program
+  days: Array<{ template: WorkoutTemplate; exerciseCount: number }> | undefined
+  templates?: Array<{ template: WorkoutTemplate; exerciseCount: number }> | undefined
+  exercises?: TemplateExercise[] | undefined
+}) {
+  vi.mocked(useLiveQuery).mockImplementation((query) => {
+    const source = String(query)
+    if (source.includes('listProgramSummaries')) return [{ program, dayCount: days?.length ?? 0 }]
+    if (source.includes('listProgramDaySummaries')) return days
+    if (source.includes('getTemplateExercisesForProgramCycle')) return exercises
+    if (source.includes('listTemplateSummaries')) return templates
+    if (source.includes('listGymProfileSummaries')) return []
+    if (source.includes('customExercises')) return []
+    if (source.includes('exerciseFeedback')) return []
+    return undefined
+  })
+}
+
 function getMainSessionInput(): HTMLInputElement {
   const sessionLabels = screen.getAllByText('Workout duration (minutes)', { exact: true })
   const field = sessionLabels[1]?.parentElement
@@ -313,6 +355,8 @@ describe('PlanScreen plan input edges', () => {
     mocks.duplicateProgramDay.mockResolvedValue('duplicate-day-id')
     mocks.addProgramDay.mockReset()
     mocks.addProgramDay.mockResolvedValue('day-id')
+    mocks.addProgramDayFromTemplate.mockReset()
+    mocks.addProgramDayFromTemplate.mockResolvedValue('template-day-id')
     mocks.addProgramRestDay.mockReset()
     mocks.addProgramRestDay.mockResolvedValue('rest-day-id')
     mocks.addProgramTemplateExercise.mockReset()
@@ -494,6 +538,86 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     expect(screen.getByRole('button', { name: 'Select Barbell Overhead Press as focus exercise' })).toBeDisabled()
+  })
+
+  it('shows empty and overflow outcomes when searching the focus-lift catalog', async () => {
+    const extras = Array.from({ length: 36 }, (_, index) => ({
+      id: `extra-focus-${index}`,
+      name: `Extra Focus Lift ${index}`,
+      category: 'strength',
+    }))
+    mocks.exercises.push(...extras)
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+      const search = screen.getByRole('searchbox', { name: 'Search focus exercises' })
+
+      await user.type(search, 'does not exist')
+
+      expect(screen.getByText('No focus exercises match that search')).toBeVisible()
+
+      await user.clear(search)
+
+      expect(screen.getAllByText('Search to find another lift.')).toHaveLength(2)
+      for (const hint of screen.getAllByText('Search to find another lift.')) expect(hint).toBeVisible()
+    } finally {
+      mocks.exercises.splice(-extras.length, extras.length)
+    }
+  })
+
+  it('explains disabled focus-lift inheritance and singular generated-day copy', () => {
+    mocks.plan = makePlan({
+      focusExercisesEnabled: false,
+      focusExerciseIds: ['bench'],
+      workoutsPerWeek: 1,
+    })
+
+    render(<PlanScreen />)
+
+    expect(screen.getByText(/turn on Focus exercises to use them/)).toBeVisible()
+    expect(screen.getByText('0/3 selected')).toBeVisible()
+    expect(screen.getByText(/Builds 1 generated day from your current split/)).toBeVisible()
+  })
+
+  it('renders active gym-profile context and configured equipment-load summaries', () => {
+    const profile = {
+      id: 'gym-active',
+      name: 'Home gym',
+      bodyweightOnly: false,
+      availableWeightsKg: [20],
+      dumbbellWeightsKg: [10],
+      kettlebellWeightsKg: [12],
+      cableWeightsKg: [15],
+      machineWeightsKg: [20],
+      bandResistanceKg: [],
+      loadingIncrementKg: 2.5,
+      machineStationProfiles: [],
+      barWeightKg: 20,
+      availablePlatesKg: [],
+    }
+    mocks.plan = makePlan({
+      activeGymProfileId: profile.id,
+      equipment: ['barbell'],
+      dumbbellWeightsKg: [10],
+      kettlebellWeightsKg: [12],
+      cableWeightsKg: [15],
+      machineWeightsKg: [20],
+    })
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listGymProfileSummaries')) return [{ profile, equipment: ['barbell'] }]
+      if (source.includes('listProgramSummaries') || source.includes('listTemplateSummaries')) return []
+      return undefined
+    })
+
+    render(<PlanScreen />)
+
+    expect(screen.getByText('A saved profile is active for equipment and loading.')).toBeVisible()
+    expect(screen.getByText('Home gym')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Active' })).toBeDisabled()
+    expect(screen.getByText('1 selected', { exact: true })).toBeVisible()
+    expect(screen.getAllByText('1 loads', { exact: true })).toHaveLength(4)
   })
 
   it('refreshes focus and machine choices after a custom exercise is hydrated', async () => {
@@ -934,6 +1058,122 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Add exercise' }))
 
     expect(mocks.addProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'wt-1', 'bench')
+  })
+
+  it('shows the program-day loading state while days hydrate', async () => {
+    const program = makeProgram({ id: 'prog-loading-days', name: 'Loading days' })
+    mockProgramQueries({ program, days: undefined, templates: undefined })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+
+    expect(screen.getByRole('status', { name: 'Loading program days' })).toBeVisible()
+  })
+
+  it('shows saved-workout loading and empty-program-day outcomes', async () => {
+    const program = makeProgram({ id: 'prog-empty-days', name: 'Empty days' })
+    mockProgramQueries({ program, days: [], templates: undefined })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+
+    expect(screen.getByText('No days in this program')).toBeVisible()
+    expect(screen.getAllByRole('status', { name: 'Loading saved workouts' })).toHaveLength(2)
+  })
+
+  it('adds a saved workout to an empty program day list and exposes its busy state', async () => {
+    const program = makeProgram({ id: 'prog-template-day', name: 'Template days' })
+    const savedTemplate = makeTemplate(program, {
+      id: 'saved-template',
+      name: 'Saved upper day',
+      programId: null,
+      programOrderIndex: null,
+      programRevision: null,
+    })
+    mockProgramQueries({
+      program,
+      days: [],
+      templates: [{ template: savedTemplate, exerciseCount: 2 }],
+    })
+    let resolveAdd: (() => void) | undefined
+    const adding = new Promise<void>((resolve) => {
+      resolveAdd = resolve
+    })
+    mocks.addProgramDayFromTemplate.mockReturnValueOnce(adding)
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+
+    const savedWorkout = screen.getByRole('combobox', { name: 'Saved workout to add as program day' })
+    const addDay = screen.getByRole('button', { name: 'Add day' })
+    expect(addDay).toBeDisabled()
+    await user.selectOptions(savedWorkout, savedTemplate.id)
+    expect(addDay).toBeEnabled()
+
+    await user.click(addDay)
+
+    expect(mocks.addProgramDayFromTemplate).toHaveBeenCalledWith(program.id, savedTemplate.id)
+    expect(screen.getByRole('button', { name: 'Adding...' })).toBeVisible()
+    resolveAdd?.()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Add day' })).toBeDisabled())
+  })
+
+  it('renders loading, explicit-rest, and no-match program-day editor outcomes', async () => {
+    const loadingProgram = makeProgram({ id: 'prog-loading-editor', name: 'Loading editor' })
+    const loadingTemplate = makeTemplate(loadingProgram)
+    mockProgramQueries({
+      program: loadingProgram,
+      days: [{ template: loadingTemplate, exerciseCount: 0 }],
+      templates: [],
+      exercises: undefined,
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    expect(screen.getByRole('status', { name: 'Loading program-day exercises' })).toBeVisible()
+  })
+
+  it('describes rest days and unmatched exercise searches in the day editor', async () => {
+    const program = makeProgram({ id: 'prog-editor-outcomes', name: 'Editor outcomes' })
+    const restTemplate = makeTemplate(program, {
+      id: 'rest-day',
+      name: 'Recovery day',
+      isRestDay: true,
+    })
+    const trainingTemplate = makeTemplate(program, {
+      id: 'training-day',
+      name: 'Training day',
+      programOrderIndex: 1,
+    })
+    mockProgramQueries({
+      program,
+      days: [
+        { template: restTemplate, exerciseCount: 0 },
+        { template: trainingTemplate, exerciseCount: 0 },
+      ],
+      templates: [],
+      exercises: [],
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+    await user.click(screen.getByRole('button', { name: 'View rest day' }))
+    expect(screen.getByText(/This slot is an explicit rest day/)).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Close editor' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    const search = screen.getByRole('searchbox', {
+      name: `Search exercises for ${program.name} ${trainingTemplate.id}`,
+    })
+    await user.type(search, 'does not exist')
+
+    expect(screen.getByText('No exercises match that search')).toBeVisible()
   })
 
   it('keeps the selected day and boundary controls stable while days are copied, renamed, moved, deleted, and toggled', async () => {
