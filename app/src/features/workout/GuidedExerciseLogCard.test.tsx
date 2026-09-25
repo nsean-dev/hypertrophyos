@@ -264,6 +264,20 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByText('6', { exact: true })).toBeVisible()
   })
 
+  it('shows the hidden-row empty state when warm-ups are the only previous rows', async () => {
+    setRows = [makeSet({ id: 'warmup-only', isWarmup: true })]
+    const user = userEvent.setup()
+
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Copy last' })).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Hide warm-ups' }))
+
+    expect(screen.getByText('Warm-up rows hidden')).toBeVisible()
+    expect(screen.getByText('Warm-up rows are hidden.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Edit set 1' })).not.toBeInTheDocument()
+  })
+
   it('edits and deletes a guided logged set through source operations', async () => {
     setRows = [
       makeSet({
@@ -382,6 +396,79 @@ describe('GuidedExerciseLogCard', () => {
     })
   })
 
+  it('uses fallback reps and no weight for quick logging without a prescription', async () => {
+    vi.useFakeTimers()
+    renderCard({
+      we: {
+        ...workoutExercise,
+        targetSets: null,
+        targetReps: null,
+        targetWeightKg: null,
+      },
+    })
+
+    expect(screen.getByRole('button', { name: 'Target: 8 reps' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '8 reps (no weight)' })).toBeVisible()
+    expect(screen.getByPlaceholderText('reps')).toBeVisible()
+    expect(screen.getByPlaceholderText('kg')).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+      reps: 8,
+      weightKg: null,
+      isWarmup: false,
+      multiplier: 1,
+      rir: null,
+      hitFailure: false,
+      note: null,
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: '8 reps (no weight)' }))
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(mocks.logSet).toHaveBeenNthCalledWith(2, workoutExercise.id, {
+      reps: 8,
+      weightKg: null,
+      isWarmup: false,
+      multiplier: 1,
+      rir: null,
+      hitFailure: false,
+      note: null,
+    })
+  })
+
+  it('keeps the rep prescription while leaving quick-log load blank without a target weight', async () => {
+    vi.useFakeTimers()
+    renderCard({ we: { ...workoutExercise, targetWeightKg: null } })
+
+    expect(screen.getByText(/3 x 8/)).toBeVisible()
+    expect(screen.queryByText(/3 x 8.*@/)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
+    await act(async () => {
+      vi.advanceTimersByTime(100)
+      await Promise.resolve()
+    })
+
+    expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
+      reps: 8,
+      weightKg: null,
+      isWarmup: false,
+      multiplier: 1,
+      rir: null,
+      hitFailure: false,
+      note: null,
+    })
+  })
+
   it('parses a working set, converts display weight to kg, and forwards effort fields', async () => {
     const onSetLogged = vi.fn()
     setRows = [
@@ -418,6 +505,66 @@ describe('GuidedExerciseLogCard', () => {
     })
     expect(loggedData.weightKg).toBeCloseTo(220.5 * 0.45359237, 8)
     expect(onSetLogged).toHaveBeenCalledWith(workoutExercise.restSeconds)
+  })
+
+  it('clears null optional fields when Copy Last uses an incomplete working row', async () => {
+    setRows = [
+      makeSet({
+        id: 'incomplete-working-set',
+        reps: null,
+        partialReps: 2,
+        weightKg: null,
+        note: null,
+        multiplier: 1.5,
+        rir: null,
+        hitFailure: false,
+      }),
+    ]
+    const user = userEvent.setup()
+    renderCard()
+
+    const reps = screen.getByPlaceholderText('8')
+    const partialReps = screen.getByRole('spinbutton', { name: 'Partial reps' })
+    const weight = screen.getByPlaceholderText('80')
+    const note = screen.getByRole('textbox', { name: 'Set note' })
+    const multiplier = screen.getByRole('textbox', { name: 'Multiplier for new set' })
+    const rir = screen.getByRole('spinbutton', { name: 'Reps in reserve' })
+
+    await user.type(reps, '12')
+    await user.type(partialReps, '4')
+    await user.type(weight, '100')
+    await user.type(note, 'stale cue')
+    await user.type(multiplier, '2')
+    await user.type(rir, '3')
+    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+
+    expect(reps).toHaveValue('')
+    expect(partialReps).toHaveValue(2)
+    expect(weight).toHaveValue('')
+    expect(note).toHaveValue('')
+    expect(multiplier).toHaveValue('1.5')
+    expect(rir).toHaveValue(null)
+    expect(screen.getByTitle('failure / no more reps')).not.toBeChecked()
+  })
+
+  it.each([
+    { label: 'a saved side', side: 'left' as const, expected: 'left' },
+    { label: 'a missing side', side: null, expected: '' },
+  ])('copies $label for a unilateral working row', async ({ side, expected }) => {
+    const customExercise = {
+      ...exercise,
+      id: 'custom-unilateral-copy',
+      isCustom: true,
+      laterality: 'unilateral' as const,
+    }
+    mocks.getExercise.mockReturnValue(customExercise)
+    setRows = [makeSet({ id: `copy-${expected || 'missing'}`, side })]
+    const user = userEvent.setup()
+
+    renderCard({ we: { ...workoutExercise, exerciseId: customExercise.id } })
+    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+
+    expect(screen.getByRole('combobox', { name: 'Side for new set' })).toHaveValue(expected)
   })
 
   it('auto-advances after the final prescribed working set', async () => {

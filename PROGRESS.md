@@ -5503,3 +5503,25 @@ original timestamp to a valid 5000 -> 6000 update, so the test now verifies that
 actually applied. Revalidation: lint PASS; full test PASS (2222/2222 tests, 141/141 files,
 unhandled=0); build and public-build check PASS (1804 files / 1746 exercise images);
 `git diff --check` PASS.
+
+## 2026-09-24 - P4: cover guided log card branches
+
+Added rendered-card tests for quick logging with and without a prescription, missing target weight,
+Copy Last with incomplete optional fields and unilateral side values, and the warm-up-only hidden
+row state. Existing assertions for first/last navigation and final-set auto-advance were retained
+and verified rather than duplicated. No production code or design spec needed to change.
+
+Fresh V8 coverage changed the named branch-arm counts as follows:
+
+- `GuidedExerciseLogCard.tsx`: **290/347 -> 313/347** (57 missed -> 34; 83.6% -> 90.2%)
+- pre-render `GuidedExerciseLogCard` component logic: **164/202 -> 176/202** (38 missed -> 26;
+  81.2% -> 87.1%)
+
+Mutation-check: temporarily broke the target quick-log fallback, Copy Last null-reps fallback,
+warm-up-only hidden state, unilateral side copy, first/last navigation disabling, and non-final
+prescription auto-advance arms; each corresponding rendered test failed, then the source was
+restored.
+
+Gates: lint PASS; full test PASS (2228/2228 tests, 141/141 files, unhandled=0); build PASS
+(`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
+PASS. Coverage output remains uncommitted.
