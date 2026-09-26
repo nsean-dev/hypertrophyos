@@ -11,8 +11,10 @@
     documented FK; a reproduced stale call leaves an `ExerciseSet` attached to a missing slot.
     `ExerciseLogCard` leaves Remove outside its set-save lock, and `operations.test.ts` covers
     cascade deletion but not stale submissions. Recovery and strength then skip the orphan because
-    its slot-to-exercise mapping is gone. Check the slot inside each logger's read-write transaction
-    and add sequential/concurrent regression coverage for both APIs.
+    its slot-to-exercise mapping is gone. JSON export includes the orphan, then restore rejects
+    that app-generated backup for its missing workout exercise link (end-to-end reproduced). Check
+    the slot inside each logger's read-write transaction; add sequential/concurrent coverage for
+    both APIs and verify stale attempts cannot make a fresh backup unrestorable.
   - **Open P3 — comment should change:** `recovery.ts` calls its capacity map a “local-day session”
     at line 220, while the implementation and recovery spec correctly key it by owning `Workout.id`.
   - This was a read-only app-code review; neither finding was changed. Verification on the current
