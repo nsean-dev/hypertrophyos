@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -381,6 +381,25 @@ describe('Body metric and date input boundaries', () => {
     expect(screen.getAllByText('80 kg')).toHaveLength(2)
     expect(screen.queryByText('99 kg')).not.toBeInTheDocument()
   })
+
+  it('reveals a future snapshot when its timestamp arrives without another database write', () => {
+    vi.useFakeTimers()
+    const now = new Date(2026, 8, 26, 12).getTime()
+    vi.setSystemTime(now)
+    mockCompositionQueries([metric('future', now + 60_000, 99)], 'kg')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+
+    expect(screen.getByText('Entries').nextElementSibling).toHaveTextContent('0')
+    expect(screen.queryByText('99 kg')).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+
+    expect(screen.getByText('Entries').nextElementSibling).toHaveTextContent('1')
+    expect(screen.getAllByText('99 kg')).toHaveLength(2)
+  })
 })
 
 describe('Body progress photos', () => {
@@ -427,6 +446,25 @@ describe('Body progress photos', () => {
 
     expect(screen.getByText('No side comparison yet')).toBeVisible()
     expect(screen.queryByRole('img', { name: 'Before side progress photo' })).not.toBeInTheDocument()
+  })
+
+  it('reveals a future photo when its date arrives without another database update', () => {
+    vi.useFakeTimers()
+    const now = new Date(2026, 8, 26, 12).getTime()
+    vi.setSystemTime(now)
+    vi.mocked(useLiveQuery).mockReturnValue([photo('future-front', now + 60_000)])
+
+    renderBody({ initialEntry: '/body?view=photos' })
+
+    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('0')
+    expect(screen.queryByRole('img', { name: /progress photo/ })).not.toBeInTheDocument()
+
+    act(() => {
+      vi.advanceTimersByTime(60_000)
+    })
+
+    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('1')
+    expect(screen.getByRole('img', { name: /^Front progress photo from/ })).toBeVisible()
   })
 
   it('rejects unsupported and over-limit files before any local save', async () => {
