@@ -115,7 +115,7 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability/feedback, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline; Pick Muscles bypasses only split-day candidate selection and keeps the shared safety/progression stages.
 
 ### Strength scoring (`Strength-Scoring-Spec.md`)
-Est-1RM per set (Epley, rep-capped); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Stored as a daily time-series → Body-tab charts, PRs, averages. Also seeds generator weights for new exercises.
+Est-1RM per set uses the configured formula (Epley default, Brzycki alternative with its own rep cap); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Derived daily series feed Body-tab charts, PRs, and averages. The same estimator seeds generator weights for new exercises.
 
 ### Progression rules (`Progression-Rules-Spec.md`)
 Pure set/weight progression over logged working sets. Handles reps-first and weight-first modes, available-equipment rounding, deloads after severe misses, optional RIR/failure effort signals, and explainable blocked recommendations when the user has earned a heavier load but the configured equipment cannot provide it.

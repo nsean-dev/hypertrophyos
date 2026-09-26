@@ -14,14 +14,20 @@ All three are **time-series** (one point per active day) so the Body tab can cha
 
 The foundation. For any working set with reps and weight, estimate the one-rep max.
 
-**Formula — Epley (with a low-rep guard):**
+**Estimator selector — `STRENGTH_CONFIG.estimator`:** `epley` (default) or `brzycki`.
+
+Epley:
 ```
 est_1rm = weight × (1 + reps / 30)
 ```
-- For `reps = 1`, est_1rm = weight (correct).
-- Epley is simple, widely used, and accurate in the 1–10 rep range. Above ~12 reps it drifts, so **cap the rep count used to ~12** (sets above that estimate 1RM from reps=12; they're endurance work, not max-strength signal).
+- Brzycki:
+```
+est_1rm = weight × 36 / (37 − reps)
+```
+- For either estimator, `reps = 1` returns the lifted weight exactly. Epley is widely used for lower-rep strength work; estimates drift at high rep counts, so its cap is 12. The Brzycki cap is 9. Both caps are stored in `STRENGTH_CONFIG.repCapByEstimator`; repetitions above the selected cap use that cap rather than treating endurance work as an ever-rising max-strength signal.
+- Brzycki's original article describes the relation for reps-to-fatigue below 10 and cautions that accuracy declines around and above 10; this implementation therefore caps its 1RM input at 9. See [Brzycki (1993)](https://doi.org/10.1080/07303084.1993.10606684). The Exercise History 10RM remains an inverse projection under the selected formula, not a directly validated Brzycki 1RM input.
 - Apply per **working set** (warm-ups excluded). `weight` includes the `multiplier` and any added weight.
-- Partial reps remain visible source detail but do not increase the full-rep count used by Epley,
+- Partial reps remain visible source detail but do not increase the full-rep count used by either estimator,
   est-1RM, PR detection, or strength trends.
 - For a grouped `drop`/`myo` record, only the parent top/activation `ExerciseSet` is eligible.
   `SetSegment` children are fatigued follow-on bouts: they add volume and recovery fatigue but do
@@ -30,13 +36,12 @@ est_1rm = weight × (1 + reps / 30)
 
 **Per-exercise current est-1RM** = the best (max) est_1rm from that exercise's recent working sets (e.g. trailing 4–6 weeks), so a single fluke isn't permanent but a real PR registers immediately.
 
-**Exercise-history rep-max projections:** the exercise history surface reports the best estimated 1RM plus projected 3RM and 10RM loads when valid working-set history exists. The 3RM and 10RM values invert the same Epley relation from that best estimated 1RM:
+**Exercise-history rep-max projections:** the exercise history surface reports the best estimated 1RM plus projected 3RM and 10RM loads when valid working-set history exists. The 3RM and 10RM values invert the same selected estimator from that best estimated 1RM:
 ```
-projected_load = best_est_1rm / (1 + target_reps / 30)
+Epley:   projected_load = best_est_1rm / (1 + target_reps / 30)
+Brzycki: projected_load = best_est_1rm × (37 − target_reps) / 36
 ```
-The target rep counts are 3 and 10. These are presentation-only derived values; they do not add a persisted source field or record.
-
-> Alternative formula (Brzycki) is interchangeable; keep the choice in config so it can be swapped/compared. Epley is the default.
+The target rep counts are 3 and 10. These are presentation-only derived values; they do not add a persisted source field or record. The same estimator choice also governs PRs, strength scores, reports, max-effort checks, and related-lift generator seeding. Inverse calculations use the requested target reps rather than the observed-set cap; Brzycki projections above 9 reps are mathematical extrapolations beyond its recommended input range. Invalid/non-positive results are rejected.
 
 ---
 
@@ -175,9 +180,10 @@ replace.
 ## 5. How it feeds the generator (closing the loop)
 
 The generator's Stage 5 (weight prescription) needs a starting weight for exercises with **no history**:
-- Take a **related lift** the user *has* done (same muscle + similar pattern/mechanic), read its est-1RM, and estimate the new exercise's working weight via reference strength ratios, then back-calculate from the target rep range:
+- Take a **related lift** the user *has* done (same muscle + similar pattern/mechanic), read its est-1RM, scale it by the reference-strength ratio and conservative factor, then invert the configured estimator at the target rep range:
   ```
-  target_weight ≈ est_1rm_estimate / (1 + target_reps/30)
+  Epley:   target_weight ≈ est_1rm_estimate / (1 + target_reps/30)
+  Brzycki: target_weight ≈ est_1rm_estimate × (37 - target_reps) / 36
   ```
 - First prescription is deliberately conservative (e.g. 85–90% of estimate) to gather a real data point safely.
 
@@ -199,7 +205,7 @@ Chest muscle score blends bench (primary, index 1.10), incline press (primary), 
 ---
 
 ## 7. Parameters to tune (one config)
-- 1RM formula choice (Epley default / Brzycki) and the rep cap (~12)
+- 1RM formula choice (`STRENGTH_CONFIG.estimator`, Epley default) and per-estimator rep caps (`repCapByEstimator`: Epley 12, Brzycki 9)
 - recency decay (weeks) for both representative lifts and series
 - per-muscle reference-ratio proxies (currently one proxy per canonical group; see §2.1)
 - region weights for the overall score (currently provisional product heuristics; see §3.1)

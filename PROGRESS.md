@@ -2,6 +2,22 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P3 — Configure the strength estimator without changing its default (2026-09-26):** Closed the
+  documented Epley/Brzycki selector gap. `STRENGTH_CONFIG.estimator` now selects the formula,
+  defaulting to Epley; formula-specific observed-set caps are 12 (Epley) and 9 (Brzycki). The
+  Brzycki cap follows its original paper's stated useful range below 10 reps; inverse projections
+  above 9 remain explicitly approximate. The selector now flows through working-set 1RMs, PRs,
+  strength scores, reports, max-effort checks, Exercise History projections, and related-lift
+  generator seeding. Generator config injection is optional and transient; no schema, backup, or
+  persisted data changed. Updated the strength, data-model, technical-design, and max-effort specs.
+  A local Qwen3.6 review surfaced the missing selector; its later concerns about invalid inverse
+  targets and the rep cap were checked against the implementation and original formula source, and
+  did not reproduce.
+  Focused tests: strength **44/44**, generator **89/89**; full suite **142/142 files, 2,330/2,330
+  tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files;
+  1,746 exercise images**), and `git diff --check` **PASS**. The existing Vite entry warning remains
+  **742.36 KB minified / 172.46 KB gzip**; no chunking change was made.
+
 - **P4 report — withhold mixed-activity calorie estimates (2026-09-26):** Resistance MET calories
   are now unavailable for any report containing a typed `timed` row or a legacy positive-duration
   row; the shared detector keeps the engine and report UI aligned. The enhanced report now gives the

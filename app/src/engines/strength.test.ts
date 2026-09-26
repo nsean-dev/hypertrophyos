@@ -51,7 +51,8 @@ describe('recencyWeight', () => {
 
 describe('est1RM', () => {
   it('Epley: 80 x 5 -> ~93.3kg (spec worked example)', () => {
-    expect(est1RM(80, 5, 12)).toBeCloseTo(93.33, 1)
+    expect(STRENGTH_CONFIG.estimator).toBe('epley')
+    expect(est1RM(80, 5, STRENGTH_CONFIG)).toBeCloseTo(93.33, 1)
   })
   /*
    * This test's NAME was always right and its assertion was always wrong: it expected 103.33 for a
@@ -61,34 +62,50 @@ describe('est1RM', () => {
    * never lifted. Corrected to the specified behaviour rather than the shipped behaviour.
    */
   it('reps of 1 returns the weight (spec: low-rep guard)', () => {
-    expect(est1RM(100, 1, 12)).toBe(100)
-    expect(est1RM(60, 1, 12)).toBe(60)
+    expect(est1RM(100, 1, STRENGTH_CONFIG)).toBe(100)
+    expect(est1RM(60, 1, STRENGTH_CONFIG)).toBe(60)
   })
   it('never reports an estimate below the weight actually lifted', () => {
     for (const reps of [1, 2, 3, 5, 8, 12, 20]) {
-      expect(est1RM(100, reps, 12)).toBeGreaterThanOrEqual(100)
+      expect(est1RM(100, reps, STRENGTH_CONFIG)).toBeGreaterThanOrEqual(100)
     }
   })
   it('is monotonic in reps up to the cap, so more reps never estimate a weaker 1RM', () => {
     let prev = 0
     for (const reps of [1, 2, 3, 4, 5, 8, 12]) {
-      const v = est1RM(100, reps, 12)
+      const v = est1RM(100, reps, STRENGTH_CONFIG)
       expect(v).toBeGreaterThanOrEqual(prev)
       prev = v
     }
   })
   it('caps reps so endurance sets do not inflate 1RM', () => {
-    expect(est1RM(50, 30, 12)).toBe(est1RM(50, 12, 12))
+    expect(est1RM(50, 30, STRENGTH_CONFIG)).toBe(est1RM(50, 12, STRENGTH_CONFIG))
   })
   it('inverts the Epley estimate for a target rep count', () => {
-    expect(workingWeightFromEst1RM(est1RM(80, 5, 12), 5)).toBeCloseTo(80, 5)
+    expect(workingWeightFromEst1RM(est1RM(80, 5, STRENGTH_CONFIG), 5)).toBeCloseTo(80, 5)
   })
   // The inverse must mirror the low-rep guard, or seeding a single-rep target would prescribe
   // 3.2% BELOW the estimate it was derived from.
   it('round-trips at every rep count including 1', () => {
     for (const reps of [1, 2, 3, 5, 8, 12]) {
-      expect(workingWeightFromEst1RM(est1RM(80, reps, 12), reps)).toBeCloseTo(80, 5)
+      expect(workingWeightFromEst1RM(est1RM(80, reps, STRENGTH_CONFIG), reps, STRENGTH_CONFIG)).toBeCloseTo(80, 5)
     }
+  })
+  it('uses Brzycki with its own rep cap and an exact inverse', () => {
+    const cfg = { ...STRENGTH_CONFIG, estimator: 'brzycki' as const }
+
+    expect(est1RM(80, 5, cfg)).toBeCloseTo(90, 5)
+    expect(est1RM(80, 1, cfg)).toBe(80)
+    expect(est1RM(80, 20, cfg)).toBeCloseTo(est1RM(80, 9, cfg), 8)
+    for (const reps of [1, 2, 3, 5, 9]) {
+      expect(workingWeightFromEst1RM(est1RM(80, reps, cfg), reps, cfg)).toBeCloseTo(80, 5)
+    }
+    expect(workingWeightFromEst1RM(90, 37, cfg)).toBe(0)
+  })
+  it('returns zero for non-finite or non-positive inputs', () => {
+    expect(est1RM(Number.NaN, 5, STRENGTH_CONFIG)).toBe(0)
+    expect(est1RM(80, Number.POSITIVE_INFINITY, STRENGTH_CONFIG)).toBe(0)
+    expect(est1RM(0, 5, STRENGTH_CONFIG)).toBe(0)
   })
   it('returns zero for non-finite or non-positive estimates and rep targets', () => {
     expect(workingWeightFromEst1RM(Number.NaN, 5)).toBe(0)
@@ -103,17 +120,17 @@ describe('setEst1RM', () => {
 
   it('uses multiplier for loaded sets', () => {
     expect(setEst1RM(set({ weightKg: 20, reps: 10, multiplier: 2 }), CHEST.id, 85, STRENGTH_CONFIG)).toBeCloseTo(
-      est1RM(40, 10, 12),
+      est1RM(40, 10, STRENGTH_CONFIG),
       5,
     )
   })
   it('defaults a zero multiplier to one for bodyweight and loaded sets', () => {
     expect(setEst1RM(set({ weightKg: 20, multiplier: 0 }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
-      est1RM(100, 5, STRENGTH_CONFIG.repCap),
+      est1RM(100, 5, STRENGTH_CONFIG),
       5,
     )
     expect(setEst1RM(set({ weightKg: 20, multiplier: 0 }), CHEST.id, 85, STRENGTH_CONFIG)).toBeCloseTo(
-      est1RM(20, 5, STRENGTH_CONFIG.repCap),
+      est1RM(20, 5, STRENGTH_CONFIG),
       5,
     )
   })
@@ -128,11 +145,11 @@ describe('setEst1RM', () => {
   })
   it('uses exercise-specific bodyweight loads and added load', () => {
     expect(setEst1RM(set({ reps: 5, weightKg: null }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
-      est1RM(80, 5, 12),
+      est1RM(80, 5, STRENGTH_CONFIG),
       5,
     )
     expect(setEst1RM(set({ reps: 5, weightKg: 20 }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
-      est1RM(100, 5, 12),
+      est1RM(100, 5, STRENGTH_CONFIG),
       5,
     )
   })
@@ -152,7 +169,16 @@ describe('setEst1RM', () => {
       'custom_strength_push_up',
       80,
       STRENGTH_CONFIG,
-    )).toBeCloseTo(est1RM(64, 5, STRENGTH_CONFIG.repCap), 5)
+    )).toBeCloseTo(est1RM(64, 5, STRENGTH_CONFIG), 5)
+  })
+  it('uses the configured estimator for loaded and bodyweight working sets', () => {
+    const cfg = { ...STRENGTH_CONFIG, estimator: 'brzycki' as const }
+
+    expect(setEst1RM(set({ reps: 5, weightKg: 80 }), CHEST.id, 85, cfg)).toBeCloseTo(90, 5)
+    expect(setEst1RM(set({ reps: 5, weightKg: null }), PULLUP.id, 80, cfg)).toBeCloseTo(
+      est1RM(80, 5, cfg),
+      5,
+    )
   })
   it('does not produce strength from passive zero-fraction mobility work', () => {
     expect(setEst1RM(set({ reps: 10, weightKg: null }), HAMSTRING_STRETCH.id, 80, STRENGTH_CONFIG)).toBe(0)
@@ -176,6 +202,16 @@ describe('estimateRepMaxes', () => {
     expect(estimates.threeRmKg).toBeCloseTo(90, 5)
     expect(estimates.tenRmKg).toBeCloseTo(74.25, 5)
   })
+
+  it('inverts the selected Brzycki relation for its rep-max projections', () => {
+    const cfg = { ...STRENGTH_CONFIG, estimator: 'brzycki' as const }
+    const estimates = estimateRepMaxes([set({ id: 'best', weightKg: 90, reps: 3 })], CHEST.id, 85, cfg)
+    const oneRm = 90 * 36 / 34
+
+    expect(estimates.oneRmKg).toBeCloseTo(oneRm, 5)
+    expect(estimates.threeRmKg).toBeCloseTo(90, 5)
+    expect(estimates.tenRmKg).toBeCloseTo(oneRm * 27 / 36, 5)
+  })
 })
 
 describe('computeStrength', () => {
@@ -188,6 +224,16 @@ describe('computeStrength', () => {
     expect(chest.score).toBeLessThanOrEqual(95)
     expect(scores.perExercise.get(CHEST.id)).toBeCloseTo(93.33, 1)
     expect(scores.overall).toBeGreaterThan(0)
+  })
+  it('uses the configured estimator for current exercise strength values', () => {
+    const cfg = { ...STRENGTH_CONFIG, estimator: 'brzycki' as const }
+    const scores = computeStrength([set({ reps: 5, weightKg: 80 })], new Map([['we1', CHEST.id]]), {
+      now: NOW,
+      bodyweightKg: 85,
+      config: cfg,
+    })
+
+    expect(scores.perExercise.get(CHEST.id)).toBeCloseTo(90, 5)
   })
 
   it('leaves untrained muscles at 0', () => {
@@ -212,7 +258,7 @@ describe('computeStrength', () => {
 
   it('does not aggregate muscle scores when bodyweight is zero', () => {
     const scores = computeStrength([set()], map, { now: NOW, bodyweightKg: 0 })
-    expect(scores.perExercise.get(CHEST.id)).toBeCloseTo(est1RM(80, 5, STRENGTH_CONFIG.repCap), 5)
+    expect(scores.perExercise.get(CHEST.id)).toBeCloseTo(est1RM(80, 5, STRENGTH_CONFIG), 5)
     expect(scores.perMuscle.every((score) => score.score === 0)).toBe(true)
     expect(scores.overall).toBe(0)
   })
@@ -244,7 +290,7 @@ describe('computeStrength', () => {
     const shoulders = scores.perMuscle.find((score) => score.muscleGroupId === 2)!
     const triceps = scores.perMuscle.find((score) => score.muscleGroupId === 3)!
     const abdominals = scores.perMuscle.find((score) => score.muscleGroupId === 14)!
-    const expectedChest = Math.min(config.scoreCap, Math.round(config.scoreAnchor * (est1RM(40, 5, config.repCap) / 85)))
+    const expectedChest = Math.min(config.scoreCap, Math.round(config.scoreAnchor * (est1RM(40, 5, config) / 85)))
     expect(chest.score).toBe(expectedChest)
     expect(scores.overall).toBe(Math.round((chest.score * 0.5 + shoulders.score + triceps.score + abdominals.score) / 3.5))
   })
@@ -286,8 +332,8 @@ describe('computeStrength', () => {
       { now: NOW, bodyweightKg: 85 },
     )
     const chest = scores.perMuscle.find((score) => score.muscleGroupId === 1)!
-    const recentIndex = est1RM(60, 5, STRENGTH_CONFIG.repCap) / 85
-    const olderIndex = est1RM(100, 5, STRENGTH_CONFIG.repCap) / 85
+    const recentIndex = est1RM(60, 5, STRENGTH_CONFIG) / 85
+    const olderIndex = est1RM(100, 5, STRENGTH_CONFIG) / 85
     const secondaryWeight = secondaryChest.muscles.find(
       (muscle) => muscle.muscleGroupId === 1 && muscle.role === 'secondary',
     )!.weight
@@ -334,8 +380,8 @@ describe('computeStrengthSeries', () => {
     })
 
     expect(series).toHaveLength(2)
-    expect(series[0].value).toBeCloseTo(est1RM(80, 5, 12), 1)
-    expect(series[1].value).toBeCloseTo(est1RM(90, 5, 12), 1)
+    expect(series[0].value).toBeCloseTo(est1RM(80, 5, STRENGTH_CONFIG), 1)
+    expect(series[1].value).toBeCloseTo(est1RM(90, 5, STRENGTH_CONFIG), 1)
   })
 
   it('returns an empty series when there is no scored history', () => {
@@ -353,7 +399,7 @@ describe('computeStrengthSeries', () => {
 
     const ex = computeExercise1RMSeries(sets, map, CHEST.id, { now: NOW, bodyweightKg: 85, weeks: 16 })
     expect(ex.length).toBeGreaterThanOrEqual(2)
-    expect(ex[ex.length - 1].value).toBeCloseTo(est1RM(110, 5, 12), 1)
+    expect(ex[ex.length - 1].value).toBeCloseTo(est1RM(110, 5, STRENGTH_CONFIG), 1)
   })
 
   it('drops an active day when its recency window contains no sets', () => {
@@ -386,6 +432,16 @@ describe('findPRSetIds', () => {
     expect(prs.has('a')).toBe(true)
     expect(prs.has('b')).toBe(true)
     expect(prs.has('c')).toBe(false)
+  })
+  it('uses the configured formula when deciding whether a set is a new estimated-max PR', () => {
+    const sets = [
+      set({ id: 'five-rep', loggedAt: NOW - 1, reps: 5, weightKg: 100 }),
+      set({ id: 'nine-rep', loggedAt: NOW, reps: 9, weightKg: 89 }),
+    ]
+    const brzycki = { ...STRENGTH_CONFIG, estimator: 'brzycki' as const }
+
+    expect([...findPRSetIds(sets, CHEST.id, 85)]).toEqual(['five-rep'])
+    expect([...findPRSetIds(sets, CHEST.id, 85, brzycki)]).toEqual(['five-rep', 'nine-rep'])
   })
 
   /*

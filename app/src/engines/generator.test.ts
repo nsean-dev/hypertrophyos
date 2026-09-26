@@ -23,6 +23,7 @@ import {
 } from './generator'
 import { EXERCISES, getExercise } from '../db/content'
 import { exerciseMatchesAnyLimitation } from '../lib/limitations'
+import { STRENGTH_CONFIG, workingWeightFromEst1RM } from './strength'
 import type { ExerciseFeedback, MuscleRecoveryState, PlanConfig } from '../types'
 
 const PLAN: PlanConfig = {
@@ -1131,21 +1132,34 @@ describe('generator', () => {
         .map((exercise) => [exercise.id, 120] as const),
     )
     const related = findRelatedLiftEst1RM(targetExercise, relatedHistory)!
-    const seeded = generateWorkout(input({ day: 'push', plan, est1RMByExercise: relatedHistory }))
-    const seededTarget = seeded.exercises.find((exercise) => exercise.exerciseId === target.exerciseId)!
-    const reps = seededTarget.targetReps!
-    const expected = Math.max(
-      plan.loadingIncrementKg,
-      Math.round(
-        ((related.est1RMKg * GENERATOR_CONFIG.relatedLiftConservativeFactor) /
-          (1 + reps / 30)) /
-          plan.loadingIncrementKg,
-      ) * plan.loadingIncrementKg,
-    )
+    const seededLoads: number[] = []
+    for (const estimator of ['epley', 'brzycki'] as const) {
+      const strengthConfig = { ...STRENGTH_CONFIG, estimator }
+      const seeded = generateWorkout(input({
+        day: 'push',
+        plan,
+        est1RMByExercise: relatedHistory,
+        strengthConfig,
+      }))
+      const seededTarget = seeded.exercises.find((exercise) => exercise.exerciseId === target.exerciseId)!
+      const reps = seededTarget.targetReps!
+      const estimatedLoad = workingWeightFromEst1RM(
+        related.est1RMKg * GENERATOR_CONFIG.relatedLiftConservativeFactor,
+        reps,
+        strengthConfig,
+      )
+      const expected = Math.max(
+        plan.loadingIncrementKg,
+        Math.round(estimatedLoad / plan.loadingIncrementKg) * plan.loadingIncrementKg,
+      )
 
-    expect(seededTarget.targetWeightKg).toBe(expected)
-    expect(seededTarget.progressionReasons?.[0]).toContain(`No direct history; seeded from ${related.exercise.name}`)
-    expect(baseline.exercises[0].targetWeightKg).not.toBe(seededTarget.targetWeightKg)
+      seededLoads.push(seededTarget.targetWeightKg!)
+      expect(seededTarget.targetWeightKg).toBe(expected)
+      expect(seededTarget.progressionReasons?.[0]).toContain(`No direct history; seeded from ${related.exercise.name}`)
+    }
+
+    expect(seededLoads[0]).not.toBe(seededLoads[1])
+    expect(baseline.exercises[0].targetWeightKg).not.toBe(seededLoads[0])
   })
 
   it('applies progressive overload from the last working weight', () => {

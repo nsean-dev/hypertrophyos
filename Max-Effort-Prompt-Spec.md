@@ -26,7 +26,8 @@ The default `MAX_EFFORT_CONFIG` is the single tuning table:
 
 Only strength exercises with at least one primary canonical muscle link are candidates. Warm-ups,
 cardio/timed sets, future sets, and sets without a positive est-1RM are ignored. Est-1RM uses the
-existing `Strength-Scoring-Spec.md` Epley/rep-cap/bodyweight rules.
+configured formula, per-estimator rep cap, and bodyweight rules in `Strength-Scoring-Spec.md`;
+Epley remains the default.
 
 A candidate is ready only when all of these are true:
 

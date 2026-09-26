@@ -720,7 +720,7 @@ implemented model, constants, and worked examples live in `Recovery-Model-Spec.m
 | value | float | est-1RM (exercise) or aggregate "strength score" (muscle/overall) |
 | computed_for_date | date | one point per day with activity, computed when a chart asks for the series |
 
-The current strength engine uses the Epley formula documented in `Strength-Scoring-Spec.md` for exercise values and derives the muscle/overall scores from those values. Exercise History derives projected 3RM and 10RM loads by inverting the same formula; these presentation metrics are not persisted as additional source records.
+The current strength engine uses the configured estimator (Epley by default; Brzycki is an alternative) documented in `Strength-Scoring-Spec.md` for exercise values and derives the muscle/overall scores from those values. Exercise History derives projected 3RM and 10RM loads by inverting the same selected formula; these presentation metrics are not persisted as additional source records.
 
 ### WeeklyTarget + MuscleTargetProgress
 | Field | Type | Notes |
@@ -802,7 +802,8 @@ functions over the logged-set source of truth:
 
 1. **Recovery model math** — fatigue accumulation, muscle-specific decay, and capacity are
    defined in `Recovery-Model-Spec.md` and implemented in `app/src/engines/recovery.ts`.
-2. **Est. 1RM and rep-max projections** — working-set Epley values and the derived 3RM/10RM
+2. **Est. 1RM and rep-max projections** — working-set values from the configured estimator (Epley
+   default) and the derived 3RM/10RM
    projections are defined in `Strength-Scoring-Spec.md` and implemented in the strength engine
    and Exercise History helpers.
 3. **Muscle strength scores** — per-exercise values roll up through the canonical 14-group

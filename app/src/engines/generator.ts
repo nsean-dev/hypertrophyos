@@ -10,7 +10,7 @@ import { machineStationForExercise } from '../lib/machineStations'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
 import { clamp } from '../lib/num'
 import { variabilityGenerationReason } from '../lib/variability'
-import { workingWeightFromEst1RM } from './strength'
+import { STRENGTH_CONFIG, workingWeightFromEst1RM, type StrengthConfig } from './strength'
 import {
   recommendProgression,
   type LoadingConstraints,
@@ -387,6 +387,8 @@ export interface GeneratorInput {
   progressionByExercise?: Map<string, GeneratorProgressionHistory>
   /** Current best recent est-1RM by exercise, used to seed exercises with no direct history. */
   est1RMByExercise?: ReadonlyMap<string, number>
+  /** Strength estimator used for related-lift seeding; defaults to the shared strength config. */
+  strengthConfig?: StrengthConfig
   /** Exercise ids used recently, for the variability preference. */
   recentExerciseIds: Set<string>
   /** Explicit split day (Swap/Pick); otherwise the freshest day is auto-picked. */
@@ -1348,6 +1350,7 @@ function prescribe(
     const estimatedWeight = workingWeightFromEst1RM(
       related.est1RMKg * cfg.relatedLiftConservativeFactor,
       reps,
+      input.strengthConfig ?? STRENGTH_CONFIG,
     )
     return {
       reps,

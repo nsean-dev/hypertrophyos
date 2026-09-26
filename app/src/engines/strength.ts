@@ -1,6 +1,6 @@
 // Strength scoring — est-1RM, per-muscle strength scores, and an overall score.
 // Per Strength-Scoring-Spec.md. Pure functions over logged working sets; tunables in
-// STRENGTH_CONFIG. est-1RM uses Epley with a low-rep guard; muscle scores normalize a
+// STRENGTH_CONFIG. est-1RM uses its configured formula and low-rep guard; muscle scores normalize a
 // lift's strength-to-bodyweight ratio against a per-muscle reference so the 14 groups
 // land on a comparable 0..~99 band, then the overall score weights muscles by region.
 import { getExercise } from '../db/content'
@@ -10,8 +10,10 @@ import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import type { ExerciseSet } from '../types'
 
 export interface StrengthConfig {
-  /** Reps above this estimate 1RM from this cap (endurance work isn't max-strength). */
-  repCap: number
+  /** Formula used consistently for estimates, inversions, PRs, scores, and generator seeding. */
+  estimator: StrengthEstimator
+  /** Formula-specific input caps; Brzycki stays below its less reliable 10+ rep range. */
+  repCapByEstimator: Record<StrengthEstimator, number>
   /** Only sets within this trailing window count toward the current score. */
   recencyWindowDays: number
   /** Half-life for fading older representative-lift strength into the muscle score. */
@@ -27,8 +29,11 @@ export interface StrengthConfig {
   regionWeight: Record<number, number>
 }
 
+export type StrengthEstimator = 'epley' | 'brzycki'
+
 export const STRENGTH_CONFIG: StrengthConfig = {
-  repCap: 12,
+  estimator: 'epley',
+  repCapByEstimator: { epley: 12, brzycki: 9 },
   recencyWindowDays: 42,
   recencyHalfLifeDays: 28,
   bodyweightFraction: 0.65,
@@ -61,6 +66,8 @@ export const STRENGTH_CONFIG: StrengthConfig = {
 
 const DAY_MS = 86_400_000
 export const EPLEY_REP_FACTOR = 30
+const BRZYCKI_REP_FACTOR = 36
+const BRZYCKI_REP_OFFSET = 37
 const REP_MAX_PROJECTION_REPS = { three: 3, ten: 10 } as const
 
 /** Recency contribution in [0,1], using the same transparent half-life idea as recovery. */
@@ -70,9 +77,13 @@ export function recencyWeight(ageDays: number, halfLifeDays: number): number {
   return Math.exp((-Math.LN2 * ageDays) / halfLifeDays)
 }
 
-/** Epley estimated 1-rep-max (kg) with a low-rep guard; reps are capped. */
-export function est1RM(weightKg: number, reps: number, repCap: number): number {
-  if (weightKg <= 0 || reps <= 0) return 0
+/** Configured estimated 1-rep-max (kg); the exact 1-rep guard precedes the formula. */
+export function est1RM(
+  weightKg: number,
+  reps: number,
+  cfg: Pick<StrengthConfig, 'estimator' | 'repCapByEstimator'> = STRENGTH_CONFIG,
+): number {
+  if (!Number.isFinite(weightKg) || weightKg <= 0 || !Number.isFinite(reps) || reps <= 0) return 0
   /*
    * The low-rep guard the doc comment (and `Strength-Scoring-Spec.md` §1) has always promised:
    * "For `reps = 1`, est_1rm = weight (correct)."
@@ -82,18 +93,32 @@ export function est1RM(weightKg: number, reps: number, repCap: number): number {
    * everywhere at once: PR detection (`recentPRs`, `enhancedWorkoutReport`), the max-effort prompt,
    * the Body-tab exercise history, and the generator's weight seeding all derive from this
    * function. A 100 kg single registered as a 103.3 kg estimate - a PR the user never hit.
-   */
+  */
   if (reps <= 1) return weightKg
+  const repCap = cfg.repCapByEstimator[cfg.estimator]
+  if (!Number.isFinite(repCap) || repCap <= 1) return 0
   const r = Math.min(reps, repCap)
+  if (cfg.estimator === 'brzycki') {
+    const denominator = BRZYCKI_REP_OFFSET - r
+    return denominator > 0 ? weightKg * BRZYCKI_REP_FACTOR / denominator : 0
+  }
   return weightKg * (1 + r / EPLEY_REP_FACTOR)
 }
 
-/** Invert the Epley estimate for a target rep count when seeding a new lift. */
-export function workingWeightFromEst1RM(est1RMKg: number, reps: number): number {
+/** Invert the selected estimate for a target rep count when projecting or seeding a lift. */
+export function workingWeightFromEst1RM(
+  est1RMKg: number,
+  reps: number,
+  cfg: Pick<StrengthConfig, 'estimator'> = STRENGTH_CONFIG,
+): number {
   if (!Number.isFinite(est1RMKg) || est1RMKg <= 0 || !Number.isFinite(reps) || reps <= 0) return 0
-  // Mirrors the low-rep guard above so the two stay exact inverses at 1 rep. Without this, seeding
-  // a single-rep target from an est-1RM would prescribe 3.2% BELOW the estimate.
+  // Keeps either selected formula exact at 1 rep and mirrors the forward low-rep guard. Without
+  // this, the Epley inverse would prescribe 3.2% below an est-1RM for a single-rep target.
   if (reps <= 1) return est1RMKg
+  if (cfg.estimator === 'brzycki') {
+    const remaining = BRZYCKI_REP_OFFSET - reps
+    return remaining > 0 ? est1RMKg * remaining / BRZYCKI_REP_FACTOR : 0
+  }
   return est1RMKg / (1 + reps / EPLEY_REP_FACTOR)
 }
 
@@ -117,11 +142,11 @@ export function setEst1RM(
         ex?.bodyweightLoadFraction,
       ),
       set.reps,
-      cfg.repCap,
+      cfg,
     )
   }
   if (set.weightKg != null && set.weightKg > 0) {
-    return est1RM(set.weightKg * (set.multiplier || 1), set.reps, cfg.repCap)
+    return est1RM(set.weightKg * (set.multiplier || 1), set.reps, cfg)
   }
   return 0
 }
@@ -145,8 +170,8 @@ export function estimateRepMaxes(
   }
   return {
     oneRmKg: bestOneRmKg,
-    threeRmKg: workingWeightFromEst1RM(bestOneRmKg, REP_MAX_PROJECTION_REPS.three),
-    tenRmKg: workingWeightFromEst1RM(bestOneRmKg, REP_MAX_PROJECTION_REPS.ten),
+    threeRmKg: workingWeightFromEst1RM(bestOneRmKg, REP_MAX_PROJECTION_REPS.three, cfg),
+    tenRmKg: workingWeightFromEst1RM(bestOneRmKg, REP_MAX_PROJECTION_REPS.ten, cfg),
   }
 }
 
