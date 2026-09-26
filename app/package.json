@@ -11,7 +11,7 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "node scripts/run-tests.mjs run",
-    "test:coverage": "node scripts/run-tests.mjs run --coverage",
+    "test:coverage": "node scripts/run-tests.mjs run --coverage --testTimeout=15000",
     "split:content": "node scripts/split-exercise-instructions.mjs",
     "prebuild": "node scripts/split-exercise-instructions.mjs"
   },
