@@ -2,6 +2,13 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Strength-scoring review — no verified drift (2026-09-26):** A local Qwen3.6:35b-a3b-coding
+  pass and direct cross-check of `Strength-Scoring-Spec.md` §§1–4 against `strength.ts` and its
+  tests found no verified behavior/spec mismatch in Epley estimation, bodyweight loads, recency- and
+  involvement-weighted scores, active-day as-of series, or deterministic PR ordering. The 38 focused
+  engine tests pass. The ratio and region-weight calibration limits remain explicitly documented in
+  §§2.1/3.1, rather than being implementation drift. Broader project review remains in progress.
+
 - **P3 — Clarify recovery capacity map key (2026-09-26):** Corrected a stale inline comment that
   described the capacity map as grouped by local day. The implementation and `Recovery-Model-Spec.md`
   §4 already group by owning `Workout.id`; this is documentation-only and does not change behavior.
