@@ -1,8 +1,11 @@
 # Offline Content Specification
 
 **Status:** P4 implementation slice; the complete upstream exercise-photo
-catalog is bundled and production-precached, with selected-photo preparation
-and runtime-cache cleanup retained as optional browser-cache controls.
+catalog is bundled and production-emitted. The service worker attempts to
+precache every photo after the launch-critical shell, but photo caching is
+best-effort and does not determine whether worker installation succeeds.
+Selected-photo preparation and runtime-cache cleanup remain optional
+browser-cache controls.
 
 ## Purpose
 
@@ -66,15 +69,26 @@ or sync schema changes are required.
   `/exercise-images/...` assets. The source JSON copies remain unchanged and no
   runtime exercise-photo request depends on the CDN.
 - The production Vite build emits the complete asset tree and injects the
-  generated image list into the service worker's shell precache. A successful
-  PWA install therefore has the bundled exercise images available offline.
+  generated image list into the service worker. After the core shell is cached,
+  the worker attempts image caching in bounded batches; individual image failures
+  do not fail the shell install.
+- A successful PWA install guarantees the launch-critical shell, not that every
+  image is cached. Images that did not cache are fetched on their first
+  successful online view and may be stored in the runtime cache when browser
+  storage allows; users can also explicitly retry selected or filtered photos
+  before going offline.
 - The public-build check verifies the generated precache marker and the full
-  1,746-image count so an incomplete deployment cannot silently ship.
+  1,746-image count so an incomplete deployment cannot silently ship. It checks
+  emitted assets, not runtime CacheStorage quota or device-side caching success.
 
 ## Service-worker behavior
 
-The production service worker precaches the generated same-origin exercise-image
-list and the built application assets in a build-specific shell cache. The build
+The production service worker caches the built application assets as its
+launch-critical, build-specific shell. It attempts the generated same-origin
+exercise-image list in batches in that shell cache, but image failures are
+best-effort and do not reject installation. The worker's install event still
+waits for those image attempts to settle, so a first install or update can
+perform substantial network and storage work before completing. The build
 identifier is derived during production build and changes when emitted app or
 offline-content bytes change; it is never a wall-clock value. Bundled image,
 JavaScript, stylesheet, and other generated asset requests use the current
@@ -82,6 +96,13 @@ worker's shell cache first, so a waiting worker cannot overwrite the shell used
 by the active worker. Legacy CDN image requests remain outside the normal
 `imageUrl` contract and use the stable runtime cache only when explicitly
 requested.
+
+If an image was not cached during installation, `cacheFirst` fetches it on the
+first successful online view and attempts to store it in the runtime cache.
+Exercise Detail and Library also offer explicit photo-preparation controls. A
+successful installation therefore does not prove that the full photo catalog
+is available offline; browser quota, network conditions, and device validation
+remain relevant.
 
 When a later deployment installs a waiting service worker, the app reports the
 pending update in Settings. Applying the update is user-triggered: the app sends
@@ -96,7 +117,9 @@ the update control.
 
 ## Product boundary
 
-This slice makes the complete 875-exercise upstream photo library available
-offline while keeping authored text-only entries honest. Licensing remains
-bounded to the existing Unlicense source attribution; broader real-device
-install, quota, update, and eviction testing remains separate launch work.
+This slice bundles the complete 875-exercise upstream photo library and attempts
+full-catalog offline caching while keeping authored text-only entries honest.
+The app shell remains installable when optional image caching is partial or
+unavailable. Licensing remains bounded to the existing Unlicense source
+attribution; broader real-device install, latency, quota, update, and eviction
+testing remains separate launch work.

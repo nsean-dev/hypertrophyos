@@ -2,6 +2,8 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **PWA photo-cache contract review — distinguish emitted assets from cached assets (2026-09-26):** The repository contains **1,746 images / 98,671,281 bytes (~98.7 MB)**. `install` awaits the full bounded-batch precache before resolving `waitUntil`, while `Promise.allSettled` permits every image request to fail without rejecting worker installation; the worker logs failures and attempts to cache missed images on later online views. The runtime test explicitly covers successful installation when all image requests fail. Reconciled `Offline-Content-Spec.md`, `Free-First-Launch-Plan.md`, and `app/README.md`: the catalog is bundled and attempted, but only the launch-critical shell is guaranteed by successful installation. This documents existing behavior without changing it. Service-worker runtime tests **5/5 PASS**; production/public-build validation (**1,804 files; 1,746 exercise images**) and `git diff --check` **PASS**. First-install/update latency and actual offline image coverage still need real-device/network testing.
+
 - **Startup-bundle review — no chunking change justified yet (2026-09-26):** All feature routes in
   `App.tsx` are already lazy-loaded. The remaining entry payload includes the exercise catalog
   through `hydrateCustomExercises`, which startup runs before selecting onboarding or the normal

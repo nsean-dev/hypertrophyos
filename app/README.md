@@ -75,8 +75,10 @@ and achievements are derived and rebuildable.
   plus 2 HypertrophyOS-authored text-only entries.
 - Exercise images from pinned free-exercise-db commit
   `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` are bundled under
-  `public/exercise-images/` and precached by the production service worker for
-  full offline catalog use. The app's normal image URLs are same-origin.
+  `public/exercise-images/`. The production service worker attempts to precache
+  the catalog after the core app shell; image caching is best-effort, and any
+  missed image is fetched on its first successful online view. The app's normal
+  image URLs are same-origin.
 - If wger-derived enrichment is added later, keep attribution and share-alike
   tracking for the CC-BY-SA 4.0 data.
 
