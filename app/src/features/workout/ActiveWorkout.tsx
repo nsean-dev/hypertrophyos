@@ -15,7 +15,7 @@ import {
 import { Button, EmptyState } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import LoadingState from '../../ui/LoadingState'
-import { useSettings } from '../../ui/hooks'
+import { useRecentExerciseTimestamps, useSettings } from '../../ui/hooks'
 import { totalVolumeKg } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
@@ -35,6 +35,7 @@ export default function ActiveWorkout() {
   const { workoutId } = useParams()
   const navigate = useNavigate()
   const settings = useSettings()
+  const recentExerciseTimestampsById = useRecentExerciseTimestamps()
   const [restToken, setRestToken] = useState(0)
   const [restSeconds, setRestSeconds] = useState<number | null>(null)
   const [sessionRestDraft, setSessionRestDraft] = useState('')
@@ -341,6 +342,7 @@ export default function ActiveWorkout() {
         onSetLogged={onSetLogged}
         segmentsBySet={segmentsBySet}
         canUpdateProgram={canUpdateProgram}
+        recentExerciseTimestampsById={recentExerciseTimestampsById}
       />
     )
   }

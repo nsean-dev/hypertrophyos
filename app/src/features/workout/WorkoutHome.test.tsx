@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   createWorkoutFromProgramNextDay: vi.fn(),
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
+  recentExerciseTimestampsById: new Map([['bench', [1_700_000_000_000]]]),
   equipment: ['barbell', 'dumbbell'],
   onDemandWorkouts: [] as ResolvedOnDemandWorkout[],
 }))
@@ -189,6 +190,7 @@ vi.mock('../../ui/widgets', () => ({
 
 vi.mock('../../ui/hooks', () => ({
   usePlanConfig: () => mocks.plan,
+  useRecentExerciseTimestamps: () => mocks.recentExerciseTimestampsById,
 }))
 
 function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
@@ -1257,6 +1259,10 @@ describe('WorkoutHome paused sessions', () => {
     await user.click(within(row).getByRole('button', { name: 'Replace' }))
 
     expect(screen.getByText('Choose a similar exercise')).toBeVisible()
+    expect(mocks.listReplacementCandidates).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bench' }),
+      expect.objectContaining({ recentExerciseTimestampsById: mocks.recentExerciseTimestampsById }),
+    )
     await user.click(screen.getByRole('button', { name: /Incline Press/ }))
 
     await waitFor(() => {

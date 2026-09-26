@@ -6,7 +6,7 @@ interface FailureOwner {
   consumeFailure(table: string, operation: string): void
 }
 
-const { atomicDb, idControl } = vi.hoisted(() => {
+const { atomicDb, idControl, AtomicMemoryCollection } = vi.hoisted(() => {
 class AtomicMemoryCollection {
   private readonly table: AtomicMemoryTable
   private readonly predicate: (row: AtomicMemoryRow) => boolean
@@ -291,6 +291,7 @@ class AtomicMemoryDatabase implements FailureOwner {
 }
 
   return {
+    AtomicMemoryCollection,
     atomicDb: new AtomicMemoryDatabase(),
     idControl: {
       make: null as ((prefix: string) => string) | null,
@@ -481,9 +482,10 @@ import type {
   ProgramCycleOverride,
   Program,
 } from '../types'
-import { computeRecovery } from '../engines/recovery'
-import { computeStrength } from '../engines/strength'
+import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
+import { computeStrength, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets, weekBounds } from '../engines/targets'
+import { GENERATOR_CONFIG } from '../engines/generator'
 
 function loggedSet(p: Partial<ExerciseSet> = {}): ExerciseSet {
   return {
@@ -1345,6 +1347,28 @@ describe('database mutation atomicity', () => {
     })
     expect(await atomicDb.exerciseSets.get(orphanSet.id)).toEqual(orphanSet)
     expect(await atomicDb.workoutExercises.count()).toBeGreaterThan(0)
+  })
+
+  it('fetches history through a longer configured generator variability window', async () => {
+    const now = 1_800_000_000_000
+    const previousWindowDays = GENERATOR_CONFIG.recentExerciseWindowDays
+    const longWindowDays = Math.max(
+      RECOVERY_CONFIG.capacityWindowDays,
+      STRENGTH_CONFIG.recencyWindowDays,
+    ) + 1
+    const cutoffSpy = vi.spyOn(AtomicMemoryCollection.prototype, 'aboveOrEqual')
+    GENERATOR_CONFIG.recentExerciseWindowDays = longWindowDays
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    try {
+      await generateAndCreateWorkout({ muscleGroupIds: [1] })
+
+      expect(cutoffSpy).toHaveBeenCalledWith(now - longWindowDays * 86_400_000)
+    } finally {
+      GENERATOR_CONFIG.recentExerciseWindowDays = previousWindowDays
+      vi.useRealTimers()
+      cutoffSpy.mockRestore()
+    }
   })
 
   it('applies one-session overrides without rewriting the saved plan', async () => {

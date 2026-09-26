@@ -32,6 +32,7 @@ import type {
   FitnessDiscipline,
   Region,
   WarmupSetPrescription,
+  ExerciseSet,
 } from '../types'
 
 export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
@@ -175,6 +176,8 @@ export interface ExerciseSelectionScoringConfig {
 
 export interface GeneratorConfig {
   utilization: number
+  /** Rolling window for recently used exercises that influence variability ranking. */
+  recentExerciseWindowDays: number
   avgSetSeconds: number
   /** Seconds to perform one warm-up set. */
   warmupSetSeconds: number
@@ -251,6 +254,7 @@ export type RestMovement = 'compound' | 'isolation' | 'other'
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
   utilization: 0.8,
+  recentExerciseWindowDays: 14,
   selectionScoring: {
     compoundBonus: 60,
     // Standard equipment ranks above less-specific options when higher-priority scores tie.
@@ -339,6 +343,52 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
     powerlifting: { compound: 20, isolation: -8, powerliftingMovement: 36, olympicMovement: 0 },
     olympic_weightlifting: { compound: 15, isolation: -8, powerliftingMovement: 0, olympicMovement: 46 },
   },
+}
+
+/**
+ * Preserve qualifying set timestamps per exercise for picker rendering. Future-dated rows are
+ * retained but are not considered recent until their timestamp arrives; this avoids a stale
+ * live query permanently forgetting a future row when wall-clock time advances.
+ */
+export function exerciseTimestampsByIdFromHistory(
+  sets: readonly Pick<ExerciseSet, 'workoutExerciseId' | 'isWarmup' | 'loggedAt'>[],
+  exerciseIdByWorkoutExercise: ReadonlyMap<string, string>,
+  now: number,
+  config: Pick<GeneratorConfig, 'recentExerciseWindowDays'> = GENERATOR_CONFIG,
+): Map<string, number[]> {
+  const cutoff = now - config.recentExerciseWindowDays * 86_400_000
+  const timestampsByExerciseId = new Map<string, number[]>()
+  for (const set of sets) {
+    if (set.isWarmup || !Number.isFinite(set.loggedAt) || set.loggedAt < cutoff) continue
+    const exerciseId = exerciseIdByWorkoutExercise.get(set.workoutExerciseId)
+    if (!exerciseId) continue
+    const timestamps = timestampsByExerciseId.get(exerciseId)
+    if (timestamps) {
+      if (!timestamps.includes(set.loggedAt)) timestamps.push(set.loggedAt)
+    } else {
+      timestampsByExerciseId.set(exerciseId, [set.loggedAt])
+    }
+  }
+  return timestampsByExerciseId
+}
+
+/** Derive the current recent-id set for generation; future rows remain ineligible. */
+export function recentExerciseIdsFromHistory(
+  sets: readonly Pick<ExerciseSet, 'workoutExerciseId' | 'isWarmup' | 'loggedAt'>[],
+  exerciseIdByWorkoutExercise: ReadonlyMap<string, string>,
+  now: number,
+  config: Pick<GeneratorConfig, 'recentExerciseWindowDays'> = GENERATOR_CONFIG,
+): Set<string> {
+  const timestampsById = exerciseTimestampsByIdFromHistory(
+    sets,
+    exerciseIdByWorkoutExercise,
+    now,
+    config,
+  )
+  return new Set(
+    [...timestampsById].filter(([, timestamps]) => timestamps.some((timestamp) => timestamp <= now))
+      .map(([exerciseId]) => exerciseId),
+  )
 }
 
 /** Resolve the default rest target for a generated exercise from the central rest profile. */

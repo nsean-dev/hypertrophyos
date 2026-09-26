@@ -33,6 +33,15 @@ is ignored before history is used for recovery, strength, weekly-target context,
 variability, last-weight fallback, or detailed progression. This keeps imported or clock-skewed
 future rows from changing a workout recommendation before that time has actually arrived.
 
+Recent-exercise variability uses the rolling `recentExerciseWindowDays` in `GENERATOR_CONFIG`
+(14 days by default). Any non-warmup `ExerciseSet` in that inclusive window counts, regardless of
+load, so bodyweight and timed work establish familiarity too. Warm-up-only, older, and future rows
+do not count at the generator's current `now`. Replacement ranking retains finite future timestamps
+from its live history read and reevaluates them at picker render time; they can influence a choice
+only once their timestamp has arrived.
+The database history fetch must cover the maximum of the configured recovery, strength-recency, and
+generator-variability windows so tuning one window cannot silently truncate another input.
+
 ---
 
 ## Stage 1 — Today's muscle emphasis
@@ -172,8 +181,9 @@ For each muscle needing sets, pick exercises from the DB.
   are ranking preferences only: recovery, equipment, experience, feedback, and deduplication
   filters still win, and `goal` continues to control rep ranges.
 - **Variability:** `exercise_variability` controls how much we rotate.
-  - *Consistent* → favor exercises the user has done recently (progression continuity).
-  - *Varied* → penalize recently-used exercises (novelty), pulling from the deduped pool.
+  - *Consistent* → favor exercises with a non-warmup set in the recent-exercise window
+    (progression continuity).
+  - *Varied* → penalize exercises used in that window (novelty), pulling from the deduped pool.
 - **Exercise feedback:** use the current `ExerciseFeedback` source record when present.
   - *Recommend more* adds the configured selection bonus.
   - *Recommend less* adds the configured selection penalty but remains eligible as a fallback.
@@ -303,6 +313,7 @@ The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace ex
   multipliers, and rest granularity
 - per-muscle min/max sets per session
 - recovery thresholds (drop muscle below X% recovered)
+- recent-exercise variability window
 - progression step sizes and rep ranges per goal
 - fitness-discipline movement bonuses (compound/isolation and recognized lift patterns)
 - compound/equipment/variability selection-score weights

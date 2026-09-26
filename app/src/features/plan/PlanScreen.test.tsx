@@ -49,6 +49,7 @@ const mocks = vi.hoisted(() => ({
   updateProgramSettings: vi.fn(),
   importProgramJson: vi.fn(),
   plan: undefined as PlanConfig | undefined,
+  recentExerciseTimestampsById: new Map([['bench', [1_700_000_000_000]]]),
   planRevision: 0,
   planListeners: new Set<() => void>(),
   exercises: [
@@ -90,6 +91,7 @@ vi.mock('../../ui/hooks', () => ({
     if (!mocks.plan) throw new Error('Plan fixture was not initialized')
     return mocks.plan
   },
+  useRecentExerciseTimestamps: () => mocks.recentExerciseTimestampsById,
 }))
 
 vi.mock('../../db/operations', () => ({
@@ -1533,6 +1535,10 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
     const replacementPicker = screen.getByText('Choose a similar exercise').parentElement
     if (!replacementPicker) throw new Error('Replacement picker was not rendered')
+    expect(mocks.listReplacementCandidates).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'bench' }),
+      expect.objectContaining({ recentExerciseTimestampsById: mocks.recentExerciseTimestampsById }),
+    )
     await user.click(within(replacementPicker).getByRole('button', { name: /Barbell Squat/ }))
     await waitFor(() => {
       expect(mocks.replaceProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1', 'squat')

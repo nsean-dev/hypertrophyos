@@ -58,7 +58,7 @@ import {
   ProgramCycleComparisonWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
-import { usePlanConfig } from '../../ui/hooks'
+import { usePlanConfig, useRecentExerciseTimestamps } from '../../ui/hooks'
 import type { PlanConfig } from '../../types'
 
 type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
@@ -1034,6 +1034,8 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
   const [replacementBusy, setReplacementBusy] = useState<string | null>(null)
   const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
   const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
+  const recentExerciseTimestampsById = useRecentExerciseTimestamps()
+  const replacementAsOf = Date.now()
   const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
 
   async function moveSlot(id: string, direction: -1 | 1) {
@@ -1090,7 +1092,12 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
         const exercise = getExercise(slot.exerciseId)
         const exerciseName = exercise?.name ?? slot.exerciseId
         const replacementCandidates = exercise
-          ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
+          ? listReplacementCandidates(exercise, {
+              plan,
+              exerciseFeedbackById: feedbackById,
+              recentExerciseTimestampsById,
+              now: replacementAsOf,
+            })
           : []
         const disabled = editingSlot != null || replacementBusy != null
         return (

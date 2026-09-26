@@ -103,11 +103,29 @@ vi.mock('../engines/targets', () => ({
 }))
 
 vi.mock('../engines/generator', () => ({
-  GENERATOR_CONFIG: { repRanges: { build_muscle: [8, 12], strength: [3, 6], endurance: [12, 20], general: [8, 12] } },
+  GENERATOR_CONFIG: {
+    recentExerciseWindowDays: 14,
+    repRanges: { build_muscle: [8, 12], strength: [3, 6], endurance: [12, 20], general: [8, 12] },
+  },
   applyGeneratorSessionOverrides: vi.fn(),
   generateWorkout: (...args: unknown[]) => mocks.generateWorkout(...args),
   generatorSessionOverrideReasons: vi.fn(),
   loadingConstraintsForExercise: vi.fn(),
+  recentExerciseIdsFromHistory: (
+    sets: Array<{ workoutExerciseId: string; isWarmup: boolean; loggedAt: number }>,
+    exerciseIdByWorkoutExercise: ReadonlyMap<string, string>,
+    now: number,
+    config: { recentExerciseWindowDays: number } = { recentExerciseWindowDays: 14 },
+  ) => {
+    const cutoff = now - config.recentExerciseWindowDays * 86_400_000
+    const exerciseIds = new Set<string>()
+    for (const set of sets) {
+      if (set.isWarmup || set.loggedAt < cutoff || set.loggedAt > now) continue
+      const exerciseId = exerciseIdByWorkoutExercise.get(set.workoutExerciseId)
+      if (exerciseId) exerciseIds.add(exerciseId)
+    }
+    return exerciseIds
+  },
   splitDaysForTrainingSplit: (...args: unknown[]) => mocks.splitDaysForTrainingSplit(...args),
 }))
 

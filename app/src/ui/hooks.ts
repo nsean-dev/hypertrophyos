@@ -21,6 +21,7 @@ import {
   type WeeklyTargetSummary,
 } from '../engines/targets'
 import { computeAchievements, type Achievements } from '../engines/achievements'
+import { GENERATOR_CONFIG, exerciseTimestampsByIdFromHistory } from '../engines/generator'
 import { buildPreviousExerciseCandidates, selectPreviousExercisePerformance, type PreviousExercisePerformance } from '../lib/previousPerformance'
 import { selectAnalyticsSets } from '../lib/analyticsScope'
 import { filterSetsAt } from '../lib/historyTime'
@@ -93,6 +94,20 @@ export function useSettings(): Settings {
 export function usePlanConfig(): PlanConfig {
   const plan = useLiveQuery(() => db.planConfig.get('singleton'), [])
   return plan ? { ...DEFAULT_PLAN, ...plan, id: 'singleton' } : DEFAULT_PLAN
+}
+
+/** Reactive timestamps used by replacement ranking; includes future rows for delayed eligibility. */
+export function useRecentExerciseTimestamps(): ReadonlyMap<string, readonly number[]> | undefined {
+  return useLiveQuery(async () => {
+    const now = Date.now()
+    const cutoff = now - GENERATOR_CONFIG.recentExerciseWindowDays * DAY_MS
+    const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cutoff).toArray())
+      .filter((set) => !set.isWarmup && Number.isFinite(set.loggedAt) && set.loggedAt >= cutoff)
+    const exerciseIdByWorkoutExercise = sets.length > 0
+      ? await exerciseMapFor(sets)
+      : new Map<string, string>()
+    return exerciseTimestampsByIdFromHistory(sets, exerciseIdByWorkoutExercise, now)
+  }, [])
 }
 
 /** Latest completed same-exercise performance, excluding the active workout itself. */

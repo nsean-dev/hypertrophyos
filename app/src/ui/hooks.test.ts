@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { RECOVERY_CONFIG } from '../engines/recovery'
+import { GENERATOR_CONFIG } from '../engines/generator'
 import { STRENGTH_CONFIG } from '../engines/strength'
 import { weekBounds } from '../engines/targets'
 import type { ExerciseSet } from '../types'
@@ -39,6 +40,7 @@ const {
   useAchievements,
   usePlanConfig,
   usePreviousExercisePerformance,
+  useRecentExerciseTimestamps,
   useRecovery,
   useRecoverySnapshot,
   useSettings,
@@ -1044,5 +1046,43 @@ describe('live query dependency identity', () => {
 
     const calls = mocks.useLiveQuery.mock.calls
     expect(calls[calls.length - 1][1]).toEqual(hookCase.dependencies)
+  })
+})
+
+describe('recent exercise timestamp query', () => {
+  beforeEach(() => {
+    resetDataMocks()
+  })
+
+  it('uses the configured window, counts bodyweight work, and retains future timestamps', async () => {
+    const rows = [
+      set('weighted', 'we-weighted', NOW),
+      { ...set('bodyweight', 'we-bodyweight', NOW - DAY_MS), weightKg: null },
+      { ...set('warmup', 'we-warmup', NOW), isWarmup: true },
+      set('future', 'we-future', NOW + 1),
+    ]
+    const { aboveOrEqual } = rangeRows(rows)
+    mocks.db.workoutExercises.bulkGet.mockResolvedValue([
+      { id: 'we-weighted', exerciseId: BENCH_PRESS_ID },
+      { id: 'we-bodyweight', exerciseId: 'Pushups' },
+      { id: 'we-future', exerciseId: 'future' },
+    ])
+    const { query } = captureQuery(() => useRecentExerciseTimestamps(), [])
+
+    const timestampsByExerciseId = await atAsOf(query) as Map<string, number[]>
+
+    expect(aboveOrEqual).toHaveBeenCalledWith(
+      NOW - GENERATOR_CONFIG.recentExerciseWindowDays * DAY_MS,
+    )
+    expect(mocks.db.workoutExercises.bulkGet).toHaveBeenCalledWith([
+      'we-weighted',
+      'we-bodyweight',
+      'we-future',
+    ])
+    expect(timestampsByExerciseId).toEqual(new Map([
+      [BENCH_PRESS_ID, [NOW]],
+      ['Pushups', [NOW - DAY_MS]],
+      ['future', [NOW + 1]],
+    ]))
   })
 })

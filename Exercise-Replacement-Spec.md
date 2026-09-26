@@ -19,6 +19,15 @@ Exercise replacement is a session-level action for choosing a comparable movemen
 
 Ranking is transparent and stable. The configured weights prefer primary-muscle overlap, then supporting-muscle overlap, matching mechanics and equipment, the plan's consistent/balanced/varied preference, and durable feedback. Ties resolve by exercise id. Each result carries short reasons suitable for the replacement picker.
 
+The variability signal uses the generator's rolling recent-exercise window (14 days by default):
+any non-warmup logged set counts, including bodyweight and timed work; warm-ups and older rows do
+not count, and future-dated rows become eligible only when their timestamp arrives. While history
+is unavailable, the ranker omits variability adjustments and reasons rather than treating every
+exercise as novel. A loaded empty map means the user has no recorded exercise use in the window and
+is eligible for the normal varied preference. The ranker
+retains exercise timestamps and evaluates them against the window at picker render time, so old
+history expires and future-dated entries become eligible without a database write or periodic poll.
+
 ## Mutation guard
 
 `replaceWorkoutExercise(workoutExerciseId, replacementExerciseId)` runs in a read/write Dexie transaction. It verifies that the slot exists, the replacement is a known normalized library exercise (bundled or hydrated custom) and differs from the current exercise, and that the slot has no `ExerciseSet` rows. If any set exists, the operation rejects without changing the slot. This prevents a completed history from being silently attributed to another movement.
@@ -61,7 +70,7 @@ logged-set guard.
 
 ## Verification
 
-- Pure ranking tests cover bundled and hydrated-custom candidates, muscle/category/equipment/experience/bodyweight/limitation filters, feedback and variability scoring, exclusion fallback, reasons, and deterministic ties.
+- Pure ranking tests cover bundled and hydrated-custom candidates, muscle/category/equipment/experience/bodyweight/limitation filters, feedback and variability scoring (including unavailable versus known-empty history), exclusion fallback, reasons, and deterministic ties.
 - Operation tests cover preservation/clearing behavior, unknown and same-exercise rejection, and the logged-set guard.
 - Card tests cover candidate display, successful replacement, session-only program scope, explicit
   future-program approval, and the disabled state after a set is logged.

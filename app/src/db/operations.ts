@@ -63,6 +63,7 @@ import {
   generatorSessionOverrideReasons,
   loadingConstraintsForExercise,
   splitDaysForTrainingSplit,
+  recentExerciseIdsFromHistory,
   type GeneratedWorkout,
   type GeneratorSessionOverrides,
   type GeneratorInput,
@@ -767,7 +768,11 @@ async function getCurrentGeneratorInput(
   const plan = await resolvePlan(sourcePlan)
   const exerciseFeedbackById = new Map(feedbackRows.map((feedback) => [feedback.exerciseId, feedback]))
   const now = Date.now()
-  const historyDays = Math.max(RECOVERY_CONFIG.capacityWindowDays, STRENGTH_CONFIG.recencyWindowDays)
+  const historyDays = Math.max(
+    RECOVERY_CONFIG.capacityWindowDays,
+    STRENGTH_CONFIG.recencyWindowDays,
+    GENERATOR_CONFIG.recentExerciseWindowDays,
+  )
   const cut = now - historyDays * 86_400_000
   const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cut).toArray())
     .filter((set) => set.loggedAt <= now)
@@ -812,8 +817,7 @@ async function getCurrentGeneratorInput(
   const progressionByExercise = new Map<string, GeneratorProgressionHistory>()
   const progressionAtByExercise = new Map<string, number>()
   const setsByWorkoutExercise = new Map<string, ExerciseSet[]>()
-  const recentExerciseIds = new Set<string>()
-  const recentCut = now - 14 * 86_400_000
+  const recentExerciseIds = recentExerciseIdsFromHistory(sets, exerciseIdByWe, now)
   for (const s of sets) {
     const existingSets = setsByWorkoutExercise.get(s.workoutExerciseId)
     if (existingSets) existingSets.push(s)
@@ -822,7 +826,6 @@ async function getCurrentGeneratorInput(
     if (s.isWarmup || s.weightKg == null || s.weightKg <= 0) continue
     const exId = exerciseIdByWe.get(s.workoutExerciseId)
     if (!exId) continue
-    if (s.loggedAt >= recentCut) recentExerciseIds.add(exId)
     if (s.loggedAt > (lastAtByExercise.get(exId) ?? -1)) {
       lastAtByExercise.set(exId, s.loggedAt)
       lastWeightByExercise.set(exId, s.weightKg)

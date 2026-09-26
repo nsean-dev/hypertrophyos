@@ -167,7 +167,11 @@ const onSetLogged = vi.fn()
 
 function renderCard(
   overrides: Partial<WorkoutExercise> = {},
-  options: { canUpdateProgram?: boolean; units?: Units } = {},
+  options: {
+    canUpdateProgram?: boolean
+    units?: Units
+    recentExerciseTimestampsById?: ReadonlyMap<string, readonly number[]>
+  } = {},
 ) {
   return render(
     <MemoryRouter>
@@ -176,6 +180,7 @@ function renderCard(
         units={options.units ?? 'kg'}
         onSetLogged={onSetLogged}
         canUpdateProgram={options.canUpdateProgram}
+        recentExerciseTimestampsById={options.recentExerciseTimestampsById}
       />
     </MemoryRouter>,
   )
@@ -414,8 +419,13 @@ describe('ExerciseLogCard generated warm-ups', () => {
     vi.mocked(useLiveQuery).mockReturnValue([])
     const confirm = vi.spyOn(window, 'confirm')
     const user = userEvent.setup()
+    const recentExerciseTimestampsById = new Map([['dumbbell-press', [1_700_000_000_000]]])
 
-    renderCard()
+    renderCard({}, { recentExerciseTimestampsById })
+    expect(mocks.listReplacementCandidates).toHaveBeenCalledWith(
+      exercise,
+      expect.objectContaining({ recentExerciseTimestampsById, now: expect.any(Number) }),
+    )
     await user.click(screen.getByRole('button', { name: 'Replace' }))
 
     expect(screen.getByText('Choose a similar exercise')).toBeVisible()

@@ -57,6 +57,7 @@ const PLAN: PlanConfig = {
 }
 
 const BEGINNER_PLAN = { ...PLAN, experience: 'beginner' as const }
+const NOW = 1_700_000_000_000
 
 const candidates: Exercise[] = [
   exercise(),
@@ -204,20 +205,82 @@ describe('replacement engine', () => {
   })
 
   it('explains familiar consistent choices and novel varied choices', () => {
-    const recent = new Set(['same-bar'])
+    const recent = new Map([['same-bar', [NOW - 86_400_000]]])
     const consistent = listReplacementCandidates(exercise(), {
       plan: { ...BEGINNER_PLAN, exerciseVariability: 'consistent' },
-      recentExerciseIds: recent,
+      recentExerciseTimestampsById: recent,
+      now: NOW,
     })
     const varied = listReplacementCandidates(exercise(), {
       plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
-      recentExerciseIds: recent,
+      recentExerciseTimestampsById: recent,
+      now: NOW,
     })
 
     expect(consistent.find((candidate) => candidate.exercise.id === 'same-bar')?.reasons)
       .toContain('Keeps a familiar movement')
     expect(varied.find((candidate) => candidate.exercise.id === 'dumbbell')?.reasons)
       .toContain('Adds movement variety')
+  })
+
+  it('does not assume candidates are novel while recent history is unavailable', () => {
+    const result = listReplacementCandidates(exercise(), {
+      plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
+    })
+    const knownEmpty = listReplacementCandidates(exercise(), {
+      plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
+      recentExerciseTimestampsById: new Map(),
+      now: NOW,
+    })
+
+    expect(result.map((candidate) => candidate.exercise.id)).toEqual(
+      knownEmpty.map((candidate) => candidate.exercise.id),
+    )
+    expect(result.map((candidate) => candidate.score)).not.toEqual(
+      knownEmpty.map((candidate) => candidate.score),
+    )
+    expect(result.flatMap((candidate) => candidate.reasons)).not.toContain('Adds movement variety')
+    expect(knownEmpty.flatMap((candidate) => candidate.reasons)).toContain('Adds movement variety')
+  })
+
+  it('expires previously recent movements against the picker render time', () => {
+    const recentHistory = new Map([['same-bar', [NOW - 13 * 86_400_000]]])
+    const current = exercise()
+    const plan = { ...BEGINNER_PLAN, exerciseVariability: 'varied' as const }
+
+    const beforeExpiry = listReplacementCandidates(current, {
+      plan,
+      recentExerciseTimestampsById: recentHistory,
+      now: NOW,
+    })
+    const afterExpiry = listReplacementCandidates(current, {
+      plan,
+      recentExerciseTimestampsById: recentHistory,
+      now: NOW + 2 * 86_400_000,
+    })
+
+    expect(beforeExpiry.find((candidate) => candidate.exercise.id === 'same-bar')?.reasons)
+      .not.toContain('Adds movement variety')
+    expect(afterExpiry.find((candidate) => candidate.exercise.id === 'same-bar')?.reasons)
+      .toContain('Adds movement variety')
+    expect(afterExpiry.find((candidate) => candidate.exercise.id === 'same-bar')?.score)
+      .toBeGreaterThan(beforeExpiry.find((candidate) => candidate.exercise.id === 'same-bar')!.score)
+  })
+
+  it('keeps future timestamps ineligible until their dates arrive, even after an earlier one expires', () => {
+    const futureHistory = new Map([['same-bar', [NOW + 1, NOW + 20 * 86_400_000]]])
+    const current = exercise()
+    const plan = { ...BEGINNER_PLAN, exerciseVariability: 'varied' as const }
+    const rankAt = (now: number) => listReplacementCandidates(current, {
+      plan,
+      recentExerciseTimestampsById: futureHistory,
+      now,
+    }).find((candidate) => candidate.exercise.id === 'same-bar')!
+
+    expect(rankAt(NOW).reasons).toContain('Adds movement variety')
+    expect(rankAt(NOW + 1).reasons).not.toContain('Adds movement variety')
+    expect(rankAt(NOW + 15 * 86_400_000).reasons).toContain('Adds movement variety')
+    expect(rankAt(NOW + 20 * 86_400_000).reasons).not.toContain('Adds movement variety')
   })
 
   it('keeps mechanic and equipment explanations tied to exact matches', () => {
@@ -243,7 +306,8 @@ describe('replacement engine', () => {
   it('applies variability preferences', () => {
     const varied = listReplacementCandidates(exercise(), {
       plan: { ...BEGINNER_PLAN, exerciseVariability: 'varied' },
-      recentExerciseIds: new Set(['same-bar']),
+      recentExerciseTimestampsById: new Map([['same-bar', [NOW]]]),
+      now: NOW,
       config: {
         maxCandidates: 6,
         primaryMuscleBonus: 0,

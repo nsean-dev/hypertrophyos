@@ -21,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   saveWorkoutAsTemplate: vi.fn(),
   surface: vi.fn(),
   ungroupWorkoutExercises: vi.fn(),
+  recentExerciseTimestampsById: new Map([['recent-bench', [1_700_000_000_000]]]),
 }))
 
 const workout: Workout = {
@@ -135,6 +136,7 @@ const settingsMock = vi.hoisted(() => ({
 
 vi.mock('../../ui/hooks', () => ({
   useSettings: () => settingsMock.current,
+  useRecentExerciseTimestamps: () => mocks.recentExerciseTimestampsById,
 }))
 
 vi.mock('./ExerciseLogCard', () => ({
@@ -142,13 +144,16 @@ vi.mock('./ExerciseLogCard', () => ({
     we,
     onSetLogged,
     canUpdateProgram,
+    recentExerciseTimestampsById,
   }: {
     we: WorkoutExercise
     onSetLogged: (seconds?: number | null) => void
     canUpdateProgram?: boolean
+    recentExerciseTimestampsById?: ReadonlyMap<string, readonly number[]>
   }) => (
     <div>
       <div>Exercise: {we.exerciseId}</div>
+      <div>Recent replacement IDs: {[...(recentExerciseTimestampsById?.keys() ?? [])].join(',')}</div>
       {canUpdateProgram && <div>Program replacement updates enabled</div>}
       <button type="button" onClick={() => onSetLogged(we.restSeconds)}>Log mocked set</button>
     </div>
@@ -387,6 +392,12 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByText('Why this workout?', { exact: true }))
 
     expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
+  })
+
+  it('passes recent exercise history into standard replacement cards', () => {
+    renderWorkout()
+
+    expect(screen.getByText('Recent replacement IDs: recent-bench')).toBeVisible()
   })
 
   it('enables the future-program update choice only for a linked program session', () => {

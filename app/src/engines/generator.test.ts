@@ -17,6 +17,8 @@ import {
   generatorSessionOverrideReasons,
   loadingConstraintsForExercise,
   restSecondsForExercise,
+  exerciseTimestampsByIdFromHistory,
+  recentExerciseIdsFromHistory,
   GENERATOR_CONFIG,
   type GeneratorInput,
   type GeneratedExercise,
@@ -75,6 +77,60 @@ const input = (over: Partial<GeneratorInput> = {}): GeneratorInput => ({
   lastWeightByExercise: new Map(),
   recentExerciseIds: new Set<string>(),
   ...over,
+})
+
+describe('recent exercise history', () => {
+  const now = 1_000_000_000
+  const dayMs = 86_400_000
+
+  it('counts logged bodyweight/timed work, deduplicates ids, and excludes warmups and future rows', () => {
+    const history = [
+      { workoutExerciseId: 'loaded-slot', isWarmup: false, loggedAt: now, weightKg: 20 },
+      { workoutExerciseId: 'bodyweight-slot', isWarmup: false, loggedAt: now, weightKg: null },
+      { workoutExerciseId: 'timed-slot', isWarmup: false, loggedAt: now - dayMs, weightKg: null },
+      { workoutExerciseId: 'warmup-slot', isWarmup: true, loggedAt: now, weightKg: 10 },
+      { workoutExerciseId: 'future-slot', isWarmup: false, loggedAt: now + 1, weightKg: 10 },
+      { workoutExerciseId: 'unmapped-slot', isWarmup: false, loggedAt: now, weightKg: 10 },
+    ]
+    const exerciseIdsBySlot = new Map([
+      ['loaded-slot', 'bench'],
+      ['bodyweight-slot', 'pull-up'],
+      ['timed-slot', 'plank'],
+      ['warmup-slot', 'warmup-only'],
+      ['future-slot', 'future-only'],
+    ])
+
+    expect(recentExerciseIdsFromHistory(history, exerciseIdsBySlot, now)).toEqual(
+      new Set(['bench', 'pull-up', 'plank']),
+    )
+    expect(exerciseTimestampsByIdFromHistory(history, exerciseIdsBySlot, now)).toEqual(
+      new Map([
+        ['bench', [now]],
+        ['pull-up', [now]],
+        ['plank', [now - dayMs]],
+        ['future-only', [now + 1]],
+      ]),
+    )
+  })
+
+  it('uses an inclusive, centrally configured rolling window', () => {
+    const history = [
+      { workoutExerciseId: 'boundary', isWarmup: false, loggedAt: now - 14 * dayMs },
+      { workoutExerciseId: 'outside', isWarmup: false, loggedAt: now - 14 * dayMs - 1 },
+    ]
+    const exerciseIdsBySlot = new Map([
+      ['boundary', 'boundary-exercise'],
+      ['outside', 'outside-exercise'],
+    ])
+
+    expect(GENERATOR_CONFIG.recentExerciseWindowDays).toBe(14)
+    expect(recentExerciseIdsFromHistory(history, exerciseIdsBySlot, now)).toEqual(
+      new Set(['boundary-exercise']),
+    )
+    expect(
+      recentExerciseIdsFromHistory(history, exerciseIdsBySlot, now, { recentExerciseWindowDays: 2 }),
+    ).toEqual(new Set())
+  })
 })
 
 function primarySetTotal(gen: ReturnType<typeof generateWorkout>, muscleGroupId: number): number {

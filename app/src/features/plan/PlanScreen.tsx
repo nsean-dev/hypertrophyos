@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { usePlanConfig } from '../../ui/hooks'
+import { usePlanConfig, useRecentExerciseTimestamps } from '../../ui/hooks'
 import { db, MAX_FOCUS_EXERCISES, updatePlanConfig } from '../../db/db'
 import {
   addProgramDay,
@@ -2231,6 +2231,8 @@ function ProgramDayEditor({
   const [exerciseQuery, setExerciseQuery] = useState('')
   const [selectedExerciseId, setSelectedExerciseId] = useState('')
   const [exerciseBusy, setExerciseBusy] = useState(false)
+  const recentExerciseTimestampsById = useRecentExerciseTimestamps()
+  const replacementAsOf = Date.now()
   const cycleIndex = Math.max(0, Math.min(Math.round(program.currentCycleIndex), Math.max(0, Math.round(program.cycleCount) - 1)))
   const exercises = useLiveQuery(
     () => getTemplateExercisesForProgramCycle(program.id, templateId, cycleIndex),
@@ -2387,7 +2389,12 @@ function ProgramDayEditor({
             const exercise = getExercise(slot.exerciseId)
             const exerciseName = exercise?.name ?? slot.exerciseId
             const replacementCandidates = exercise
-              ? listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
+              ? listReplacementCandidates(exercise, {
+                  plan,
+                  exerciseFeedbackById: feedbackById,
+                  recentExerciseTimestampsById,
+                  now: replacementAsOf,
+                })
               : []
             const disabled = replacementBusy != null || exerciseBusy || structuralBusy != null
             return (

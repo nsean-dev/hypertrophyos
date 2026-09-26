@@ -53,9 +53,22 @@ export interface ReplacementCandidate {
 
 export interface ReplacementInput {
   plan: PlanConfig
-  recentExerciseIds?: ReadonlySet<string>
+  /** Qualifying logged-set timestamps per exercise; omitted while history is unavailable. */
+  recentExerciseTimestampsById?: ReadonlyMap<string, readonly number[]>
+  /** Captured at the UI boundary so ranking stays deterministic and recent rows can expire. */
+  now?: number
   exerciseFeedbackById?: ReadonlyMap<string, ExerciseFeedback>
   config?: ReplacementConfig
+}
+
+function isRecentlyUsed(exerciseId: string, input: ReplacementInput): boolean | undefined {
+  const history = input.recentExerciseTimestampsById
+  const now = input.now
+  if (history === undefined || now === undefined || !Number.isFinite(now)) return undefined
+  const cutoff = now - GENERATOR_CONFIG.recentExerciseWindowDays * 86_400_000
+  return (history.get(exerciseId) ?? []).some(
+    (loggedAt) => Number.isFinite(loggedAt) && loggedAt >= cutoff && loggedAt <= now,
+  )
 }
 
 function sameCategoryFamily(current: Exercise, candidate: Exercise): boolean {
@@ -93,7 +106,7 @@ function movementReasons(
   sharedPrimary: Set<number>,
   sharedSupporting: Set<number>,
   feedback: ExerciseFeedback | undefined,
-  recent: boolean,
+  recent: boolean | undefined,
   variability: Variability,
 ): string[] {
   const reasons: string[] = []
@@ -113,7 +126,7 @@ function movementReasons(
   if (feedback?.recommendation === 'less') reasons.push('Marked as recommended less')
   if (feedback?.recommendation === 'exclude') reasons.push('Excluded preference fallback')
   if (variability === 'consistent' && recent) reasons.push('Keeps a familiar movement')
-  if (variability === 'varied' && !recent) reasons.push('Adds movement variety')
+  if (variability === 'varied' && recent === false) reasons.push('Adds movement variety')
   return reasons
 }
 
@@ -123,6 +136,7 @@ function scoreCandidate(
   sharedPrimary: Set<number>,
   sharedSupporting: Set<number>,
   input: ReplacementInput,
+  recent: boolean | undefined,
   cfg: ReplacementConfig,
 ): number {
   let score =
@@ -135,13 +149,14 @@ function scoreCandidate(
     score += cfg.sameEquipmentBonus
   }
 
-  const recent = input.recentExerciseIds?.has(candidate.id) ?? false
-  if (input.plan.exerciseVariability === 'consistent') {
-    if (recent) score += cfg.consistentRecentBonus
-  } else if (input.plan.exerciseVariability === 'varied') {
-    score += recent ? -cfg.variedRecentPenalty : cfg.variedNoveltyBonus
-  } else {
-    score += recent ? cfg.balancedRecentBonus : cfg.balancedNoveltyBonus
+  if (recent !== undefined) {
+    if (input.plan.exerciseVariability === 'consistent') {
+      if (recent) score += cfg.consistentRecentBonus
+    } else if (input.plan.exerciseVariability === 'varied') {
+      score += recent ? -cfg.variedRecentPenalty : cfg.variedNoveltyBonus
+    } else {
+      score += recent ? cfg.balancedRecentBonus : cfg.balancedNoveltyBonus
+    }
   }
 
   score += scoreExerciseFeedback(input.exerciseFeedbackById?.get(candidate.id), GENERATOR_CONFIG)
@@ -176,10 +191,10 @@ export function listReplacementCandidates(
       const sharedPrimary = intersection(currentPrimary, candidatePrimary)
       const sharedSupporting = new Set([...shared].filter((id) => !sharedPrimary.has(id)))
       const feedback = input.exerciseFeedbackById?.get(candidate.id)
-      const recent = input.recentExerciseIds?.has(candidate.id) ?? false
+      const recent = isRecentlyUsed(candidate.id, input)
       return {
         exercise: candidate,
-        score: scoreCandidate(current, candidate, sharedPrimary, sharedSupporting, input, cfg),
+        score: scoreCandidate(current, candidate, sharedPrimary, sharedSupporting, input, recent, cfg),
         reasons: movementReasons(
           current,
           candidate,

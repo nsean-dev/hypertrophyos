@@ -48,12 +48,14 @@ export default function ExerciseLogCard({
   onSetLogged,
   canUpdateProgram = false,
   segmentsBySet = new Map(),
+  recentExerciseTimestampsById,
 }: {
   we: WorkoutExercise
   units: Units
   onSetLogged: (restSeconds?: number | null) => void
   canUpdateProgram?: boolean
   segmentsBySet?: SetSegmentsBySet
+  recentExerciseTimestampsById?: ReadonlyMap<string, readonly number[]>
 }) {
   const exercise = getExercise(we.exerciseId)
   const plan = usePlanConfig()
@@ -85,11 +87,17 @@ export default function ExerciseLogCard({
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [replaceBusy, setReplaceBusy] = useState(false)
 
+  const replacementAsOf = Date.now()
   const replacementCandidates = useMemo(() => {
     if (!exercise) return []
     const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
-    return listReplacementCandidates(exercise, { plan, exerciseFeedbackById: feedbackById })
-  }, [exercise, feedbackRows, plan])
+    return listReplacementCandidates(exercise, {
+      plan,
+      exerciseFeedbackById: feedbackById,
+      recentExerciseTimestampsById,
+      now: replacementAsOf,
+    })
+  }, [exercise, feedbackRows, plan, recentExerciseTimestampsById, replacementAsOf])
 
   if (!exercise) return null
   const rows = sets ?? []
