@@ -210,7 +210,8 @@ Chest muscle score blends bench (primary, index 1.10), incline press (primary), 
 - per-muscle reference-ratio proxies (currently one proxy per canonical group; see §2.1)
 - region weights for the overall score (currently provisional product heuristics; see §3.1)
 - score scale factor and trailing-window length
-- secondary-muscle contribution to muscle scores (on/off, weight)
+- Muscle contributions use the normalized canonical links: primary 1.0 and secondary 0.5. This is
+  fixed by the taxonomy contract, not a strength-engine tuning parameter.
 
 ---
 

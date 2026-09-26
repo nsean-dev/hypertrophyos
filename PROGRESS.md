@@ -2,6 +2,14 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design-sync correction — engine config and strength invariant (2026-09-26):** Current
+  `GENERATOR_CONFIG.selectionScoring` includes `recentlyUsedBonus`, `variedNoveltyBonus`, and
+  `balancedBonus`; the earlier note below that these were hard-coded is stale (the config change is
+  in `2066a7a`). Removed the contradictory Strength-Scoring-Spec §7 tuning item: normalized
+  secondary contribution is fixed at 0.5 (primary 1.0) by the shared taxonomy contract and is not a
+  `StrengthConfig` knob. One design question remains open: the generator spec says Strength **3–6**,
+  while code prescribes **4–6**; keep current behavior until product intent is settled.
+
 - **Review — program JSON import recovery (2026-09-26):** Added a UI regression for a rejected additive program import: verifies actionable retry, file-input cleanup, restored trigger focus, and a successful retry reading/importing the same pack. Focused and full suites **142/142 files, 2,391/2,391 tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry chunk warning remains **742.48 KB minified / 172.50 KB gzip**.
 
 - **Review — saved-workout replacement retry failure (2026-09-26):** Added a UI regression proving a rejected replacement write preserves the saved exercise and picker, exposes a Retry action, and retries the same slot/candidate before closing the picker on success. Focused test and full suite **142/142 files, 2,390/2,390 tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry chunk warning remains **742.48 KB minified / 172.50 KB gzip**.
