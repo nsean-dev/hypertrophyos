@@ -2578,23 +2578,40 @@ export function latestProgressionSessionByExerciseAt(
   )
 }
 
+/** Read logged performance and its workout-slot prescriptions from one database snapshot. */
+async function readProgressionHistorySnapshot(): Promise<{
+  workoutExercises: WorkoutExercise[]
+  sets: ExerciseSet[]
+}> {
+  return db.transaction('r', db.workoutExercises, db.exerciseSets, async () => {
+    const [workoutExercises, sets] = await Promise.all([
+      db.workoutExercises.toArray(),
+      db.exerciseSets.toArray(),
+    ])
+    return { workoutExercises, sets }
+  })
+}
+
 async function getLatestProgressionSessionByExercise(
   exerciseIds: ReadonlySet<string>,
   asOf = Date.now(),
 ): Promise<Map<string, ProgressionHistorySession>> {
   if (exerciseIds.size === 0) return new Map()
 
-  const [workoutExercises, sets] = await Promise.all([
-    db.workoutExercises.toArray(),
-    db.exerciseSets.toArray(),
-  ])
+  const { workoutExercises, sets } = await readProgressionHistorySnapshot()
   return latestProgressionSessionByExerciseAt(workoutExercises, sets, exerciseIds, asOf)
 }
 
 function highestLoggedWeight(performance: ProgressionSetPerformance[]): number | null {
   const highest = performance.reduce(
     (max, set) =>
-      typeof set.weightKg === 'number' && Number.isFinite(set.weightKg) && set.weightKg > max
+      !set.isWarmup &&
+      typeof set.reps === 'number' &&
+      Number.isFinite(set.reps) &&
+      set.reps > 0 &&
+      typeof set.weightKg === 'number' &&
+      Number.isFinite(set.weightKg) &&
+      set.weightKg > max
         ? set.weightKg
         : max,
     0,
@@ -2723,7 +2740,8 @@ export async function createWorkoutFromTemplateWithOptions(
   if (options.weightAdaptation && options.weightAdaptation !== 'original_template') {
     if (options.weightAdaptation === 'latest_logged') {
       /*
-       * Read the two logging tables ONCE for the whole template, not once per exercise.
+       * Read both logging tables once in a single snapshot for the whole template, not once per
+       * exercise.
        *
        * This loop previously called a per-exercise helper that materialised all of `exerciseSets`
        * and all of `workoutExercises` on every call, costing N x (entire logging history) reads for
@@ -2735,10 +2753,8 @@ export async function createWorkoutFromTemplateWithOptions(
        * this now matches it, reusing the same pure `latestLoggedWeightAt` helper so the selection
        * rules (warm-up exclusion, the `asOf` boundary) stay identical.
        */
-      const [allSets, allWorkoutExercises] = await Promise.all([
-        db.exerciseSets.toArray(),
-        db.workoutExercises.toArray(),
-      ])
+      const { sets: allSets, workoutExercises: allWorkoutExercises } =
+        await readProgressionHistorySnapshot()
       adaptedExercises = adaptTemplateExercisesToLatestLogged(tes, allSets, allWorkoutExercises, asOf)
     }
     if (options.weightAdaptation === 'current_recommendation') {

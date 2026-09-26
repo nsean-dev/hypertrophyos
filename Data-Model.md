@@ -134,7 +134,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 |---|---|---|
 | workouts_per_week | int | |
 | schedule_days | int[] | Sunday = 0 through Saturday = 6 |
-| session_duration_min | int | 15–90 |
+| session_duration_min | int | 10–180 minutes; generator time-budget target, not a guaranteed elapsed workout duration |
 | experience | enum | beginner / intermediate / advanced |
 | training_split | enum | full_body / push_pull_legs / upper_lower; one-off Pick Muscles sessions are transient and do not persist a custom split |
 | exercise_variability | enum | consistent ↔ varied |
@@ -324,8 +324,13 @@ boundary to workout timestamps and logged set rows.
 Program-adherence summaries apply the same inclusive boundary to completed program workouts,
 including their latest-workout summary; future-dated completed or started rows remain local source
 data but do not represent completed adherence history yet.
-Saved-template and program-start progression reads apply the same boundary to `ExerciseSet.logged_at`;
-future rows remain local source data but cannot change a newly instantiated prescription early.
+Saved-template starts using `latest_logged` or `current_recommendation`, and program starts using
+current progression, apply the same evaluation-time boundary to `ExerciseSet.logged_at`; future rows
+remain local source data but cannot change a newly instantiated prescription early. Both saved-
+template adaptation modes and program progression snapshot the relevant `WorkoutExercise`
+prescriptions and `ExerciseSet` performance rows in one read-only transaction, so a concurrent atomic
+edit is wholly before or after adaptation rather than mixing an old slot with new logged performance
+(or vice versa).
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
