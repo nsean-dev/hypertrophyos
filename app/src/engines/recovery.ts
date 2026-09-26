@@ -217,7 +217,7 @@ export function computeRecovery(
 
   const fatigue = new Map<number, number>() // muscle -> decayed fatigue (lookback)
   const lastTrained = new Map<number, number>() // muscle -> latest set time
-  const sessionLoad = new Map<number, Map<string, number>>() // muscle -> local-day session -> load
+  const sessionLoad = new Map<number, Map<string, number>>() // muscle -> owning Workout.id -> load
 
   for (const set of sets) {
     if (set.isWarmup) continue

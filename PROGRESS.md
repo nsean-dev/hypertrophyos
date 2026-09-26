@@ -2,6 +2,14 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P3 — Clarify recovery capacity map key (2026-09-26):** Corrected a stale inline comment that
+  described the capacity map as grouped by local day. The implementation and `Recovery-Model-Spec.md`
+  §4 already group by owning `Workout.id`; this is documentation-only and does not change behavior.
+  The same-day and midnight-spanning workout regressions cover the grouping semantics. Focused
+  recovery tests **31/31 PASS**; full suite **142/142 files, 2,319/2,319 tests, unhandled=0 PASS**;
+  lint, production build/public-build validation (**1,804 files; 1,746 exercise images**), and
+  `git diff --check` **PASS**.
+
 - **P2 — Reject stale workout-slot set writes (2026-09-26):** `logSet` and `logGroupedSet` now
   verify that the referenced `WorkoutExercise` exists inside the same read-write transaction as
   insertion. Both include `workoutExercises` in the transaction scope shared with slot removal, so
@@ -46,8 +54,8 @@
     (end-to-end reproduced). Check the slot inside each logger's read-write transaction; add
     sequential/concurrent coverage for both APIs and verify stale attempts cannot break either
     portable export path.
-  - **Open P3 — comment should change:** `recovery.ts` calls its capacity map a “local-day session”
-    at line 220, while the implementation and recovery spec correctly key it by owning `Workout.id`.
+  - **P3 finding — resolved in the entry above:** The capacity-map comment now names owning
+    `Workout.id`, matching the implementation and recovery spec; behavior already matched.
   - At the time of this read-only app-code review, neither finding had been changed. Verification on the reviewed
     app-code revision: full suite **141/141 files, 2,309/2,309 tests** (`unhandled=0`), lint,
     production build, public-build validation (**1,804 files; 1,746 exercise images**), and
