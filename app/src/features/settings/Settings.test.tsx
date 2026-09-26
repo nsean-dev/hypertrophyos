@@ -98,6 +98,14 @@ function getCsvInput(container: HTMLElement): HTMLInputElement {
   return input
 }
 
+async function renderSettingsAndWaitForStorage() {
+  const view = render(<Settings />)
+  await waitFor(() => {
+    expect(screen.queryAllByRole('button', { name: 'Checking...' })).toHaveLength(0)
+  })
+  return view
+}
+
 describe('Settings backup controls', () => {
   beforeEach(() => {
     mocks.exportBackup.mockReset()
@@ -301,10 +309,10 @@ describe('Settings backup controls', () => {
     expect(screen.getByText('Mystery movement')).toBeVisible()
   })
 
-  it('ignores file-input changes that contain no file', () => {
+  it('ignores file-input changes that contain no file', async () => {
     const confirmMock = vi.fn().mockReturnValue(false)
     vi.stubGlobal('confirm', confirmMock)
-    const { container } = render(<Settings />)
+    const { container } = await renderSettingsAndWaitForStorage()
 
     fireEvent.change(getCsvInput(container), { target: { files: [] } })
     fireEvent.change(getBackupInput(container), { target: { files: [] } })
@@ -339,8 +347,8 @@ describe('Settings backup controls', () => {
     expect(await screen.findByText('Removed 4 imported workouts.')).toBeVisible()
   })
 
-  it('shows local-first installation guidance and the browser-data backup reminder', () => {
-    render(<Settings />)
+  it('shows local-first installation guidance and the browser-data backup reminder', async () => {
+    await renderSettingsAndWaitForStorage()
 
     expect(screen.getByRole('heading', { name: 'Install' })).toBeVisible()
     expect(
@@ -642,9 +650,9 @@ describe('Settings units and bodyweight', () => {
     expect(updateSettings).not.toHaveBeenCalledWith(expect.objectContaining({ bodyweightKg: expect.anything() }))
   })
 
-  it('shows the stored weight converted into the unit in use', () => {
+  it('shows the stored weight converted into the unit in use', async () => {
     mocks.settings.units = 'lb'
-    render(<Settings />)
+    await renderSettingsAndWaitForStorage()
 
     // 80 kg is about 176.4 lb. Showing "80" under a pounds label would make the lifter 36 kg lighter.
     const field = screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })
@@ -682,8 +690,8 @@ describe('Settings units and bodyweight', () => {
     expect(updateSettings).toHaveBeenCalledWith({ defaultRestSeconds: 0 })
   })
 
-  it('stores zero for an invalid bodyweight entry', () => {
-    render(<Settings />)
+  it('stores zero for an invalid bodyweight entry', async () => {
+    await renderSettingsAndWaitForStorage()
     const field = screen.getByRole('spinbutton', { name: 'Bodyweight (kilograms)' })
 
     fireEvent.change(field, { target: { value: '-5' } })
@@ -692,9 +700,9 @@ describe('Settings units and bodyweight', () => {
     expect(updateSettings).toHaveBeenCalledWith({ bodyweightKg: 0 })
   })
 
-  it('names the unit in the accessible name of the bodyweight field', () => {
+  it('names the unit in the accessible name of the bodyweight field', async () => {
     mocks.settings.units = 'lb'
-    render(<Settings />)
+    await renderSettingsAndWaitForStorage()
 
     // Already correct here, unlike the three weight inputs fixed on 2026-09-07 - pinned so it stays.
     expect(screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })).toBeVisible()

@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Settings test hygiene — settle mount-time storage checks (2026-09-26):** The `Settings` mount
+  effect resolves storage-protection and quota checks asynchronously; synchronous tests were ending
+  while those React state updates were pending. Added a test helper that waits for both visible
+  “Checking...” controls to clear, and used it in the affected Settings tests. This is test-only;
+  the UI and storage behavior are unchanged. A partial local Qwen3.6:35b-a3b-coding review also
+  pointed to the mount effect; its incorrect claim that React `act` is deprecated was rejected
+  against the installed React/testing setup. Settings tests **32/32 PASS** without `act(...)`
+  warnings; full suite **142/142 files, 2,319/2,319 tests, unhandled=0 PASS** with no `act(...)`
+  warnings; lint, production build/public-build validation (**1,804 files; 1,746 exercise
+  images**), and `git diff --check` **PASS**.
+
 - **Test hygiene — flush async React updates in affected tests (2026-09-26):** Wrapped the deferred
   save-promise releases in `act` for `CustomExerciseForm` and `ExerciseFeedbackControl`, and settled
   the completed-workout report effect inside `act` in the affected `WorkoutDetail` tests. This is
