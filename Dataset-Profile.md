@@ -165,6 +165,8 @@ compound lower-body work.
 - `app/src/data/exercises.json` - app runtime copy of the same dataset.
 - Images retain their upstream relative paths in the source JSON, while the
   production build bundles all 1,746 upstream static images under
-  `app/public/exercise-images/` and precaches them for offline use. Exercise
-  Detail and Library can still warm the optional runtime cache; authored
-  text-only entries remain image-free.
+  `app/public/exercise-images/`. The production service worker attempts to
+  precache them in bounded batches after the app shell; network or CacheStorage
+  failures can leave some images unavailable offline even when installation
+  succeeds. Exercise Detail and Library can warm the runtime cache; authored
+  text-only entries remain image-free. See `Offline-Content-Spec.md`.

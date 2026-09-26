@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design-sync follow-up (2026-09-26):** Qualified `Dataset-Profile.md` to match the committed
+  best-effort image-cache contract: assets are bundled and attempted, but successful installation
+  does not guarantee every photo is cached. Separately, `Strength-Scoring-Spec.md` §7 requests an
+  Epley/Brzycki estimator choice in config, while `StrengthConfig` has no selector and both forward
+  and inverse calculations hardcode Epley. Existing Epley behavior still matches its examples; no
+  calculation defect was confirmed and no engine change was made during this review. If implemented,
+  formula selection must cover 1RM estimation, inverse rep-max projections, and generator weight
+  seeding consistently, with tests for both formulas.
+  `Recovery-Model-Spec.md` §8 also lists partial-rep load credit as tunable, while the implementation
+  centralizes `0.5` in `app/src/lib/reps.ts` outside `RECOVERY_CONFIG`. Volume and recovery share the
+  helper, so the value is consistent today; if calibration is intended, code should expose one
+  shared config path consumed by both rather than separate copies. No calculation defect was found.
+
 - **PWA photo-cache contract review — distinguish emitted assets from cached assets (2026-09-26):** The repository contains **1,746 images / 98,671,281 bytes (~98.7 MB)**. `install` awaits the full bounded-batch precache before resolving `waitUntil`, while `Promise.allSettled` permits every image request to fail without rejecting worker installation; the worker logs failures and attempts to cache missed images on later online views. The runtime test explicitly covers successful installation when all image requests fail. Reconciled `Offline-Content-Spec.md`, `Free-First-Launch-Plan.md`, and `app/README.md`: the catalog is bundled and attempted, but only the launch-critical shell is guaranteed by successful installation. This documents existing behavior without changing it. Service-worker runtime tests **5/5 PASS**; production/public-build validation (**1,804 files; 1,746 exercise images**) and `git diff --check` **PASS**. First-install/update latency and actual offline image coverage still need real-device/network testing.
 
 - **Startup-bundle review — no chunking change justified yet (2026-09-26):** All feature routes in
