@@ -7745,16 +7745,39 @@ function sessionName(names: string[]): string {
 
 /** Export all logged sets back to the portable workout CSV format. */
 export async function exportWorkoutsCsv(): Promise<string> {
-  const sets = await db.exerciseSets.toArray()
-  const weCache = new Map<string, string>() // workoutExerciseId -> exercise name
+  const { sets, workoutExercisesById, customExerciseNamesById } = await db.transaction(
+    'r',
+    [db.exerciseSets, db.workoutExercises, db.customExercises],
+    async () => {
+      const sets = await db.exerciseSets.toArray()
+      const workoutExerciseIds = [...new Set(sets.map((set) => set.workoutExerciseId))]
+      const workoutExercises = await db.workoutExercises.bulkGet(workoutExerciseIds)
+      const workoutExercisesById = new Map<string, WorkoutExercise>()
+      for (const workoutExercise of workoutExercises) {
+        if (workoutExercise) workoutExercisesById.set(workoutExercise.id, workoutExercise)
+      }
+      const customExerciseIds = [...new Set(
+        workoutExercises
+          .filter((workoutExercise): workoutExercise is WorkoutExercise => workoutExercise != null)
+          .map((workoutExercise) => workoutExercise.exerciseId)
+          .filter((exerciseId) => exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX)),
+      )]
+      const customExercises = await db.customExercises.bulkGet(customExerciseIds)
+      const customExerciseNamesById = new Map<string, string>()
+      for (const customExercise of customExercises) {
+        if (customExercise) customExerciseNamesById.set(customExercise.id, customExercise.name)
+      }
+      return { sets, workoutExercisesById, customExerciseNamesById }
+    },
+  )
   const rows: ParsedSetRow[] = []
   for (const s of sets.sort((a, b) => a.loggedAt - b.loggedAt)) {
-    let name = weCache.get(s.workoutExerciseId)
-    if (name === undefined) {
-      const we = await db.workoutExercises.get(s.workoutExerciseId)
-      name = we ? getExerciseContent(we.exerciseId)?.name ?? we.exerciseId : 'Unknown'
-      weCache.set(s.workoutExerciseId, name)
-    }
+    const workoutExercise = workoutExercisesById.get(s.workoutExerciseId)
+    const name = !workoutExercise
+      ? 'Unknown'
+      : workoutExercise.exerciseId.startsWith(CUSTOM_EXERCISE_ID_PREFIX)
+        ? customExerciseNamesById.get(workoutExercise.exerciseId) ?? workoutExercise.exerciseId
+        : getExerciseContent(workoutExercise.exerciseId)?.name ?? workoutExercise.exerciseId
     rows.push({
       date: formatExportDate(s.loggedAt),
       loggedAt: s.loggedAt,

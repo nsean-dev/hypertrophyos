@@ -2,6 +2,8 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Review fix — consistent workout CSV exports (2026-09-26):** `exportWorkoutsCsv` now reads logged sets, referenced workout slots, and referenced custom-exercise names in one read-only Dexie transaction. This prevents a concurrent multi-table deletion from exporting an orphaned set as `Unknown`, and makes custom-name exports reflect persisted cross-tab renames rather than a stale per-tab cache. Added real IndexedDB concurrency regressions for atomic deletion and custom-name rename. Full suite **143/143 files, 2,388/2,388 tests, unhandled=0 PASS**; lint, production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. The existing entry-chunk warning remains **742.48 KB minified / 172.51 KB gzip**. npm audit reports **0 production advisories** and **7 development-tree advisories** (4 moderate, 3 high); dependency remediation remains separate.
+
 - **Design-sync correction — engine config and strength invariant (2026-09-26):** Current
   `GENERATOR_CONFIG.selectionScoring` includes `recentlyUsedBonus`, `variedNoveltyBonus`, and
   `balancedBonus`; the earlier note below that these were hard-coded is stale (the config change is
@@ -9,13 +11,6 @@
   secondary contribution is fixed at 0.5 (primary 1.0) by the shared taxonomy contract and is not a
   `StrengthConfig` knob. One design question remains open: the generator spec says Strength **3–6**,
   while code prescribes **4–6**; keep current behavior until product intent is settled.
-
-- **Review finding — CSV export snapshot boundary (2026-09-26):** `exportWorkoutsCsv` reads sets,
-  then fetches parent exercise slots in separate IndexedDB read transactions. A concurrent slot or
-  workout deletion can therefore leave a stale set in the exported file with exercise name
-  `Unknown`. Full JSON backup already reads all source tables in one snapshot; CSV's concurrency
-  contract is unspecified. No code change made; consider a single read-only transaction if CSV
-  exports should represent one consistent point in time.
 
 - **Review — program JSON import recovery (2026-09-26):** Added a UI regression for a rejected additive program import: verifies actionable retry, file-input cleanup, restored trigger focus, and a successful retry reading/importing the same pack. Focused and full suites **142/142 files, 2,391/2,391 tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry chunk warning remains **742.48 KB minified / 172.50 KB gzip**.
 
