@@ -9,7 +9,10 @@
   - **Open P2 — code should change:** `removeWorkoutExercise` deletes a `WorkoutExercise`, but
     `logSet` and `logGroupedSet` do not verify that slot before writing. Dexie does not enforce the
     documented FK; a reproduced stale call leaves an `ExerciseSet` attached to a missing slot.
-    Reject missing slots inside each logging transaction and add regression coverage for both APIs.
+    `ExerciseLogCard` leaves Remove outside its set-save lock, and `operations.test.ts` covers
+    cascade deletion but not stale submissions. Recovery and strength then skip the orphan because
+    its slot-to-exercise mapping is gone. Check the slot inside each logger's read-write transaction
+    and add sequential/concurrent regression coverage for both APIs.
   - **Open P3 — comment should change:** `recovery.ts` calls its capacity map a “local-day session”
     at line 220, while the implementation and recovery spec correctly key it by owning `Workout.id`.
   - This was a read-only app-code review; neither finding was changed. Verification on the current
