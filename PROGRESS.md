@@ -10,6 +10,13 @@
   `StrengthConfig` knob. One design question remains open: the generator spec says Strength **3–6**,
   while code prescribes **4–6**; keep current behavior until product intent is settled.
 
+- **Review finding — CSV export snapshot boundary (2026-09-26):** `exportWorkoutsCsv` reads sets,
+  then fetches parent exercise slots in separate IndexedDB read transactions. A concurrent slot or
+  workout deletion can therefore leave a stale set in the exported file with exercise name
+  `Unknown`. Full JSON backup already reads all source tables in one snapshot; CSV's concurrency
+  contract is unspecified. No code change made; consider a single read-only transaction if CSV
+  exports should represent one consistent point in time.
+
 - **Review — program JSON import recovery (2026-09-26):** Added a UI regression for a rejected additive program import: verifies actionable retry, file-input cleanup, restored trigger focus, and a successful retry reading/importing the same pack. Focused and full suites **142/142 files, 2,391/2,391 tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry chunk warning remains **742.48 KB minified / 172.50 KB gzip**.
 
 - **Review — saved-workout replacement retry failure (2026-09-26):** Added a UI regression proving a rejected replacement write preserves the saved exercise and picker, exposes a Retry action, and retries the same slot/candidate before closing the picker on success. Focused test and full suite **142/142 files, 2,390/2,390 tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry chunk warning remains **742.48 KB minified / 172.50 KB gzip**.
