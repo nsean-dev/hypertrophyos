@@ -761,8 +761,8 @@ describe('grouped set child operations', () => {
     })
     const secondId = await addSetSegment(parent.id, { reps: 4, weightKg: 30 })
     await updateSetSegment(firstId, {
-      reps: 5.6,
-      partialReps: 1.6,
+      reps: 5,
+      partialReps: 1,
       hitFailure: true,
       loggedAt: 5_100,
     })
@@ -771,8 +771,8 @@ describe('grouped set child operations', () => {
       expect.objectContaining({
         id: firstId,
         segmentIndex: 0,
-        reps: 6,
-        partialReps: 2,
+        reps: 5,
+        partialReps: 1,
         hitFailure: true,
         loggedAt: 5_100,
       }),

@@ -73,6 +73,9 @@ export function validateGroupedBout(
   if (data.weightKg != null && (!Number.isFinite(data.weightKg) || data.weightKg < 0)) {
     throw new GroupedSetValidationError(`${label} weight must be finite and non-negative.`)
   }
+  if (data.hitFailure !== undefined && typeof data.hitFailure !== 'boolean') {
+    throw new GroupedSetValidationError(`${label} failure status must be a boolean.`)
+  }
 }
 
 export function parseBoutDraft(draft: BoutDraft, units: Units, label: string): BoutFields {

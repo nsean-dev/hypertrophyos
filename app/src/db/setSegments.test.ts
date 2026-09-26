@@ -4,11 +4,13 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { db, DEFAULT_PLAN, DEFAULT_SETTINGS } from './db'
 import {
+  addSetSegment,
   buildSetSegmentRecord,
   deleteSetSegment,
   listSetSegments,
   normalizeHypertrophyOSBackup,
   renumberSetSegments,
+  restoreHypertrophyOSBackup,
   updateSetSegment,
 } from './operations'
 import type { ExerciseSet, SetSegment } from '../types'
@@ -55,26 +57,37 @@ function segment(partial: Partial<SetSegment> = {}): SetSegment {
 }
 
 describe('SetSegment record contract', () => {
-  it('builds a sanitized child at the next index and inherits the parent timestamp', () => {
+  it('builds a validated child at the next index and inherits the parent timestamp', () => {
     expect(buildSetSegmentRecord(parentSet({ setType: 'myo' }), 2, 'segment-x', {
-      reps: 5.6,
+      reps: 5,
       weightKg: 70,
-      partialReps: 1.6,
-      rir: 12,
+      partialReps: 1,
+      rir: 10,
       hitFailure: true,
-      restSeconds: 14.6,
+      restSeconds: 14,
     })).toEqual({
       id: 'segment-x',
       exerciseSetId: 'set-1',
       segmentIndex: 2,
-      reps: 6,
+      reps: 5,
       weightKg: 70,
-      partialReps: 2,
+      partialReps: 1,
       rir: 10,
       hitFailure: true,
-      restSeconds: 15,
+      restSeconds: 14,
       loggedAt: 5_000,
     })
+  })
+
+  it.each([
+    ['fractional reps', { reps: 5.6 }],
+    ['negative load', { reps: 5, weightKg: -1 }],
+    ['fractional partial reps', { reps: 5, partialReps: 1.5 }],
+    ['out-of-range RIR', { reps: 5, rir: 11 }],
+    ['fractional rest', { reps: 5, restSeconds: 1.5 }],
+    ['non-boolean failure flag', { reps: 5, hitFailure: 'yes' as unknown as boolean }],
+  ])('rejects malformed child input: %s', (_label, input) => {
+    expect(() => buildSetSegmentRecord(parentSet(), 0, 'invalid', input)).toThrow(/follow-on bout/i)
   })
 
   it('requires positive reps and a non-warm-up, non-timed drop/myo parent', () => {
@@ -113,13 +126,22 @@ const updateCases: Array<{
   patch: SetSegmentPatch
   expected: Partial<SetSegment>
 }> = [
-  { label: 'reps', patch: { reps: 7.6 }, expected: { reps: 8 } },
-  { label: 'weightKg', patch: { weightKg: -4 }, expected: { weightKg: null } },
-  { label: 'partialReps', patch: { partialReps: -2 }, expected: { partialReps: null } },
-  { label: 'rir', patch: { rir: 17 }, expected: { rir: 10 } },
+  { label: 'reps', patch: { reps: 8 }, expected: { reps: 8 } },
+  { label: 'weightKg', patch: { weightKg: 0 }, expected: { weightKg: 0 } },
+  { label: 'partialReps', patch: { partialReps: 0 }, expected: { partialReps: 0 } },
+  { label: 'rir', patch: { rir: 0 }, expected: { rir: 0 } },
   { label: 'hitFailure', patch: { hitFailure: false }, expected: { hitFailure: false } },
-  { label: 'restSeconds', patch: { restSeconds: -10 }, expected: { restSeconds: null } },
+  { label: 'restSeconds', patch: { restSeconds: 0 }, expected: { restSeconds: 0 } },
   { label: 'loggedAt', patch: { loggedAt: 6_000 }, expected: { loggedAt: 6_000 } },
+]
+
+const invalidSegmentPatches: Array<{ label: string; patch: SetSegmentPatch }> = [
+  { label: 'fractional reps', patch: { reps: 7.6 } },
+  { label: 'negative load', patch: { weightKg: -4 } },
+  { label: 'fractional partial reps', patch: { partialReps: 1.5 } },
+  { label: 'out-of-range RIR', patch: { rir: 11 } },
+  { label: 'fractional rest', patch: { restSeconds: 1.5 } },
+  { label: 'invalid failure flag', patch: { hitFailure: 'yes' as unknown as boolean } },
 ]
 
 describe('live SetSegment mutations', () => {
@@ -133,7 +155,7 @@ describe('live SetSegment mutations', () => {
     await db.delete()
   })
 
-  it.each(updateCases)('updates only the $label field and sanitizes the stored value', async ({
+  it.each(updateCases)('updates only the $label field and stores the valid value', async ({
     patch,
     expected,
   }) => {
@@ -153,6 +175,28 @@ describe('live SetSegment mutations', () => {
     await updateSetSegment(child.id, patch)
 
     expect(await db.exerciseSetSegments.get(child.id)).toEqual({ ...child, ...expected })
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+  })
+
+  it.each(invalidSegmentPatches)('rejects $label edits without changing the stored child', async ({ patch }) => {
+    const parent = parentSet()
+    const child = segment()
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.put(child)
+
+    await expect(updateSetSegment(child.id, patch)).rejects.toThrow()
+
+    expect(await db.exerciseSetSegments.get(child.id)).toEqual(child)
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+  })
+
+  it.each(invalidSegmentPatches)('rejects adding a child with $label before writing any row', async ({ patch }) => {
+    const parent = parentSet()
+    await db.exerciseSets.put(parent)
+
+    await expect(addSetSegment(parent.id, { reps: 5, ...patch })).rejects.toThrow()
+
+    expect(await db.exerciseSetSegments.toArray()).toEqual([])
     expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
   })
 
@@ -339,5 +383,41 @@ describe('backup v9 SetSegment contract', () => {
     expect(() => normalizeHypertrophyOSBackup(backupFixture({
       parent: { durationS: 30 },
     }))).toThrow(/both timed and a drop set/i)
+  })
+
+  it.each([
+    ['fractional reps', { reps: 6.5 }],
+    ['negative load', { weightKg: -0.5 }],
+    ['fractional partial reps', { partialReps: 2.5 }],
+    ['out-of-range RIR', { rir: 11 }],
+    ['fractional rest', { restSeconds: 2.5 }],
+    ['non-boolean failure flag', { hitFailure: 'true' }],
+  ])('rejects a v9 child with %s instead of silently coercing it', (_label, invalidField) => {
+    expect(() => normalizeHypertrophyOSBackup(backupFixture({
+      segments: [{ ...segment(), ...invalidField }],
+    }))).toThrow()
+  })
+})
+
+describe('SetSegment restore atomicity', () => {
+  beforeEach(async () => {
+    await db.delete()
+    await db.open()
+  })
+
+  afterEach(async () => {
+    vi.restoreAllMocks()
+    await db.delete()
+  })
+
+  it('preserves every local table when a child in the backup violates its numeric contract', async () => {
+    await restoreHypertrophyOSBackup(JSON.stringify(backupFixture()))
+    const before = await Promise.all(db.tables.map((table) => table.toArray()))
+    const invalid = backupFixture({ segments: [{ ...segment(), reps: 6.5 }] })
+
+    await expect(restoreHypertrophyOSBackup(JSON.stringify(invalid))).rejects.toThrow(/whole number/i)
+
+    const after = await Promise.all(db.tables.map((table) => table.toArray()))
+    expect(after).toEqual(before)
   })
 })

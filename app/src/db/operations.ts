@@ -5174,9 +5174,10 @@ export type SetSegmentPatch = Partial<
 >
 
 function positiveSegmentReps(value: number | null | undefined, label = 'Segment reps'): number {
-  const reps = sanitizeWholeNonNegative(value)
-  if (reps == null || reps <= 0) throw new Error(`${label} must be a positive whole number.`)
-  return reps
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value <= 0) {
+    throw new Error(`${label} must be a positive whole number.`)
+  }
+  return value
 }
 
 function segmentLoggedAt(
@@ -5210,16 +5211,17 @@ export function buildSetSegmentRecord(
   data: SetSegmentInput,
 ): SetSegment {
   assertSegmentParent(parent)
+  validateGroupedBout(data, 'Follow-on bout')
   return {
     id,
     exerciseSetId: parent.id,
     segmentIndex: Math.max(0, Math.floor(Number.isFinite(existingCount) ? existingCount : 0)),
     reps: positiveSegmentReps(data.reps),
-    weightKg: sanitizeNonNegative(data.weightKg),
-    partialReps: sanitizeWholeNonNegative(data.partialReps),
-    rir: sanitizeWholeRange(data.rir, 10),
-    hitFailure: data.hitFailure === true,
-    restSeconds: sanitizeWholeNonNegative(data.restSeconds),
+    weightKg: data.weightKg ?? null,
+    partialReps: data.partialReps ?? null,
+    rir: data.rir ?? null,
+    hitFailure: data.hitFailure ?? false,
+    restSeconds: data.restSeconds ?? null,
     loggedAt: segmentLoggedAt(data.loggedAt, parent.loggedAt),
   }
 }
@@ -5282,13 +5284,24 @@ export async function updateSetSegment(segmentId: string, patch: SetSegmentPatch
     const parent = await db.exerciseSets.get(segment.exerciseSetId)
     if (!parent) throw new Error('Set segment points to a missing parent set.')
     assertSegmentParent(parent)
+    if ('hitFailure' in patch && typeof patch.hitFailure !== 'boolean') {
+      throw new Error('Follow-on bout failure status must be a boolean.')
+    }
+    validateGroupedBout({
+      reps: 'reps' in patch ? patch.reps : segment.reps,
+      weightKg: 'weightKg' in patch ? patch.weightKg : segment.weightKg,
+      partialReps: 'partialReps' in patch ? patch.partialReps : segment.partialReps,
+      rir: 'rir' in patch ? patch.rir : segment.rir,
+      hitFailure: 'hitFailure' in patch ? patch.hitFailure : segment.hitFailure,
+      restSeconds: 'restSeconds' in patch ? patch.restSeconds : segment.restSeconds,
+    }, 'Follow-on bout')
     const clean: SetSegmentPatch = {}
     if ('reps' in patch) clean.reps = positiveSegmentReps(patch.reps)
-    if ('weightKg' in patch) clean.weightKg = sanitizeNonNegative(patch.weightKg)
-    if ('partialReps' in patch) clean.partialReps = sanitizeWholeNonNegative(patch.partialReps)
-    if ('rir' in patch) clean.rir = sanitizeWholeRange(patch.rir, 10)
-    if ('hitFailure' in patch) clean.hitFailure = patch.hitFailure === true
-    if ('restSeconds' in patch) clean.restSeconds = sanitizeWholeNonNegative(patch.restSeconds)
+    if ('weightKg' in patch) clean.weightKg = patch.weightKg ?? null
+    if ('partialReps' in patch) clean.partialReps = patch.partialReps ?? null
+    if ('rir' in patch) clean.rir = patch.rir ?? null
+    if ('hitFailure' in patch) clean.hitFailure = patch.hitFailure
+    if ('restSeconds' in patch) clean.restSeconds = patch.restSeconds ?? null
     if ('loggedAt' in patch) clean.loggedAt = segmentLoggedAt(patch.loggedAt, parent.loggedAt)
     await db.exerciseSetSegments.update(segmentId, clean)
   })
@@ -6296,16 +6309,23 @@ function normalizeBackupSetSegment(value: unknown, label: string): SetSegment {
   if (!Number.isInteger(segmentIndex) || segmentIndex < 0) {
     throw new Error(`${label}.segmentIndex must be a non-negative whole number.`)
   }
+  const reps = positiveSegmentReps(finiteNumberField(obj, 'reps', label), `${label}.reps`)
+  const weightKg = nullableFiniteField(obj, 'weightKg', label)
+  const partialReps = nullableFiniteField(obj, 'partialReps', label)
+  const rir = nullableFiniteField(obj, 'rir', label)
+  const hitFailure = boolField(obj, 'hitFailure', label)
+  const restSeconds = nullableFiniteField(obj, 'restSeconds', label)
+  validateGroupedBout({ reps, weightKg, partialReps, rir, hitFailure, restSeconds }, label)
   return {
     id: stringField(obj, 'id', label),
     exerciseSetId: stringField(obj, 'exerciseSetId', label),
     segmentIndex,
-    reps: positiveSegmentReps(finiteNumberField(obj, 'reps', label), `${label}.reps`),
-    weightKg: sanitizeNonNegative(nullableFiniteField(obj, 'weightKg', label)),
-    partialReps: sanitizeWholeNonNegative(nullableFiniteField(obj, 'partialReps', label)),
-    rir: sanitizeWholeRange(nullableFiniteField(obj, 'rir', label), 10),
-    hitFailure: optionalBoolField(obj, 'hitFailure', label, false),
-    restSeconds: sanitizeWholeNonNegative(nullableFiniteField(obj, 'restSeconds', label)),
+    reps,
+    weightKg,
+    partialReps,
+    rir,
+    hitFailure,
+    restSeconds,
     loggedAt: segmentLoggedAt(
       finiteNumberField(obj, 'loggedAt', label),
       0,
