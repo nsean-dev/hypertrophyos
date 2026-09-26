@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupRestoreResult, ImportResult } from '../../db/operations'
@@ -13,6 +13,7 @@ import Settings from './Settings'
 const mocks = vi.hoisted(() => ({
   exportBackup: vi.fn<() => Promise<string>>(),
   exportCsv: vi.fn<() => Promise<string>>(),
+  clearImportedWorkouts: vi.fn<() => Promise<number>>(),
   importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
   clearOfflinePhotos: vi.fn<
@@ -37,7 +38,7 @@ vi.mock('../../db/db', () => ({
 }))
 
 vi.mock('../../db/operations', () => ({
-  clearImportedWorkouts: vi.fn(),
+  clearImportedWorkouts: mocks.clearImportedWorkouts,
   exportHypertrophyOSBackup: mocks.exportBackup,
   exportWorkoutsCsv: mocks.exportCsv,
   importWorkoutCsv: mocks.importCsv,
@@ -101,6 +102,7 @@ describe('Settings backup controls', () => {
   beforeEach(() => {
     mocks.exportBackup.mockReset()
     mocks.exportCsv.mockReset().mockResolvedValue('Date,Exercise\n')
+    mocks.clearImportedWorkouts.mockReset().mockResolvedValue(0)
     mocks.importCsv.mockReset().mockResolvedValue({
       workoutsCreated: 1,
       setsImported: 3,
@@ -278,6 +280,65 @@ describe('Settings backup controls', () => {
     expect(screen.queryByText('Imported 3 sets across 1 workouts.')).not.toBeInTheDocument()
   })
 
+  it('shows skipped rows and unmatched exercise details after a successful import', async () => {
+    mocks.importCsv.mockResolvedValueOnce({
+      workoutsCreated: 2,
+      setsImported: 4,
+      unmatchedExercises: ['Mystery movement'],
+      rowsSkipped: 2,
+    })
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+
+    await user.upload(
+      getCsvInput(container),
+      new File(['workout export'], 'workouts.csv', { type: 'text/csv' }),
+    )
+
+    expect(await screen.findByText('Imported 4 sets across 2 workouts.')).toBeVisible()
+    expect(screen.getByText('2 rows skipped (unrecognized date or malformed).')).toBeVisible()
+    await user.click(screen.getByText("1 exercise names didn't match the library"))
+    expect(screen.getByText('Mystery movement')).toBeVisible()
+  })
+
+  it('ignores file-input changes that contain no file', () => {
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const { container } = render(<Settings />)
+
+    fireEvent.change(getCsvInput(container), { target: { files: [] } })
+    fireEvent.change(getBackupInput(container), { target: { files: [] } })
+
+    expect(mocks.importCsv).not.toHaveBeenCalled()
+    expect(mocks.restoreBackup).not.toHaveBeenCalled()
+    expect(screen.queryByText(/file could not be read/i)).not.toBeInTheDocument()
+    expect(confirmMock).not.toHaveBeenCalled()
+  })
+
+  it('cancels clearing imported workouts without changing local data', async () => {
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Clear imported workouts' }))
+
+    expect(confirmMock).toHaveBeenCalledWith('Remove all imported workouts?')
+    expect(mocks.clearImportedWorkouts).not.toHaveBeenCalled()
+  })
+
+  it('clears imported workouts and reports the removed count', async () => {
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    mocks.clearImportedWorkouts.mockResolvedValueOnce(4)
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Clear imported workouts' }))
+
+    expect(mocks.clearImportedWorkouts).toHaveBeenCalledOnce()
+    expect(await screen.findByText('Removed 4 imported workouts.')).toBeVisible()
+  })
+
   it('shows local-first installation guidance and the browser-data backup reminder', () => {
     render(<Settings />)
 
@@ -304,6 +365,15 @@ describe('Settings backup controls', () => {
     expect(mocks.requestStoragePersistence).toHaveBeenCalledOnce()
     expect(await screen.findByText(/Persistent storage is enabled\./)).toBeVisible()
     expect(screen.getByRole('button', { name: 'Check again' })).toBeVisible()
+  })
+
+  it('shows unsupported storage protection when the browser has no persistence API', async () => {
+    mocks.inspectStoragePersistence.mockResolvedValueOnce('unsupported')
+    render(<Settings />)
+
+    expect(
+      await screen.findByText(/This browser does not expose persistent-storage protection\./),
+    ).toBeVisible()
   })
 
   it('shows the advisory storage-protection error state after a rejected browser request', async () => {
@@ -342,8 +412,37 @@ describe('Settings backup controls', () => {
     ).toBeVisible()
   })
 
+  it('shows unsupported and error origin storage estimate states', async () => {
+    mocks.inspectStorageEstimate.mockResolvedValueOnce('unsupported')
+    const first = render(<Settings />)
+    expect(
+      await screen.findByText(/This browser does not expose an origin storage estimate\./),
+    ).toBeVisible()
+    first.unmount()
+
+    mocks.inspectStorageEstimate.mockResolvedValueOnce('error')
+    render(<Settings />)
+    expect(
+      await screen.findByText(/The browser could not report origin storage usage\./),
+    ).toBeVisible()
+  })
+
+  it('formats byte-sized origin storage estimates with precise small units', async () => {
+    mocks.inspectStorageEstimate.mockResolvedValueOnce({
+      usageBytes: 512,
+      quotaBytes: 1024,
+      percentUsed: 50,
+    })
+    render(<Settings />)
+
+    expect(await screen.findByText(/Using 512 B of 1\.00 KB for this browser origin \(50%\)\./)).toBeVisible()
+  })
+
   it('retains a browser install prompt that arrives before Settings is opened', async () => {
-    const prompt = vi.fn<() => Promise<void>>().mockResolvedValue(undefined)
+    let releasePrompt: () => void = () => undefined
+    const prompt = vi.fn<() => Promise<void>>().mockReturnValue(new Promise<void>((resolve) => {
+      releasePrompt = resolve
+    }))
     const installEvent = Object.assign(new Event('beforeinstallprompt'), {
       prompt,
       userChoice: Promise.resolve({ outcome: 'accepted' as const, platform: 'web' }),
@@ -357,6 +456,10 @@ describe('Settings backup controls', () => {
     await user.click(await screen.findByRole('button', { name: 'Install app' }))
 
     expect(prompt).toHaveBeenCalledOnce()
+    const installingButton = screen.getByRole('button', { name: 'Installing...' })
+    expect(installingButton).toBeDisabled()
+
+    releasePrompt()
     expect(await screen.findByText('Installed for app-style launch on this device.')).toBeVisible()
   })
 
@@ -385,6 +488,28 @@ describe('Settings backup controls', () => {
 
     expect(mocks.clearOfflinePhotos).toHaveBeenCalledOnce()
     expect(await screen.findByText('Cleared 3 saved exercise photos.')).toBeVisible()
+  })
+
+  it('reports when the browser cannot clear cached exercise photos', async () => {
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    mocks.clearOfflinePhotos.mockResolvedValueOnce({ removed: 0, unsupported: true })
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Clear saved exercise photos' }))
+
+    expect(await screen.findByText('Offline photo storage is not available in this browser.')).toBeVisible()
+  })
+
+  it('uses singular copy when exactly one cached exercise photo is cleared', async () => {
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    mocks.clearOfflinePhotos.mockResolvedValueOnce({ removed: 1, unsupported: false })
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Clear saved exercise photos' }))
+
+    expect(await screen.findByText('Cleared 1 saved exercise photo.')).toBeVisible()
   })
 
   it('loads a synthetic sample without fetching private local files', async () => {
@@ -493,6 +618,13 @@ describe('Settings units and bodyweight', () => {
   beforeEach(() => {
     mocks.settings.units = 'kg'
     mocks.settings.bodyweightKg = 80
+    mocks.inspectStorageEstimate.mockReset().mockResolvedValue({
+      usageBytes: 50_000_000,
+      quotaBytes: 100_000_000,
+      percentUsed: 50,
+    })
+    mocks.inspectStoragePersistence.mockReset().mockResolvedValue('best-effort')
+    mocks.requestStoragePersistence.mockReset().mockResolvedValue('persistent')
     vi.mocked(updateSettings).mockReset().mockResolvedValue(undefined)
   })
 
@@ -531,6 +663,33 @@ describe('Settings units and bodyweight', () => {
 
     const call = vi.mocked(updateSettings).mock.calls.at(-1)?.[0] as { bodyweightKg?: number }
     expect(call?.bodyweightKg).toBeCloseTo(220.5 * 0.45359237, 5)
+  })
+
+  it('stores a valid rest default and normalizes an invalid one to zero', async () => {
+    const user = userEvent.setup()
+    render(<Settings />)
+    const field = screen.getByRole('spinbutton', { name: 'Default rest (seconds)' })
+
+    await user.clear(field)
+    await user.type(field, '120')
+    await user.tab()
+    expect(updateSettings).toHaveBeenCalledWith({ defaultRestSeconds: 120 })
+
+    vi.mocked(updateSettings).mockClear()
+    fireEvent.change(field, { target: { value: '-5' } })
+    fireEvent.blur(field)
+
+    expect(updateSettings).toHaveBeenCalledWith({ defaultRestSeconds: 0 })
+  })
+
+  it('stores zero for an invalid bodyweight entry', () => {
+    render(<Settings />)
+    const field = screen.getByRole('spinbutton', { name: 'Bodyweight (kilograms)' })
+
+    fireEvent.change(field, { target: { value: '-5' } })
+    fireEvent.blur(field)
+
+    expect(updateSettings).toHaveBeenCalledWith({ bodyweightKg: 0 })
   })
 
   it('names the unit in the accessible name of the bodyweight field', () => {

@@ -5893,3 +5893,63 @@ Required gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- 
 --maxWorkers=2` PASS (2,280/2,280 tests, 141/141 files, unhandled=0); `npm --prefix app run build`
 PASS (TypeScript, Vite, and public-build check: 1,804 files / 1,746 exercise images); `git diff
 --check` PASS. The coverage run also passed all 2,280 tests across 141 files.
+
+## 2026-09-25 - P4: cover ExerciseDetail and Settings branches (baseline inventory)
+
+Fresh V8 coverage before adding tests measured `app/src/features/library/ExerciseDetail.tsx` at
+**48/67 branch arms** (19 missed) and `app/src/features/settings/Settings.tsx` at **71/89 branch
+arms** (18 missed). The exact zero-count arms were:
+
+- `ExerciseDetail`: the `active` true and false callbacks in `if (active)` (`:29`); the missing
+  `exerciseId` arm of `exerciseId ? getExercise(exerciseId) : undefined` (`:45`); the early-return
+  arm of `if (!pickWorkoutId || !exercise) return` (`:72`); both arms of the custom/deleting guard
+  (`if` consequence and fall-through, plus both short-circuit operands `!exercise?.isCustom` and
+  `deleting`) (`:78`); both arms of the custom-delete confirmation guard (`:79`); the early-return
+  arm of the no-images/already-saving guard (`:95`); the unsupported cache-result arm (`:100`);
+  the zero-saved error arm (`:104`); the custom edit branch (`:118`); the missing-equipment and
+  missing-mechanic fallbacks (`:154-155`); the `Deleting...` label (`:183`); and the unsupported
+  and error offline-photo status messages (`:215`, `:218`).
+- `Settings`: the unmounted storage-inspection callback (`if (mounted)` false arm, `:57`); empty
+  CSV and backup file selections (`:108`, `:151`); both outcomes of the clear-import confirmation
+  guard (`:199`); unsupported offline-photo clearing (`:223`); the singular cleared-photo message
+  (`:225`); both sides of default-rest parsing (`parseNonNegative(...) ?? 0`, `:285`); the invalid
+  bodyweight fallback (`:306`); displayed import rows-skipped and unmatched-exercise details
+  (`:387`, `:392`); the PWA install early-return arm (`:527`); the unsupported persistence switch
+  case (`:574-585`); unsupported and error storage-estimate messages (`:590`, `:593`); the bytes
+  below 1 KiB formatter arm (`:603`); and the sub-10-unit precision arm (`:611`).
+
+This is the pre-test inventory from the required `npm --prefix app run test:coverage` run; coverage
+output remains ignored and uncommitted.
+
+## 2026-09-25 - P4: cover ExerciseDetail and Settings branches
+
+Added rendered-component coverage for the ExerciseDetail custom/bundled and not-found states,
+missing images/instructions, instruction-loader success and failure, custom deletion/editing,
+offline-photo unsupported/error/pending outcomes, and the existing feedback saved/failure plus
+rest-default saved/cleared behavior. Settings now covers unit switching, valid and invalid numeric
+defaults, empty file selections, import detail reporting, clear-import confirmation outcomes,
+offline-photo clearing outcomes, storage-protection unsupported state, origin-estimate
+unsupported/error states, and small-unit storage formatting. No production code or spec change was
+needed.
+
+Fresh V8 coverage after the tests is **64/67 branch arms** for
+`app/src/features/library/ExerciseDetail.tsx` (up from **48/67**) and **87/89 branch arms** for
+`app/src/features/settings/Settings.tsx` (up from **71/89**). The remaining zero-count arms are
+defensive UI guards with no public rendered entry point: ExerciseDetail's add/remove/photo-save
+early returns, Settings' post-unmount storage callback, and the PWA install early return. The
+coverage output remains ignored and uncommitted.
+
+Mutation checks killed each newly exercised observable branch: the active instruction-load
+success path; missing route id; custom delete confirmation, pending, and failure paths; custom
+editor metadata fallbacks; unsupported, zero-saved, and pending offline-photo paths; missing-image
+rendering; all newly covered offline-photo copy; empty CSV/backup selections; clear-import cancel
+and success; unsupported storage protection; unsupported/error origin estimates; byte and precision
+formatting; import skipped/unmatched details; and rest/bodyweight validation fallbacks. Every
+temporary source mutation failed its focused test as expected and was restored. Existing
+ExerciseFeedbackControl tests continue to cover feedback save/failure and rest-default save/clear
+outcomes without duplicating those cases here.
+
+Required gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- --run
+--maxWorkers=2` PASS (2,300/2,300 tests, 141/141 files, unhandled=0); `npm --prefix app run build`
+PASS (TypeScript, Vite, and public-build check: 1,804 files / 1,746 exercise images); `git diff
+--check` PASS. The final coverage run also passed all 2,300 tests across 141 files.

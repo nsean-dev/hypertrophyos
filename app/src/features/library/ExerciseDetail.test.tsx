@@ -16,8 +16,11 @@ const routerMocks = vi.hoisted(() => ({
 
 const mocks = vi.hoisted(() => ({
   addExerciseToWorkout: vi.fn(),
+  createCustomExercise: vi.fn(),
+  deleteCustomExercise: vi.fn(),
   getExerciseFeedback: vi.fn(),
   saveExerciseFeedback: vi.fn(),
+  updateCustomExercise: vi.fn(),
   getExercise: vi.fn(),
 }))
 
@@ -52,6 +55,7 @@ vi.mock('react-router', () => ({
 }))
 
 vi.mock('../../db/content', () => ({
+  EQUIPMENT: [],
   getExercise: (...args: unknown[]) => mocks.getExercise(...args),
   imageUrl: (path: string) => `/test-images/${path}`,
   // Instruction steps are fetched on demand rather than bundled. These fixtures already provide
@@ -63,8 +67,11 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../db/operations', () => ({
   addExerciseToWorkout: (...args: unknown[]) => mocks.addExerciseToWorkout(...args),
+  createCustomExercise: (...args: unknown[]) => mocks.createCustomExercise(...args),
+  deleteCustomExercise: (...args: unknown[]) => mocks.deleteCustomExercise(...args),
   getExerciseFeedback: (...args: unknown[]) => mocks.getExerciseFeedback(...args),
   saveExerciseFeedback: (...args: unknown[]) => mocks.saveExerciseFeedback(...args),
+  updateCustomExercise: (...args: unknown[]) => mocks.updateCustomExercise(...args),
 }))
 
 vi.mock('../../lib/offlineImages', () => ({
@@ -103,8 +110,11 @@ describe('ExerciseDetail', () => {
     routerMocks.params = { exerciseId: exercise.id }
     routerMocks.searchParams = new URLSearchParams()
     mocks.addExerciseToWorkout.mockReset().mockResolvedValue(undefined)
+    mocks.createCustomExercise.mockReset()
+    mocks.deleteCustomExercise.mockReset().mockResolvedValue(undefined)
     mocks.getExerciseFeedback.mockReset()
     mocks.saveExerciseFeedback.mockReset().mockResolvedValue(null)
+    mocks.updateCustomExercise.mockReset()
     mocks.getExercise.mockReset().mockImplementation((id: string) => (id === exercise.id ? exercise : undefined))
     offlineImageMocks.cacheImageUrls.mockReset().mockResolvedValue({
       requested: 2,
@@ -113,6 +123,10 @@ describe('ExerciseDetail', () => {
       unsupported: false,
     })
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
   })
 
   it('shows an actionable not-found state for an unknown exercise', async () => {
@@ -124,6 +138,16 @@ describe('ExerciseDetail', () => {
     expect(screen.getByText('This exercise is no longer available. Return to the library to choose another one.')).toBeVisible()
     await userEvent.setup().click(screen.getByRole('button', { name: 'Open exercise library' }))
     expect(routerMocks.navigate).toHaveBeenCalledWith('/library')
+  })
+
+  it('treats a route without an exercise id as not found', () => {
+    routerMocks.params = { exerciseId: undefined }
+
+    renderDetail()
+
+    expect(mocks.getExercise).not.toHaveBeenCalled()
+    expect(screen.getByText('Exercise not found')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Open exercise library' })).toBeVisible()
   })
 
   it('renders exercise metadata, muscles, image alts, and instructions in order', () => {
@@ -143,11 +167,13 @@ describe('ExerciseDetail', () => {
     expect(within(instructions).getAllByRole('listitem').map((item) => item.textContent)).toEqual(exercise.instructions)
   })
 
-  it('shows the primary tracking cue for a custom strength exercise', () => {
+  it('shows the primary tracking cue and editor for a custom strength exercise', async () => {
     const customExercise = {
       ...exercise,
       id: 'custom-press',
       isCustom: true,
+      equipment: null,
+      mechanic: null,
       trackingMetric: 'weight' as const,
       laterality: 'unilateral' as const,
     }
@@ -156,8 +182,71 @@ describe('ExerciseDetail', () => {
 
     renderDetail()
 
+    expect(screen.getByText(/No equipment/)).toHaveTextContent(
+      'No equipment · intermediate · Not specified · strength',
+    )
     expect(screen.getByText(/tracks weight first/i)).toBeVisible()
     expect(screen.getByText(/unilateral/i)).toBeVisible()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Edit' }))
+    expect(screen.getByRole('heading', { name: 'Edit custom exercise' })).toBeVisible()
+  })
+
+  it('cancels deletion of a custom exercise without changing the library record', async () => {
+    const customExercise = { ...exercise, id: 'custom-delete-cancelled', isCustom: true }
+    routerMocks.params = { exerciseId: customExercise.id }
+    mocks.getExercise.mockReturnValue(customExercise)
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+
+    renderDetail()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete' }))
+
+    expect(confirmMock).toHaveBeenCalledWith(`Delete custom exercise "${customExercise.name}"?`)
+    expect(mocks.deleteCustomExercise).not.toHaveBeenCalled()
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeVisible()
+  })
+
+  it('deletes a confirmed custom exercise and shows the pending state', async () => {
+    const customExercise = { ...exercise, id: 'custom-delete', isCustom: true }
+    routerMocks.params = { exerciseId: customExercise.id }
+    mocks.getExercise.mockReturnValue(customExercise)
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    let resolveDelete: () => void = () => undefined
+    mocks.deleteCustomExercise.mockReturnValue(new Promise<void>((resolve) => {
+      resolveDelete = resolve
+    }))
+
+    const user = userEvent.setup()
+    renderDetail()
+    const deleteButton = screen.getByRole('button', { name: 'Delete' })
+    await user.click(deleteButton)
+
+    expect(mocks.deleteCustomExercise).toHaveBeenCalledWith(customExercise.id)
+    expect(screen.getByRole('button', { name: 'Deleting...' })).toBeDisabled()
+
+    resolveDelete()
+    await waitFor(() => expect(routerMocks.navigate).toHaveBeenCalledWith('/library'))
+  })
+
+  it('reports a custom-exercise delete failure and leaves retry available', async () => {
+    const customExercise = { ...exercise, id: 'custom-delete-failure', isCustom: true }
+    routerMocks.params = { exerciseId: customExercise.id }
+    mocks.getExercise.mockReturnValue(customExercise)
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    mocks.deleteCustomExercise.mockRejectedValue(new Error('delete failed'))
+    instructionMocks.reportError.mockReset()
+
+    renderDetail()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Delete' }))
+
+    await waitFor(() => expect(instructionMocks.reportError).toHaveBeenCalledWith(
+      expect.any(Error),
+      'Could not delete custom exercise',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    ))
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeEnabled()
+    expect(routerMocks.navigate).not.toHaveBeenCalled()
   })
 
   it('saves the exercise photos offline and confirms success', async () => {
@@ -186,6 +275,47 @@ describe('ExerciseDetail', () => {
     await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
 
     expect(screen.getByText('Some exercise photos were saved; the rest were not. Workouts and backups are safe. Retry when online.')).toBeVisible()
+  })
+
+  it('reports unsupported offline photo storage', async () => {
+    offlineImageMocks.cacheImageUrls.mockResolvedValue({
+      requested: 2,
+      saved: 0,
+      failed: 0,
+      unsupported: true,
+    })
+    renderDetail()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save photos offline' }))
+
+    expect(screen.getByText('Offline photo storage is not available in this browser.')).toBeVisible()
+  })
+
+  it('reports an offline photo save that saved no photos', async () => {
+    offlineImageMocks.cacheImageUrls.mockResolvedValue({
+      requested: 2,
+      saved: 0,
+      failed: 2,
+      unsupported: false,
+    })
+    renderDetail()
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Save photos offline' }))
+
+    expect(screen.getByText('No exercise photos were saved. Workouts and backups are safe. Check your connection and retry.')).toBeVisible()
+  })
+
+  it('ignores a second offline photo save while the first is pending', async () => {
+    let resolveCache: (value: unknown) => void = () => undefined
+    offlineImageMocks.cacheImageUrls.mockReturnValue(new Promise((resolve) => {
+      resolveCache = resolve
+    }))
+    const user = userEvent.setup()
+    renderDetail()
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+
+    const savingButton = screen.getByRole('button', { name: 'Saving...' })
+    expect(savingButton).toBeDisabled()
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledOnce()
+    resolveCache({ requested: 2, saved: 2, failed: 0, unsupported: false })
   })
 
   it('does not offer offline photo caching for a text-only exercise', () => {
@@ -242,10 +372,52 @@ describe('ExerciseDetail', () => {
  * every test above runs with the loader reported as already-satisfied, so the fetch never ran.
  */
 describe('ExerciseDetail when instruction text cannot be loaded', () => {
+  beforeEach(() => {
+    routerMocks.params = { exerciseId: exercise.id }
+    routerMocks.searchParams = new URLSearchParams()
+    mocks.getExercise.mockReset().mockImplementation((id: string) => (id === exercise.id ? exercise : undefined))
+    vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
+  })
+
   afterEach(() => {
     instructionMocks.loaded = true
     instructionMocks.load.mockReset().mockResolvedValue(undefined)
     instructionMocks.reportError.mockReset()
+  })
+
+  it('marks instructions ready when the active load succeeds', async () => {
+    instructionMocks.loaded = false
+    mocks.getExercise.mockImplementation((id: string) => {
+      if (id !== exercise.id) return undefined
+      return instructionMocks.loaded ? exercise : { ...exercise, instructions: [] }
+    })
+    instructionMocks.load.mockImplementation(async () => {
+      instructionMocks.loaded = true
+    })
+
+    renderDetail()
+
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+    await waitFor(() => expect(instructionMocks.load).toHaveBeenCalledOnce())
+    expect(await screen.findByRole('list')).toBeVisible()
+  })
+
+  it('ignores a successful instruction load after the detail screen unmounts', async () => {
+    instructionMocks.loaded = false
+    let resolveLoad: () => void = () => undefined
+    const loadPromise = new Promise<void>((resolve) => {
+      resolveLoad = resolve
+    })
+    instructionMocks.load.mockReturnValue(loadPromise)
+
+    const { unmount } = renderDetail()
+    await waitFor(() => expect(instructionMocks.load).toHaveBeenCalledOnce())
+    unmount()
+    resolveLoad()
+    await loadPromise
+    await Promise.resolve()
+
+    expect(instructionMocks.reportError).not.toHaveBeenCalled()
   })
 
   it('reports the failure and leaves the rest of the exercise readable', async () => {
