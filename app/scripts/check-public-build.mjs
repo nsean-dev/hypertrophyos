@@ -16,7 +16,6 @@ const ROOT_DEPLOY_FILES = new Set([
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
-  'icons.svg',
   'index.html',
   'manifest.webmanifest',
   'sw.js',

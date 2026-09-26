@@ -24,7 +24,6 @@ const PUBLIC_ASSETS = [
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
-  'icons.svg',
   'manifest.webmanifest',
   'sw.js',
 ] as const

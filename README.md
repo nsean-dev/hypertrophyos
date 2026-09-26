@@ -48,6 +48,13 @@ for the current data-handling disclosure.
 - [`PROGRESS.md`](PROGRESS.md) — build handoff and verification history
 - [`SECURITY.md`](SECURITY.md) — reporting guidance and dependency audit notes
 
+## Health disclaimer
+
+HypertrophyOS provides general training information, not medical advice.
+Generated workouts, load suggestions, and recovery estimates are heuristics.
+Consult a qualified professional before starting a new program, and stop if
+an exercise causes pain.
+
 ## Data and attribution
 
 The bundled exercise library is based on free-exercise-db data, attributed in
