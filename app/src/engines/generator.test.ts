@@ -773,10 +773,40 @@ describe('generator', () => {
     const singletonCount = gen.exercises.filter((exercise) => exercise.targetSets === 1).length
 
     expect(strengthTargetSetTotal(gen)).toBe(budget)
-    expect(singletonCount).toBeLessThanOrEqual(1)
+    expect(singletonCount).toBe(0)
     expect(primarySetTotal(gen, 1)).toBeGreaterThan(0)
     expect(primarySetTotal(gen, 2)).toBeGreaterThan(0)
     expect(primarySetTotal(gen, 3)).toBeGreaterThan(0)
+  })
+
+  it('does not open a strength exercise below its configured minimum block', () => {
+    const plan = { ...PLAN, sessionDurationMin: 35 }
+    const gen = generateWorkout(
+      input({ day: 'push', plan, targetDeficit: new Map([[1, 10]]) }),
+    )
+    const strengthExercises = gen.exercises.filter((exercise) =>
+      STRENGTH_CATEGORIES.has(getExercise(exercise.exerciseId)?.category ?? ''),
+    )
+
+    expect(setBudget(plan, GENERATOR_CONFIG)).toBe(9)
+    expect(strengthTargetSetTotal(gen)).toBe(9)
+    expect(strengthExercises.every((exercise) =>
+      exercise.targetSets >= GENERATOR_CONFIG.minSetsPerNewExercise,
+    )).toBe(true)
+  })
+
+  it('leaves a residual budget unit unused when no selected strength slot can accept it', () => {
+    const plan = { ...PLAN, sessionDurationMin: 20 }
+    const gen = generateWorkout(input({ muscleGroupIds: [1], plan }))
+    const strengthExercises = gen.exercises.filter((exercise) =>
+      STRENGTH_CATEGORIES.has(getExercise(exercise.exerciseId)?.category ?? ''),
+    )
+
+    expect(setBudget(plan, GENERATOR_CONFIG)).toBe(5)
+    expect(strengthTargetSetTotal(gen)).toBe(4)
+    expect(strengthExercises.every((exercise) =>
+      exercise.targetSets >= GENERATOR_CONFIG.minSetsPerNewExercise,
+    )).toBe(true)
   })
 
   it('deduplicates near-identical barbell pressing variants in a balanced push session', () => {

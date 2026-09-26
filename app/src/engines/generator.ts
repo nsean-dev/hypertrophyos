@@ -1072,9 +1072,9 @@ function selectExercises(
       workingSetBudget - actualSets,
       Math.max(0, Math.floor(maxAvailableSets)),
     )
-    if (primaryCapacity < 1 || availableSets < 1) return false
+    if (primaryCapacity < minNewExerciseSets || availableSets < minNewExerciseSets) return false
     const exSets = Math.min(
-      Math.max(1, Math.ceil(requestedSets), minNewExerciseSets),
+      Math.max(Math.ceil(requestedSets), minNewExerciseSets),
       maxExerciseSets,
       primaryCapacity,
       availableSets,

@@ -188,6 +188,12 @@ For each muscle needing sets, pick exercises from the DB.
 
 **Dedup & coverage:** track muscles already satisfied by chosen compounds; stop adding exercises for a muscle once its `sets(m)` is met (counting secondary credit). Avoid two near-identical movements (e.g. two flat barbell presses) unless variability is high and budget allows.
 
+New strength exercises must receive at least the configured minimum working-set block. If the
+remaining budget is too small to open another block, deepen an existing strength exercise when its
+per-exercise and per-muscle caps allow; otherwise leave the residual unit unused rather than adding
+a one-set strength exercise. The single-set activity and timed-interval prescriptions below are
+intentional exceptions.
+
 **Activity slots:** when `cardio_enabled` or `stretching_enabled` is on, append at most one
 eligible exercise from the corresponding category after the strength selection. Activity candidates
 use the same experience/equipment/bodyweight/variability/feedback constraints, reserve one set-
