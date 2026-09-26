@@ -31,7 +31,8 @@ The engine must stay pure and rebuildable from the logged set history.
   - optional explicit available weights, selected by the caller from the active
     equipment-specific inventory for dumbbells, kettlebells, cables, machines,
     band-resistance checkpoints, or the fallback exact load list; mapped machine stations
-    take precedence over the generic machine inventory and may provide their own increment
+    take precedence over the generic machine inventory and may provide their own increment;
+    an empty list means no exact inventory was supplied, so the configured increment applies
   - barbell calls may pass an increment derived from the configured plate
     denominations when no explicit exact load list is supplied
 
@@ -72,10 +73,10 @@ The engine must stay pure and rebuildable from the logged set history.
      generic engine applies the same failure signal to compound and isolation work; a future
      context-aware rule can permit last-set isolation failure while being stricter for compounds.
 8. Weight changes must round to available loading:
-   - if explicit weights are supplied, choose the next loadable weight in the
+   - if a nonempty explicit weights list is supplied, choose the next loadable weight in the
      requested direction.
-   - otherwise round to the configured increment; for barbells, the generator
-     derives this from the smallest configured paired plates.
+   - if the list is omitted or empty, round to the configured increment. For barbells, the
+     generator derives this from the smallest configured paired plates.
    - if no heavier load exists when an increase is earned, return `blocked`
      with an equipment explanation.
 
