@@ -56,6 +56,9 @@ and `resistance` fields. Fresh manual/past workout shells and newly logged paren
 writes, so a generated-id collision rejects without replacing source history. Existing sanitization
 rejects negative/non-finite values. Warm-up rows remain flagged and excluded from strength/volume
 math; non-warm-up activity rows still count as logged work for the rest timer and workout completion.
+Like rep-based logging, `logSet` verifies its referenced `WorkoutExercise` inside the same read-write
+transaction that inserts the activity row. A stale submission after slot removal rejects without
+creating an orphaned `ExerciseSet`.
 
 Activity rows expose the same edit/delete behavior as rep rows. Updating an activity field uses
 `updateSet`, and deleting a row uses `deleteSet`; no derived history is written.

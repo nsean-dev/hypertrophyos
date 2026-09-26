@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P2 — Reject stale workout-slot set writes (2026-09-26):** `logSet` and `logGroupedSet` now
+  verify that the referenced `WorkoutExercise` exists inside the same read-write transaction as
+  insertion. Both include `workoutExercises` in the transaction scope shared with slot removal, so
+  a stale submission rejects without creating an orphaned set or grouped-set child. Added operation
+  tests for stale ordinary/grouped submissions and real IndexedDB coverage for both operation
+  orders; each case checks the final source rows plus parseable JSON-backup and CSV exports. Updated
+  the data-model, grouped-set, and activity-logging contracts; no schema or backup-version change.
+  Qwen3.6:35b-a3b-coding's second review questioned the empty post-removal export assertions; the
+  concern was checked against `removeWorkoutExercise`'s transactional set/segment cascade and was a
+  false positive. Lint, production build/public-build validation, and the full suite pass (142/142
+  files, 2,319/2,319 tests, `unhandled=0`). Existing orphan rows from earlier app versions are not
+  automatically repaired; this closes new creation through the logger APIs, and any legacy-data
+  repair should be handled separately to avoid silent data loss.
+
 - **P4 — Continue recommendations from the previous workout prescription (2026-09-26):**
   `current_recommendation` repeatedly used the unchanged saved-template targets as its progression
   base. After a successful 3×8@100 session produced 3×9@100, the next successful 3×9@100 could
@@ -21,7 +35,7 @@
   fields, 14-group muscle mapping and 1.0/0.5 involvement weights, recovery/generator/strength
   formulas and tunable configs, and local-first scope match their design docs. No exercise-demo
   video or social/community feature implementation was found in `app/src` or `app/public`.
-  - **Open P2 — code should change:** `removeWorkoutExercise` deletes a `WorkoutExercise`, but
+  - **P2 finding — resolved in the entry above:** `removeWorkoutExercise` deletes a `WorkoutExercise`, but
     `logSet` and `logGroupedSet` do not verify that slot before writing. Dexie does not enforce the
     documented FK; a reproduced stale call leaves an `ExerciseSet` attached to a missing slot.
     `ExerciseLogCard` leaves Remove outside its set-save lock, and `operations.test.ts` covers
@@ -34,7 +48,7 @@
     portable export path.
   - **Open P3 — comment should change:** `recovery.ts` calls its capacity map a “local-day session”
     at line 220, while the implementation and recovery spec correctly key it by owning `Workout.id`.
-  - This was a read-only app-code review; neither finding was changed. Verification on the reviewed
+  - At the time of this read-only app-code review, neither finding had been changed. Verification on the reviewed
     app-code revision: full suite **141/141 files, 2,309/2,309 tests** (`unhandled=0`), lint,
     production build, public-build validation (**1,804 files; 1,746 exercise images**), and
     `git diff --check` passed.

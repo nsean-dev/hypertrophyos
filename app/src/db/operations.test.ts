@@ -644,9 +644,10 @@ function we(p: Partial<WorkoutExercise> = {}): WorkoutExercise {
 }
 
 describe('grouped set child operations', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     atomicDb.reset()
     idControl.make = idGen()
+    await atomicDb.workoutExercises.put(we({ id: 'we1' }))
   })
 
   it('logs one parent and ordered child bouts in the same transaction with inherited timestamps', async () => {
@@ -660,8 +661,27 @@ describe('grouped set child operations', () => {
       expect.objectContaining({ exerciseSetId: id, segmentIndex: 1, reps: 4, weightKg: 50, hitFailure: true, loggedAt: 5_100 }),
     ])
     expect((await listSetSegments(id)).every((bout) => !('side' in bout) && !('multiplier' in bout))).toBe(true)
-    expect(atomicTransactionTables()).toEqual(['exerciseSets', 'exerciseSetSegments'])
+    expect(atomicTransactionTables()).toEqual(['workoutExercises', 'exerciseSets', 'exerciseSetSegments'])
   })
+
+  it.each(['ordinary', 'grouped'] as const)(
+    'rejects a stale %s set submission after its workout slot is removed',
+    async (kind) => {
+      await removeWorkoutExercise('we1')
+
+      const log = kind === 'ordinary'
+        ? logSet('we1', { reps: 8, weightKg: 60 })
+        : logGroupedSet('we1', { reps: 8, weightKg: 60, setType: 'drop' }, [{ reps: 4, weightKg: 40 }])
+      await expect(log).rejects.toThrow(/exercise slot.*not found/i)
+
+      expect(await atomicDb.workoutExercises.get('we1')).toBeUndefined()
+      expect(await atomicDb.exerciseSets.toArray()).toEqual([])
+      expect(await atomicDb.exerciseSetSegments.toArray()).toEqual([])
+      expect(atomicTransactionTables()).toEqual(kind === 'ordinary'
+        ? ['workoutExercises', 'exerciseSets']
+        : ['workoutExercises', 'exerciseSets', 'exerciseSetSegments'])
+    },
+  )
 
   it('preserves earlier sets and all-or-nothing writes after a child persistence failure', async () => {
     const first = await logSet('we1', { reps: 8, weightKg: 60 })
@@ -723,6 +743,7 @@ describe('grouped set child operations', () => {
     expect(new Set([grouped, next, ordinary]).size).toBe(3)
     expect((await listSetSegments(grouped)).map((bout) => bout.reps)).toEqual([4])
     expect((await listSetSegments(next)).map((bout) => bout.reps)).toEqual([2])
+    expect(atomicTransactionTables()).toEqual(['workoutExercises', 'exerciseSets'])
   })
 
   it('creates, updates, orders, batches, and gaplessly deletes child bouts', async () => {

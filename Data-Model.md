@@ -375,6 +375,11 @@ An exercise slot within a workout, in order.
 | hit_failure | bool | | true when the set reached failure / no more reps |
 | logged_at | datetime | Date | |
 
+Every new `ExerciseSet` must reference a currently existing `WorkoutExercise`. Both `logSet` and
+`logGroupedSet` check the slot inside the same read-write transaction that inserts the set; the
+transaction includes `workoutExercises`, so a stale logger submission and slot removal are
+serialized. A removed slot causes the logger to reject without writing a parent or child row.
+
 > There is no stored `is_pr` flag. Personal records are derived on demand (`findPRSetIds` in
 > `engines/strength.ts`) as a running all-time best est-1RM per exercise over working sets, so
 > editing or deleting a logged set can never leave a stale PR marker behind.

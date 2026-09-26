@@ -68,6 +68,12 @@ transaction:
 4. Add the fresh parent and children together, defaulting child timestamps to the parent timestamp.
 5. Return the parent id only after the transaction commits.
 
+Inside that same read-write transaction, verify the referenced `WorkoutExercise` still exists before
+allocating or inserting the parent. If the slot was removed while the logger was open, reject the
+stale submission and write neither the parent nor any child. Ordinary `logSet` performs the same
+in-transaction slot check; both operations include `workoutExercises` in their write scope so slot
+removal and logging serialize against one another.
+
 The operation captures the authored parent and child inputs before yielding, so later caller edits
 cannot change an in-flight group. Ordinary and grouped set saves both allocate their next parent
 index inside a write transaction, after the highest surviving index; deleting an earlier parent

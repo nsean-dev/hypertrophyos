@@ -5066,11 +5066,18 @@ async function nextSetIndex(workoutExerciseId: string): Promise<number> {
   return rows.reduce((next, row) => Math.max(next, row.setIndex + 1), 0)
 }
 
+async function requireWorkoutExercise(workoutExerciseId: string): Promise<void> {
+  if (!(await db.workoutExercises.get(workoutExerciseId))) {
+    throw new Error('Exercise slot not found.')
+  }
+}
+
 export async function logSet(
   workoutExerciseId: string,
   data: Partial<ExerciseSet>,
 ): Promise<string> {
-  return db.transaction('rw', db.exerciseSets, async () => {
+  return db.transaction('rw', db.workoutExercises, db.exerciseSets, async () => {
+    await requireWorkoutExercise(workoutExerciseId)
     const set = buildLoggedSet(workoutExerciseId, data, newId('s'), await nextSetIndex(workoutExerciseId))
     await db.exerciseSets.add(set)
     return set.id
@@ -5092,7 +5099,8 @@ export async function logGroupedSet(
   validateGroupedBout(parentData, 'Parent set')
   if (childBouts.length === 0) throw new GroupedSetValidationError('Add at least one follow-on bout before logging this group.')
   childBouts.forEach((bout, index) => validateGroupedBout(bout, `Bout ${index + 1}`))
-  return db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
+  return db.transaction('rw', db.workoutExercises, db.exerciseSets, db.exerciseSetSegments, async () => {
+    await requireWorkoutExercise(workoutExerciseId)
     const parent = buildLoggedSet(workoutExerciseId, parentData, newId('s'), await nextSetIndex(workoutExerciseId))
     const segments = childBouts.map((bout, index) => buildSetSegmentRecord(parent, index, newId('seg'), bout))
     await db.exerciseSets.add(parent)
