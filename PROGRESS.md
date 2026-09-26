@@ -2,6 +2,20 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design-sync review — integrity and spec alignment (2026-09-26):** The current TypeScript domain
+  fields, 14-group muscle mapping and 1.0/0.5 involvement weights, recovery/generator/strength
+  formulas and tunable configs, and local-first scope match their design docs. No exercise-demo
+  video or social/community feature implementation was found in `app/src` or `app/public`.
+  - **Open P2 — code should change:** `removeWorkoutExercise` deletes a `WorkoutExercise`, but
+    `logSet` and `logGroupedSet` do not verify that slot before writing. Dexie does not enforce the
+    documented FK; a reproduced stale call leaves an `ExerciseSet` attached to a missing slot.
+    Reject missing slots inside each logging transaction and add regression coverage for both APIs.
+  - **Open P3 — comment should change:** `recovery.ts` calls its capacity map a “local-day session”
+    at line 220, while the implementation and recovery spec correctly key it by owning `Workout.id`.
+  - This was a read-only app-code review; neither finding was changed. Verification on the current
+    tree: full suite **141/141 files, 2,309/2,309 tests** (`unhandled=0`), lint, production build,
+    public-build validation (**1,804 files; 1,746 exercise images**), and `git diff --check` passed.
+
 - **P2 — Preserve the minimum block for new strength exercises (2026-09-25):** Stage 4 could start a new lift with one set when only one budget unit remained, despite `minSetsPerNewExercise = 2`. The selector now refuses undersized new blocks; it still deepens existing exercises first and leaves an unfillable residual unit unused. Activity and timed-interval one-set prescriptions remain intentional exceptions. Clarified this in `Workout-Generator-Spec.md`; strengthened the normal push-session assertion and added residual-budget regressions. Qwen3.6 second review found no concrete issue; its possible concerns were checked against the deepening/backfill and separate activity/timed paths.
 
   Gates on this slice:
