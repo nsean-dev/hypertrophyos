@@ -132,9 +132,21 @@ const BACKUP_VERSION = 9
 // predate workout templates; v1/v2 files predate gym profiles; v1/v2/v3 files predate progress
 // photos; v1-v4 files predate exercise feedback; v1-v5 files predate custom exercises; v1-v6
 // files predate generator explanations; v1-v7 files predate cycle-only exercise replacements;
-// v1-v8 files predate normalized drop/myo child bouts. Missing arrays and optional fields
-// normalize to their documented empty/null defaults.
+// v1-v8 files predate normalized drop/myo child bouts. Missing table arrays default to empty only
+// before the version that introduced them; after introduction, the key is required.
 const ACCEPTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
+const BACKUP_TABLE_INTRODUCED_IN_VERSION = {
+  workoutTemplates: 2,
+  templateExercises: 2,
+  gymProfiles: 3,
+  gymEquipment: 3,
+  progressPhotos: 4,
+  programs: 4,
+  programCycleOverrides: 4,
+  exerciseFeedback: 5,
+  customExercises: 6,
+  exerciseSetSegments: 9,
+} as const
 const TEMPLATE_EXPORT_KIND = 'workout_template'
 const TEMPLATE_EXPORT_VERSION = 1
 const PROGRAM_EXPORT_KIND = 'program'
@@ -5770,14 +5782,19 @@ function requiredField(obj: Record<string, unknown>, key: string, label: string)
   return obj[key]
 }
 
-function optionalBackupTableArray<T>(
+function versionedBackupTableArray<T>(
   obj: Record<string, unknown>,
-  key: string,
+  key: keyof typeof BACKUP_TABLE_INTRODUCED_IN_VERSION,
   mapper: (value: unknown, label: string) => T,
+  backupVersion: number,
 ): T[] {
-  // Older shipped backups omit additive tables. A present key must still have the documented
-  // array shape so malformed input cannot be silently interpreted as an empty table.
-  if (!Object.prototype.hasOwnProperty.call(obj, key)) return []
+  // An omitted additive table is an empty-table default only before its format version introduced
+  // it. Once the version promises this key, require the array so a malformed backup cannot erase
+  // that local table during whole-database replacement.
+  if (
+    backupVersion < BACKUP_TABLE_INTRODUCED_IN_VERSION[key] &&
+    !Object.prototype.hasOwnProperty.call(obj, key)
+  ) return []
   return tableArray(obj, key, mapper)
 }
 
@@ -7211,25 +7228,64 @@ export function normalizeHypertrophyOSBackup(value: unknown): HypertrophyOSBacku
       workouts: tableArray(data, 'workouts', normalizeBackupWorkout),
       workoutExercises: tableArray(data, 'workoutExercises', normalizeBackupWorkoutExercise),
       exerciseSets: tableArray(data, 'exerciseSets', normalizeBackupSet),
-      exerciseSetSegments: backup.version >= 9
-        ? optionalBackupTableArray(data, 'exerciseSetSegments', normalizeBackupSetSegment)
+      exerciseSetSegments: backup.version >= BACKUP_TABLE_INTRODUCED_IN_VERSION.exerciseSetSegments
+        ? versionedBackupTableArray(
+          data,
+          'exerciseSetSegments',
+          normalizeBackupSetSegment,
+          backup.version,
+        )
         : [],
       bodyMetrics: tableArray(data, 'bodyMetrics', normalizeBackupBodyMetric),
-      progressPhotos: optionalBackupTableArray(data, 'progressPhotos', normalizeBackupProgressPhoto),
-      gymProfiles: optionalBackupTableArray(data, 'gymProfiles', normalizeBackupGymProfile),
-      gymEquipment: optionalBackupTableArray(data, 'gymEquipment', normalizeBackupGymEquipment),
-      programs: optionalBackupTableArray(data, 'programs', normalizeBackupProgram),
-      // Absent on v1 files — coalesce instead of using the strict tableArray (which throws on a
-      // missing key) so older backups restore with no templates.
-      workoutTemplates: optionalBackupTableArray(data, 'workoutTemplates', normalizeBackupTemplate),
-      templateExercises: optionalBackupTableArray(data, 'templateExercises', normalizeBackupTemplateExercise),
-      programCycleOverrides: optionalBackupTableArray(
+      progressPhotos: versionedBackupTableArray(
+        data,
+        'progressPhotos',
+        normalizeBackupProgressPhoto,
+        backup.version,
+      ),
+      gymProfiles: versionedBackupTableArray(
+        data,
+        'gymProfiles',
+        normalizeBackupGymProfile,
+        backup.version,
+      ),
+      gymEquipment: versionedBackupTableArray(
+        data,
+        'gymEquipment',
+        normalizeBackupGymEquipment,
+        backup.version,
+      ),
+      programs: versionedBackupTableArray(data, 'programs', normalizeBackupProgram, backup.version),
+      workoutTemplates: versionedBackupTableArray(
+        data,
+        'workoutTemplates',
+        normalizeBackupTemplate,
+        backup.version,
+      ),
+      templateExercises: versionedBackupTableArray(
+        data,
+        'templateExercises',
+        normalizeBackupTemplateExercise,
+        backup.version,
+      ),
+      programCycleOverrides: versionedBackupTableArray(
         data,
         'programCycleOverrides',
         normalizeBackupProgramCycleOverride,
+        backup.version,
       ),
-      exerciseFeedback: optionalBackupTableArray(data, 'exerciseFeedback', normalizeBackupExerciseFeedback),
-      customExercises: optionalBackupTableArray(data, 'customExercises', normalizeBackupCustomExercise),
+      exerciseFeedback: versionedBackupTableArray(
+        data,
+        'exerciseFeedback',
+        normalizeBackupExerciseFeedback,
+        backup.version,
+      ),
+      customExercises: versionedBackupTableArray(
+        data,
+        'customExercises',
+        normalizeBackupCustomExercise,
+        backup.version,
+      ),
     },
   }
   ensureBackupLinks(normalized.data)

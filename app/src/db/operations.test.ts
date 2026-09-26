@@ -8190,7 +8190,9 @@ describe('HypertrophyOS JSON backup', () => {
   it('keeps future source rows in the backup while excluding them from current body views', async () => {
     const asOf = Date.now()
     const future = asOf + 60_000
-    const fixture = v4Fixture() as ReturnType<typeof v4Fixture> & { data: Record<string, unknown> }
+    const fixture = v4ProgramFixture() as ReturnType<typeof v4ProgramFixture> & {
+      data: Record<string, unknown>
+    }
     const bodyMetrics = fixture.data.bodyMetrics as Record<string, unknown>[]
     bodyMetrics.push({
       ...(bodyMetrics[0] as Record<string, unknown>),
@@ -9016,7 +9018,7 @@ describe('HypertrophyOS JSON backup', () => {
   })
 
   it('round-trips v4 progress photos', () => {
-    const backup = normalizeHypertrophyOSBackup(v4Fixture())
+    const backup = normalizeHypertrophyOSBackup(v4ProgramFixture())
     expect(backup.version).toBe(9)
     expect(backup.data.progressPhotos).toEqual([
       {
@@ -9452,6 +9454,47 @@ describe('HypertrophyOS JSON backup', () => {
     expect(fixture).toEqual(source)
   })
 
+  const introducedBackupTableCases: Array<{
+    version: number
+    table: string
+    fixture: () => unknown
+  }> = [
+    { version: 2, table: 'workoutTemplates', fixture: v2Fixture },
+    { version: 2, table: 'templateExercises', fixture: v2Fixture },
+    { version: 3, table: 'gymProfiles', fixture: v3Fixture },
+    { version: 3, table: 'gymEquipment', fixture: v3Fixture },
+    { version: 4, table: 'progressPhotos', fixture: v4ProgramFixture },
+    { version: 4, table: 'programs', fixture: v4ProgramFixture },
+    { version: 4, table: 'programCycleOverrides', fixture: v4ProgramFixture },
+    { version: 5, table: 'exerciseFeedback', fixture: v5FeedbackFixture },
+    { version: 6, table: 'customExercises', fixture: v6CustomFixture },
+    { version: 9, table: 'exerciseSetSegments', fixture: v9SetSegmentsFixture },
+  ]
+
+  it.each(introducedBackupTableCases)(
+    'rejects a missing $table table from a v$version backup',
+    ({ table, fixture }) => {
+      const value = fixture() as { data: Record<string, unknown> }
+      delete value.data[table]
+
+      expect(() => normalizeHypertrophyOSBackup(value)).toThrow(
+        `backup.data.${table} must be an array.`,
+      )
+    },
+  )
+
+  it('rejects a missing current-version table before replacing persisted rows', async () => {
+    await atomicDb.workouts.put(atomicWorkoutRecord({ id: 'w-preserve-on-invalid-backup' }))
+    const before = await backupSourceSnapshot()
+    const invalid = v9SetSegmentsFixture() as { data: Record<string, unknown> }
+    delete invalid.data.customExercises
+
+    await expect(restoreHypertrophyOSBackup(JSON.stringify(invalid))).rejects.toThrow(
+      /backup\.data\.customExercises must be an array/i,
+    )
+    expect(await backupSourceSnapshot()).toEqual(before)
+  })
+
   const DOCUMENTED_BACKUP_VERSION = 9
   const SHIPPED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const
 
@@ -9707,7 +9750,7 @@ describe('HypertrophyOS JSON backup', () => {
   })
 
   it('rejects duplicate source-record ids before restore can overwrite rows', () => {
-    const duplicateWorkout = v4Fixture()
+    const duplicateWorkout = v4ProgramFixture()
     const workouts = duplicateWorkout.data.workouts as Record<string, unknown>[]
     workouts.push({ ...workouts[0] })
     expect(() => normalizeHypertrophyOSBackup(duplicateWorkout)).toThrow(/duplicate workout/i)
@@ -9722,7 +9765,7 @@ describe('HypertrophyOS JSON backup', () => {
     {
       failure: 'duplicate source ids',
       fixture: () => {
-        const duplicate = v4Fixture()
+        const duplicate = v4ProgramFixture()
         const workouts = duplicate.data.workouts as Record<string, unknown>[]
         workouts.push({ ...workouts[0] })
         return duplicate

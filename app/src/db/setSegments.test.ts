@@ -279,6 +279,15 @@ function backupFixture(options: {
         },
       ],
       bodyMetrics: [],
+      progressPhotos: [],
+      gymProfiles: [],
+      gymEquipment: [],
+      programs: [],
+      workoutTemplates: [],
+      templateExercises: [],
+      programCycleOverrides: [],
+      exerciseFeedback: [],
+      customExercises: [],
     },
   }
 }

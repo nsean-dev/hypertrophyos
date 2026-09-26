@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Reject incomplete versioned backup tables (2026-09-26):** Missing additive table arrays
+  now default to empty only for backup versions before that table was introduced; from its
+  introduction onward, a missing or non-array key rejects normalization before the replace
+  transaction can clear local records. This preserves v1–v9 restore compatibility and the existing
+  v1–v8 empty-SetSegment behavior without changing JSON format v9 or Dexie schema v11. Added
+  coverage for all 10 additive tables and a restore test proving persisted rows survive a malformed
+  current-version backup; completed the v9 segment fixture with all required arrays. Focused backup
+  and segment tests **462/462 PASS**; full suite **142/142 files, 2,343/2,343 tests, unhandled=0
+  PASS**; lint, TypeScript/production build, public-build validation (**1,804 files; 1,746 exercise
+  images**), and `git diff --check` **PASS**. Existing entry-chunk warning remains **742.36 KB
+  minified / 172.46 KB gzip**.
+
 - **Engine config — centralize generator selection-score weights (2026-09-26):** Moved the existing
   compound bonus, equipment tiers/fallback, consistent/varied/balanced bonuses, and weekly weighted-
   target credit into `GENERATOR_CONFIG`; defaults and generated ranking behavior are unchanged.
