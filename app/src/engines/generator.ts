@@ -1330,9 +1330,16 @@ function prescribe(
 
   const last = input.lastWeightByExercise.get(ex.id)
   if (last != null && last > 0) {
+    const targetWeightKg = generatedWeightFromTarget(last * (1 + cfg.progressionStep), loading, last)
+    const stepPercent = `${Number((cfg.progressionStep * 100).toFixed(2))}%`
     return {
       reps,
-      weightKg: generatedWeightFromTarget(last * (1 + cfg.progressionStep), loading, last),
+      weightKg: targetWeightKg,
+      progressionReasons: [
+        targetWeightKg > last
+          ? `No detailed set-target history; applied a conservative ${stepPercent} step from the last working weight and rounded it to available loading.`
+          : `No detailed set-target history; the conservative ${stepPercent} step did not produce a higher load after available loading was applied.`,
+      ],
     }
   }
   if (ex.equipment === 'body only') return { reps, weightKg: null }

@@ -1155,6 +1155,9 @@ describe('generator', () => {
     )
     const same = withHistory.exercises.find((e) => e.exerciseId === first.exerciseId)!
     expect(same.targetWeightKg).toBe(102.5) // round(100 * 1.025, 2.5)
+    expect(same.progressionReasons).toEqual([
+      'No detailed set-target history; applied a conservative 2.5% step from the last working weight and rounded it to available loading.',
+    ])
   })
 
   it('keeps initial and last-weight fallback targets on the configured exact kg inventory', () => {
@@ -1179,7 +1182,19 @@ describe('generator', () => {
       plan,
       lastWeightByExercise: new Map([[first.exerciseId, 30]]),
     }))
-    expect(progressed.exercises.find((slot) => slot.exerciseId === first.exerciseId)?.targetWeightKg).toBe(40)
+    const progressedSlot = progressed.exercises.find((slot) => slot.exerciseId === first.exerciseId)!
+    expect(progressedSlot.targetWeightKg).toBe(40)
+    expect(progressedSlot.progressionReasons?.[0]).toContain('rounded it to available loading')
+
+    const atLimitPlan = { ...plan, dumbbellWeightsKg: [30] }
+    const atLimit = generateWorkout(input({
+      day: 'push',
+      plan: atLimitPlan,
+      lastWeightByExercise: new Map([[first.exerciseId, 30]]),
+    }))
+    const atLimitSlot = atLimit.exercises.find((slot) => slot.exerciseId === first.exerciseId)!
+    expect(atLimitSlot.targetWeightKg).toBe(30)
+    expect(atLimitSlot.progressionReasons?.[0]).toContain('did not produce a higher load')
   })
 
   it('uses detailed progression history before the last-weight fallback', () => {

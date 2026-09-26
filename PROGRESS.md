@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P3 — Explain the last-weight generator fallback (2026-09-26):** When only a prior working
+  weight is available, Stage 5 already applies its conservative fixed step and rounds through the
+  active equipment loading constraints, but the generated workout did not explain that choice.
+  It now records a reason for both an upward step and a load-limited result that does not advance;
+  target-weight selection is unchanged. Updated `Workout-Generator-Spec.md` to make the explanation
+  part of the contract. Generator tests **89/89 PASS**; full suite **142/142 files, 2,319/2,319
+  tests, unhandled=0 PASS**; lint, production build/public-build validation (**1,804 files; 1,746
+  exercise images**), and `git diff --check` **PASS**.
+
 - **Strength-scoring review — no verified drift (2026-09-26):** A local Qwen3.6:35b-a3b-coding
   pass and direct cross-check of `Strength-Scoring-Spec.md` §§1–4 against `strength.ts` and its
   tests found no verified behavior/spec mismatch in Epley estimation, bodyweight loads, recency- and
