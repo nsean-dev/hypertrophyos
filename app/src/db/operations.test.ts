@@ -358,7 +358,7 @@ import {
   filterProgressPhotosAt,
   adaptTemplateExercisesToLatestLogged,
   latestLoggedWeightAt,
-  latestProgressionPerformanceByExerciseAt,
+  latestProgressionSessionByExerciseAt,
   buildExerciseFeedbackRecord,
   normalizeExerciseFeedbackPatch,
   adaptTemplateExercisesWithProgression,
@@ -382,6 +382,7 @@ import {
   createStarterProgram,
   createWorkoutFromOnDemand,
   createWorkoutFromTemplate,
+  createWorkoutFromTemplateWithOptions,
   createWorkoutFromProgramNextDay,
   createWorkout,
   deleteTemplate,
@@ -424,6 +425,7 @@ import {
   moveTemplateExerciseInList,
   latestBodyweightMetricAt,
   MAX_PROGRESS_PHOTO_FILE_BYTES,
+  type ProgressionHistorySession,
   normalizeBodyMetricPatch,
   normalizeProgramFocusExerciseIds,
   normalizeHypertrophyOSBackup,
@@ -854,6 +856,13 @@ function te(p: Partial<TemplateExercise> = {}): TemplateExercise {
     restSeconds: 90,
     ...p,
   }
+}
+
+function progressionHistorySession(
+  performance: ProgressionSetPerformance[],
+  prescription: ProgressionHistorySession['prescription'] = {},
+): ProgressionHistorySession {
+  return { performance, prescription }
 }
 
 function generatedWorkout(p: Partial<GeneratedWorkout> = {}): GeneratedWorkout {
@@ -1898,6 +1907,65 @@ describe('database mutation atomicity', () => {
       targetReps: 10,
       targetWeightKg: 65,
     })
+  })
+
+  it('continues current-recommendation starts from the latest workout prescription', async () => {
+    const now = Date.now()
+    const template = tpl({ id: 'wt-progression-repeat', name: 'Progression repeat' })
+    const templateSlot = te({
+      id: 'te-progression-repeat',
+      templateId: template.id,
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      minReps: 8,
+      maxReps: 15,
+    })
+    const history = atomicWorkoutRecord({
+      id: 'w-progression-repeat-history',
+      status: 'completed',
+      startedAt: now - 10_000,
+      completedAt: now - 5_000,
+    })
+    const historySlot = we({
+      id: 'we-progression-repeat-history',
+      workoutId: history.id,
+      exerciseId: templateSlot.exerciseId,
+      targetSets: 3,
+      targetReps: 9,
+      targetWeightKg: 100,
+      minReps: 8,
+      maxReps: 15,
+    })
+    const historySets = [0, 1, 2].map((setIndex) => loggedSet({
+      id: `s-progression-repeat-${setIndex}`,
+      workoutExerciseId: historySlot.id,
+      setIndex,
+      loggedAt: now - 4_000 + setIndex,
+      reps: 9,
+      weightKg: 100,
+    }))
+    await atomicDb.workoutTemplates.put(template)
+    await atomicDb.templateExercises.put(templateSlot)
+    await atomicDb.workouts.put(history)
+    await atomicDb.workoutExercises.put(historySlot)
+    await atomicDb.exerciseSets.bulkPut(historySets)
+
+    const newWorkoutId = await createWorkoutFromTemplateWithOptions(template.id, {
+      weightAdaptation: 'current_recommendation',
+    })
+    const newSlots = await atomicDb.workoutExercises.where('workoutId').equals(newWorkoutId).toArray()
+
+    expect(newSlots).toHaveLength(1)
+    expect(newSlots[0]).toMatchObject({
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: 100,
+      progressionAction: 'add_reps',
+    })
+    expect(await atomicDb.templateExercises.get(templateSlot.id)).toEqual(templateSlot)
+    expect(await atomicDb.workoutExercises.get(historySlot.id)).toEqual(historySlot)
+    expect(await atomicDb.exerciseSets.bulkGet(historySets.map((set) => set.id))).toEqual(historySets)
   })
 
   it('rejects standalone template mutators for program-owned days without changing plans or history', async () => {
@@ -5515,7 +5583,7 @@ describe('adaptTemplateExercisesWithProgression', () => {
         ...DEFAULT_PLAN,
         availableWeightsKg: [100, 105],
       },
-      new Map([[source.exerciseId, performance]]),
+      new Map([[source.exerciseId, progressionHistorySession(performance)]]),
     )
 
     expect(adapted[0]).toMatchObject({
@@ -5540,7 +5608,7 @@ describe('adaptTemplateExercisesWithProgression', () => {
     const adapted = adaptTemplateExercisesWithProgression(
       [source],
       { ...DEFAULT_PLAN, availableWeightsKg: [60, 62.5] },
-      new Map([[source.exerciseId, performance]]),
+      new Map([[source.exerciseId, progressionHistorySession(performance)]]),
     )
 
     expect(adapted[0].targetWeightKg).toBe(62.5)
@@ -5556,7 +5624,7 @@ describe('adaptTemplateExercisesWithProgression', () => {
     const adapted = adaptTemplateExercisesWithProgression(
       [source],
       DEFAULT_PLAN,
-      new Map([[source.exerciseId, performance]]),
+      new Map([[source.exerciseId, progressionHistorySession(performance)]]),
     )
 
     expect(adapted).toEqual([source])
@@ -5566,9 +5634,9 @@ describe('adaptTemplateExercisesWithProgression', () => {
 describe('progression history time boundaries', () => {
   it('keeps future logged sets out of latest weight and session performance selection', () => {
     const exerciseId = EXERCISES[0].id
-    const workoutExercises: Pick<WorkoutExercise, 'id' | 'exerciseId'>[] = [
-      { id: 'we-old', exerciseId },
-      { id: 'we-future', exerciseId },
+    const workoutExercises: Array<Pick<WorkoutExercise, 'id' | 'exerciseId'> & Partial<Pick<WorkoutExercise, 'targetSets' | 'targetReps' | 'targetWeightKg'>>> = [
+      { id: 'we-old', exerciseId, targetSets: 3, targetReps: 9, targetWeightKg: 80 },
+      { id: 'we-future', exerciseId, targetSets: 3, targetReps: 12, targetWeightKg: 120 },
     ]
     const sets = [
       loggedSet({ id: 'old', workoutExerciseId: 'we-old', loggedAt: 10, weightKg: 80 }),
@@ -5576,14 +5644,15 @@ describe('progression history time boundaries', () => {
     ]
 
     expect(latestLoggedWeightAt(sets, workoutExercises, exerciseId, 10)).toBe(80)
-    expect(latestProgressionPerformanceByExerciseAt(
+    expect(latestProgressionSessionByExerciseAt(
       workoutExercises,
       sets,
       new Set([exerciseId]),
       10,
-    ).get(exerciseId)).toEqual([
-      { reps: 8, weightKg: 80, isWarmup: false, rir: null, hitFailure: false },
-    ])
+    ).get(exerciseId)).toEqual({
+      prescription: { targetSets: 3, targetReps: 9, targetWeightKg: 80 },
+      performance: [{ reps: 8, weightKg: 80, isWarmup: false, rir: null, hitFailure: false }],
+    })
   })
 
   it('returns no sessions for an empty request and ignores unrelated workout slots', () => {
@@ -5596,14 +5665,17 @@ describe('progression history time boundaries', () => {
       loggedSet({ id: 'other-set', workoutExerciseId: 'we-other', loggedAt: 20, reps: 12 }),
     ]
 
-    expect(latestProgressionPerformanceByExerciseAt(workoutExercises, sets, new Set(), 100)).toEqual(new Map())
-    expect(latestProgressionPerformanceByExerciseAt(
+    expect(latestProgressionSessionByExerciseAt(workoutExercises, sets, new Set(), 100)).toEqual(new Map())
+    expect(latestProgressionSessionByExerciseAt(
       workoutExercises,
       sets,
       new Set(['target']),
       100,
     )).toEqual(new Map([
-      ['target', [{ reps: 8, weightKg: 60, isWarmup: false, rir: null, hitFailure: false }]],
+      ['target', {
+        prescription: { targetSets: null, targetReps: null, targetWeightKg: null },
+        performance: [{ reps: 8, weightKg: 60, isWarmup: false, rir: null, hitFailure: false }],
+      }],
     ]))
   })
 
@@ -5618,7 +5690,7 @@ describe('progression history time boundaries', () => {
       loggedSet({ id: 'repless', workoutExerciseId: 'we-empty', reps: null }),
     ]
 
-    expect(latestProgressionPerformanceByExerciseAt(
+    expect(latestProgressionSessionByExerciseAt(
       workoutExercises,
       sets,
       new Set(['warmup-only', 'empty']),
@@ -5656,16 +5728,19 @@ describe('progression history time boundaries', () => {
       loggedSet({ id: 'equal-low', workoutExerciseId: 'we_equal_low', loggedAt: 300, reps: 8, weightKg: 80 }),
     ]
 
-    expect(latestProgressionPerformanceByExerciseAt(
+    expect(latestProgressionSessionByExerciseAt(
       workoutExercises,
       sets,
       new Set(['bench']),
       300,
     )).toEqual(new Map([
-      ['bench', [
-        { reps: 5, weightKg: 60, isWarmup: true, rir: null, hitFailure: false },
-        { reps: 10, weightKg: 100, isWarmup: false, rir: 1, hitFailure: true },
-      ]],
+      ['bench', {
+        prescription: { targetSets: null, targetReps: null, targetWeightKg: null },
+        performance: [
+          { reps: 5, weightKg: 60, isWarmup: true, rir: null, hitFailure: false },
+          { reps: 10, weightKg: 100, isWarmup: false, rir: 1, hitFailure: true },
+        ],
+      }],
     ]))
   })
 
@@ -5682,21 +5757,110 @@ describe('progression history time boundaries', () => {
       loggedSet({ id: 'empty-exercise', workoutExerciseId: 'we-empty', loggedAt: 300, reps: 8 }),
     ]
 
-    expect(latestProgressionPerformanceByExerciseAt(
+    expect(latestProgressionSessionByExerciseAt(
       workoutExercises,
       sets,
       new Set(['bench', '']),
       300,
     )).toEqual(new Map([
-      ['bench', [
-        { reps: 9, weightKg: 90, isWarmup: false, rir: null, hitFailure: false },
-        { reps: 10, weightKg: 100, isWarmup: false, rir: null, hitFailure: false },
-      ]],
+      ['bench', {
+        prescription: { targetSets: null, targetReps: null, targetWeightKg: null },
+        performance: [
+          { reps: 9, weightKg: 90, isWarmup: false, rir: null, hitFailure: false },
+          { reps: 10, weightKg: 100, isWarmup: false, rir: null, hitFailure: false },
+        ],
+      }],
     ]))
   })
 })
 
 describe('recommendTemplateProgression', () => {
+  it('continues from the latest workout target while leaving the saved template unchanged', () => {
+    const source = te({
+      id: 'te_progresses_from_last_workout',
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      minReps: 8,
+      maxReps: 15,
+    })
+    const session = progressionHistorySession(
+      [{ reps: 9, weightKg: 100 }, { reps: 9, weightKg: 100 }, { reps: 9, weightKg: 100 }],
+      { targetSets: 3, targetReps: 9, targetWeightKg: 100 },
+    )
+
+    const recommendation = recommendTemplateProgression(
+      [source],
+      DEFAULT_PLAN,
+      new Map([[source.exerciseId, session]]),
+    ).get(source.id)
+
+    expect(recommendation).toMatchObject({
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: 100,
+      action: 'add_reps',
+    })
+    expect(source).toMatchObject({ targetSets: 3, targetReps: 8, targetWeightKg: 100 })
+  })
+
+  it('continues weight increases from the latest recommended load', () => {
+    const source = te({
+      id: 'te_weight_progression_repeat',
+      targetSets: 3,
+      targetReps: 15,
+      targetWeightKg: 100,
+      minReps: 8,
+      maxReps: 15,
+    })
+    const session = progressionHistorySession(
+      [{ reps: 15, weightKg: 105 }, { reps: 15, weightKg: 105 }, { reps: 15, weightKg: 105 }],
+      { targetSets: 3, targetReps: 8, targetWeightKg: 105 },
+    )
+
+    const recommendation = recommendTemplateProgression(
+      [source],
+      DEFAULT_PLAN,
+      new Map([[source.exerciseId, session]]),
+    ).get(source.id)
+
+    expect(recommendation).toMatchObject({
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 110,
+      action: 'increase_weight',
+    })
+  })
+
+  it('keeps current slot set count and uses an explicit cycle prescription as its baseline', () => {
+    const source = te({
+      id: 'te_cycle_baseline',
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: 80,
+      minReps: 8,
+      maxReps: 12,
+    })
+    const session = progressionHistorySession(
+      [{ reps: 10, weightKg: 80 }, { reps: 10, weightKg: 80 }],
+      { targetSets: 2, targetReps: 12, targetWeightKg: 100 },
+    )
+
+    const recommendation = recommendTemplateProgression(
+      [source],
+      DEFAULT_PLAN,
+      new Map([[source.exerciseId, session]]),
+      new Set([source.id]),
+    ).get(source.id)
+
+    expect(recommendation).toMatchObject({
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: 80,
+      action: 'hold',
+    })
+  })
+
   it('returns per-slot explanations for strength history and skips duration slots', () => {
     // Top of the widened build_muscle band (8-15) so this still exercises increase_weight.
     const source = te({ id: 'te_strength', targetSets: 3, targetReps: 15, targetWeightKg: 100 })
@@ -5710,7 +5874,7 @@ describe('recommendTemplateProgression', () => {
     const recommendations = recommendTemplateProgression(
       [source, timed],
       { ...DEFAULT_PLAN, availableWeightsKg: [100, 105] },
-      new Map([[source.exerciseId, performance]]),
+      new Map([[source.exerciseId, progressionHistorySession(performance)]]),
     )
 
     expect(recommendations.get(source.id)).toMatchObject({
@@ -5740,7 +5904,7 @@ describe('recommendTemplateProgression', () => {
     const recommendation = recommendTemplateProgression(
       [source],
       { ...DEFAULT_PLAN, availableWeightsKg: [100, 105] },
-      new Map([[source.exerciseId, performance]]),
+      new Map([[source.exerciseId, progressionHistorySession(performance)]]),
     ).get(source.id)
 
     expect(recommendation).toMatchObject({
@@ -5769,7 +5933,7 @@ describe('recommendTemplateProgression', () => {
     const recommendation = recommendTemplateProgression(
       [source],
       { ...DEFAULT_PLAN, goal: 'build_muscle', availableWeightsKg: [100, 105] },
-      new Map([[source.exerciseId, performance]]),
+      new Map([[source.exerciseId, progressionHistorySession(performance)]]),
     ).get(source.id)
 
     expect(recommendation).toMatchObject({

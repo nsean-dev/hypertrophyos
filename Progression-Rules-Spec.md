@@ -108,6 +108,15 @@ program's goal to select a default reps-first or weight-first mode, unless the s
 explicit progression mode override. Duration-based activity slots are left
 unchanged because their logger is time/distance-based rather than rep/weight-based.
 
+For repeated `current_recommendation` starts, the prior rep and load targets come from the selected
+session's `WorkoutExercise.targetReps` and `targetWeightKg` when those fields are present; otherwise,
+each field falls back to the currently effective template prescription (then the highest usable
+logged load for weight). This makes each new recommendation build on the last one without mutating
+the saved template. The current effective slot continues to own `targetSets`, its rep range, and its
+progression mode; in particular, a prior scheduled deload's reduced set count is not carried forward
+as the normal set prescription. An explicit current-cycle program override supplies the target
+baseline for that slot, while eligible logged performance still informs the recommendation.
+
 When a template slot carries both optional `minReps` and `maxReps`, the caller passes that paired
 range to the engine for the slot instead of the active plan goal's default range. `targetReps`
 remains the current target inside the range; the recommendation may add reps up to `maxReps` or

@@ -2479,18 +2479,27 @@ export function latestLoggedWeightAt(
  * when it contains at least one usable working set, but warm-ups and effort fields are preserved so
  * the pure progression engine can apply its normal filtering and RIR/failure rules.
  */
-export function latestProgressionPerformanceByExerciseAt(
-  workoutExercises: readonly Pick<WorkoutExercise, 'id' | 'exerciseId'>[],
+type ProgressionHistoryWorkoutExercise = Pick<WorkoutExercise, 'id' | 'exerciseId'> &
+  Partial<Pick<WorkoutExercise, 'targetSets' | 'targetReps' | 'targetWeightKg'>>
+
+export interface ProgressionHistorySession {
+  /** The prescription recorded on the selected workout exercise, where older rows may omit fields. */
+  prescription: Partial<Pick<WorkoutExercise, 'targetSets' | 'targetReps' | 'targetWeightKg'>>
+  performance: ProgressionSetPerformance[]
+}
+
+export function latestProgressionSessionByExerciseAt(
+  workoutExercises: readonly ProgressionHistoryWorkoutExercise[],
   sets: readonly ExerciseSet[],
   exerciseIds: ReadonlySet<string>,
   asOf: number,
-): Map<string, ProgressionSetPerformance[]> {
+): Map<string, ProgressionHistorySession> {
   if (exerciseIds.size === 0) return new Map()
 
   const exerciseByWorkoutExercise = new Map(
     workoutExercises
       .filter((workoutExercise) => exerciseIds.has(workoutExercise.exerciseId))
-      .map((workoutExercise) => [workoutExercise.id, workoutExercise.exerciseId]),
+      .map((workoutExercise) => [workoutExercise.id, workoutExercise]),
   )
   const setsByWorkoutExercise = new Map<string, ExerciseSet[]>()
   for (const set of filterRowsAt(sets, asOf)) {
@@ -2502,10 +2511,12 @@ export function latestProgressionPerformanceByExerciseAt(
 
   const latestByExercise = new Map<
     string,
-    { workoutExerciseId: string; latestAt: number; sets: ExerciseSet[] }
+    { workoutExercise: ProgressionHistoryWorkoutExercise; latestAt: number; sets: ExerciseSet[] }
   >()
   for (const [workoutExerciseId, sessionSets] of setsByWorkoutExercise) {
-    const exerciseId = exerciseByWorkoutExercise.get(workoutExerciseId)
+    const workoutExercise = exerciseByWorkoutExercise.get(workoutExerciseId)
+    if (!workoutExercise) continue
+    const exerciseId = workoutExercise.exerciseId
     if (!exerciseId) continue
     const hasWorkingSet = sessionSets.some(
       (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
@@ -2516,40 +2527,47 @@ export function latestProgressionPerformanceByExerciseAt(
     if (
       current &&
       (latestAt < current.latestAt ||
-        (latestAt === current.latestAt && workoutExerciseId.localeCompare(current.workoutExerciseId) <= 0))
+        (latestAt === current.latestAt && workoutExerciseId.localeCompare(current.workoutExercise.id) <= 0))
     ) {
       continue
     }
-    latestByExercise.set(exerciseId, { workoutExerciseId, latestAt, sets: sessionSets })
+    latestByExercise.set(exerciseId, { workoutExercise, latestAt, sets: sessionSets })
   }
 
   return new Map(
     [...latestByExercise.entries()].map(([exerciseId, session]) => [
       exerciseId,
-      [...session.sets]
-        .sort((a, b) => a.setIndex - b.setIndex || a.loggedAt - b.loggedAt)
-        .map((set) => ({
-          reps: set.reps,
-          weightKg: set.weightKg,
-          isWarmup: set.isWarmup,
-          rir: set.rir,
-          hitFailure: set.hitFailure,
-        })),
+      {
+        prescription: {
+          targetSets: session.workoutExercise.targetSets ?? null,
+          targetReps: session.workoutExercise.targetReps ?? null,
+          targetWeightKg: session.workoutExercise.targetWeightKg ?? null,
+        },
+        performance: [...session.sets]
+          .sort((a, b) => a.setIndex - b.setIndex || a.loggedAt - b.loggedAt)
+          .map((set) => ({
+            reps: set.reps,
+            weightKg: set.weightKg,
+            isWarmup: set.isWarmup,
+            rir: set.rir,
+            hitFailure: set.hitFailure,
+          })),
+      },
     ]),
   )
 }
 
-async function getLatestProgressionPerformanceByExercise(
+async function getLatestProgressionSessionByExercise(
   exerciseIds: ReadonlySet<string>,
   asOf = Date.now(),
-): Promise<Map<string, ProgressionSetPerformance[]>> {
+): Promise<Map<string, ProgressionHistorySession>> {
   if (exerciseIds.size === 0) return new Map()
 
   const [workoutExercises, sets] = await Promise.all([
     db.workoutExercises.toArray(),
     db.exerciseSets.toArray(),
   ])
-  return latestProgressionPerformanceByExerciseAt(workoutExercises, sets, exerciseIds, asOf)
+  return latestProgressionSessionByExerciseAt(workoutExercises, sets, exerciseIds, asOf)
 }
 
 function highestLoggedWeight(performance: ProgressionSetPerformance[]): number | null {
@@ -2563,7 +2581,6 @@ function highestLoggedWeight(performance: ProgressionSetPerformance[]): number |
   return highest > 0 ? highest : null
 }
 
-/** Build explainable progression recommendations for template slots with recent working history. */
 function repRangeForTemplateExercise(
   templateExercise: TemplateExercise,
   plan: PlanConfig,
@@ -2583,10 +2600,15 @@ function repRangeForTemplateExercise(
   return GENERATOR_CONFIG.repRanges[plan.goal]
 }
 
+/**
+ * Build explainable recommendations from the latest workout prescription and performance.
+ * Current-cycle program overrides are passed by slot id so their effective targets seed progression.
+ */
 export function recommendTemplateProgression(
   templateExercises: TemplateExercise[],
   plan: PlanConfig,
-  performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
+  sessionByExercise: ReadonlyMap<string, ProgressionHistorySession>,
+  currentPrescriptionTemplateExerciseIds: ReadonlySet<string> = new Set(),
 ): Map<string, ProgressionRecommendation> {
   const defaultMode = plan.goal === 'strength' ? ('weight_first' as const) : ('reps_first' as const)
   const recommendations = new Map<string, ProgressionRecommendation>()
@@ -2594,8 +2616,9 @@ export function recommendTemplateProgression(
   for (const templateExercise of templateExercises) {
     // Duration-based activity slots use the activity logger, not rep/weight progression.
     if (templateExercise.targetDurationS != null) continue
-    const performance = performanceByExercise.get(templateExercise.exerciseId)
-    if (!performance) continue
+    const session = sessionByExercise.get(templateExercise.exerciseId)
+    if (!session) continue
+    const { performance } = session
     const workingSetCount = performance.filter(
       (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
     ).length
@@ -2604,13 +2627,18 @@ export function recommendTemplateProgression(
     const exercise = getExerciseContent(templateExercise.exerciseId)
     const repRange = repRangeForTemplateExercise(templateExercise, plan)
     const mode = templateExercise.progressionMode ?? defaultMode
+    const useCurrentPrescription = currentPrescriptionTemplateExerciseIds.has(templateExercise.id)
     recommendations.set(
       templateExercise.id,
       recommendProgression({
         prescription: {
+          // Set count and progression rules belong to the currently effective template/overlay.
+          // In particular, a prior scheduled deload must not permanently lower future set counts.
           sets: templateExercise.targetSets ?? workingSetCount,
-          reps: templateExercise.targetReps ?? repRange[0],
-          weightKg: templateExercise.targetWeightKg ?? highestLoggedWeight(performance),
+          reps: (useCurrentPrescription ? null : session.prescription.targetReps) ??
+            templateExercise.targetReps ?? repRange[0],
+          weightKg: (useCurrentPrescription ? null : session.prescription.targetWeightKg) ??
+            templateExercise.targetWeightKg ?? highestLoggedWeight(performance),
           repRange,
         },
         performance,
@@ -2629,9 +2657,9 @@ export function recommendTemplateProgression(
 export function adaptTemplateExercisesWithProgression(
   templateExercises: TemplateExercise[],
   plan: PlanConfig,
-  performanceByExercise: ReadonlyMap<string, ProgressionSetPerformance[]>,
+  sessionByExercise: ReadonlyMap<string, ProgressionHistorySession>,
 ): TemplateExercise[] {
-  const recommendations = recommendTemplateProgression(templateExercises, plan, performanceByExercise)
+  const recommendations = recommendTemplateProgression(templateExercises, plan, sessionByExercise)
   return templateExercises.map((templateExercise) => {
     const recommendation = recommendations.get(templateExercise.id)
     if (!recommendation) return templateExercise
@@ -2694,11 +2722,11 @@ export async function createWorkoutFromTemplateWithOptions(
     }
     if (options.weightAdaptation === 'current_recommendation') {
       const plan = await getPlanConfig()
-      const performanceByExercise = await getLatestProgressionPerformanceByExercise(
+      const sessionByExercise = await getLatestProgressionSessionByExercise(
         new Set(tes.map((te) => te.exerciseId)),
         asOf,
       )
-      progressionByTemplateExerciseId = recommendTemplateProgression(tes, plan, performanceByExercise)
+      progressionByTemplateExerciseId = recommendTemplateProgression(tes, plan, sessionByExercise)
     }
   }
   
@@ -4673,14 +4701,15 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
       const plan = await getPlanConfig()
       const progressionPlan = { ...plan, goal: program.goal }
       const asOf = Date.now()
-      const performanceByExercise = await getLatestProgressionPerformanceByExercise(
+      const sessionByExercise = await getLatestProgressionSessionByExercise(
         new Set(templateExercises.map((templateExercise) => templateExercise.exerciseId)),
         asOf,
       )
       const recommendations = recommendTemplateProgression(
         templateExercises,
         progressionPlan,
-        performanceByExercise,
+        sessionByExercise,
+        new Set(cycleOverrides.map((override) => override.templateExerciseId)),
       )
       const loadingByTemplateExerciseId = new Map(
         templateExercises.map((templateExercise) => {

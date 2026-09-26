@@ -2,6 +2,21 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Continue recommendations from the previous workout prescription (2026-09-26):**
+  `current_recommendation` repeatedly used the unchanged saved-template targets as its progression
+  base. After a successful 3×8@100 session produced 3×9@100, the next successful 3×9@100 could
+  recommend 3×9@100 again instead of advancing to 3×10@100; the same stale base could repeat a
+  load increase. The history selector now pairs latest eligible set performance with that
+  workout slot's recorded rep/load targets. Repeated starts build on those targets without changing
+  the saved template; current slot sets, range, and mode remain authoritative, and an explicit
+  current-cycle program override seeds its effective target. Legacy null targets still fall back
+  to the current slot and logged load. Updated `Progression-Rules-Spec.md` and added selector,
+  repeated-rep/load, cycle-override, and end-to-end template-start regressions.
+
+  Gates: operations tests **425/425 PASS**; lint **PASS**; full suite **141/141 files, 2,313/2,313
+  tests, unhandled=0 PASS**; production build and public-build check **PASS** (1,804 files / 1,746
+  exercise images); `git diff --check` **PASS**.
+
 - **Design-sync review — integrity and spec alignment (2026-09-26):** The current TypeScript domain
   fields, 14-group muscle mapping and 1.0/0.5 involvement weights, recovery/generator/strength
   formulas and tunable configs, and local-first scope match their design docs. No exercise-demo
