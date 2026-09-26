@@ -11,6 +11,7 @@ import {
   normalizeHypertrophyOSBackup,
   renumberSetSegments,
   restoreHypertrophyOSBackup,
+  updateSet,
   updateSetSegment,
 } from './operations'
 import type { ExerciseSet, SetSegment } from '../types'
@@ -144,6 +145,14 @@ const invalidSegmentPatches: Array<{ label: string; patch: SetSegmentPatch }> = 
   { label: 'invalid failure flag', patch: { hitFailure: 'yes' as unknown as boolean } },
 ]
 
+const invalidGroupedParentPatches: Array<{ label: string; patch: SetSegmentPatch }> = [
+  { label: 'fractional reps', patch: { reps: 7.6 } },
+  { label: 'negative load', patch: { weightKg: -4 } },
+  { label: 'fractional partial reps', patch: { partialReps: 1.5 } },
+  { label: 'out-of-range RIR', patch: { rir: 11 } },
+  { label: 'invalid failure flag', patch: { hitFailure: 'yes' as unknown as boolean } },
+]
+
 describe('live SetSegment mutations', () => {
   beforeEach(async () => {
     await db.delete()
@@ -198,6 +207,89 @@ describe('live SetSegment mutations', () => {
 
     expect(await db.exerciseSetSegments.toArray()).toEqual([])
     expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+  })
+
+  it.each(invalidGroupedParentPatches)('rejects $label grouped-parent edits without changing source rows', async ({ patch }) => {
+    const parent = parentSet({ setType: 'myo' })
+    const child = segment()
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.put(child)
+
+    await expect(updateSet(parent.id, patch)).rejects.toThrow()
+
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+    expect(await db.exerciseSetSegments.get(child.id)).toEqual(child)
+  })
+
+  it('keeps ordinary-set field normalization unchanged', async () => {
+    const parent = parentSet({ setType: 'normal' })
+    await db.exerciseSets.put(parent)
+
+    await updateSet(parent.id, { reps: 7.6 })
+
+    expect(await db.exerciseSets.get(parent.id)).toMatchObject({ reps: 8 })
+  })
+
+  it('keeps edited set timestamps positive using the shared fallback', async () => {
+    const parent = parentSet({ setType: 'normal' })
+    await db.exerciseSets.put(parent)
+    vi.spyOn(Date, 'now').mockReturnValue(9_999)
+
+    await updateSet(parent.id, { loggedAt: Number.NaN })
+
+    expect(await db.exerciseSets.get(parent.id)).toMatchObject({ loggedAt: 9_999 })
+  })
+
+  it('treats undefined patch values as omitted and null as an explicit clear', async () => {
+    const parent = parentSet({ setType: 'myo', weightKg: 90, partialReps: 2, rir: 3 })
+    const child = segment({
+      weightKg: 80,
+      partialReps: 1,
+      rir: 2,
+      restSeconds: 15,
+      loggedAt: 6_000,
+    })
+    await db.exerciseSets.put(parent)
+    await db.exerciseSetSegments.put(child)
+
+    await updateSet(parent.id, {
+      weightKg: undefined,
+      partialReps: undefined,
+      rir: undefined,
+      hitFailure: undefined,
+    })
+    await updateSetSegment(child.id, {
+      weightKg: undefined,
+      partialReps: undefined,
+      rir: undefined,
+      restSeconds: undefined,
+      hitFailure: undefined,
+      loggedAt: undefined,
+    })
+
+    expect(await db.exerciseSets.get(parent.id)).toEqual(parent)
+    expect(await db.exerciseSetSegments.get(child.id)).toEqual(child)
+
+    await updateSet(parent.id, { weightKg: null, partialReps: null, rir: null })
+    await updateSetSegment(child.id, {
+      weightKg: null,
+      partialReps: null,
+      rir: null,
+      restSeconds: null,
+    })
+
+    expect(await db.exerciseSets.get(parent.id)).toMatchObject({
+      weightKg: null,
+      partialReps: null,
+      rir: null,
+    })
+    expect(await db.exerciseSetSegments.get(child.id)).toMatchObject({
+      weightKg: null,
+      partialReps: null,
+      rir: null,
+      restSeconds: null,
+      loggedAt: child.loggedAt,
+    })
   })
 
   it('rejects a missing segment id without modifying an existing row or its parent', async () => {

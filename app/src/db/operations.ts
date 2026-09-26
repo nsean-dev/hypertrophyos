@@ -272,6 +272,12 @@ function sanitizeSetFields(p: Partial<ExerciseSet>): Partial<ExerciseSet> {
   return out
 }
 
+function withoutUndefinedFields<T extends object>(patch: T): Partial<T> {
+  return Object.fromEntries(
+    Object.entries(patch).filter(([, value]) => value !== undefined),
+  ) as Partial<T>
+}
+
 /** A logged-at timestamp must be a positive epoch-ms; 0/negative/NaN fall back to now. */
 function validLoggedAt(v: number | null | undefined): number {
   const t = sanitizeNonNegative(v)
@@ -5131,9 +5137,23 @@ export async function updateSet(
   await db.transaction('rw', db.exerciseSets, db.exerciseSetSegments, async () => {
     const current = await db.exerciseSets.get(setId)
     if (!current) throw new Error('Set not found.')
-    const clean = sanitizeSetFields(patch)
+    const authoredPatch = withoutUndefinedFields(patch)
+    const clean = sanitizeSetFields(authoredPatch)
+    if ('loggedAt' in authoredPatch) clean.loggedAt = validLoggedAt(authoredPatch.loggedAt)
     const merged = { ...current, ...clean }
     const setType = canonicalSetType(merged)
+    if (isGroupedSetType(setType)) {
+      if ('hitFailure' in authoredPatch && typeof authoredPatch.hitFailure !== 'boolean') {
+        throw new GroupedSetValidationError('Parent set failure status must be a boolean.')
+      }
+      validateGroupedBout({
+        reps: 'reps' in authoredPatch ? authoredPatch.reps : current.reps,
+        weightKg: 'weightKg' in authoredPatch ? authoredPatch.weightKg : current.weightKg,
+        partialReps: 'partialReps' in authoredPatch ? authoredPatch.partialReps : current.partialReps,
+        rir: 'rir' in authoredPatch ? authoredPatch.rir : current.rir,
+        hitFailure: 'hitFailure' in authoredPatch ? authoredPatch.hitFailure : current.hitFailure,
+      }, 'Parent set')
+    }
     if ((setType === 'drop' || setType === 'myo') && (merged.durationS ?? 0) > 0) {
       throw new Error('Drop and myo sets cannot be timed.')
     }
@@ -5284,25 +5304,26 @@ export async function updateSetSegment(segmentId: string, patch: SetSegmentPatch
     const parent = await db.exerciseSets.get(segment.exerciseSetId)
     if (!parent) throw new Error('Set segment points to a missing parent set.')
     assertSegmentParent(parent)
-    if ('hitFailure' in patch && typeof patch.hitFailure !== 'boolean') {
+    const authoredPatch = withoutUndefinedFields(patch)
+    if ('hitFailure' in authoredPatch && typeof authoredPatch.hitFailure !== 'boolean') {
       throw new Error('Follow-on bout failure status must be a boolean.')
     }
     validateGroupedBout({
-      reps: 'reps' in patch ? patch.reps : segment.reps,
-      weightKg: 'weightKg' in patch ? patch.weightKg : segment.weightKg,
-      partialReps: 'partialReps' in patch ? patch.partialReps : segment.partialReps,
-      rir: 'rir' in patch ? patch.rir : segment.rir,
-      hitFailure: 'hitFailure' in patch ? patch.hitFailure : segment.hitFailure,
-      restSeconds: 'restSeconds' in patch ? patch.restSeconds : segment.restSeconds,
+      reps: 'reps' in authoredPatch ? authoredPatch.reps : segment.reps,
+      weightKg: 'weightKg' in authoredPatch ? authoredPatch.weightKg : segment.weightKg,
+      partialReps: 'partialReps' in authoredPatch ? authoredPatch.partialReps : segment.partialReps,
+      rir: 'rir' in authoredPatch ? authoredPatch.rir : segment.rir,
+      hitFailure: 'hitFailure' in authoredPatch ? authoredPatch.hitFailure : segment.hitFailure,
+      restSeconds: 'restSeconds' in authoredPatch ? authoredPatch.restSeconds : segment.restSeconds,
     }, 'Follow-on bout')
     const clean: SetSegmentPatch = {}
-    if ('reps' in patch) clean.reps = positiveSegmentReps(patch.reps)
-    if ('weightKg' in patch) clean.weightKg = patch.weightKg ?? null
-    if ('partialReps' in patch) clean.partialReps = patch.partialReps ?? null
-    if ('rir' in patch) clean.rir = patch.rir ?? null
-    if ('hitFailure' in patch) clean.hitFailure = patch.hitFailure
-    if ('restSeconds' in patch) clean.restSeconds = patch.restSeconds ?? null
-    if ('loggedAt' in patch) clean.loggedAt = segmentLoggedAt(patch.loggedAt, parent.loggedAt)
+    if ('reps' in authoredPatch) clean.reps = positiveSegmentReps(authoredPatch.reps)
+    if ('weightKg' in authoredPatch) clean.weightKg = authoredPatch.weightKg ?? null
+    if ('partialReps' in authoredPatch) clean.partialReps = authoredPatch.partialReps ?? null
+    if ('rir' in authoredPatch) clean.rir = authoredPatch.rir ?? null
+    if ('hitFailure' in authoredPatch) clean.hitFailure = authoredPatch.hitFailure
+    if ('restSeconds' in authoredPatch) clean.restSeconds = authoredPatch.restSeconds ?? null
+    if ('loggedAt' in authoredPatch) clean.loggedAt = segmentLoggedAt(authoredPatch.loggedAt, parent.loggedAt)
     await db.exerciseSetSegments.update(segmentId, clean)
   })
 }
