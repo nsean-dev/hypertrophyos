@@ -14,7 +14,7 @@ import {
   type BodyMetricInput,
   type ProgressPhotoInput,
 } from '../../db/operations'
-import { FRESH_THRESHOLD } from '../../engines/recovery'
+import { RECOVERY_CONFIG } from '../../engines/recovery'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { localDateInputToMs, localDayKey } from '../../lib/date'
 import { filterRowsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
@@ -746,7 +746,7 @@ function RecoveryView() {
     return <LoadingState label="Loading recovery" />
   }
   const byId = new Map(recovery.map((s) => [s.muscleGroupId, s]))
-  const freshCount = recovery.filter((s) => s.recoveredPct >= FRESH_THRESHOLD).length
+  const freshCount = recovery.filter((s) => s.recoveredPct >= RECOVERY_CONFIG.freshThresholdPct).length
   const lastAt = (completed ?? []).reduce((m, w) => Math.max(m, w.completedAt ?? 0), 0)
   const daysSince = lastAt > 0 ? Math.floor((Date.now() - lastAt) / DAY_MS) : null
 

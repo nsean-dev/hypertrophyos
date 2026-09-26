@@ -178,6 +178,7 @@ With triceps capacity 1200 → ratio 0.46 → **recovered ≈ 54%** (recovering,
 - bodyweight load fractions per exercise
 - lookback window length
 - partial-rep load credit (currently 0.5 per recorded partial)
+- Fresh-muscle display cutoff (inclusive recovered %, initially 90; presentation only, does not alter the recovery calculation)
 
 Keeping every magic number in a single config table means the model can be calibrated against real logged data later without rewriting logic.
 
@@ -186,7 +187,7 @@ Keeping every magic number in a single config table means the model can be calib
 ## 9. How this plugs in
 - **Body map (Body tab):** color each muscle by `recovered_pct`.
 - **Generator (Phase 2):** score candidate muscles by `recovered_pct`; bias selection toward fresh muscles and away from fatigued ones, respecting the chosen split.
-- **"Fresh muscle groups" stat & "days since last workout":** trivial reads over recovery state and `Workout.completed_at`.
+- **"Fresh muscle groups" stat & "days since last workout":** count recovery states at or above the configured fresh-muscle display cutoff (inclusive) and read `Workout.completed_at`; the cutoff does not change the recovery calculation.
 
 ## Suggested next step
 With recovery defined, the **workout generator** is the natural follow-on — it consumes recovery + plan config + the exercise DB to actually build a session. I can spec its selection algorithm (split handling, muscle prioritization, set/rep prescription, variability) next.

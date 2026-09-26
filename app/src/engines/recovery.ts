@@ -23,6 +23,8 @@ export interface RecoveryConfig {
   lookbackDays: number
   /** Window used to personalize each muscle's capacity from training history. */
   capacityWindowDays: number
+  /** Inclusive recovered-percent cutoff for the Body tab's fresh-muscle count (presentation only). */
+  freshThresholdPct: number
   /**
    * Minimum share of a muscle's best trailing session load for a session to count as evidence of
    * that muscle's working capacity. Below it the muscle was only incidental to that session, not
@@ -47,6 +49,7 @@ export interface RecoveryConfig {
 export const RECOVERY_CONFIG: RecoveryConfig = {
   lookbackDays: 10,
   capacityWindowDays: 42,
+  freshThresholdPct: 90,
   capacityK: 1.5,
   capacitySessionFloorFraction: 0.3,
   defaultBodyweightFraction: 0.65,
@@ -86,9 +89,6 @@ export const RECOVERY_CONFIG: RecoveryConfig = {
   },
   experienceMult: { beginner: 0.6, intermediate: 1.0, advanced: 1.6 },
 }
-
-/** A muscle group reads as "fresh" (neutral on the body map) at/above this %. */
-export const FRESH_THRESHOLD = 90
 
 /** Exponential recovery factor in [0,1]: 1 at dt=0, 0.5 at dt=half_life, etc. */
 export function decay(deltaHours: number, halfLifeHours: number): number {

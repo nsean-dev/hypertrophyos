@@ -189,6 +189,8 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useRecovery).mockReturnValue([
       recoveryState(1, 35),
       recoveryState(2, 92),
+      recoveryState(3, 90),
+      recoveryState(4, 89),
       recoveryState(9, 68),
     ])
 
@@ -202,8 +204,10 @@ describe('Body recovery and muscle navigation', () => {
     expect(screen.getByText('Core')).toBeVisible()
     expect(screen.getByText('35%')).toBeVisible()
     expect(screen.getByText('92%')).toBeVisible()
+    expect(screen.getByText('90%')).toBeVisible()
+    expect(screen.getByText('89%')).toBeVisible()
     expect(screen.getByText('68%')).toBeVisible()
-    expect(screen.getByText('fresh muscle groups').previousElementSibling).toHaveTextContent('1/14')
+    expect(screen.getByText('fresh muscle groups').previousElementSibling).toHaveTextContent('2/14')
 
     await user.click(screen.getByRole('button', { name: 'strength' }))
     expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
