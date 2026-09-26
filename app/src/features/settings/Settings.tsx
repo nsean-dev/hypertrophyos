@@ -150,7 +150,7 @@ export default function Settings() {
     const file = input.files?.[0]
     if (!file) return
     const ok = confirm(
-      'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.',
+      'Restore this backup? It will replace local workout logs (including sets and grouped bouts), saved workout templates, programs and current-cycle changes, custom exercises, settings and plan, exercise feedback, body measurements and photos, and gym profiles and equipment on this device.',
     )
     if (!ok) {
       input.value = ''

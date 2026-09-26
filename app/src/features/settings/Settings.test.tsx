@@ -65,7 +65,7 @@ vi.mock('../../ui/storagePersistence', () => ({
 }))
 
 const RESTORE_CONFIRMATION =
-  'Restore this backup? It will replace local workouts, programs, custom exercises, settings, plan, exercise feedback, body data, gym profiles, and photos on this device.'
+  'Restore this backup? It will replace local workout logs (including sets and grouped bouts), saved workout templates, programs and current-cycle changes, custom exercises, settings and plan, exercise feedback, body measurements and photos, and gym profiles and equipment on this device.'
 
 const RESTORED_COUNTS: BackupRestoreResult = {
   workoutsRestored: 3,
@@ -567,6 +567,9 @@ describe('Settings backup controls', () => {
 
     expect(confirmMock).toHaveBeenCalledOnce()
     expect(confirmMock).toHaveBeenCalledWith(RESTORE_CONFIRMATION)
+    expect(RESTORE_CONFIRMATION).toContain('saved workout templates')
+    expect(RESTORE_CONFIRMATION).toContain('programs and current-cycle changes')
+    expect(RESTORE_CONFIRMATION).toContain('gym profiles and equipment')
     expect(mocks.restoreBackup).not.toHaveBeenCalled()
     expect(getBackupInput(container).value).toBe('')
     await waitFor(() => {

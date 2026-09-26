@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Disclose all replaced data in the backup-restore confirmation (2026-09-26):** The
+  destructive Settings warning now names workout logs (sets and grouped bouts), saved workout
+  templates, programs/current-cycle changes, custom exercises, settings/plan, exercise feedback,
+  body measurements/photos, and gym profiles/equipment. This matches the restore transaction's
+  source tables; restore behavior and JSON formats are unchanged. Extended the exact-copy test to
+  require the previously omitted templates, current-cycle changes, and gym equipment. Settings
+  tests **32/32 PASS**; full suite **142/142 files, 2,330/2,330 tests, unhandled=0 PASS**; lint,
+  TypeScript/production build, public-build validation (**1,804 files; 1,746 exercise images**),
+  and `git diff --check` **PASS**. Next: continue the remaining source/design audit; device-side PWA
+  update and offline validation still needs real-device testing.
+
 - **P4 — Keep the active PWA shell stable during online updates (2026-09-26):** Same-origin
   navigation now serves the active worker's own build-specific root before attempting the network,
   so a reachable newer deployment cannot replace the current app HTML before the user applies its
@@ -12,8 +23,7 @@
   runtime tests **5/5 PASS**; full suite **142/142 files, 2,330/2,330 tests, unhandled=0 PASS**;
   lint, TypeScript/production build, public-build validation (**1,804 files; 1,746 exercise
   images**), and `git diff --check` **PASS**. Existing Vite entry warning remains **742.36 KB
-  minified / 172.46 KB gzip**. Next: fix the separately documented restore-confirmation omission
-  for saved workout templates and gym equipment.
+  minified / 172.46 KB gzip**.
 
 - **Design-sync review — PWA update gating and restore disclosure (2026-09-26):** Two code-level
   mismatches remain. `app/public/sw.js` handles navigations network-first and uses its build-specific
