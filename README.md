@@ -43,8 +43,8 @@ for the current data-handling disclosure.
 ## Project docs
 
 - [`app/README.md`](app/README.md) — implementation map and feature inventory
-- [`Free-First-Launch-Plan.md`](Free-First-Launch-Plan.md) — free PWA launch direction
-- [`Technical-Design-Document.md`](Technical-Design-Document.md) — architecture and contracts
+- [`Free-First-Launch-Plan.md`](docs/specs/Free-First-Launch-Plan.md) — free PWA launch direction
+- [`Technical-Design-Document.md`](docs/specs/Technical-Design-Document.md) — architecture and contracts
 - [`PROGRESS.md`](PROGRESS.md) — build handoff and verification history
 - [`SECURITY.md`](SECURITY.md) — reporting guidance and dependency audit notes
 
@@ -58,6 +58,6 @@ an exercise causes pain.
 ## Data and attribution
 
 The bundled exercise library is based on free-exercise-db data, attributed in
-[`Exercise-Dataset-Assessment.md`](Exercise-Dataset-Assessment.md) and the app
+[`Exercise-Dataset-Assessment.md`](docs/specs/Exercise-Dataset-Assessment.md) and the app
 README. Review [`LICENSE`](LICENSE), [`LICENSES.md`](LICENSES.md), and
 [`ATTRIBUTION.md`](ATTRIBUTION.md) before redistributing a deployment.

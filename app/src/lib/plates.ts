@@ -1,5 +1,5 @@
 // Plate calculator — which plates to load per side of a barbell for a target weight.
-// Per Feature-Inventory.md §8 and Workout-Generator-Spec.md Stage 5 ("respect plate
+// Per Workout-Generator-Spec.md Stage 5 ("respect plate
 // granularity"). Pure + unit-aware: plates are denominated in the display unit, so the
 // calculator works in display units (the caller converts kg->display first). All
 // tunables live in PLATE_CONFIG — no inline magic numbers.
