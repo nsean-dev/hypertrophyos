@@ -119,8 +119,13 @@ const REPORT: EnhancedWorkoutReport = {
   exercises: [],
 }
 
-function renderReport(overrides: Partial<EnhancedWorkoutReport> = {}) {
-  return render(<WorkoutReportSections report={{ ...REPORT, ...overrides }} />)
+function renderReport(overrides: Partial<EnhancedWorkoutReport> = {}, hasTimedActivity = false) {
+  return render(
+    <WorkoutReportSections
+      report={{ ...REPORT, ...overrides }}
+      hasTimedActivity={hasTimedActivity}
+    />,
+  )
 }
 
 function metricCard(label: string): HTMLElement {
@@ -145,6 +150,15 @@ describe('WorkoutReportSections', () => {
     expect(within(metricCard('Duration')).getByText('44 min')).toBeVisible()
     expect(within(metricCard('Volume')).getByText('220 lb')).toBeVisible()
     expect(within(metricCard('Calories')).getByText('321 kcal')).toBeVisible()
+  })
+
+  it('withholds a total calorie value and explains timed activity', () => {
+    renderReport({ calories: 321 }, true)
+
+    expect(metricCard('Calories')).toHaveTextContent('—')
+    expect(screen.getByRole('note')).toHaveTextContent(
+      'Calories are unavailable for workouts with timed or activity sets',
+    )
   })
 
   it.each([

@@ -2,6 +2,18 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 report — withhold mixed-activity calorie estimates (2026-09-26):** Resistance MET calories
+  are now unavailable for any report containing a typed `timed` row or a legacy positive-duration
+  row; the shared detector keeps the engine and report UI aligned. The enhanced report now gives the
+  estimator all report-time-filtered source rows instead of filtering timed rows out first. Detail
+  shows an unavailable marker and explanation, while text/card exports omit the estimate. A local
+  Qwen3.6 review prompted end-to-end detail coverage; a second review caught and corrected a weak
+  card fixture so it includes both resistance work and timed activity. Its apparent as-of filtering
+  concern was refuted against both loaders' `filterSetsAt(..., reportAt)` calls. Focused tests
+  **86/86 PASS**; full suite **142/142 files, 2,324/2,324 tests, unhandled=0 PASS**; lint, production
+  build/public-build validation (**1,804 files; 1,746 exercise images**), and `git diff --check`
+  **PASS**.
+
 - **Design-sync follow-up (2026-09-26):** Qualified `Dataset-Profile.md` to match the committed
   best-effort image-cache contract: assets are bundled and attempted, but successful installation
   does not guarantee every photo is cached. Separately, `Strength-Scoring-Spec.md` §7 requests an

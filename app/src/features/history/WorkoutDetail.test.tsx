@@ -575,6 +575,36 @@ describe('WorkoutDetail', () => {
     expect(within(activityCard!).getByText('2:00 timed · 1000 m · 2% · resistance 4')).toBeVisible()
   })
 
+  it('explains unavailable calories when completed report source rows include timed activity', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue({
+      ...COMPLETED_DATA,
+      blocks: [
+        ...COMPLETED_DATA.blocks,
+        {
+          we: TREADMILL_WE,
+          exercise: TREADMILL,
+          sets: [exerciseSet('set-treadmill-report', TREADMILL_WE.id, 0, {
+            reps: null,
+            weightKg: null,
+            durationS: 600,
+            setType: 'timed',
+          })],
+        },
+      ],
+    })
+    mocks.buildEnhancedWorkoutReport.mockResolvedValue({ ...ENHANCED_REPORT, calories: 315 })
+
+    renderDetail()
+
+    await waitFor(() => {
+      expect(screen.getByRole('note')).toHaveTextContent(
+        'Calories are unavailable for workouts with timed or activity sets',
+      )
+    })
+    expect(screen.getByText('Calories').parentElement).toHaveTextContent('—')
+    expect(screen.queryByText('315 kcal')).not.toBeInTheDocument()
+  })
+
   it('renders legacy and grouped set rows when a completed workout has no report sections', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(ROW_EDGE_DATA)
 
@@ -736,6 +766,9 @@ describe('WorkoutDetail', () => {
             weightKg: 40,
             isWarmup: true,
             setType: 'warmup',
+          }), exerciseSet('card-bench-working', BENCH_WE.id, 1, {
+            reps: 8,
+            weightKg: 60,
           })],
         },
         { we: ROW_WE, exercise: ROW, sets: [] },
@@ -766,13 +799,15 @@ describe('WorkoutDetail', () => {
     expect(mocks.buildWorkoutCardSvg).toHaveBeenCalledWith(expect.objectContaining({
       workoutName: WORKOUT.name,
       units: SETTINGS.units,
-      volumeKg: 0,
-      completedExerciseCount: 1,
+      volumeKg: 480,
+      calories: 0,
+      completedExerciseCount: 2,
       exercises: [
         expect.objectContaining({
           name: BENCH.name,
           sets: expect.arrayContaining([
             expect.objectContaining({ reps: 5, weightKg: 40, isWarmup: true, setType: 'warmup' }),
+            expect.objectContaining({ reps: 8, weightKg: 60, isWarmup: false }),
           ]),
         }),
         expect.objectContaining({ name: ROW.name }),

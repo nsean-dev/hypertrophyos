@@ -40,8 +40,6 @@ describe('calories', () => {
       set(),
       set({ id: 'w', isWarmup: true }),
       set({ id: 'typed-warmup', setType: 'warmup' }),
-      set({ id: 'timed', setType: 'timed', reps: 8, durationS: 30 }),
-      set({ id: 'legacy-timed', reps: 8, durationS: 30 }),
       set({ id: 'repless', reps: null }),
       set({ id: 'zero-reps', reps: 0 }),
       set({ id: 'negative-reps', reps: -1 }),
@@ -65,6 +63,29 @@ describe('calories', () => {
     const sets = [set()]
     const kcalPerMin = (CALORIES_CONFIG.met * 3.5 * 80) / 200
     expect(estimateCalories(sets, 80, 60)).toBe(Math.round(kcalPerMin * 60))
+  })
+
+  it('does not apply the resistance MET to mixed resistance and timed sessions', () => {
+    const timedActivity = set({
+      id: 'timed-activity',
+      reps: null,
+      weightKg: null,
+      durationS: 600,
+      setType: 'timed',
+    })
+
+    expect(estimateCalories([set(), timedActivity], 80, 60)).toBe(0)
+  })
+
+  it('does not apply the resistance MET to legacy duration rows in mixed sessions', () => {
+    const legacyTimedActivity = set({
+      id: 'legacy-timed-activity',
+      reps: null,
+      weightKg: null,
+      durationS: 600,
+    })
+
+    expect(estimateCalories([set(), legacyTimedActivity], 80, 60)).toBe(0)
   })
 
   it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(

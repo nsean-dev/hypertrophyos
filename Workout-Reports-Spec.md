@@ -25,6 +25,15 @@ non-warm-up row. A timed/cardio row therefore counts as completed work, while an
 warm-up-only slot does not. Those partial and warm-up-only slots remain visible in the detailed
 source rows even when they do not increase the completed count.
 
+Calories are a resistance-only estimate, not measured total energy expenditure. The estimate needs
+a valid bodyweight and rep-based working sets; if a workout contains timed/activity rows, its
+calorie value is unavailable rather than applying the resistance-training MET to the entire mixed
+session. Activity-only and mixed workouts therefore omit calories until an activity-specific
+estimate has appropriate inputs. This keeps the report from presenting a partial or mismatched
+estimate as the session total.
+When timed/activity rows are present, the report shows an unavailable marker with a short
+explanation; exported cards and text omit the unavailable calorie value.
+
 The existing exercise/set detail remains available below the report so users can inspect the exact
 logged rows, including optional partial-rep counts on rep-based sets. Warm-ups remain visible there
 but are not included in PR, volume, or target math. When a slot carries persisted progression

@@ -333,7 +333,7 @@ export async function buildEnhancedWorkoutReport(
       .map((set) => set.workoutExerciseId),
   ).size
   const calories = finiteNonNegative(
-    estimateCalories(currentWorkingSets, bodyweightKg, durationMin),
+    estimateCalories(allSets, bodyweightKg, durationMin),
   ) ?? 0
 
   // 1. Detect PRs

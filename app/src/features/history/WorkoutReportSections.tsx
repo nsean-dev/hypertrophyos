@@ -24,7 +24,13 @@ function prLabel(
   return `est. 1RM ${formatWeight(pr.value, units, 1)}`
 }
 
-export default function WorkoutReportSections({ report }: { report: EnhancedWorkoutReport }) {
+export default function WorkoutReportSections({
+  report,
+  hasTimedActivity = false,
+}: {
+  report: EnhancedWorkoutReport
+  hasTimedActivity?: boolean
+}) {
   const targetProgress = report.muscleTargetProgress
   const recovery = report.recoveryImpact
 
@@ -43,8 +49,17 @@ export default function WorkoutReportSections({ report }: { report: EnhancedWork
           value={report.durationMin != null && report.durationMin > 0 ? `${Math.round(report.durationMin)} min` : '—'}
         />
         <Metric label="Volume" value={formatWeight(report.volumeKg, report.units, 0)} />
-        <Metric label="Calories" value={report.calories > 0 ? `${report.calories} kcal` : '—'} />
+        <Metric
+          label="Calories"
+          value={!hasTimedActivity && report.calories > 0 ? `${report.calories} kcal` : '—'}
+        />
       </div>
+      {hasTimedActivity && (
+        <p role="note" className="text-xs leading-5 text-muted-deep">
+          Calories are unavailable for workouts with timed or activity sets; activity-specific energy
+          is not estimated yet.
+        </p>
+      )}
 
       <section className="ol-card p-3" aria-labelledby="report-records">
         <div className="flex items-baseline justify-between gap-3">

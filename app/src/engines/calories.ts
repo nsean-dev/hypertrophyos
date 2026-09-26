@@ -1,7 +1,7 @@
-// Calorie estimation — a transparent per-workout kcal estimate. Strength training
-// energy cost is dominated by time-under-tension + rest, so we estimate an active
-// duration from the working-set count and apply the standard MET formula. All magic
-// numbers live in CALORIES_CONFIG. (Refine later with real start/finish timestamps.)
+// Calorie estimation — a transparent resistance-work kcal estimate. Strength training
+// energy cost is dominated by time-under-tension + rest, so we estimate duration from
+// the working-set count and apply the standard MET formula. All magic numbers live in
+// CALORIES_CONFIG. Timed/activity rows remain unavailable until they have a distinct model.
 import type { ExerciseSet } from '../types'
 import { effectiveRepCredit } from '../lib/reps'
 
@@ -22,10 +22,19 @@ export function estimateDurationMin(workingSets: number, cfg: CaloriesConfig = C
   return Number.isFinite(minutes) && minutes > 0 ? minutes : 0
 }
 
+/** Whether these source rows include typed or legacy timed/activity work. */
+export function setsContainTimedActivity(sets: ExerciseSet[]): boolean {
+  return sets.some(
+    (set) => set.setType === 'timed' || (set.durationS != null && set.durationS > 0),
+  )
+}
+
 /**
- * Estimated kcal burned for a workout's sets. Uses the MET formula
- * kcal/min = MET x 3.5 x bodyweightKg / 200 over the estimated active duration.
+ * Estimated kcal for resistance-only work. Uses the MET formula
+ * kcal/min = MET x 3.5 x bodyweightKg / 200 over the estimated duration.
  * `durationMin`, when known from real timestamps, overrides the set-count estimate.
+ * Returns 0 (unavailable) when any timed/activity row is present rather than applying
+ * the resistance-training MET to a mixed or activity-only session.
  */
 export function estimateCalories(
   sets: ExerciseSet[],
@@ -34,6 +43,8 @@ export function estimateCalories(
   cfg: CaloriesConfig = CALORIES_CONFIG,
 ): number {
   if (!Number.isFinite(bodyweightKg) || bodyweightKg <= 0) return 0
+  if (setsContainTimedActivity(sets)) return 0
+
   const workingSets = sets.filter((s) => effectiveRepCredit(s) > 0).length
   if (workingSets === 0) return 0
   const minutes = durationMin != null && Number.isFinite(durationMin) && durationMin > 0

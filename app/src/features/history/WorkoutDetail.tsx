@@ -25,7 +25,7 @@ import {
   type EnhancedWorkoutReport,
 } from '../../lib/workoutReport'
 import { buildWorkoutCardSvg, WORKOUT_CARD_DIMENSIONS } from '../../lib/workoutCard'
-import { estimateCalories } from '../../engines/calories'
+import { estimateCalories, setsContainTimedActivity } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { WorkoutExercise } from '../../types'
@@ -212,6 +212,7 @@ export default function WorkoutDetail() {
   const reportAt = workoutReportAsOf(workout, Date.now())
   const generationReasons = workout.generationReasons ?? []
   const allSets = blocks.flatMap((b) => b.sets)
+  const hasTimedActivity = setsContainTimedActivity(allSets)
   const volume = totalVolumeKg(allSets, segmentsBySet, reportAt)
   const completedExerciseCount = new Set(
     allSets
@@ -457,7 +458,9 @@ export default function WorkoutDetail() {
 
       {reportLoading && <LoadingState label="Building workout report" className="border-0 bg-transparent p-0" />}
       {reportStatus && <p className="text-sm text-muted-deep">{reportStatus}</p>}
-      {enhancedReport && <WorkoutReportSections report={enhancedReport} />}
+      {enhancedReport && (
+        <WorkoutReportSections report={enhancedReport} hasTimedActivity={hasTimedActivity} />
+      )}
 
       {workout.completedAt != null && (
         <section

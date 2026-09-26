@@ -1350,6 +1350,29 @@ describe('enhancedWorkoutReport', () => {
     expect(enhancedReportToText(report)).toContain('1 exercises - 0 kg volume')
   })
 
+  it('omits the calorie estimate from a mixed workout text report', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const strengthSlot = reportWorkoutExercise('strength-slot', 'bench-press', 0)
+    const activitySlot = reportWorkoutExercise('activity-slot', 'activity', 1)
+    const strength = reportSet('strength-set', strengthSlot.id, 0, completedAt)
+    const timed = reportSet('timed-set', activitySlot.id, 0, completedAt, {
+      reps: null,
+      weightKg: null,
+      durationS: 600,
+      setType: 'timed',
+    })
+    mockReportFixture({
+      workout: { startedAt: completedAt - 3_600_000, completedAt },
+      workoutExercises: [strengthSlot, activitySlot],
+      sets: [strength, timed],
+    })
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.calories).toBe(0)
+    expect(enhancedReportToText(report)).not.toMatch(/\d+ kcal/)
+  })
+
   it('includes drop and myo child bouts in volume while retaining two logical sets', async () => {
     const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
     const dropSlot = reportWorkoutExercise('drop-slot', 'drop-exercise', 0)
