@@ -765,12 +765,18 @@ async function getCurrentGeneratorInput(
     setSegmentsBySet(sets.map((set) => set.id)),
   ])
   const exerciseIdByWe = new Map<string, string>()
-  for (const we of wes) if (we) exerciseIdByWe.set(we.id, we.exerciseId)
+  const workoutIdByWe = new Map<string, string>()
+  for (const we of wes) {
+    if (!we) continue
+    exerciseIdByWe.set(we.id, we.exerciseId)
+    workoutIdByWe.set(we.id, we.workoutId)
+  }
 
   const recovery = computeRecovery(sets, exerciseIdByWe, {
     now,
     bodyweightKg: settings.bodyweightKg,
     experience: plan.experience,
+    workoutIdByWe,
     segmentsBySet,
   })
   const est1RMByExercise = computeStrength(sets, exerciseIdByWe, {

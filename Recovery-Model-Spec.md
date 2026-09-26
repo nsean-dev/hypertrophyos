@@ -80,11 +80,24 @@ Capacity answers "how much work *for this person* counts as fully fatiguing this
 
 **Definition (rolling, personalized):**
 ```
-capacity(m) = k × (trailing average per-session load for muscle m over the last 4–6 weeks)
+capacity(m) = k × mean(qualifying workout-session load for muscle m over the trailing 4–6 weeks)
 ```
-- `k` ≈ 1.3–1.8 (tunable): a single hard session should push a muscle most of the way to fatigued, but a genuinely huge session can still max it out.
-- New users with no history fall back to **experience-level defaults** (beginner/intermediate/advanced capacity presets) until enough data accrues.
-- Capacity updates slowly (weekly), so day-to-day recovery readings stay stable.
+- A session is identified by its owning `Workout.id` through `WorkoutExercise.workout_id`, not by its
+  local calendar date. Separate workouts on one day remain separate observations, and a workout
+  spanning midnight remains one observation.
+- For each session, sum eligible bout load multiplied by each muscle's involvement weight. To keep
+  incidental exposure from shrinking the denominator, a session qualifies only when its load for
+  that muscle is at least `capacitySessionFloorFraction` (currently `0.3`) of that muscle's largest
+  session load in the window.
+- Personalize only after at least two qualifying workout sessions. Until then, use the
+  **experience-level default** for the user's beginner/intermediate/advanced setting.
+- `k` is currently `1.5` (tunable): a single hard session should push a muscle most of the way to
+  fatigued, but a genuinely huge session can still max it out.
+- The current rolling window is 42 days and its capacity is recomputed whenever recovery is derived;
+  it is not a stored weekly snapshot. The long window smooths ordinary changes, while a new
+  qualifying session can affect capacity immediately.
+- If a set's `WorkoutExercise` cannot be associated with its owning workout, its fatigue still
+  contributes to the numerator, but it is not evidence for personalized capacity.
 
 ---
 

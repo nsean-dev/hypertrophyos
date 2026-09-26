@@ -39,6 +39,23 @@ async function exerciseMapFor(sets: ExerciseSet[]): Promise<Map<string, string>>
   return map
 }
 
+/** Build the exercise and owning-session maps needed by the recovery engine in one slot read. */
+async function recoveryMapsFor(sets: ExerciseSet[]): Promise<{
+  exerciseIdByWe: Map<string, string>
+  workoutIdByWe: Map<string, string>
+}> {
+  const weIds = [...new Set(sets.map((set) => set.workoutExerciseId))]
+  const workoutExercises = await db.workoutExercises.bulkGet(weIds)
+  const exerciseIdByWe = new Map<string, string>()
+  const workoutIdByWe = new Map<string, string>()
+  for (const workoutExercise of workoutExercises) {
+    if (!workoutExercise) continue
+    exerciseIdByWe.set(workoutExercise.id, workoutExercise.exerciseId)
+    workoutIdByWe.set(workoutExercise.id, workoutExercise.workoutId)
+  }
+  return { exerciseIdByWe, workoutIdByWe }
+}
+
 /**
  * Read logged sets for an analytics scope. An omitted program id means all logged sets; a null
  * id means an explicitly selected but unavailable active program and returns an empty scope.
@@ -152,16 +169,17 @@ export function useRecoverySnapshot(): RecoverySnapshot | undefined {
       now - RECOVERY_CONFIG.capacityWindowDays * DAY_MS,
       now,
     )
-    const [map, segmentsBySet] = await Promise.all([
-      exerciseMapFor(sets),
+    const [maps, segmentsBySet] = await Promise.all([
+      recoveryMapsFor(sets),
       setSegmentsBySet(sets.map((set) => set.id)),
     ])
     return {
       asOf: now,
-      recovery: computeRecovery(sets, map, {
+      recovery: computeRecovery(sets, maps.exerciseIdByWe, {
         now,
         bodyweightKg: settings.bodyweightKg,
         experience: plan.experience,
+        workoutIdByWe: maps.workoutIdByWe,
         segmentsBySet,
       }),
     }

@@ -2,6 +2,30 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P2/P3 — Key recovery capacity to actual workout sessions (2026-09-25):** The recovery spec
+  defines capacity from per-session work, but the engine grouped that work by local calendar day,
+  merging separate same-day workouts and splitting a workout that crossed midnight. Capacity now
+  groups by the owning `Workout.id` from `WorkoutExercise.workout_id`; if that link is missing, the
+  logged set still contributes fatigue but not personalized-capacity history. Updated
+  `Recovery-Model-Spec.md` §4 to capture the 30% best-session qualification floor, two-session
+  minimum, experience-level fallback, and the actual 42-day on-demand rolling recomputation (not a
+  weekly snapshot).
+
+  Added engine regressions for separate same-day workouts, one overnight workout spanning multiple
+  exercise slots, and missing workout links. Updated generator, recovery-hook, and historical-report
+  inputs to provide workout IDs; an integration test confirms same-day sessions remain separate.
+
+  Gates on this slice:
+
+  - Focused recovery/operations/report tests — **PASS**, **483/483 tests**.
+  - Recovery-hook tests — **PASS**, **83/83 tests**.
+  - `npm --prefix app run lint` — **PASS**.
+  - `npm --prefix app run test -- --run --maxWorkers=2` — **PASS**, **141/141 files** and
+    **2,306/2,306 tests**; test integrity reported `unhandled=0`.
+  - `npm --prefix app run build` — **PASS** (TypeScript, Vite, and public-build validation;
+    **1,804 files; 1,746 exercise images**).
+  - `git diff --check` — **PASS**.
+
 - **P4 — Hardened Exercise Detail async operations (2026-09-25):** reproduced two issues with
   rendered regression tests: rapid same-turn clicks started duplicate offline-photo cache requests,
   and an instruction-load failure after leaving the screen still surfaced a global error toast.

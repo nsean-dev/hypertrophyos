@@ -794,7 +794,11 @@ describe('dashboard derived hooks', () => {
       aboveOrEqual: vi.fn().mockReturnValue({ toArray }),
     })
     mocks.db.workoutExercises.bulkGet.mockResolvedValue([
-      { id: 'current-slot', exerciseId: 'Barbell_Bench_Press_-_Medium_Grip' },
+      {
+        id: 'current-slot',
+        workoutId: 'workout-current',
+        exerciseId: 'Barbell_Bench_Press_-_Medium_Grip',
+      },
     ])
     mocks.useLiveQuery
       .mockReturnValueOnce({ bodyweightKg: 80 })
@@ -815,6 +819,41 @@ describe('dashboard derived hooks', () => {
     } finally {
       clock.mockRestore()
     }
+  })
+
+  it('uses workout ids so separate same-day sessions personalize recovery separately', async () => {
+    const sets = [
+      set('morning-set', 'morning-slot', NOW),
+      set('evening-set', 'evening-slot', NOW),
+    ]
+    mocks.db.exerciseSets.where.mockReturnValue({
+      aboveOrEqual: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue(sets) }),
+    })
+    mocks.db.workoutExercises.bulkGet.mockResolvedValue([
+      {
+        id: 'morning-slot',
+        workoutId: 'morning-workout',
+        exerciseId: BENCH_PRESS_ID,
+      },
+      {
+        id: 'evening-slot',
+        workoutId: 'evening-workout',
+        exerciseId: BENCH_PRESS_ID,
+      },
+    ])
+    const { query } = captureQuery(useRecoverySnapshotStateCase, [
+      { bodyweightKg: 80 },
+      { experience: 'intermediate' },
+    ])
+
+    const snapshot = await atAsOf(query) as {
+      recovery: Array<{ muscleGroupId: number; recoveredPct: number }>
+    }
+    const chest = snapshot.recovery.find((state) => state.muscleGroupId === 1)!
+
+    // Each five-rep set is one 300-unit session: k=1.5 gives 450 capacity against 600 fatigue.
+    // If the sessions were merged by local date, history would fall back to the 2,000-unit default.
+    expect(chest.recoveredPct).toBe(0)
   })
 })
 

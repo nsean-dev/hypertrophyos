@@ -204,7 +204,12 @@ describe('effectiveSetLoad', () => {
 
 describe('computeRecovery', () => {
   const map = new Map([['we1', CHEST.id]])
-  const opts = { now: NOW, bodyweightKg: 80, experience: 'intermediate' as const }
+  const opts = {
+    now: NOW,
+    bodyweightKg: 80,
+    experience: 'intermediate' as const,
+    workoutIdByWe: new Map([['we1', 'workout-1']]),
+  }
 
   it('matches the spec worked example: chest 3x8@80 reads ~37% recovered at 24h', () => {
     const sets = [0, 1, 2].map((i) => set({ id: `s${i}`, loggedAt: NOW - 24 * HOUR }))
@@ -373,11 +378,24 @@ describe('computeRecovery', () => {
       baseCapacity: { ...RECOVERY_CONFIG.baseCapacity, 1: 640 },
     }
     const boundary = NOW - 2 * 24 * HOUR
-    const boundaryOpts = { ...opts, config }
-    const recent = set({ id: 'recent', loggedAt: NOW - HOUR })
-    const atCutoff = set({ id: 'at-capacity-cutoff', loggedAt: boundary })
-    const justOutside = set({ id: 'outside-capacity-window', loggedAt: boundary - 1 })
-    const chestOf = (sets: ExerciseSet[]) => computeRecovery(sets, map, boundaryOpts)
+    const boundaryMap = new Map([
+      ['we1', CHEST.id],
+      ['we2', CHEST.id],
+      ['we3', CHEST.id],
+    ])
+    const boundaryOpts = {
+      ...opts,
+      config,
+      workoutIdByWe: new Map([
+        ['we1', 'recent-workout'],
+        ['we2', 'boundary-workout'],
+        ['we3', 'outside-workout'],
+      ]),
+    }
+    const recent = set({ id: 'recent', workoutExerciseId: 'we1', loggedAt: NOW - HOUR })
+    const atCutoff = set({ id: 'at-capacity-cutoff', workoutExerciseId: 'we2', loggedAt: boundary })
+    const justOutside = set({ id: 'outside-capacity-window', workoutExerciseId: 'we3', loggedAt: boundary - 1 })
+    const chestOf = (sets: ExerciseSet[]) => computeRecovery(sets, boundaryMap, boundaryOpts)
       .find((state) => state.muscleGroupId === 1)!
 
     const withBoundary = chestOf([recent, atCutoff])
@@ -427,23 +445,36 @@ describe('computeRecovery', () => {
 })
 
 describe('capacity comes from real training sessions, not incidental exposure', () => {
-  // Regression: capacity was the mean of EVERY day-bucket that touched the muscle, however
+  // Regression: capacity was the mean of EVERY session bucket that touched the muscle, however
   // trivially. Capacity is the DENOMINATOR of fatigue_ratio, so a token accessory set shrank it
   // far more than it added fatigue — and logging a LITTLE extra work made a muscle read as
   // dramatically MORE fatigued. Because the generator skips any muscle under its recovery
   // threshold, that removed muscles from generated sessions outright.
   const DAY = 86_400_000
-  const opts = { now: NOW, bodyweightKg: 80, experience: 'intermediate' as const }
-  const map = new Map([['we1', CHEST.id]])
+  const map = new Map([
+    ['we1', CHEST.id],
+    ['we2', CHEST.id],
+    ['we3', CHEST.id],
+  ])
+  const opts = {
+    now: NOW,
+    bodyweightKg: 80,
+    experience: 'intermediate' as const,
+    workoutIdByWe: new Map([
+      ['we1', 'recent-workout'],
+      ['we2', 'prior-workout'],
+      ['we3', 'token-workout'],
+    ]),
+  }
 
   // Two genuine chest sessions on separate days.
   const hard = [
-    set({ id: 'h1', loggedAt: NOW - 24 * HOUR }),
-    set({ id: 'h2', loggedAt: NOW - 24 * HOUR }),
-    set({ id: 'h3', loggedAt: NOW - 24 * HOUR }),
-    set({ id: 'p1', loggedAt: NOW - 7 * DAY }),
-    set({ id: 'p2', loggedAt: NOW - 7 * DAY }),
-    set({ id: 'p3', loggedAt: NOW - 7 * DAY }),
+    set({ id: 'h1', workoutExerciseId: 'we1', loggedAt: NOW - 24 * HOUR }),
+    set({ id: 'h2', workoutExerciseId: 'we1', loggedAt: NOW - 24 * HOUR }),
+    set({ id: 'h3', workoutExerciseId: 'we1', loggedAt: NOW - 24 * HOUR }),
+    set({ id: 'p1', workoutExerciseId: 'we2', loggedAt: NOW - 7 * DAY }),
+    set({ id: 'p2', workoutExerciseId: 'we2', loggedAt: NOW - 7 * DAY }),
+    set({ id: 'p3', workoutExerciseId: 'we2', loggedAt: NOW - 7 * DAY }),
   ]
   const chestOf = (sets: ExerciseSet[]) =>
     computeRecovery(sets, map, opts).find((s) => s.muscleGroupId === 1)!
@@ -451,7 +482,13 @@ describe('capacity comes from real training sessions, not incidental exposure', 
   it('a token session does not make the muscle read more fatigued', () => {
     const before = chestOf(hard)
     // One trivial set on its own day — a fraction of a real session's load.
-    const after = chestOf([...hard, set({ id: 'tiny', reps: 4, weightKg: 10, loggedAt: NOW - 3 * DAY })])
+    const after = chestOf([...hard, set({
+      id: 'tiny',
+      workoutExerciseId: 'we3',
+      reps: 4,
+      weightKg: 10,
+      loggedAt: NOW - 3 * DAY,
+    })])
 
     expect(after.recoveredPct).toBeLessThanOrEqual(before.recoveredPct)
     // Adding work may only cost the small fatigue it genuinely deposits.
@@ -463,41 +500,30 @@ describe('capacity comes from real training sessions, not incidental exposure', 
     expect(chestOf(hard).recoveredPct).toBeLessThan(70)
   })
 
-  it('keeps recovered percentage independent of clock time across two local training days', () => {
-    // Use a deliberately large k and an infinite test half-life so this regression isolates the
-    // capacity observation count. With two buckets, 2 session loads / (3 x one session load)
-    // leaves 33% recovered; a merged bucket falls back to the 2,000-unit chest baseline and reads
-    // fully fatigued instead. The dates are constructed in local time, not from a UTC offset.
-    const capacityConfig = {
-      ...RECOVERY_CONFIG,
-      capacityK: 3,
-      halfLifeHours: {
-        ...RECOVERY_CONFIG.halfLifeHours,
-        1: Number.POSITIVE_INFINITY,
+  it('keeps fatigue from unmapped workout slots but excludes them from capacity history', () => {
+    const unmappedSets = [0, 1, 2].map((index) => set({
+      id: `unmapped-${index}`,
+      workoutExerciseId: 'we3',
+      loggedAt: NOW,
+    }))
+    const workoutIdByWe = new Map([
+      ['we1', 'recent-workout'],
+      ['we2', 'prior-workout'],
+    ])
+    const recovery = computeRecovery([...hard, ...unmappedSets], map, {
+      ...opts,
+      workoutIdByWe,
+      config: {
+        ...RECOVERY_CONFIG,
+        halfLifeHours: { ...RECOVERY_CONFIG.halfLifeHours, 1: Number.POSITIVE_INFINITY },
       },
-    }
-    const localOpts = {
-      now: localDateTime(10, 12),
-      bodyweightKg: 80,
-      experience: 'intermediate' as const,
-      config: capacityConfig,
-    }
-    const morningSessions = [
-      ...chestSession('morning-mon', localDateTime(8, 9)),
-      ...chestSession('morning-tue', localDateTime(9, 9)),
-    ]
-    const shiftedSessions = [
-      ...chestSession('shifted-mon', localDateTime(8, 18)),
-      ...chestSession('shifted-tue', localDateTime(9, 15)),
-    ]
-    const recoveredPct = (sets: ExerciseSet[]) => computeRecovery(sets, map, localOpts)
-      .find((state) => state.muscleGroupId === 1)!.recoveredPct
+    }).find((state) => state.muscleGroupId === 1)!
 
-    expect(recoveredPct(morningSessions)).toBe(33)
-    expect(recoveredPct(shiftedSessions)).toBe(33)
+    // Two mapped sessions set capacity to 5,760; the unmapped 1,920 load still contributes fatigue.
+    expect(recovery.recoveredPct).toBe(0)
   })
 
-  it('merges two workouts on one local day because capacity uses local-day approximation', () => {
+  it('keeps separate workouts on one local day as separate capacity sessions', () => {
     const capacityConfig = {
       ...RECOVERY_CONFIG,
       capacityK: 3,
@@ -510,19 +536,59 @@ describe('capacity comes from real training sessions, not incidental exposure', 
       now: localDateTime(10, 12),
       bodyweightKg: 80,
       experience: 'intermediate' as const,
+      workoutIdByWe: new Map([
+        ['we1', 'same-day-morning'],
+        ['we2', 'same-day-evening'],
+      ]),
       config: capacityConfig,
     }
-    const twoWorkoutsSameDay = [
-      ...chestSession('same-day-a', localDateTime(8, 9), 'we1'),
-      ...chestSession('same-day-b', localDateTime(8, 18), 'we2'),
+    const sameDayWorkouts = [
+      ...chestSession('same-day-morning', localDateTime(8, 9), 'we1'),
+      ...chestSession('same-day-evening', localDateTime(8, 18), 'we2'),
     ]
     const mapWithTwoWorkoutExercises = new Map([
       ['we1', CHEST.id],
       ['we2', CHEST.id],
     ])
 
-    const chest = computeRecovery(twoWorkoutsSameDay, mapWithTwoWorkoutExercises, localOpts)
+    const chest = computeRecovery(sameDayWorkouts, mapWithTwoWorkoutExercises, localOpts)
       .find((state) => state.muscleGroupId === 1)!
-    expect(chest.recoveredPct).toBe(0)
+    expect(chest.recoveredPct).toBe(33)
+  })
+
+  it('keeps one workout together across local midnight and aggregates its exercise slots', () => {
+    const capacityConfig = {
+      ...RECOVERY_CONFIG,
+      capacityK: 3,
+      halfLifeHours: {
+        ...RECOVERY_CONFIG.halfLifeHours,
+        1: Number.POSITIVE_INFINITY,
+      },
+    }
+    const localOpts = {
+      now: localDateTime(10, 12),
+      bodyweightKg: 80,
+      experience: 'intermediate' as const,
+      workoutIdByWe: new Map([
+        ['we1', 'overnight-workout'],
+        ['we2', 'overnight-workout'],
+        ['we3', 'prior-workout'],
+      ]),
+      config: capacityConfig,
+    }
+    const acrossMidnight = [
+      set({ id: 'overnight-before', workoutExerciseId: 'we1', reps: 2, loggedAt: localDateTime(8, 23) }),
+      set({ id: 'overnight-after', workoutExerciseId: 'we2', reps: 2, loggedAt: localDateTime(9, 1) }),
+      set({ id: 'prior-session', workoutExerciseId: 'we3', reps: 4, loggedAt: localDateTime(7, 9) }),
+    ]
+    const mapWithThreeWorkoutExercises = new Map([
+      ['we1', CHEST.id],
+      ['we2', CHEST.id],
+      ['we3', CHEST.id],
+    ])
+
+    const chest = computeRecovery(acrossMidnight, mapWithThreeWorkoutExercises, localOpts)
+      .find((state) => state.muscleGroupId === 1)!
+    expect(chest.recoveredPct).toBe(33)
   })
 })

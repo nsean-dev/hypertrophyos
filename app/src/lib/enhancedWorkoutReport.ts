@@ -256,9 +256,15 @@ export async function buildEnhancedWorkoutReport(
   const historyWeIds = [...new Set(historySets.map((set) => set.workoutExerciseId))]
   const historyWorkoutExercises = await db.workoutExercises.bulkGet(historyWeIds)
   const historyExerciseIdByWe = new Map<string, string>()
-  for (const we of historyWorkoutExercises) if (we) historyExerciseIdByWe.set(we.id, we.exerciseId)
-  for (const [workoutExerciseId, exerciseId] of exerciseIdByWe) {
-    historyExerciseIdByWe.set(workoutExerciseId, exerciseId)
+  const historyWorkoutIdByWe = new Map<string, string>()
+  for (const we of historyWorkoutExercises) {
+    if (!we) continue
+    historyExerciseIdByWe.set(we.id, we.exerciseId)
+    historyWorkoutIdByWe.set(we.id, we.workoutId)
+  }
+  for (const we of workoutExercises) {
+    historyExerciseIdByWe.set(we.id, we.exerciseId)
+    historyWorkoutIdByWe.set(we.id, we.workoutId)
   }
   const historySetsAtReport = filterSetsAt(historySets, reportAt)
   const segmentsBySet = await setSegmentsBySet(
@@ -351,6 +357,7 @@ export async function buildEnhancedWorkoutReport(
   const recoveryImpact = await computeRecoveryImpact(
     historySetsAtReport,
     historyExerciseIdByWe,
+    historyWorkoutIdByWe,
     bodyweightKg,
     experience,
     reportAt,
@@ -520,6 +527,7 @@ async function computeMuscleTargetProgress(
 async function computeRecoveryImpact(
   sets: ExerciseSet[],
   exerciseIdByWe: Map<string, string>,
+  workoutIdByWe: Map<string, string>,
   bodyweightKg: number,
   experience: 'beginner' | 'intermediate' | 'advanced',
   now: number,
@@ -530,6 +538,7 @@ async function computeRecoveryImpact(
     now,
     bodyweightKg,
     experience,
+    workoutIdByWe,
     segmentsBySet,
     config: RECOVERY_CONFIG,
   })

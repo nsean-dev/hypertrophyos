@@ -1663,15 +1663,21 @@ describe('database mutation atomicity', () => {
       [firstSlot.id, ATOMIC_EXERCISE_ID],
       [secondSlot.id, ATOMIC_EXERCISE_ID],
     ])
+    const workoutIdByWe = new Map([
+      [firstSlot.id, firstSlot.workoutId],
+      [secondSlot.id, secondSlot.workoutId],
+    ])
     const recoveryWithoutSegments = computeRecovery(sourceSets, exerciseIdByWe, {
       now,
       bodyweightKg: 80,
       experience: 'intermediate',
+      workoutIdByWe,
     })
     const recovery = computeRecovery(sourceSets, exerciseIdByWe, {
       now,
       bodyweightKg: 80,
       experience: 'intermediate',
+      workoutIdByWe,
       segmentsBySet: new Map([[firstSet.id, sourceSegments]]),
     })
     const strength = computeStrength(sourceSets, exerciseIdByWe, {

@@ -6,7 +6,6 @@
 // in RECOVERY_CONFIG so the model can be tuned without touching logic.
 import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
-import { localDayKey } from '../lib/date'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import { effectiveRepCredit } from '../lib/reps'
 import {
@@ -193,6 +192,8 @@ export interface RecoveryOpts {
   now: number
   bodyweightKg: number
   experience: Experience
+  /** Owning Workout.id by WorkoutExercise id; required to measure capacity per real session. */
+  workoutIdByWe: ReadonlyMap<string, string>
   /** Optional normalized drop/myo child bouts keyed by parent ExerciseSet id. */
   segmentsBySet?: SetSegmentsBySet
   config?: RecoveryConfig
@@ -201,7 +202,8 @@ export interface RecoveryOpts {
 /**
  * Compute recovered_pct for all 14 muscle groups from recent logged sets.
  * `exerciseIdByWe` maps each set's workoutExerciseId -> exerciseId (so we can read
- * muscle involvement from the static content). Untrained muscles read 100% (fresh).
+ * muscle involvement from the static content); `opts.workoutIdByWe` maps the same slot to its
+ * owning session for capacity history. Untrained muscles read 100% (fresh).
  */
 export function computeRecovery(
   sets: readonly ExerciseSet[],
@@ -209,7 +211,7 @@ export function computeRecovery(
   opts: RecoveryOpts,
 ): MuscleRecoveryState[] {
   const cfg = opts.config ?? RECOVERY_CONFIG
-  const { now, bodyweightKg, experience, segmentsBySet } = opts
+  const { now, bodyweightKg, experience, workoutIdByWe, segmentsBySet } = opts
   const lookbackCut = now - cfg.lookbackDays * DAY_MS
   const capacityCut = now - cfg.capacityWindowDays * DAY_MS
 
@@ -223,6 +225,7 @@ export function computeRecovery(
     if (!exId) continue
     const ex = getExercise(exId)
     if (!ex || ex.muscles.length === 0) continue
+    const workoutId = workoutIdByWe.get(set.workoutExerciseId)
 
     const bouts = [
       {
@@ -249,24 +252,23 @@ export function computeRecovery(
         bout.load <= 0
       ) continue
 
-      // The engine currently receives only workoutExerciseId -> exerciseId, not the owning workout
-      // identity. A local calendar day is therefore the best available session approximation: use
-      // Date's local year/month/day rather than epoch division, which splits evenings at UTC
-      // midnight. This still merges two workouts on one local day and splits one spanning midnight.
-      const sessionKey = localDayKey(bout.loggedAt)
       const inLookback = bout.loggedAt >= lookbackCut
       const dtHours = (now - bout.loggedAt) / HOUR_MS
 
       for (const m of ex.muscles) {
         const contribution = bout.load * m.weight
 
-        // Capacity history (full window).
-        let perSession = sessionLoad.get(m.muscleGroupId)
-        if (!perSession) {
-          perSession = new Map()
-          sessionLoad.set(m.muscleGroupId, perSession)
+        // Capacity history (full window) is keyed by the owning workout, not a calendar day.
+        // If the owning WorkoutExercise link is missing, preserve fatigue from the logged set but
+        // do not let an ungrouped bout distort a session-level capacity estimate.
+        if (workoutId) {
+          let perSession = sessionLoad.get(m.muscleGroupId)
+          if (!perSession) {
+            perSession = new Map()
+            sessionLoad.set(m.muscleGroupId, perSession)
+          }
+          perSession.set(workoutId, (perSession.get(workoutId) ?? 0) + contribution)
         }
-        perSession.set(sessionKey, (perSession.get(sessionKey) ?? 0) + contribution)
 
         // Fatigue (lookback window only).
         if (inLookback) {
