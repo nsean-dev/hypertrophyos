@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Test hygiene — flush async React updates in affected tests (2026-09-26):** Wrapped the deferred
+  save-promise releases in `act` for `CustomExerciseForm` and `ExerciseFeedbackControl`, and settled
+  the completed-workout report effect inside `act` in the affected `WorkoutDetail` tests. This is
+  test-only synchronization; app behavior and data contracts are unchanged. Focused tests **38/38
+  PASS** without `act(...)` warnings; full suite **142/142 files, 2,319/2,319 tests, unhandled=0
+  PASS**; lint, production build/public-build validation (**1,804 files; 1,746 exercise images**),
+  and `git diff --check` **PASS**. The full suite still emits `act(...)` warnings from Settings
+  tests, which need a separate trace. The build also reports a **742 KB minified entry chunk**
+  (**172 KB gzip**) over Vite's 500 KB warning threshold; assess separately for a real load-time
+  benefit before changing chunking.
+
 - **P3 — Explain the last-weight generator fallback (2026-09-26):** When only a prior working
   weight is available, Stage 5 already applies its conservative fixed step and rounds through the
   active equipment loading constraints, but the generated workout did not explain that choice.

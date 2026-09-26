@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -167,6 +167,8 @@ describe('ExerciseFeedbackControl', () => {
      * not this test failing to bite.
      */
     expect(mocks.saveExerciseFeedback).toHaveBeenCalledTimes(1)
-    release(null)
+    await act(async () => {
+      release(null)
+    })
   })
 })

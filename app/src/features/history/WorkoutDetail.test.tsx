@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -560,10 +560,15 @@ describe('WorkoutDetail', () => {
     expect(screen.getAllByText(/^Note:/)).toHaveLength(3)
   })
 
-  it('renders duration and cardio metrics for activity sets', () => {
+  it('renders duration and cardio metrics for activity sets', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(ACTIVITY_DATA)
+    const reportBuild = Promise.resolve(null)
+    mocks.buildEnhancedWorkoutReport.mockReturnValue(reportBuild)
 
     renderDetail()
+    await act(async () => {
+      await reportBuild
+    })
 
     const activityCard = screen.getByRole('link', { name: TREADMILL.name }).parentElement
     expect(activityCard).not.toBeNull()
@@ -995,20 +1000,30 @@ describe('WorkoutDetail in pounds', () => {
     vi.mocked(useSettings).mockReset().mockReturnValue({ ...SETTINGS, units: 'lb' })
   })
 
-  it('converts the session volume into the unit being displayed', () => {
+  it('converts the session volume into the unit being displayed', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const reportBuild = Promise.resolve(null)
+    mocks.buildEnhancedWorkoutReport.mockReturnValue(reportBuild)
 
     renderDetail()
+    await act(async () => {
+      await reportBuild
+    })
 
     // 980 kg is 2161 lb. Relabelling it would understate the session by well over half.
     expect(screen.getByText('2161 lb volume')).toBeVisible()
     expect(screen.queryByText('980 lb volume')).toBeNull()
   })
 
-  it('converts the weight on each logged set row', () => {
+  it('converts the weight on each logged set row', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    const reportBuild = Promise.resolve(null)
+    mocks.buildEnhancedWorkoutReport.mockReturnValue(reportBuild)
 
     renderDetail()
+    await act(async () => {
+      await reportBuild
+    })
 
     // 60 kg is 132.3 lb; the row states the unit alongside the number.
     expect(screen.getByText(/132\.3 lb/)).toBeVisible()

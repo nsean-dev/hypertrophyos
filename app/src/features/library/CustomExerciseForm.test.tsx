@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Exercise } from '../../types'
@@ -246,7 +246,9 @@ describe('CustomExerciseForm', () => {
      * not read a green run after a single-layer change as this test failing to bite.
      */
     expect(mocks.createCustomExercise).toHaveBeenCalledTimes(1)
-    release('custom_new')
+    await act(async () => {
+      release('custom_new')
+    })
   })
 
   it('sends the typed name through untouched so the catalog can judge it', async () => {
