@@ -142,6 +142,7 @@ Distribute the budget proportionally to emphasis, with sane floors/caps.
 sets(m) = round( working_set_budget × emphasis(m) / Σ emphasis )
 ```
 - **Floor:** a muscle that's included gets ≥ a minimum (e.g. 2–3 sets) or it's dropped entirely (no token 1-set entries).
+- If the remaining working-set budget is below that minimum, drop strength muscles entirely instead of emitting an undersized set block; enabled activity reservations can still remain in the workout.
 - **Cap:** per-muscle per-session cap (e.g. ≤ ~10 sets) to avoid dumping the whole budget on one fresh muscle.
 - **Compound credit:** because compound lifts hit multiple muscles, allocation is reconciled in Stage 4 (a bench press spends chest *and* triceps/shoulder sets), so the budget isn't double-counted.
 

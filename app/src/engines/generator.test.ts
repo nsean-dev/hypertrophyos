@@ -247,6 +247,18 @@ describe('generator', () => {
     expect(totalTargetSetCount(generated)).toBeLessThanOrEqual(expectedBudget)
   })
 
+  it('omits strength work when activity reservations leave less than the per-muscle floor', () => {
+    const plan = { ...PLAN, sessionDurationMin: 10, cardioEnabled: true }
+    const strengthBudget = setBudget(plan, GENERATOR_CONFIG) - GENERATOR_CONFIG.activityBudgetUnits
+    const allocation = allocateSets([4], freshRecovery(), strengthBudget, GENERATOR_CONFIG)
+    const generated = generateWorkout(input({ muscleGroupIds: [4], plan }))
+
+    expect(strengthBudget).toBeLessThan(GENERATOR_CONFIG.minSetsPerMuscle)
+    expect(allocation.sets.size).toBe(0)
+    expect(strengthTargetSetTotal(generated)).toBe(0)
+    expect(generated.exercises.some((item) => getExercise(item.exerciseId)?.category === 'cardio')).toBe(true)
+  })
+
   it.each([
     ['strength', 4, 6],
     ['build_muscle', 8, 15],

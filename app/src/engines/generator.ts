@@ -699,7 +699,7 @@ export function allocateSets(
   }
 
   const sets = new Map<number, number>()
-  if (budget <= 0) return { sets, notes }
+  if (budget < cfg.minSetsPerMuscle) return { sets, notes }
 
   // Rank included muscles by emphasis; drop the lowest until the floor fits the budget.
   let included = [...emphasis.keys()].sort((a, b) => emphasis.get(b)! - emphasis.get(a)!)

@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P2 — Enforce the generator's per-muscle set floor after activity reservations (2026-09-25):** A 10-minute Pick Muscles workout with cardio could leave one strength-budget unit. Stage 3 still allocated the two-set minimum, while Stage 4 emitted a one-set strength slot, contradicting the documented floor. The allocator now omits strength targets when the remaining budget cannot fund the configured minimum; enabled activity slots remain. Clarified the boundary in `Workout-Generator-Spec.md` and added a regression for both the allocation and generated workout.
+
+  Gates on this slice:
+
+  - Targeted low-budget regression — **PASS**.
+  - Generator tests — **PASS**, **87/87 tests**.
+  - `npm --prefix app run lint` — **PASS**.
+  - `npm --prefix app run test -- --run --maxWorkers=2` — **PASS**, **141/141 files** and
+    **2,307/2,307 tests**; test integrity reported `unhandled=0`.
+  - `npm --prefix app run build` — **PASS** (TypeScript, Vite, and public-build validation;
+    **1,804 files; 1,746 exercise images**).
+  - `git diff --check` — **PASS**.
+
 - **P2/P3 — Key recovery capacity to actual workout sessions (2026-09-25):** The recovery spec
   defines capacity from per-session work, but the engine grouped that work by local calendar day,
   merging separate same-day workouts and splitting a workout that crossed midnight. Capacity now
