@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useSyncExternalStore } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
       toArray: vi.fn(),
     },
   },
+  reportError: vi.fn(),
   archiveProgram: vi.fn(),
   addProgramDay: vi.fn(),
   addProgramDayFromTemplate: vi.fn(),
@@ -188,7 +189,7 @@ vi.mock('../../lib/muscleMap', () => ({
 }))
 
 vi.mock('../../ui/errors', () => ({
-  reportError: vi.fn(),
+  reportError: (...args: unknown[]) => mocks.reportError(...args),
   surface: (promise: Promise<unknown>) => promise,
 }))
 
@@ -239,6 +240,7 @@ beforeEach(() => {
   mocks.plan = makePlan()
   mocks.planRevision = 0
   mocks.planListeners.clear()
+  mocks.reportError.mockReset()
 })
 
 function makeProgram(overrides: Partial<Program> = {}): Program {
@@ -792,6 +794,48 @@ describe('PlanScreen plan input edges', () => {
       expect(document.activeElement).toBe(trigger)
     })
     expect(input.value).toBe('')
+  })
+
+  it('restores program import focus and retries a rejected additive import', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<PlanScreen />)
+    const trigger = screen.getByRole('button', { name: 'Import program' })
+    const input = container.querySelector<HTMLInputElement>(
+      'input[type="file"][accept=".json,application/json"]',
+    )
+    if (!input) throw new Error('Program file input was not rendered')
+    const contents = '{"program":true}'
+    const file = new File([contents], 'hypertrophyos-program.json', { type: 'application/json' })
+    const readFile = vi.fn().mockResolvedValue(contents)
+    Object.defineProperty(file, 'text', { value: readFile })
+    const error = new Error('Program import transaction failed')
+    mocks.importProgramJson.mockRejectedValueOnce(error).mockResolvedValueOnce(undefined)
+
+    trigger.focus()
+    await user.upload(input, file)
+
+    await waitFor(() => {
+      expect(mocks.importProgramJson).toHaveBeenCalledWith(contents)
+      expect(mocks.reportError).toHaveBeenLastCalledWith(
+        error,
+        'Could not import program',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+      expect(document.activeElement).toBe(trigger)
+    })
+    expect(input.value).toBe('')
+    expect(screen.queryByText('Program imported.')).not.toBeInTheDocument()
+
+    const retry = mocks.reportError.mock.calls[0]?.[2] as { onClick?: () => void } | undefined
+    if (!retry?.onClick) throw new Error('Program import error did not include a retry action')
+    await act(async () => retry.onClick?.())
+
+    await waitFor(() => {
+      expect(mocks.importProgramJson).toHaveBeenCalledTimes(2)
+      expect(mocks.importProgramJson).toHaveBeenLastCalledWith(contents)
+      expect(screen.getByText('Program imported.')).toBeVisible()
+    })
+    expect(readFile).toHaveBeenCalledTimes(2)
   })
 
   it('generates a multi-day program from the current plan without saved workouts', async () => {
