@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import { buildEnhancedWorkoutReport, enhancedReportToText } from './enhancedWorkoutReport'
 import { db } from '../db/db'
+import { getExercise } from '../db/content'
+import { estimateCalories } from '../engines/calories'
 import { computeRecovery } from '../engines/recovery'
 import { computeWeeklyTargets } from '../engines/targets'
 import { findPRSetIds, setEst1RM } from '../engines/strength'
-import type { ExerciseSet, Workout, WorkoutExercise } from '../types'
+import { totalVolumeKg } from './volume'
+import type { ExerciseSet, SetSegment, Workout, WorkoutExercise } from '../types'
 
 // Mock the database module
 vi.mock('../db/db', () => ({
@@ -838,11 +841,13 @@ describe('enhancedWorkoutReport', () => {
     mockReportFixture({ workout: { completedAt }, workoutExercises: [missing], sets: [set] })
     vi.mocked(findPRSetIds).mockImplementation(() => new Set(['missing-set']))
     vi.mocked(setEst1RM).mockReturnValue(100)
+    vi.mocked(findPRSetIds).mockClear()
 
     const report = await buildEnhancedWorkoutReport('current-workout')
 
     expect(report.exercises).toEqual([{ name: 'Unknown Exercise', sets: [expect.any(Object)] }])
     expect(report.prs).toEqual([])
+    expect(findPRSetIds).not.toHaveBeenCalled()
   })
 
   it('rejects missing workouts and honors explicit report settings', async () => {
@@ -992,6 +997,417 @@ describe('enhancedWorkoutReport', () => {
     expect(text).toContain('🟢 Low hint')
     expect(text).toContain('W1. 8 reps +3 partial x 110.2 lb (x2) · Warm-up - RIR 0, failure')
     expect(text).toContain('2. - · Timed')
+  })
+
+  it('keeps malformed source rows and derived fallbacks finite', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('malformed-slot', 'bench', 0)
+    const fractional = reportSet('fractional-set', slot.id, 0, completedAt, { reps: 0.1 })
+    const invalidLoggedAtA = reportSet('invalid-logged-at-a', slot.id, 1, Number.NaN)
+    const invalidLoggedAtB = reportSet('invalid-logged-at-b', slot.id, 2, Number.NaN)
+    const fixture = mockReportFixture({
+      workout: { completedAt },
+      workoutExercises: [slot],
+      sets: [fractional, invalidLoggedAtA, invalidLoggedAtB],
+    })
+
+    // The selected-workout query filters invalid timestamps, while the history query still sorts
+    // the raw rows first. Returning the raw history here exercises both non-finite comparator arms.
+    vi.mocked(db.exerciseSets.where).mockImplementation(((_index: string) => ({
+      equals: vi.fn((value: string) => ({
+        sortBy: vi.fn(() => Promise.resolve(
+          fixture.sets.filter((row) => row.workoutExerciseId === value),
+        )),
+      })),
+      anyOf: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+      between: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+    })) as never)
+    vi.mocked(totalVolumeKg).mockReturnValueOnce(Number.NaN)
+    vi.mocked(estimateCalories).mockReturnValueOnce(Number.NaN)
+    vi.mocked(db.settings.get).mockResolvedValue({ bodyweightKg: Number.NaN, units: 'kg' } as never)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report).toMatchObject({
+      volumeKg: 0,
+      calories: 0,
+      prs: [],
+      nextSessionHints: [],
+      muscleTargetProgress: { muscles: [] },
+      recoveryImpact: { muscles: [], overallRecovery: 100 },
+    })
+    expect(report.exercises[0].sets).toEqual([
+      expect.objectContaining({ reps: null }),
+    ])
+    expect(vi.mocked(computeRecovery).mock.calls.slice(-1)[0]?.[2]).toEqual(
+      expect.objectContaining({ bodyweightKg: 70 }),
+    )
+  })
+
+  it('sorts malformed history timestamps after finite timestamps from either comparator side', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+
+    for (const invalidFirst of [true, false]) {
+      const invalidSlot = reportWorkoutExercise('invalid-slot', 'bench', 0)
+      const validSlot = reportWorkoutExercise('valid-slot', 'bench', 1)
+      const invalid = reportSet('invalid-time', invalidSlot.id, 0, Number.NaN)
+      const valid = reportSet('valid-time', validSlot.id, 0, completedAt)
+      const sets = invalidFirst ? [invalid, valid] : [valid, invalid]
+      const fixture = mockReportFixture({
+        workout: { completedAt },
+        workoutExercises: [invalidSlot, validSlot],
+        sets,
+      })
+      vi.mocked(db.exerciseSets.where).mockImplementation(((_index: string) => ({
+        equals: vi.fn((value: string) => ({
+          sortBy: vi.fn(() => Promise.resolve(
+            fixture.sets.filter((row) => row.workoutExerciseId === value),
+          )),
+        })),
+        anyOf: vi.fn((values: string[]) => ({
+          toArray: vi.fn(() => Promise.resolve(
+            fixture.sets.filter((row) => values.includes(row.workoutExerciseId)),
+          )),
+        })),
+        between: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+      })) as never)
+      vi.mocked(db.workoutExercises.bulkGet).mockClear()
+
+      await buildEnhancedWorkoutReport('current-workout')
+
+      expect(db.workoutExercises.bulkGet).toHaveBeenCalledTimes(1)
+      expect(db.workoutExercises.bulkGet).toHaveBeenCalledWith([validSlot.id, invalidSlot.id])
+    }
+  })
+
+  it('ignores history rows whose workout slot cannot be resolved', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('known-slot', 'bench', 0)
+    const current = reportSet('current-set', slot.id, 0, completedAt)
+    const orphan = reportSet('orphan-set', 'missing-slot', 0, completedAt - 1000)
+    const fixture = mockReportFixture({
+      workout: { completedAt },
+      workoutExercises: [slot],
+      sets: [current, orphan],
+    })
+
+    // The secondary slot query intentionally returns an orphan row, while bulkGet can resolve
+    // only the selected slot. This covers both defensive history-map fallbacks in the report.
+    vi.mocked(db.exerciseSets.where).mockImplementation(((_index: string) => ({
+      equals: vi.fn((value: string) => ({
+        sortBy: vi.fn(() => Promise.resolve(
+          fixture.sets.filter((row) => row.workoutExerciseId === value),
+        )),
+      })),
+      anyOf: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+      between: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+    })) as never)
+    vi.mocked(findPRSetIds).mockImplementation((sets) => {
+      expect(sets.map((set) => set.id)).toEqual(['current-set'])
+      return new Set(['current-set'])
+    })
+    vi.mocked(setEst1RM).mockReturnValue(100)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.prs).toEqual([
+      expect.objectContaining({ exerciseId: 'bench', value: 100 }),
+    ])
+    expect(report.prs).toHaveLength(1)
+  })
+
+  it('keeps an exercise detail row when its current set mapping is inconsistent', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('known-slot', 'bench', 0)
+    const orphanCurrent = reportSet('orphan-current', 'missing-slot', 0, completedAt)
+    const fixture = mockReportFixture({
+      workout: { completedAt },
+      workoutExercises: [slot],
+      sets: [orphanCurrent],
+    })
+
+    vi.mocked(db.exerciseSets.where).mockImplementation(((_index: string) => ({
+      equals: vi.fn(() => ({ sortBy: vi.fn(() => Promise.resolve(fixture.sets)) })),
+      anyOf: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+      between: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(fixture.sets)) })),
+    })) as never)
+    vi.mocked(findPRSetIds).mockClear()
+    vi.mocked(db.workoutExercises.where).mockClear()
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.exercises[0]).toMatchObject({
+      name: 'Mock bench',
+      sets: [expect.objectContaining({ reps: 8 })],
+    })
+    expect(report.prs).toEqual([])
+    expect(findPRSetIds).not.toHaveBeenCalled()
+    expect(db.workoutExercises.where).not.toHaveBeenCalledWith('exerciseId')
+  })
+
+  it('retains the current set as a PR baseline when no related slots are indexed', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('known-slot', 'bench', 0)
+    const current = reportSet('current-set', slot.id, 0, completedAt, { multiplier: 0 })
+    mockReportFixture({ workout: { completedAt }, workoutExercises: [slot], sets: [current] })
+
+    vi.mocked(db.workoutExercises.where).mockImplementation(((index: string) => ({
+      equals: vi.fn(() => ({
+        sortBy: vi.fn(() => Promise.resolve(index === 'workoutId' ? [slot] : [])),
+      })),
+      anyOf: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve([])) })),
+    })) as never)
+    vi.mocked(findPRSetIds).mockReturnValue(new Set(['current-set']))
+    vi.mocked(setEst1RM).mockReturnValue(101)
+    vi.mocked(db.exerciseSets.where).mockClear()
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.prs).toEqual([
+      expect.objectContaining({
+        value: 101,
+        setDetails: expect.objectContaining({ multiplier: 1 }),
+      }),
+    ])
+    expect(vi.mocked(db.exerciseSets.where).mock.calls
+      .filter(([index]) => String(index) === 'workoutExerciseId')).toHaveLength(1)
+  })
+
+  it('emits one PR when an inconsistent source repeats the same set id', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const firstSlot = reportWorkoutExercise('first-slot', 'bench', 0)
+    const secondSlot = reportWorkoutExercise('second-slot', 'bench', 1)
+    const first = reportSet('duplicate-set', firstSlot.id, 0, completedAt)
+    const second = reportSet('duplicate-set', secondSlot.id, 0, completedAt)
+    mockReportFixture({
+      workout: { completedAt },
+      workoutExercises: [firstSlot, secondSlot],
+      sets: [first, second],
+    })
+    vi.mocked(findPRSetIds).mockReturnValue(new Set(['duplicate-set']))
+    vi.mocked(setEst1RM).mockReturnValue(100)
+    vi.mocked(setEst1RM).mockClear()
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.prs).toHaveLength(1)
+    expect(setEst1RM).toHaveBeenCalledTimes(1)
+  })
+
+  it('omits a PR when current exercise metadata disappears after qualification', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('known-slot', 'bench', 0)
+    const current = reportSet('current-set', slot.id, 0, completedAt)
+    mockReportFixture({ workout: { completedAt }, workoutExercises: [slot], sets: [current] })
+    const knownExercise = {
+      id: 'bench',
+      name: 'Mock bench',
+      muscles: [{ muscleGroupId: 1, role: 'primary', weight: 1 }],
+    }
+    vi.mocked(getExercise)
+      .mockImplementationOnce(() => knownExercise as never)
+      .mockImplementationOnce(() => knownExercise as never)
+      .mockImplementationOnce(() => undefined)
+    vi.mocked(findPRSetIds).mockReturnValue(new Set(['current-set']))
+    vi.mocked(setEst1RM).mockReturnValue(100)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.exercises[0].name).toBe('Mock bench')
+    expect(report.prs).toEqual([])
+  })
+
+  it('sanitizes invalid target values and sorts equal muscle groups deterministically', async () => {
+    mockReportFixture()
+    vi.mocked(computeWeeklyTargets).mockReturnValue({
+      overallPct: 18,
+      muscles: [
+        { muscleGroupId: 2, target: Number.NaN, completed: -1 },
+        { muscleGroupId: 1, target: 0, completed: 5 },
+        { muscleGroupId: 1, target: 10, completed: 5 },
+      ],
+    })
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.muscleTargetProgress.muscles.map((muscle) => ({
+      muscleGroupId: muscle.muscleGroupId,
+      target: muscle.target,
+      completed: muscle.completed,
+      progressPct: muscle.progressPct,
+      status: muscle.status,
+    }))).toEqual([
+      { muscleGroupId: 1, target: 0, completed: 5, progressPct: 0, status: 'behind' },
+      { muscleGroupId: 1, target: 10, completed: 5, progressPct: 50, status: 'behind' },
+      { muscleGroupId: 2, target: 0, completed: 0, progressPct: 0, status: 'behind' },
+    ])
+    expect(report.nextSessionHints.find((hint) => hint.type === 'muscle_focus')?.message)
+      .toBe('Chest is behind weekly target (0%)')
+  })
+
+  it('formats recovery fallbacks and all equal-value sort tie-breaks', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    mockReportFixture({ workout: { completedAt } })
+    vi.mocked(computeRecovery).mockReturnValue([
+      { muscleGroupId: 2, recoveredPct: 80, fatigue: 1, lastTrainedAt: completedAt },
+      { muscleGroupId: 2, recoveredPct: 81, fatigue: 1, lastTrainedAt: completedAt },
+      { muscleGroupId: 1, recoveredPct: 50, fatigue: 1, lastTrainedAt: completedAt },
+      { muscleGroupId: 3, recoveredPct: 50, fatigue: 1, lastTrainedAt: completedAt },
+      { muscleGroupId: 4, recoveredPct: 100, fatigue: 0, lastTrainedAt: completedAt },
+      { muscleGroupId: 5, recoveredPct: Number.NaN, fatigue: 0, lastTrainedAt: completedAt },
+    ] as never)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+    const nameFor = (muscleGroupId: number) => report.recoveryImpact.muscles
+      .find((muscle) => muscle.muscleGroupId === muscleGroupId)?.muscleName
+
+    expect(report.recoveryImpact.muscles.map((muscle) => muscle.muscleGroupId))
+      .toEqual([1, 2, 2, 3, 4, 5])
+    expect(report.recoveryImpact.muscles
+      .filter((muscle) => muscle.muscleGroupId === 2)
+      .map((muscle) => muscle.recoveredPct)).toEqual([80, 81])
+    expect(report.recoveryImpact.muscles.find((muscle) => muscle.muscleGroupId === 5))
+      .toEqual(expect.objectContaining({ recoveredPct: 100, status: 'fresh' }))
+    expect(report.recoveryImpact.mostFatiguedMuscles).toEqual([
+      nameFor(1),
+      nameFor(3),
+    ])
+    expect(report.recoveryImpact.mostFreshMuscles).toEqual([
+      nameFor(4),
+      nameFor(5),
+    ])
+    expect(report.nextSessionHints).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        type: 'recovery_advisory',
+        priority: 'medium',
+        message: expect.stringContaining('50% recovered'),
+      }),
+    ]))
+  })
+
+  it('keeps the defensive missing-most-fatigued guard observable', async () => {
+    mockReportFixture()
+    vi.mocked(computeRecovery).mockReturnValue([
+      { muscleGroupId: 1, recoveredPct: 50, fatigue: 1, lastTrainedAt: 1 },
+      { muscleGroupId: 2, recoveredPct: 100, fatigue: 0, lastTrainedAt: null },
+    ] as never)
+
+    const nativeSort = Array.prototype.sort
+    const sortSpy = vi.spyOn(Array.prototype, 'sort')
+    let allFatiguedSortCalls = 0
+    sortSpy.mockImplementation(function (this: unknown[], compareFn) {
+      const sorted = nativeSort.call(this, compareFn)
+      const allFatigued = this.length > 0 && this.every((value) => (
+        typeof value === 'object' && value != null && 'status' in value && value.status === 'fatigued'
+      ))
+      if (allFatigued) {
+        allFatiguedSortCalls += 1
+        return allFatiguedSortCalls === 2 ? [] : sorted
+      }
+      return sorted
+    })
+
+    let report
+    try {
+      report = await buildEnhancedWorkoutReport('current-workout')
+    } finally {
+      sortSpy.mockRestore()
+    }
+
+    expect(allFatiguedSortCalls).toBe(2)
+    expect(report.recoveryImpact.mostFatiguedMuscles).toEqual(['Chest'])
+    expect(report.nextSessionHints).not.toEqual(expect.arrayContaining([
+      expect.objectContaining({ message: expect.stringContaining('Chest is fatigued') }),
+    ]))
+    expect(report.nextSessionHints).toEqual(expect.arrayContaining([
+      expect.objectContaining({ message: 'Overall recovery is 75%' }),
+    ]))
+  })
+
+  it('reports a timed activity-only workout without strength-derived sections', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const slot = reportWorkoutExercise('activity-slot', 'activity', 0)
+    const timed = reportSet('timed-set', slot.id, 0, completedAt, {
+      reps: null,
+      weightKg: null,
+      durationS: 90,
+      setType: 'timed',
+    })
+    mockReportFixture({ workout: { completedAt }, workoutExercises: [slot], sets: [timed] })
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report).toMatchObject({
+      completedExerciseCount: 1,
+      volumeKg: 0,
+      calories: 0,
+      prs: [],
+      muscleTargetProgress: { muscles: [] },
+      recoveryImpact: { muscles: [], overallRecovery: 100 },
+      nextSessionHints: [],
+    })
+    expect(report.exercises[0].sets[0]).toMatchObject({ reps: null, setType: 'timed' })
+    expect(enhancedReportToText(report)).toContain('1 exercises - 0 kg volume')
+  })
+
+  it('includes drop and myo child bouts in volume while retaining two logical sets', async () => {
+    const completedAt = Date.parse('2026-08-17T12:00:00-07:00')
+    const dropSlot = reportWorkoutExercise('drop-slot', 'drop-exercise', 0)
+    const myoSlot = reportWorkoutExercise('myo-slot', 'myo-exercise', 1)
+    const dropParent = reportSet('drop-parent', dropSlot.id, 0, completedAt, {
+      reps: 10,
+      weightKg: 40,
+      multiplier: 2,
+      setType: 'drop',
+    })
+    const myoParent = reportSet('myo-parent', myoSlot.id, 0, completedAt, {
+      reps: 8,
+      weightKg: 30,
+      setType: 'myo',
+    })
+    const segments: SetSegment[] = [
+      {
+        id: 'drop-child',
+        exerciseSetId: dropParent.id,
+        segmentIndex: 0,
+        reps: 6,
+        weightKg: 20,
+        partialReps: null,
+        rir: null,
+        hitFailure: false,
+        restSeconds: 15,
+        loggedAt: completedAt,
+      },
+      {
+        id: 'myo-child',
+        exerciseSetId: myoParent.id,
+        segmentIndex: 0,
+        reps: 3,
+        weightKg: 15,
+        partialReps: null,
+        rir: null,
+        hitFailure: false,
+        restSeconds: 15,
+        loggedAt: completedAt,
+      },
+    ]
+    mockReportFixture({
+      workout: { completedAt },
+      workoutExercises: [dropSlot, myoSlot],
+      sets: [dropParent, myoParent],
+    })
+    vi.mocked(db.exerciseSetSegments.where).mockImplementationOnce(() => ({
+      anyOf: vi.fn(() => ({ toArray: vi.fn(() => Promise.resolve(segments)) })),
+    }) as never)
+
+    const report = await buildEnhancedWorkoutReport('current-workout')
+
+    expect(report.volumeKg).toBe(1325)
+    expect(report.completedExerciseCount).toBe(2)
+    const recoveryCall = vi.mocked(computeRecovery).mock.calls.slice(-1)[0]
+    expect(recoveryCall?.[2].segmentsBySet).toEqual(expect.any(Map))
+    expect(recoveryCall?.[2].segmentsBySet?.get(dropParent.id)).toEqual([segments[0]])
+    expect(recoveryCall?.[2].segmentsBySet?.get(myoParent.id)).toEqual([segments[1]])
   })
 })
 

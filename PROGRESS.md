@@ -5843,3 +5843,53 @@ Gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- --run --m
 PASS (2268/2268 tests, 141/141 files, unhandled=0); `npm --prefix app run build` PASS
 (`tsc -b`, Vite, and public-build check: 1804 files / 1746 exercise images); `git diff --check`
 PASS. Coverage output remains uncommitted.
+
+## 2026-09-25 - P4: cover remaining enhanced report arms (baseline inventory)
+
+Fresh V8 coverage before this change measured `app/src/lib/enhancedWorkoutReport.ts` at **196/221
+branch arms**, leaving 25 arms in partially-covered branch points. The exact uncovered arms were:
+
+- `positiveWhole`: `rounded > 0 ? rounded : null` false arm (`:114`).
+- `compareExerciseSets`: non-finite `a.loggedAt` and `b.loggedAt` fallbacks in
+  `Number.isFinite(...) ? loggedAt : Number.POSITIVE_INFINITY` (`:143-144`).
+- `safeWorkoutVolume`: `finiteNonNegative(contribution) ?? 0` fallback (`:155`).
+- `buildEnhancedWorkoutReport`: missing history slot (`if (we)` false, `:259`); unmapped current
+  set exercise (`exerciseId == null ? [] : [exerciseId]` empty arm, `:279`); no related same-
+  exercise slots (`if (relatedSlotIds.length > 0)` false, `:292`); invalid bodyweight fallback
+  (`finitePositive(requestedBodyweightKg) ?? 70`, `:310`); and invalid calorie fallback
+  (`finiteNonNegative(estimateCalories(...)) ?? 0`, `:329`).
+- `detectPRs`: missing history exercise mapping (`if (!exerciseId)` true/continue arm, `:418`);
+  duplicate/already-emitted or otherwise ineligible current set (`if (!isReportWorkingSet(set) ||
+  emittedSetIds.has(set.id))` true/continue arm, `:442`); missing current exercise metadata
+  (`if (!exercise)` true/continue arm, `:446`); and invalid PR multiplier fallback
+  (`finitePositive(set.multiplier) ?? 1`, `:458`).
+- `computeMuscleTargetProgress`: invalid target and completed fallbacks (`:486-487`), zero-target
+  progress branch (`target > 0 ? ... : 0`, `:488`), and equal-group muscle-name sort tie-break
+  (`:502`).
+- `computeRecoveryImpact`: invalid recovered-percent fallback (`:539`), equal-group muscle sort
+  tie-break (`:558`), equal-recovery fatigued sort tie-break (`:568`), equal-recovery fresh sort
+  tie-break (`:574`).
+- `generateNextSessionHints`: equal-progress behind-muscle sort tie-break (`:599`), absent
+  `mostFatigued` guard arm (`if (mostFatigued)`, `:615`), and medium-priority recovery advisory
+  arm (`mostFatigued.recoveredPct < 30 ? 'high' : 'medium'`, `:618`).
+
+## Completion
+
+Fresh V8 coverage is **221/221 branch arms** for `app/src/lib/enhancedWorkoutReport.ts`, up
+from **196/221**; coverage output remains uncommitted. The report tests now assert the malformed
+input fallbacks, orphan/unmapped history behavior, PR eligibility and de-duplication, target and
+recovery ordering, hint tie/guard/priority boundaries, timed-only workouts, and grouped drop/myo
+volume. Pound display remains covered by the existing report tests. No production code or spec
+change was needed.
+
+Mutation checks killed for every remaining branch point inventoried above: both invalid timestamp
+comparator operands; rep rounding and volume/bodyweight/calorie fallbacks; missing slots, unmapped
+current exercises, and absent related history; PR history mapping, duplicate-set, metadata, and
+multiplier guards; invalid target/completed values, zero targets, and target sorting; recovery
+fallbacks and recovery/fatigued/fresh tie-breaks; and hint ordering, the missing-most-fatigued
+guard, and the 50% medium-priority boundary.
+
+Required gates: `npm --prefix app run lint` PASS; `npm --prefix app run test -- --run
+--maxWorkers=2` PASS (2,280/2,280 tests, 141/141 files, unhandled=0); `npm --prefix app run build`
+PASS (TypeScript, Vite, and public-build check: 1,804 files / 1,746 exercise images); `git diff
+--check` PASS. The coverage run also passed all 2,280 tests across 141 files.
