@@ -161,6 +161,10 @@ For each muscle needing sets, pick exercises from the DB.
 
 **Rank** the filtered pool:
 - **Compound-first:** prefer `mechanic = compound` early (better time-efficiency, multi-muscle credit), isolation later.
+- **Equipment and variability points:** compound preference, equipment tiers, and familiar-versus-novel
+  exercise bonuses are soft ranking weights held in the generator's single selection-score config.
+  They rank only candidates that already passed the eligibility, recovery, feedback, and deduplication
+  rules; they never override those constraints.
 - **Fitness discipline:** apply the configured `fitness_discipline` movement bonus after the
   compound/equipment/coverage baseline. `general_fitness` is neutral; `bodybuilding` favors
   targeted isolation work; `powerlifting` favors compound work and bench/squat/deadlift
@@ -301,7 +305,8 @@ The **Swap / Replace** actions reuse Stages 4–5. The session-level "Replace ex
 - recovery thresholds (drop muscle below X% recovered)
 - progression step sizes and rep ranges per goal
 - fitness-discipline movement bonuses (compound/isolation and recognized lift patterns)
-- variability penalty/bonus weights
+- compound/equipment/variability selection-score weights
+- the weekly weighted-target credit used for the session-capacity warning
 - recommend-more / recommend-less / exclude / rating selection weights
 - warm-up ramp percentages
 - timed-interval target duration and interval set count

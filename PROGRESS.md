@@ -2,6 +2,17 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Engine config — centralize generator selection-score weights (2026-09-26):** Moved the existing
+  compound bonus, equipment tiers/fallback, consistent/varied/balanced bonuses, and weekly weighted-
+  target credit into `GENERATOR_CONFIG`; defaults and generated ranking behavior are unchanged.
+  Updated `Workout-Generator-Spec.md` to make these soft preferences and tunable weights explicit.
+  Added custom-config tests for each score family and the weekly-capacity warning. Generator tests
+  **91/91 PASS**; full suite **142/142 files, 2,332/2,332 tests, unhandled=0 PASS**; lint,
+  TypeScript/production build, public-build validation (**1,804 files; 1,746 exercise images**),
+  and `git diff --check` **PASS**. The existing entry-chunk warning remains **742.36 KB minified /
+  172.47 KB gzip**. The rep-range and secondary-scoring wording questions in the design-sync note
+  remain open; do not change their behavior without settling the written intent.
+
 - **Design-sync follow-up — remaining generator/strength drift (2026-09-26):** The previously
   logged PWA update and restore-disclosure findings are closed by `5f97e9c` and `2f491d3`.
   Three contract mismatches remain from this read-only pass:

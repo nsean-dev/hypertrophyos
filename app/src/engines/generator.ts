@@ -155,28 +155,22 @@ const STRENGTH_CATEGORIES = new Set([
 const MIN_CIRCUIT_MEMBERS = 2
 type ActivityCategory = 'cardio' | 'stretching'
 
-// Equipment quality tier: prefer standard gym lifts (barbell/dumbbell/machine) over
-// odd "other"/band movements, so a real squat outranks a sled drag on a tie.
-const EQUIPMENT_TIER: Record<string, number> = {
-  barbell: 40,
-  dumbbell: 36,
-  machine: 32,
-  cable: 28,
-  'e-z curl bar': 26,
-  kettlebells: 20,
-  'body only': 18,
-  bands: 10,
-  'medicine ball': 8,
-  'exercise ball': 8,
-  'foam roll': 0,
-  other: 6,
-}
-
 interface DisciplineRankBonuses {
   compound: number
   isolation: number
   powerliftingMovement: number
   olympicMovement: number
+}
+
+export interface ExerciseSelectionScoringConfig {
+  /** Soft points for compound movements and known equipment tiers. */
+  compoundBonus: number
+  equipmentTierByType: Readonly<Record<string, number>>
+  unknownEquipmentBonus: number
+  /** Soft points for familiar/novel exercise preferences. */
+  recentlyUsedBonus: number
+  variedNoveltyBonus: number
+  balancedBonus: number
 }
 
 export interface GeneratorConfig {
@@ -242,6 +236,10 @@ export interface GeneratorConfig {
   preferredForceByRegion: Record<Region, string | null>
   /** Movement-selection bias for the plan's fitness discipline. */
   disciplineRankBonuses: Record<FitnessDiscipline, DisciplineRankBonuses>
+  /** Soft candidate-ranking points; never override hard eligibility or recovery constraints. */
+  selectionScoring: ExerciseSelectionScoringConfig
+  /** Estimated weighted target-set credit per working set for the weekly-capacity warning. */
+  weeklyTargetCreditPerWorkingSet: number
 }
 
 export interface WarmupRamp {
@@ -253,6 +251,29 @@ export type RestMovement = 'compound' | 'isolation' | 'other'
 
 export const GENERATOR_CONFIG: GeneratorConfig = {
   utilization: 0.8,
+  selectionScoring: {
+    compoundBonus: 60,
+    // Standard equipment ranks above less-specific options when higher-priority scores tie.
+    equipmentTierByType: {
+      barbell: 40,
+      dumbbell: 36,
+      machine: 32,
+      cable: 28,
+      'e-z curl bar': 26,
+      kettlebells: 20,
+      'body only': 18,
+      bands: 10,
+      'medicine ball': 8,
+      'exercise ball': 8,
+      'foam roll': 0,
+      other: 6,
+    },
+    unknownEquipmentBonus: 12,
+    recentlyUsedBonus: 25,
+    variedNoveltyBonus: 25,
+    balancedBonus: 12,
+  },
+  weeklyTargetCreditPerWorkingSet: 2,
   avgSetSeconds: 40,
   // A warm-up set is a few light reps with a short breather, not a working set. These are
   // deliberately conservative: under-costing warm-ups is what let sessions overrun, but
@@ -517,14 +538,14 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
    * clock has no room for. Reporting a per-muscle cap as the only obstacle therefore tells the user
    * the wrong thing about why their Targets tab never fills.
    *
-   * `weightedCreditPerSet` is deliberately generous (2.0 vs the ~1.8 measured): a working set earns
-   * 1.0 for its primary muscle plus 0.5 per secondary. Over-estimating what a set delivers means
-   * this warns only when the shortfall is real and structural, never on a borderline schedule.
+   * `weeklyTargetCreditPerWorkingSet` is deliberately generous (default 2.0 vs the ~1.8 measured):
+   * a working set earns 1.0 for its primary muscle plus 0.5 per secondary. Over-estimating what a
+   * set delivers means this warns only when the shortfall is real and structural, never on a
+   * borderline schedule.
    */
   const weeklyWorkingSets = sessions * setBudget(plan, cfg)
   const totalWeeklyTarget = MUSCLE_GROUPS.reduce((sum, group) => sum + (targets.get(group.id) ?? 0), 0)
-  const weightedCreditPerSet = 2
-  const deliverable = weeklyWorkingSets * weightedCreditPerSet
+  const deliverable = weeklyWorkingSets * cfg.weeklyTargetCreditPerWorkingSet
   if (totalWeeklyTarget > 0 && deliverable < totalWeeklyTarget) {
     const shortfallPct = Math.round((1 - deliverable / totalWeeklyTarget) * 100)
     reasons.push(
@@ -828,17 +849,22 @@ export function rankExercise(
   focusOrder?: ReadonlyMap<string, number>,
   targetMuscleId?: number,
 ): number {
-  let score = ex.mechanic === 'compound' ? 60 : 0
-  score += EQUIPMENT_TIER[ex.equipment ?? ''] ?? 12 // standard equipment beats odd/other
+  let score = ex.mechanic === 'compound' ? cfg.selectionScoring.compoundBonus : 0
+  score += cfg.selectionScoring.equipmentTierByType[ex.equipment ?? ''] ??
+    cfg.selectionScoring.unknownEquipmentBonus
   // Annotation count measures source coverage, not movement quality. Reward a candidate
   // when the requested primary muscle accounts for more of its weighted involvement.
   score += cfg.primaryMuscleFocusBonus * primaryMuscleInvolvementShare(ex, targetMuscleId)
   score += primaryForceAlignment(ex, targetMuscleId, cfg)
   score += fitnessDisciplineBonus(ex, discipline, cfg)
   const usedRecently = recent.has(ex.id)
-  if (variability === 'consistent') score += usedRecently ? 25 : 0
-  else if (variability === 'varied') score += usedRecently ? 0 : 25
-  else score += 12 // balanced
+  if (variability === 'consistent') {
+    score += usedRecently ? cfg.selectionScoring.recentlyUsedBonus : 0
+  } else if (variability === 'varied') {
+    score += usedRecently ? 0 : cfg.selectionScoring.variedNoveltyBonus
+  } else {
+    score += cfg.selectionScoring.balancedBonus
+  }
   const focusIndex = focusOrder?.get(ex.id)
   if (focusIndex != null) score += cfg.focusExerciseBonus - focusIndex
   score += scoreExerciseFeedback(feedbackById?.get(ex.id), cfg)

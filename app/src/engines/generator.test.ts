@@ -449,6 +449,19 @@ describe('generator', () => {
     expect(gen.generationReasons.some((reason) => reason.startsWith('Weekly target warning:'))).toBe(true)
   })
 
+  it('uses the configured weighted-set estimate in the weekly volume warning', () => {
+    const defaultWarning = generateWorkout(input({ day: 'push' })).generationReasons.find((reason) =>
+      reason.startsWith('Weekly volume warning:'),
+    )
+    const zeroCreditWarning = generateWorkout(input({
+      day: 'push',
+      config: { ...GENERATOR_CONFIG, weeklyTargetCreditPerWorkingSet: 0 },
+    })).generationReasons.find((reason) => reason.startsWith('Weekly volume warning:'))
+
+    expect(defaultWarning).toMatch(/covers at most ~\d+/)
+    expect(zeroCreditWarning).toContain('covers at most ~0 of')
+  })
+
   it('applies transparent movement preferences for each fitness discipline', () => {
     const isolation = EXERCISES.find((exercise) => exercise.name === 'Dumbbell Bicep Curl')
     const powerlifting = EXERCISES.find((exercise) => exercise.name === 'Barbell Bench Press - Medium Grip')
@@ -573,6 +586,67 @@ describe('generator', () => {
 
     expect(first).toEqual(second)
     expect(new Set(exerciseIds).size).toBe(exerciseIds.length)
+  })
+
+  it('uses the configured compound, equipment, and variability ranking weights', () => {
+    const exercise = EXERCISES.find((candidate) => candidate.name === 'Barbell Bench Press - Medium Grip')
+    if (!exercise) throw new Error('ranking fixture exercise is missing')
+    const rank = (
+      variability: PlanConfig['exerciseVariability'],
+      recent: Set<string>,
+      config: typeof GENERATOR_CONFIG,
+      candidate = exercise,
+    ) => rankExercise(
+      candidate,
+      recent,
+      variability,
+      undefined,
+      'general_fitness',
+      config,
+    )
+
+    const noVariabilityBonuses = {
+      ...GENERATOR_CONFIG,
+      selectionScoring: {
+        ...GENERATOR_CONFIG.selectionScoring,
+        recentlyUsedBonus: 0,
+        variedNoveltyBonus: 0,
+        balancedBonus: 0,
+      },
+    }
+    expect(
+      rank('consistent', new Set([exercise.id]), GENERATOR_CONFIG) -
+        rank('consistent', new Set([exercise.id]), noVariabilityBonuses),
+    ).toBe(25)
+    expect(
+      rank('varied', new Set(), GENERATOR_CONFIG) -
+        rank('varied', new Set(), noVariabilityBonuses),
+    ).toBe(25)
+    expect(
+      rank('balanced', new Set(), GENERATOR_CONFIG) -
+        rank('balanced', new Set(), noVariabilityBonuses),
+    ).toBe(12)
+
+    const noCompoundOrEquipmentBonus = {
+      ...GENERATOR_CONFIG,
+      selectionScoring: {
+        ...GENERATOR_CONFIG.selectionScoring,
+        compoundBonus: 0,
+        equipmentTierByType: { barbell: 0 },
+      },
+    }
+    expect(
+      rank('balanced', new Set(), GENERATOR_CONFIG) -
+        rank('balanced', new Set(), noCompoundOrEquipmentBonus),
+    ).toBe(100)
+    const noUnknownEquipmentBonus = {
+      ...GENERATOR_CONFIG,
+      selectionScoring: { ...GENERATOR_CONFIG.selectionScoring, unknownEquipmentBonus: 0 },
+    }
+    expect(
+      rank('balanced', new Set(), GENERATOR_CONFIG, { ...exercise, equipment: 'unlisted' }) -
+        rank('balanced', new Set(), noUnknownEquipmentBonus, { ...exercise, equipment: 'unlisted' }),
+    ).toBe(12)
   })
 
   it('ranks primary chest presses above annotation-broad pullovers in the real candidate pool', () => {
