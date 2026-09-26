@@ -162,6 +162,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/testSetup.ts'],
+    // UI tests drive full screens through jsdom; on 2-4 vCPU CI runners with the whole suite
+    // running in parallel, a few take longer than Vitest's 5 s default without hanging.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json'],
