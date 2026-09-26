@@ -75,7 +75,7 @@ Design docs live in **`docs/specs/`**. Private competitor research lives in `doc
 - ✅ **P1 — Tracker:** library, logging, rest timer, history, CSV import/export, Dexie. *(committed)*
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
-- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md` and the private market research in `docs/private/`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The full upstream exercise-photo catalog is bundled; real-device install/quota/update/eviction validation remains.
+- ⬜ **P4 — Local-first parity & PWA:** work comes only from open GitHub issues (see *Autonomous loop rules*). Background: `docs/specs/Free-First-Launch-Plan.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The full upstream exercise-photo catalog is bundled; real-device install/quota/update/eviction validation remains.
 - ⬜ **P5 — Native/platform & optional sync/community:** accounts/sync, app stores, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
 - ⬜ **Content/data tasks:** enrich the remaining secondary-muscle rows, validate the bundled exercise-image catalog on real devices, and fill remaining instruction/mechanic/force metadata gaps.
 
@@ -93,6 +93,18 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 - **Repeatable workflows:** Codex-readable project skills in `.agents/skills/` (`spec-driven-build`, `source-command-design-sync`, `feature-build`); portable workflow notes in `.agents/workflows/` including `loop.md`. Legacy Claude slash commands remain in `.claude/commands/` (`/implement-next-phase`, `/design-sync`, `/log-progress`, `/loop`).
 
 ---
+
+## Autonomous loop rules (dispatcher / scheduled runs)
+
+These override any open-ended goal elsewhere in this file or in `.agents/`.
+
+1. **Work only from open GitHub issues labelled `agent-ready`.** Take the oldest one. If none are open, **stop immediately** and report "no agent-ready issues". Do not invent tasks.
+2. **Do not open new review, audit, or regression-test tasks yourself.** If you notice a real problem, write it down as a proposed issue in your final message, and a human decides whether to file it.
+3. **One issue per run.** Work on a branch, open a PR that references the issue, then stop. Never push directly to `main`.
+4. **Done means GitHub CI is green on the PR.** If CI fails, you get at most two fix attempts, then stop and comment on the PR with what is blocking.
+5. **Design questions go to a human.** If a spec and the code disagree on product intent (not a plain bug), comment on the issue with the options and stop. Do not pick one yourself.
+6. **`PROGRESS.md` gets one short entry per merged PR:** what changed and any decision made. No test-count reports or verification transcripts; CI records those.
+7. **Budget:** at most 5 runs per day. Stop early after two runs in a row that end without a merged PR.
 
 ## How Cowork ↔ Codex stay in sync
 
