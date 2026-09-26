@@ -2,6 +2,15 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Startup-bundle review — no chunking change justified yet (2026-09-26):** All feature routes in
+  `App.tsx` are already lazy-loaded. The remaining entry payload includes the exercise catalog
+  through `hydrateCustomExercises`, which startup runs before selecting onboarding or the normal
+  router. The entry is **742.36 KB minified / 172.46 KB gzip**; the 500 KB Vite warning is based on
+  minified size, not the transferred gzip size. A local Qwen3.6 review agreed that moving the
+  required startup hydration behind another dynamic import risks adding a request/latency without
+  proving better first useful paint. No chunk configuration or warning threshold was changed.
+  Revisit only with cold-load FCP/LCP measurements on representative mobile/slow-network profiles.
+
 - **Settings test hygiene — settle mount-time storage checks (2026-09-26):** The `Settings` mount
   effect resolves storage-protection and quota checks asynchronously; synchronous tests were ending
   while those React state updates were pending. Added a test helper that waits for both visible
