@@ -1270,6 +1270,82 @@ describe('WorkoutHome paused sessions', () => {
     })
   })
 
+  it('keeps the saved exercise available and retries after a replacement write fails', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-upper',
+        name: 'Upper day',
+        notes: null,
+        source: 'from_workout',
+        sourceWorkoutId: 'w-old',
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 1,
+    }
+    const slot: TemplateExercise = {
+      id: 'te-bench',
+      templateId: 'wt-upper',
+      exerciseId: 'bench',
+      orderIndex: 0,
+      isFocus: true,
+      supersetGroup: null,
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 80,
+      targetDurationS: null,
+      warmupSets: [{ reps: 5, weightKg: 40 }],
+      restSeconds: 90,
+    }
+    const error = new Error('Template write failed')
+    mocks.getExercise.mockReturnValue({ id: 'bench', name: 'Bench Press' })
+    mocks.listReplacementCandidates.mockReturnValue([
+      {
+        exercise: { id: 'replacement', name: 'Incline Press' },
+        score: 100,
+        reasons: ['Shares primary Chest', 'Same compound movement'],
+      },
+    ])
+    mocks.replaceTemplateExercise
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce(undefined)
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return [slot]
+      return []
+    }) as never)
+    const user = userEvent.setup()
+
+    render(<WorkoutHome />)
+    await user.click(screen.getByRole('button', { name: 'Edit' }))
+    const row = screen.getByText('Bench Press').closest('li')
+    if (!row) throw new Error('Saved exercise row was not rendered')
+    await user.click(within(row).getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: /Incline Press/ }))
+
+    await waitFor(() => {
+      expect(mocks.reportError).toHaveBeenCalledWith(
+        error,
+        'Could not replace saved exercise',
+        expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+      )
+    })
+    expect(mocks.replaceTemplateExercise).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Bench Press')).toBeVisible()
+    expect(screen.getByText('Choose a similar exercise')).toBeVisible()
+
+    const retry = mocks.reportError.mock.calls[0]?.[2] as { onClick?: () => void } | undefined
+    if (!retry?.onClick) throw new Error('Replacement error did not include a retry action')
+    await act(async () => retry.onClick?.())
+
+    await waitFor(() => expect(mocks.replaceTemplateExercise).toHaveBeenCalledTimes(2))
+    expect(mocks.replaceTemplateExercise).toHaveBeenLastCalledWith('te-bench', 'replacement')
+    await waitFor(() => expect(screen.queryByText('Choose a similar exercise')).not.toBeInTheDocument())
+  })
+
   it('explains when a saved exercise has no eligible replacement', async () => {
     const savedTemplate: TemplateSummary = {
       template: {

@@ -2,6 +2,8 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Review — saved-workout replacement retry failure (2026-09-26):** Added a UI regression proving a rejected replacement write preserves the saved exercise and picker, exposes a Retry action, and retries the same slot/candidate before closing the picker on success. Focused test and full suite **142/142 files, 2,390/2,390 tests, unhandled=0 PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry chunk warning remains **742.48 KB minified / 172.50 KB gzip**.
+
 - **Spec clarification — empty progression inventory (2026-09-26):** Documented that an omitted or empty exact-weight list uses the configured increment, while a nonempty list is authoritative. This matches `normalizeAvailableWeights` in `progression.ts` and the existing empty-inventory regression in `progression.test.ts`; progression behavior is unchanged.
 
 - **Engine config — centralize Body fresh-muscle cutoff (2026-09-26):** Moved the existing inclusive 90% fresh-count threshold into `RECOVERY_CONFIG` and documented it as a presentation-only setting that does not change recovery math. Added a 90% included / 89% excluded boundary regression. Commit `e497976`. Full suite **142/142 files, 2,384/2,384 tests PASS**; lint, TypeScript/production build, public-build check (**1,804 files; 1,746 exercise images**), and `git diff --check` **PASS**. Existing entry-chunk warning: **742.48 KB minified / 172.51 KB gzip**.
