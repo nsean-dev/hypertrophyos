@@ -1,40 +1,55 @@
-# Dependencies & build output
+# Secrets — API keys for Claude/OpenAI must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+credentials.*
+
+# Dependencies / build output
 node_modules/
-app/node_modules/
-app/dist/
-app/dist-ssr/
+dist/
+build/
+.next/
+out/
+coverage/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
 
-# Logs
+# Local data (local-first app: user databases stay local)
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs / OS / editor
 *.log
-npm-debug.log*
-
-# Editor / OS
-.vscode/*
-!.vscode/extensions.json
-.idea/
+logs/
 .DS_Store
-*.local
+Thumbs.db
+.idea/
+.vscode/
+*.swp
 
-# Personal data — the real workout export is private; don't commit it.
-# (Kept on disk so the local "Load sample export" still works.)
+# --- Project-specific private files (kept from the previous .gitignore) ---
+# Personal data: the real workout export is private. The local "Load sample export" reads it from disk.
 app/public/WorkoutExport.csv
 WorkoutExport.csv
+npm-debug.log*
+*.local
+dist-ssr/
 
-# Large planning image dumps (optional — uncomment to exclude from VCS)
-# IMG_*.png
-
-# Local agent/workspace handoff files are not part of the public project.
+# Local agent/workspace handoff files and automation state are not part of the public project.
 .agents/
 .claude/
 CLAUDE.md
-
-# Local Hermes automation artifacts are not part of the public project.
 .hermes/
 .hermes_backup/
 
-# Reference screenshots and image dumps stay out of the public repo.
+# Reference screenshots, image dumps, and private design explorations.
 IMG_*.png
 codex-clipboard-*.png
-
-# Private design explorations.
 design/
