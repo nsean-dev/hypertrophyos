@@ -13,13 +13,16 @@
     cascade deletion but not stale submissions. Recovery and strength then skip the orphan because
     its slot-to-exercise mapping is gone. JSON export includes the orphan, then restore rejects
     that app-generated backup for its missing workout exercise link (end-to-end reproduced). Check
-    the slot inside each logger's read-write transaction; add sequential/concurrent coverage for
-    both APIs and verify stale attempts cannot make a fresh backup unrestorable.
+    CSV export also substitutes `Unknown`; reimport reports it unmatched and imports zero sets
+    (end-to-end reproduced). Check the slot inside each logger's read-write transaction; add
+    sequential/concurrent coverage for both APIs and verify stale attempts cannot break either
+    portable export path.
   - **Open P3 — comment should change:** `recovery.ts` calls its capacity map a “local-day session”
     at line 220, while the implementation and recovery spec correctly key it by owning `Workout.id`.
-  - This was a read-only app-code review; neither finding was changed. Verification on the current
-    tree: full suite **141/141 files, 2,309/2,309 tests** (`unhandled=0`), lint, production build,
-    public-build validation (**1,804 files; 1,746 exercise images**), and `git diff --check` passed.
+  - This was a read-only app-code review; neither finding was changed. Verification on the reviewed
+    app-code revision: full suite **141/141 files, 2,309/2,309 tests** (`unhandled=0`), lint,
+    production build, public-build validation (**1,804 files; 1,746 exercise images**), and
+    `git diff --check` passed.
 
 - **P2 — Preserve the minimum block for new strength exercises (2026-09-25):** Stage 4 could start a new lift with one set when only one budget unit remained, despite `minSetsPerNewExercise = 2`. The selector now refuses undersized new blocks; it still deepens existing exercises first and leaves an unfillable residual unit unused. Activity and timed-interval one-set prescriptions remain intentional exceptions. Clarified this in `Workout-Generator-Spec.md`; strengthened the normal push-session assertion and added residual-budget regressions. Qwen3.6 second review found no concrete issue; its possible concerns were checked against the deepening/backfill and separate activity/timed paths.
 
