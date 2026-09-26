@@ -178,7 +178,7 @@ describe('service worker install', () => {
     expect(added).toContain('/exercise-images/e76/0.jpg')
   })
 
-  it('keeps the active worker on its shell while a newer worker is waiting', async () => {
+  it('keeps the active worker on its shell while a newer worker is waiting, even when online', async () => {
     const cachesByName = new Map<string, Map<string, Response>>()
     const cacheFor = (name: string) => {
       const entries = cachesByName.get(name) ?? new Map<string, Response>()
@@ -192,20 +192,29 @@ describe('service worker install', () => {
         }),
         match: vi.fn(async (request: Request | string | { url: string }) => {
           const requestUrl = typeof request === 'string' ? request : request.url
-          return entries.get(new URL(requestUrl, 'https://example.test').href)
+          return entries.get(new URL(requestUrl, 'https://example.test').href)?.clone()
         }),
         keys: vi.fn(async () => [...entries.keys()].map((url) => new Request(url))),
         delete: vi.fn(async (request: Request) => entries.delete(request.url)),
       }
     }
+    let cacheStorageUnavailable = false
     const caches = {
-      open: vi.fn(async (name: string) => cacheFor(name)),
+      open: vi.fn(async (name: string) => {
+        if (cacheStorageUnavailable) throw new Error('CacheStorage unavailable')
+        return cacheFor(name)
+      }),
       // A global match that would return the waiting worker's shell makes the old
       // implementation fail; workers must address their own shell cache directly.
       match: vi.fn(async () => cachesByName.get('hypertrophyos-shell-new')?.get('https://example.test/')),
       keys: vi.fn(async () => [...cachesByName.keys()]),
       delete: vi.fn(async (name: string) => cachesByName.delete(name)),
     }
+    let online = false
+    const networkFetch = vi.fn(async () => {
+      if (online) return new Response('network:new-deployment')
+      throw new Error('offline')
+    })
     const listeners = new Map<string, (event: { waitUntil: (promise: Promise<unknown>) => void; request?: Request; respondWith?: (promise: Promise<Response>) => void }) => void>()
     const loadWorker = (buildId: string) => {
       const self = {
@@ -229,7 +238,7 @@ describe('service worker install', () => {
         URL: globalThis.URL,
         Response,
         Request,
-        fetch: vi.fn(async () => { throw new Error('offline') }),
+        fetch: networkFetch,
         console: { warn: vi.fn() },
       })
     }
@@ -253,6 +262,41 @@ describe('service worker install', () => {
     })
     await vi.waitFor(() => expect(response).toBeDefined())
     expect(await response!.text()).toBe('hypertrophyos-shell-old:/')
+
+    online = true
+    networkFetch.mockClear()
+    let onlineResponse: Response | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'navigate', url: 'https://example.test/' } as Request,
+      respondWith: (promise) => { void promise.then((value) => { onlineResponse = value }) },
+    })
+    await vi.waitFor(() => expect(onlineResponse).toBeDefined())
+    expect(await onlineResponse!.text()).toBe('hypertrophyos-shell-old:/')
+    expect(networkFetch).not.toHaveBeenCalled()
+
+    cacheStorageUnavailable = true
+    let storageFallback: Promise<Response> | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'navigate', url: 'https://example.test/' } as Request,
+      respondWith: (promise) => { storageFallback = promise },
+    })
+    const storageResponse = await storageFallback!
+    expect(await storageResponse.text()).toBe('network:new-deployment')
+    expect(networkFetch).toHaveBeenCalledOnce()
+
+    let assetFallback: Promise<Response> | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'cors', url: 'https://example.test/assets/index-old.js' } as Request,
+      respondWith: (promise) => { assetFallback = promise },
+    })
+    const assetResponse = await assetFallback!
+    expect(await assetResponse.text()).toBe('network:new-deployment')
+    expect(networkFetch).toHaveBeenCalledTimes(2)
+
+    cacheStorageUnavailable = false
 
     let instructions: Response | undefined
     oldFetch({

@@ -124,12 +124,18 @@ async function cacheFirst(request) {
   // Never search every cache: while a newer worker is waiting, that could return
   // its shell to an older active worker. The current shell is authoritative for
   // bundled assets; the stable runtime cache retains explicit photo warm-ups.
-  const shellCache = await caches.open(SHELL_CACHE)
-  const cached = await shellCache.match(request)
-  if (cached) return cached
-  const runtimeCache = await caches.open(RUNTIME_CACHE)
-  const runtimeCached = await runtimeCache.match(request)
-  if (runtimeCached) return runtimeCached
+  let runtimeCache
+  try {
+    const shellCache = await caches.open(SHELL_CACHE)
+    const cached = await shellCache.match(request)
+    if (cached) return cached
+    runtimeCache = await caches.open(RUNTIME_CACHE)
+    const runtimeCached = await runtimeCache.match(request)
+    if (runtimeCached) return runtimeCached
+  } catch {
+    // If CacheStorage is unavailable, keep online app assets loadable.
+    return fetch(request)
+  }
   const response = await fetch(request)
   if (!response.ok) return response
   runtimeCache.put(request, response.clone()).catch(() => undefined)
@@ -151,12 +157,19 @@ async function staleWhileRevalidate(request) {
 }
 
 async function navigateWithFallback(request) {
+  let cachedShell
+  try {
+    const shellCache = await caches.open(SHELL_CACHE)
+    cachedShell = await shellCache.match('/')
+  } catch {
+    // A blocked or unavailable CacheStorage must not prevent online recovery.
+    cachedShell = undefined
+  }
+  if (cachedShell) return cachedShell
+
   try {
     return await fetch(request)
   } catch {
-    const shellCache = await caches.open(SHELL_CACHE)
-    const cachedShell = await shellCache.match('/')
-    if (cachedShell) return cachedShell
     return new Response(OFFLINE_NAVIGATION_BODY, {
       status: 503,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },

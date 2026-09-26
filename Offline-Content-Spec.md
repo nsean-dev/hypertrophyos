@@ -108,12 +108,16 @@ When a later deployment installs a waiting service worker, the app reports the
 pending update in Settings. Applying the update is user-triggered: the app sends
 `SKIP_WAITING` to the waiting worker and reloads only after `controllerchange`,
 so an installed PWA does not remain on an obsolete shell indefinitely. Each
-worker reads navigation and generated assets from its own build-specific shell
-cache until activation; activation removes only older HypertrophyOS shell
-caches, then claims clients. The stable runtime cache and all IndexedDB data,
-backups, and logged sets remain intact. No automatic reload or background data
-mutation is allowed; browsers without service-worker support simply do not show
-the update control.
+active worker serves same-origin navigations from its own build-specific cached
+root before attempting the network; this keeps the active app shell in use even
+when a newer deployment is already reachable. It also reads generated assets
+from its own shell cache until activation. If the root shell is missing or
+CacheStorage is unavailable, the worker may fall back to the network; an offline
+request returns the explicit 503 response. Activation removes only older
+HypertrophyOS shell caches, then claims clients. The stable runtime cache and all
+IndexedDB data, backups, and logged sets remain intact. No automatic reload or
+background data mutation is allowed; browsers without service-worker support
+simply do not show the update control.
 
 ## Product boundary
 
