@@ -2,6 +2,28 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **P4 — Hardened Exercise Detail async operations (2026-09-25):** reproduced two issues with
+  rendered regression tests: rapid same-turn clicks started duplicate offline-photo cache requests,
+  and an instruction-load failure after leaving the screen still surfaced a global error toast.
+  Exercise Detail now acquires a synchronous photo-save guard, invalidates photo results/errors when
+  the exercise changes or the screen unmounts, releases the guard on completion/failure, and only
+  reports instruction-load failures while its effect remains active. Updated the selected-photo
+  contract in `Offline-Content-Spec.md`; no persisted data, backup, or Dexie contract changed.
+
+  Added coverage for rapid duplicate clicks, retry after a cache failure, overlapping saves across
+  exercise navigation, and silent stale failures after unmount. The new race tests failed against the
+  prior implementation, then passed with the fix. Focused `ExerciseDetail.test.tsx` passed **24/24**
+  with no `act(...)` warning from its pending-save case.
+
+  Gates:
+
+  - `npm --prefix app run lint` — **PASS** (`oxlint`).
+  - `npm --prefix app run test -- --run --maxWorkers=2` — **PASS**, **141/141 files** and
+    **2,304/2,304 tests**; test integrity reported `unhandled=0`.
+  - `npm --prefix app run build` — **PASS** (TypeScript, Vite, and public-build validation;
+    **1,804 files; 1,746 exercise images**).
+  - `git diff --check` — **PASS**.
+
 - **P4 — Covered backup export and prescription-apply arms (2026-09-25):** Added public-entry-point
   tests for parsed backup JSON, including absent singleton settings/plan defaults, empty tables, and
   deterministic ordering for every exported array. Added prescription tests for timed/rep-based

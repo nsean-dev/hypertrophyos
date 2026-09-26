@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { bundledInstructionsLoaded, getExercise, imageUrl, loadBundledInstructions } from '../../db/content'
 import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
@@ -30,7 +30,7 @@ export default function ExerciseDetail() {
       })
       .catch((error) => {
         // Reference material, not training data: surface it but leave the screen usable.
-        reportError(error, 'Could not load exercise instructions')
+        if (active) reportError(error, 'Could not load exercise instructions')
       })
     return () => {
       active = false
@@ -42,10 +42,21 @@ export default function ExerciseDetail() {
   const [offlineImageStatus, setOfflineImageStatus] = useState<
     'idle' | 'saving' | 'saved' | 'partial' | 'unsupported' | 'error'
   >('idle')
+  const offlineImageSavingRef = useRef(false)
+  const offlineImageRequestRef = useRef(0)
   const exercise = exerciseId ? getExercise(exerciseId) : undefined
 
   useEffect(() => {
+    const requestId = offlineImageRequestRef.current + 1
+    offlineImageRequestRef.current = requestId
+    offlineImageSavingRef.current = false
     setOfflineImageStatus('idle')
+    return () => {
+      if (offlineImageRequestRef.current === requestId) {
+        offlineImageRequestRef.current += 1
+        offlineImageSavingRef.current = false
+      }
+    }
   }, [exercise?.id])
 
   if (!exercise) {
@@ -92,11 +103,14 @@ export default function ExerciseDetail() {
   }
 
   async function saveImagesOffline() {
-    if (currentExercise.images.length === 0 || offlineImageStatus === 'saving') return
+    if (currentExercise.images.length === 0 || offlineImageSavingRef.current) return
 
+    const requestId = offlineImageRequestRef.current
+    offlineImageSavingRef.current = true
     setOfflineImageStatus('saving')
     try {
       const result = await cacheImageUrls(currentExercise.images.map(imageUrl))
+      if (offlineImageRequestRef.current !== requestId) return
       if (result.unsupported) {
         setOfflineImageStatus('unsupported')
       } else if (result.requested > 0 && result.saved === result.requested) {
@@ -107,11 +121,14 @@ export default function ExerciseDetail() {
         setOfflineImageStatus('error')
       }
     } catch (err) {
+      if (offlineImageRequestRef.current !== requestId) return
       reportError(err, 'Could not save exercise photos offline', {
         label: 'Retry',
         onClick: () => void saveImagesOffline(),
       })
       setOfflineImageStatus('error')
+    } finally {
+      if (offlineImageRequestRef.current === requestId) offlineImageSavingRef.current = false
     }
   }
 

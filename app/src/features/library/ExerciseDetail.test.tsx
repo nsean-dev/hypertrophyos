@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -102,6 +102,13 @@ const exercise: Exercise = {
 
 function renderDetail() {
   return render(<ExerciseDetail />)
+}
+
+function fireRapidDoubleClick(button: HTMLElement) {
+  act(() => {
+    fireEvent.click(button)
+    fireEvent.click(button)
+  })
 }
 
 describe('ExerciseDetail', () => {
@@ -262,6 +269,30 @@ describe('ExerciseDetail', () => {
     expect(screen.getByRole('button', { name: 'Saved offline' })).toBeVisible()
   })
 
+  it('reports a cache failure and allows the photo save to be retried', async () => {
+    const error = new Error('cache unavailable')
+    instructionMocks.reportError.mockReset()
+    offlineImageMocks.cacheImageUrls
+      .mockRejectedValueOnce(error)
+      .mockResolvedValueOnce({ requested: 2, saved: 2, failed: 0, unsupported: false })
+    const user = userEvent.setup()
+    renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+
+    await waitFor(() => expect(instructionMocks.reportError).toHaveBeenCalledWith(
+      error,
+      'Could not save exercise photos offline',
+      expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
+    ))
+    const saveButton = screen.getByRole('button', { name: 'Save photos offline' })
+    expect(saveButton).toBeEnabled()
+
+    await user.click(saveButton)
+    expect(await screen.findByRole('button', { name: 'Saved offline' })).toBeVisible()
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledTimes(2)
+  })
+
   it('reports a partial offline-photo save', async () => {
     offlineImageMocks.cacheImageUrls.mockResolvedValue({
       requested: 2,
@@ -304,18 +335,87 @@ describe('ExerciseDetail', () => {
   })
 
   it('ignores a second offline photo save while the first is pending', async () => {
-    let resolveCache: (value: unknown) => void = () => undefined
-    offlineImageMocks.cacheImageUrls.mockReturnValue(new Promise((resolve) => {
+    const result = { requested: 2, saved: 2, failed: 0, unsupported: false }
+    let resolveCache!: (value: typeof result) => void
+    const cachePromise = new Promise<typeof result>((resolve) => {
       resolveCache = resolve
-    }))
-    const user = userEvent.setup()
+    })
+    offlineImageMocks.cacheImageUrls.mockReturnValue(cachePromise)
     renderDetail()
-    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+    const saveButton = screen.getByRole('button', { name: 'Save photos offline' })
+    fireRapidDoubleClick(saveButton)
 
     const savingButton = screen.getByRole('button', { name: 'Saving...' })
     expect(savingButton).toBeDisabled()
     expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledOnce()
-    resolveCache({ requested: 2, saved: 2, failed: 0, unsupported: false })
+
+    await act(async () => {
+      resolveCache(result)
+      await cachePromise
+    })
+    expect(screen.getByRole('button', { name: 'Saved offline' })).toBeVisible()
+  })
+
+  it('keeps a newer exercise photo save state when an older request settles', async () => {
+    const nextExercise = { ...exercise, id: 'incline-barbell-press', name: 'Incline Barbell Press' }
+    mocks.getExercise.mockImplementation((id: string) => {
+      if (id === exercise.id) return exercise
+      return id === nextExercise.id ? nextExercise : undefined
+    })
+    const result = { requested: 2, saved: 2, failed: 0, unsupported: false }
+    let resolveFirst!: (value: typeof result) => void
+    let resolveSecond!: (value: typeof result) => void
+    const firstPromise = new Promise<typeof result>((resolve) => {
+      resolveFirst = resolve
+    })
+    const secondPromise = new Promise<typeof result>((resolve) => {
+      resolveSecond = resolve
+    })
+    offlineImageMocks.cacheImageUrls
+      .mockReturnValueOnce(firstPromise)
+      .mockReturnValueOnce(secondPromise)
+    const user = userEvent.setup()
+    const view = renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+
+    routerMocks.params = { exerciseId: nextExercise.id }
+    view.rerender(<ExerciseDetail />)
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+    expect(offlineImageMocks.cacheImageUrls).toHaveBeenCalledTimes(2)
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+
+    await act(async () => {
+      resolveFirst(result)
+      await firstPromise
+    })
+    expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled()
+
+    await act(async () => {
+      resolveSecond(result)
+      await secondPromise
+    })
+    expect(screen.getByRole('button', { name: 'Saved offline' })).toBeVisible()
+  })
+
+  it('does not report a photo-cache failure after the detail screen unmounts', async () => {
+    instructionMocks.reportError.mockReset()
+    const error = new Error('cache unavailable')
+    let rejectCache!: (reason: Error) => void
+    const cachePromise = new Promise<never>((_resolve, reject) => {
+      rejectCache = reject
+    })
+    offlineImageMocks.cacheImageUrls.mockReturnValue(cachePromise)
+    const user = userEvent.setup()
+    const view = renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Save photos offline' }))
+    view.unmount()
+    rejectCache(error)
+    await cachePromise.catch(() => undefined)
+
+    expect(instructionMocks.reportError).not.toHaveBeenCalled()
   })
 
   it('does not offer offline photo caching for a text-only exercise', () => {
@@ -416,6 +516,24 @@ describe('ExerciseDetail when instruction text cannot be loaded', () => {
     resolveLoad()
     await loadPromise
     await Promise.resolve()
+
+    expect(instructionMocks.reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not surface an instruction-load failure after the detail screen unmounts', async () => {
+    instructionMocks.loaded = false
+    const error = new Error('instructions unavailable')
+    let rejectLoad!: (reason: Error) => void
+    const loadPromise = new Promise<void>((_resolve, reject) => {
+      rejectLoad = reject
+    })
+    instructionMocks.load.mockReturnValue(loadPromise)
+
+    const { unmount } = renderDetail()
+    await waitFor(() => expect(instructionMocks.load).toHaveBeenCalledOnce())
+    unmount()
+    rejectLoad(error)
+    await loadPromise.catch(() => undefined)
 
     expect(instructionMocks.reportError).not.toHaveBeenCalled()
   })

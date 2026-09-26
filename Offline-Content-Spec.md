@@ -21,6 +21,11 @@ or sync schema changes are required.
   `CacheStorage` cache when the browser supports it.
 - Saving is user-triggered, idempotent, and reports complete, partial, or
   unavailable results. A failed request never becomes a successful cache entry.
+- Saving is single-flight for the currently displayed exercise: acquire a
+  synchronous in-flight guard before calling CacheStorage so rapid duplicate
+  events do not start redundant fetch/write work. If the exercise changes or
+  the detail screen unmounts while a request is pending, its eventual result
+  must not change the current status or surface a stale error.
 - Project-authored text-only exercises have no photo control. No arbitrary user
   URL is accepted by this surface.
 - The cache is evictable browser state. It is not included in JSON/CSV backup,
