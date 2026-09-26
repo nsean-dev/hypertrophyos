@@ -2,6 +2,25 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design-sync follow-up — remaining generator/strength drift (2026-09-26):** The previously
+  logged PWA update and restore-disclosure findings are closed by `5f97e9c` and `2f491d3`.
+  Three contract mismatches remain from this read-only pass:
+  - `Workout-Generator-Spec.md:223` specifies Strength **3–6**, while
+    `app/src/engines/generator.ts:290` prescribes **4–6**. Commit `d064e580` intentionally kept
+    the code range when widening hypertrophy reps; reconcile the written range with that choice or
+    change code if 3–6 is still the design.
+  - The generator spec says variability bonus/penalty weights are tunable
+    (`Workout-Generator-Spec.md:304`), but `rankExercise` hard-codes +25 for consistent/varied and
+    +12 for balanced (`app/src/engines/generator.ts:839-841`); `GeneratorConfig` has no matching
+    fields. Per the engine-config invariant, expose these as config values or explicitly make them
+    fixed design constants.
+  - `Strength-Scoring-Spec.md:213` lists secondary-muscle scoring as configurable on/off/weight,
+    but `app/src/engines/strength.ts:231-232` uses normalized `ExerciseMuscle.weight` directly,
+    matching the global primary 1.0 / secondary 0.5 invariant. Remove the stale tuning item or
+    resolve the intended exception before changing code.
+  No production or design-spec changes were made in this review; the rep-range intent remains an
+  explicit decision rather than an inferred behavior change.
+
 - **P4 — Disclose all replaced data in the backup-restore confirmation (2026-09-26):** The
   destructive Settings warning now names workout logs (sets and grouped bouts), saved workout
   templates, programs/current-cycle changes, custom exercises, settings/plan, exercise feedback,
