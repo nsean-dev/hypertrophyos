@@ -2,6 +2,19 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Design-sync review — PWA update gating and restore disclosure (2026-09-26):** Two code-level
+  mismatches remain. `app/public/sw.js` handles navigations network-first and uses its build-specific
+  cached root only after a fetch failure, while `Offline-Content-Spec.md` says navigation stays on
+  the active worker's shell until activation. A VM reproduction with an old root cached and a
+  successful network response from a new deployment returned the new deployment HTML; the runtime
+  test covers only the offline fallback for this old-worker case. Code should serve the active
+  worker's shell for navigation until activation and add a successful-online-navigation regression.
+  Separately, the destructive restore confirmation in `Settings.tsx` omits saved workout templates
+  and gym equipment, although full restore clears `workoutTemplates`, `templateExercises`, and
+  `gymEquipment`. Code should name those records and extend its exact-copy test. Focused service-
+  worker and Settings tests **37/37 PASS**; these pass against current behavior/text and do not close
+  either finding. No source fix was made in this review.
+
 - **P3 — Configure the strength estimator without changing its default (2026-09-26):** Closed the
   documented Epley/Brzycki selector gap. `STRENGTH_CONFIG.estimator` now selects the formula,
   defaulting to Epley; formula-specific observed-set caps are 12 (Epley) and 9 (Brzycki). The
