@@ -248,6 +248,48 @@ describe('computeRecovery', () => {
     expect(chest.lastTrainedAt).toBeNull()
   })
 
+  it('ignores warm-up and timed rows even when stale rep/load fields remain', () => {
+    const rows = [
+      set({
+        id: 'typed-warmup-with-stale-load',
+        workoutExerciseId: 'we-warmup',
+        setType: 'warmup',
+        isWarmup: false,
+        loggedAt: NOW,
+      }),
+      set({
+        id: 'typed-timed-with-stale-load',
+        workoutExerciseId: 'we-timed',
+        setType: 'timed',
+        durationS: 30,
+        loggedAt: NOW - HOUR,
+      }),
+      set({
+        id: 'legacy-timed-with-stale-load',
+        workoutExerciseId: 'we-legacy-timed',
+        setType: null,
+        durationS: 60,
+        loggedAt: NOW - 2 * HOUR,
+      }),
+    ]
+    const exerciseIds = new Map([
+      ['we-warmup', CHEST.id],
+      ['we-timed', CHEST.id],
+      ['we-legacy-timed', CHEST.id],
+    ])
+    const workoutIds = new Map([
+      ['we-warmup', 'workout-warmup'],
+      ['we-timed', 'workout-timed'],
+      ['we-legacy-timed', 'workout-legacy-timed'],
+    ])
+    const chest = computeRecovery(rows, exerciseIds, { ...opts, workoutIdByWe: workoutIds })
+      .find((state) => state.muscleGroupId === 1)!
+
+    expect(chest.fatigue).toBe(0)
+    expect(chest.recoveredPct).toBe(100)
+    expect(chest.lastTrainedAt).toBeNull()
+  })
+
   it('uses a zero fatigue ratio when capacity is zero', () => {
     const config = {
       ...RECOVERY_CONFIG,
