@@ -335,6 +335,14 @@ edit is wholly before or after adaptation rather than mixing an old slot with ne
 ### WorkoutExercise
 An exercise slot within a workout, in order.
 
+Library frequency is a derived view, not a field on this slot or the Exercise record. It counts
+distinct `Workout.id` values with `status = completed` for each `exercise_id` when a linked
+`WorkoutExercise` owns at least one non-warm-up `ExerciseSet` with positive reps, duration, or
+distance. Workout and set timestamps must be visible at the evaluation time. Repeated slots or
+sets for the same exercise in one workout count once; planned/in-progress workouts and empty
+slots do not count. The Library recomputes the ranking from source rows after logging, deletion,
+import, or restore.
+
 | Field | Type | Notes |
 |---|---|---|
 | id | uuid PK | |

@@ -4,14 +4,17 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { EQUIPMENT, EXERCISES, imageUrl, normalizeSearchText } from '../../db/content'
 import { listCustomExercises } from '../../db/operations'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
+import { sortLibraryExercises, type LibrarySort } from '../../lib/exerciseFrequency'
 import { cacheImageUrls, LIBRARY_OFFLINE_EXERCISE_LIMIT } from '../../lib/offlineImages'
 import { Button } from '../../ui'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
 import { reportError } from '../../ui/errors'
 import EmptyState from '../../ui/EmptyState'
+import LoadingState from '../../ui/LoadingState'
 import type { Exercise, Region } from '../../types'
 import CustomExerciseForm from './CustomExerciseForm'
+import { useCompletedExerciseCounts } from './useCompletedExerciseCounts'
 
 /**
  * Browse / search the bundled and local exercise library. When opened with ?pick=<workoutId>
@@ -38,11 +41,13 @@ export default function Library({
   const [force, setForce] = useState<Exercise['force']>(null)
   const [category, setCategory] = useState<string | null>(null)
   const [region, setRegion] = useState<Region | null>(null)
+  const [sort, setSort] = useState<LibrarySort>('most_completed')
   const [creatingCustom, setCreatingCustom] = useState(false)
   const [offlineImageStatus, setOfflineImageStatus] = useState<
     'idle' | 'saving' | 'saved' | 'partial' | 'unsupported' | 'error'
   >('idle')
   const customExercises = useLiveQuery(() => listCustomExercises(), [])
+  const completionCounts = useCompletedExerciseCounts()
   const libraryExercises = useMemo(() => {
     // The live query is the reactive invalidation signal; content.ts keeps the same
     // synchronous array available to pure engines and existing library consumers.
@@ -80,8 +85,13 @@ export default function Library({
       }
       return true
     })
-    return { results: matched.slice(0, CAP), matchCount: matched.length }
-  }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, libraryExercises])
+    return {
+      results: completionCounts === undefined
+        ? []
+        : sortLibraryExercises(matched, completionCounts, sort).slice(0, CAP),
+      matchCount: matched.length,
+    }
+  }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, libraryExercises, completionCounts, sort])
 
   const offlineExercises = useMemo(
     () => results
@@ -177,7 +187,9 @@ export default function Library({
             {picking ? 'Add exercise' : 'Exercise library'}
           </h1>
           <span className="text-xs text-muted-deep">
-            Showing {Math.min(CAP, matchCount)} of {matchCount} exercises
+            {completionCounts === undefined
+              ? 'Sorting exercise history...'
+              : `Showing ${Math.min(CAP, matchCount)} of ${matchCount} exercises`}
           </span>
         </div>
         {/*
@@ -508,8 +520,26 @@ export default function Library({
         </div>
       </div>
 
+      <div className="flex justify-end">
+        <label className="flex items-center gap-2 text-xs text-muted" htmlFor="library-sort">
+          Sort by
+          <select
+            id="library-sort"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as LibrarySort)}
+            className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            <option value="most_completed">Most completed</option>
+            <option value="alphabetical">Name A–Z</option>
+          </select>
+        </label>
+      </div>
+
       {/* Results */}
       <ul className="flex flex-col gap-3">
+        {completionCounts === undefined && (
+          <li><LoadingState label="Ranking exercises from your workout history" /></li>
+        )}
         {results.map((e) => (
           <li key={e.id}>
             <Button
@@ -532,6 +562,11 @@ export default function Library({
                     {e.level}
                   </span>
                 </div>
+                {(completionCounts?.get(e.id) ?? 0) > 0 && (
+                  <p className="mt-0.5 text-xs font-medium text-accent">
+                    {completionCounts?.get(e.id)} completed {completionCounts?.get(e.id) === 1 ? 'workout' : 'workouts'}
+                  </p>
+                )}
                 <div className="mt-1 flex flex-wrap gap-2">
                   {e.isCustom && (
                     <span className="rounded-full bg-accent/10 px-2 py-1 text-xs font-medium text-accent">
@@ -562,7 +597,7 @@ export default function Library({
             </Button>
           </li>
         ))}
-        {results.length === 0 && (
+        {completionCounts !== undefined && results.length === 0 && (
           <li className="py-12 text-center">
             <EmptyState
               title={debouncedQuery || hasActiveFilters ? 'No exercises match these filters' : 'No exercises available'}

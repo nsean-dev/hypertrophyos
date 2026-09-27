@@ -39,6 +39,12 @@ A floating **Start Workout** button appears across most tabs.
 
 ### Exercise library / custom exercises
 - Browse/search/filter the bundled exercise library plus local custom exercises.
+- Default list order is **Most completed**: rank exercises by the number of distinct completed
+  workouts containing at least one logged non-warm-up set with positive reps, duration, or distance.
+  Count an exercise at most once per workout, include only source rows visible through the current
+  time, and derive counts from the log for both bundled and custom exercises. Search and filters
+  apply before sorting and the display cap; ties and no-history lists use name A–Z, and users can
+  switch to A–Z explicitly. Cards with history show the completed-workout count.
 - **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
   one primary plus optional secondary canonical muscle groups. Strength custom exercises may also
   set an optional bodyweight contribution percentage for transparent recovery, volume, and
