@@ -254,20 +254,21 @@ assert(
     serviceWorker.includes('cache.delete(request)'),
   'service worker updates must remove shell entries no longer shipped',
 )
-const generatedExerciseImages = [
-  ...serviceWorker.matchAll(/"\/exercise-images\/([^"]+\.jpg)"/g),
-].map((match) => match[1])
 assert(
-  generatedExerciseImages.length === expectedExerciseImages.length &&
-    new Set(generatedExerciseImages).size === expectedExerciseImages.length &&
-    expectedExerciseImages.every((imagePath) => generatedExerciseImages.includes(imagePath)),
-  `service worker must precache every exercise image (${expectedExerciseImages.length} expected, ${generatedExerciseImages.length} generated)`,
+  !serviceWorker.includes('EXERCISE_IMAGE_SHELL') &&
+    !/"\/exercise-images\/[^"\s]+\.jpg"/.test(serviceWorker),
+  'service worker must not embed the full exercise-photo URL list',
+)
+const installBody = serviceWorker.match(/async function precacheShell\(\) \{([\s\S]*?)\n\}/)?.[1]
+assert(
+  installBody?.includes('cache.addAll(CORE_SHELL)') && !installBody.includes('EXERCISE_IMAGE_SHELL'),
+  'service worker install must wait for the app shell only, not exercise-photo downloads',
 )
 assert(
   serviceWorker.includes('EXERCISE_IMAGE_PATH_PREFIX') &&
     serviceWorker.includes('url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX)') &&
     serviceWorker.includes('cacheFirst(request)'),
-  'service worker must serve bundled exercise images from the shell cache first',
+  'service worker must cache bundled exercise images on demand',
 )
 const expectedBuildAssets = artifactFiles.filter((relativePath) => relativePath.startsWith('assets/'))
 const generatedBuildAssets = [

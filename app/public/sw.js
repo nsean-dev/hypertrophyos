@@ -6,8 +6,6 @@ const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${CACHE_BUILD_ID}`
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
 const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
 const EXERCISE_IMAGE_PATH_PREFIX = '/exercise-images/'
-// Production builds replace this marker with all bundled exercise-image paths.
-const EXERCISE_IMAGE_SHELL = []
 // Production builds replace this marker with every emitted application asset.
 const BUILD_ASSET_SHELL = []
 const OFFLINE_NAVIGATION_BODY =
@@ -31,15 +29,12 @@ const APP_SHELL = [
 // Everything the app needs to launch offline and the generated app assets. Required - precached atomically.
 const CORE_SHELL = [...APP_SHELL, ...BUILD_ASSET_SHELL]
 
-// The union is what `removeStaleShellEntries` compares against, so a successfully cached image is
-// not pruned on the next activation.
-const ALL_SHELL_ENTRIES = [...CORE_SHELL, ...EXERCISE_IMAGE_SHELL]
-const SHELL_PATHS = new Set(ALL_SHELL_ENTRIES)
+const SHELL_PATHS = new Set(CORE_SHELL)
 
 async function removeStaleShellEntries() {
   const cache = await caches.open(SHELL_CACHE)
   const expectedShellUrls = new Set(
-    ALL_SHELL_ENTRIES.map((path) => new URL(path, self.location.origin).href),
+    CORE_SHELL.map((path) => new URL(path, self.location.origin).href),
   )
   const cachedRequests = await cache.keys()
 
@@ -50,44 +45,12 @@ async function removeStaleShellEntries() {
   )
 }
 
-/*
- * Install in two tiers, because the app shell and the exercise photos are not equally important.
- *
- * `cache.addAll()` is ATOMIC. Precaching all 1,746 bundled images together with the shell meant a
- * single flaky image request - or an origin quota refusal on ~99 MB - rejected the whole install,
- * so the user lost offline support for the ENTIRE app, including the few kilobytes of shell that
- * are what actually make it launch without a network. The optional was holding the essential
- * hostage.
- *
- * The shell stays atomic: if those files cannot be cached there is genuinely no offline app, and
- * the install SHOULD fail so the browser retries. Images are then added best-effort and
- * individually. A photo that fails here is not lost - `cacheFirst` fetches and caches it the first
- * time that exercise is opened online.
- */
+// Keep install/update bounded to the launch-critical shell. The complete exercise-photo catalog is
+// about 99 MB and optional to workout logging; downloading it here delays iPhone installs/updates
+// on cellular or constrained storage. Photos are cached on demand or by explicit user preparation.
 async function precacheShell() {
   const cache = await caches.open(SHELL_CACHE)
   await cache.addAll(CORE_SHELL)
-
-  // Batched rather than one Promise per image: firing ~1,750 requests simultaneously is how a
-  // large install starts timing out and failing photos that would otherwise have cached fine.
-  // The browser's own connection limit would queue them anyway; batching just keeps the pending
-  // set small enough that a slow connection does not collapse under it.
-  const IMAGE_BATCH_SIZE = 24
-  let cached = 0
-  let attempted = 0
-  for (let start = 0; start < EXERCISE_IMAGE_SHELL.length; start += IMAGE_BATCH_SIZE) {
-    const batch = EXERCISE_IMAGE_SHELL.slice(start, start + IMAGE_BATCH_SIZE)
-    attempted += batch.length
-    const settled = await Promise.allSettled(batch.map((path) => cache.add(path)))
-    cached += settled.filter((result) => result.status === 'fulfilled').length
-  }
-  const results = { length: attempted }
-  const failed = attempted - cached
-  if (failed > 0) {
-    // Surfaced rather than swallowed: a large number here means the install ran out of quota or
-    // connectivity, and those exercises will simply fetch their photos on first view instead.
-    console.warn(`[sw] ${failed}/${results.length} bundled exercise images were not precached`)
-  }
 }
 
 self.addEventListener('install', (event) => {

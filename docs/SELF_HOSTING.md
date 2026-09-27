@@ -100,17 +100,20 @@ Copy the contents of `app/dist/` to `/srv/hypertrophyos`.
 3. Choose Add to Home Screen.
 4. Launch HypertrophyOS from the new Home Screen icon.
 
-The app shell and same-origin assets are cached for offline use. User workouts,
-settings, plan configuration, and imported history are stored locally in IndexedDB.
+The app shell and same-origin application assets are cached for offline use.
+Exercise photos are fetched on demand and may be kept in the runtime cache, or
+prepared explicitly from Exercise Detail/Library before a planned offline
+session. User workouts, settings, plan configuration, and imported history are
+stored locally in IndexedDB.
 
 ## Real-device launch QA
 
-Before calling a deployment public-ready, test the hosted HTTPS URL on at least
-one iOS Safari device and one Android Chrome device when available:
+Before calling a deployment public-ready, test the hosted HTTPS URL on iPhone
+Safari first, then on Android Chrome when available:
 
 1. Install the site to the Home Screen and launch it in standalone mode.
 2. Complete onboarding, start a generated or manual workout, log a set, finish
-   it, close the app, and reopen it.
+   it, suspend/close the app, and reopen it.
 3. Turn on airplane mode, reload, open the saved workout/history, and confirm
    that logging still works.
 4. Export a full JSON backup, clear a test profile, and restore the backup.
@@ -122,10 +125,11 @@ release. The automated build check cannot replace this device-level validation.
 
 ## Current Offline Limitations
 
-- Exercise photos are included in the static build and precached by the
-  production service worker. Exercise Detail and Library can still create
-  optional runtime-cache copies, but the browser may evict those derived copies;
-  validate install quota, updates, and eviction on target devices.
+- Exercise photos are included in the static build but are not bulk-downloaded
+  during install/update. Exercise Detail and Library can create optional
+  runtime-cache copies, and successful online views may be cached; the browser
+  may evict those derived copies. Validate photo preparation, updates, and
+  eviction on target devices.
 - There is no cloud sync yet. Export a full JSON backup before clearing browser
   data, moving devices, or changing self-hosted domains. CSV export remains useful
   for set-level analysis, but the JSON backup preserves more app state.

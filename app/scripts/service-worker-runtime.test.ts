@@ -14,6 +14,11 @@ afterEach(() => {
 type ActivateEvent = {
   waitUntil: (promise: Promise<unknown>) => void
 }
+type ServiceWorkerRuntimeEvent = {
+  waitUntil?: (promise: Promise<unknown>) => void
+  request?: Request
+  respondWith?: (promise: Promise<Response>) => void
+}
 
 function loadActivateHandler() {
   const listeners = new Map<string, (event: ActivateEvent) => void>()
@@ -75,18 +80,9 @@ describe('service worker runtime', () => {
   })
 })
 
-/*
- * The install used to precache the app shell and all 1,746 bundled exercise images in a single
- * `cache.addAll()`. That call is atomic, so one flaky image - or a quota refusal on ~99 MB - threw
- * away offline support for the WHOLE app, including the handful of shell files that are what let it
- * launch without a network at all. Images are optional reference photos; the shell is not.
- */
-function loadInstallHandler(options: { failImages?: boolean; imageCount?: number } = {}) {
-  const imagePaths = Array.from(
-    { length: options.imageCount ?? 2 },
-    (_, i) => `/exercise-images/e${i}/0.jpg`,
-  )
-  const listeners = new Map<string, (event: { waitUntil: (p: Promise<unknown>) => void }) => void>()
+/* Install must stay independent of the large optional photo catalog. */
+function loadInstallHandler() {
+  const listeners = new Map<string, (event: ServiceWorkerRuntimeEvent) => void>()
   const added: string[] = []
   const addedAll: string[][] = []
   const shellCache = {
@@ -94,94 +90,86 @@ function loadInstallHandler(options: { failImages?: boolean; imageCount?: number
       addedAll.push([...paths])
     }),
     add: vi.fn(async (path: string) => {
-      if (options.failImages && path.includes('/exercise-images/')) {
-        throw new Error('network blip')
-      }
       added.push(path)
     }),
+    match: vi.fn(async () => undefined),
   }
-  const caches = { open: vi.fn(async () => shellCache) }
+  const runtimeCache = {
+    match: vi.fn(async () => undefined),
+    put: vi.fn(async () => undefined),
+  }
+  const caches = {
+    open: vi.fn(async (name: string) =>
+      name.startsWith('hypertrophyos-shell-') ? shellCache : runtimeCache,
+    ),
+  }
   const self = {
     registration: { active: null },
     skipWaiting: vi.fn(async () => undefined),
     location: { origin: 'https://example.test' },
-    addEventListener: (type: string, listener: (event: { waitUntil: (p: Promise<unknown>) => void }) => void) => {
+    addEventListener: (type: string, listener: (event: ServiceWorkerRuntimeEvent) => void) => {
       listeners.set(type, listener)
     },
   }
 
-  /*
-   * `public/sw.js` ships the marker `const EXERCISE_IMAGE_SHELL = []`, which vite replaces at build
-   * time with the real 1,746-entry list. Running the source as-is would make every image assertion
-   * below vacuously true - the first version of this test passed against BOTH the fixed and the
-   * broken implementation for exactly that reason. Inject a stand-in list so the test exercises the
-   * shape the user actually installs.
-   */
   const buildAssetPaths = ['/assets/index-old.js', '/assets/index-old.css']
-  const withImages = SERVICE_WORKER_SOURCE.replace(
-    'const EXERCISE_IMAGE_SHELL = []',
-    `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(imagePaths)}`,
-  ).replace(
+  const withBuildAssets = SERVICE_WORKER_SOURCE.replace(
     'const BUILD_ASSET_SHELL = []',
     `const BUILD_ASSET_SHELL = ${JSON.stringify(buildAssetPaths)}`,
   )
-  if (withImages === SERVICE_WORKER_SOURCE) {
-    throw new Error('exercise-image shell marker is missing; this test would be vacuous')
+  if (withBuildAssets === SERVICE_WORKER_SOURCE) {
+    throw new Error('application asset shell marker is missing; this test would be vacuous')
   }
 
-  runInNewContext(withImages, {
+  runInNewContext(withBuildAssets, {
     caches,
     self,
     URL: globalThis.URL,
+    Request,
+    Response,
+    fetch: vi.fn(async () => new Response('exercise photo')),
     console: { warn: vi.fn(), log: vi.fn() },
   })
 
   const handler = listeners.get('install')
   if (!handler) throw new Error('service worker did not register an install handler')
-  return { handler, shellCache, caches, self, added, addedAll }
+  const fetchHandler = listeners.get('fetch')
+  if (!fetchHandler) throw new Error('service worker did not register a fetch handler')
+  return { handler, fetchHandler, shellCache, runtimeCache, caches, self, added, addedAll }
 }
 
 describe('service worker install', () => {
-  it('precaches the launch-critical shell atomically, images individually', async () => {
-    const { handler, addedAll, added } = loadInstallHandler()
+  it('precaches only the launch-critical shell and does not download exercise photos', async () => {
+    const { handler, addedAll, added, shellCache, self } = loadInstallHandler()
     let pending: Promise<unknown> = Promise.resolve()
     handler({ waitUntil: (p) => { pending = p } })
     await pending
 
-    // One atomic addAll, and it must be the small shell - not the 1,700-entry image list.
+    // One atomic addAll for the small shell - never the ~99 MB image catalog.
     expect(addedAll).toHaveLength(1)
     expect(addedAll[0]).toContain('/')
     expect(addedAll[0]).toEqual(expect.arrayContaining(['/assets/index-old.js', '/assets/index-old.css']))
     expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
-    expect(added).toEqual(['/exercise-images/e0/0.jpg', '/exercise-images/e1/0.jpg'])
+    expect(shellCache.add).not.toHaveBeenCalled()
+    expect(added).toEqual([])
+    expect(self.skipWaiting).toHaveBeenCalledOnce()
   })
 
-  it('still installs when bundled images fail, so the app keeps working offline', async () => {
-    const { handler, addedAll, self } = loadInstallHandler({ failImages: true })
-    let pending: Promise<unknown> = Promise.resolve()
-    handler({ waitUntil: (p) => { pending = p } })
+  it('fetches exercise photos on demand and stores successful responses in runtime cache', async () => {
+    const { fetchHandler, runtimeCache, shellCache } = loadInstallHandler()
+    let responsePromise: Promise<Response> | undefined
+    fetchHandler({
+      request: new Request('https://example.test/exercise-images/on-demand/0.jpg'),
+      respondWith(promise: Promise<Response>) {
+        responsePromise = promise
+      },
+    })
 
-    // The whole point: image failures must not reject the install.
-    await expect(pending).resolves.not.toThrow()
-    expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
-    expect(self.skipWaiting).toHaveBeenCalled()
-  })
-
-  /*
-   * Images are cached in batches so a large install does not open ~1,750 requests at once. The
-   * loop must still cover every image: an off-by-one here would silently drop whole batches from
-   * the offline set, which nothing else would notice until a lifter opened one in a basement gym.
-   */
-  it('caches every image across batch boundaries', async () => {
-    const imageCount = 77 // deliberately not a multiple of the batch size
-    const { handler, added } = loadInstallHandler({ imageCount })
-    let pending: Promise<unknown> = Promise.resolve()
-    handler({ waitUntil: (p) => { pending = p } })
-    await pending
-
-    expect(added).toHaveLength(imageCount)
-    expect(new Set(added).size).toBe(imageCount)
-    expect(added).toContain('/exercise-images/e76/0.jpg')
+    expect(responsePromise).toBeDefined()
+    const response = await responsePromise!
+    expect(await response.text()).toBe('exercise photo')
+    await vi.waitFor(() => expect(runtimeCache.put).toHaveBeenCalledOnce())
+    expect(shellCache.add).not.toHaveBeenCalled()
   })
 
   it('keeps the active worker on its shell while a newer worker is waiting, even when online', async () => {
@@ -359,7 +347,7 @@ describe('service worker and explicit photo preparation integration', () => {
     const activateHandlers = new Map<string, WorkerListener>()
     const networkFetch = vi.fn(async () => new Response('network fallback'))
 
-    const loadWorker = (buildId: string, imagePaths: string[]) => {
+    const loadWorker = (buildId: string) => {
       const self = {
         registration: { active: {} },
         location: { origin },
@@ -372,10 +360,6 @@ describe('service worker and explicit photo preparation integration', () => {
       }
       const source = SERVICE_WORKER_SOURCE
         .replace("const CACHE_BUILD_ID = '__BUILD_ID__'", `const CACHE_BUILD_ID = '${buildId}'`)
-        .replace(
-          'const EXERCISE_IMAGE_SHELL = []',
-          `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(imagePaths)}`,
-        )
       runInNewContext(source, {
         caches,
         self,
@@ -391,7 +375,7 @@ describe('service worker and explicit photo preparation integration', () => {
     // so its fetch is intercepted by the active service worker and then written to that runtime.
     const oldShell = await caches.open('hypertrophyos-shell-old')
     await oldShell.put(new Request(imageUrl), new Response('selected photo bytes'))
-    loadWorker('old', [imagePath])
+    loadWorker('old')
     let activeBuild = 'old'
     const pageFetch = vi.fn(async (request: Request) => {
       const handler = fetchHandlers.get(activeBuild)
@@ -418,7 +402,7 @@ describe('service worker and explicit photo preparation integration', () => {
     // build-specific shell; the prepared runtime copy remains available to the new worker.
     const newShell = await caches.open('hypertrophyos-shell-new')
     await newShell.put(new Request(new URL('/', origin)), new Response('new app shell'))
-    loadWorker('new', [])
+    loadWorker('new')
     let activation: Promise<unknown> | undefined
     activateHandlers.get('new')?.({ waitUntil: (promise) => { activation = promise } })
     expect(activation).toBeDefined()

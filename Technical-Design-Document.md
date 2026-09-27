@@ -61,6 +61,11 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 
 **Offline-first, single-device for v1.** The actual build is a React 19 + TypeScript + Vite + Tailwind web app with Dexie/IndexedDB, packaged as a self-hostable PWA. The free-first launch path is documented in `Free-First-Launch-Plan.md`: publish the PWA/static site first, keep GitHub as the open-source home, and add optional account sync only after local backup/restore and the P4 workout loop are polished. Cloud accounts/sync, native mobile wrappers, wearable apps, and third-party integrations are later phases and additive.
 
+**Primary mobile target:** iPhone Safari installed to the Home Screen. Keep the
+PWA responsive and offline-capable across devices, but judge v1 launch readiness
+first by the iPhone workout loop; do not silently convert the web app to a native
+stack.
+
 ```
 ┌─────────────────────────────────────────────┐
 │ UI layer  (4 tabs + plan config + logging)   │
