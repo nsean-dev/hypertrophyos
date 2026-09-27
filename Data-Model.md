@@ -168,7 +168,7 @@ Device-local app preferences and launch state. These are user-owned records incl
 | Field | Type | Notes |
 |---|---|---|
 | id | singleton PK | |
-| units | enum | kg / lb display preference; the only home of this field (it is not on `PlanConfig`) |
+| units | enum | kg / lb display preference; fresh installs default to lb, saved preferences remain unchanged, and this is the only home of the field (it is not on `PlanConfig`) |
 | default_rest_seconds | int | default rest timer duration |
 | bodyweight_kg | float | kg internally; latest body metric may update it |
 | onboarding_completed_at | datetime? | null means show first-run setup |

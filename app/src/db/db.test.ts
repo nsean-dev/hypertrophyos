@@ -229,6 +229,7 @@ describe('early database schema upgrades', () => {
   it('seeds default settings once, then reads the persisted singleton', async () => {
     const put = vi.spyOn(db.settings, 'put')
 
+    expect(DEFAULT_SETTINGS.units).toBe('lb')
     await expect(getSettings()).resolves.toEqual(DEFAULT_SETTINGS)
     await expect(getSettings()).resolves.toEqual(DEFAULT_SETTINGS)
 
@@ -251,7 +252,7 @@ describe('early database schema upgrades', () => {
   it('preserves an existing settings singleton instead of reseeding defaults', async () => {
     const persistedSettings: Settings = {
       ...DEFAULT_SETTINGS,
-      units: 'lb',
+      units: 'kg',
       bodyweightKg: 92.4,
       onboardingCompletedAt: 123,
     }

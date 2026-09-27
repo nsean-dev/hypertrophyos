@@ -31,6 +31,7 @@ import {
 import type { GenerateWorkoutOptions, GymProfileSummary, TemplateStartOptions } from '../../db/operations'
 import { localDayKey } from '../../lib/date'
 import { parseNonNegative } from '../../lib/num'
+import { formatWeight } from '../../lib/units'
 import { isWorkoutVisibleAt } from '../../lib/historyTime'
 import { formatProgramProgress } from '../../lib/programs'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
@@ -58,7 +59,7 @@ import {
   ProgramCycleComparisonWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
-import { usePlanConfig, useRecentExerciseTimestamps } from '../../ui/hooks'
+import { usePlanConfig, useRecentExerciseTimestamps, useSettings } from '../../ui/hooks'
 import type { PlanConfig } from '../../types'
 
 type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
@@ -77,6 +78,7 @@ function parseSessionDuration(raw: string): number | undefined | null {
 export default function WorkoutHome() {
   const navigate = useNavigate()
   const plan = usePlanConfig()
+  const settings = useSettings()
   const templateFileRef = useRef<HTMLInputElement>(null)
   const [startingBlank, setStartingBlank] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -99,6 +101,7 @@ export default function WorkoutHome() {
   const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
   const [analyticsScope, setAnalyticsScope] = useState<DashboardAnalyticsScope>('all_workouts')
+  const [insightsOpen, setInsightsOpen] = useState(false)
   const sessionEquipmentOptions = listSessionEquipmentOptions()
 
   const [templateOptions, setTemplateOptions] = useState<Record<string, TemplateStartOptions>>({})
@@ -422,32 +425,28 @@ export default function WorkoutHome() {
       </div>
 
       {gymProfiles !== undefined && (
-        <section className="rounded-card border border-ink/[0.08] bg-surface p-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <section className="rounded-card border border-ink/[0.08] bg-surface px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="eyebrow text-accent">Gym profile</p>
-              <h2 className="ol-card-title mt-1 truncate text-ink">
+              <p className="eyebrow text-muted">Gym profile</p>
+              <h2 className="mt-0.5 truncate text-sm font-semibold text-ink">
                 {activeGymProfile?.profile.name ?? 'Inline plan settings'}
               </h2>
-              <p className="mt-1 text-sm text-muted">
-                {activeGymProfile
-                  ? `${activeGymProfile.equipment.length} equipment · ${activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · ${activeGymProfile.profile.loadingIncrementKg} kg step`
-                  : 'No saved profile is active. Workout generation uses the settings in My plan.'}
-              </p>
+              {activeGymProfile && (
+                <p className="mt-0.5 text-xs text-muted">
+                  {activeGymProfile.equipment.length} equipment · {activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · {formatWeight(activeGymProfile.profile.loadingIncrementKg, settings.units, settings.units === 'kg' ? 2 : 1)} step
+                </p>
+              )}
             </div>
             <NavLink
               to="/plan"
               className="ol-text-action shrink-0"
             >
-              Edit plan
+              {gymProfileList.length === 0 ? 'Set up profile' : 'Edit plan'}
             </NavLink>
           </div>
-          {gymProfileList.length === 0 ? (
-            <LinkButton to="/plan" variant="selected" size="sm" className="mt-3">
-              Set up a gym profile
-            </LinkButton>
-          ) : (
-            <div className="mt-3 flex flex-wrap gap-2">
+          {gymProfileList.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
               {gymProfileList.map(({ profile }) => {
                 const active = plan.activeGymProfileId === profile.id
                 return (
@@ -471,73 +470,6 @@ export default function WorkoutHome() {
           )}
         </section>
       )}
-
-      {/* Dashboard Widgets */}
-      {activeProgram && (
-        <section className="rounded-card border border-ink/[0.08] bg-surface p-4" aria-labelledby="dashboard-analytics-heading">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="min-w-0">
-              <p className="eyebrow text-accent">Dashboard view</p>
-              <h2 id="dashboard-analytics-heading" className="ol-card-title mt-1 text-ink">
-                Analytics scope
-              </h2>
-              <p className="mt-1 text-sm text-muted">
-                Choose which logged workouts feed weekly targets, strength, and recent PR cards.
-              </p>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Dashboard analytics scope">
-              <Button
-                variant={analyticsScope === 'all_workouts' ? 'selected' : 'outline'}
-                size="xs"
-                radius="lg"
-                type="button"
-                aria-pressed={analyticsScope === 'all_workouts'}
-                onClick={() => setAnalyticsScope('all_workouts')}
-              >
-                All logged workouts
-              </Button>
-              <Button
-                variant={analyticsScope === 'active_program' ? 'selected' : 'outline'}
-                size="xs"
-                radius="lg"
-                type="button"
-                aria-pressed={analyticsScope === 'active_program'}
-                onClick={() => setAnalyticsScope('active_program')}
-              >
-                Active program
-              </Button>
-            </div>
-          </div>
-          <p className="mt-3 text-xs text-muted-deep">
-            Showing {analyticsScope === 'active_program' ? `${activeProgram.program.name} history` : 'history from every logged workout'}.
-          </p>
-        </section>
-      )}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <NextWorkoutWidget 
-          onStartWorkout={(programId) => {
-            void startNextProgramWorkout(programId)
-          }}
-          onSkipRestDay={(programId) => {
-            void skipCurrentProgramRestDay(programId)
-          }}
-          disabled={
-            activeWorkout != null ||
-            skippingProgram != null ||
-            workoutStartPending
-          }
-        />
-        <RecoveryStatusWidget />
-        <WeeklyTargetWidget programId={analyticsProgramId} scope={analyticsScope} />
-        <StrengthTrendWidget programId={analyticsProgramId} scope={analyticsScope} />
-        <RecentPRsWidget programId={analyticsProgramId} scope={analyticsScope} />
-        <VolumeMixWidget programId={analyticsProgramId} scope={analyticsScope} />
-        <TopExercisesWidget programId={analyticsProgramId} scope={analyticsScope} />
-        <ProgramAdherenceWidget />
-        <ProgramCycleComparisonWidget />
-        <MaxEffortPromptWidget />
-        <BodyCompositionWidget />
-      </div>
 
       {/* Deliberate raw exception: the in-progress workout is a full card row with nested content. */}
       {activeWorkout ? (
@@ -759,7 +691,7 @@ export default function WorkoutHome() {
               disabled={workoutStartPending}
               className="flex-1 uppercase tracking-label"
             >
-              {startingBlank ? 'Starting...' : '+ Start blank'}
+              {startingBlank ? 'Starting...' : 'Start blank'}
             </Button>
             <NavLink
               to="/plan"
@@ -770,6 +702,75 @@ export default function WorkoutHome() {
           </div>
         </div>
       )}
+
+      <details
+        className="group rounded-card border border-ink/[0.08] bg-surface"
+        onToggle={(event) => setInsightsOpen(event.currentTarget.open)}
+      >
+        <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-ink">Training insights</span>
+            <span className="block text-xs text-muted">Recovery, weekly targets and progress</span>
+          </span>
+          <ChevronDownIcon className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
+        </summary>
+        {insightsOpen && (
+          <div className="border-t border-ink/[0.08] p-4">
+            {activeProgram && (
+              <section className="mb-4 rounded-lg border border-ink/[0.08] bg-base-deep p-3" aria-labelledby="dashboard-analytics-heading">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <h2 id="dashboard-analytics-heading" className="text-sm font-semibold text-ink">Analytics scope</h2>
+                    <p className="mt-1 text-xs text-muted">Choose which logged workouts feed these insights.</p>
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2" role="group" aria-label="Dashboard analytics scope">
+                    <Button
+                      variant={analyticsScope === 'all_workouts' ? 'selected' : 'outline'}
+                      size="xs"
+                      radius="lg"
+                      type="button"
+                      aria-pressed={analyticsScope === 'all_workouts'}
+                      onClick={() => setAnalyticsScope('all_workouts')}
+                    >
+                      All logged workouts
+                    </Button>
+                    <Button
+                      variant={analyticsScope === 'active_program' ? 'selected' : 'outline'}
+                      size="xs"
+                      radius="lg"
+                      type="button"
+                      aria-pressed={analyticsScope === 'active_program'}
+                      onClick={() => setAnalyticsScope('active_program')}
+                    >
+                      Active program
+                    </Button>
+                  </div>
+                </div>
+                <p className="mt-2 text-xs text-muted-deep">
+                  Showing {analyticsScope === 'active_program' ? `${activeProgram.program.name} history` : 'history from every logged workout'}.
+                </p>
+              </section>
+            )}
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+              <NextWorkoutWidget
+                onStartWorkout={(programId) => { void startNextProgramWorkout(programId) }}
+                onSkipRestDay={(programId) => { void skipCurrentProgramRestDay(programId) }}
+                disabled={activeWorkout != null || skippingProgram != null || workoutStartPending}
+              />
+              <RecoveryStatusWidget />
+              <WeeklyTargetWidget programId={analyticsProgramId} scope={analyticsScope} />
+              <StrengthTrendWidget programId={analyticsProgramId} scope={analyticsScope} />
+              <RecentPRsWidget programId={analyticsProgramId} scope={analyticsScope} />
+              <VolumeMixWidget programId={analyticsProgramId} scope={analyticsScope} />
+              <TopExercisesWidget programId={analyticsProgramId} scope={analyticsScope} />
+              <ProgramAdherenceWidget />
+              <ProgramCycleComparisonWidget />
+              <MaxEffortPromptWidget />
+              <BodyCompositionWidget />
+            </div>
+          </div>
+        )}
+      </details>
 
       {pausedWorkouts.length > 0 && (
         <section className="rounded-card border border-ink/[0.08] bg-surface p-4">

@@ -253,7 +253,7 @@ export default function Settings() {
 
         <Row label="Units">
           <div className="flex overflow-hidden rounded-lg border border-ink/10">
-            {(['kg', 'lb'] as Units[]).map((u) => (
+            {(['lb', 'kg'] as Units[]).map((u) => (
               <Button
                 key={u}
                 variant={settings.units === u ? 'primary' : 'ghost'}

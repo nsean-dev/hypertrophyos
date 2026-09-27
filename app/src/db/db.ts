@@ -99,7 +99,7 @@ const LEGACY_DB_NAME = 'workout-app'
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'singleton',
-  units: 'kg',
+  units: 'lb',
   defaultRestSeconds: 90,
   bodyweightKg: 80,
   onboardingCompletedAt: null,
