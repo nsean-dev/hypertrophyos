@@ -18,6 +18,8 @@ export interface StrengthConfig {
   recencyWindowDays: number
   /** Half-life for fading older representative-lift strength into the muscle score. */
   recencyHalfLifeDays: number
+  /** Default chart history window when a caller does not supply a selected timeframe. */
+  defaultSeriesWindowWeeks: number
   /** Proxy load fraction of bodyweight for unloaded exercises. */
   bodyweightFraction: number
   /** A strength-to-bodyweight ratio at this anchor reads ~this score. */
@@ -40,6 +42,7 @@ export const STRENGTH_CONFIG: StrengthConfig = {
   repCapByEstimator: { epley: 12, brzycki: 9 },
   recencyWindowDays: 42,
   recencyHalfLifeDays: 28,
+  defaultSeriesWindowWeeks: 16,
   bodyweightFraction: 0.65,
   scoreAnchor: 90,
   scoreCap: 99,
@@ -325,7 +328,7 @@ function seriesWith(
   pick: (scores: StrengthScores) => number | null,
 ): SeriesPoint[] {
   const cfg = opts.config ?? STRENGTH_CONFIG
-  const weeks = opts.weeks ?? 16
+  const weeks = opts.weeks ?? cfg.defaultSeriesWindowWeeks
   const windowDays = Math.max(1, Math.round(weeks * 7))
   const recencyMs = cfg.recencyWindowDays * DAY_MS
   const sorted = [...sets].sort((a, b) => a.loggedAt - b.loggedAt)

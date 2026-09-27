@@ -174,7 +174,7 @@ replace.
 
 ## 4. Time-series, PRs, and averages
 
-**Time-series:** compute scores **as of each day the user trained**, one point per scope (exercise / muscle / overall) per active day (`computeStrengthSeries`, `computeMuscleScoreSeries`, `computeExercise1RMSeries`). The series is derived when a chart asks for it; no `StrengthScore` rows are stored. This produces the Body-tab charts (Week / Month / 6 Months / Year) and "your average" directly.
+**Time-series:** compute scores **as of each day the user trained**, one point per scope (exercise / muscle / overall) per active day (`computeStrengthSeries`, `computeMuscleScoreSeries`, `computeExercise1RMSeries`). The series is derived when a chart asks for it; no `StrengthScore` rows are stored. This produces the Body-tab charts (Week / Month / 6 Months / Year) and "your average" directly. If a caller omits its selected chart timeframe, the engine uses `STRENGTH_CONFIG.defaultSeriesWindowWeeks` (16 weeks); callers may override it.
 
 **Personal records:** a working set is a PR when its est-1RM exceeds that exercise's prior running best (`findPRSetIds`). PRs are derived on demand from the logged sets and never stored, so there is no `ExerciseSet.is_pr` flag to go stale when a set is edited or deleted. Recent-PR widgets and the workout report both read this derivation, respecting the same as-of boundary so a later set cannot relabel an earlier one.
 - The implemented PR type is max est-1RM. Max reps at a weight and max weight are not tracked today; add them as further pure derivations if the UI needs them.
@@ -212,7 +212,7 @@ Chest muscle score blends bench (primary, index 1.10), incline press (primary), 
 
 ## 7. Parameters to tune (one config)
 - 1RM formula choice (`STRENGTH_CONFIG.estimator`, Epley default) and per-estimator rep caps (`repCapByEstimator`: Epley 12, Brzycki 9)
-- recency decay (weeks) for both representative lifts and series
+- recency window and half-life for representative lifts and series (`recencyWindowDays`, `recencyHalfLifeDays`), plus the default series chart window (`defaultSeriesWindowWeeks`; callers may override it)
 - per-muscle reference-ratio proxies (currently one proxy per canonical group; see §2.1)
 - region weights for the overall score (currently provisional product heuristics; see §3.1)
 - defensive missing-entry defaults for custom configs (`fallbackRefRatio: 1`, `fallbackRegionWeight: 0.5`)

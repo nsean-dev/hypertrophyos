@@ -399,6 +399,27 @@ describe('computeStrengthSeries', () => {
     expect(computeStrengthSeries([], map, { now: NOW, bodyweightKg: 85 })).toEqual([])
   })
 
+  it('uses the configured default chart window when no timeframe is supplied', () => {
+    const sets = [
+      set({ id: 'older', reps: 5, weightKg: 60, loggedAt: NOW - 12 * WEEK }),
+      set({ id: 'recent', reps: 5, weightKg: 90, loggedAt: NOW }),
+    ]
+    const defaultSeries = computeExercise1RMSeries(sets, map, CHEST.id, {
+      now: NOW,
+      bodyweightKg: 85,
+    })
+    const shorterSeries = computeExercise1RMSeries(sets, map, CHEST.id, {
+      now: NOW,
+      bodyweightKg: 85,
+      config: { ...STRENGTH_CONFIG, defaultSeriesWindowWeeks: 8 },
+    })
+
+    expect(STRENGTH_CONFIG.defaultSeriesWindowWeeks).toBe(16)
+    expect(defaultSeries).toHaveLength(2)
+    expect(shorterSeries).toHaveLength(1)
+    expect(shorterSeries[0].date).toBe(defaultSeries[1].date)
+  })
+
   it('per-muscle and per-exercise series trend up as the lift gets heavier', () => {
     const sets = [
       set({ id: 'light', reps: 5, weightKg: 60, loggedAt: NOW - 12 * WEEK }),
