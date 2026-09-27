@@ -7,6 +7,18 @@ best-effort and does not determine whether worker installation succeeds.
 Selected-photo preparation and runtime-cache cleanup remain optional
 browser-cache controls.
 
+## Decision: photos download up front (2026-09-27)
+
+The product owner chose to **precache the full exercise-photo catalog (~99 MB) after install**,
+rather than caching photos only when an exercise is first viewed. Most gyms have poor or no
+Wi-Fi, so a lifter must see every exercise's photos offline, including ones never opened while
+online; the one-time download cost is accepted for that guarantee.
+
+Do not switch to on-demand photo caching without asking. An on-demand version was drafted on
+2026-09-26 and reverted before it landed; the draft is preserved outside git in
+`.agents/backups/other-agent-wip-2026-09-27/`. The shell stays atomic and photos stay
+best-effort (below), so a failed photo never costs offline launch.
+
 ## Purpose
 
 The local-first app should keep the exercise catalog usable after installation
