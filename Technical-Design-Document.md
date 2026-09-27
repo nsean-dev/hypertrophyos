@@ -120,6 +120,9 @@ Est-1RM per set uses the configured formula (Epley default, Brzycki alternative 
 ### Weekly set-target accounting (`TARGETS_CONFIG`)
 Each canonical muscle has a base weekly working-set target scaled by the selected training goal. Logged sets credit primary muscles at 1.0 and secondary muscles at 0.5. The generator's target-deficit multiplier is `floor + range × unmet_fraction`; defaults of 0.5 and 1.0 make a met target read 0.5 and a wholly unmet target read 1.5. Missing custom-map entries use the configured base-set and goal-multiplier fallbacks. These values live in the pure target engine's `TARGETS_CONFIG`; the 1.0/0.5 muscle-credit rule remains the canonical taxonomy contract.
 
+### Achievement milestones (`ACHIEVEMENTS_CONFIG`)
+Workout-count and consecutive-week badge thresholds, plus the minimum normalized weekly goal, live in one config while retaining the current defaults: workout counts **1, 10, 25, 50, 100, 250, 500, 1,000**; streaks **4, 12, 26, 52 weeks**; minimum goal **1 workout/week**. Counts derive from completed workouts only through the supplied evaluation time, and an uncompleted current week does not break a streak.
+
 ### Progression rules (`Progression-Rules-Spec.md`)
 Pure set/weight progression over logged working sets. Handles reps-first and weight-first modes, available-equipment rounding, deloads after severe misses, optional RIR/failure effort signals, and explainable blocked recommendations when the user has earned a heavier load but the configured equipment cannot provide it.
 
