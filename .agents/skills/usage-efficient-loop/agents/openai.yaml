@@ -1,0 +1,4 @@
+interface:
+  display_name: "Usage Efficient Loop"
+  short_description: "Token-aware loop and agent workflow"
+  default_prompt: "Use $usage-efficient-loop to run a compact HypertrophyOS loop with scoped context, deliberate delegation, verification, and progress sync."

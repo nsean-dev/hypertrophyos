@@ -1,0 +1,4 @@
+interface:
+  display_name: "Feature Build"
+  short_description: "Spec-first feature loop for HypertrophyOS"
+  default_prompt: "Use $feature-build to scout the spec, implement a focused HypertrophyOS feature, review the diff, verify, and update progress."
