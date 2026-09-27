@@ -117,6 +117,9 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 ### Strength scoring (`Strength-Scoring-Spec.md`)
 Est-1RM per set uses the configured formula (Epley default, Brzycki alternative with its own rep cap); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Derived daily series feed Body-tab charts, PRs, and averages. The same estimator seeds generator weights for new exercises.
 
+### Weekly set-target accounting (`TARGETS_CONFIG`)
+Each canonical muscle has a base weekly working-set target scaled by the selected training goal. Logged sets credit primary muscles at 1.0 and secondary muscles at 0.5. The generator's target-deficit multiplier is `floor + range × unmet_fraction`; defaults of 0.5 and 1.0 make a met target read 0.5 and a wholly unmet target read 1.5. Missing custom-map entries use the configured base-set and goal-multiplier fallbacks. These values live in the pure target engine's `TARGETS_CONFIG`; the 1.0/0.5 muscle-credit rule remains the canonical taxonomy contract.
+
 ### Progression rules (`Progression-Rules-Spec.md`)
 Pure set/weight progression over logged working sets. Handles reps-first and weight-first modes, available-equipment rounding, deloads after severe misses, optional RIR/failure effort signals, and explainable blocked recommendations when the user has earned a heavier load but the configured equipment cannot provide it.
 
