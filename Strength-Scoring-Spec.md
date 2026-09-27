@@ -86,6 +86,10 @@ exercise_index = est_1rm_kg / bodyweight_kg
 score = min(scoreCap, round(scoreAnchor × exercise_index / refRatio[muscle]))
 ```
 
+If a custom config omits a muscle's ratio, the engine uses the defensive
+`STRENGTH_CONFIG.fallbackRefRatio`; this does not change the complete default
+per-muscle table above.
+
 With the current `scoreAnchor = 90`, a representative lift exactly at its
 group's `refRatio` reads 90 before the cap. The engine then aggregates all
 normalized exercise-muscle links, so a group's value is a proxy for the
@@ -135,6 +139,8 @@ gaps.
 overall = Σ (muscle_score(m) × region_weight(m)) / Σ region_weight(m)
 ```
 - `region_weight` lets big movers (legs, back, chest) count more than small ones (forearms, calves), so the headline number reflects meaningful strength. Weights in config.
+- A custom config that omits a muscle's region weight uses the defensive
+  `STRENGTH_CONFIG.fallbackRegionWeight`; the default table remains complete.
 - Maps to a single 0–100ish figure like the "Overall Strength 90" screen.
 
 ### 3.1 Current region-weight audit
@@ -209,6 +215,7 @@ Chest muscle score blends bench (primary, index 1.10), incline press (primary), 
 - recency decay (weeks) for both representative lifts and series
 - per-muscle reference-ratio proxies (currently one proxy per canonical group; see §2.1)
 - region weights for the overall score (currently provisional product heuristics; see §3.1)
+- defensive missing-entry defaults for custom configs (`fallbackRefRatio: 1`, `fallbackRegionWeight: 0.5`)
 - score scale factor and trailing-window length
 - Muscle contributions use the normalized canonical links: primary 1.0 and secondary 0.5. This is
   fixed by the taxonomy contract, not a strength-engine tuning parameter.

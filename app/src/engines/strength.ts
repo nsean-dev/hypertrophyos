@@ -23,6 +23,10 @@ export interface StrengthConfig {
   /** A strength-to-bodyweight ratio at this anchor reads ~this score. */
   scoreAnchor: number
   scoreCap: number
+  /** Defensive reference ratio used when a custom config omits a muscle entry. */
+  fallbackRefRatio: number
+  /** Defensive overall-score weight used when a custom config omits a muscle entry. */
+  fallbackRegionWeight: number
   /** Per-muscle bw-ratio proxy that should read ~scoreAnchor; see Strength-Scoring-Spec.md §2.1. */
   refRatio: Record<number, number>
   /** Per-muscle overall-score influence heuristic; see Strength-Scoring-Spec.md §3.1. */
@@ -39,6 +43,8 @@ export const STRENGTH_CONFIG: StrengthConfig = {
   bodyweightFraction: 0.65,
   scoreAnchor: 90,
   scoreCap: 99,
+  fallbackRefRatio: 1,
+  fallbackRegionWeight: 0.5,
   // Per-muscle proxies documented in Strength-Scoring-Spec.md §2.1. The chest
   // value is derived from that spec's worked example; all other ratios are
   // explicitly provisional and no public strength-standard source is claimed.
@@ -239,7 +245,7 @@ export function computeStrength(
     const contribution = weightedIndex.get(g.id)
     if (!contribution || contribution.weight <= 0) return { muscleGroupId: g.id, score: 0 }
     const idx = contribution.sum / contribution.weight
-    const ref = cfg.refRatio[g.id] ?? 1
+    const ref = cfg.refRatio[g.id] ?? cfg.fallbackRefRatio
     const score = Math.min(cfg.scoreCap, Math.round((cfg.scoreAnchor * idx) / ref))
     return { muscleGroupId: g.id, score }
   })
@@ -249,7 +255,7 @@ export function computeStrength(
   let sSum = 0
   for (const ms of perMuscle) {
     if (ms.score <= 0) continue
-    const w = cfg.regionWeight[ms.muscleGroupId] ?? 0.5
+    const w = cfg.regionWeight[ms.muscleGroupId] ?? cfg.fallbackRegionWeight
     wSum += w
     sSum += ms.score * w
   }

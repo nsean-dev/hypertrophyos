@@ -275,9 +275,11 @@ describe('computeStrength', () => {
     expect(scores.overall).toBe(0)
   })
 
-  it('uses ratio 1 and region weight 0.5 when those config entries are missing', () => {
+  it('uses configured reference-ratio and region-weight fallbacks when entries are missing', () => {
     const config = {
       ...STRENGTH_CONFIG,
+      fallbackRefRatio: 2,
+      fallbackRegionWeight: 0.25,
       refRatio: { 2: 2, 3: 3, 14: 4 } as Record<number, number>,
       regionWeight: { 2: 1, 3: 1, 14: 1 } as Record<number, number>,
     }
@@ -287,12 +289,21 @@ describe('computeStrength', () => {
       config,
     })
     const chest = scores.perMuscle.find((score) => score.muscleGroupId === 1)!
-    const shoulders = scores.perMuscle.find((score) => score.muscleGroupId === 2)!
-    const triceps = scores.perMuscle.find((score) => score.muscleGroupId === 3)!
-    const abdominals = scores.perMuscle.find((score) => score.muscleGroupId === 14)!
-    const expectedChest = Math.min(config.scoreCap, Math.round(config.scoreAnchor * (est1RM(40, 5, config) / 85)))
+    const expectedChest = Math.min(
+      config.scoreCap,
+      Math.round(config.scoreAnchor * (est1RM(40, 5, config) / 85) / config.fallbackRefRatio),
+    )
     expect(chest.score).toBe(expectedChest)
-    expect(scores.overall).toBe(Math.round((chest.score * 0.5 + shoulders.score + triceps.score + abdominals.score) / 3.5))
+    const scoredMuscles = scores.perMuscle.filter((score) => score.score > 0)
+    const weightedScore = scoredMuscles.reduce((sum, score) => {
+      const weight = config.regionWeight[score.muscleGroupId] ?? config.fallbackRegionWeight
+      return sum + score.score * weight
+    }, 0)
+    const totalWeight = scoredMuscles.reduce(
+      (sum, score) => sum + (config.regionWeight[score.muscleGroupId] ?? config.fallbackRegionWeight),
+      0,
+    )
+    expect(scores.overall).toBe(Math.round(weightedScore / totalWeight))
   })
 
   it('ignores sets outside the recency window', () => {
