@@ -829,7 +829,11 @@ async function getCurrentGeneratorInput(
     if (existingSets) existingSets.push(s)
     else setsByWorkoutExercise.set(s.workoutExerciseId, [s])
 
-    if (s.isWarmup || s.weightKg == null || s.weightKg <= 0) continue
+    if (
+      s.isWarmup ||
+      s.reps == null || !Number.isFinite(s.reps) || s.reps <= 0 ||
+      s.weightKg == null || !Number.isFinite(s.weightKg) || s.weightKg <= 0
+    ) continue
     const exId = exerciseIdByWe.get(s.workoutExerciseId)
     if (!exId) continue
     if (s.loggedAt > (lastAtByExercise.get(exId) ?? -1)) {
@@ -841,7 +845,9 @@ async function getCurrentGeneratorInput(
   for (const we of wes) {
     if (!we) continue
     const sessionSets = setsByWorkoutExercise.get(we.id) ?? []
-    const workingSets = sessionSets.filter((s) => !s.isWarmup && s.reps != null)
+    const workingSets = sessionSets.filter(
+      (s) => !s.isWarmup && s.reps != null && Number.isFinite(s.reps) && s.reps > 0,
+    )
     if (workingSets.length === 0) continue
     const latestAt = workingSets.reduce((max, s) => Math.max(max, s.loggedAt), 0)
     if (latestAt <= (progressionAtByExercise.get(we.exerciseId) ?? -1)) continue

@@ -472,6 +472,7 @@ import { buildCustomExerciseRecord } from '../lib/customExercise'
 import { toWorkoutCsv, type GroupedSession, type ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
+import * as generatorEngine from '../engines/generator'
 import type {
   ExerciseSet,
   SetSegment,
@@ -1347,6 +1348,48 @@ describe('database mutation atomicity', () => {
     })
     expect(await atomicDb.exerciseSets.get(orphanSet.id)).toEqual(orphanSet)
     expect(await atomicDb.workoutExercises.count()).toBeGreaterThan(0)
+  })
+
+  it('does not progress from a CSV-imported weight-only row without positive reps', async () => {
+    const exercise = EXERCISES.find((candidate) =>
+      candidate.category === 'strength' &&
+      candidate.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )
+    if (!exercise) throw new Error('Expected a bundled primary chest strength exercise.')
+
+    const importedAt = Date.parse('2026-09-26T12:00:00.000Z')
+    const now = importedAt + 60_000
+    const csv = toWorkoutCsv([row({
+      date: '2026-09-26 12:00:00 +0000',
+      loggedAt: importedAt,
+      exercise: exercise.name,
+      reps: null,
+      weightKg: 120,
+    })])
+    const generateSpy = vi.spyOn(generatorEngine, 'generateWorkout')
+
+    vi.useFakeTimers()
+    vi.setSystemTime(now)
+    try {
+      await expect(importWorkoutCsv(csv)).resolves.toMatchObject({ setsImported: 1 })
+      const importedSets = await atomicDb.exerciseSets.toArray() as unknown as ExerciseSet[]
+      expect(importedSets).toHaveLength(1)
+      const importedSet = importedSets[0]
+      if (!importedSet) throw new Error('Expected the imported working set.')
+      expect(importedSet).toMatchObject({ reps: null, weightKg: 120 })
+      const importedSlot = await atomicDb.workoutExercises.get(importedSet.workoutExerciseId)
+      expect(importedSlot?.exerciseId).toBe(exercise.id)
+
+      await generateAndCreateWorkout({ muscleGroupIds: [1] })
+
+      const generatorInput = generateSpy.mock.calls.at(-1)?.[0]
+      expect(generatorInput).toBeDefined()
+      expect(generatorInput?.lastWeightByExercise.has(exercise.id)).toBe(false)
+      expect(generatorInput?.progressionByExercise?.has(exercise.id)).toBe(false)
+    } finally {
+      generateSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('fetches history through a longer configured generator variability window', async () => {
