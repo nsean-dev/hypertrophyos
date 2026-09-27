@@ -221,18 +221,22 @@ describe('computeRecovery', () => {
     expect(chest.lastTrainedAt).toBe(NOW - 24 * HOUR)
   })
 
-  it('uses recovery defaults when muscle config entries are missing', () => {
+  it('uses configured fallbacks when muscle config entries are missing', () => {
     const config = {
       ...RECOVERY_CONFIG,
+      fallbackHalfLifeHours: 72,
+      fallbackBaseCapacity: 1280,
+      fallbackExperienceMultiplier: 2,
       halfLifeHours: {} as Record<number, number>,
       baseCapacity: {} as Record<number, number>,
       experienceMult: {} as typeof RECOVERY_CONFIG.experienceMult,
     }
-    const chest = computeRecovery([set({ loggedAt: NOW - 36 * HOUR })], map, { ...opts, config })
+    const chest = computeRecovery([set({ loggedAt: NOW - 72 * HOUR })], map, { ...opts, config })
       .find((state) => state.muscleGroupId === 1)!
 
-    expect(chest.fatigue).toBeCloseTo(320 / 1500, 10)
-    expect(chest.recoveredPct).toBe(79)
+    // 640 load units halve at the configured 72h; 320 / (1280 x 2) = 12.5% fatigue.
+    expect(chest.fatigue).toBeCloseTo(0.125, 10)
+    expect(chest.recoveredPct).toBe(88)
   })
 
   it('skips warm-up sets without training or fatiguing the muscle', () => {

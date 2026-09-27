@@ -37,6 +37,12 @@ export interface RecoveryConfig {
   capacityK: number
   /** Proxy load fraction of bodyweight for unloaded exercises (e.g. push-up ~0.65). */
   defaultBodyweightFraction: number
+  /** Defensive half-life when an injected config lacks a canonical muscle entry. */
+  fallbackHalfLifeHours: number
+  /** Defensive load-unit capacity when an injected config lacks a canonical muscle entry. */
+  fallbackBaseCapacity: number
+  /** Defensive multiplier when an injected config lacks the user's experience entry. */
+  fallbackExperienceMultiplier: number
   /** Hours for a muscle's fatigue to halve (larger/compound movers recover slower). */
   halfLifeHours: Record<number, number>
   /** Fallback capacity per muscle (intermediate baseline) when history is thin. */
@@ -53,6 +59,9 @@ export const RECOVERY_CONFIG: RecoveryConfig = {
   capacityK: 1.5,
   capacitySessionFloorFraction: 0.3,
   defaultBodyweightFraction: 0.65,
+  fallbackHalfLifeHours: 36,
+  fallbackBaseCapacity: 1500,
+  fallbackExperienceMultiplier: 1,
   // half-lives (hours), Recovery-Model-Spec.md §5
   halfLifeHours: {
     1: 40, // Chest
@@ -184,8 +193,8 @@ function capacityFor(
     }
   }
   // Fallback: experience-scaled default until history accrues.
-  const base = cfg.baseCapacity[muscleId] ?? 1500
-  return base * (cfg.experienceMult[experience] ?? 1)
+  const base = cfg.baseCapacity[muscleId] ?? cfg.fallbackBaseCapacity
+  return base * (cfg.experienceMult[experience] ?? cfg.fallbackExperienceMultiplier)
 }
 
 export interface RecoveryOpts {
@@ -272,7 +281,7 @@ export function computeRecovery(
 
         // Fatigue (lookback window only).
         if (inLookback) {
-          const hl = cfg.halfLifeHours[m.muscleGroupId] ?? 36
+          const hl = cfg.halfLifeHours[m.muscleGroupId] ?? cfg.fallbackHalfLifeHours
           fatigue.set(
             m.muscleGroupId,
             (fatigue.get(m.muscleGroupId) ?? 0) + contribution * decay(dtHours, hl),

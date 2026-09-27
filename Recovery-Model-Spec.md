@@ -175,6 +175,7 @@ With triceps capacity 1200 → ratio 0.46 → **recovered ≈ 54%** (recovering,
 - `half_life(m)` per muscle (§5)
 - capacity multiplier `k` and the rolling window length (§4)
 - experience-level capacity defaults
+- Defensive fallback values for incomplete per-muscle/experience maps (36-hour half-life, 1,500 load-unit capacity, and 1.0 experience multiplier); keep these in `RECOVERY_CONFIG` alongside the complete canonical maps.
 - bodyweight load fractions per exercise
 - lookback window length
 - partial-rep load credit (currently 0.5 per recorded partial)
