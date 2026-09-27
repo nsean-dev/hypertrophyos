@@ -297,6 +297,9 @@ describe('Body recovery and muscle navigation', () => {
     await user.click(screen.getByRole('button', { name: 'strength' }))
 
     expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('—')
+    expect(screen.getByText(
+      'Region-weighted across all 14 groups; groups without recent scores count as zero.',
+    )).toBeVisible()
     expect(screen.getByText('No strength score yet. Log weighted sets to build it.')).toBeVisible()
     expect(screen.getByText('0/14 muscle groups scored — tap a muscle for its trend.')).toBeVisible()
 

@@ -834,6 +834,9 @@ function StrengthView() {
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
         <p className="ol-numeric-readout text-accent">{strength.overall || '—'}</p>
         <p className="mt-1 text-sm text-muted">Overall strength score</p>
+        <p className="mt-2 text-xs text-muted-deep">
+          Region-weighted across all 14 groups; groups without recent scores count as zero.
+        </p>
         {strength.overall === 0 && (
           <p className="mt-2 text-xs text-muted-deep">No strength score yet. Log weighted sets to build it.</p>
         )}

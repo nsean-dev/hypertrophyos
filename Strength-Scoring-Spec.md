@@ -138,6 +138,9 @@ gaps.
 ```
 overall = Σ (muscle_score(m) × region_weight(m)) / Σ region_weight(m)
 ```
+- The denominator includes all 14 canonical muscle groups. A group with no valid recent history has
+  a score of 0 and remains in the denominator; this keeps the headline an overall-body score rather
+  than an average of only the regions the user has trained.
 - `region_weight` lets big movers (legs, back, chest) count more than small ones (forearms, calves), so the headline number reflects meaningful strength. Weights in config.
 - A custom config that omits a muscle's region weight uses the defensive
   `STRENGTH_CONFIG.fallbackRegionWeight`; the default table remains complete.
