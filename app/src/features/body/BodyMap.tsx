@@ -1,6 +1,7 @@
 import type { MuscleRecoveryState } from '../../types'
 
 // Original, stylized anatomy drawn in the same 160 x 300 coordinate space for both views.
+// The broad shoulders, V-taper, full arms, and strong thighs suit a strength-training app.
 // A bilateral path is mirrored, so each side always shares one recovery value.
 interface MuscleShape {
   id: number
@@ -9,27 +10,27 @@ interface MuscleShape {
 }
 
 const FRONT: MuscleShape[] = [
-  { id: 6, d: 'M70 40 Q65 42 57 48 L64 55 L75 48 L74 39 Z', bilateral: true }, // traps
-  { id: 2, d: 'M51 47 Q41 44 35 50 Q30 56 32 68 L40 72 Q44 60 51 47 Z', bilateral: true }, // shoulders
-  { id: 1, d: 'M51 55 Q62 51 78 57 L78 78 Q67 84 55 78 Q49 70 51 55 Z', bilateral: true }, // chest
-  { id: 7, d: 'M32 73 Q29 84 27 99 L35 101 Q40 88 40 74 Z', bilateral: true }, // biceps
-  { id: 8, d: 'M26 106 Q22 117 18 135 L14 149 L9 147 Q12 127 18 105 Z', bilateral: true }, // forearms
+  { id: 6, d: 'M69 39 Q61 41 52 48 L62 56 L76 48 L74 39 Z', bilateral: true }, // traps
+  { id: 2, d: 'M50 47 Q37 43 28 50 Q23 58 27 73 L40 77 Q43 59 50 47 Z', bilateral: true }, // shoulders
+  { id: 1, d: 'M47 55 Q61 50 78 57 L78 80 Q65 86 51 79 Q45 70 47 55 Z', bilateral: true }, // chest
+  { id: 7, d: 'M27 76 Q22 87 20 103 L34 106 Q39 90 40 77 Z', bilateral: true }, // biceps
+  { id: 8, d: 'M19 108 Q14 123 11 137 L8 150 L3 148 Q5 127 10 107 Z', bilateral: true }, // forearms
   { id: 14, d: 'M64 84 Q80 89 96 84 L95 127 Q93 143 80 153 Q67 143 65 127 Z' }, // abdominals
-  { id: 13, d: 'M60 160 Q69 162 78 171 L79 198 Q70 194 63 184 Q58 174 60 160 Z', bilateral: true }, // hips / adductors
-  { id: 9, d: 'M55 171 Q63 171 70 178 L70 218 Q67 229 61 232 Q55 218 54 198 Z', bilateral: true }, // quadriceps
-  { id: 12, d: 'M58 237 Q65 232 71 239 L68 267 Q66 280 60 280 Q56 277 57 267 Z', bilateral: true }, // calves
+  { id: 13, d: 'M55 160 Q67 162 78 171 L79 200 Q69 195 60 185 Q54 175 55 160 Z', bilateral: true }, // hips / adductors
+  { id: 9, d: 'M49 172 Q62 169 72 180 L71 221 Q65 234 56 235 Q49 221 47 199 Z', bilateral: true }, // quadriceps
+  { id: 12, d: 'M54 239 Q64 232 73 239 L69 269 Q65 281 57 281 Q51 277 52 266 Z', bilateral: true }, // calves
 ]
 
 const BACK: MuscleShape[] = [
-  { id: 6, d: 'M72 40 L88 40 Q99 43 108 52 L98 68 L80 60 L62 68 L52 52 Q61 43 72 40 Z' }, // traps
-  { id: 2, d: 'M51 47 Q41 44 35 50 Q30 57 32 69 L40 72 Q45 58 51 47 Z', bilateral: true }, // shoulders
-  { id: 4, d: 'M52 66 Q64 63 78 68 L78 111 L64 126 Q56 112 53 95 Z', bilateral: true }, // upper back
-  { id: 3, d: 'M32 74 Q29 83 27 99 L35 101 Q39 87 40 74 Z', bilateral: true }, // triceps
-  { id: 8, d: 'M26 106 Q22 117 18 135 L14 149 L9 147 Q12 127 18 105 Z', bilateral: true }, // forearms
+  { id: 6, d: 'M70 39 L90 39 Q103 42 112 52 L99 69 L80 59 L61 69 L48 52 Q57 42 70 39 Z' }, // traps
+  { id: 2, d: 'M50 47 Q37 43 28 50 Q23 58 27 73 L40 77 Q44 59 50 47 Z', bilateral: true }, // shoulders
+  { id: 4, d: 'M47 66 Q62 63 78 68 L78 111 L63 129 Q53 113 49 95 Z', bilateral: true }, // upper back
+  { id: 3, d: 'M27 76 Q22 87 20 103 L34 106 Q38 89 40 77 Z', bilateral: true }, // triceps
+  { id: 8, d: 'M19 108 Q14 123 11 137 L8 150 L3 148 Q5 127 10 107 Z', bilateral: true }, // forearms
   { id: 5, d: 'M65 126 Q80 132 95 126 L99 150 Q91 159 80 163 Q69 159 61 150 Z' }, // lower back
-  { id: 11, d: 'M58 160 Q69 158 80 165 L80 190 Q70 200 57 192 Q53 181 58 160 Z', bilateral: true }, // glutes
-  { id: 10, d: 'M57 198 Q67 202 78 194 L74 224 Q72 237 62 233 Q56 220 57 198 Z', bilateral: true }, // hamstrings
-  { id: 12, d: 'M58 239 Q65 231 72 239 L68 268 Q66 280 60 280 Q56 277 57 268 Z', bilateral: true }, // calves
+  { id: 11, d: 'M54 160 Q68 157 80 165 L80 191 Q68 203 53 193 Q49 181 54 160 Z', bilateral: true }, // glutes
+  { id: 10, d: 'M51 198 Q66 202 78 194 L75 224 Q70 238 57 236 Q49 221 51 198 Z', bilateral: true }, // hamstrings
+  { id: 12, d: 'M54 239 Q64 231 73 239 L69 269 Q65 281 57 281 Q51 277 52 267 Z', bilateral: true }, // calves
 ]
 
 // Fresh is a warm neutral, per the recovery spec. Fatigue moves through amber to red.
@@ -67,11 +68,11 @@ function Figure({
         <g fill={`url(#${gradientId})`} stroke="#8a796d" strokeWidth="1.2" strokeLinejoin="round">
           <ellipse cx="80" cy="23" rx="12.5" ry="15.5" />
           <path d="M72 34 Q73 40 68 43 L92 43 Q87 40 88 34 Z" />
-          <path d="M69 41 Q54 42 44 48 Q45 70 52 91 L56 143 L57 158 Q67 169 80 170 Q93 169 103 158 L104 143 L108 91 Q115 70 116 48 Q106 42 91 41 Z" />
-          <path d="M43 48 Q32 46 27 57 Q20 75 17 100 L9 142 Q7 151 12 155 Q18 157 20 148 L29 113 L39 83 Q44 64 46 53 Z" />
-          <path d="M117 48 Q128 46 133 57 Q140 75 143 100 L151 142 Q153 151 148 155 Q142 157 140 148 L131 113 L121 83 Q116 64 114 53 Z" />
-          <path d="M58 156 Q52 171 54 197 L56 227 L56 251 L53 278 Q52 286 61 287 Q68 287 69 279 L75 247 L80 222 L80 169 Z" />
-          <path d="M102 156 Q108 171 106 197 L104 227 L104 251 L107 278 Q108 286 99 287 Q92 287 91 279 L85 247 L80 222 L80 169 Z" />
+          <path d="M68 40 Q50 40 36 49 Q37 67 44 89 L51 139 L55 159 Q67 170 80 171 Q93 170 105 159 L109 139 L116 89 Q123 67 124 49 Q110 40 92 40 Z" />
+          <path d="M36 49 Q20 45 15 58 Q6 80 7 103 L2 143 Q1 154 9 158 Q18 159 21 148 L30 115 L41 84 Q45 64 45 52 Z" />
+          <path d="M124 49 Q140 45 145 58 Q154 80 153 103 L158 143 Q159 154 151 158 Q142 159 139 148 L130 115 L119 84 Q115 64 115 52 Z" />
+          <path d="M55 157 Q45 171 46 198 L50 230 L52 252 L49 279 Q49 287 58 288 Q68 289 71 279 L77 249 L80 224 L80 170 Z" />
+          <path d="M105 157 Q115 171 114 198 L110 230 L108 252 L111 279 Q111 287 102 288 Q92 289 89 279 L83 249 L80 224 L80 170 Z" />
         </g>
         <g stroke="#4b4038" strokeWidth="0.9" strokeLinejoin="round">
           {shapes.map((shape) => {
