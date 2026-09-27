@@ -346,6 +346,7 @@ function MachineStationEditor({
                 <input
                   id={`machine-station-step-${profile.id}`}
                   type="number"
+                  inputMode="decimal"
                   min={0.25}
                   max={50}
                   step={0.25}
@@ -1030,6 +1031,7 @@ export default function PlanScreen() {
         <Field label="Workouts per week">
           <input
             type="number"
+            inputMode="decimal"
             aria-label="Workouts per week"
             min={1}
             max={14}
@@ -1038,10 +1040,14 @@ export default function PlanScreen() {
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>
-        <Field label="Workout duration (minutes)">
+        <Field
+          label="Workout time budget (minutes)"
+          hint="The generator uses this as a target; your actual workout time may vary."
+        >
           <input
             type="number"
-            aria-label="Workout duration (minutes)"
+            inputMode="decimal"
+            aria-label="Workout time budget (minutes)"
             min={10}
             max={180}
             step={5}
@@ -1235,6 +1241,7 @@ export default function PlanScreen() {
       <Field label="Loading increment" hint="Used for generated targets and progression rounding.">
         <input
           type="number"
+          inputMode="decimal"
           aria-label="Loading increment (kilograms)"
           min={0.25}
           max={50}
@@ -1313,6 +1320,7 @@ export default function PlanScreen() {
         <Field label="Bar weight" hint="Used by the plate calculator.">
           <input
             type="number"
+            inputMode="decimal"
             aria-label="Bar weight (kilograms)"
             min={1}
             max={100}
@@ -1502,6 +1510,7 @@ function ProgramSettingsEditor({
           <input
             aria-label={`Program cycles for ${program.name}`}
             type="number"
+            inputMode="decimal"
             min={1}
             max={52}
             value={cycleCount}
@@ -1514,6 +1523,7 @@ function ProgramSettingsEditor({
           <input
             aria-label={`Program workouts per week for ${program.name}`}
             type="number"
+            inputMode="decimal"
             min={1}
             max={14}
             value={workoutsPerWeek}
@@ -1522,10 +1532,14 @@ function ProgramSettingsEditor({
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink disabled:opacity-50"
           />
         </Field>
-        <Field label="Workout duration (minutes)">
+        <Field
+          label="Workout time budget (minutes)"
+          hint="The generator uses this as a target; your actual workout time may vary."
+        >
           <input
-            aria-label={`Program workout duration for ${program.name}`}
+            aria-label={`Program workout time budget for ${program.name}`}
             type="number"
+            inputMode="decimal"
             min={10}
             max={180}
             step={5}
@@ -1999,6 +2013,7 @@ function ProgramCreator({
         <Field label="Cycles">
           <input
             type="number"
+            inputMode="decimal"
             aria-label="New program cycles"
             min={1}
             max={52}
@@ -2069,6 +2084,7 @@ function ProgramCreator({
         <Field label="Workouts per week">
           <input
             type="number"
+            inputMode="decimal"
             aria-label="New program workouts per week"
             min={1}
             max={14}
@@ -2077,10 +2093,14 @@ function ProgramCreator({
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>
-        <Field label="Workout duration (minutes)">
+        <Field
+          label="Workout time budget (minutes)"
+          hint="The generator uses this as a target; your actual workout time may vary."
+        >
           <input
             type="number"
-            aria-label="New program workout duration (minutes)"
+            inputMode="decimal"
+            aria-label="New program workout time budget (minutes)"
             min={10}
             max={180}
             step={5}

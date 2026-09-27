@@ -276,6 +276,7 @@ export default function Settings() {
         <Row label="Default rest (seconds)">
           <input
             type="number"
+            inputMode="decimal"
             aria-label="Default rest (seconds)"
             min={0}
             max={3600}
@@ -297,6 +298,7 @@ export default function Settings() {
           <input
             key={settings.units}
             type="number"
+            inputMode="decimal"
             aria-label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}
             min={0}
             max={settings.units === 'kg' ? 1000 : 2205}

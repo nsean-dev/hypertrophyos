@@ -389,6 +389,7 @@ export default function ActiveWorkout() {
                 Seconds
                 <input
                   type="number"
+                  inputMode="decimal"
                   min={0}
                   step={15}
                   value={sessionRestDraft}

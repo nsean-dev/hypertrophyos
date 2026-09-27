@@ -246,6 +246,7 @@ export function TemplatePrescriptionForm({
         Sets
         <input
           type="number"
+          inputMode="decimal"
           min={1}
           step={1}
           value={draft.targetSets}
@@ -258,6 +259,7 @@ export function TemplatePrescriptionForm({
         Target RIR
         <input
           type="number"
+          inputMode="decimal"
           min={0}
           max={10}
           step={1}
@@ -273,6 +275,7 @@ export function TemplatePrescriptionForm({
         Reps
         <input
           type="number"
+          inputMode="decimal"
           min={1}
           step={1}
           value={draft.targetReps}
@@ -286,6 +289,7 @@ export function TemplatePrescriptionForm({
         Min reps
         <input
           type="number"
+          inputMode="decimal"
           min={1}
           step={1}
           value={draft.minReps}
@@ -300,6 +304,7 @@ export function TemplatePrescriptionForm({
         Max reps
         <input
           type="number"
+          inputMode="decimal"
           min={1}
           step={1}
           value={draft.maxReps}
@@ -355,6 +360,7 @@ export function TemplatePrescriptionForm({
         Weight (kilograms)
         <input
           type="number"
+          inputMode="decimal"
           min={0}
           step={0.25}
           value={draft.targetWeightKg}
@@ -377,6 +383,7 @@ export function TemplatePrescriptionForm({
         Duration (seconds)
         <input
           type="number"
+          inputMode="decimal"
           min={1}
           step={1}
           value={draft.targetDurationS}
@@ -418,6 +425,7 @@ export function TemplatePrescriptionForm({
                     Ramp {index + 1} reps
                     <input
                       type="number"
+                      inputMode="decimal"
                       min={1}
                       step={1}
                       value={warmup.reps}
@@ -435,6 +443,7 @@ export function TemplatePrescriptionForm({
                     Load (kilograms)
                     <input
                       type="number"
+                      inputMode="decimal"
                       min={0}
                       step={0.25}
                       value={warmup.weightKg}
@@ -473,6 +482,7 @@ export function TemplatePrescriptionForm({
         Rest (seconds)
         <input
           type="number"
+          inputMode="decimal"
           min={0}
           step={5}
           value={draft.restSeconds}

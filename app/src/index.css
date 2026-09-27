@@ -23,6 +23,75 @@ body {
   font-family: theme('fontFamily.sans');
 }
 
+/*
+ * Native-app feel on iOS/Android home-screen installs.
+ *
+ * The shell is already app-shaped: a fixed header, one scrolling <main>, and a bottom tab bar (see
+ * ui/Layout.tsx). These rules remove the remaining "this is a web page" tells:
+ *
+ * - The document itself never rubber-bands, so dragging on the header or tab bar cannot pull the
+ *   whole chrome off-screen. <main> keeps its own native bounce but does not chain it to the page.
+ * - No grey tap flash, no double-tap zoom on controls (pinch-zoom stays available for
+ *   accessibility), and no iOS link-preview callout when a tab or button is long-pressed mid-set.
+ * - UI chrome is not text-selectable, so a long press on a button does not start a selection.
+ *   Inputs, textareas, and ordinary content text stay selectable.
+ * - iOS does not inflate font sizes on rotation.
+ */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+html,
+body {
+  overscroll-behavior: none;
+}
+
+main {
+  overscroll-behavior-y: contain;
+}
+
+button,
+a,
+summary,
+nav,
+header,
+[role='button'],
+[role='tab'] {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/*
+ * Safari can make a text field uneditable when an ancestor has user-select: none, so text entry is
+ * restored explicitly. `label` is deliberately absent from the list above for the same reason.
+ */
+input,
+textarea,
+[contenteditable='true'] {
+  -webkit-user-select: auto;
+  user-select: auto;
+}
+
+/*
+ * Press feedback. Native controls answer a touch immediately; without this a tap on a web button
+ * gives no visible response until whatever it triggers finishes. Touch devices only (hover: none),
+ * so desktop keeps its hover styles, and disabled controls never appear pressable. No transition:
+ * iOS highlights instantly on touch-down, and a transition here would also override Tailwind's
+ * `transition-colors` on Button (this selector outranks a single utility class).
+ */
+@media (hover: none) {
+  button:not(:disabled):active,
+  a[href]:active,
+  summary:active,
+  [role='button']:not([aria-disabled='true']):active {
+    opacity: 0.6;
+  }
+}
+
 @layer components {
   /*
    * Role-keyed type scale. Keep the semantic names at call sites so a screen title or numeric

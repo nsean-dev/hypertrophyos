@@ -101,6 +101,7 @@ function NumberField({
     <Field label={label}>
       <input
         type="number"
+        inputMode="decimal"
         min={min}
         max={max}
         step={step}

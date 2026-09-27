@@ -120,6 +120,18 @@ self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting()
 })
 
+/*
+ * Every lookup ignores `Vary`. Hosts commonly answer static files with `Vary: Origin` (Vite's
+ * preview server does, and many CDNs do). The precache requests carry no Origin header, but the
+ * built index.html loads its module script and stylesheet with `crossorigin`, so those requests DO
+ * carry one - and a Vary-respecting match then misses, falls through to the network, and fails
+ * offline. Measured on the production build with the server stopped: the cached shell loaded but
+ * index-*.js and index-*.css failed with net::ERR_FAILED and the app rendered a blank screen.
+ * These entries are immutable per build (the cache name is content-hashed), so one entry per URL is
+ * always the correct answer regardless of request headers.
+ */
+const MATCH_OPTIONS = { ignoreVary: true }
+
 async function cacheFirst(request) {
   // Never search every cache: while a newer worker is waiting, that could return
   // its shell to an older active worker. The current shell is authoritative for
@@ -127,10 +139,10 @@ async function cacheFirst(request) {
   let runtimeCache
   try {
     const shellCache = await caches.open(SHELL_CACHE)
-    const cached = await shellCache.match(request)
+    const cached = await shellCache.match(request, MATCH_OPTIONS)
     if (cached) return cached
     runtimeCache = await caches.open(RUNTIME_CACHE)
-    const runtimeCached = await runtimeCache.match(request)
+    const runtimeCached = await runtimeCache.match(request, MATCH_OPTIONS)
     if (runtimeCached) return runtimeCached
   } catch {
     // If CacheStorage is unavailable, keep online app assets loadable.
@@ -144,7 +156,7 @@ async function cacheFirst(request) {
 
 async function staleWhileRevalidate(request) {
   const cache = await caches.open(RUNTIME_CACHE)
-  const cached = await cache.match(request)
+  const cached = await cache.match(request, MATCH_OPTIONS)
   const fetched = fetch(request).then((response) => {
     if (response.ok) cache.put(request, response.clone()).catch(() => undefined)
     return response
@@ -160,7 +172,7 @@ async function navigateWithFallback(request) {
   let cachedShell
   try {
     const shellCache = await caches.open(SHELL_CACHE)
-    cachedShell = await shellCache.match('/')
+    cachedShell = await shellCache.match('/', MATCH_OPTIONS)
   } catch {
     // A blocked or unavailable CacheStorage must not prevent online recovery.
     cachedShell = undefined

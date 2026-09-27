@@ -14,6 +14,11 @@ window.addEventListener('unhandledrejection', (e) => {
   reportError(e.reason, 'Unexpected error', { label: 'Reload app', onClick: () => window.location.reload() })
 })
 
+// Mobile Safari only applies the `:active` pseudo-class once the document has a touchstart listener,
+// so without this no-op the press feedback in index.css never shows on iPhone. Passive, so it never
+// delays scrolling.
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 initializePwaInstall()
 if (import.meta.env.PROD) {
   registerServiceWorker((err) => reportError(err, 'Could not enable offline mode', {

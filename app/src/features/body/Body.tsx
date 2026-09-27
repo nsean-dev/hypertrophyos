@@ -242,6 +242,7 @@ function BodyMetricInputField({
       <div className="flex items-center rounded-lg border border-ink/10 bg-base-deep px-2">
         <input
           type="number"
+          inputMode="decimal"
           min={0}
           max={max}
           step={0.1}
