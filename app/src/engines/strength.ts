@@ -256,11 +256,12 @@ export function computeStrength(
     return { muscleGroupId: g.id, score }
   })
 
-  // Overall = region-weighted average over muscles that have a score.
+  // Overall = region-weighted average over all canonical muscles. Untrained groups
+  // keep their per-muscle score of 0 and still occupy their share of the denominator,
+  // so a single-region history cannot read as a whole-body score.
   let wSum = 0
   let sSum = 0
   for (const ms of perMuscle) {
-    if (ms.score <= 0) continue
     const w = cfg.regionWeight[ms.muscleGroupId] ?? cfg.fallbackRegionWeight
     wSum += w
     sSum += ms.score * w

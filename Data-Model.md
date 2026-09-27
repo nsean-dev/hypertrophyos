@@ -168,7 +168,7 @@ Device-local app preferences and launch state. These are user-owned records incl
 | Field | Type | Notes |
 |---|---|---|
 | id | singleton PK | |
-| units | enum | kg / lb display preference; the only home of this field (it is not on `PlanConfig`) |
+| units | enum | kg / lb display preference; fresh installs default to lb, saved preferences remain unchanged, and this is the only home of the field (it is not on `PlanConfig`) |
 | default_rest_seconds | int | default rest timer duration |
 | bodyweight_kg | float | kg internally; latest body metric may update it |
 | onboarding_completed_at | datetime? | null means show first-run setup |
@@ -334,6 +334,14 @@ edit is wholly before or after adaptation rather than mixing an old slot with ne
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
+
+Library frequency is a derived view, not a field on this slot or the Exercise record. It counts
+distinct `Workout.id` values with `status = completed` for each `exercise_id` when a linked
+`WorkoutExercise` owns at least one non-warm-up `ExerciseSet` with positive reps, duration, or
+distance. Workout and set timestamps must be visible at the evaluation time. Repeated slots or
+sets for the same exercise in one workout count once; planned/in-progress workouts and empty
+slots do not count. The Library recomputes the ranking from source rows after logging, deletion,
+import, or restore.
 
 | Field | Type | Notes |
 |---|---|---|
@@ -557,7 +565,7 @@ workout; the logged sets from that workout remain the only performance source of
 | current_template_index | int | zero-based pointer into ordered program templates |
 | workouts_per_week | int | copied from plan at creation/import time |
 | schedule_days | int[] | Sunday = 0 through Saturday = 6 |
-| session_duration_min | int | |
+| session_duration_min | int | 10–180 minutes; generator time-budget target copied from PlanConfig and editable on the program |
 | training_split | enum | mirrors `PlanConfig.training_split` |
 | goal | enum | mirrors `PlanConfig.goal` |
 | focus_muscle_targets | array? | optional editable program-generation intent using canonical ids and a five-point total cap; legacy rows default to empty |
@@ -702,6 +710,13 @@ These are **computed on demand** from the source rows (`ExerciseSet`, its `SetSe
 Dexie table or a backup field; the tables below describe the shape each engine returns, not stored
 records. Nothing needs rebuilding after an import, restore, edit, or delete: the next read derives
 the current view. Adding a persisted cache later is a deliberate schema decision, not the default.
+
+For generated workouts, the app captures `PlanConfig`, `Settings`, lookback-bounded `ExerciseSet`
+rows, their referenced `WorkoutExercise` rows, and matching `SetSegment` children in one read-only
+IndexedDB transaction. This keeps historical inputs mutually consistent if another tab edits or
+deletes logged rows while generation is starting; no derived result is written. `ExerciseFeedback`
+is read after that snapshot, and a named gym profile plus its equipment are resolved in their own
+read-only snapshot, so those independent preference records are not part of the history transaction.
 
 ### MuscleRecoveryState (1 per muscle group)
 The recovery model's output — powers the body map and the generator.

@@ -5,8 +5,7 @@ import { getExercise } from '../db/content'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import type { ExerciseSet, Goal, Region } from '../types'
 
-const DAY_MS = 86_400_000
-const WEEK_MS = 7 * DAY_MS
+const DAYS_PER_WEEK = 7
 const REGION_ORDER: Region[] = ['push', 'pull', 'legs', 'core']
 
 export interface TargetsConfig {
@@ -60,11 +59,14 @@ export interface WeeklyTargetSummary extends TargetSummary {
 
 /** Local week bounds [Mon 00:00, next Mon 00:00) containing `now`. */
 export function weekBounds(now: number): { start: number; end: number } {
-  const d = new Date(now)
-  d.setHours(0, 0, 0, 0)
-  const dayFromMon = (d.getDay() + 6) % 7 // Mon=0 .. Sun=6
-  const start = d.getTime() - dayFromMon * DAY_MS
-  return { start, end: start + 7 * DAY_MS }
+  const start = new Date(now)
+  start.setHours(0, 0, 0, 0)
+  const dayFromMon = (start.getDay() + 6) % 7 // Mon=0 .. Sun=6
+  start.setDate(start.getDate() - dayFromMon)
+
+  const end = new Date(start)
+  end.setDate(end.getDate() + DAYS_PER_WEEK)
+  return { start: start.getTime(), end: end.getTime() }
 }
 
 export function summarizeTargets(muscles: MuscleTargetProgress[]): TargetSummary {
@@ -146,9 +148,14 @@ export function computeWeeklyTargetHistory(
 ): WeeklyTargetSummary[] {
   const weeks = Math.max(1, Math.floor(opts.weeks))
   const out: WeeklyTargetSummary[] = []
+  const latestWeek = new Date(opts.latestWeekStart)
   for (let i = 0; i < weeks; i++) {
-    const weekStart = opts.latestWeekStart - i * WEEK_MS
-    const weekEnd = weekStart + WEEK_MS
+    const weekStartDate = new Date(latestWeek)
+    weekStartDate.setDate(weekStartDate.getDate() - i * DAYS_PER_WEEK)
+    const weekEndDate = new Date(weekStartDate)
+    weekEndDate.setDate(weekEndDate.getDate() + DAYS_PER_WEEK)
+    const weekStart = weekStartDate.getTime()
+    const weekEnd = weekEndDate.getTime()
     const { muscles } = computeWeeklyTargets(sets, exerciseIdByWe, {
       weekStart,
       weekEnd,

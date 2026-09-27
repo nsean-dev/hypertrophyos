@@ -173,7 +173,10 @@ function Overview({ summary, daysLeft }: { summary: TargetSummary; daysLeft: num
 export default function Targets() {
   const data = useWeeklyTargets()
   const history = useWeeklyTargetHistory(6)
-  const { end } = weekBounds(Date.now())
+  const now = Date.now()
+  const { end } = weekBounds(now)
+  const today = new Date(now)
+  today.setHours(0, 0, 0, 0)
 
   if (data === undefined) {
     return <LoadingState label="Loading weekly targets" />
@@ -181,7 +184,7 @@ export default function Targets() {
   const byId = new Map(data.muscles.map((m) => [m.muscleGroupId, m]))
   const summary = summarizeTargets(data.muscles)
   const regionSummaries = summarizeTargetsByRegion(data.muscles)
-  const daysLeft = Math.max(0, Math.ceil((end - Date.now()) / DAY_MS))
+  const daysLeft = Math.max(0, Math.round((end - today.getTime()) / DAY_MS))
 
   return (
     <div className="flex flex-col gap-5 px-4 py-6">

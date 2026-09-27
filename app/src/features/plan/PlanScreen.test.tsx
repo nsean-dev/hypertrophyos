@@ -312,7 +312,7 @@ function mockProgramQueries({
 }
 
 function getMainSessionInput(): HTMLInputElement {
-  const sessionLabels = screen.getAllByText('Workout duration (minutes)', { exact: true })
+  const sessionLabels = screen.getAllByText('Workout time budget (minutes)', { exact: true })
   const field = sessionLabels[1]?.parentElement
   if (!field) throw new Error('Main session field was not rendered')
   return within(field).getByRole('spinbutton')
@@ -1729,8 +1729,8 @@ describe('PlanScreen plan input edges', () => {
     await user.type(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }), '6')
     await user.clear(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }), '5')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Program workout duration for Strength block' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Program workout duration for Strength block' }), '60')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Program workout time budget for Strength block' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Program workout time budget for Strength block' }), '60')
     await user.click(screen.getByRole('button', { name: 'Program Strength block training day Sun' }))
 
     await user.click(screen.getByRole('button', {

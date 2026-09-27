@@ -108,6 +108,14 @@ describe('Targets view', () => {
     expect(screen.getByText('0% overall', { exact: true })).toBeVisible()
   })
 
+  it('counts remaining local calendar days without an extra day at fall-back', () => {
+    vi.setSystemTime(new Date(2024, 10, 3, 0, 30).getTime())
+
+    renderTargets()
+
+    expect(screen.getByText('1 days left')).toBeVisible()
+  })
+
   it('renders region and muscle completed/target values with the counting note', () => {
     vi.mocked(useWeeklyTargets).mockReturnValue({
       muscles: [

@@ -472,6 +472,7 @@ import { buildCustomExerciseRecord } from '../lib/customExercise'
 import { toWorkoutCsv, type GroupedSession, type ParsedSetRow } from '../lib/csv'
 import type { ProgressionSetPerformance } from '../engines/progression'
 import type { GeneratedWorkout } from '../engines/generator'
+import * as generatorEngine from '../engines/generator'
 import type {
   ExerciseSet,
   SetSegment,
@@ -1347,6 +1348,40 @@ describe('database mutation atomicity', () => {
     })
     expect(await atomicDb.exerciseSets.get(orphanSet.id)).toEqual(orphanSet)
     expect(await atomicDb.workoutExercises.count()).toBeGreaterThan(0)
+  })
+
+  it.each([
+    ['weight-only', { reps: null, weightKg: 120 }],
+    ['timed row with stale reps and load', { reps: 8, weightKg: 120, durationS: 600 }],
+  ] as const)('does not seed generator history from a %s CSV row', async (_kind, setFields) => {
+    const exercise = EXERCISES.find((candidate) =>
+      candidate.category === 'strength' &&
+      candidate.muscles.some((muscle) => muscle.muscleGroupId === 1 && muscle.role === 'primary'),
+    )
+    if (!exercise) throw new Error('Expected a bundled primary chest strength exercise.')
+
+    const importedAt = Date.parse('2026-09-26T12:00:00.000Z')
+    const generateSpy = vi.spyOn(generatorEngine, 'generateWorkout')
+    vi.useFakeTimers()
+    vi.setSystemTime(importedAt + 60_000)
+    try {
+      const csv = toWorkoutCsv([row({
+        date: '2026-09-26 12:00:00 +0000',
+        loggedAt: importedAt,
+        exercise: exercise.name,
+        ...setFields,
+      })])
+      await expect(importWorkoutCsv(csv)).resolves.toMatchObject({ setsImported: 1 })
+
+      await generateAndCreateWorkout({ muscleGroupIds: [1] })
+
+      const generatorInput = generateSpy.mock.calls.at(-1)?.[0]
+      expect(generatorInput?.lastWeightByExercise.has(exercise.id)).toBe(false)
+      expect(generatorInput?.progressionByExercise?.has(exercise.id)).toBe(false)
+    } finally {
+      generateSpy.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it('fetches history through a longer configured generator variability window', async () => {
@@ -5820,6 +5855,35 @@ describe('progression history time boundaries', () => {
 })
 
 describe('recommendTemplateProgression', () => {
+  it('holds when logged reps were completed below the prescribed load', () => {
+    const source = te({
+      id: 'te_holds_on_mismatched_load',
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      minReps: 8,
+      maxReps: 15,
+    })
+    const session = progressionHistorySession(
+      [{ reps: 8, weightKg: 80 }, { reps: 8, weightKg: 80 }, { reps: 8, weightKg: 80 }],
+      { targetSets: 3, targetReps: 8, targetWeightKg: 100 },
+    )
+
+    const recommendation = recommendTemplateProgression(
+      [source],
+      DEFAULT_PLAN,
+      new Map([[source.exerciseId, session]]),
+    ).get(source.id)
+
+    expect(recommendation).toMatchObject({
+      targetSets: 3,
+      targetReps: 8,
+      targetWeightKg: 100,
+      action: 'hold',
+    })
+    expect(recommendation?.reasons.join(' ')).toMatch(/logged at a different load/i)
+  })
+
   it('continues from the latest workout target while leaving the saved template unchanged', () => {
     const source = te({
       id: 'te_progresses_from_last_workout',

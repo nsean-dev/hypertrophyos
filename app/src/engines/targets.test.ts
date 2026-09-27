@@ -89,6 +89,43 @@ describe('targets', () => {
     expect(weekBounds(sundayInput)).toEqual({ start: expectedStart, end: expectedEnd })
   })
 
+  it('uses local Monday midnights for week bounds across daylight-saving changes', () => {
+    if (Intl.DateTimeFormat().resolvedOptions().timeZone === 'America/New_York') {
+      expect(new Date(2024, 0, 1).getTimezoneOffset()).toBe(300)
+    }
+    const springBounds = weekBounds(new Date(2024, 2, 10, 12).getTime())
+    expect(springBounds).toEqual({
+      start: new Date(2024, 2, 4).getTime(),
+      end: new Date(2024, 2, 11).getTime(),
+    })
+
+    const fallBounds = weekBounds(new Date(2024, 10, 3, 12).getTime())
+    expect(fallBounds).toEqual({
+      start: new Date(2024, 9, 28).getTime(),
+      end: new Date(2024, 10, 4).getTime(),
+    })
+  })
+
+  it('credits sets on the correct side of DST-shifted week boundaries', () => {
+    const springBounds = weekBounds(new Date(2024, 2, 10, 12).getTime())
+    const afterSpringWeek = new Date(2024, 2, 11, 0, 30).getTime()
+    const springResult = computeWeeklyTargets([set({ loggedAt: afterSpringWeek })], map, {
+      weekStart: springBounds.start,
+      weekEnd: springBounds.end,
+      goal: 'general',
+    })
+    expect(springResult.muscles.find((muscle) => muscle.muscleGroupId === 1)!.completed).toBe(0)
+
+    const fallBounds = weekBounds(new Date(2024, 10, 3, 12).getTime())
+    const beforeFallWeekEnd = new Date(2024, 10, 3, 23, 30).getTime()
+    const fallResult = computeWeeklyTargets([set({ loggedAt: beforeFallWeekEnd })], map, {
+      weekStart: fallBounds.start,
+      weekEnd: fallBounds.end,
+      goal: 'general',
+    })
+    expect(fallResult.muscles.find((muscle) => muscle.muscleGroupId === 1)!.completed).toBe(1)
+  })
+
   it('scales targets by goal', () => {
     expect(targetsFor('build_muscle').get(1)!).toBeGreaterThan(targetsFor('strength').get(1)!)
   })
@@ -227,6 +264,22 @@ describe('targets', () => {
     expect(history[0].completed).toBeGreaterThan(0)
     expect(history[1].weekStart).toBe(start - 7 * 86_400_000)
     expect(history[1].completed).toBeGreaterThan(0)
+  })
+
+  it('keeps historical week starts on local Monday across daylight-saving changes', () => {
+    const cases = [
+      { latest: new Date(2024, 2, 11).getTime(), previous: new Date(2024, 2, 4).getTime() },
+      { latest: new Date(2024, 10, 4).getTime(), previous: new Date(2024, 9, 28).getTime() },
+    ]
+
+    for (const { latest, previous } of cases) {
+      const history = computeWeeklyTargetHistory([], new Map(), {
+        latestWeekStart: latest,
+        weeks: 2,
+        goal: 'general',
+      })
+      expect(history.map(({ weekStart }) => weekStart)).toEqual([latest, previous])
+    }
   })
 })
 

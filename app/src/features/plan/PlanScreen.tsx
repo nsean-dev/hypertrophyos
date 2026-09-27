@@ -1031,7 +1031,7 @@ export default function PlanScreen() {
         <Field label="Workouts per week">
           <input
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             aria-label="Workouts per week"
             min={1}
             max={14}
@@ -1046,7 +1046,7 @@ export default function PlanScreen() {
         >
           <input
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             aria-label="Workout time budget (minutes)"
             min={10}
             max={180}
@@ -1510,7 +1510,7 @@ function ProgramSettingsEditor({
           <input
             aria-label={`Program cycles for ${program.name}`}
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             min={1}
             max={52}
             value={cycleCount}
@@ -1523,7 +1523,7 @@ function ProgramSettingsEditor({
           <input
             aria-label={`Program workouts per week for ${program.name}`}
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             min={1}
             max={14}
             value={workoutsPerWeek}
@@ -1539,7 +1539,7 @@ function ProgramSettingsEditor({
           <input
             aria-label={`Program workout time budget for ${program.name}`}
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             min={10}
             max={180}
             step={5}
@@ -2013,7 +2013,7 @@ function ProgramCreator({
         <Field label="Cycles">
           <input
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             aria-label="New program cycles"
             min={1}
             max={52}
@@ -2084,7 +2084,7 @@ function ProgramCreator({
         <Field label="Workouts per week">
           <input
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             aria-label="New program workouts per week"
             min={1}
             max={14}
@@ -2099,7 +2099,7 @@ function ProgramCreator({
         >
           <input
             type="number"
-            inputMode="decimal"
+            inputMode="numeric"
             aria-label="New program workout time budget (minutes)"
             min={10}
             max={180}
