@@ -48,17 +48,19 @@ export async function loadExerciseFrequencySnapshot(
   })
 }
 
-export function useCompletedExerciseCounts(): Map<string, number> | undefined {
+export function useCompletedExerciseCounts(database: WorkoutDB = db): Map<string, number> | undefined {
+  // This state invalidates the live query when time crosses a source-row boundary.
+  // Database-triggered reruns still evaluate against their own current time.
   const [asOf, setAsOf] = useState(() => Date.now())
   const snapshot = useLiveQuery(async () => {
     try {
-      return await loadExerciseFrequencySnapshot(asOf)
+      return await loadExerciseFrequencySnapshot(Date.now(), database)
     } catch (error) {
       // Browsing still works if local history is temporarily unreadable.
       console.error('[HypertrophyOS] Could not rank exercises by completed workouts', error)
       return { counts: new Map<string, number>(), nextBoundary: null }
     }
-  }, [asOf])
+  }, [asOf, database])
 
   useEffect(() => {
     if (snapshot?.nextBoundary == null) return

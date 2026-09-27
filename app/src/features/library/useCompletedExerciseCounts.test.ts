@@ -1,8 +1,11 @@
+// @vitest-environment jsdom
+
 import 'fake-indexeddb/auto'
+import { renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import { WorkoutDB } from '../../db/db'
 import type { ExerciseSet, Workout, WorkoutExercise } from '../../types'
-import { loadExerciseFrequencySnapshot } from './useCompletedExerciseCounts'
+import { loadExerciseFrequencySnapshot, useCompletedExerciseCounts } from './useCompletedExerciseCounts'
 
 function workout(id: string, status: Workout['status']): Workout {
   return {
@@ -74,6 +77,24 @@ describe('Library frequency snapshot', () => {
       expect(Object.fromEntries(afterLastBoundary.counts)).toEqual({ press: 2, bike: 1, squat: 1 })
       expect(afterLastBoundary.nextBoundary).toBeNull()
     } finally {
+      await database.delete()
+    }
+  })
+
+  it('refreshes a mounted library when a future set becomes current without a DB write', async () => {
+    const database = new WorkoutDB(`library-frequency-timer-${crypto.randomUUID()}`)
+    const futureAt = Date.now() + 2_000
+    await database.workouts.add({ ...workout('done', 'completed'), startedAt: futureAt - 100, completedAt: futureAt - 50 })
+    await database.workoutExercises.add(slot('press-done', 'done', 'press'))
+    await database.exerciseSets.add({ ...set('set-1', 'press-done'), loggedAt: futureAt })
+
+    const view = renderHook(() => useCompletedExerciseCounts(database))
+    try {
+      await waitFor(() => expect(view.result.current).toBeDefined())
+      expect(view.result.current?.has('press')).toBe(false)
+      await waitFor(() => expect(view.result.current?.get('press')).toBe(1), { timeout: 5_000 })
+    } finally {
+      view.unmount()
       await database.delete()
     }
   })
