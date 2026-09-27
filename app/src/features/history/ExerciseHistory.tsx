@@ -10,6 +10,7 @@ import { formatActivityDuration } from '../../lib/activity'
 import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
+import { effectiveRepCredit } from '../../lib/reps'
 import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../../engines/strength'
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
@@ -97,20 +98,37 @@ export default function ExerciseHistory() {
   })
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
   const volume = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(0))} ${settings.units}-reps`
-  const latest = list[0]
-  const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
-  const topWeightKg = workingSets.reduce((max, set) => Math.max(max, set.weightKg ?? 0), 0)
+  // A newer timed-only workout must not replace the last rep-based progression session.
+  const progressionSession = list.reduce<{
+    session: Session
+    workingSets: ExerciseSet[]
+    latestAt: number
+  } | null>((latest, session) => {
+    const workingSets = session.sets.filter((set) => effectiveRepCredit(set) > 0)
+    if (workingSets.length === 0) return latest
+    const latestAt = workingSets.reduce((max, set) => Math.max(max, set.loggedAt), 0)
+    return latest && latest.latestAt >= latestAt
+      ? latest
+      : { session, workingSets, latestAt }
+  }, null)
+  const topWeightKg = progressionSession?.workingSets.reduce(
+    (max, set) => Math.max(max, set.weightKg ?? 0),
+    0,
+  ) ?? 0
   const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
   const loading = loadingConstraintsForExercise(plan, exercise)
-  const nextProgression = latest && workingSets.length > 0
+  const nextProgression = progressionSession
     ? recommendProgression({
         prescription: {
-          sets: latest.targetSets ?? Math.max(1, workingSets.length),
-          reps: latest.targetReps ?? repRange[0],
-          weightKg: latest.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
+          sets: progressionSession.session.targetSets ?? Math.max(1, progressionSession.workingSets.length),
+          reps: progressionSession.session.targetReps ?? repRange[0],
+          weightKg: progressionSession.session.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
           repRange,
         },
-        performance: latest.sets,
+        performance: progressionSession.session.sets.filter(
+          (set) => set.isWarmup || effectiveRepCredit(set) > 0,
+        ),
+        mode: plan.goal === 'strength' ? 'weight_first' : 'reps_first',
         loading,
       })
     : null
@@ -222,7 +240,7 @@ export default function ExerciseHistory() {
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((s, i) => {
-            const working = s.sets.filter((x) => !x.isWarmup)
+            const working = s.sets.filter((x) => effectiveRepCredit(x) > 0)
             // reduce, not Math.max(...spread): a session with tens of thousands of
             // imported sets would blow the argument-count limit and throw RangeError.
             const topWeight = working.reduce((m, x) => Math.max(m, x.weightKg ?? 0), 0)
@@ -254,7 +272,7 @@ export default function ExerciseHistory() {
                         className={`max-w-full whitespace-pre-wrap break-words rounded-md px-2 py-0.5 text-xs ${
                           x.isWarmup
                             ? 'bg-warning/10 text-warning/80'
-                            : x.weightKg === topWeight && topWeight > 0
+                            : effectiveRepCredit(x) > 0 && x.weightKg === topWeight && topWeight > 0
                               ? 'bg-success/15 text-success'
                               : 'bg-surface-2 text-muted'
                         }`}

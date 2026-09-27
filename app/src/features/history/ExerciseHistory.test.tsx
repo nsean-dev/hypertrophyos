@@ -72,6 +72,7 @@ vi.mock('../../engines/generator', () => ({
   GENERATOR_CONFIG: {
     repRanges: {
       build_muscle: [8, 12],
+      strength: [4, 6],
     },
   },
   loadingConstraintsForExercise: vi.fn(() => ({})),
@@ -519,8 +520,99 @@ describe('ExerciseHistory', () => {
         repRange: [8, 12],
       },
       performance: sets,
+      mode: 'reps_first',
       loading: {},
     })
+  })
+
+  it('uses the strength plan\'s weight-first progression mode', () => {
+    vi.mocked(usePlanConfig).mockReturnValue({ ...PLAN, goal: 'strength' })
+    mockHistoryQueries([historySession()])
+
+    renderExerciseHistory()
+
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ repRange: [4, 6] }),
+      mode: 'weight_first',
+    }))
+  })
+
+  it('uses the latest rep-based session rather than a newer timed-only session', () => {
+    const working = exerciseSet('set-working', 0, { loggedAt: RECENT_DATE, reps: 8, weightKg: 80 })
+    const staleTimed = exerciseSet('set-timed-stale', 0, {
+      loggedAt: RECENT_DATE + 1000,
+      reps: 15,
+      weightKg: 120,
+      durationS: 60,
+      setType: 'timed',
+    })
+    mockHistoryQueries([
+      historySession({ date: RECENT_DATE + 1000, workoutName: 'Timed day', sets: [staleTimed] }),
+      historySession({ date: RECENT_DATE, targetWeightKg: null, sets: [working] }),
+    ])
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('Next target')).toBeVisible()
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ weightKg: 80 }),
+      performance: [working],
+    }))
+  })
+
+  it('orders progression by eligible set time when workout dates disagree', () => {
+    const olderLoggedSet = exerciseSet('set-older-log', 0, {
+      loggedAt: RECENT_DATE - 1000,
+      weightKg: 70,
+    })
+    const newerLoggedSet = exerciseSet('set-newer-log', 0, {
+      loggedAt: RECENT_DATE + 1000,
+      weightKg: 80,
+    })
+    mockHistoryQueries([
+      historySession({ date: RECENT_DATE + 2000, targetWeightKg: null, sets: [olderLoggedSet] }),
+      historySession({ date: RECENT_DATE, targetWeightKg: null, sets: [newerLoggedSet] }),
+    ])
+
+    renderExerciseHistory()
+
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ weightKg: 80 }),
+      performance: [newerLoggedSet],
+    }))
+  })
+
+  it('excludes legacy timed rows from a mixed session and its load fallback', () => {
+    const working = exerciseSet('set-working', 0, { reps: 8, weightKg: 80 })
+    const staleTimed = exerciseSet('set-timed-stale', 1, {
+      reps: 15,
+      weightKg: 120,
+      durationS: 60,
+    })
+    mockHistoryQueries([historySession({ targetWeightKg: null, sets: [working, staleTimed] })])
+
+    renderExerciseHistory()
+
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ weightKg: 80 }),
+      performance: [working],
+    }))
+    const sessionCard = screen.getByRole('listitem')
+    expect(within(sessionCard).getByText('8 x 80')).toHaveClass('bg-success/15')
+    expect(within(sessionCard).getByText('1:00 timed')).not.toHaveClass('bg-success/15')
+  })
+
+  it('does not offer rep progression when all history is timed', () => {
+    mockHistoryQueries([historySession({ sets: [exerciseSet('set-timed-stale', 0, {
+      reps: 15,
+      weightKg: 120,
+      durationS: 60,
+    })] })])
+
+    renderExerciseHistory()
+
+    expect(screen.queryByText('Next target')).not.toBeInTheDocument()
+    expect(recommendProgression).not.toHaveBeenCalled()
   })
 })
 
