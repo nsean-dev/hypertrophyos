@@ -57,6 +57,13 @@ describe('BodyMap', () => {
     expect(map).toHaveTextContent('Ready')
     expect(screen.getByRole('img', { name: 'Front muscle recovery' }).querySelectorAll('rect[data-muscle]')).toHaveLength(0)
     expect(screen.getByRole('img', { name: 'Front muscle recovery' }).querySelector('[data-muscle="1"]')).toHaveAttribute('fill', 'hsl(38 66% 60%)')
+    const keyColors = [...screen.getByLabelText('Recovery color key').querySelectorAll('i')]
+      .map((swatch) => swatch.getAttribute('style'))
+    expect(keyColors).toEqual([
+      'background-color: rgb(223, 88, 73);',
+      'background-color: rgb(220, 171, 86);',
+      'background-color: rgb(168, 155, 144);',
+    ])
   })
 })
 
