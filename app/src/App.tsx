@@ -20,7 +20,7 @@ const PlanScreen = lazy(() => import('./features/plan/PlanScreen'))
 const Onboarding = lazy(() => import('./features/onboarding/Onboarding'))
 
 function PageFallback() {
-  return <LoadingState label="Loading app" />
+  return <LoadingState label="Loading app" variant="page" />
 }
 
 const router = createBrowserRouter([

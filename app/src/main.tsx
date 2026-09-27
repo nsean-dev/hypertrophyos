@@ -7,6 +7,7 @@ import { reportError } from './ui/errors'
 import { initializePwaInstall } from './ui/pwaInstall'
 import { registerServiceWorker } from './ui/serviceWorker'
 import { requestStoragePersistence } from './ui/storagePersistence'
+import { installViewTransitionGuard } from './ui/viewTransitions'
 
 // Safety net: surface any otherwise-swallowed promise rejection (e.g. a floating
 // IndexedDB write) instead of letting it vanish silently.
@@ -18,6 +19,9 @@ window.addEventListener('unhandledrejection', (e) => {
 // so without this no-op the press feedback in index.css never shows on iPhone. Passive, so it never
 // delays scrolling.
 document.addEventListener('touchstart', () => {}, { passive: true })
+
+// Tab changes animate via view transitions; an aborted animation must not show an error toast.
+installViewTransitionGuard()
 
 initializePwaInstall()
 if (import.meta.env.PROD) {

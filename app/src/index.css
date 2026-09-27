@@ -77,6 +77,73 @@ textarea,
 }
 
 /*
+ * Loading skeletons ("ghost" placeholders). A placeholder block in the shape of the content it
+ * stands in for, with a soft highlight sweeping across it, reads as "arriving" rather than
+ * "broken". Under prefers-reduced-motion the global rule below cuts the animation to one instant
+ * iteration that ends with the highlight off-screen, so the blocks stay as static ghosts.
+ */
+.ol-skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.375rem;
+  background-color: rgb(242 237 232 / 0.07);
+}
+
+.ol-skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(90deg, transparent, rgb(242 237 232 / 0.07) 50%, transparent);
+  animation: ol-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes ol-shimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+/*
+ * Delayed reveal for loading states. Most loads here are IndexedDB reads or cached chunks that
+ * finish in a few milliseconds, and a skeleton that flashes for one frame looks worse than none.
+ * The placeholder is invisible for its first 180ms and only then fades in, so only a load slow
+ * enough to notice ever shows one.
+ */
+.ol-delayed-reveal {
+  animation: ol-reveal 200ms ease-out 180ms both;
+}
+
+@keyframes ol-reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/*
+ * Screen changes crossfade through the View Transitions API (React Router's `viewTransition` on the
+ * tab and header links; Safari 18+, Chrome 111+, instant elsewhere). The header and tab bar carry
+ * their own transition names, so they stay put while only the page content fades, as in a native
+ * tab switch. Kept short: a transition you notice waiting for is too long.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 160ms;
+  animation-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/*
  * Press feedback. Native controls answer a touch immediately; without this a tap on a web button
  * gives no visible response until whatever it triggers finishes. Touch devices only (hover: none),
  * so desktop keeps its hover styles, and disabled controls never appear pressable. No transition:
