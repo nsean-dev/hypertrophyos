@@ -20,6 +20,8 @@ The engine must stay pure and rebuildable from the logged set history.
   - `rep_range` as `[min, max]`
 - Recent performance:
   - working sets only; warm-ups are ignored
+  - duration-based/timed rows are excluded before adaptation, including legacy rows that still
+    carry stale reps or load; the pure engine receives only rep-based performance and warm-ups
   - reps, weight_kg, and optional effort fields (`rir`, `hit_failure`)
   - `weight_kg` is the actual load recorded for that working set, not the workout slot's target
   - grouped `drop`/`myo` records contribute the parent top/activation set only; child
@@ -150,6 +152,8 @@ the scheduled deload.
 
 Cover at least:
 
+- legacy timed rows retaining stale reps/load are excluded from generator and saved-template
+  progression history and cannot alter latest eligible-session selection
 - reps-first rep additions
 - top-of-range weight increases
 - hold behavior when logged loads differ from the positive target, including display-rounding tolerance

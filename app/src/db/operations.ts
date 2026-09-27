@@ -877,7 +877,7 @@ async function getCurrentGeneratorInput(
         weightKg: we.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
         repRange,
       },
-      performance: sessionSets,
+      performance: sessionSets.filter((set) => set.isWarmup || effectiveRepCredit(set) > 0),
       mode: plan.goal === 'strength' ? 'weight_first' : 'reps_first',
     })
   }
@@ -2562,11 +2562,9 @@ export function latestProgressionSessionByExerciseAt(
     if (!workoutExercise) continue
     const exerciseId = workoutExercise.exerciseId
     if (!exerciseId) continue
-    const hasWorkingSet = sessionSets.some(
-      (set) => !set.isWarmup && set.reps != null && Number.isFinite(set.reps) && set.reps > 0,
-    )
-    if (!hasWorkingSet) continue
-    const latestAt = sessionSets.reduce((latest, set) => Math.max(latest, set.loggedAt), 0)
+    const workingSets = sessionSets.filter((set) => effectiveRepCredit(set) > 0)
+    if (workingSets.length === 0) continue
+    const latestAt = workingSets.reduce((latest, set) => Math.max(latest, set.loggedAt), 0)
     const current = latestByExercise.get(exerciseId)
     if (
       current &&
@@ -2588,6 +2586,7 @@ export function latestProgressionSessionByExerciseAt(
           targetWeightKg: session.workoutExercise.targetWeightKg ?? null,
         },
         performance: [...session.sets]
+          .filter((set) => set.isWarmup || effectiveRepCredit(set) > 0)
           .sort((a, b) => a.setIndex - b.setIndex || a.loggedAt - b.loggedAt)
           .map((set) => ({
             reps: set.reps,
