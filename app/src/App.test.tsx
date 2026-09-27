@@ -163,6 +163,16 @@ describe('app bootstrap states', () => {
     expect(screen.queryByText('Mock router provider')).not.toBeInTheDocument()
   })
 
+  it('does not read or hydrate custom exercises before onboarding is complete', async () => {
+    mocks.useLiveQuery.mockReturnValue(undefined)
+
+    render(<App />)
+
+    await expect(getBootstrapLoader()()).resolves.toBeNull()
+    expect(mocks.db.customExercises.toArray).not.toHaveBeenCalled()
+    expect(mocks.hydrateCustomExercises).not.toHaveBeenCalled()
+  })
+
   it('enters the router branch after completed settings and hydrates custom exercises in the loader', async () => {
     const customExercises = [{ id: 'custom-press' }]
     mocks.useLiveQuery.mockReturnValue(completedSettings)

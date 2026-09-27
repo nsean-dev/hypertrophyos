@@ -2,7 +2,6 @@ import { Suspense, lazy } from 'react'
 import { createBrowserRouter, Navigate, RouterProvider } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, migrateLegacyDatabase } from './db/db'
-import { hydrateCustomExercises } from './db/content'
 import Layout from './ui/Layout'
 import LoadingState from './ui/LoadingState'
 
@@ -48,9 +47,20 @@ const router = createBrowserRouter([
 
 function AppContent() {
   const settings = useLiveQuery(async () => {
+    // Keep catalog evaluation out of the synchronous entry bundle while overlapping its fetch
+    // with the IndexedDB bootstrap. Onboarding also imports this module for equipment choices.
+    const exerciseContent = import('./db/content')
+    void exerciseContent.catch(() => undefined)
     await migrateLegacyDatabase()
-    hydrateCustomExercises(await db.customExercises.toArray())
-    return (await db.settings.get('singleton')) ?? null
+    const savedSettings = (await db.settings.get('singleton')) ?? null
+    if (savedSettings?.onboardingCompletedAt != null) {
+      const [customExercises, { hydrateCustomExercises }] = await Promise.all([
+        db.customExercises.toArray(),
+        exerciseContent,
+      ])
+      hydrateCustomExercises(customExercises)
+    }
+    return savedSettings
   }, [])
   if (settings === undefined) return <PageFallback />
   const effectiveSettings = settings
