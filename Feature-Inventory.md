@@ -94,7 +94,7 @@ A floating **Start Workout** button appears across most tabs.
 
 ### Recovery sub-tab
 - Two headline stats: **Days Since Your Last Workout** and **Fresh Muscle Group** count.
-- An anatomical **body map** (front and back views) with muscles color-coded by recovery/fatigue state (fatigued = red, fresh = neutral).
+- An original anatomical **body map** (front and back views) with all 14 canonical muscle groups shown as shaped regions rather than schematic blocks. A visible key maps fatigued to red, recovering to amber, and ready to neutral; the exact percentages remain in the grouped rows below. On narrow phones the Body view selector forms two rows instead of overflowing horizontally.
 - Implies a per-muscle recovery model that decays over time and informs workout recommendations.
 
 ---

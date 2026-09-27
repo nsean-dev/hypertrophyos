@@ -895,7 +895,7 @@ export default function Body() {
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
         <h1 className="ol-screen-title text-ink">Body</h1>
-        <div className="mt-3 inline-flex max-w-full rounded-xl bg-surface p-1">
+        <div className="mt-3 grid w-full grid-cols-2 gap-1 rounded-xl bg-surface p-1 min-[375px]:inline-flex min-[375px]:w-auto">
           {(['recovery', 'strength', 'composition', 'photos'] as const).map((v) => (
             <Button
               key={v}
@@ -906,7 +906,7 @@ export default function Body() {
               onClick={() => setView(v)}
               // The tab label is the view id, which is lowercase by necessity; every other tab and
               // chip group in the app is Title Case. Presented only - `view` is unchanged.
-              className="capitalize"
+              className="w-full capitalize min-[375px]:w-auto"
             >
               {v}
             </Button>

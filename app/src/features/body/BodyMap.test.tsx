@@ -24,7 +24,7 @@ describe('BodyMap', () => {
     expect(screen.getByRole('img', { name: 'Back muscle recovery' })).toBeInTheDocument()
   })
 
-  it('maps recovery values to muscle regions at the red and green endpoints', () => {
+  it('maps fatigue to red and full recovery to warm neutral', () => {
     render(<BodyMap recovery={[recoveryState(1, 0), recoveryState(10, 100)]} />)
 
     const front = screen.getByRole('img', { name: 'Front muscle recovery' })
@@ -34,18 +34,29 @@ describe('BodyMap', () => {
 
     expect(chestRegions).toHaveLength(2)
     expect(hamstringRegions).toHaveLength(2)
-    chestRegions.forEach((region) => expect(region).toHaveAttribute('fill', 'hsl(0 60% 45%)'))
-    hamstringRegions.forEach((region) => expect(region).toHaveAttribute('fill', 'hsl(130 60% 45%)'))
+    chestRegions.forEach((region) => expect(region).toHaveAttribute('fill', 'hsl(6 70% 58%)'))
+    hamstringRegions.forEach((region) => expect(region).toHaveAttribute('fill', 'hsl(28 12% 61%)'))
   })
 
-  it('uses the fresh color for a muscle group absent from recovery input', () => {
+  it('uses the neutral ready color for a muscle group absent from recovery input', () => {
     render(<BodyMap recovery={[recoveryState(1, 0)]} />)
 
     const front = screen.getByRole('img', { name: 'Front muscle recovery' })
     const absentRegions = front.querySelectorAll('[data-muscle="2"]')
 
     expect(absentRegions).toHaveLength(2)
-    absentRegions.forEach((region) => expect(region).toHaveAttribute('fill', 'hsl(130 60% 45%)'))
+    absentRegions.forEach((region) => expect(region).toHaveAttribute('fill', 'hsl(28 12% 61%)'))
+  })
+
+  it('uses curved anatomical regions and a visible color key', () => {
+    render(<BodyMap recovery={[recoveryState(1, 50)]} />)
+
+    const map = screen.getByRole('region', { name: 'Recovery map' })
+    expect(map).toHaveTextContent('Fatigued')
+    expect(map).toHaveTextContent('Recovering')
+    expect(map).toHaveTextContent('Ready')
+    expect(screen.getByRole('img', { name: 'Front muscle recovery' }).querySelectorAll('rect[data-muscle]')).toHaveLength(0)
+    expect(screen.getByRole('img', { name: 'Front muscle recovery' }).querySelector('[data-muscle="1"]')).toHaveAttribute('fill', 'hsl(38 66% 60%)')
   })
 })
 
@@ -84,7 +95,7 @@ describe('BodyMap: coverage of the canonical muscle set', () => {
   })
 
   it('tints every region of one muscle identically, so the map cannot contradict itself', () => {
-    // Bilateral muscles are drawn as several rects; a per-rect lookup bug would let the left and
+    // Bilateral muscles are drawn as mirrored paths; a per-path lookup bug would let the left and
     // right side of the same muscle report different recovery.
     render(<BodyMap recovery={[recoveryState(9, 30)]} />)
 
@@ -108,8 +119,8 @@ describe('BodyMap: coverage of the canonical muscle set', () => {
     const zero = front.querySelector('[data-muscle="1"]')?.getAttribute('fill')
     const absent = front.querySelector('[data-muscle="14"]')?.getAttribute('fill')
 
-    expect(zero).toBe('hsl(0 60% 45%)')
-    expect(absent).toBe('hsl(130 60% 45%)')
+    expect(zero).toBe('hsl(6 70% 58%)')
+    expect(absent).toBe('hsl(28 12% 61%)')
     expect(zero).not.toBe(absent)
   })
 })
