@@ -7,6 +7,7 @@ import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
 import { localDayKey } from '../lib/date'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
+import { effectiveRepCredit } from '../lib/reps'
 import type { ExerciseSet } from '../types'
 
 export interface StrengthConfig {
@@ -18,11 +19,17 @@ export interface StrengthConfig {
   recencyWindowDays: number
   /** Half-life for fading older representative-lift strength into the muscle score. */
   recencyHalfLifeDays: number
+  /** Default chart history window when a caller does not supply a selected timeframe. */
+  defaultSeriesWindowWeeks: number
   /** Proxy load fraction of bodyweight for unloaded exercises. */
   bodyweightFraction: number
   /** A strength-to-bodyweight ratio at this anchor reads ~this score. */
   scoreAnchor: number
   scoreCap: number
+  /** Defensive reference ratio used when a custom config omits a muscle entry. */
+  fallbackRefRatio: number
+  /** Defensive overall-score weight used when a custom config omits a muscle entry. */
+  fallbackRegionWeight: number
   /** Per-muscle bw-ratio proxy that should read ~scoreAnchor; see Strength-Scoring-Spec.md §2.1. */
   refRatio: Record<number, number>
   /** Per-muscle overall-score influence heuristic; see Strength-Scoring-Spec.md §3.1. */
@@ -36,9 +43,12 @@ export const STRENGTH_CONFIG: StrengthConfig = {
   repCapByEstimator: { epley: 12, brzycki: 9 },
   recencyWindowDays: 42,
   recencyHalfLifeDays: 28,
+  defaultSeriesWindowWeeks: 16,
   bodyweightFraction: 0.65,
   scoreAnchor: 90,
   scoreCap: 99,
+  fallbackRefRatio: 1,
+  fallbackRegionWeight: 0.5,
   // Per-muscle proxies documented in Strength-Scoring-Spec.md §2.1. The chest
   // value is derived from that spec's worked example; all other ratios are
   // explicitly provisional and no public strength-standard source is claimed.
@@ -129,7 +139,9 @@ export function setEst1RM(
   bodyweightKg: number,
   cfg: StrengthConfig,
 ): number {
-  if (set.isWarmup || set.reps == null || set.reps <= 0) return 0
+  // Keep strength eligibility aligned with logged-set semantics: typed warm-ups and timed rows
+  // are not working sets even if legacy reps/load values are also present.
+  if (set.reps == null || effectiveRepCredit(set) <= 0) return 0
   const ex = getExercise(exerciseId)
   if (isBodyweightExercise(ex)) {
     return est1RM(
@@ -239,7 +251,7 @@ export function computeStrength(
     const contribution = weightedIndex.get(g.id)
     if (!contribution || contribution.weight <= 0) return { muscleGroupId: g.id, score: 0 }
     const idx = contribution.sum / contribution.weight
-    const ref = cfg.refRatio[g.id] ?? 1
+    const ref = cfg.refRatio[g.id] ?? cfg.fallbackRefRatio
     const score = Math.min(cfg.scoreCap, Math.round((cfg.scoreAnchor * idx) / ref))
     return { muscleGroupId: g.id, score }
   })
@@ -249,7 +261,7 @@ export function computeStrength(
   let sSum = 0
   for (const ms of perMuscle) {
     if (ms.score <= 0) continue
-    const w = cfg.regionWeight[ms.muscleGroupId] ?? 0.5
+    const w = cfg.regionWeight[ms.muscleGroupId] ?? cfg.fallbackRegionWeight
     wSum += w
     sSum += ms.score * w
   }
@@ -319,7 +331,7 @@ function seriesWith(
   pick: (scores: StrengthScores) => number | null,
 ): SeriesPoint[] {
   const cfg = opts.config ?? STRENGTH_CONFIG
-  const weeks = opts.weeks ?? 16
+  const weeks = opts.weeks ?? cfg.defaultSeriesWindowWeeks
   const windowDays = Math.max(1, Math.round(weeks * 7))
   const recencyMs = cfg.recencyWindowDays * DAY_MS
   const sorted = [...sets].sort((a, b) => a.loggedAt - b.loggedAt)

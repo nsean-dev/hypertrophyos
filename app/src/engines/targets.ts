@@ -14,6 +14,12 @@ export interface TargetsConfig {
   baseWeeklySets: Record<number, number>
   /** Scales targets by training goal. */
   goalMultiplier: Record<Goal, number>
+  /** Fallback values for partial/custom target maps. */
+  fallbackBaseWeeklySets: number
+  fallbackGoalMultiplier: number
+  /** Deficit multiplier = floor + range * fraction of target still unmet. */
+  deficitMultiplierFloor: number
+  deficitMultiplierRange: number
 }
 
 export const TARGETS_CONFIG: TargetsConfig = {
@@ -22,6 +28,10 @@ export const TARGETS_CONFIG: TargetsConfig = {
     8: 6, 9: 14, 10: 12, 11: 12, 12: 10, 13: 8, 14: 10,
   },
   goalMultiplier: { build_muscle: 1.2, strength: 0.8, endurance: 1.3, general: 1.0 },
+  fallbackBaseWeeklySets: 10,
+  fallbackGoalMultiplier: 1,
+  deficitMultiplierFloor: 0.5,
+  deficitMultiplierRange: 1,
 }
 
 export interface MuscleTargetProgress {
@@ -81,9 +91,11 @@ export function summarizeTargetsByRegion(muscles: MuscleTargetProgress[]): Regio
 
 /** Per-muscle weekly target counts for a goal. */
 export function targetsFor(goal: Goal, cfg: TargetsConfig = TARGETS_CONFIG): Map<number, number> {
-  const mult = cfg.goalMultiplier[goal] ?? 1
+  const mult = cfg.goalMultiplier[goal] ?? cfg.fallbackGoalMultiplier
   const out = new Map<number, number>()
-  for (const g of MUSCLE_GROUPS) out.set(g.id, Math.round((cfg.baseWeeklySets[g.id] ?? 10) * mult))
+  for (const g of MUSCLE_GROUPS) {
+    out.set(g.id, Math.round((cfg.baseWeeklySets[g.id] ?? cfg.fallbackBaseWeeklySets) * mult))
+  }
   return out
 }
 
@@ -152,11 +164,14 @@ export function computeWeeklyTargetHistory(
  * Per-muscle deficit multiplier for the generator: a muscle fully behind for the week
  * reads ~1.5 (boost), one fully met reads 0.5 (damp). Multiplied into Stage-1 emphasis.
  */
-export function targetDeficitMultipliers(muscles: MuscleTargetProgress[]): Map<number, number> {
+export function targetDeficitMultipliers(
+  muscles: MuscleTargetProgress[],
+  cfg: TargetsConfig = TARGETS_CONFIG,
+): Map<number, number> {
   const out = new Map<number, number>()
   for (const t of muscles) {
     const remainingFrac = t.target > 0 ? Math.max(0, (t.target - t.completed) / t.target) : 0
-    out.set(t.muscleGroupId, 0.5 + remainingFrac) // [0.5, 1.5]
+    out.set(t.muscleGroupId, cfg.deficitMultiplierFloor + cfg.deficitMultiplierRange * remainingFrac)
   }
   return out
 }

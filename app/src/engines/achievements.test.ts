@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { computeAchievements } from './achievements'
+import { ACHIEVEMENTS_CONFIG, computeAchievements } from './achievements'
 import type { Workout } from '../types'
 
 const DAY = 86_400_000
@@ -174,6 +174,29 @@ describe('computeAchievements', () => {
 
       expect(earned.has(`s${milestone}`)).toBe(false)
     }
+  })
+
+  it('uses configured milestone thresholds and weekly-goal floor', () => {
+    const config = {
+      ...ACHIEVEMENTS_CONFIG,
+      minimumWeeklyGoal: 2,
+      workoutMilestones: [2, 4],
+      streakMilestonesWeeks: [1, 2],
+    }
+    const workouts = [
+      w(NOW),
+      w(addLocalDays(NOW, -1)),
+      w(addLocalDays(NOW, -7)),
+      w(addLocalDays(NOW, -8)),
+    ]
+
+    const achievements = computeAchievements(workouts, { workoutsPerWeek: 0, now: NOW }, config)
+
+    expect(achievements.thisWeek.goal).toBe(2)
+    expect(achievements.badges.map((badge) => badge.id)).toEqual(['w2', 'w4', 's1', 's2'])
+    expect(achievements.badges.filter((badge) => badge.earned).map((badge) => badge.id)).toEqual([
+      'w2', 'w4', 's1', 's2',
+    ])
   })
 
   it('earns workout + streak milestone badges', () => {

@@ -3,7 +3,21 @@
 import type { Workout } from '../types'
 
 const DAYS_PER_WEEK = 7
-const MIN_WEEKLY_GOAL = 1
+
+export interface AchievementsConfig {
+  /** Minimum normalized workouts-per-week goal. */
+  minimumWeeklyGoal: number
+  /** Lifetime completed-workout counts that earn badges. */
+  workoutMilestones: readonly number[]
+  /** Consecutive goal-met weeks that earn streak badges. */
+  streakMilestonesWeeks: readonly number[]
+}
+
+export const ACHIEVEMENTS_CONFIG = {
+  minimumWeeklyGoal: 1,
+  workoutMilestones: [1, 10, 25, 50, 100, 250, 500, 1000],
+  streakMilestonesWeeks: [4, 12, 26, 52],
+} as const satisfies AchievementsConfig
 
 /** Local Monday-00:00 week start containing `ms`. */
 function weekStartOf(ms: number): number {
@@ -21,10 +35,10 @@ function addLocalDays(ms: number, days: number): number {
   return d.getTime()
 }
 
-function normalizedWeeklyGoal(value: number): number {
+function normalizedWeeklyGoal(value: number, minimumWeeklyGoal: number): number {
   return Number.isFinite(value)
-    ? Math.max(MIN_WEEKLY_GOAL, Math.round(value))
-    : MIN_WEEKLY_GOAL
+    ? Math.max(minimumWeeklyGoal, Math.round(value))
+    : minimumWeeklyGoal
 }
 
 export interface Badge {
@@ -41,12 +55,10 @@ export interface Achievements {
   badges: Badge[]
 }
 
-const WORKOUT_MILESTONES = [1, 10, 25, 50, 100, 250, 500, 1000]
-const STREAK_MILESTONES = [4, 12, 26, 52]
-
 export function computeAchievements(
   workouts: Workout[],
   opts: { workoutsPerWeek: number; now: number; prCount?: number },
+  cfg: AchievementsConfig = ACHIEVEMENTS_CONFIG,
 ): Achievements {
   const completed = workouts.filter(
     (w) => w.status === 'completed' && w.completedAt != null && w.completedAt <= opts.now,
@@ -59,7 +71,7 @@ export function computeAchievements(
     perWeek.set(ws, (perWeek.get(ws) ?? 0) + 1)
   }
 
-  const goal = normalizedWeeklyGoal(opts.workoutsPerWeek)
+  const goal = normalizedWeeklyGoal(opts.workoutsPerWeek, cfg.minimumWeeklyGoal)
   const thisWeekStart = weekStartOf(opts.now)
   const thisWeekDone = perWeek.get(thisWeekStart) ?? 0
 
@@ -75,7 +87,7 @@ export function computeAchievements(
   }
 
   const badges: Badge[] = []
-  for (const m of WORKOUT_MILESTONES) {
+  for (const m of cfg.workoutMilestones) {
     badges.push({
       id: `w${m}`,
       label: `${m} workout${m > 1 ? 's' : ''}`,
@@ -83,7 +95,7 @@ export function computeAchievements(
       earned: total >= m,
     })
   }
-  for (const m of STREAK_MILESTONES) {
+  for (const m of cfg.streakMilestonesWeeks) {
     badges.push({
       id: `s${m}`,
       label: `${m}-week streak`,

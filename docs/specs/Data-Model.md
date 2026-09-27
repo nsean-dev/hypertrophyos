@@ -134,7 +134,7 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 |---|---|---|
 | workouts_per_week | int | |
 | schedule_days | int[] | Sunday = 0 through Saturday = 6 |
-| session_duration_min | int | 15–90 |
+| session_duration_min | int | 10–180 minutes; generator time-budget target, not a guaranteed elapsed workout duration |
 | experience | enum | beginner / intermediate / advanced |
 | training_split | enum | full_body / push_pull_legs / upper_lower; one-off Pick Muscles sessions are transient and do not persist a custom split |
 | exercise_variability | enum | consistent ↔ varied |
@@ -324,8 +324,13 @@ boundary to workout timestamps and logged set rows.
 Program-adherence summaries apply the same inclusive boundary to completed program workouts,
 including their latest-workout summary; future-dated completed or started rows remain local source
 data but do not represent completed adherence history yet.
-Saved-template and program-start progression reads apply the same boundary to `ExerciseSet.logged_at`;
-future rows remain local source data but cannot change a newly instantiated prescription early.
+Saved-template starts using `latest_logged` or `current_recommendation`, and program starts using
+current progression, apply the same evaluation-time boundary to `ExerciseSet.logged_at`; future rows
+remain local source data but cannot change a newly instantiated prescription early. Both saved-
+template adaptation modes and program progression snapshot the relevant `WorkoutExercise`
+prescriptions and `ExerciseSet` performance rows in one read-only transaction, so a concurrent atomic
+edit is wholly before or after adaptation rather than mixing an old slot with new logged performance
+(or vice versa).
 
 ### WorkoutExercise
 An exercise slot within a workout, in order.
@@ -741,7 +746,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 - **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing values from app-authored, reviewed tables (`app/src/db/contentBackfill.ts`); no third-party data is merged in.
 - **Workout CSV import:** each import is additive and mints fresh `Workout`/`WorkoutExercise`/`ExerciseSet` ids, so re-importing the same file creates new sessions rather than updating earlier ones. All three tables are written add-only in one transaction: a generated-id collision rejects the entire import without overwriting any existing logged row.
-- **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for compatibility with data already created by the app. Grouped child bouts are intentionally JSON-only; CSV export carries the parent row and its `drop`/`myo` label but cannot losslessly restore `SetSegment` children.
+- **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for compatibility with data already created by the app. CSV export reads logged sets, their referenced `WorkoutExercise` rows, and referenced custom-exercise names in one read-only IndexedDB transaction, so concurrent edits or deletes of those persisted rows cannot mix versions in the exported file. Bundled exercise names come from the static catalog. Grouped child bouts are intentionally JSON-only; CSV export carries the parent row and its `drop`/`myo` label but cannot losslessly restore `SetSegment` children.
 **Full JSON backup (format v9):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `SetSegment`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` and `SetSegment` are additive tables/arrays, `partialReps`, logged `setType`, and logged `side` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, strength-only `trackingMetric`, and strength-only `laterality` are additive content fields; old backups default missing planned `setType`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null, infer missing logged `setType` from their existing warm-up and duration fields, treat missing custom laterality or logged side as bilateral/null, and restore v1–v8 files with an empty segment array, while legacy custom rows default the tracking cue to reps. Restore replaces local user-owned records on the device; normalization rejects duplicate source-record primary ids, orphaned/mistyped segment children, and mismatched workout program/template ownership before transactional replacement; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v9 and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
 - **Backup table-array validation:** restore accepts every shipped version (v1–v9), defaulting
   additive fields and tables only when absent before their introduction. Once a table is part of a

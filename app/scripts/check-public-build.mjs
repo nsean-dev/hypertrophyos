@@ -21,6 +21,8 @@ const ROOT_DEPLOY_FILES = new Set([
   'sw.js',
 ])
 const DEPLOY_ASSET_PATTERN = /^assets\/[^/]+\.(?:css|js|woff2?)$/
+// iOS launch images from scripts/generate-splash-screens.mjs.
+const SPLASH_ASSET_PATTERN = /^splash\/apple-splash-\d+x\d+\.png$/
 const REMOTE_URL_PATTERN = /https?:\/\/[^\s"'`<>]+/gi
 const WEBSOCKET_URL_PATTERN = /wss?:\/\/[^\s"'`<>]+/gi
 const PROTOCOL_RELATIVE_URL_PATTERN = /(?<!:)\/\/[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?:\/[^\s"'`<>]*)?/g
@@ -207,7 +209,9 @@ for (const relativePath of artifactFiles) {
   }
 
   assert(
-    ROOT_DEPLOY_FILES.has(relativePath) || DEPLOY_ASSET_PATTERN.test(relativePath),
+    ROOT_DEPLOY_FILES.has(relativePath) ||
+      DEPLOY_ASSET_PATTERN.test(relativePath) ||
+      SPLASH_ASSET_PATTERN.test(relativePath),
     `unexpected deploy artifact: dist/${relativePath}`,
   )
   scanTextAsset(relativePath)
@@ -277,6 +281,32 @@ assert(
     new Set(generatedBuildAssets).size === expectedBuildAssets.length &&
     expectedBuildAssets.every((assetPath) => generatedBuildAssets.includes(assetPath)),
   `service worker must precache every generated application asset (${expectedBuildAssets.length} expected, ${generatedBuildAssets.length} generated)`,
+)
+// Offline launch must not depend on the host's Vary header: crossorigin module/style requests send
+// Origin, and a Vary: Origin response then misses the cache and the app renders blank offline.
+const cacheLookups = [...serviceWorker.matchAll(/\.match\(([^)]*)\)/g)].map((match) => match[1])
+assert(
+  serviceWorker.includes('const MATCH_OPTIONS = { ignoreVary: true }') &&
+    cacheLookups.length > 0 &&
+    cacheLookups.every((args) => args.includes('MATCH_OPTIONS')),
+  'every service worker cache lookup must ignore Vary (MATCH_OPTIONS) or offline launch can fail',
+)
+
+// iOS launch images: every emitted image is linked and precached, and every link has a file, so a
+// home-screen launch never shows a white screen for a size that silently failed to ship.
+const shippedSplash = artifactFiles.filter((relativePath) => SPLASH_ASSET_PATTERN.test(relativePath))
+const linkedSplash = [
+  ...index.matchAll(/<link rel="apple-touch-startup-image" href="\/(splash\/[^"]+)"/g),
+].map((match) => match[1])
+assert(shippedSplash.length > 0, 'expected iOS launch images in dist/splash/')
+for (const splashPath of new Set(linkedSplash)) requireFile(splashPath)
+assert(
+  shippedSplash.every((splashPath) => linkedSplash.includes(splashPath)),
+  'every shipped launch image must be linked from index.html',
+)
+assert(
+  shippedSplash.every((splashPath) => serviceWorker.includes(`"/${splashPath}"`)),
+  'service worker must precache every shipped launch image',
 )
 assert(
   serviceWorker.includes("const SHELL_CACHE_PREFIX = 'hypertrophyos-shell-'") &&

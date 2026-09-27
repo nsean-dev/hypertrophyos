@@ -26,7 +26,7 @@ est_1rm = weight × 36 / (37 − reps)
 ```
 - For either estimator, `reps = 1` returns the lifted weight exactly. Epley is widely used for lower-rep strength work; estimates drift at high rep counts, so its cap is 12. The Brzycki cap is 9. Both caps are stored in `STRENGTH_CONFIG.repCapByEstimator`; repetitions above the selected cap use that cap rather than treating endurance work as an ever-rising max-strength signal.
 - Brzycki's original article describes the relation for reps-to-fatigue below 10 and cautions that accuracy declines around and above 10; this implementation therefore caps its 1RM input at 9. See [Brzycki (1993)](https://doi.org/10.1080/07303084.1993.10606684). The Exercise History 10RM remains an inverse projection under the selected formula, not a directly validated Brzycki 1RM input.
-- Apply per **working set** (warm-ups excluded). `weight` includes the `multiplier` and any added weight.
+- Apply per **working set** (warm-ups excluded). Rows marked with `isWarmup` or `setType: warmup` are excluded; timed/activity rows (`setType: timed` or legacy rows with a positive `durationS`) are also excluded, even if stale reps/load fields are present. `weight` includes the `multiplier` and any added weight.
 - Partial reps remain visible source detail but do not increase the full-rep count used by either estimator,
   est-1RM, PR detection, or strength trends.
 - For a grouped `drop`/`myo` record, only the parent top/activation `ExerciseSet` is eligible.
@@ -86,6 +86,10 @@ exercise_index = est_1rm_kg / bodyweight_kg
 score = min(scoreCap, round(scoreAnchor × exercise_index / refRatio[muscle]))
 ```
 
+If a custom config omits a muscle's ratio, the engine uses the defensive
+`STRENGTH_CONFIG.fallbackRefRatio`; this does not change the complete default
+per-muscle table above.
+
 With the current `scoreAnchor = 90`, a representative lift exactly at its
 group's `refRatio` reads 90 before the cap. The engine then aggregates all
 normalized exercise-muscle links, so a group's value is a proxy for the
@@ -135,6 +139,8 @@ gaps.
 overall = Σ (muscle_score(m) × region_weight(m)) / Σ region_weight(m)
 ```
 - `region_weight` lets big movers (legs, back, chest) count more than small ones (forearms, calves), so the headline number reflects meaningful strength. Weights in config.
+- A custom config that omits a muscle's region weight uses the defensive
+  `STRENGTH_CONFIG.fallbackRegionWeight`; the default table remains complete.
 - Maps to a single 0–100ish figure like the "Overall Strength 90" screen.
 
 ### 3.1 Current region-weight audit
@@ -168,7 +174,7 @@ replace.
 
 ## 4. Time-series, PRs, and averages
 
-**Time-series:** compute scores **as of each day the user trained**, one point per scope (exercise / muscle / overall) per active day (`computeStrengthSeries`, `computeMuscleScoreSeries`, `computeExercise1RMSeries`). The series is derived when a chart asks for it; no `StrengthScore` rows are stored. This produces the Body-tab charts (Week / Month / 6 Months / Year) and "your average" directly.
+**Time-series:** compute scores **as of each day the user trained**, one point per scope (exercise / muscle / overall) per active day (`computeStrengthSeries`, `computeMuscleScoreSeries`, `computeExercise1RMSeries`). The series is derived when a chart asks for it; no `StrengthScore` rows are stored. This produces the Body-tab charts (Week / Month / 6 Months / Year) and "your average" directly. If a caller omits its selected chart timeframe, the engine uses `STRENGTH_CONFIG.defaultSeriesWindowWeeks` (16 weeks); callers may override it.
 
 **Personal records:** a working set is a PR when its est-1RM exceeds that exercise's prior running best (`findPRSetIds`). PRs are derived on demand from the logged sets and never stored, so there is no `ExerciseSet.is_pr` flag to go stale when a set is edited or deleted. Recent-PR widgets and the workout report both read this derivation, respecting the same as-of boundary so a later set cannot relabel an earlier one.
 - The implemented PR type is max est-1RM. Max reps at a weight and max weight are not tracked today; add them as further pure derivations if the UI needs them.
@@ -206,9 +212,10 @@ Chest muscle score blends bench (primary, index 1.10), incline press (primary), 
 
 ## 7. Parameters to tune (one config)
 - 1RM formula choice (`STRENGTH_CONFIG.estimator`, Epley default) and per-estimator rep caps (`repCapByEstimator`: Epley 12, Brzycki 9)
-- recency decay (weeks) for both representative lifts and series
+- recency window and half-life for representative lifts and series (`recencyWindowDays`, `recencyHalfLifeDays`), plus the default series chart window (`defaultSeriesWindowWeeks`; callers may override it)
 - per-muscle reference-ratio proxies (currently one proxy per canonical group; see §2.1)
 - region weights for the overall score (currently provisional product heuristics; see §3.1)
+- defensive missing-entry defaults for custom configs (`fallbackRefRatio: 1`, `fallbackRegionWeight: 0.5`)
 - score scale factor and trailing-window length
 - Muscle contributions use the normalized canonical links: primary 1.0 and secondary 0.5. This is
   fixed by the taxonomy contract, not a strength-engine tuning parameter.

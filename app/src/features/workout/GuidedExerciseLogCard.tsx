@@ -566,6 +566,7 @@ export default function GuidedExerciseLogCard({
                           Reps
                           <input
                             type="number"
+                            inputMode="decimal"
                             min={0}
                             step={1}
                             value={editDraft.reps}
@@ -578,6 +579,7 @@ export default function GuidedExerciseLogCard({
                           Partial reps
                           <input
                             type="number"
+                            inputMode="decimal"
                             min={0}
                             step={1}
                             value={editDraft.partialReps}
@@ -590,6 +592,7 @@ export default function GuidedExerciseLogCard({
                           Weight in {units === 'kg' ? 'kilograms' : 'pounds'}
                           <input
                             type="number"
+                            inputMode="decimal"
                             min={0}
                             step="any"
                             value={editDraft.weight}
@@ -637,6 +640,7 @@ export default function GuidedExerciseLogCard({
                           Multiplier
                           <input
                             type="number"
+                            inputMode="decimal"
                             min={0}
                             step="any"
                             value={editDraft.multiplier}
@@ -650,6 +654,7 @@ export default function GuidedExerciseLogCard({
                           RIR
                           <input
                             type="number"
+                            inputMode="decimal"
                             min={0}
                             max={10}
                             step={1}

@@ -6,8 +6,10 @@ import {
   summarizeTargets,
   summarizeTargetsByRegion,
   targetDeficitMultipliers,
+  TARGETS_CONFIG,
   targetsFor,
   weekBounds,
+  type TargetsConfig,
 } from './targets'
 import { EXERCISES } from '../db/content'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
@@ -91,6 +93,20 @@ describe('targets', () => {
     expect(targetsFor('build_muscle').get(1)!).toBeGreaterThan(targetsFor('strength').get(1)!)
   })
 
+  it('uses configured base and goal defaults for missing custom-config entries', () => {
+    const config = {
+      ...TARGETS_CONFIG,
+      baseWeeklySets: { 1: 5 } as Record<number, number>,
+      goalMultiplier: { build_muscle: 1, strength: 1, endurance: 1 } as TargetsConfig['goalMultiplier'],
+      fallbackBaseWeeklySets: 20,
+      fallbackGoalMultiplier: 1.5,
+    }
+
+    const targets = targetsFor('general', config)
+    expect(targets.get(1)).toBe(8)
+    expect(targets.get(2)).toBe(30)
+  })
+
   it('computes the per-session-cap ceiling for weekly target reachability', () => {
     expect(maxWeeklySetsForFrequency(1, 9)).toBe(9)
     expect(maxWeeklySetsForFrequency(2, 9)).toBe(18)
@@ -104,6 +120,23 @@ describe('targets', () => {
     ])
     expect(m.get(1)!).toBeCloseTo(1.5, 5)
     expect(m.get(2)!).toBeCloseTo(0.5, 5)
+  })
+
+  it('uses configured floor and range for target-deficit weighting', () => {
+    const config = {
+      ...TARGETS_CONFIG,
+      deficitMultiplierFloor: 0.25,
+      deficitMultiplierRange: 1.5,
+    }
+    const multipliers = targetDeficitMultipliers([
+      { muscleGroupId: 1, target: 10, completed: 0 },
+      { muscleGroupId: 2, target: 10, completed: 10 },
+      { muscleGroupId: 3, target: 0, completed: 0 },
+    ], config)
+
+    expect(multipliers.get(1)).toBeCloseTo(1.75, 5)
+    expect(multipliers.get(2)).toBeCloseTo(0.25, 5)
+    expect(multipliers.get(3)).toBeCloseTo(0.25, 5)
   })
 
   it('summarizes overall target progress with capped completion', () => {

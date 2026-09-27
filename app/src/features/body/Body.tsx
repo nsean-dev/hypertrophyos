@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
@@ -29,6 +29,7 @@ import type { BodyMetric, ProgressPhoto, ProgressPhotoPose, Region, Units } from
 import { AnchorButton, Button } from '../../ui'
 
 const DAY_MS = 86_400_000
+const MAX_TIMEOUT_MS = 2_147_483_647
 const REGIONS: Region[] = ['push', 'pull', 'legs', 'core']
 const PROGRESS_PHOTO_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif'])
 const PHOTO_POSES: { value: ProgressPhotoPose; label: string }[] = [
@@ -44,6 +45,38 @@ const MEASUREMENTS = [
   { key: 'armCm', label: 'Arm' },
   { key: 'thighCm', label: 'Thigh' },
 ] as const
+
+/** Keep date-filtered local history current without requiring an unrelated DB write or rerender. */
+function useEvaluationTime(boundaries: readonly number[] | undefined): number {
+  const [asOf, setAsOf] = useState(() => Date.now())
+  const nextBoundary =
+    boundaries?.reduce(
+      (nearest, timestamp) =>
+        Number.isFinite(timestamp) && timestamp > asOf ? Math.min(nearest, timestamp) : nearest,
+      Number.POSITIVE_INFINITY,
+    ) ?? Number.POSITIVE_INFINITY
+
+  useEffect(() => {
+    if (!Number.isFinite(nextBoundary)) return
+    const refresh = () => setAsOf(Date.now())
+    const delay = Math.max(0, Math.min(MAX_TIMEOUT_MS, nextBoundary - Date.now()))
+    const timeoutId = window.setTimeout(refresh, delay)
+    return () => window.clearTimeout(timeoutId)
+  }, [asOf, nextBoundary])
+
+  useEffect(() => {
+    const refresh = () => setAsOf(Date.now())
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+
+  return asOf
+}
+
 type MeasurementKey = (typeof MEASUREMENTS)[number]['key']
 type BodyView = 'recovery' | 'strength' | 'composition' | 'photos'
 type BodyMetricNumberKey = 'bodyweightKg' | 'bodyFatPct' | MeasurementKey
@@ -209,6 +242,7 @@ function BodyMetricInputField({
       <div className="flex items-center rounded-lg border border-ink/10 bg-base-deep px-2">
         <input
           type="number"
+          inputMode="decimal"
           min={0}
           max={max}
           step={0.1}
@@ -225,6 +259,7 @@ function BodyMetricInputField({
 function BodyCompositionView() {
   const metricRows = useLiveQuery(() => db.bodyMetrics.orderBy('loggedAt').reverse().toArray(), [])
   const settings = useLiveQuery(() => db.settings.get('singleton'), [])
+  const asOf = useEvaluationTime(metricRows?.map((metric) => metric.loggedAt))
   const units = settings?.units ?? 'kg'
   const [form, setForm] = useState<BodyMetricFormState>(() => emptyBodyMetricForm())
   const [saving, setSaving] = useState(false)
@@ -234,7 +269,7 @@ function BodyCompositionView() {
     return <LoadingState label="Loading body composition" />
   }
 
-  const metrics = filterRowsAt(metricRows, Date.now()).sort(
+  const metrics = filterRowsAt(metricRows, asOf).sort(
     (a, b) => b.loggedAt - a.loggedAt || b.id.localeCompare(a.id),
   )
 
@@ -467,6 +502,7 @@ function BodyCompositionView() {
 
 function ProgressPhotosView() {
   const photos = useLiveQuery(() => listProgressPhotos(), [])
+  const asOf = useEvaluationTime(photos?.map((photo) => photo.takenAt))
   const fileRef = useRef<HTMLInputElement>(null)
   const [form, setForm] = useState<ProgressPhotoFormState>(() => emptyProgressPhotoForm())
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -478,7 +514,7 @@ function ProgressPhotosView() {
     return <LoadingState label="Loading progress photos" />
   }
 
-  const visiblePhotos = [...filterProgressPhotosAt(photos, Date.now())].sort(
+  const visiblePhotos = [...filterProgressPhotosAt(photos, asOf)].sort(
     (a, b) => b.takenAt - a.takenAt || b.createdAt - a.createdAt || b.id.localeCompare(a.id),
   )
   const latest = visiblePhotos[0]

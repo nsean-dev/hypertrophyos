@@ -674,6 +674,7 @@ export default function WorkoutHome() {
                   Workout duration (minutes)
                   <input
                     type="number"
+                    inputMode="decimal"
                     min={10}
                     max={180}
                     step={5}

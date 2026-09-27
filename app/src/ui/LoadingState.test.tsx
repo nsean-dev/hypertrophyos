@@ -8,22 +8,35 @@ import LoadingState from './LoadingState'
 describe('LoadingState', () => {
   afterEach(() => cleanup())
 
-  it('renders a plain message for unpredictable loading', () => {
-    render(<LoadingState label="Loading workout history" />)
-
-    const state = screen.getByRole('status', { name: 'Loading workout history' })
-    expect(state).toHaveAttribute('data-loading-variant', 'message')
-    expect(screen.getByText('Loading workout history')).toBeVisible()
-    expect(state.querySelector('.animate-pulse')).toBeNull()
-  })
-
-  it('renders one shared skeleton for predictable content shapes', () => {
-    render(<LoadingState label="Loading recovery status" variant="skeleton" title="Recovery status" />)
+  it('defaults to a delayed shimmer skeleton that is still announced by its label', () => {
+    render(<LoadingState label="Loading recovery status" title="Recovery status" />)
 
     const state = screen.getByRole('status', { name: 'Loading recovery status' })
     expect(state).toHaveAttribute('data-loading-variant', 'skeleton')
+    expect(state).toHaveClass('ol-delayed-reveal')
     expect(screen.getByText('Recovery status')).toBeVisible()
-    expect(state.querySelectorAll('.animate-pulse > div')).toHaveLength(3)
+    expect(state.querySelectorAll('.ol-skeleton')).toHaveLength(3)
+    expect(state.querySelector('.ol-skeleton')?.parentElement).toHaveAttribute('aria-hidden', 'true')
     expect(screen.queryByText('Loading recovery status')).not.toBeInTheDocument()
+  })
+
+  it('renders a whole-screen skeleton for route and app-start loads', () => {
+    render(<LoadingState label="Loading app" variant="page" />)
+
+    const state = screen.getByRole('status', { name: 'Loading app' })
+    expect(state).toHaveAttribute('data-loading-variant', 'page')
+    expect(state).toHaveClass('ol-delayed-reveal')
+    expect(state.querySelectorAll('.ol-skeleton').length).toBeGreaterThanOrEqual(5)
+    expect(screen.queryByText('Loading app')).not.toBeInTheDocument()
+  })
+
+  it('keeps a plain, immediately visible message when asked for one', () => {
+    render(<LoadingState label="Loading workout history" variant="message" />)
+
+    const state = screen.getByRole('status', { name: 'Loading workout history' })
+    expect(state).toHaveAttribute('data-loading-variant', 'message')
+    expect(state).not.toHaveClass('ol-delayed-reveal')
+    expect(screen.getByText('Loading workout history')).toBeVisible()
+    expect(state.querySelector('.ol-skeleton')).toBeNull()
   })
 })

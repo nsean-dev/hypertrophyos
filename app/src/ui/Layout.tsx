@@ -70,13 +70,13 @@ export default function Layout() {
       {/* pt uses the iOS safe-area inset (see viewport-fit=cover in index.html): with
           status-bar-style black-translucent the header would otherwise render under the clock
           and battery. max() keeps the normal py-3 spacing on devices with no inset. */}
-      <header className="flex items-center justify-between border-b border-ink/[0.07] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
+      <header className="[view-transition-name:app-header] flex items-center justify-between border-b border-ink/[0.07] px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
         <Button
           variant="ghost"
           size="md"
           radius="md"
           className="gap-2"
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/', { viewTransition: true })}
         >
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-white">
             <IconDumbbell className="h-4 w-4" />
@@ -86,6 +86,7 @@ export default function Layout() {
         <div className="flex items-center gap-1">
           <NavLink
             to="/library"
+            viewTransition
             className={({ isActive }) =>
               `rounded-full px-3 py-1.5 text-eyebrow font-semibold uppercase tracking-label ${
                 isActive ? 'bg-surface-2 text-accent' : 'text-muted hover:text-ink'
@@ -96,6 +97,7 @@ export default function Layout() {
           </NavLink>
           <NavLink
             to="/settings"
+            viewTransition
             aria-label="Settings"
             className={({ isActive }) =>
               `grid h-9 w-9 place-items-center rounded-full ${
@@ -116,11 +118,12 @@ export default function Layout() {
 
       {/* The bottom tab bar is the one control iOS's home indicator overlaps. Pad by the
           safe-area inset so the tap targets clear it; resolves to 0 on devices without one. */}
-      <nav className="grid grid-cols-4 border-t border-ink/[0.07] bg-base-deep pb-[env(safe-area-inset-bottom)]">
+      <nav className="[view-transition-name:app-tabs] grid grid-cols-4 border-t border-ink/[0.07] bg-base-deep pb-[env(safe-area-inset-bottom)]">
         {tabs.map(({ to, label, Icon, end }) => (
           <NavLink
             key={to}
             to={to}
+            viewTransition
             end={end}
             className={({ isActive }) =>
               `flex flex-col items-center gap-1 py-2.5 text-eyebrow font-semibold uppercase tracking-label ${
