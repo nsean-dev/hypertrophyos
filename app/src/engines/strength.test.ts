@@ -143,6 +143,21 @@ describe('setEst1RM', () => {
   it('is 0 for warm-ups', () => {
     expect(setEst1RM(set({ isWarmup: true }), CHEST.id, 85, STRENGTH_CONFIG)).toBe(0)
   })
+  it('excludes typed warm-ups and timed activity even if legacy rep/load fields are present', () => {
+    const map = new Map([['we1', CHEST.id]])
+    const nonStrengthRows = [
+      set({ id: 'typed-warmup', setType: 'warmup', reps: 5, weightKg: 140 }),
+      set({ id: 'typed-timed', setType: 'timed', durationS: 600, reps: 8, weightKg: 120 }),
+      set({ id: 'legacy-timed', durationS: 600, reps: 8, weightKg: 120 }),
+    ]
+
+    for (const row of nonStrengthRows) {
+      expect(setEst1RM(row, CHEST.id, 85, STRENGTH_CONFIG)).toBe(0)
+      expect(estimateRepMaxes([row], CHEST.id, 85).oneRmKg).toBe(0)
+      expect(computeStrength([row], map, { now: NOW, bodyweightKg: 85 }).perExercise).toEqual(new Map())
+      expect(findPRSetIds([row], CHEST.id, 85)).toEqual(new Set())
+    }
+  })
   it('uses exercise-specific bodyweight loads and added load', () => {
     expect(setEst1RM(set({ reps: 5, weightKg: null }), PULLUP.id, 80, STRENGTH_CONFIG)).toBeCloseTo(
       est1RM(80, 5, STRENGTH_CONFIG),

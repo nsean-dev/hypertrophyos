@@ -26,7 +26,7 @@ est_1rm = weight × 36 / (37 − reps)
 ```
 - For either estimator, `reps = 1` returns the lifted weight exactly. Epley is widely used for lower-rep strength work; estimates drift at high rep counts, so its cap is 12. The Brzycki cap is 9. Both caps are stored in `STRENGTH_CONFIG.repCapByEstimator`; repetitions above the selected cap use that cap rather than treating endurance work as an ever-rising max-strength signal.
 - Brzycki's original article describes the relation for reps-to-fatigue below 10 and cautions that accuracy declines around and above 10; this implementation therefore caps its 1RM input at 9. See [Brzycki (1993)](https://doi.org/10.1080/07303084.1993.10606684). The Exercise History 10RM remains an inverse projection under the selected formula, not a directly validated Brzycki 1RM input.
-- Apply per **working set** (warm-ups excluded). `weight` includes the `multiplier` and any added weight.
+- Apply per **working set** (warm-ups excluded). Rows marked with `isWarmup` or `setType: warmup` are excluded; timed/activity rows (`setType: timed` or legacy rows with a positive `durationS`) are also excluded, even if stale reps/load fields are present. `weight` includes the `multiplier` and any added weight.
 - Partial reps remain visible source detail but do not increase the full-rep count used by either estimator,
   est-1RM, PR detection, or strength trends.
 - For a grouped `drop`/`myo` record, only the parent top/activation `ExerciseSet` is eligible.
