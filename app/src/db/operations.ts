@@ -39,6 +39,7 @@ import { customExerciseHasReferences } from '../lib/customExerciseReferences'
 import { normalizeBodyweightLoadFraction } from '../lib/bodyweightLoad'
 import { normalizeExerciseSetSide, EXERCISE_SET_SIDES } from '../lib/laterality'
 import { filterRowsAt, filterTimestampedAt } from '../lib/historyTime'
+import { effectiveRepCredit } from '../lib/reps'
 import {
   buildCustomExerciseRecord,
   CUSTOM_EXERCISE_CATEGORIES,
@@ -764,15 +765,6 @@ type CurrentGeneratorPlanResolver = (sourcePlan: PlanConfig) => PlanConfig | Pro
 async function getCurrentGeneratorInput(
   resolvePlan: CurrentGeneratorPlanResolver = (sourcePlan) => sourcePlan,
 ): Promise<CurrentGeneratorInput> {
-  const [sourcePlan, settings, feedbackRows] = await Promise.all([
-    getPlanConfig(),
-    getSettings(),
-    db.exerciseFeedback.toArray(),
-  ])
-  // Resolve program-specific goal and gym intent before deriving any goal/equipment-sensitive
-  // context below. One-off sessions use the current plan unchanged.
-  const plan = await resolvePlan(sourcePlan)
-  const exerciseFeedbackById = new Map(feedbackRows.map((feedback) => [feedback.exerciseId, feedback]))
   const now = Date.now()
   const historyDays = Math.max(
     RECOVERY_CONFIG.capacityWindowDays,
@@ -780,13 +772,41 @@ async function getCurrentGeneratorInput(
     GENERATOR_CONFIG.recentExerciseWindowDays,
   )
   const cut = now - historyDays * 86_400_000
-  const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cut).toArray())
-    .filter((set) => set.loggedAt <= now)
-  const weIds = [...new Set(sets.map((s) => s.workoutExerciseId))]
-  const [wes, segmentsBySet] = await Promise.all([
-    db.workoutExercises.bulkGet(weIds),
-    setSegmentsBySet(sets.map((set) => set.id)),
-  ])
+  // The generator derives recovery, strength, targets, and progression from related source rows.
+  // Read every input from one IndexedDB snapshot so a cross-tab set edit or slot deletion cannot
+  // pair old sets with new/missing WorkoutExercise or SetSegment rows.
+  const { sourcePlan, settings, sets, wes, segmentsBySet } = await db.transaction(
+    'r',
+    [
+      db.planConfig,
+      db.settings,
+      db.exerciseSets,
+      db.workoutExercises,
+      db.exerciseSetSegments,
+    ],
+    async () => {
+      const [sourcePlan, settings] = await Promise.all([
+        getPlanConfig({ createIfMissing: false }),
+        getSettings({ createIfMissing: false }),
+      ])
+      const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cut).toArray())
+        .filter((set) => set.loggedAt <= now)
+      const weIds = [...new Set(sets.map((set) => set.workoutExerciseId))]
+      const [wes, segmentsBySet] = await Promise.all([
+        db.workoutExercises.bulkGet(weIds),
+        setSegmentsBySet(sets.map((set) => set.id)),
+      ])
+      return { sourcePlan, settings, sets, wes, segmentsBySet }
+    },
+  )
+  // Feedback is an independent preference table. Keep its read outside the history snapshot so
+  // an in-flight generation can still observe feedback edits and regeneration conflict checks can
+  // run their committed edit before the feedback query.
+  const feedbackRows = await db.exerciseFeedback.toArray()
+  // Resolve program-specific goal and gym intent after the source snapshot. One-off sessions use
+  // the plan read above unchanged.
+  const plan = await resolvePlan(sourcePlan)
+  const exerciseFeedbackById = new Map(feedbackRows.map((feedback) => [feedback.exerciseId, feedback]))
   const exerciseIdByWe = new Map<string, string>()
   const workoutIdByWe = new Map<string, string>()
   for (const we of wes) {
@@ -829,7 +849,10 @@ async function getCurrentGeneratorInput(
     if (existingSets) existingSets.push(s)
     else setsByWorkoutExercise.set(s.workoutExerciseId, [s])
 
-    if (s.isWarmup || s.weightKg == null || s.weightKg <= 0) continue
+    if (
+      effectiveRepCredit(s) <= 0 ||
+      s.weightKg == null || !Number.isFinite(s.weightKg) || s.weightKg <= 0
+    ) continue
     const exId = exerciseIdByWe.get(s.workoutExerciseId)
     if (!exId) continue
     if (s.loggedAt > (lastAtByExercise.get(exId) ?? -1)) {
@@ -841,7 +864,7 @@ async function getCurrentGeneratorInput(
   for (const we of wes) {
     if (!we) continue
     const sessionSets = setsByWorkoutExercise.get(we.id) ?? []
-    const workingSets = sessionSets.filter((s) => !s.isWarmup && s.reps != null)
+    const workingSets = sessionSets.filter((s) => effectiveRepCredit(s) > 0)
     if (workingSets.length === 0) continue
     const latestAt = workingSets.reduce((max, s) => Math.max(max, s.loggedAt), 0)
     if (latestAt <= (progressionAtByExercise.get(we.exerciseId) ?? -1)) continue

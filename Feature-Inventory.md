@@ -31,6 +31,7 @@ A floating **Start Workout** button appears across most tabs.
 - Generated sessions expose compact **Why this workout?** and **Why this exercise?** disclosures from the transparent selection/progression context.
 - Workout Home shows at most one derived **Controlled top set** prompt when a familiar lift has consistent recent performance and all of its primary muscles are recovered; it never creates or mutates a workout.
 - Large **Start Workout** call-to-action.
+- Workout Home puts start/resume controls before its detailed analytics. **Training insights** opens the recovery, target, and trend cards on demand so the first screen stays focused on the workout.
 - Workout Home dashboard widgets include a derived local body-composition card with the latest weight/body-fat values, short trend sparklines, and a link into the Body composition view.
 - When an active Program exists, Workout Home exposes a transient **Analytics scope** toggle: **All logged workouts** or **Active program**. The selected scope feeds only the dashboard's weekly-target, strength-trend, recent-PR, Volume Mix, and Top Exercises cards; recovery, adherence, body composition, and the dedicated analytics tabs retain their existing scopes. No source rows are changed or added.
 - The dashboard **Volume Mix** card shows current-week external-load volume versus the transparent bodyweight-proxy volume used for bodyweight movements. It follows the same analytics scope, excludes warm-ups and timed rows, labels the values as kg-reps (or lb-reps), and remains a derived view that does not replace existing total-volume, recovery, or target math.
@@ -39,6 +40,12 @@ A floating **Start Workout** button appears across most tabs.
 
 ### Exercise library / custom exercises
 - Browse/search/filter the bundled exercise library plus local custom exercises.
+- Default list order is **Most completed**: rank exercises by the number of distinct completed
+  workouts containing at least one logged non-warm-up set with positive reps, duration, or distance.
+  Count an exercise at most once per workout, include only source rows visible through the current
+  time, and derive counts from the log for both bundled and custom exercises. Search and filters
+  apply before sorting and the display cap; ties and no-history lists use name A–Z, and users can
+  switch to A–Z explicitly. Cards with history show the completed-workout count.
 - **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
   one primary plus optional secondary canonical muscle groups. Strength custom exercises may also
   set an optional bodyweight contribution percentage for transparent recovery, volume, and
@@ -93,7 +100,7 @@ A floating **Start Workout** button appears across most tabs.
 
 ### Recovery sub-tab
 - Two headline stats: **Days Since Your Last Workout** and **Fresh Muscle Group** count.
-- An anatomical **body map** (front and back views) with muscles color-coded by recovery/fatigue state (fatigued = red, fresh = neutral).
+- An original anatomical **body map** (front and back views) with all 14 canonical muscle groups shown as shaped regions rather than schematic blocks. The strength-athlete silhouette has broad shoulders and chest, a clear taper, full arms, and developed thighs. A visible key maps fatigued to red, recovering to amber, and ready to neutral; the exact percentages remain in the grouped rows below. On narrow phones the Body view selector forms two rows instead of overflowing horizontally.
 - Implies a per-muscle recovery model that decays over time and informs workout recommendations.
 
 ---
@@ -173,7 +180,7 @@ These are the engines behind the screens — the hard, valuable parts of a rebui
 - **Recovery model** — per-muscle fatigue that accumulates from logged volume and decays over time; drives the body map and recommendations.
 - **Strength scoring** — per-exercise Est. 1RM and aggregated per-muscle "mSTRENGTH" scores with historical series.
 - **Progression / periodization** — phase-based guidance ("Phase 2 of 4") and set/rep/weight prescription, including optional per-slot rep bounds and reps-first/weight-first mode, that adapts to logged performance.
-- **Set-target accounting** — weekly volume goals per muscle with primary/secondary weighting (1 / 0.5 sets).
+- **Set-target accounting** — weekly volume goals per muscle with primary/secondary weighting (1 / 0.5 sets), grouped by local calendar weeks from Monday midnight up to (but excluding) the next Monday midnight.
 - **Program lifecycle** — active/library/completed/archived programs can be generated, started from a build-from-scratch shell with blank days and known exercise slots, add/reorder/remove program-day exercise slots, add and skip explicit ordered rest slots, snapshot and edit ordered focus-lift plus weighted focus/deprioritized generation intent, explicitly regenerate a generated block from that stored intent with revision-safe historical provenance, edit cadence and goal snapshots after creation, apply selected-day, current-cycle-only, or all-matching-slot prescription changes, replace an exercise only in the current cycle without mutating the shared source day, restart completed programs from the first cycle/day without deleting prior logs, and duplicate remains available for an independent history. Intent edits update program metadata/export only; stable program days and logged history are not silently rebuilt, while regeneration either replaces a clean unstarted block in place or writes a new current revision when history or current-revision edits exist.
 - **Logging & history** — set-level records, volume and calorie computation, PR detection, streaks, milestones, calendar.
 

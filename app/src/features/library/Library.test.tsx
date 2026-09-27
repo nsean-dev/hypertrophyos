@@ -8,6 +8,7 @@ import type { ComponentProps } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCustomExercise } from '../../db/operations'
+import { useCompletedExerciseCounts } from './useCompletedExerciseCounts'
 import Library from './Library'
 
 const testData = vi.hoisted(() => {
@@ -79,6 +80,10 @@ vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }))
 
+vi.mock('./useCompletedExerciseCounts', () => ({
+  useCompletedExerciseCounts: vi.fn(),
+}))
+
 vi.mock('../../db/content', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../db/content')>()
   return {
@@ -146,6 +151,7 @@ function getExerciseCard(name: string) {
 describe('Library exercise entries', () => {
   beforeEach(() => {
     vi.mocked(useLiveQuery).mockReset().mockReturnValue(undefined)
+    vi.mocked(useCompletedExerciseCounts).mockReset().mockReturnValue(new Map())
     offlineImageMocks.cacheImageUrls.mockReset().mockResolvedValue({
       requested: 2,
       saved: 2,
@@ -162,6 +168,35 @@ describe('Library exercise entries', () => {
     expect(screen.getByRole('heading', { name: 'Exercise library' })).toBeVisible()
     expect(screen.getByText('Showing 3 of 3 exercises')).toBeVisible()
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
+  })
+
+  it('starts with completed-workout frequency, shows the count, and allows A–Z sorting', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useCompletedExerciseCounts).mockReturnValue(new Map([
+      ['stationary-bike', 300], ['incline-dumbbell-press', 2],
+    ]))
+    renderLibrary()
+
+    const names = () => within(screen.getByRole('list')).getAllByRole('button')
+      .map((button) => button.textContent ?? '')
+    expect(names()[0]).toContain('Stationary Bike')
+    expect(getExerciseCard('Stationary Bike')).toHaveTextContent('300 completed workouts')
+    expect(getExerciseCard('Incline Dumbbell Press')).toHaveTextContent('2 completed workouts')
+    expect(getExerciseCard('Bodyweight Squat')).not.toHaveTextContent('completed workout')
+
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'alphabetical')
+    expect(names()[0]).toContain('Bodyweight Squat')
+    expect(names()[1]).toContain('Incline Dumbbell Press')
+    expect(names()[2]).toContain('Stationary Bike')
+  })
+
+  it('waits for local history before showing the frequency-ranked list', () => {
+    vi.mocked(useCompletedExerciseCounts).mockReturnValue(undefined)
+    renderLibrary()
+
+    expect(screen.getByText('Sorting exercise history...')).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Ranking exercises from your workout history' })).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Incline Dumbbell Press/ })).toBeNull()
   })
 
   it('shows an accessible empty state when search has no matches', async () => {

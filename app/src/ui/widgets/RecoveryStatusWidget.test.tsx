@@ -105,7 +105,7 @@ describe('RecoveryStatusWidget', () => {
     expect(screen.queryByText('All muscles fresh')).toBeNull()
   })
 
-  it('renders canonical names and colored bars for every visible chart column', () => {
+  it('renders complete muscle names, values, and accessible bars', () => {
     mocks.useRecovery.mockReturnValue(recoveryFixture)
 
     render(<RecoveryStatusWidget />)
@@ -116,7 +116,9 @@ describe('RecoveryStatusWidget', () => {
       expect(label.textContent?.trim()).not.toBe('')
       expect(screen.queryByText(String(muscle.id), { exact: true })).toBeNull()
 
-      const bar = label.nextElementSibling?.querySelector('div')
+      const meter = screen.getByRole('meter', { name: `${muscle.name} recovery` })
+      expect(meter).toHaveAttribute('aria-valuenow', String(recoveryFixture.find((row) => row.muscleGroupId === muscle.id)?.recoveredPct))
+      const bar = meter.querySelector('div')
       expect(bar).toHaveClass(
         muscle.id === muscleId('Chest') || muscle.id === muscleId('Traps')
           ? 'bg-danger'

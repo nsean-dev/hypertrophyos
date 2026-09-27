@@ -14,6 +14,8 @@ export interface ProgressionConfig {
   repStep: number
   /** Reported RIR at or above this ceiling blocks progression until effort is closer to failure. */
   highRirThreshold: number
+  /** Allows display-unit rounding when comparing logged kg loads with the prior target. */
+  weightMatchToleranceKg: number
 }
 
 export const PROGRESSION_CONFIG: ProgressionConfig = {
@@ -23,6 +25,7 @@ export const PROGRESSION_CONFIG: ProgressionConfig = {
   severeMissReps: 2,
   repStep: 1,
   highRirThreshold: 3,
+  weightMatchToleranceKg: 0.05,
 }
 
 export interface ProgressionPrescription {
@@ -194,6 +197,21 @@ function workingSets(performance: ProgressionSetPerformance[]): ProgressionSetPe
   return performance.filter((set) => !set.isWarmup && finitePositive(set.reps))
 }
 
+function hasMismatchedWorkingLoad(
+  sets: ProgressionSetPerformance[],
+  targetWeightKg: number | null,
+  toleranceKg: number,
+): boolean {
+  if (!finitePositive(targetWeightKg)) return false
+  const tolerance = Number.isFinite(toleranceKg) ? Math.max(0, toleranceKg) : 0
+  return sets.some((set) => {
+    // Omitted load fields are legacy/unknown input. A recorded null is known unloaded work.
+    if (set.weightKg === undefined) return false
+    if (!finitePositive(set.weightKg)) return true
+    return Math.abs(set.weightKg - targetWeightKg) > tolerance
+  })
+}
+
 function increaseWeight(
   prescription: ProgressionPrescription,
   repsAfterIncrease: number,
@@ -337,6 +355,12 @@ export function recommendProgression(input: ProgressionInput): ProgressionRecomm
 
   if (sets.length === 0) {
     return baseRecommendation(prescription, 'hold', ['No recent working sets are available yet.'])
+  }
+
+  if (hasMismatchedWorkingLoad(sets, prescription.weightKg, cfg.weightMatchToleranceKg)) {
+    return baseRecommendation(prescription, 'hold', [
+      'A working set was logged at a different load than prescribed, so progression holds.',
+    ])
   }
 
   const reps = sets.map((set) => set.reps as number)

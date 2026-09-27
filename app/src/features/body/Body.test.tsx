@@ -297,6 +297,9 @@ describe('Body recovery and muscle navigation', () => {
     await user.click(screen.getByRole('button', { name: 'strength' }))
 
     expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('—')
+    expect(screen.getByText(
+      'Region-weighted across all 14 groups; groups without recent scores count as zero.',
+    )).toBeVisible()
     expect(screen.getByText('No strength score yet. Log weighted sets to build it.')).toBeVisible()
     expect(screen.getByText('0/14 muscle groups scored — tap a muscle for its trend.')).toBeVisible()
 
@@ -306,6 +309,24 @@ describe('Body recovery and muscle navigation', () => {
 
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
     expect(screen.getByText('Current Chest strength').previousElementSibling).toHaveTextContent('—')
+  })
+
+  it('shows a rounded zero aggregate when valid strength data exists', async () => {
+    const user = userEvent.setup()
+    vi.mocked(useStrength).mockReturnValue({
+      overall: 0,
+      perMuscle: [{ muscleGroupId: 1, score: 1 }],
+      perExercise: new Map([['bench-press', 1]]),
+    })
+    vi.mocked(useStrengthSeries).mockReturnValue([])
+    vi.mocked(useMuscleScoreSeries).mockReturnValue([])
+
+    renderBody()
+    await user.click(screen.getByRole('button', { name: 'strength' }))
+
+    expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('0')
+    expect(screen.queryByText('No strength score yet. Log weighted sets to build it.')).not.toBeInTheDocument()
+    expect(screen.getByText('1/14 muscle groups scored — tap a muscle for its trend.')).toBeVisible()
   })
 })
 
