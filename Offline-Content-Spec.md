@@ -9,10 +9,12 @@ browser-cache controls.
 
 ## Decision: photos download up front (2026-09-27)
 
-The product owner chose to **precache the full exercise-photo catalog (~99 MB) after install**,
-rather than caching photos only when an exercise is first viewed. Most gyms have poor or no
-Wi-Fi, so a lifter must see every exercise's photos offline, including ones never opened while
-online; the one-time download cost is accepted for that guarantee.
+The product owner chose to **attempt precaching the full exercise-photo catalog
+(~99 MB) during install, after the core shell**, rather than caching photos only
+when an exercise is first viewed. Most gyms have poor or no Wi-Fi, so even
+photos the lifter has never opened are attempted up front. The one-time
+download cost is accepted to maximize offline coverage, while network failures
+and browser quota still prevent a guarantee that every photo is available.
 
 Do not switch to on-demand photo caching without asking. An on-demand version was drafted on
 2026-09-26 and reverted before it landed; the draft is preserved outside git in
@@ -119,7 +121,10 @@ remain relevant.
 When a later deployment installs a waiting service worker, the app reports the
 pending update in Settings. Applying the update is user-triggered: the app sends
 `SKIP_WAITING` to the waiting worker and reloads only after `controllerchange`,
-so an installed PWA does not remain on an obsolete shell indefinitely. Each
+so an installed PWA does not remain on an obsolete shell indefinitely. If the
+message fails or control does not change within 30 seconds, the activation
+attempt stops listening for a later change; the app rechecks whether a worker
+is still waiting and keeps the update action available for a retry. Each
 active worker serves same-origin navigations from its own build-specific cached
 root before attempting the network; this keeps the active app shell in use even
 when a newer deployment is already reachable. It also reads generated assets
