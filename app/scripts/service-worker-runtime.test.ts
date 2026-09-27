@@ -1,9 +1,15 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { cacheImageUrls, RUNTIME_CACHE_NAME } from '../src/lib/offlineImages'
 
 const SERVICE_WORKER_SOURCE = readFileSync(join(process.cwd(), 'public/sw.js'), 'utf8')
+
+afterEach(() => {
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 type ActivateEvent = {
   waitUntil: (promise: Promise<unknown>) => void
@@ -307,5 +313,122 @@ describe('service worker install', () => {
     await vi.waitFor(() => expect(instructions).toBeDefined())
     expect(await instructions!.text()).toBe('hypertrophyos-shell-old:/exercise-instructions.json')
     expect(caches.match).not.toHaveBeenCalled()
+  })
+})
+
+describe('service worker and explicit photo preparation integration', () => {
+  it('keeps a prepared bundled photo available after its build shell is replaced', async () => {
+    const origin = 'https://example.test'
+    const imagePath = '/exercise-images/selected/0.jpg'
+    const imageUrl = new URL(imagePath, origin).href
+    type CacheRequest = Request | string | { url: string }
+    type WorkerEvent = {
+      waitUntil?: (promise: Promise<unknown>) => void
+      request?: Request
+      respondWith?: (promise: Promise<Response>) => void
+    }
+    type WorkerListener = (event: WorkerEvent) => void
+
+    const cacheEntries = new Map<string, Map<string, Response>>()
+    const toUrl = (request: CacheRequest) =>
+      new URL(typeof request === 'string' ? request : request.url, origin).href
+    const cacheFor = (name: string) => {
+      const entries = cacheEntries.get(name) ?? new Map<string, Response>()
+      cacheEntries.set(name, entries)
+      return {
+        match: vi.fn(async (request: CacheRequest) => entries.get(toUrl(request))?.clone()),
+        put: vi.fn(async (request: CacheRequest, response: Response) => {
+          entries.set(toUrl(request), response.clone())
+        }),
+        keys: vi.fn(async () => [...entries.keys()].map((url) => new Request(url))),
+        delete: vi.fn(async (request: CacheRequest) => entries.delete(toUrl(request))),
+        addAll: vi.fn(async (paths: string[]) => {
+          for (const path of paths) entries.set(toUrl(path), new Response(`${name}:${path}`))
+        }),
+        add: vi.fn(async (path: string) => {
+          entries.set(toUrl(path), new Response(`${name}:${path}`))
+        }),
+      }
+    }
+    const caches = {
+      open: vi.fn(async (name: string) => cacheFor(name)),
+      keys: vi.fn(async () => [...cacheEntries.keys()]),
+      delete: vi.fn(async (name: string) => cacheEntries.delete(name)),
+    }
+    const fetchHandlers = new Map<string, WorkerListener>()
+    const activateHandlers = new Map<string, WorkerListener>()
+    const networkFetch = vi.fn(async () => new Response('network fallback'))
+
+    const loadWorker = (buildId: string, imagePaths: string[]) => {
+      const self = {
+        registration: { active: {} },
+        location: { origin },
+        clients: { claim: vi.fn(async () => undefined) },
+        skipWaiting: vi.fn(async () => undefined),
+        addEventListener: (type: string, listener: WorkerListener) => {
+          if (type === 'fetch') fetchHandlers.set(buildId, listener)
+          if (type === 'activate') activateHandlers.set(buildId, listener)
+        },
+      }
+      const source = SERVICE_WORKER_SOURCE
+        .replace("const CACHE_BUILD_ID = '__BUILD_ID__'", `const CACHE_BUILD_ID = '${buildId}'`)
+        .replace(
+          'const EXERCISE_IMAGE_SHELL = []',
+          `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(imagePaths)}`,
+        )
+      runInNewContext(source, {
+        caches,
+        self,
+        URL: globalThis.URL,
+        Request,
+        Response,
+        fetch: networkFetch,
+        console: { warn: vi.fn(), log: vi.fn() },
+      })
+    }
+
+    // The installed shell already has the bundled image. The page helper sees no runtime copy,
+    // so its fetch is intercepted by the active service worker and then written to that runtime.
+    const oldShell = await caches.open('hypertrophyos-shell-old')
+    await oldShell.put(new Request(imageUrl), new Response('selected photo bytes'))
+    loadWorker('old', [imagePath])
+    let activeBuild = 'old'
+    const pageFetch = vi.fn(async (request: Request) => {
+      const handler = fetchHandlers.get(activeBuild)
+      if (!handler) throw new Error(`missing fetch handler for ${activeBuild}`)
+      let response: Promise<Response> | undefined
+      handler({ request, respondWith: (pending) => { response = pending } })
+      if (!response) throw new Error('service worker did not handle the bundled image request')
+      return response
+    })
+    vi.stubGlobal('caches', caches)
+    vi.stubGlobal('fetch', pageFetch)
+
+    await expect(cacheImageUrls([imageUrl])).resolves.toEqual({
+      requested: 1,
+      saved: 1,
+      failed: 0,
+      unsupported: false,
+    })
+    expect(networkFetch).not.toHaveBeenCalled()
+    const runtimeCache = await caches.open(RUNTIME_CACHE_NAME)
+    expect(await (await runtimeCache.match(new Request(imageUrl)))?.text()).toBe('selected photo bytes')
+
+    // A later build no longer lists this image in its shell. Activation prunes only the old
+    // build-specific shell; the prepared runtime copy remains available to the new worker.
+    const newShell = await caches.open('hypertrophyos-shell-new')
+    await newShell.put(new Request(new URL('/', origin)), new Response('new app shell'))
+    loadWorker('new', [])
+    let activation: Promise<unknown> | undefined
+    activateHandlers.get('new')?.({ waitUntil: (promise) => { activation = promise } })
+    expect(activation).toBeDefined()
+    await activation
+
+    expect(cacheEntries.has('hypertrophyos-shell-old')).toBe(false)
+    expect(cacheEntries.has(RUNTIME_CACHE_NAME)).toBe(true)
+    activeBuild = 'new'
+    const updatedResponse = await pageFetch(new Request(imageUrl))
+    expect(await updatedResponse.text()).toBe('selected photo bytes')
+    expect(networkFetch).not.toHaveBeenCalled()
   })
 })
