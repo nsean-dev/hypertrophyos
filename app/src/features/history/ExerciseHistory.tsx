@@ -1,13 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router'
-import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { setSegmentsBySet } from '../../db/operations'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
-import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
 import { effectiveRepCredit } from '../../lib/reps'
@@ -19,15 +16,7 @@ import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import type { ExerciseSet } from '../../types'
 import { Button } from '../../ui'
-
-interface Session {
-  date: number
-  workoutName: string
-  targetSets: number | null
-  targetReps: number | null
-  targetWeightKg: number | null
-  sets: ExerciseSet[]
-}
+import { loadExerciseHistorySnapshot, type ExerciseHistorySession } from './exerciseHistorySnapshot'
 
 export default function ExerciseHistory() {
   const { exerciseId } = useParams()
@@ -36,37 +25,39 @@ export default function ExerciseHistory() {
   const plan = usePlanConfig()
   const exercise = exerciseId ? getExercise(exerciseId) : undefined
 
-  const sessions = useLiveQuery(async () => {
-    if (!exerciseId) return []
-    const now = Date.now()
-    const wes = await db.workoutExercises.where('exerciseId').equals(exerciseId).toArray()
-    const out: Session[] = []
-    for (const we of wes) {
-      const queriedSets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
-      const sets = filterSetsAt(queriedSets, now)
-      if (sets.length === 0) continue
-      const workout = await db.workouts.get(we.workoutId)
-      if (workout && !isWorkoutVisibleAt(workout, now)) continue
-      out.push({
-        date: workout?.completedAt ?? workout?.startedAt ?? sets[0].loggedAt,
-        workoutName: workout?.name ?? 'Workout',
-        targetSets: we.targetSets,
-        targetReps: we.targetReps,
-        targetWeightKg: we.targetWeightKg,
-        sets,
-      })
+  const [refreshKey, setRefreshKey] = useState(0)
+  const requestedBoundary = useRef<{ exerciseId: string | undefined; boundary: number } | null>(null)
+  const snapshot = useLiveQuery(
+    () => loadExerciseHistorySnapshot(exerciseId, Date.now()),
+    [exerciseId, refreshKey],
+  )
+
+  useEffect(() => {
+    if (snapshot?.nextBoundary == null) return
+    const boundary = snapshot.nextBoundary
+    if (boundary <= Date.now() &&
+      requestedBoundary.current?.exerciseId === exerciseId &&
+      requestedBoundary.current?.boundary === boundary) return
+    const delay = Math.max(0, Math.min(2_147_483_647, boundary - Date.now()))
+    const timeoutId = window.setTimeout(() => {
+      if (Date.now() >= boundary) requestedBoundary.current = { exerciseId, boundary }
+      setRefreshKey((key) => key + 1)
+    }, delay)
+    return () => window.clearTimeout(timeoutId)
+  }, [exerciseId, snapshot?.nextBoundary, refreshKey])
+
+  useEffect(() => {
+    const refresh = () => setRefreshKey((key) => key + 1)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
     }
-    return out.sort((a, b) => b.date - a.date)
-  }, [exerciseId])
-  const segmentsBySet = useLiveQuery(async () => {
-    if (sessions == null) return undefined
-    return setSegmentsBySet(
-      sessions.flatMap((session) => session.sets.map((set) => set.id)),
-    )
-  }, [sessions])
+  }, [])
 
   const [weeks, setWeeks] = useState(26)
-  const series = useExercise1RMSeries(exerciseId, weeks)
+  const series = useExercise1RMSeries(exerciseId, weeks, refreshKey)
 
   if (!exercise) {
     return (
@@ -84,23 +75,23 @@ export default function ExerciseHistory() {
       />
     )
   }
-  if (sessions === undefined || segmentsBySet === undefined) {
+  if (snapshot === undefined) {
     return <LoadingState label="Loading exercise history" />
   }
-  const list = sessions
+  const { sessions: list, segmentsBySet } = snapshot
   const loggedSets = list.flatMap((s) => s.sets)
   const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
   const repMaxes = estimateRepMaxes(loggedSets, exercise.id, settings.bodyweightKg)
   const metrics = summarizeExerciseHistory(loggedSets, exercise.id, {
     bodyweightKg: settings.bodyweightKg,
-    asOf: Date.now(),
+    asOf: snapshot.asOf,
     segmentsBySet,
   })
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
   const volume = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(0))} ${settings.units}-reps`
   // A newer timed-only workout must not replace the last rep-based progression session.
   const progressionSession = list.reduce<{
-    session: Session
+    session: ExerciseHistorySession
     workingSets: ExerciseSet[]
     latestAt: number
   } | null>((latest, session) => {

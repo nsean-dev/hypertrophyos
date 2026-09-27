@@ -321,6 +321,10 @@ the selected session rows and the derived report sections; live or legacy incomp
 current evaluation time. Exact-boundary logged sets remain eligible.
 History-facing workout lists, exercise-history sessions, and last-workout summaries apply the same
 boundary to workout timestamps and logged set rows.
+Exercise History reads its related workouts, slots, sets, and grouped child bouts in one read-only
+snapshot. A mounted history view refreshes at its next future source-row boundary and when the app
+regains focus or visibility, so time-filtered rows and its 1RM trend can update without another
+database write.
 Program-adherence summaries apply the same inclusive boundary to completed program workouts,
 including their latest-workout summary; future-dated completed or started rows remain local source
 data but do not represent completed adherence history yet.

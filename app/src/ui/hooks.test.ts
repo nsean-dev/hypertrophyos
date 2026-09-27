@@ -300,6 +300,10 @@ function useExercise1RMSeriesDependencyCase() {
   return useExercise1RMSeries(BENCH_PRESS_ID, 8)
 }
 
+function useExercise1RMSeriesRefreshDependencyCase() {
+  return useExercise1RMSeries(BENCH_PRESS_ID, 8, 3)
+}
+
 interface HookStateCase {
   label: string
   invoke: () => unknown
@@ -1024,6 +1028,12 @@ const dependencyCases: DependencyCase[] = [
     invoke: useExercise1RMSeriesDependencyCase,
     prerequisites: [{ bodyweightKg: 80 }],
     dependencies: [80, BENCH_PRESS_ID, 8],
+  },
+  {
+    label: 'exercise 1RM series refresh',
+    invoke: useExercise1RMSeriesRefreshDependencyCase,
+    prerequisites: [{ bodyweightKg: 80 }],
+    dependencies: [80, BENCH_PRESS_ID, 8, 3],
   },
   {
     label: 'achievements',
