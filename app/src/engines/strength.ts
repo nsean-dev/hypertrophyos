@@ -7,6 +7,7 @@ import { getExercise } from '../db/content'
 import { bodyweightWorkingLoadKg, isBodyweightExercise } from '../lib/bodyweightLoad'
 import { localDayKey } from '../lib/date'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
+import { effectiveRepCredit } from '../lib/reps'
 import type { ExerciseSet } from '../types'
 
 export interface StrengthConfig {
@@ -138,7 +139,9 @@ export function setEst1RM(
   bodyweightKg: number,
   cfg: StrengthConfig,
 ): number {
-  if (set.isWarmup || set.reps == null || set.reps <= 0) return 0
+  // Keep strength eligibility aligned with logged-set semantics: typed warm-ups and timed rows
+  // are not working sets even if legacy reps/load values are also present.
+  if (set.reps == null || effectiveRepCredit(set) <= 0) return 0
   const ex = getExercise(exerciseId)
   if (isBodyweightExercise(ex)) {
     return est1RM(
