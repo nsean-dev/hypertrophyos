@@ -107,7 +107,7 @@ describe('service worker update helpers', () => {
     )
   })
 
-  it('lets the user retry when a waiting worker never takes control', async () => {
+  it('releases the retry action at timeout but reloads after a late controller change', async () => {
     vi.useFakeTimers()
     const serviceWorkerEvents = createEventTarget()
     stubBrowser({
@@ -124,10 +124,62 @@ describe('service worker update helpers', () => {
 
     await expect(activation).resolves.toBe(false)
     serviceWorkerEvents.emit('controllerchange')
-    expect(onControllerChange).not.toHaveBeenCalled()
+    serviceWorkerEvents.emit('controllerchange')
+    expect(onControllerChange).toHaveBeenCalledOnce()
     expect(serviceWorkerEvents.removeEventListener).toHaveBeenCalledWith(
       'controllerchange', expect.any(Function),
     )
+  })
+
+  it('replaces a timed-out listener when the user retries', async () => {
+    vi.useFakeTimers()
+    const serviceWorkerEvents = createEventTarget()
+    const postMessage = vi.fn()
+    stubBrowser({
+      controller: {},
+      getRegistration: vi.fn().mockResolvedValue({ waiting: { postMessage } }),
+      addEventListener: serviceWorkerEvents.addEventListener,
+      removeEventListener: serviceWorkerEvents.removeEventListener,
+    })
+    const firstReload = vi.fn()
+    const secondReload = vi.fn()
+
+    const firstActivation = applyPendingServiceWorkerUpdate(firstReload)
+    await flushPromises()
+    await vi.advanceTimersByTimeAsync(30_000)
+    await expect(firstActivation).resolves.toBe(false)
+
+    const retry = applyPendingServiceWorkerUpdate(secondReload)
+    await flushPromises()
+    serviceWorkerEvents.emit('controllerchange')
+
+    await expect(retry).resolves.toBe(true)
+    expect(postMessage).toHaveBeenCalledTimes(2)
+    expect(firstReload).not.toHaveBeenCalled()
+    expect(secondReload).toHaveBeenCalledOnce()
+  })
+
+  it('settles an in-flight attempt when a new attempt replaces it', async () => {
+    const serviceWorkerEvents = createEventTarget()
+    stubBrowser({
+      controller: {},
+      getRegistration: vi.fn().mockResolvedValue({ waiting: { postMessage: vi.fn() } }),
+      addEventListener: serviceWorkerEvents.addEventListener,
+      removeEventListener: serviceWorkerEvents.removeEventListener,
+    })
+    const firstReload = vi.fn()
+    const secondReload = vi.fn()
+
+    const firstActivation = applyPendingServiceWorkerUpdate(firstReload)
+    await flushPromises()
+    const secondActivation = applyPendingServiceWorkerUpdate(secondReload)
+    await flushPromises()
+    await expect(firstActivation).resolves.toBe(false)
+
+    serviceWorkerEvents.emit('controllerchange')
+    await expect(secondActivation).resolves.toBe(true)
+    expect(firstReload).not.toHaveBeenCalled()
+    expect(secondReload).toHaveBeenCalledOnce()
   })
 
   it('registers on load and watches a successful registration', async () => {

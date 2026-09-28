@@ -1,5 +1,6 @@
 export const SERVICE_WORKER_UPDATE_EVENT = 'hypertrophyos:service-worker-update-ready'
 const ACTIVATION_TIMEOUT_MS = 30_000
+let pendingActivationWatch: { cancel: () => void } | undefined
 
 function serviceWorkerAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
@@ -44,7 +45,7 @@ export async function hasPendingServiceWorkerUpdate(): Promise<boolean> {
   }
 }
 
-/** Ask the waiting worker to activate, then let the caller reload on controllerchange. */
+/** Ask the waiting worker to activate; keep one late-change listener after UI timeout. */
 export async function applyPendingServiceWorkerUpdate(
   onControllerChange: () => void,
 ): Promise<boolean> {
@@ -58,23 +59,38 @@ export async function applyPendingServiceWorkerUpdate(
       let settled = false
       let listenerAdded = false
       let timeout: ReturnType<typeof setTimeout> | undefined
-      const onChange = () => settle(true)
       const settle = (applied: boolean) => {
         if (settled) return
         settled = true
         if (timeout !== undefined) clearTimeout(timeout)
-        if (listenerAdded) workerContainer.removeEventListener('controllerchange', onChange)
         resolve(applied)
-        if (applied) onControllerChange()
+      }
+      const clearListener = () => {
+        if (listenerAdded) {
+          workerContainer.removeEventListener('controllerchange', onChange)
+          listenerAdded = false
+        }
+        if (pendingActivationWatch?.cancel === cancel) pendingActivationWatch = undefined
+      }
+      const onChange = () => {
+        clearListener()
+        settle(true)
+        onControllerChange()
+      }
+      const cancel = () => {
+        clearListener()
+        settle(false)
       }
 
       try {
+        pendingActivationWatch?.cancel()
         workerContainer.addEventListener('controllerchange', onChange, { once: true })
         listenerAdded = true
+        pendingActivationWatch = { cancel }
         timeout = setTimeout(() => settle(false), ACTIVATION_TIMEOUT_MS)
         waiting.postMessage({ type: 'SKIP_WAITING' })
       } catch {
-        settle(false)
+        cancel()
       }
     })
   } catch {

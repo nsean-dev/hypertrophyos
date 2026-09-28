@@ -64,15 +64,23 @@ export default function AppStatus() {
   }, [pathname])
 
   useEffect(() => {
-    if (activatedWhileWorkout && !activeWorkout) window.location.reload()
-  }, [activatedWhileWorkout, activeWorkout])
+    if (
+      activatedWhileWorkout &&
+      !activeWorkout &&
+      !isActiveWorkoutRoute(window.location.pathname)
+    ) window.location.reload()
+  }, [activatedWhileWorkout, activeWorkout, pathname])
 
   async function updateApp() {
     if (activeWorkout || updating) return
     setUpdateFailed(false)
     setUpdating(true)
+    let controllerChanged = false
     const applied = await applyPendingServiceWorkerUpdate(() => {
+      controllerChanged = true
       setUpdating(false)
+      setUpdateReady(false)
+      setUpdateFailed(false)
       if (isActiveWorkoutRoute(window.location.pathname)) {
         setActivatedWhileWorkout(true)
         return
@@ -81,6 +89,7 @@ export default function AppStatus() {
     })
     if (!applied) {
       const stillPending = await hasPendingServiceWorkerUpdate()
+      if (controllerChanged) return
       setUpdateReady(stillPending)
       setUpdateFailed(stillPending)
       setUpdating(false)

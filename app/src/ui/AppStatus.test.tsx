@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -85,6 +85,52 @@ describe('AppStatus', () => {
     expect(mocks.hasPendingServiceWorkerUpdate).toHaveBeenCalledTimes(2)
     await user.click(screen.getByRole('button', { name: 'Apply update' }))
     expect(mocks.applyPendingServiceWorkerUpdate).toHaveBeenCalledTimes(2)
+  })
+
+  it('clears a timed-out update message when activation finishes during a workout', async () => {
+    mocks.hasPendingServiceWorkerUpdate.mockResolvedValue(true)
+    mocks.applyPendingServiceWorkerUpdate.mockResolvedValue(false)
+    const user = userEvent.setup()
+    renderStatus('/body')
+
+    expect(await screen.findByText('An app update is ready')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Apply update' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('The update did not finish.')
+
+    const onControllerChange = mocks.applyPendingServiceWorkerUpdate.mock.calls[0]?.[0] as () => void
+    const previousPath = window.location.pathname
+    try {
+      window.history.replaceState({}, '', '/workout/session-1')
+      act(() => onControllerChange())
+      expect(screen.queryByText('An app update is ready')).not.toBeInTheDocument()
+    } finally {
+      window.history.replaceState({}, '', previousPath)
+    }
+  })
+
+  it('does not restore a stale prompt when the pending-worker recheck resolves after activation', async () => {
+    let resolveRecheck: (pending: boolean) => void = () => {}
+    mocks.hasPendingServiceWorkerUpdate
+      .mockResolvedValueOnce(true)
+      .mockImplementationOnce(() => new Promise<boolean>((resolve) => { resolveRecheck = resolve }))
+    mocks.applyPendingServiceWorkerUpdate.mockResolvedValue(false)
+    const user = userEvent.setup()
+    renderStatus('/body')
+
+    expect(await screen.findByText('An app update is ready')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Apply update' }))
+    await waitFor(() => expect(mocks.hasPendingServiceWorkerUpdate).toHaveBeenCalledTimes(2))
+
+    const onControllerChange = mocks.applyPendingServiceWorkerUpdate.mock.calls[0]?.[0] as () => void
+    const previousPath = window.location.pathname
+    try {
+      window.history.replaceState({}, '', '/workout/session-1')
+      act(() => onControllerChange())
+      await act(async () => resolveRecheck(true))
+      expect(screen.queryByText('An app update is ready')).not.toBeInTheDocument()
+    } finally {
+      window.history.replaceState({}, '', previousPath)
+    }
   })
 
   it('does not offer activation during an in-progress workout', async () => {
