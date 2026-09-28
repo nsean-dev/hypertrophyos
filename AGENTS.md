@@ -21,6 +21,7 @@ This file anchors Codex to the project's design. **Read it at the start of every
 npm --prefix app install
 npm --prefix app run dev      # http://localhost:5173
 npm --prefix app run test     # Vitest
+npm --prefix app run test:targets-dst # DST-aware local-week boundary regressions
 npm --prefix app run build    # tsc -b + vite build
 ```
 (VS Code launch config: `.Codex/launch.json` → "hypertrophyos".)

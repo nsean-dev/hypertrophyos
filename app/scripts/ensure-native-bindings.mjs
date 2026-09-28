@@ -61,10 +61,17 @@ function hasNode(dir) {
 
 function restore(pkgName, dir, parentDir, version) {
   console.log(`[ensure-native-bindings] restoring ${pkgName}@${version} …`)
-  // npm pack downloads the tarball to cwd without touching the rest of node_modules. Invoke the
-  // platform npm binary directly rather than `shell: true`, which would pass args unescaped.
-  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-  const out = execFileSync(npmBin, ['pack', `${pkgName}@${version}`, '--silent'], {
+  // Prefer npm's JS CLI when this is running under an npm lifecycle. On Windows, execFileSync
+  // cannot launch a .cmd shim directly (spawnSync EINVAL), so use cmd.exe only as a fallback.
+  // Package names and versions come from this fixed table and installed package metadata.
+  const npmArgs = ['pack', `${pkgName}@${version}`, '--silent']
+  const npmExecPath = process.env.npm_execpath
+  const npmCommand = npmExecPath
+    ? { command: process.execPath, args: [npmExecPath, ...npmArgs] }
+    : process.platform === 'win32'
+      ? { command: process.env.ComSpec ?? 'cmd.exe', args: ['/d', '/c', 'npm.cmd', ...npmArgs] }
+      : { command: 'npm', args: npmArgs }
+  const out = execFileSync(npmCommand.command, npmCommand.args, {
     cwd: parentDir,
     encoding: 'utf8',
   }).trim()

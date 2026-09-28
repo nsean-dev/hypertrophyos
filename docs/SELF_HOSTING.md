@@ -105,12 +105,12 @@ settings, plan configuration, and imported history are stored locally in Indexed
 
 ## Real-device launch QA
 
-Before calling a deployment public-ready, test the hosted HTTPS URL on at least
-one iOS Safari device and one Android Chrome device when available:
+Before calling a deployment public-ready, test the hosted HTTPS URL on iPhone
+Safari first, then on Android Chrome when available:
 
 1. Install the site to the Home Screen and launch it in standalone mode.
 2. Complete onboarding, start a generated or manual workout, log a set, finish
-   it, close the app, and reopen it.
+   it, suspend/close the app, and reopen it.
 3. Turn on airplane mode, reload, open the saved workout/history, and confirm
    that logging still works.
 4. Export a full JSON backup, clear a test profile, and restore the backup.

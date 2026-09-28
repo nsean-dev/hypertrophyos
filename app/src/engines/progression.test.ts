@@ -43,6 +43,44 @@ describe('progression', () => {
     expect(rec.targetWeightKg).toBe(102.5)
   })
 
+  it('holds when all reps were earned at a lighter load than the prescription', () => {
+    const rec = recommendProgression({
+      prescription: { ...BASE, reps: 12 },
+      performance: sets([12, 12, 12]).map((set) => ({ ...set, weightKg: 80 })),
+    })
+
+    expect(rec).toMatchObject({ action: 'hold', targetReps: 12, targetWeightKg: 100 })
+    expect(rec.reasons.join(' ')).toMatch(/logged at a different load/i)
+  })
+
+  it('tolerates display rounding when the logged load is within the configured kg tolerance', () => {
+    const rec = recommendProgression({
+      prescription: BASE,
+      performance: sets([8, 8, 8]).map((set) => ({ ...set, weightKg: 100.04 })),
+    })
+
+    expect(rec.action).toBe('add_reps')
+  })
+
+  it('holds when a positive target has explicitly unloaded working sets', () => {
+    const rec = recommendProgression({
+      prescription: BASE,
+      performance: sets([8, 8, 8]).map((set) => ({ ...set, weightKg: null })),
+    })
+
+    expect(rec).toMatchObject({ action: 'hold', targetReps: 8, targetWeightKg: 100 })
+    expect(rec.reasons.join(' ')).toMatch(/logged at a different load/i)
+  })
+
+  it('preserves legacy progression when performance omits its load field', () => {
+    const rec = recommendProgression({
+      prescription: BASE,
+      performance: [{ reps: 8 }, { reps: 8 }, { reps: 8 }],
+    })
+
+    expect(rec.action).toBe('add_reps')
+  })
+
   it('blocks earned load increases when explicit equipment has no heavier option', () => {
     const rec = recommendProgression({
       prescription: { ...BASE, reps: 12 },
@@ -139,7 +177,7 @@ describe('progression', () => {
   it('keeps non-barbell progression behavior unchanged when no bar floor is supplied', () => {
     const rec = recommendProgression({
       prescription: { ...BASE, weightKg: 20 },
-      performance: sets([6, 6, 5]),
+      performance: sets([6, 6, 5]).map((set) => ({ ...set, weightKg: 20 })),
       loading: { incrementKg: 5 },
     })
 
