@@ -100,9 +100,13 @@ or sync schema changes are required.
 The production service worker caches the built application assets as its
 launch-critical, build-specific shell. It attempts the generated same-origin
 exercise-image list in batches in that shell cache, but image failures are
-best-effort and do not reject installation. The worker's install event still
-waits for those image attempts to settle, so a first install or update can
-perform substantial network and storage work before completing. The build
+best-effort and do not reject installation. Each image request has a
+15-second timeout and is aborted when it expires; a timed-out image counts as
+one failed best-effort attempt, and the worker continues with the remaining
+catalog. This bounds a single stalled request, not total install time. The
+worker's install event still waits for all image attempts to settle, so a first
+install or update can perform substantial network and storage work before
+completing. The build
 identifier is derived during production build and changes when emitted app or
 offline-content bytes change; it is never a wall-clock value. Bundled image,
 JavaScript, stylesheet, and other generated asset requests use the current
@@ -122,11 +126,17 @@ When a later deployment installs a waiting service worker, the app reports the
 pending update in Settings. Applying the update is user-triggered: the app sends
 `SKIP_WAITING` to the waiting worker and reloads only after `controllerchange`,
 so an installed PWA does not remain on an obsolete shell indefinitely. If the
-message fails or control does not change within 30 seconds, the activation
-attempt stops listening for a later change; the app rechecks whether a worker
-is still waiting and keeps the update action available for a retry. Each
-active worker serves same-origin navigations from its own build-specific cached
-root before attempting the network; this keeps the active app shell in use even
+message fails, the app removes its change listener. If control does not change
+within 30 seconds, the UI releases its progress state and rechecks whether a
+worker is still waiting so the update action can be retried; one listener stays
+armed for a late `controllerchange` from the user-requested activation. A retry
+replaces that listener rather than stacking reload callbacks. This matters
+because activation retires the old build-specific shell cache even when the
+old page has not reloaded yet. If the user has entered an active workout by the
+time control changes, the app clears the stale update prompt and defers reload
+until that workout route is left. Each active worker serves same-origin
+navigations from its own build-specific cached root before attempting the
+network; this keeps the active app shell in use even
 when a newer deployment is already reachable. It also reads generated assets
 from its own shell cache until activation. If the root shell is missing or
 CacheStorage is unavailable, the worker may fall back to the network; an offline
