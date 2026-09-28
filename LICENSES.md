@@ -5,7 +5,7 @@ HypertrophyOS. The application source code is MIT-licensed; see `LICENSE`.
 
 ## Exercise dataset and images
 
-- `exercises.json` and `app/src/data/exercises.json` are based primarily on
+- `app/src/data/exercises.json` is based primarily on
   [yuhonas/free-exercise-db](https://github.com/yuhonas/free-exercise-db).
 - The upstream dataset and its exercise images are released under the
   [Unlicense](https://unlicense.org/) / public-domain dedication.

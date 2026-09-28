@@ -23,6 +23,9 @@ HypertrophyOS is currently a local-first browser application.
 - There is no built-in analytics, advertising, social feed, or workout-data
   upload in the local-first app.
 
+HypertrophyOS is not a medical device and does not provide medical advice.
+Recovery estimates and workout prescriptions are general training heuristics.
+
 If you self-host the app, your hosting provider may receive ordinary HTTP
 metadata such as the request IP address and user agent. Configure retention and
 security policies for the host you choose. This is a product disclosure, not

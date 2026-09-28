@@ -151,7 +151,7 @@ Use stores when one of these becomes true:
 
 Continue in this order:
 
-1. Finish the remaining P4 local-first parity work in the order captured by `Competitive-Research-Grocery-List.md`: deeper equipment inventory, structured programs, and any final workout/report polish.
+1. Finish the remaining P4 local-first parity work in the order captured by the private market research (`docs/private/`): deeper equipment inventory, structured programs, and any final workout/report polish.
 2. Harden PWA launch: install prompts, backup/restore, offline testing, app metadata, privacy copy, and public self-host instructions.
 3. Use the complete JSON backup/restore format as the seed contract for future sync.
 4. Design account sync against `Data-Model.md` before coding it.

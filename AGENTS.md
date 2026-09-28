@@ -6,7 +6,7 @@ This file anchors Codex to the project's design. **Read it at the start of every
 
 ## What this project is
 
-**HypertrophyOS** — a free, **open-source** workout app reproducing Fitbod's capabilities: manual + AI-generated strength workouts, set logging, recovery-aware programming, strength analytics, and weekly volume targets. **Excludes** exercise demonstration videos and reimplements Fitbod's proprietary algorithms as original, transparent designs.
+**HypertrophyOS** — a free, **open-source**, local-first strength-training app: manual + generated workouts, set logging, recovery-aware programming, strength analytics, and weekly volume targets. All engines are original, transparent designs; no exercise demonstration videos.
 
 ## Actual stack (already in place — do not change without good reason)
 
@@ -30,34 +30,29 @@ npm --prefix app run build    # tsc -b + vite build
 
 ## Where the design lives (read before implementing)
 
-Design docs are at the **repo root**. Reconcile against them before coding — don't invent behavior that contradicts them.
+Design docs live in **`docs/specs/`**. Private competitor research lives in `docs/private/` (git-ignored, local only; never copy its wording, UI, or assets into the app). Reconcile against them before coding — don't invent behavior that contradicts them.
 
 | Doc | Use it for |
 |---|---|
-| `Technical-Design-Document.md` | **Start here.** Consolidated spec + index. |
-| `Feature-Inventory.md` | What every feature/screen does. |
-| `Fitbod-Feature-Audit.md` | Current Fitbod parity audit and roadmap deltas. |
-| `MacroFactor-Workouts-Feature-Audit.md` | Program-first, RIR/progression, import/export, and logging deep dive. |
-| `Competitive-Research-Grocery-List.md` | Grocery list from MacroFactor Workouts, Fitbod, and gym-tracker market research. |
-| `Free-First-Launch-Plan.md` | Distribution path: free PWA first, backup/restore, optional account sync, app stores later. |
-| `MVP-Prioritization.md` | Build order (P1→P5). |
-| `Data-Model.md` | Schema — entities, fields, relationships. |
-| `Dataset-Profile.md` | Exercise data + 14-group muscle taxonomy. |
-| `Exercise-Dataset-Assessment.md` | Dataset source + licensing. |
-| `Recovery-Model-Spec.md` / `Workout-Generator-Spec.md` / `Strength-Scoring-Spec.md` | The three engines. |
-| `Exercise-Replacement-Spec.md` | Safe session-level exercise substitution and ranking. |
-| `Activity-Logging-Spec.md` | Cardio and timed/stretching set entry over existing source fields. |
-| `Superset-Execution-Spec.md` | Contiguous superset ordering and active-session execution blocks. |
-| `Set-Notes-Spec.md` | Local per-set notes through active logging and history surfaces. |
-| `Grouped-Set-Logging-Spec.md` | Atomic drop/myo entry, child-bout editing, and rest-timer behavior. |
-| `exercises.json` (root) / `app/src/data/exercises.json` | The 875-exercise dataset. |
+| `docs/specs/Technical-Design-Document.md` | **Start here.** Consolidated spec + index. |
+| `docs/specs/Free-First-Launch-Plan.md` | Distribution path: free PWA first, backup/restore, optional account sync, app stores later. |
+| `docs/specs/Data-Model.md` | Schema — entities, fields, relationships. |
+| `docs/specs/Dataset-Profile.md` | Exercise data + 14-group muscle taxonomy. |
+| `docs/specs/Exercise-Dataset-Assessment.md` | Dataset source + licensing. |
+| `docs/specs/Recovery-Model-Spec.md` / `docs/specs/Workout-Generator-Spec.md` / `docs/specs/Strength-Scoring-Spec.md` | The three engines. |
+| `docs/specs/Exercise-Replacement-Spec.md` | Safe session-level exercise substitution and ranking. |
+| `docs/specs/Activity-Logging-Spec.md` | Cardio and timed/stretching set entry over existing source fields. |
+| `docs/specs/Superset-Execution-Spec.md` | Contiguous superset ordering and active-session execution blocks. |
+| `docs/specs/Set-Notes-Spec.md` | Local per-set notes through active logging and history surfaces. |
+| `docs/specs/Grouped-Set-Logging-Spec.md` | Atomic drop/myo entry, child-bout editing, and rest-timer behavior. |
+| `app/src/data/exercises.json` | The 875-exercise dataset. |
 | `app/README.md` | The build's own architecture notes. |
 
 ---
 
 ## Code map (app/src)
 
-- `types.ts` — domain entities (mirrors `Data-Model.md`).
+- `types.ts` — domain entities (mirrors `docs/specs/Data-Model.md`).
 - `lib/` — pure, tested helpers: `units`, `volume`, `muscleMap`, `csv`, `date`, `num`.
 - `db/` — `content.ts` (normalized exercise library), `db.ts` (Dexie), `operations.ts` (mutations + CSV import/export), `exerciseAliases.ts`.
 - `engines/` — `recovery`, `generator`, `strength`, `targets`, `achievements`, `calories` (each with `.test.ts`).
@@ -81,7 +76,7 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 - ✅ **P1 — Tracker:** library, logging, rest timer, history, CSV import/export, Dexie. *(committed)*
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
-- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md` and the market grocery list in `Competitive-Research-Grocery-List.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The full upstream exercise-photo catalog is bundled; real-device install/quota/update/eviction validation remains.
+- ⬜ **P4 — Local-first parity & PWA:** work comes only from open GitHub issues (see *Autonomous loop rules*). Background: `docs/specs/Free-First-Launch-Plan.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The full upstream exercise-photo catalog is bundled; real-device install/quota/update/eviction validation remains.
 - ⬜ **P5 — Native/platform & optional sync/community:** accounts/sync, app stores, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
 - ⬜ **Content/data tasks:** enrich the remaining secondary-muscle rows, validate the bundled exercise-image catalog on real devices, and fill remaining instruction/mechanic/force metadata gaps.
 
@@ -95,14 +90,26 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 - **If design is wrong/missing:** update the design doc *and* note it in `PROGRESS.md`. Don't silently diverge.
 - **Tests:** each engine/helper has unit tests; use the worked examples in the spec docs as fixtures. Keep `npm --prefix app run test` green.
 - **Commits:** small, focused, reference the phase/feature.
-- **Licensing:** core dataset is Unlicense (public domain). wger-derived data is CC-BY-SA 4.0 — keep a `LICENSES`/attribution file. *(Not legal advice.)*
+- **Licensing:** the bundled dataset is free-exercise-db (Unlicense, public domain); record any new third-party content in `LICENSES.md`/`ATTRIBUTION.md` before adding it. Do not add CC-BY-SA data (e.g. wger) without an explicit decision. *(Not legal advice.)*
 - **Repeatable workflows:** Codex-readable project skills in `.agents/skills/` (`spec-driven-build`, `source-command-design-sync`, `feature-build`); portable workflow notes in `.agents/workflows/` including `loop.md`. Legacy Claude slash commands remain in `.claude/commands/` (`/implement-next-phase`, `/design-sync`, `/log-progress`, `/loop`).
 
 ---
 
+## Autonomous loop rules (dispatcher / scheduled runs)
+
+These override any open-ended goal elsewhere in this file or in `.agents/`.
+
+1. **Work only from open GitHub issues labelled `agent-ready`.** Take the oldest one. If none are open, **stop immediately** and report "no agent-ready issues". Do not invent tasks.
+2. **Do not open new review, audit, or regression-test tasks yourself.** If you notice a real problem, write it down as a proposed issue in your final message, and a human decides whether to file it.
+3. **One issue per run.** Work on a branch, open a PR that references the issue, then stop. Never push directly to `main`.
+4. **Done means GitHub CI is green on the PR.** If CI fails, you get at most two fix attempts, then stop and comment on the PR with what is blocking.
+5. **Design questions go to a human.** If a spec and the code disagree on product intent (not a plain bug), comment on the issue with the options and stop. Do not pick one yourself.
+6. **`PROGRESS.md` gets one short entry per merged PR:** what changed and any decision made. No test-count reports or verification transcripts; CI records those.
+7. **Budget:** at most 5 runs per day. Stop early after two runs in a row that end without a merged PR.
+
 ## How Cowork ↔ Codex stay in sync
 
-Both tools edit this one folder. Design changes (Cowork) show up as edited root `.md` docs; build progress (Codex) shows up as code under `app/` + `PROGRESS.md` updates. **Git history is the shared timeline** — commit often so either side can see what changed.
+Both tools edit this one folder. Design changes (Cowork) show up as edited `docs/specs/` docs; build progress (Codex) shows up as code under `app/` + `PROGRESS.md` updates. **Git history is the shared timeline** — commit often so either side can see what changed.
 
 ## Imported Claude Cowork project instructions
 
