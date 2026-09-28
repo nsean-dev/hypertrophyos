@@ -41,6 +41,20 @@ non-fetch literals.
 Keep this gate green before copying `app/dist/` to a public host. It complements,
 but does not replace, the real-device launch checks below.
 
+## Automatic Cloudflare Pages deploy
+
+`.github/workflows/ci.yml` deploys every push to `main` that passes lint, tests,
+and the public-build gate to the Cloudflare Pages project `hypertrophyos`
+(`https://hypertrophyos.pages.dev`). It stays skipped until two repository
+secrets exist (GitHub → Settings → Secrets and variables → Actions):
+
+- `CLOUDFLARE_ACCOUNT_ID` — shown on the Cloudflare dashboard's Workers & Pages overview.
+- `CLOUDFLARE_API_TOKEN` — a token created from the "Edit Cloudflare Workers"
+  template, or a custom token with **Account → Cloudflare Pages → Edit**.
+
+Cloudflare Pages honors `_redirects` and `_headers` from the build, so no extra
+host configuration is needed.
+
 ## Local Preview
 
 ```bash
