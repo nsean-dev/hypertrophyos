@@ -26,9 +26,12 @@ rules, or portable-backup format.
 ## New grouped-set entry
 
 The standard and guided strength loggers expose `Drop set` and `Myo-reps` beside the existing
-Normal, Back-off, and AMRAP working-set choices. Planned workout/template/program slots remain
-atomic and may still prescribe only Normal, Back-off, or AMRAP; choosing a grouped type is an
-execution-time logging decision.
+Normal, Back-off, and AMRAP working-set choices. Saved-workout, template, and program slots may
+also author one default from Normal, Back-off, AMRAP, Drop, or Myo. A Drop/Myo default seeds one
+empty follow-on-bout draft and opens the grouped editor for a fresh workout; the user still supplies
+the actual bouts and commits the complete group through the atomic logging operation. The slot
+default does not prescribe a bout count or load pattern, and each logged row remains editable.
+Choosing a grouped type during execution remains available independently of the slot default.
 
 Selecting a grouped type reveals a **Follow-on bouts** builder under the parent fields:
 
@@ -170,7 +173,8 @@ or derived cache.
 
 ## Non-goals
 
-- No grouped default on saved workouts, templates, programs, or generator prescriptions.
+- No automatically generated Drop/Myo prescriptions; grouped defaults are user-authored on saved
+  workouts, templates, or program slots, or selected during execution.
 - No automatic coaching enforcement for load drops, myo mini-set reps, or bout count.
 - No automatic intra-set countdown, haptics, or background alert.
 - No strength/PR/progression use of child bouts.
