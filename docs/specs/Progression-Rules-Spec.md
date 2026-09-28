@@ -20,7 +20,10 @@ The engine must stay pure and rebuildable from the logged set history.
   - `rep_range` as `[min, max]`
 - Recent performance:
   - working sets only; warm-ups are ignored
+  - duration-based/timed rows are excluded before adaptation, including legacy rows that still
+    carry stale reps or load; the pure engine receives only rep-based performance and warm-ups
   - reps, weight_kg, and optional effort fields (`rir`, `hit_failure`)
+  - `weight_kg` is the actual load recorded for that working set, not the workout slot's target
   - grouped `drop`/`myo` records contribute the parent top/activation set only; child
     `SetSegment` bouts remain fatigue/volume evidence, not straight-set progression inputs
 - Progression mode:
@@ -60,7 +63,15 @@ The engine must stay pure and rebuildable from the logged set history.
 6. In `weight_first` mode:
    - if every working set reaches the lower bound, increase weight.
    - otherwise hold or deload based on the miss severity.
-7. RIR/failure signals protect effort and fatigue management:
+7. Load-matched evidence protects progression:
+   - when the prescription has a positive target load, every working set with a recorded
+     `weight_kg` must match it within `PROGRESSION_CONFIG.weightMatchToleranceKg` (default 0.05 kg).
+     This tolerance absorbs display-unit rounding while comparing kg values internally.
+   - if any recorded load is null or differs beyond that tolerance, hold the prescription instead
+     of adding reps, increasing weight, or deloading from performance at a different load.
+   - callers that omit `weight_kg` entirely are treated as legacy/unknown and keep the prior
+     reps-only behavior. A null field from a current logged set is known data, not an omitted field.
+8. RIR/failure signals protect effort and fatigue management:
    - if any working set reports `rir >= highRirThreshold`, hold the current target. High
      reported spare reps are not evidence of a productive close-to-failure set and must not
      earn either an `add_reps` or `increase_weight` recommendation.
@@ -72,7 +83,7 @@ The engine must stay pure and rebuildable from the logged set history.
    - failure or zero RIR does not unlock an aggressive increase. With no mechanic input, the
      generic engine applies the same failure signal to compound and isolation work; a future
      context-aware rule can permit last-set isolation failure while being stricter for compounds.
-8. Weight changes must round to available loading:
+9. Weight changes must round to available loading:
    - if a nonempty explicit weights list is supplied, choose the next loadable weight in the
      requested direction.
    - if the list is omitted or empty, round to the configured increment. For barbells, the
@@ -141,8 +152,11 @@ the scheduled deload.
 
 Cover at least:
 
+- legacy timed rows retaining stale reps/load are excluded from generator and saved-template
+  progression history and cannot alter latest eligible-session selection
 - reps-first rep additions
 - top-of-range weight increases
+- hold behavior when logged loads differ from the positive target, including display-rounding tolerance
 - explicit equipment inventory blocking
 - deload after a severe miss
 - scheduled first/last-cycle deloads, including set reduction, load rounding, blocked inventory,

@@ -334,7 +334,11 @@ export function useMuscleScoreSeries(muscleId: number, weeks: number): SeriesPoi
 }
 
 /** Reactive active-training-day est-1RM trend for one exercise over `weeks`. */
-export function useExercise1RMSeries(exerciseId: string | undefined, weeks: number): SeriesPoint[] | undefined {
+export function useExercise1RMSeries(
+  exerciseId: string | undefined,
+  weeks: number,
+  refreshKey?: number,
+): SeriesPoint[] | undefined {
   const settings = useSettings()
   return useLiveQuery(async () => {
     if (!exerciseId) return []
@@ -343,7 +347,9 @@ export function useExercise1RMSeries(exerciseId: string | undefined, weeks: numb
     const sets = await loadAnalyticsSets(undefined, now - backDays * DAY_MS, now)
     const map = await exerciseMapFor(sets)
     return computeExercise1RMSeries(sets, map, exerciseId, { now, bodyweightKg: settings.bodyweightKg, weeks })
-  }, [settings.bodyweightKg, exerciseId, weeks])
+  }, refreshKey === undefined
+    ? [settings.bodyweightKg, exerciseId, weeks]
+    : [settings.bodyweightKg, exerciseId, weeks, refreshKey])
 }
 
 /** Reactive achievements (total workouts, streak, weekly goal, badges). */

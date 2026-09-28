@@ -475,6 +475,39 @@ describe('early database schema upgrades', () => {
     await expect(current.workouts.toArray()).resolves.toEqual([{ id: 'current-workout' }])
   })
 
+  it('does not overwrite current data created while the legacy snapshot is being read', async () => {
+    const freshDb = await loadFreshDbModule()
+    const current = freshDb.db as unknown as InstanceType<typeof MockDexie>
+    const legacy = new MockDexie('workout-app')
+    const newerSettings: Settings = {
+      ...DEFAULT_SETTINGS,
+      units: 'lb',
+      defaultRestSeconds: 120,
+      bodyweightKg: 91,
+    }
+    const legacySettings: Settings = {
+      ...DEFAULT_SETTINGS,
+      units: 'kg',
+      defaultRestSeconds: 90,
+      bodyweightKg: 75,
+    }
+    await legacy.settings.put(legacySettings)
+    await legacy.workouts.put({ id: 'legacy-workout' })
+
+    const readSettings = legacy.settings.toArray.bind(legacy.settings)
+    vi.spyOn(legacy.settings, 'toArray').mockImplementation(async () => {
+      const rows = await readSettings()
+      await current.settings.put(newerSettings)
+      await current.workouts.put({ id: 'current-workout' })
+      return rows
+    })
+
+    await freshDb.migrateLegacyDatabase()
+
+    await expect(current.settings.get('singleton')).resolves.toEqual(newerSettings)
+    await expect(current.workouts.toArray()).resolves.toEqual([{ id: 'current-workout' }])
+  })
+
   it('ignores an existing but empty legacy database', async () => {
     const freshDb = await loadFreshDbModule()
     const current = freshDb.db as unknown as InstanceType<typeof MockDexie>

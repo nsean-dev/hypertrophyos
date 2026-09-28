@@ -256,6 +256,25 @@ describe('computeStrength', () => {
     expect(scores.perMuscle.find((s) => s.muscleGroupId === 9)!.score).toBe(0) // quads
   })
 
+  it('includes untrained muscle groups as zero in the overall-score denominator', () => {
+    const scores = computeStrength([set({ reps: 5, weightKg: 80 })], map, {
+      now: NOW,
+      bodyweightKg: 85,
+    })
+    const expectedNumerator = scores.perMuscle.reduce((sum, muscle) => {
+      const weight = STRENGTH_CONFIG.regionWeight[muscle.muscleGroupId]
+        ?? STRENGTH_CONFIG.fallbackRegionWeight
+      return sum + muscle.score * weight
+    }, 0)
+    const expectedDenominator = scores.perMuscle.reduce((sum, muscle) => {
+      return sum + (STRENGTH_CONFIG.regionWeight[muscle.muscleGroupId]
+        ?? STRENGTH_CONFIG.fallbackRegionWeight)
+    }, 0)
+
+    expect(scores.overall).toBe(Math.round(expectedNumerator / expectedDenominator))
+    expect(scores.overall).toBeLessThan(scores.perMuscle.find((muscle) => muscle.muscleGroupId === 1)!.score)
+  })
+
   it('skips sets whose workout exercise has no exercise-id mapping', () => {
     const scores = computeStrength([set({ workoutExerciseId: 'missing-we' })], new Map(), {
       now: NOW,
@@ -309,12 +328,11 @@ describe('computeStrength', () => {
       Math.round(config.scoreAnchor * (est1RM(40, 5, config) / 85) / config.fallbackRefRatio),
     )
     expect(chest.score).toBe(expectedChest)
-    const scoredMuscles = scores.perMuscle.filter((score) => score.score > 0)
-    const weightedScore = scoredMuscles.reduce((sum, score) => {
+    const weightedScore = scores.perMuscle.reduce((sum, score) => {
       const weight = config.regionWeight[score.muscleGroupId] ?? config.fallbackRegionWeight
       return sum + score.score * weight
     }, 0)
-    const totalWeight = scoredMuscles.reduce(
+    const totalWeight = scores.perMuscle.reduce(
       (sum, score) => sum + (config.regionWeight[score.muscleGroupId] ?? config.fallbackRegionWeight),
       0,
     )

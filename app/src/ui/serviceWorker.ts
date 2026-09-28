@@ -1,4 +1,5 @@
 export const SERVICE_WORKER_UPDATE_EVENT = 'hypertrophyos:service-worker-update-ready'
+const ACTIVATION_TIMEOUT_MS = 30_000
 
 function serviceWorkerAvailable(): boolean {
   return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
@@ -49,12 +50,33 @@ export async function applyPendingServiceWorkerUpdate(
 ): Promise<boolean> {
   if (!serviceWorkerAvailable()) return false
   try {
-    const registration = await navigator.serviceWorker.getRegistration('/sw.js')
+    const workerContainer = navigator.serviceWorker
+    const registration = await workerContainer.getRegistration('/sw.js')
     const waiting = registration?.waiting
     if (!waiting) return false
-    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange, { once: true })
-    waiting.postMessage({ type: 'SKIP_WAITING' })
-    return true
+    return await new Promise<boolean>((resolve) => {
+      let settled = false
+      let listenerAdded = false
+      let timeout: ReturnType<typeof setTimeout> | undefined
+      const onChange = () => settle(true)
+      const settle = (applied: boolean) => {
+        if (settled) return
+        settled = true
+        if (timeout !== undefined) clearTimeout(timeout)
+        if (listenerAdded) workerContainer.removeEventListener('controllerchange', onChange)
+        resolve(applied)
+        if (applied) onControllerChange()
+      }
+
+      try {
+        workerContainer.addEventListener('controllerchange', onChange, { once: true })
+        listenerAdded = true
+        timeout = setTimeout(() => settle(false), ACTIVATION_TIMEOUT_MS)
+        waiting.postMessage({ type: 'SKIP_WAITING' })
+      } catch {
+        settle(false)
+      }
+    })
   } catch {
     return false
   }

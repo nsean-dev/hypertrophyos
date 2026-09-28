@@ -826,6 +826,7 @@ function StrengthView() {
   }
   const byId = new Map(strength.perMuscle.map((s) => [s.muscleGroupId, s.score]))
   const trained = strength.perMuscle.filter((s) => s.score > 0).length
+  const hasStrengthHistory = strength.perExercise.size > 0
   const values = (series ?? []).map((p) => p.overall)
   const pr = values.reduce((m, v) => Math.max(m, v), 0)
   const avg = values.length ? Math.round(values.reduce((s, v) => s + v, 0) / values.length) : 0
@@ -833,9 +834,12 @@ function StrengthView() {
   return (
     <div className="flex flex-col gap-5">
       <div className="rounded-card border border-accent/40 bg-focus p-5 text-center">
-        <p className="ol-numeric-readout text-accent">{strength.overall || '—'}</p>
+        <p className="ol-numeric-readout text-accent">{hasStrengthHistory ? strength.overall : '—'}</p>
         <p className="mt-1 text-sm text-muted">Overall strength score</p>
-        {strength.overall === 0 && (
+        <p className="mt-2 text-xs text-muted-deep">
+          Region-weighted across all 14 groups; groups without recent scores count as zero.
+        </p>
+        {!hasStrengthHistory && (
           <p className="mt-2 text-xs text-muted-deep">No strength score yet. Log weighted sets to build it.</p>
         )}
       </div>

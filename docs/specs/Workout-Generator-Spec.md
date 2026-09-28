@@ -234,7 +234,7 @@ Per chosen exercise:
 **Reps** — from `goal`:
 | Goal | Rep range |
 |---|---|
-| Strength | 3–6 |
+| Strength | 4–6 |
 | Build muscle (hypertrophy) | 8–15 |
 | Endurance | 15–20 |
 | General | 8–15 |
@@ -252,7 +252,7 @@ increments the nearest loadable weight frequently fell outside 8–12 at a given
 
 **Weight** — from history + progressive overload:
 - If the user has logged this exercise: start from the **last working weight** and apply progression — if they hit/exceeded target reps last time (the "no more reps" signal in history), bump weight (e.g. +2.5–5% rounded to available increments); if they fell short, hold or reduce.
-- Current implementation delegates detailed progression decisions to `Progression-Rules-Spec.md` when the latest exercise session has target sets/reps/weight and logged working sets. If only a last weight is available, the generator keeps the older conservative fixed-step fallback, rounded through the exercise's loading constraints, and explains that fallback (including when loading constraints prevent a higher target).
+- Current implementation delegates detailed progression decisions to `Progression-Rules-Spec.md` when the latest exercise session has target sets/reps/weight and logged working sets. If only a last weight is available, the generator keeps the older conservative fixed-step fallback, rounded through the exercise's loading constraints, and explains that fallback (including when loading constraints prevent a higher target). The fallback load must come from a strength-eligible working row (not warm-up or timed, with finite positive reps and weight); weight-only and duration-coded rows are not rep evidence and must not advance the prescription.
 - If no history: estimate from a **related lift's est-1RM** (same muscle/pattern) scaled to the rep target, or fall back to a conservative percent-of-bodyweight default by experience level. First session is intentionally light to gather data.
 - Respect plate/increment granularity. Dumbbell, kettlebell, cable, and machine prescriptions use equipment-specific exact load lists when configured, then the fallback exact list, then the generic increment. Machine exercises may first use a mapped named station's exact stack checkpoints and optional loading increment; see `Machine-Inventory-Spec.md`. Banded prescriptions use optional estimated resistance checkpoints when configured, then the fallback exact list, then the generic increment; these checkpoints are not treated as fixed external force. Barbell prescriptions derive their default loading step from the smallest configured paired plates unless an exact load inventory is supplied.
 

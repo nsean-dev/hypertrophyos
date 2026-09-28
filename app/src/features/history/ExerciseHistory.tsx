@@ -1,15 +1,13 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router'
-import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
-import { setSegmentsBySet } from '../../db/operations'
 import { useSettings, useExercise1RMSeries, usePlanConfig } from '../../ui/hooks'
 import { kgToDisplay } from '../../lib/units'
 import { formatActivityDuration } from '../../lib/activity'
-import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { effectiveSetType, SET_TYPE_LABELS } from '../../lib/setType'
 import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
+import { effectiveRepCredit } from '../../lib/reps'
 import { setEst1RM, findPRSetIds, estimateRepMaxes, STRENGTH_CONFIG } from '../../engines/strength'
 import { GENERATOR_CONFIG, loadingConstraintsForExercise } from '../../engines/generator'
 import { recommendProgression } from '../../engines/progression'
@@ -18,15 +16,7 @@ import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import type { ExerciseSet } from '../../types'
 import { Button } from '../../ui'
-
-interface Session {
-  date: number
-  workoutName: string
-  targetSets: number | null
-  targetReps: number | null
-  targetWeightKg: number | null
-  sets: ExerciseSet[]
-}
+import { loadExerciseHistorySnapshot, type ExerciseHistorySession } from './exerciseHistorySnapshot'
 
 export default function ExerciseHistory() {
   const { exerciseId } = useParams()
@@ -35,37 +25,39 @@ export default function ExerciseHistory() {
   const plan = usePlanConfig()
   const exercise = exerciseId ? getExercise(exerciseId) : undefined
 
-  const sessions = useLiveQuery(async () => {
-    if (!exerciseId) return []
-    const now = Date.now()
-    const wes = await db.workoutExercises.where('exerciseId').equals(exerciseId).toArray()
-    const out: Session[] = []
-    for (const we of wes) {
-      const queriedSets = await db.exerciseSets.where('workoutExerciseId').equals(we.id).sortBy('setIndex')
-      const sets = filterSetsAt(queriedSets, now)
-      if (sets.length === 0) continue
-      const workout = await db.workouts.get(we.workoutId)
-      if (workout && !isWorkoutVisibleAt(workout, now)) continue
-      out.push({
-        date: workout?.completedAt ?? workout?.startedAt ?? sets[0].loggedAt,
-        workoutName: workout?.name ?? 'Workout',
-        targetSets: we.targetSets,
-        targetReps: we.targetReps,
-        targetWeightKg: we.targetWeightKg,
-        sets,
-      })
+  const [refreshKey, setRefreshKey] = useState(0)
+  const requestedBoundary = useRef<{ exerciseId: string | undefined; boundary: number } | null>(null)
+  const snapshot = useLiveQuery(
+    () => loadExerciseHistorySnapshot(exerciseId, Date.now()),
+    [exerciseId, refreshKey],
+  )
+
+  useEffect(() => {
+    if (snapshot?.nextBoundary == null) return
+    const boundary = snapshot.nextBoundary
+    if (boundary <= Date.now() &&
+      requestedBoundary.current?.exerciseId === exerciseId &&
+      requestedBoundary.current?.boundary === boundary) return
+    const delay = Math.max(0, Math.min(2_147_483_647, boundary - Date.now()))
+    const timeoutId = window.setTimeout(() => {
+      if (Date.now() >= boundary) requestedBoundary.current = { exerciseId, boundary }
+      setRefreshKey((key) => key + 1)
+    }, delay)
+    return () => window.clearTimeout(timeoutId)
+  }, [exerciseId, snapshot?.nextBoundary, refreshKey])
+
+  useEffect(() => {
+    const refresh = () => setRefreshKey((key) => key + 1)
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
     }
-    return out.sort((a, b) => b.date - a.date)
-  }, [exerciseId])
-  const segmentsBySet = useLiveQuery(async () => {
-    if (sessions == null) return undefined
-    return setSegmentsBySet(
-      sessions.flatMap((session) => session.sets.map((set) => set.id)),
-    )
-  }, [sessions])
+  }, [])
 
   const [weeks, setWeeks] = useState(26)
-  const series = useExercise1RMSeries(exerciseId, weeks)
+  const series = useExercise1RMSeries(exerciseId, weeks, refreshKey)
 
   if (!exercise) {
     return (
@@ -83,34 +75,51 @@ export default function ExerciseHistory() {
       />
     )
   }
-  if (sessions === undefined || segmentsBySet === undefined) {
+  if (snapshot === undefined) {
     return <LoadingState label="Loading exercise history" />
   }
-  const list = sessions
+  const { sessions: list, segmentsBySet } = snapshot
   const loggedSets = list.flatMap((s) => s.sets)
   const prIds = findPRSetIds(loggedSets, exercise.id, settings.bodyweightKg)
   const repMaxes = estimateRepMaxes(loggedSets, exercise.id, settings.bodyweightKg)
   const metrics = summarizeExerciseHistory(loggedSets, exercise.id, {
     bodyweightKg: settings.bodyweightKg,
-    asOf: Date.now(),
+    asOf: snapshot.asOf,
     segmentsBySet,
   })
   const e1 = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(1))} ${settings.units}`
   const volume = (v: number) => `${Number(kgToDisplay(v, settings.units).toFixed(0))} ${settings.units}-reps`
-  const latest = list[0]
-  const workingSets = latest?.sets.filter((s) => !s.isWarmup && s.reps != null) ?? []
-  const topWeightKg = workingSets.reduce((max, set) => Math.max(max, set.weightKg ?? 0), 0)
+  // A newer timed-only workout must not replace the last rep-based progression session.
+  const progressionSession = list.reduce<{
+    session: ExerciseHistorySession
+    workingSets: ExerciseSet[]
+    latestAt: number
+  } | null>((latest, session) => {
+    const workingSets = session.sets.filter((set) => effectiveRepCredit(set) > 0)
+    if (workingSets.length === 0) return latest
+    const latestAt = workingSets.reduce((max, set) => Math.max(max, set.loggedAt), 0)
+    return latest && latest.latestAt >= latestAt
+      ? latest
+      : { session, workingSets, latestAt }
+  }, null)
+  const topWeightKg = progressionSession?.workingSets.reduce(
+    (max, set) => Math.max(max, set.weightKg ?? 0),
+    0,
+  ) ?? 0
   const repRange = GENERATOR_CONFIG.repRanges[plan.goal]
   const loading = loadingConstraintsForExercise(plan, exercise)
-  const nextProgression = latest && workingSets.length > 0
+  const nextProgression = progressionSession
     ? recommendProgression({
         prescription: {
-          sets: latest.targetSets ?? Math.max(1, workingSets.length),
-          reps: latest.targetReps ?? repRange[0],
-          weightKg: latest.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
+          sets: progressionSession.session.targetSets ?? Math.max(1, progressionSession.workingSets.length),
+          reps: progressionSession.session.targetReps ?? repRange[0],
+          weightKg: progressionSession.session.targetWeightKg ?? (topWeightKg > 0 ? topWeightKg : null),
           repRange,
         },
-        performance: latest.sets,
+        performance: progressionSession.session.sets.filter(
+          (set) => set.isWarmup || effectiveRepCredit(set) > 0,
+        ),
+        mode: plan.goal === 'strength' ? 'weight_first' : 'reps_first',
         loading,
       })
     : null
@@ -222,7 +231,7 @@ export default function ExerciseHistory() {
       ) : (
         <ul className="flex flex-col gap-2">
           {list.map((s, i) => {
-            const working = s.sets.filter((x) => !x.isWarmup)
+            const working = s.sets.filter((x) => effectiveRepCredit(x) > 0)
             // reduce, not Math.max(...spread): a session with tens of thousands of
             // imported sets would blow the argument-count limit and throw RangeError.
             const topWeight = working.reduce((m, x) => Math.max(m, x.weightKg ?? 0), 0)
@@ -254,7 +263,7 @@ export default function ExerciseHistory() {
                         className={`max-w-full whitespace-pre-wrap break-words rounded-md px-2 py-0.5 text-xs ${
                           x.isWarmup
                             ? 'bg-warning/10 text-warning/80'
-                            : x.weightKg === topWeight && topWeight > 0
+                            : effectiveRepCredit(x) > 0 && x.weightKg === topWeight && topWeight > 0
                               ? 'bg-success/15 text-success'
                               : 'bg-surface-2 text-muted'
                         }`}

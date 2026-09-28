@@ -9,15 +9,10 @@
 
 ## 0. Project summary
 
-A free, open-source workout app that reproduces the capabilities of Fitbod — manual + AI-generated strength workouts, set logging, recovery-aware programming, strength analytics, weekly volume targets, rich customization, and platform integrations — **excluding exercise demonstration videos** and Fitbod's proprietary algorithms (which are reimplemented here as original, transparent designs). The current implementation is a local-first, self-hostable React/Vite PWA.
+A free, open-source, local-first strength-training app — manual + generated strength workouts, set logging, recovery-aware programming, strength analytics, weekly volume targets, rich customization, and platform integrations. All engines are original, transparent designs; exercise demonstration videos are out of scope. The current implementation is a local-first, self-hostable React/Vite PWA.
 
 **Companion docs** (read for full detail):
-- `MacroFactor-Workouts-Feature-Audit.md` - program-first, RIR/progression, import/export, and logging deep dive.
-- `Feature-Inventory.md` — every feature, screen by screen.
-- `Fitbod-Feature-Audit.md` — 2026 official-help parity audit and roadmap deltas.
-- `Competitive-Research-Grocery-List.md` — MacroFactor Workouts, Fitbod, and gym-tracker market grocery list.
 - `Free-First-Launch-Plan.md` - free-first distribution, PWA launch, and account-sync sequencing.
-- `MVP-Prioritization.md` — phased build order.
 - `Exercise-Dataset-Assessment.md` — dataset choice + licensing.
 - `Dataset-Profile.md` — profile of the actual data + 14-group taxonomy.
 - `Data-Model.md` — full schema.
@@ -43,7 +38,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Movement-Limitations-Spec.md` - conservative plan-level movement filters for generation and replacement.
 - `Max-Effort-Prompt-Spec.md` - derived, conservative readiness prompts for familiar high-effort top sets.
 - `Generator-Explainability-Spec.md` - persisted, deterministic reasons for generated sessions and exercise choices.
-- `exercises.json` — the 875-exercise dataset, ready to import.
+- `app/src/data/exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
 
@@ -60,6 +55,11 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 ## 2. Architecture
 
 **Offline-first, single-device for v1.** The actual build is a React 19 + TypeScript + Vite + Tailwind web app with Dexie/IndexedDB, packaged as a self-hostable PWA. The free-first launch path is documented in `Free-First-Launch-Plan.md`: publish the PWA/static site first, keep GitHub as the open-source home, and add optional account sync only after local backup/restore and the P4 workout loop are polished. Cloud accounts/sync, native mobile wrappers, wearable apps, and third-party integrations are later phases and additive.
+
+**Primary mobile target:** iPhone Safari installed to the Home Screen. Keep the
+PWA responsive and offline-capable across devices, but judge v1 launch readiness
+first by the iPhone workout loop; do not silently convert the web app to a native
+stack.
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -112,7 +112,7 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 ```
 
 ### Workout generator (`Workout-Generator-Spec.md`)
-7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability/feedback, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & trim. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline; Pick Muscles bypasses only split-day candidate selection and keeps the shared safety/progression stages.
+7-stage pipeline: emphasis (split × recovery × weekly-target deficit) → set budget from duration → allocate sets → select exercises (equipment/level/variability/feedback, compound-first) → prescribe sets/reps/weight (goal + progressive overload) → warm-ups/order/supersets → assemble & return. Swap/Replace/Pick-Muscles/Create-from-scratch are entry-point variants of the same pipeline; Pick Muscles bypasses only split-day candidate selection and keeps the shared safety/progression stages.
 
 ### Strength scoring (`Strength-Scoring-Spec.md`)
 Est-1RM per set uses the configured formula (Epley default, Brzycki alternative with its own rep cap); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Derived daily series feed Body-tab charts, PRs, and averages. The same estimator seeds generator weights for new exercises.
@@ -128,7 +128,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 
 ---
 
-## 5. Build phases (from `MVP-Prioritization.md`)
+## 5. Build phases
 
 | Phase | Delivers | Engines needed |
 |---|---|---|

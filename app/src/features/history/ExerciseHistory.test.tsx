@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -10,22 +10,13 @@ import { estimateRepMaxes, findPRSetIds, setEst1RM } from '../../engines/strengt
 import { summarizeExerciseHistory } from '../../lib/exerciseHistory'
 import { recommendProgression } from '../../engines/progression'
 import { useExercise1RMSeries, usePlanConfig, useSettings } from '../../ui/hooks'
-import type { Exercise, ExerciseSet, PlanConfig, Settings, WorkoutExercise } from '../../types'
+import type { Exercise, ExerciseSet, PlanConfig, Settings, SetSegment, WorkoutExercise } from '../../types'
+import { loadExerciseHistorySnapshot, type ExerciseHistorySession } from './exerciseHistorySnapshot'
 import ExerciseHistory from './ExerciseHistory'
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   exerciseId: 'bench-press' as string | undefined,
-}))
-
-const dbMock = vi.hoisted(() => ({
-  workoutExercises: { where: vi.fn() },
-  exerciseSets: { where: vi.fn() },
-  workouts: { get: vi.fn() },
-}))
-
-const operationsMock = vi.hoisted(() => ({
-  setSegmentsBySet: vi.fn(),
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -37,10 +28,8 @@ vi.mock('react-router', () => ({
   useParams: () => ({ exerciseId: mocks.exerciseId }),
 }))
 
-vi.mock('../../db/db', () => ({ db: dbMock }))
-
-vi.mock('../../db/operations', () => ({
-  setSegmentsBySet: (...args: unknown[]) => operationsMock.setSegmentsBySet(...args),
+vi.mock('./exerciseHistorySnapshot', () => ({
+  loadExerciseHistorySnapshot: vi.fn(),
 }))
 
 vi.mock('../../db/content', () => ({
@@ -72,6 +61,7 @@ vi.mock('../../engines/generator', () => ({
   GENERATOR_CONFIG: {
     repRanges: {
       build_muscle: [8, 12],
+      strength: [4, 6],
     },
   },
   loadingConstraintsForExercise: vi.fn(() => ({})),
@@ -153,15 +143,6 @@ const WORKOUT_EXERCISE: WorkoutExercise = {
   progressionReasons: [],
 }
 
-type HistorySession = {
-  date: number
-  workoutName: string
-  targetSets: number | null
-  targetReps: number | null
-  targetWeightKg: number | null
-  sets: ExerciseSet[]
-}
-
 const RECENT_DATE = Date.UTC(2026, 6, 27, 12)
 
 function exerciseSet(id: string, setIndex: number, overrides: Partial<ExerciseSet> = {}): ExerciseSet {
@@ -185,7 +166,7 @@ function exerciseSet(id: string, setIndex: number, overrides: Partial<ExerciseSe
   }
 }
 
-function historySession(overrides: Partial<HistorySession> = {}): HistorySession {
+function historySession(overrides: Partial<ExerciseHistorySession> = {}): ExerciseHistorySession {
   return {
     date: RECENT_DATE,
     workoutName: 'Push Day',
@@ -201,9 +182,17 @@ function renderExerciseHistory() {
   return render(<ExerciseHistory />)
 }
 
-function mockHistoryQueries(sessions: HistorySession[]): void {
-  vi.mocked(useLiveQuery).mockImplementation((query) =>
-    (String(query).includes('setSegmentsBySet') ? new Map() : sessions) as never)
+function mockHistoryQueries(
+  sessions: ExerciseHistorySession[],
+  nextBoundary: number | null = null,
+  segmentsBySet: Map<string, SetSegment[]> = new Map(),
+): void {
+  vi.mocked(useLiveQuery).mockReturnValue({
+    asOf: Date.now(),
+    sessions,
+    segmentsBySet,
+    nextBoundary,
+  } as never)
 }
 
 function captureSessionQuery(): { query: () => Promise<unknown> } {
@@ -221,10 +210,7 @@ describe('ExerciseHistory', () => {
   beforeEach(() => {
     mocks.navigate.mockReset()
     mocks.exerciseId = 'bench-press'
-    dbMock.workoutExercises.where.mockReset()
-    dbMock.exerciseSets.where.mockReset()
-    dbMock.workouts.get.mockReset()
-    operationsMock.setSegmentsBySet.mockReset().mockResolvedValue(new Map())
+    vi.mocked(loadExerciseHistorySnapshot).mockReset()
     vi.mocked(getExercise).mockReset().mockReturnValue(EXERCISE)
     vi.mocked(useSettings).mockReset().mockReturnValue(SETTINGS)
     vi.mocked(usePlanConfig).mockReset().mockReturnValue(PLAN)
@@ -252,6 +238,7 @@ describe('ExerciseHistory', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
 
   it('shows the loading state while sessions are unresolved', () => {
@@ -275,85 +262,137 @@ describe('ExerciseHistory', () => {
     expect(mocks.navigate).toHaveBeenCalledWith('/library')
   })
 
-  it('loads only visible logged rows, applies workout fallbacks, and sorts newest first', async () => {
-    const now = Date.now()
-    const newestSet = exerciseSet('set-newest', 0, { workoutExerciseId: 'we-newest', loggedAt: now - 100 })
-    const olderSet = exerciseSet('set-older', 0, { workoutExerciseId: 'we-older', loggedAt: now - 500 })
-    const missingWorkoutSet = exerciseSet('set-missing-workout', 0, {
-      workoutExerciseId: 'we-missing-workout',
-      loggedAt: now - 300,
-    })
-    const futureSet = exerciseSet('set-future', 0, {
-      workoutExerciseId: 'we-future-set',
-      loggedAt: now + 100_000,
-    })
-    const hiddenWorkoutSet = exerciseSet('set-hidden-workout', 0, {
-      workoutExerciseId: 'we-hidden-workout',
-      loggedAt: now - 400,
-    })
-    const workoutExercises = [
-      { ...WORKOUT_EXERCISE, id: 'we-older', workoutId: 'w-older' },
-      { ...WORKOUT_EXERCISE, id: 'we-hidden-workout', workoutId: 'w-hidden' },
-      { ...WORKOUT_EXERCISE, id: 'we-future-set', workoutId: 'w-future-set' },
-      { ...WORKOUT_EXERCISE, id: 'we-missing-workout', workoutId: 'w-missing' },
-      { ...WORKOUT_EXERCISE, id: 'we-newest', workoutId: 'w-newest' },
-      { ...WORKOUT_EXERCISE, id: 'we-no-sets', workoutId: 'w-no-sets' },
-    ]
-    const setsByWorkoutExercise = new Map([
-      ['we-older', [olderSet]],
-      ['we-hidden-workout', [hiddenWorkoutSet]],
-      ['we-future-set', [futureSet]],
-      ['we-missing-workout', [missingWorkoutSet]],
-      ['we-newest', [newestSet]],
-      ['we-no-sets', []],
-    ])
-    const workouts = new Map([
-      ['w-older', { name: 'Older workout', startedAt: now - 500, completedAt: null }],
-      ['w-hidden', { name: 'Future completion', startedAt: now - 400, completedAt: now + 100_000 }],
-      ['w-future-set', { name: 'Future set workout', startedAt: now, completedAt: null }],
-      ['w-newest', { name: 'Newest workout', startedAt: now - 100, completedAt: now - 100 }],
-      ['w-no-sets', { name: 'Empty workout', startedAt: now - 50, completedAt: now - 50 }],
-    ])
-
-    dbMock.workoutExercises.where.mockReturnValue({
-      equals: vi.fn().mockReturnValue({ toArray: vi.fn().mockResolvedValue(workoutExercises) }),
-    })
-    dbMock.exerciseSets.where.mockImplementation(() => ({
-      equals: (workoutExerciseId: string) => ({
-        sortBy: vi.fn().mockResolvedValue(setsByWorkoutExercise.get(workoutExerciseId) ?? []),
-      }),
-    }))
-    dbMock.workouts.get.mockImplementation((workoutId: string) => Promise.resolve(workouts.get(workoutId)))
-
+  it('asks the bulk loader for the selected exercise and one evaluation time', async () => {
     const { query } = captureSessionQuery()
-    const result = await query() as HistorySession[]
-
-    expect(result.map((session) => session.workoutName)).toEqual([
-      'Newest workout',
-      'Workout',
-      'Older workout',
-    ])
-    expect(result.map((session) => session.date)).toEqual([
-      now - 100,
-      now - 300,
-      now - 500,
-    ])
-    expect(result[1].sets).toEqual([missingWorkoutSet])
+    await query()
+    expect(loadExerciseHistorySnapshot).toHaveBeenCalledWith(EXERCISE.id, expect.any(Number))
   })
 
-  it('loads grouped-set child bouts for the currently resolved sessions', async () => {
-    const session = historySession({ sets: [exerciseSet('set-with-bouts', 0)] })
-    const callbacks: Array<() => Promise<unknown>> = []
-    vi.mocked(useLiveQuery).mockImplementation((candidate) => {
-      callbacks.push(candidate as () => Promise<unknown>)
-      return callbacks.length === 1 ? [session] as never : undefined as never
-    })
+  it('uses child bouts from the same source snapshot as its visible sets', () => {
+    const set = exerciseSet('set-with-bouts', 0)
+    const segments = new Map<string, SetSegment[]>([['set-with-bouts', [{
+      id: 'child',
+      exerciseSetId: set.id,
+      segmentIndex: 0,
+      reps: 3,
+      weightKg: 70,
+      partialReps: null,
+      rir: null,
+      hitFailure: false,
+      restSeconds: null,
+      loggedAt: RECENT_DATE,
+    }]]])
+    mockHistoryQueries([historySession({ sets: [set] })], null, segments)
 
     renderExerciseHistory()
-    expect(callbacks).toHaveLength(2)
 
-    await callbacks[1]()
-    expect(operationsMock.setSegmentsBySet).toHaveBeenCalledWith(['set-with-bouts'])
+    expect(summarizeExerciseHistory).toHaveBeenCalledWith([set], EXERCISE.id, {
+      bodyweightKg: SETTINGS.bodyweightKg,
+      asOf: expect.any(Number),
+      segmentsBySet: segments,
+    })
+  })
+
+  it('refreshes visible history when a future set reaches its timestamp without a database write', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(RECENT_DATE)
+    const boundary = RECENT_DATE + 1000
+    const futureSession = historySession({ sets: [exerciseSet('future-set', 0, { loggedAt: boundary })] })
+    vi.mocked(useLiveQuery).mockImplementation(() => ({
+      asOf: Date.now(),
+      sessions: Date.now() >= boundary ? [futureSession] : [],
+      segmentsBySet: new Map(),
+      nextBoundary: Date.now() >= boundary ? null : boundary,
+    }) as never)
+
+    renderExerciseHistory()
+    expect(screen.getByText('0 logged workouts')).toBeVisible()
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+
+    expect(screen.getByText('1 logged workouts')).toBeVisible()
+    expect(useExercise1RMSeries).toHaveBeenLastCalledWith(EXERCISE.id, 26, 1)
+  })
+
+  it('re-arms the history timer when a future boundary exceeds the browser timeout limit', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(RECENT_DATE)
+    const maxTimeoutMs = 2_147_483_647
+    const boundary = RECENT_DATE + maxTimeoutMs + 1000
+    const futureSession = historySession({ sets: [exerciseSet('distant-future-set', 0, { loggedAt: boundary })] })
+    vi.mocked(useLiveQuery).mockImplementation(() => ({
+      asOf: Date.now(),
+      sessions: Date.now() >= boundary ? [futureSession] : [],
+      segmentsBySet: new Map(),
+      nextBoundary: Date.now() >= boundary ? null : boundary,
+    }) as never)
+
+    renderExerciseHistory()
+    expect(screen.getByText('0 logged workouts')).toBeVisible()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(maxTimeoutMs) })
+
+    expect(Date.now()).toBe(boundary - 1000)
+    expect(screen.getByText('0 logged workouts')).toBeVisible()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
+
+    expect(screen.getByText('1 logged workouts')).toBeVisible()
+    expect(useExercise1RMSeries).toHaveBeenLastCalledWith(EXERCISE.id, 26, 2)
+  })
+
+  it('requests a past boundary only once while the refreshed snapshot is pending', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(RECENT_DATE + 1000)
+    mockHistoryQueries([], RECENT_DATE - 1000)
+
+    renderExerciseHistory()
+    expect(vi.getTimerCount()).toBe(1)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+
+    expect(vi.mocked(useLiveQuery)).toHaveBeenCalledTimes(2)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('does not reuse a past-boundary guard after navigating to another exercise', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(RECENT_DATE + 1000)
+    mockHistoryQueries([], RECENT_DATE - 1000)
+
+    const view = renderExerciseHistory()
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+    expect(useExercise1RMSeries).toHaveBeenLastCalledWith('bench-press', 26, 1)
+
+    mocks.exerciseId = 'another-exercise'
+    view.rerender(<ExerciseHistory />)
+    expect(vi.getTimerCount()).toBe(1)
+    await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+
+    expect(useExercise1RMSeries).toHaveBeenLastCalledWith('another-exercise', 26, 2)
+  })
+
+  it('refreshes after the app regains focus past a history boundary', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(RECENT_DATE)
+    const boundary = RECENT_DATE + 1000
+    const futureSession = historySession({ sets: [exerciseSet('future-set', 0, { loggedAt: boundary })] })
+    vi.mocked(useLiveQuery).mockImplementation(() => ({
+      asOf: Date.now(),
+      sessions: Date.now() >= boundary ? [futureSession] : [],
+      segmentsBySet: new Map(),
+      nextBoundary: Date.now() >= boundary ? null : boundary,
+    }) as never)
+
+    renderExerciseHistory()
+    expect(screen.getByText('0 logged workouts')).toBeVisible()
+
+    vi.setSystemTime(boundary)
+    act(() => { window.dispatchEvent(new Event('focus')) })
+
+    expect(screen.getByText('1 logged workouts')).toBeVisible()
   })
 
   it('renders the empty history state and navigates back', async () => {
@@ -519,8 +558,99 @@ describe('ExerciseHistory', () => {
         repRange: [8, 12],
       },
       performance: sets,
+      mode: 'reps_first',
       loading: {},
     })
+  })
+
+  it('uses the strength plan\'s weight-first progression mode', () => {
+    vi.mocked(usePlanConfig).mockReturnValue({ ...PLAN, goal: 'strength' })
+    mockHistoryQueries([historySession()])
+
+    renderExerciseHistory()
+
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ repRange: [4, 6] }),
+      mode: 'weight_first',
+    }))
+  })
+
+  it('uses the latest rep-based session rather than a newer timed-only session', () => {
+    const working = exerciseSet('set-working', 0, { loggedAt: RECENT_DATE, reps: 8, weightKg: 80 })
+    const staleTimed = exerciseSet('set-timed-stale', 0, {
+      loggedAt: RECENT_DATE + 1000,
+      reps: 15,
+      weightKg: 120,
+      durationS: 60,
+      setType: 'timed',
+    })
+    mockHistoryQueries([
+      historySession({ date: RECENT_DATE + 1000, workoutName: 'Timed day', sets: [staleTimed] }),
+      historySession({ date: RECENT_DATE, targetWeightKg: null, sets: [working] }),
+    ])
+
+    renderExerciseHistory()
+
+    expect(screen.getByText('Next target')).toBeVisible()
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ weightKg: 80 }),
+      performance: [working],
+    }))
+  })
+
+  it('orders progression by eligible set time when workout dates disagree', () => {
+    const olderLoggedSet = exerciseSet('set-older-log', 0, {
+      loggedAt: RECENT_DATE - 1000,
+      weightKg: 70,
+    })
+    const newerLoggedSet = exerciseSet('set-newer-log', 0, {
+      loggedAt: RECENT_DATE + 1000,
+      weightKg: 80,
+    })
+    mockHistoryQueries([
+      historySession({ date: RECENT_DATE + 2000, targetWeightKg: null, sets: [olderLoggedSet] }),
+      historySession({ date: RECENT_DATE, targetWeightKg: null, sets: [newerLoggedSet] }),
+    ])
+
+    renderExerciseHistory()
+
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ weightKg: 80 }),
+      performance: [newerLoggedSet],
+    }))
+  })
+
+  it('excludes legacy timed rows from a mixed session and its load fallback', () => {
+    const working = exerciseSet('set-working', 0, { reps: 8, weightKg: 80 })
+    const staleTimed = exerciseSet('set-timed-stale', 1, {
+      reps: 15,
+      weightKg: 120,
+      durationS: 60,
+    })
+    mockHistoryQueries([historySession({ targetWeightKg: null, sets: [working, staleTimed] })])
+
+    renderExerciseHistory()
+
+    expect(recommendProgression).toHaveBeenCalledWith(expect.objectContaining({
+      prescription: expect.objectContaining({ weightKg: 80 }),
+      performance: [working],
+    }))
+    const sessionCard = screen.getByRole('listitem')
+    expect(within(sessionCard).getByText('8 x 80')).toHaveClass('bg-success/15')
+    expect(within(sessionCard).getByText('1:00 timed')).not.toHaveClass('bg-success/15')
+  })
+
+  it('does not offer rep progression when all history is timed', () => {
+    mockHistoryQueries([historySession({ sets: [exerciseSet('set-timed-stale', 0, {
+      reps: 15,
+      weightKg: 120,
+      durationS: 60,
+    })] })])
+
+    renderExerciseHistory()
+
+    expect(screen.queryByText('Next target')).not.toBeInTheDocument()
+    expect(recommendProgression).not.toHaveBeenCalled()
   })
 })
 

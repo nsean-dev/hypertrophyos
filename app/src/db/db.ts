@@ -334,6 +334,11 @@ async function doMigrateLegacyDatabase(): Promise<void> {
         db.customExercises,
       ],
       async () => {
+        // Another tab may have created current-database data while the legacy tables
+        // were being read. Keep the empty-destination check atomic with the copy so
+        // stale legacy singleton rows cannot overwrite newer user settings.
+        if (await hasUserData(db)) return
+
         if (workouts.length > 0) await db.workouts.bulkPut(workouts)
         if (workoutExercises.length > 0) await db.workoutExercises.bulkPut(workoutExercises)
         if (exerciseSets.length > 0) await db.exerciseSets.bulkPut(exerciseSets)
