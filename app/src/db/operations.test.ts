@@ -1392,6 +1392,7 @@ describe('database mutation atomicity', () => {
     if (!exercise) throw new Error('Expected a bundled primary chest strength exercise.')
 
     const now = Date.parse('2026-09-27T12:00:00.000Z')
+    await atomicDb.planConfig.put({ ...DEFAULT_PLAN, goal: 'general' })
     const historyWorkoutId = 'w-generator-timed-history'
     const historySlotId = 'we-generator-timed-history'
     await atomicDb.workouts.put(atomicWorkoutRecord({
@@ -1427,6 +1428,15 @@ describe('database mutation atomicity', () => {
         setType: 'timed',
         loggedAt: now - 1_000,
       }),
+      loggedSet({
+        id: 'generator-history-duration-only',
+        workoutExerciseId: historySlotId,
+        setIndex: 2,
+        reps: 15,
+        weightKg: 120,
+        durationS: 45,
+        loggedAt: now - 500,
+      }),
     ])
 
     const generateSpy = vi.spyOn(generatorEngine, 'generateWorkout')
@@ -1438,6 +1448,7 @@ describe('database mutation atomicity', () => {
       const history = generateSpy.mock.calls.at(-1)?.[0].progressionByExercise?.get(exercise.id)
       expect(history?.performance).toHaveLength(1)
       expect(history?.performance[0]).toMatchObject({ reps: 8, weightKg: 80 })
+      expect(generateSpy.mock.calls.at(-1)?.[0].targetDeficit?.get(1)).toBeCloseTo(10 / 7)
     } finally {
       generateSpy.mockRestore()
       vi.useRealTimers()

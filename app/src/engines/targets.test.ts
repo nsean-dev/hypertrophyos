@@ -79,6 +79,24 @@ describe('targets', () => {
     expect(muscles.find((m) => m.muscleGroupId === 1)!.completed).toBe(0)
   })
 
+  it('credits only positive rep-based work, not typed or legacy timed rows with stale reps', () => {
+    const { muscles } = computeWeeklyTargets(
+      [
+        set(),
+        set({ id: 'typed-timed', setType: 'timed', durationS: 60, reps: 15, weightKg: 120 }),
+        set({ id: 'legacy-timed', durationS: 60, reps: 15, weightKg: 120 }),
+        set({ id: 'typed-warmup', setType: 'warmup' }),
+        set({ id: 'zero-reps', reps: 0 }),
+        set({ id: 'negative-reps', reps: -2 }),
+        set({ id: 'non-finite-reps', reps: Number.NaN }),
+      ],
+      map,
+      { weekStart: start, weekEnd: end, goal: 'general' },
+    )
+
+    expect(muscles.find((m) => m.muscleGroupId === 1)!.completed).toBe(1)
+  })
+
   it('anchors Monday and Sunday inputs to the same local Monday-to-Monday week', () => {
     const mondayInput = new Date(2024, 0, 1, 12, 34, 56, 789).getTime()
     const sundayInput = new Date(2024, 0, 7, 23, 59, 59, 999).getTime()

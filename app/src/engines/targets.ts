@@ -3,6 +3,7 @@
 // and feeds the generator's emphasis (muscles behind for the week get boosted).
 import { getExercise } from '../db/content'
 import { MUSCLE_GROUPS } from '../lib/muscleMap'
+import { effectiveRepCredit } from '../lib/reps'
 import type { ExerciseSet, Goal, Region } from '../types'
 
 const DAYS_PER_WEEK = 7
@@ -122,7 +123,7 @@ export function computeWeeklyTargets(
   const target = targetsFor(opts.goal, cfg)
   const completed = new Map<number, number>()
   for (const s of sets) {
-    if (s.isWarmup || s.reps == null) continue
+    if (effectiveRepCredit(s) <= 0) continue
     if (s.loggedAt < opts.weekStart || s.loggedAt >= opts.weekEnd) continue
     const exId = exerciseIdByWe.get(s.workoutExerciseId)
     if (!exId) continue

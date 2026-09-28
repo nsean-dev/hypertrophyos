@@ -747,7 +747,7 @@ The current strength engine uses the configured estimator (Epley by default; Brz
 | week_start | date | |
 | muscle_group_id | FK | |
 | target_sets | float | goal (e.g. 12) |
-| completed_sets | float | Σ of exercise_muscle.weight across logged working sets that week (primary 1 / secondary 0.5) |
+| completed_sets | float | Σ of exercise_muscle.weight for in-week working sets with positive full reps (primary 1 / secondary 0.5); excludes warm-ups, typed or legacy timed/activity rows, and non-positive reps. A grouped parent credits once; child bouts do not add target sets. |
 
 Overall weekly % = Σ completed / Σ target across groups.
 
