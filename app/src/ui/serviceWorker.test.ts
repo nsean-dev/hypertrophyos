@@ -13,6 +13,9 @@ function createEventTarget() {
     typeListeners.add(listener)
     listeners.set(type, typeListeners)
   })
+  const removeEventListener = vi.fn((type: string, listener: (event: Event) => void) => {
+    listeners.get(type)?.delete(listener)
+  })
   const dispatchEvent = vi.fn((event: Event) => {
     for (const listener of listeners.get(event.type) ?? []) listener(event)
     return true
@@ -20,6 +23,7 @@ function createEventTarget() {
 
   return {
     addEventListener,
+    removeEventListener,
     dispatchEvent,
     emit(type: string) {
       dispatchEvent(new Event(type))
@@ -42,6 +46,7 @@ async function flushPromises(): Promise<void> {
 describe('service worker update helpers', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('treats missing service-worker support as no pending update', async () => {
@@ -53,19 +58,76 @@ describe('service worker update helpers', () => {
 
   it('posts the activation message to a waiting worker', async () => {
     const postMessage = vi.fn()
-    const addEventListener = vi.fn()
+    const serviceWorkerEvents = createEventTarget()
     const windowEvents = stubBrowser({
       controller: {},
       getRegistration: vi.fn().mockResolvedValue({ waiting: { postMessage } }),
-      addEventListener,
+      addEventListener: serviceWorkerEvents.addEventListener,
+      removeEventListener: serviceWorkerEvents.removeEventListener,
     })
 
     const onControllerChange = vi.fn()
     expect(await hasPendingServiceWorkerUpdate()).toBe(true)
-    expect(await applyPendingServiceWorkerUpdate(onControllerChange)).toBe(true)
-    expect(addEventListener).toHaveBeenCalledWith('controllerchange', onControllerChange, { once: true })
+    const activation = applyPendingServiceWorkerUpdate(onControllerChange)
+    let finished = false
+    void activation.then(() => { finished = true })
+    await flushPromises()
+    expect(serviceWorkerEvents.addEventListener).toHaveBeenCalledWith(
+      'controllerchange', expect.any(Function), { once: true },
+    )
     expect(postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    expect(finished).toBe(false)
+    serviceWorkerEvents.emit('controllerchange')
+    expect(await activation).toBe(true)
+    expect(onControllerChange).toHaveBeenCalledOnce()
+    expect(serviceWorkerEvents.removeEventListener).toHaveBeenCalledWith(
+      'controllerchange', expect.any(Function),
+    )
     expect(windowEvents.dispatchEvent).not.toHaveBeenCalled()
+  })
+
+  it('does not retain a reload listener when the activation message fails', async () => {
+    const serviceWorkerEvents = createEventTarget()
+    stubBrowser({
+      controller: {},
+      getRegistration: vi.fn().mockResolvedValue({
+        waiting: { postMessage: vi.fn(() => { throw new Error('worker stopped') }) },
+      }),
+      addEventListener: serviceWorkerEvents.addEventListener,
+      removeEventListener: serviceWorkerEvents.removeEventListener,
+    })
+    const onControllerChange = vi.fn()
+
+    await expect(applyPendingServiceWorkerUpdate(onControllerChange)).resolves.toBe(false)
+    serviceWorkerEvents.emit('controllerchange')
+
+    expect(onControllerChange).not.toHaveBeenCalled()
+    expect(serviceWorkerEvents.removeEventListener).toHaveBeenCalledWith(
+      'controllerchange', expect.any(Function),
+    )
+  })
+
+  it('lets the user retry when a waiting worker never takes control', async () => {
+    vi.useFakeTimers()
+    const serviceWorkerEvents = createEventTarget()
+    stubBrowser({
+      controller: {},
+      getRegistration: vi.fn().mockResolvedValue({ waiting: { postMessage: vi.fn() } }),
+      addEventListener: serviceWorkerEvents.addEventListener,
+      removeEventListener: serviceWorkerEvents.removeEventListener,
+    })
+    const onControllerChange = vi.fn()
+    const activation = applyPendingServiceWorkerUpdate(onControllerChange)
+    await flushPromises()
+
+    await vi.advanceTimersByTimeAsync(30_000)
+
+    await expect(activation).resolves.toBe(false)
+    serviceWorkerEvents.emit('controllerchange')
+    expect(onControllerChange).not.toHaveBeenCalled()
+    expect(serviceWorkerEvents.removeEventListener).toHaveBeenCalledWith(
+      'controllerchange', expect.any(Function),
+    )
   })
 
   it('registers on load and watches a successful registration', async () => {

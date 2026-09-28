@@ -58,11 +58,11 @@ and `source = "user"`.
 |---|---|---|
 | id | text PK | bundled dataset id or generated `custom_...` id |
 | name | text | |
-| force | enum? | push / pull / static (nullable — 3% missing) |
+| force | text? | normalized dataset label such as push / pull / static; nullable; new source labels may be added |
 | level | enum | beginner / intermediate / expert |
 | mechanic | enum? | compound / isolation (nullable — 10% missing) |
-| equipment_id | FK? | nullable — **77 to backfill** |
-| category | enum | strength / stretching / plyometrics / cardio / etc. |
+| equipment | text? | normalized equipment label stored directly; nullable — **77 to backfill** |
+| category | text | dataset category label such as strength / stretching / plyometrics / cardio; new source labels may be added |
 | instructions | text[] | ordered steps |
 | note | text? | custom-only exercise-level cue; distinct from logged-set notes |
 | aliases | text[]? | custom-only alternate names used by Library search and CSV name matching |
@@ -112,16 +112,11 @@ Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weig
 | position | int | 0 = start, 1 = end |
 | path | text | relative path; resolve to bundled/remote URL. **No video field — out of scope.** |
 
-### Equipment
-Equipment is a logical vocabulary of normalized dataset labels rather than a user-owned table in
-the current local-first implementation. `PlanConfig.equipment` and `GymEquipment.equipment` store
-the normalized string labels directly; there is no standalone Dexie `Equipment` table.
-
-| Field | Type | Notes |
-|---|---|---|
-| id | int PK | |
-| name | text | barbell, dumbbell, cable, machine, body only, … |
-| is_bodyweight | bool | for the bodyweight-only toggle |
+### Equipment labels
+Equipment is a logical vocabulary of normalized dataset labels, not a stored entity: labels have no
+separate ids or bodyweight flag. `Exercise.equipment`, `PlanConfig.equipment`, and
+`GymEquipment.equipment` store the labels directly as strings; there is no standalone Dexie
+`Equipment` table. Examples include `barbell`, `dumbbell`, `cable`, `machine`, and `body only`.
 
 ---
 
@@ -168,7 +163,7 @@ Device-local app preferences and launch state. These are user-owned records incl
 | Field | Type | Notes |
 |---|---|---|
 | id | singleton PK | |
-| units | enum | kg / lb display preference; the only home of this field (it is not on `PlanConfig`) |
+| units | enum | kg / lb display preference; fresh installs default to lb, saved preferences remain unchanged, and this is the only home of the field (it is not on `PlanConfig`) |
 | default_rest_seconds | int | default rest timer duration |
 | bodyweight_kg | float | kg internally; latest body metric may update it |
 | onboarding_completed_at | datetime? | null means show first-run setup |
@@ -321,6 +316,10 @@ the selected session rows and the derived report sections; live or legacy incomp
 current evaluation time. Exact-boundary logged sets remain eligible.
 History-facing workout lists, exercise-history sessions, and last-workout summaries apply the same
 boundary to workout timestamps and logged set rows.
+Exercise History reads its related workouts, slots, sets, and grouped child bouts in one read-only
+snapshot. A mounted history view refreshes at its next future source-row boundary and when the app
+regains focus or visibility, so time-filtered rows and its 1RM trend can update without another
+database write.
 Program-adherence summaries apply the same inclusive boundary to completed program workouts,
 including their latest-workout summary; future-dated completed or started rows remain local source
 data but do not represent completed adherence history yet.
@@ -565,7 +564,7 @@ workout; the logged sets from that workout remain the only performance source of
 | current_template_index | int | zero-based pointer into ordered program templates |
 | workouts_per_week | int | copied from plan at creation/import time |
 | schedule_days | int[] | Sunday = 0 through Saturday = 6 |
-| session_duration_min | int | |
+| session_duration_min | int | 10–180 minutes; generator time-budget target copied from PlanConfig and editable on the program |
 | training_split | enum | mirrors `PlanConfig.training_split` |
 | goal | enum | mirrors `PlanConfig.goal` |
 | focus_muscle_targets | array? | optional editable program-generation intent using canonical ids and a five-point total cap; legacy rows default to empty |
@@ -711,6 +710,13 @@ Dexie table or a backup field; the tables below describe the shape each engine r
 records. Nothing needs rebuilding after an import, restore, edit, or delete: the next read derives
 the current view. Adding a persisted cache later is a deliberate schema decision, not the default.
 
+For generated workouts, the app captures `PlanConfig`, `Settings`, lookback-bounded `ExerciseSet`
+rows, their referenced `WorkoutExercise` rows, and matching `SetSegment` children in one read-only
+IndexedDB transaction. This keeps historical inputs mutually consistent if another tab edits or
+deletes logged rows while generation is starting; no derived result is written. `ExerciseFeedback`
+is read after that snapshot, and a named gym profile plus its equipment are resolved in their own
+read-only snapshot, so those independent preference records are not part of the history transaction.
+
 ### MuscleRecoveryState (1 per muscle group)
 The recovery model's output — powers the body map and the generator.
 
@@ -752,7 +758,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 ## Import & export
 
-- **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing equipment/secondary muscles (from wger).
+- **Import:** `exercises.json` → `Exercise` (including normalized `force`, `equipment`, and `category` labels) + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage`. Equipment labels are stored directly on `Exercise`; Equipment is a logical vocabulary, not a stored table. Backfill pass fills missing values from app-authored, reviewed tables (`app/src/db/contentBackfill.ts`); no third-party data is merged in.
 - **Workout CSV import:** each import is additive and mints fresh `Workout`/`WorkoutExercise`/`ExerciseSet` ids, so re-importing the same file creates new sessions rather than updating earlier ones. All three tables are written add-only in one transaction: a generated-id collision rejects the entire import without overwriting any existing logged row.
 - **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for compatibility with data already created by the app. CSV export reads logged sets, their referenced `WorkoutExercise` rows, and referenced custom-exercise names in one read-only IndexedDB transaction, so concurrent edits or deletes of those persisted rows cannot mix versions in the exported file. Bundled exercise names come from the static catalog. Grouped child bouts are intentionally JSON-only; CSV export carries the parent row and its `drop`/`myo` label but cannot losslessly restore `SetSegment` children.
 **Full JSON backup (format v9):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `SetSegment`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` and `SetSegment` are additive tables/arrays, `partialReps`, logged `setType`, and logged `side` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, strength-only `trackingMetric`, and strength-only `laterality` are additive content fields; old backups default missing planned `setType`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null, infer missing logged `setType` from their existing warm-up and duration fields, treat missing custom laterality or logged side as bilateral/null, and restore v1–v8 files with an empty segment array, while legacy custom rows default the tracking cue to reps. Restore replaces local user-owned records on the device; normalization rejects duplicate source-record primary ids, orphaned/mistyped segment children, and mismatched workout program/template ownership before transactional replacement; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v9 and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.

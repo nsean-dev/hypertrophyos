@@ -21,6 +21,7 @@ export default function AppStatus() {
   const [updateReady, setUpdateReady] = useState(false)
   const [updateDismissed, setUpdateDismissed] = useState(false)
   const [updating, setUpdating] = useState(false)
+  const [updateFailed, setUpdateFailed] = useState(false)
   const [activatedWhileWorkout, setActivatedWhileWorkout] = useState(false)
 
   useEffect(() => {
@@ -38,6 +39,7 @@ export default function AppStatus() {
     const onUpdateReady = () => {
       setUpdateReady(true)
       setUpdateDismissed(false)
+      setUpdateFailed(false)
     }
 
     window.addEventListener(SERVICE_WORKER_UPDATE_EVENT, onUpdateReady)
@@ -53,6 +55,7 @@ export default function AppStatus() {
       if (mounted && pending) {
         setUpdateReady(true)
         setUpdateDismissed(false)
+        setUpdateFailed(false)
       }
     })
     return () => {
@@ -66,6 +69,7 @@ export default function AppStatus() {
 
   async function updateApp() {
     if (activeWorkout || updating) return
+    setUpdateFailed(false)
     setUpdating(true)
     const applied = await applyPendingServiceWorkerUpdate(() => {
       setUpdating(false)
@@ -76,7 +80,9 @@ export default function AppStatus() {
       window.location.reload()
     })
     if (!applied) {
-      setUpdateReady(false)
+      const stillPending = await hasPendingServiceWorkerUpdate()
+      setUpdateReady(stillPending)
+      setUpdateFailed(stillPending)
       setUpdating(false)
     }
   }
@@ -110,6 +116,11 @@ export default function AppStatus() {
                 ? 'Finish or pause this workout before applying it. Your logged sets are saved on this device.'
                 : 'Apply it when convenient. Your local data stays on this device.'}
             </p>
+            {updateFailed && (
+              <p role="alert" className="mt-1 text-xs leading-5 text-danger">
+                The update did not finish. You can try again.
+              </p>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {!activeWorkout && (

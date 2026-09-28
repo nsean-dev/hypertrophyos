@@ -11,6 +11,7 @@ HypertrophyOS is already a React/Vite web app with local persistence through Dex
 
 - It can be hosted as a static site for nearly $0.
 - It can be installed to iOS/Android home screens as a PWA.
+- The primary v1 acceptance target is iPhone Safari installed to the Home Screen; Android and desktop remain supported surfaces, not reasons to delay the iOS workout loop.
 - It currently persists workout data on the same browser/device/origin.
 - It does not yet provide account-backed persistence across devices, browser clears, device loss, or domain changes.
 
@@ -40,15 +41,16 @@ Build tasks before public PWA launch:
 
 - First-run onboarding is implemented for goal, experience, split, equipment, schedule, units, and bodyweight; continue with real-device polish.
 - In-app install/storage guidance, an explicit same-device data explanation, a browser-supported install prompt captured at app boot (so it is still available when the lazy Settings route opens), and a post-workout backup reminder are implemented; iOS Safari/Android Chrome behavior still needs real-device validation.
-- Installed PWAs now surface a waiting service-worker update in Settings; the user can activate it explicitly, and the app reloads only after the new worker controls the page without touching local data. Each build precaches its generated app assets in a build-specific shell cache, so installing a waiting worker cannot mix a new root/asset set into the currently active worker before the user applies the update.
+- First install/update caches the launch-critical shell first, then attempts all 1,746 bundled exercise photos in bounded, best-effort batches during service-worker installation. Installation waits for those attempts to settle, so the full-catalog offline choice can delay first install and updates on iPhone; photo failures do not reject the shell install. Selected-photo preparation remains an optional retry before a planned offline session.
+- Installed PWAs surface a waiting service-worker update in Settings; the user can activate it explicitly, and the app reloads only after the new worker controls the page without touching local data. Each build precaches its generated app assets in a build-specific shell cache, so installing a waiting worker cannot mix a new root/asset set into the currently active worker before the user applies the update.
 - Settings now reports whether the browser is protecting local storage and lets the user retry the persistence request; this is advisory only and does not replace JSON backups.
 - Settings also shows the browser's read-only origin storage usage/quota estimate with an 80% low-space warning and a manual refresh; it does not measure only workout data or guarantee protection from eviction.
 - JSON backup/restore is implemented alongside CSV; keep hardening it with real-device testing because CSV is useful but lossy for full app state.
 - Completed-workout reports now offer a one-click full JSON backup reminder, while Settings remains
   the durable backup/restore surface.
 - Settings explains that workouts, plans, settings, custom exercises, and body data stay in the current browser/device until optional account sync exists.
-- Test iOS Safari install, Android Chrome install, offline launch, workout logging, and reload persistence.
-- The complete 873-row upstream exercise-photo catalog is bundled and emitted with the production build. The service worker attempts to cache all 1,746 images in bounded batches after the launch-critical shell; individual image failures do not fail installation. A successful install therefore guarantees the app shell, not every photo. Missed photos are fetched on their first successful online view and may enter the runtime cache when storage allows; Exercise Detail/Library offer explicit preparation controls. Service-worker updates reconcile the shell cache so removed shell/image entries do not accumulate across versions. Real-device first-install latency, quota, update, and eviction validation remain launch follow-up work.
+- Test iOS Safari install first, then Android Chrome; on both, verify offline launch, workout logging, suspend/reopen, and reload persistence.
+- The complete 873-row upstream exercise-photo catalog is bundled and emitted with the production build, and the worker attempts all 1,746 images during install/update. A successful install guarantees the app shell, not every photo: network failures or browser quota can leave gaps. Successful online views may enter the runtime cache when storage allows; Exercise Detail/Library offer explicit preparation controls. Service-worker updates reconcile the app shell while retaining user-prepared runtime photos. Real-device iPhone first-install latency, quota, update, and eviction validation remain launch follow-up work.
 
 Exit criteria:
 
@@ -149,7 +151,7 @@ Use stores when one of these becomes true:
 
 Continue in this order:
 
-1. Finish the remaining P4 local-first parity work in the order captured by `Competitive-Research-Grocery-List.md`: deeper equipment inventory, structured programs, and any final workout/report polish.
+1. Finish the remaining P4 local-first parity work in the order captured by the private market research (`docs/private/`): deeper equipment inventory, structured programs, and any final workout/report polish.
 2. Harden PWA launch: install prompts, backup/restore, offline testing, app metadata, privacy copy, and public self-host instructions.
 3. Use the complete JSON backup/restore format as the seed contract for future sync.
 4. Design account sync against `Data-Model.md` before coding it.

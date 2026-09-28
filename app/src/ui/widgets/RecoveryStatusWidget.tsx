@@ -54,74 +54,63 @@ export function RecoveryStatusWidget() {
   }
 
   return (
-    <div className="rounded-card border border-ink/10 bg-surface p-4">
-      <div className="flex items-center justify-between">
+    <div className="rounded-card border border-ink/10 bg-surface p-3 sm:p-4">
+      <p className="eyebrow text-muted">Recovery status</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <span className={`font-display text-3xl leading-none tabular-nums ${getRecoveryColor(overallRecovery)}`}>
+          {overallRecovery}%
+        </span>
         <div className="min-w-0">
-          <p className="eyebrow text-muted">Recovery status</p>
-          <div className="mt-1 flex items-center gap-3">
-            <div className="relative">
-              <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
-                <span className={`ol-numeric-readout font-display ${getRecoveryColor(overallRecovery)}`}>
-                  {overallRecovery}%
-                </span>
-              </div>
-              <div 
-                className={`absolute inset-0 rounded-full ${getBgColor(overallRecovery)} opacity-10`}
-                style={{ 
-                  clipPath: `circle(${overallRecovery}% at 50% 50%)`
-                }}
-              />
-            </div>
-            <div className="min-w-0">
-              {hasSpread ? (
-                <>
-                  {mostFatiguedMuscle && (
-                    <div className="flex items-center gap-2">
-                      <div className={`h-2 w-2 rounded-full ${getBgColor(mostFatigued.recoveredPct)}`} />
-                      <p className="text-sm font-medium text-ink truncate">
-                        {mostFatiguedMuscle.name} {mostFatigued.recoveredPct}%
-                      </p>
-                    </div>
-                  )}
-                  {mostRecoveredMuscle && (
-                    <div className="mt-1 flex items-center gap-2">
-                      <div className={`h-2 w-2 rounded-full ${getBgColor(mostRecovered.recoveredPct)}`} />
-                      <p className="text-sm font-medium text-ink truncate">
-                        {mostRecoveredMuscle.name} {mostRecovered.recoveredPct}%
-                      </p>
-                    </div>
-                  )}
-                </>
-              ) : (
+          {hasSpread ? (
+            <>
+              {mostFatiguedMuscle && (
                 <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${getBgColor(overallRecovery)}`} />
-                  <p className="text-sm font-medium text-ink truncate">
-                    {overallRecovery >= 100
-                      ? 'All muscles fresh'
-                      : `Every muscle around ${overallRecovery}%`}
+                  <div className={`h-2 w-2 shrink-0 rounded-full ${getBgColor(mostFatigued.recoveredPct)}`} />
+                  <p className="text-sm font-medium text-ink">
+                    {mostFatiguedMuscle.name} {mostFatigued.recoveredPct}%
                   </p>
                 </div>
               )}
-            </div>
-          </div>
+              {mostRecoveredMuscle && (
+                <div className="mt-1 flex items-center gap-2">
+                  <div className={`h-2 w-2 shrink-0 rounded-full ${getBgColor(mostRecovered.recoveredPct)}`} />
+                  <p className="text-sm font-medium text-ink">
+                    {mostRecoveredMuscle.name} {mostRecovered.recoveredPct}%
+                  </p>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className="text-sm font-medium text-ink">
+              {overallRecovery >= 100
+                ? 'All muscles fresh'
+                : `Every muscle around ${overallRecovery}%`}
+            </p>
+          )}
         </div>
       </div>
-      <div className="mt-3 grid grid-cols-4 gap-2 lg:grid-cols-7">
+      <div className="mt-4 grid grid-cols-2 gap-x-2 gap-y-3">
         {recovery.slice(0, 7).map((muscle) => {
           const muscleGroup = MUSCLE_GROUPS.find(m => m.id === muscle.muscleGroupId)
+          const muscleName = muscleGroup?.name ?? String(muscle.muscleGroupId)
           return (
-            <div key={muscle.muscleGroupId} className="flex flex-col items-center">
-              <div className="w-full break-words text-center text-xs text-muted-deep">
-                {muscleGroup?.name || muscle.muscleGroupId}
+            <div key={muscle.muscleGroupId} className="min-w-0">
+              <div className="flex items-baseline justify-between gap-1 text-xs">
+                <span className="min-w-0 text-muted-deep">{muscleName}</span>
+                <span className="shrink-0 font-semibold tabular-nums text-ink">{muscle.recoveredPct}%</span>
               </div>
-              <div className="mt-1 h-8 w-full rounded bg-ink/5 overflow-hidden relative">
-                <div 
-                  className={`absolute bottom-0 left-0 right-0 ${getBgColor(muscle.recoveredPct)}`}
-                  style={{ height: `${muscle.recoveredPct}%` }}
+              <div
+                role="meter"
+                aria-label={`${muscleName} recovery`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={muscle.recoveredPct}
+                className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-ink/10"
+              >
+                <div
+                  className={`h-full rounded-full ${getBgColor(muscle.recoveredPct)}`}
+                  style={{ width: `${muscle.recoveredPct}%` }}
                 />
-              </div>
-              <div className="mt-1 text-xs font-medium text-ink">
-                {muscle.recoveredPct}%
               </div>
             </div>
           )

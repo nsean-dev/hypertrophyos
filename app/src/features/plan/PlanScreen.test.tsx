@@ -1519,6 +1519,7 @@ describe('PlanScreen plan input edges', () => {
     }
   })
 
+  // This full editor path performs many real user interactions and can exceed Vitest's 5s default.
   it('edits the future prescription for a program day', async () => {
     const program: Program = {
       id: 'prog-1',
@@ -1684,7 +1685,7 @@ describe('PlanScreen plan input edges', () => {
         'current_cycle',
       )
     })
-  })
+  }, 15_000)
 
   it('edits future program cadence and goal settings without changing program days', async () => {
     const program: Program = {

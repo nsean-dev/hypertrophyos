@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   createWorkoutFromProgramNextDay: vi.fn(),
   updateTemplateExercisePrescription: vi.fn(),
   plan: undefined as PlanConfig | undefined,
+  settings: { units: 'lb' as 'kg' | 'lb' },
   recentExerciseTimestampsById: new Map([['bench', [1_700_000_000_000]]]),
   equipment: ['barbell', 'dumbbell'],
   onDemandWorkouts: [] as ResolvedOnDemandWorkout[],
@@ -190,6 +191,7 @@ vi.mock('../../ui/widgets', () => ({
 
 vi.mock('../../ui/hooks', () => ({
   usePlanConfig: () => mocks.plan,
+  useSettings: () => mocks.settings,
   useRecentExerciseTimestamps: () => mocks.recentExerciseTimestampsById,
 }))
 
@@ -327,6 +329,7 @@ describe('WorkoutHome paused sessions', () => {
     mocks.createWorkoutFromProgramNextDay.mockReset().mockResolvedValue('program-workout')
     mocks.updateTemplateExercisePrescription.mockReset().mockResolvedValue(undefined)
     mocks.plan = makePlan({ activeGymProfileId: 'gp-home' })
+    mocks.settings.units = 'lb'
     mocks.onDemandWorkouts = []
     vi.mocked(useLiveQuery).mockReset()
     configureLiveQueries()
@@ -339,7 +342,11 @@ describe('WorkoutHome paused sessions', () => {
 
     expect(screen.getByRole('heading', { name: 'Train' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Start blank' })).toBeEnabled()
+    const insights = screen.getByText('Training insights').closest('details')
+    expect(insights).not.toHaveAttribute('open')
+    expect(screen.getByRole('button', { name: 'Generate workout' }).compareDocumentPosition(insights!))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled()
     expect(screen.getByRole('status', { name: 'Loading recent workouts' })).toBeVisible()
     expect(screen.queryByText('Gym profile')).not.toBeInTheDocument()
@@ -356,7 +363,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByText('Import a template to add your first reusable workout.')).toBeVisible()
     expect(screen.getByText('Inline plan settings')).toBeVisible()
     expect(screen.getByText('No on-demand workouts are available in this app build.')).toBeVisible()
-    expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Start blank' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()
     expect(screen.queryByText('Paused workouts')).not.toBeInTheDocument()
     expect(screen.queryByText('Active program')).not.toBeInTheDocument()
@@ -368,7 +375,7 @@ describe('WorkoutHome paused sessions', () => {
     const user = userEvent.setup()
 
     render(<WorkoutHome />)
-    await user.click(screen.getByRole('button', { name: '+ Start blank' }))
+    await user.click(screen.getByRole('button', { name: 'Start blank' }))
 
     await waitFor(() => {
       expect(mocks.reportError).toHaveBeenCalledWith(
@@ -378,7 +385,7 @@ describe('WorkoutHome paused sessions', () => {
       )
     })
     expect(mocks.navigate).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: '+ Start blank' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Start blank' })).toBeEnabled()
   })
 
   it('surfaces a failed saved-workout import with a retry and restores the import control', async () => {
@@ -445,7 +452,7 @@ describe('WorkoutHome paused sessions', () => {
     render(<WorkoutHome />)
 
     expect(screen.getByRole('button', { name: 'Home gym active' })).toBeVisible()
-    expect(screen.getByText('2 equipment · 1 machine stations · 2.5 kg step')).toBeVisible()
+    expect(screen.getByText('2 equipment · 1 machine stations · 5.5 lb step')).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Use Commercial gym' }))
 
@@ -457,6 +464,7 @@ describe('WorkoutHome paused sessions', () => {
 
   it('shows an active profile with no configured machine stations', () => {
     mocks.plan = makePlan({ activeGymProfileId: 'gp-commercial' })
+    mocks.settings.units = 'kg'
 
     render(<WorkoutHome />)
 
@@ -856,6 +864,9 @@ describe('WorkoutHome paused sessions', () => {
 
     render(<WorkoutHome />)
 
+    expect(screen.queryByRole('button', { name: 'All logged workouts' })).not.toBeInTheDocument()
+    await user.click(screen.getByText('Training insights'))
+
     expect(screen.getByRole('button', { name: 'All logged workouts' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('all_workouts:all')
     expect(screen.getByTestId('strength-trend-scope')).toHaveTextContent('all_workouts:all')
@@ -890,6 +901,7 @@ describe('WorkoutHome paused sessions', () => {
     const user = userEvent.setup()
     const view = render(<WorkoutHome />)
 
+    await user.click(screen.getByText('Training insights'))
     await user.click(screen.getByRole('button', { name: 'Active program' }))
     expect(screen.getByTestId('weekly-target-scope')).toHaveTextContent('active_program:prog-strength')
 
@@ -1439,7 +1451,7 @@ describe('WorkoutHome with a workout already in progress', () => {
      * is no control on screen that could begin a second session.
      */
     expect(screen.getByText('Live session')).toBeVisible()
-    expect(screen.queryByRole('button', { name: '+ Start blank' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Start blank' })).toBeNull()
   })
 
   it('keeps on-demand catalog entries visible but unavailable during the live session', () => {
@@ -1476,6 +1488,7 @@ describe('WorkoutHome session equipment and gym profile', () => {
     mocks.reportError.mockReset()
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
     mocks.generateAndCreateWorkout.mockReset().mockResolvedValue('generated-workout')
+    mocks.settings.units = 'lb'
     /*
      * A new top-level describe does not inherit the outer beforeEach, so the live queries have to be
      * configured here too - without it nothing renders and every query below fails to find its

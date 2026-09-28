@@ -27,7 +27,6 @@ const PUBLIC_ASSETS = [
   'icon-192.png',
   'icon-512.png',
   'icon-maskable-512.png',
-  'icons.svg',
   'manifest.webmanifest',
   'sw.js',
 ] as const
@@ -172,6 +171,8 @@ function publicAssetsPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), cspPlugin(), publicAssetsPlugin()],
+  // Lets `tailscale serve` reach `npm run preview` so an iPhone on the tailnet can install the app.
+  preview: { allowedHosts: [".ts.net"] },
   build: {
     copyPublicDir: false,
   },
@@ -179,6 +180,9 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: ['./src/testSetup.ts'],
+    // UI tests drive full screens through jsdom; on 2-4 vCPU CI runners with the whole suite
+    // running in parallel, a few take longer than Vitest's 5 s default without hanging.
+    testTimeout: 20_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json'],
