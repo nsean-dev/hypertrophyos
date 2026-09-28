@@ -58,11 +58,11 @@ and `source = "user"`.
 |---|---|---|
 | id | text PK | bundled dataset id or generated `custom_...` id |
 | name | text | |
-| force | enum? | push / pull / static (nullable — 3% missing) |
+| force | text? | normalized dataset label such as push / pull / static; nullable; new source labels may be added |
 | level | enum | beginner / intermediate / expert |
 | mechanic | enum? | compound / isolation (nullable — 10% missing) |
-| equipment_id | FK? | nullable — **77 to backfill** |
-| category | enum | strength / stretching / plyometrics / cardio / etc. |
+| equipment | text? | normalized equipment label stored directly; nullable — **77 to backfill** |
+| category | text | dataset category label such as strength / stretching / plyometrics / cardio; new source labels may be added |
 | instructions | text[] | ordered steps |
 | note | text? | custom-only exercise-level cue; distinct from logged-set notes |
 | aliases | text[]? | custom-only alternate names used by Library search and CSV name matching |
@@ -112,16 +112,11 @@ Replaces the raw `primaryMuscles`/`secondaryMuscles` arrays with canonical, weig
 | position | int | 0 = start, 1 = end |
 | path | text | relative path; resolve to bundled/remote URL. **No video field — out of scope.** |
 
-### Equipment
-Equipment is a logical vocabulary of normalized dataset labels rather than a user-owned table in
-the current local-first implementation. `PlanConfig.equipment` and `GymEquipment.equipment` store
-the normalized string labels directly; there is no standalone Dexie `Equipment` table.
-
-| Field | Type | Notes |
-|---|---|---|
-| id | int PK | |
-| name | text | barbell, dumbbell, cable, machine, body only, … |
-| is_bodyweight | bool | for the bodyweight-only toggle |
+### Equipment labels
+Equipment is a logical vocabulary of normalized dataset labels, not a stored entity: labels have no
+separate ids or bodyweight flag. `Exercise.equipment`, `PlanConfig.equipment`, and
+`GymEquipment.equipment` store the labels directly as strings; there is no standalone Dexie
+`Equipment` table. Examples include `barbell`, `dumbbell`, `cable`, `machine`, and `body only`.
 
 ---
 
@@ -763,7 +758,7 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
 
 ## Import & export
 
-- **Import:** `exercises.json` → `Exercise` + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage` + `Equipment`. Backfill pass fills missing values from app-authored, reviewed tables (`app/src/db/contentBackfill.ts`); no third-party data is merged in.
+- **Import:** `exercises.json` → `Exercise` (including normalized `force`, `equipment`, and `category` labels) + `ExerciseMuscle` (apply raw→canonical map, set weights 1.0/0.5) + `ExerciseImage`. Equipment labels are stored directly on `Exercise`; Equipment is a logical vocabulary, not a stored table. Backfill pass fills missing values from app-authored, reviewed tables (`app/src/db/contentBackfill.ts`); no third-party data is merged in.
 - **Workout CSV import:** each import is additive and mints fresh `Workout`/`WorkoutExercise`/`ExerciseSet` ids, so re-importing the same file creates new sessions rather than updating earlier ones. All three tables are written add-only in one transaction: a generated-id collision rejects the entire import without overwriting any existing logged row.
 - **Export:** `ExerciseSet` joined up to exercise name → the current `WorkoutExport.csv` columns, including optional `partialReps`, `setType`, and trailing `side`; the parser continues to accept the older 11-column, 12-column, and 13-column exports for compatibility with data already created by the app. CSV export reads logged sets, their referenced `WorkoutExercise` rows, and referenced custom-exercise names in one read-only IndexedDB transaction, so concurrent edits or deletes of those persisted rows cannot mix versions in the exported file. Bundled exercise names come from the static catalog. Grouped child bouts are intentionally JSON-only; CSV export carries the parent row and its `drop`/`myo` label but cannot losslessly restore `SetSegment` children.
 **Full JSON backup (format v9):** `Settings`, `PlanConfig`, `GymProfile`, `GymEquipment`, `Program`, `Workout`, `WorkoutExercise`, `ExerciseSet`, `SetSegment`, `BodyMetric`, `ProgressPhoto`, `ExerciseFeedback`, `CustomExercise`, `WorkoutTemplate`, `TemplateExercise`, and `ProgramCycleOverride` source records export together as an `HypertrophyOS` backup file. Optional per-round timed schedule arrays, `progressionMode`, `setType`, `tempoNotes`, `targetRir`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` are additive fields on the existing plan/profile/workout/template/program/override records, `ProgramCycleOverride` and `SetSegment` are additive tables/arrays, `partialReps`, logged `setType`, and logged `side` are additive fields on `ExerciseSet` records, `ExerciseFeedback.restSeconds` is an additive field on the existing feedback record, and custom exercise `note`, `aliases`, `bodyweightLoadFraction`, strength-only `trackingMetric`, and strength-only `laterality` are additive content fields; old backups default missing planned `setType`, `warmupSets`, `machineStationProfiles`, `programRevision`, `isRestDay`, and cycle-only `exerciseId` values to empty/zero/false/null, infer missing logged `setType` from their existing warm-up and duration fields, treat missing custom laterality or logged side as bilateral/null, and restore v1–v8 files with an empty segment array, while legacy custom rows default the tracking cue to reps. Restore replaces local user-owned records on the device; normalization rejects duplicate source-record primary ids, orphaned/mistyped segment children, and mismatched workout program/template ownership before transactional replacement; recovery, strength, targets, PRs, calories, and achievements rebuild from the restored source records while persisted generator explanations are restored with their workout records. **Restore accepts every shipped version** (v1–v9 and applies each field's nullable/empty default when newer fields are absent); export always writes the current version.
