@@ -624,6 +624,7 @@ function ProgressPhotosView() {
             className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-accent-ink"
           />
           <select
+            aria-label="Pose for new progress photo"
             value={form.pose}
             onChange={(e) => updateForm({ pose: e.target.value as ProgressPhotoPose })}
             className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
@@ -658,6 +659,7 @@ function ProgressPhotosView() {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="ol-card-title text-ink">Compare</h2>
           <select
+            aria-label="Pose to compare progress photos"
             value={comparePose}
             onChange={(e) => setComparePose(e.target.value as ProgressPhotoPose)}
             className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"

@@ -941,6 +941,7 @@ export default function WorkoutHome() {
                         <div className="flex items-center justify-between py-1">
                           <span className="text-sm text-ink">Weight adaptation</span>
                           <select
+                            aria-label={`Weight adaptation for ${template.name}`}
                             className="rounded border border-ink/20 bg-base px-2 py-1 text-sm"
                             disabled={templateOptions[template.id]?.regenerate || false}
                             value={templateOptions[template.id]?.weightAdaptation || 'original_template'}

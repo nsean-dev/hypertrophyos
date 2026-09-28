@@ -430,6 +430,8 @@ describe('Body progress photos', () => {
     expect(screen.getByText('No progress photos yet')).toBeVisible()
     expect(screen.getByText('No front comparison yet')).toBeVisible()
     expect(screen.queryByRole('img', { name: /progress photo/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Pose for new progress photo' })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Pose to compare progress photos' })).toBeVisible()
   })
 
   it('shows one photo without offering a before/after comparison and deletes it locally', async () => {

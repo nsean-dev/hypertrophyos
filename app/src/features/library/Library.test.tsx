@@ -170,6 +170,14 @@ describe('Library exercise entries', () => {
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
   })
 
+  it('gives every exercise filter its visible accessible name', () => {
+    renderLibrary()
+
+    for (const name of ['Muscle group', 'Equipment', 'Level', 'Mechanic', 'Force', 'Category', 'Sort by']) {
+      expect(screen.getByRole('combobox', { name })).toBeVisible()
+    }
+  })
+
   it('starts with completed-workout frequency, shows the count, and allows A–Z sorting', async () => {
     const user = userEvent.setup()
     vi.mocked(useCompletedExerciseCounts).mockReturnValue(new Map([

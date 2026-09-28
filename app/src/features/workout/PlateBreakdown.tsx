@@ -22,7 +22,7 @@ export default function PlateBreakdown({
       Plates: <span className="text-muted">{list.join(' · ')}</span>{' '}
       <span className="text-muted-deep">per side</span>
       {Math.abs(r.remainder) > 0.01 && (
-        <span className="text-brand">
+        <span className="text-ink">
           {' '}
           — loads {Number(r.achieved.toFixed(1))} {units}
         </span>

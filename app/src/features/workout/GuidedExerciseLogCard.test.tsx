@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps } from 'react'
 import type { Exercise, ExerciseSet, PlanConfig, WorkoutExercise } from '../../types'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 
@@ -22,7 +22,9 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('react-router', () => ({
-  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({ to, children, ...props }: ComponentProps<'a'> & { to: string }) => (
+    <a href={to} {...props}>{children}</a>
+  ),
 }))
 
 vi.mock('dexie-react-hooks', () => ({
@@ -204,6 +206,18 @@ describe('GuidedExerciseLogCard', () => {
     expect(previousSets).toHaveTextContent('7')
     expect(previousSets).toHaveTextContent('77.5 kg')
     expect(previousSets).toHaveTextContent('2')
+  })
+
+  it('allows a long exercise title to wrap in the guided workout header', () => {
+    const longName = 'Single-Arm Chest-Supported Neutral-Grip Dumbbell Row'
+    mocks.getExercise.mockReturnValue({ ...exercise, name: longName })
+
+    renderCard()
+
+    const title = screen.getByRole('link', { name: longName })
+    expect(title).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    expect(title).not.toHaveClass('truncate')
+    expect(screen.getByText('0 sets').parentElement).toHaveClass('shrink-0')
   })
 
   it('shows why the generator selected the exercise', async () => {

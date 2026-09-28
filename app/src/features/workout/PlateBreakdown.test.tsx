@@ -56,6 +56,7 @@ describe('PlateBreakdown', () => {
     renderBreakdown({ weightDisplay: 61, availablePlatesKg: [10, 5] })
 
     expectBreakdownText('Plates: 10 · 10 per side — loads 60 kg')
+    expect(screen.getByText('— loads 60 kg')).toHaveClass('text-ink')
   })
 
   it.each([

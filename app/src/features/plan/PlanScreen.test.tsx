@@ -1577,6 +1577,10 @@ describe('PlanScreen plan input edges', () => {
 
     await user.click(screen.getByRole('button', { name: 'Days' }))
     await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    const programDayRow = screen.getByRole('button', { name: 'Replace Barbell Bench Press' }).closest('li')
+    const programDayTitle = programDayRow?.querySelector('p.text-sm')
+    expect(programDayTitle).toHaveClass('min-w-0', 'break-words')
+    expect(programDayTitle).not.toHaveClass('truncate')
     await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
     const replacementPicker = screen.getByText('Choose a similar exercise').parentElement
     if (!replacementPicker) throw new Error('Replacement picker was not rendered')
@@ -1687,6 +1691,46 @@ describe('PlanScreen plan input edges', () => {
     })
   }, 15_000)
 
+  it('keeps a long exercise name readable in the narrow program-day editor layout', async () => {
+    const program = makeProgram({ id: 'prog-long-name', name: 'Long name program' })
+    const template = makeTemplate(program, { id: 'wt-long-name', name: 'Upper day' })
+    const longExerciseName = 'Single-Arm Chest-Supported Neutral-Grip Dumbbell Row'
+    const slot: TemplateExercise = {
+      id: 'te-long-name',
+      templateId: template.id,
+      exerciseId: longExerciseName,
+      orderIndex: 0,
+      isFocus: false,
+      supersetGroup: null,
+      targetSets: 3,
+      targetReps: 10,
+      targetWeightKg: null,
+      restSeconds: 90,
+    }
+    vi.mocked(useLiveQuery).mockImplementation((query) => {
+      const source = String(query)
+      if (source.includes('listProgramSummaries')) return [{ program, dayCount: 1 }]
+      if (source.includes('listProgramDaySummaries')) return [{ template, exerciseCount: 1 }]
+      if (source.includes('getTemplateExercises')) return [slot]
+      if (source.includes('listTemplateSummaries') || source.includes('listGymProfileSummaries')) return []
+      return undefined
+    })
+    const user = userEvent.setup()
+
+    render(<PlanScreen />)
+
+    await user.click(screen.getByRole('button', { name: 'Days' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+
+    const replace = screen.getByRole('button', { name: `Replace ${longExerciseName}` })
+    const row = replace.closest('li')
+    const title = row?.querySelector('p.text-sm')
+    expect(title).toHaveTextContent(longExerciseName)
+    expect(title).toHaveClass('min-w-0', 'break-words')
+    expect(title).not.toHaveClass('truncate')
+    expect(title?.parentElement).toHaveClass('flex-col')
+  })
+
   it('edits future program cadence and goal settings without changing program days', async () => {
     const program: Program = {
       id: 'prog-1',
@@ -1718,6 +1762,14 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Edit settings' }))
+    const programMuscleButtons = screen.getAllByRole('button', {
+      name: 'Add program focus point to Chest',
+    })
+    const programMuscleRow = programMuscleButtons[programMuscleButtons.length - 1]?.parentElement?.parentElement
+    const programMuscleLabel = programMuscleRow?.querySelector('span')
+    expect(programMuscleLabel).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    expect(programMuscleLabel).not.toHaveClass('truncate')
+
     const programFocusSearches = screen.getAllByRole('searchbox', {
       name: 'Search program focus exercises',
     })
@@ -1725,6 +1777,9 @@ describe('PlanScreen plan input edges', () => {
     const programFocusChoices = screen.getAllByRole('button', {
       name: 'Select Barbell Deadlift as program focus exercise',
     })
+    const programFocusName = programFocusChoices[programFocusChoices.length - 1]?.querySelector('span')
+    expect(programFocusName).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    expect(programFocusName).not.toHaveClass('truncate')
     await user.click(programFocusChoices[programFocusChoices.length - 1])
     await user.clear(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }))
     await user.type(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }), '6')

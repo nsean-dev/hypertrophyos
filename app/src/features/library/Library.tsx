@@ -405,8 +405,9 @@ export default function Library({
       {/* Filter Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         <div>
-          <label className="ol-row-label mb-1 block text-muted-deep">Muscle group</label>
+          <label className="ol-row-label mb-1 block text-muted-deep" htmlFor="library-filter-muscle-group">Muscle group</label>
           <select
+            id="library-filter-muscle-group"
             value={muscleId ?? ''}
             onChange={(e) => setMuscleId(e.target.value ? Number(e.target.value) : null)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
@@ -421,8 +422,9 @@ export default function Library({
         </div>
 
         <div>
-          <label className="ol-row-label mb-1 block text-muted-deep">Equipment</label>
+          <label className="ol-row-label mb-1 block text-muted-deep" htmlFor="library-filter-equipment">Equipment</label>
           <select
+            id="library-filter-equipment"
             value={equipment ?? ''}
             onChange={(e) => setEquipment(e.target.value || null)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
@@ -437,8 +439,9 @@ export default function Library({
         </div>
 
         <div>
-          <label className="ol-row-label mb-1 block text-muted-deep">Level</label>
+          <label className="ol-row-label mb-1 block text-muted-deep" htmlFor="library-filter-level">Level</label>
           <select
+            id="library-filter-level"
             value={level ?? ''}
             onChange={(e) => setLevel(e.target.value as Exercise['level'] || null)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
@@ -453,8 +456,9 @@ export default function Library({
         </div>
 
         <div>
-          <label className="ol-row-label mb-1 block text-muted-deep">Mechanic</label>
+          <label className="ol-row-label mb-1 block text-muted-deep" htmlFor="library-filter-mechanic">Mechanic</label>
           <select
+            id="library-filter-mechanic"
             value={mechanic ?? ''}
             onChange={(e) => setMechanic(e.target.value as Exercise['mechanic'] || null)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
@@ -469,8 +473,9 @@ export default function Library({
         </div>
 
         <div>
-          <label className="ol-row-label mb-1 block text-muted-deep">Force</label>
+          <label className="ol-row-label mb-1 block text-muted-deep" htmlFor="library-filter-force">Force</label>
           <select
+            id="library-filter-force"
             value={force ?? ''}
             onChange={(e) => setForce(e.target.value as Exercise['force'] || null)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"
@@ -485,8 +490,9 @@ export default function Library({
         </div>
 
         <div>
-          <label className="ol-row-label mb-1 block text-muted-deep">Category</label>
+          <label className="ol-row-label mb-1 block text-muted-deep" htmlFor="library-filter-category">Category</label>
           <select
+            id="library-filter-category"
             value={category ?? ''}
             onChange={(e) => setCategory(e.target.value || null)}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink focus:border-accent focus:ring-2 focus:ring-accent/20"

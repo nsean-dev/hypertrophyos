@@ -1116,6 +1116,7 @@ describe('WorkoutHome paused sessions', () => {
     if (!row) throw new Error('Saved workout row was not rendered')
     expect(within(row).getByText('1 exercise · tap to start')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Edit' }))
+    expect(within(row).getByRole('combobox', { name: 'Weight adaptation for Upper day' })).toHaveValue('original_template')
     const regenerateToggle = screen.getByRole('button', { name: 'Generate fresh workout from current recovery' })
     const regenerateSpans = regenerateToggle.querySelectorAll('span')
     expect(regenerateSpans[1]).toHaveClass('bg-raised')

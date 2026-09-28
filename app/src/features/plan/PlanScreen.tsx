@@ -1704,7 +1704,7 @@ function ProgramEmphasisFields({
             const blocked = points === 0 && focusPointsUsed >= PROGRAM_FOCUS_POINT_LIMIT
             return (
               <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-base-deep px-3 py-2">
-                <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
+                <span className="min-w-0 flex-1 break-words text-sm text-ink">{muscle.name}</span>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -1826,11 +1826,11 @@ function ProgramFocusExerciseFields({
               aria-label={`${selected ? 'Remove' : 'Select'} ${exercise.name} as program focus exercise`}
               disabled={disabled || (!selected && value.length >= MAX_FOCUS_EXERCISES)}
               onClick={() => toggle(exercise.id)}
-              className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
                 selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
               }`}
             >
-              <span className="min-w-0 truncate">{exercise.name}</span>
+              <span className="min-w-0 flex-1 break-words">{exercise.name}</span>
               <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                 {selected ? 'Selected' : 'Select'}
               </span>
@@ -2419,8 +2419,8 @@ function ProgramDayEditor({
             const disabled = replacementBusy != null || exerciseBusy || structuralBusy != null
             return (
               <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                  <p className="min-w-0 break-words text-sm font-medium text-ink">{exerciseName}</p>
                   <div className="flex shrink-0 gap-1.5">
                     <Button
                       type="button"
