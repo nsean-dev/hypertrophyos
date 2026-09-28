@@ -3,6 +3,8 @@
 **Decision date:** 2026-06-27  
 **Direction:** publish HypertrophyOS as a free, installable web app/PWA first; keep GitHub as the open-source home; add optional account sync only after the local-first workout loop is polished.
 
+**Current hosting status:** local-only/Tailscale preview is a temporary iPhone testing setup, not a change to the public free-PWA launch goal. Automatic Cloudflare deployment is not currently enabled; public hosting remains a deliberate launch step after validation.
+
 This plan answers the product/distribution question: "How do we push this app in the most-free direction while still making it feel like Fitbod or MacroFactor: open app, start workout, end session, keep the log forever?"
 
 ## Current reality

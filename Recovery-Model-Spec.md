@@ -135,7 +135,7 @@ These are deliberately conservative and centralized in one config table so they 
 - **Partial reps:** each recorded partial contributes a fixed 0.5 load-rep credit when the set also
   has positive full reps. The shared rule is deliberately conservative and centralized so it can be
   tuned later without changing logged source rows.
-- **Missing secondary muscles** (272 exercises): until backfilled, those exercises only fatigue primaries — under-counts assisting muscles. This is exactly why the §Dataset-Profile cleanup matters.
+- **Source rows without secondary muscles** (272 exercises): normalization adds conservative, app-authored secondary links for 199 rows; the other 73 were reviewed and remain primary-only because an assisting muscle could not be assigned confidently. Only normalized links contribute fatigue, so ambiguous rows may still under-count assisting work rather than inventing it.
 - **Future-dated rows:** ignore sets with `logged_at > now`; they are not yet elapsed fatigue events and must not alter current fatigue, capacity, or `last_trained_at`.
 - **Lookback window:** only sum sets from the last ~10 days; older sets have decayed to negligible fatigue, so ignoring them is safe and cheap.
 - **Recompute trigger:** recompute on app open, after logging a set, and on a timer while the app is open (decay is continuous in time).

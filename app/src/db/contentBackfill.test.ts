@@ -140,6 +140,20 @@ describe('content backfill invariants', () => {
     }
   })
 
+  it('records exactly one review outcome for every source secondary-muscle gap', () => {
+    const sourceGapIds = (rawExercises as SourceExercise[])
+      .filter((exercise) => (exercise.secondaryMuscles ?? []).length === 0)
+      .map((exercise) => exercise.id)
+      .sort()
+    const backfillIds = Object.keys(SECONDARY_MUSCLE_BACKFILL)
+    const reviewedPrimaryOnlyIds = [...SECONDARY_MUSCLE_NO_LINK_REVIEW]
+
+    expect(sourceGapIds).toHaveLength(272)
+    expect(backfillIds).toHaveLength(199)
+    expect(reviewedPrimaryOnlyIds).toHaveLength(73)
+    expect([...backfillIds, ...reviewedPrimaryOnlyIds].sort()).toEqual(sourceGapIds)
+  })
+
   it('keeps representative rows wired into each exported backfill contract', () => {
     expect(FORCE_BACKFILL.Balance_Board, 'FORCE_BACKFILL id "Balance_Board"').toBe('static')
     expect(

@@ -92,7 +92,7 @@ stack.
 
 Full detail in `Data-Model.md`. Entities:
 
-- **Content:** `Exercise`, `ExerciseMuscle` (weighted primary 1.0 / secondary 0.5 links to `MuscleGroup`), `ExerciseImage`, `Equipment`, `MuscleGroup` (14 fixed).
+- **Content:** `Exercise`, `ExerciseMuscle` (weighted primary 1.0 / secondary 0.5 links to `MuscleGroup`), `ExerciseImage`, and `MuscleGroup` (14 fixed). Equipment is a normalized label vocabulary stored directly on exercises and plan/profile records, not a separate content entity or Dexie table.
 - **Config:** `PlanConfig`, `GymProfile` + `GymEquipment`, `BodyMetric` snapshots, `ExerciseFeedback` preferences.
 - **Logging (core):** `Workout` → `WorkoutExercise` → `ExerciseSet` (one logical set/rest-period
   unit) → optional ordered `SetSegment` children for drop/myo bouts. The workout CSV preserves the
