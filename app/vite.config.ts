@@ -172,6 +172,8 @@ function publicAssetsPlugin(): Plugin {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), cspPlugin(), publicAssetsPlugin()],
+  // Lets `tailscale serve` reach `npm run preview` so an iPhone on the tailnet can install the app.
+  preview: { allowedHosts: [".ts.net"] },
   build: {
     copyPublicDir: false,
   },
