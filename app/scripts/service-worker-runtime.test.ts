@@ -7,6 +7,7 @@ import { cacheImageUrls, RUNTIME_CACHE_NAME } from '../src/lib/offlineImages'
 const SERVICE_WORKER_SOURCE = readFileSync(join(process.cwd(), 'public/sw.js'), 'utf8')
 
 afterEach(() => {
+  vi.useRealTimers()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })
@@ -81,19 +82,33 @@ describe('service worker runtime', () => {
  * away offline support for the WHOLE app, including the handful of shell files that are what let it
  * launch without a network at all. Images are optional reference photos; the shell is not.
  */
-function loadInstallHandler(options: { failImages?: boolean; imageCount?: number } = {}) {
+function loadInstallHandler(options: {
+  failImages?: boolean
+  imageCount?: number
+  stallImage?: string
+} = {}) {
   const imagePaths = Array.from(
     { length: options.imageCount ?? 2 },
     (_, i) => `/exercise-images/e${i}/0.jpg`,
   )
   const listeners = new Map<string, (event: { waitUntil: (p: Promise<unknown>) => void }) => void>()
   const added: string[] = []
+  const attempted: string[] = []
   const addedAll: string[][] = []
+  const stalledSignals: AbortSignal[] = []
+  const warn = vi.fn()
   const shellCache = {
     addAll: vi.fn(async (paths: string[]) => {
       addedAll.push([...paths])
     }),
-    add: vi.fn(async (path: string) => {
+    add: vi.fn(async (request: string | Request) => {
+      const path = typeof request === 'string' ? request : new URL(request.url).pathname
+      attempted.push(path)
+      if (path === options.stallImage && typeof request !== 'string') {
+        stalledSignals.push(request.signal)
+        // Simulate an underlying cache request that never settles, even after abort.
+        return new Promise<void>(() => {})
+      }
       if (options.failImages && path.includes('/exercise-images/')) {
         throw new Error('network blip')
       }
@@ -133,12 +148,16 @@ function loadInstallHandler(options: { failImages?: boolean; imageCount?: number
     caches,
     self,
     URL: globalThis.URL,
-    console: { warn: vi.fn(), log: vi.fn() },
+    Request: globalThis.Request,
+    AbortController: globalThis.AbortController,
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    console: { warn, log: vi.fn() },
   })
 
   const handler = listeners.get('install')
   if (!handler) throw new Error('service worker did not register an install handler')
-  return { handler, shellCache, caches, self, added, addedAll }
+  return { handler, shellCache, caches, self, added, attempted, addedAll, stalledSignals, warn }
 }
 
 describe('service worker install', () => {
@@ -182,6 +201,30 @@ describe('service worker install', () => {
     expect(added).toHaveLength(imageCount)
     expect(new Set(added).size).toBe(imageCount)
     expect(added).toContain('/exercise-images/e76/0.jpg')
+  })
+
+  it('aborts a stalled photo and continues attempting later photos and batches', async () => {
+    vi.useFakeTimers()
+    const imageCount = 29
+    const stalledImage = '/exercise-images/e2/0.jpg'
+    const { handler, added, attempted, stalledSignals, self, warn } = loadInstallHandler({
+      imageCount,
+      stallImage: stalledImage,
+    })
+    let pending: Promise<unknown> = Promise.resolve()
+    handler({ waitUntil: (p) => { pending = p } })
+
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stalledSignals).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(15_000)
+    await expect(pending).resolves.not.toThrow()
+
+    expect(stalledSignals[0].aborted).toBe(true)
+    expect(attempted).toHaveLength(imageCount)
+    expect(attempted).toContain('/exercise-images/e28/0.jpg')
+    expect(added).toHaveLength(imageCount - 1)
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('1/29'))
+    expect(self.skipWaiting).toHaveBeenCalled()
   })
 
   it('keeps the active worker on its shell while a newer worker is waiting, even when online', async () => {

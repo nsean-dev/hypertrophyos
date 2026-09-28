@@ -6,6 +6,8 @@ const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${CACHE_BUILD_ID}`
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
 const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
 const EXERCISE_IMAGE_PATH_PREFIX = '/exercise-images/'
+// Keep one stalled photo request from holding the sequential install batches forever.
+const EXERCISE_IMAGE_REQUEST_TIMEOUT_MS = 15_000
 // Production builds replace this marker with all bundled exercise-image paths.
 const EXERCISE_IMAGE_SHELL = []
 // Production builds replace this marker with every emitted application asset.
@@ -35,6 +37,25 @@ const CORE_SHELL = [...APP_SHELL, ...BUILD_ASSET_SHELL]
 // not pruned on the next activation.
 const ALL_SHELL_ENTRIES = [...CORE_SHELL, ...EXERCISE_IMAGE_SHELL]
 const SHELL_PATHS = new Set(ALL_SHELL_ENTRIES)
+
+async function cacheExerciseImage(cache, path) {
+  const controller = new AbortController()
+  let timeoutId
+  try {
+    const addPromise = cache.add(
+      new Request(new URL(path, self.location.origin), { signal: controller.signal }),
+    )
+    const timeoutPromise = new Promise((_, reject) => {
+      timeoutId = setTimeout(() => {
+        controller.abort()
+        reject(new Error('Exercise image cache request timed out'))
+      }, EXERCISE_IMAGE_REQUEST_TIMEOUT_MS)
+    })
+    return await Promise.race([addPromise, timeoutPromise])
+  } finally {
+    if (timeoutId !== undefined) clearTimeout(timeoutId)
+  }
+}
 
 async function removeStaleShellEntries() {
   const cache = await caches.open(SHELL_CACHE)
@@ -78,7 +99,9 @@ async function precacheShell() {
   for (let start = 0; start < EXERCISE_IMAGE_SHELL.length; start += IMAGE_BATCH_SIZE) {
     const batch = EXERCISE_IMAGE_SHELL.slice(start, start + IMAGE_BATCH_SIZE)
     attempted += batch.length
-    const settled = await Promise.allSettled(batch.map((path) => cache.add(path)))
+    const settled = await Promise.allSettled(
+      batch.map((path) => cacheExerciseImage(cache, path)),
+    )
     cached += settled.filter((result) => result.status === 'fulfilled').length
   }
   const results = { length: attempted }
