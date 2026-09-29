@@ -8,8 +8,10 @@ product description, not a jurisdiction-specific legal privacy policy.*
 - Before onboarding is completed and from Settings, users can open a same-origin data-handling
   notice. The notice is a static, readable page included in the public build and offline app shell.
 - Describe the current sources precisely: user records and progress photos in IndexedDB, the
-  active rest-timer deadline/workout id in localStorage, and public app/exercise assets in browser
-  caches. No account, built-in analytics or ad SDK, or automatic workout/photo upload exists.
+  active rest-timer deadline/workout id in localStorage, and public app/instruction assets in
+  browser caches. Public builds omit inherited exercise photos while rights are unverified;
+  older installed versions may retain cached copies that Settings can clear. No account,
+  built-in analytics or ad SDK, or automatic workout/photo upload exists.
 - Explain that CSV/JSON downloads are user-initiated, full JSON backups contain progress photos,
   separately downloaded files remain the user's responsibility, and a chosen host may process
   ordinary HTTP metadata. A public operator must supply its own identity, contact, and host-specific

@@ -2,7 +2,9 @@
 
 *Profiling of the actual dataset (`exercises.json`, mirrored into
 `app/src/data/exercises.json`) to confirm it is buildable and to lock in the
-muscle taxonomy. Base source: yuhonas/free-exercise-db, Unlicense/public domain.
+muscle taxonomy. Metadata base: yuhonas/free-exercise-db, whose repository
+declares the Unlicense for its original work. Inherited photo rights are
+unverified; see `LICENSES.md`.
 Project-authored additions are marked with `source: "hypertrophyos"`.*
 
 ---
@@ -151,8 +153,9 @@ compound lower-body work.
    exercise-name coverage after aliases plus the two project-authored entries.
 3. Outstanding cleanup:
    - Keep the secondary-muscle review ledger aligned if the upstream source snapshot changes; do not force links onto the 73 primary-only rows without new evidence.
-   - Validate the bundled exercise-photo catalog on real devices, including
-     install quota, service-worker update, and eviction behavior.
+   - Establish redistribution rights or replace the inherited exercise-photo
+     catalog before re-enabling it in public builds; then validate install
+     quota, service-worker update, and eviction behavior on real devices.
    - Add exact photos for project-authored text-only entries when licensed
      assets are available.
    - Keep the force/mechanic review ledgers aligned if the upstream source snapshot changes; add a positive classification only with new movement-pattern evidence.
@@ -164,9 +167,7 @@ compound lower-body work.
 - `exercises.json` - root design-side copy of the 875-exercise dataset.
 - `app/src/data/exercises.json` - app runtime copy of the same dataset.
 - Images retain their upstream relative paths in the source JSON, while the
-  production build bundles all 1,746 upstream static images under
-  `app/public/exercise-images/`. The production service worker attempts to
-  precache them in bounded batches after the app shell; network or CacheStorage
-  failures can leave some images unavailable offline even when installation
-  succeeds. Exercise Detail and Library can warm the runtime cache; authored
-  text-only entries remain image-free. See `Offline-Content-Spec.md`.
+  1,746 upstream static images remain checked in under
+  `app/public/exercise-images/` for local review. Public builds omit the files,
+  disable photo requests, and render placeholders while rights are unverified.
+  Authored text-only entries remain image-free. See `Offline-Content-Spec.md`.

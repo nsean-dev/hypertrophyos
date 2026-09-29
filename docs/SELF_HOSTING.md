@@ -122,10 +122,11 @@ release. The automated build check cannot replace this device-level validation.
 
 ## Current Offline Limitations
 
-- Exercise photos are included in the static build and precached by the
-  production service worker. Exercise Detail and Library can still create
-  optional runtime-cache copies, but the browser may evict those derived copies;
-  validate install quota, updates, and eviction on target devices.
+- Inherited exercise photos are **not** included in distributable static
+  builds while their rights remain unverified. The app shows placeholders,
+  and the public worker makes no photo requests. Older installed versions may
+  have saved photo-cache copies; Settings can clear those. Validate offline
+  launch, updates, and storage eviction on target devices.
 - There is no cloud sync yet. Export a full JSON backup before clearing browser
   data, moving devices, or changing self-hosted domains. CSV export remains useful
   for set-level analysis, but the JSON backup preserves more app state.

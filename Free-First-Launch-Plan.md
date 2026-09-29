@@ -43,7 +43,7 @@ Build tasks before public PWA launch:
 
 - First-run onboarding is implemented for goal, experience, split, equipment, schedule, units, and bodyweight; continue with real-device polish.
 - In-app install/storage guidance, an explicit same-device data explanation, a browser-supported install prompt captured at app boot (so it is still available when the lazy Settings route opens), and a post-workout backup reminder are implemented; iOS Safari/Android Chrome behavior still needs real-device validation.
-- First install/update caches the launch-critical shell first, then attempts all 1,746 bundled exercise photos in bounded, best-effort batches during service-worker installation. Installation waits for those attempts to settle, so the full-catalog offline choice can delay first install and updates on iPhone; photo failures do not reject the shell install. Selected-photo preparation remains an optional retry before a planned offline session.
+- The prior full-catalog photo-offline preference is suspended for public builds while image rights remain unverified. The 1,746 checked-in photos stay available for local development review, but public builds omit them, render placeholders, and perform no photo precaching or preparation. Re-enable photo distribution only after rights are established or replacements are cleared.
 - Installed PWAs surface a waiting service-worker update in Settings; the user can activate it explicitly, and the app reloads only after the new worker controls the page without touching local data. Each build precaches its generated app assets in a build-specific shell cache, so installing a waiting worker cannot mix a new root/asset set into the currently active worker before the user applies the update.
 - Settings now reports whether the browser is protecting local storage and lets the user retry the persistence request; this is advisory only and does not replace JSON backups.
 - Settings also shows the browser's read-only origin storage usage/quota estimate with an 80% low-space warning and a manual refresh; it does not measure only workout data or guarantee protection from eviction.
@@ -56,7 +56,7 @@ Build tasks before public PWA launch:
   downloaded backups and host-side logs are outside that action. This factual notice does not replace
   the public host operator's identity/contact details and jurisdiction-specific legal review.
 - Test iOS Safari install first, then Android Chrome; on both, verify offline launch, workout logging, suspend/reopen, and reload persistence.
-- The complete 873-row upstream exercise-photo catalog is bundled and emitted with the production build, and the worker attempts all 1,746 images during install/update. A successful install guarantees the app shell, not every photo: network failures or browser quota can leave gaps. Successful online views may enter the runtime cache when storage allows; Exercise Detail/Library offer explicit preparation controls. Service-worker updates reconcile the app shell while retaining user-prepared runtime photos. Real-device iPhone first-install latency, quota, update, and eviction validation remain launch follow-up work.
+- The public deployment check must reject inherited exercise photos in emitted files and the service-worker precache. Previously installed photo caches can be cleared in Settings; updating to a photo-free build removes older app-shell caches, not user workout data. Real-device iPhone install, update, quota, and eviction validation remain launch follow-up work.
 
 Exit criteria:
 

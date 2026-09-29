@@ -70,15 +70,18 @@ and achievements are derived and rebuildable.
 
 ## Data & licensing
 
-- Exercise dataset: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
-  (yuhonas) - **Unlicense** / public domain. 873 upstream exercises with 2 photos each,
-  plus 2 HypertrophyOS-authored text-only entries.
+- Exercise metadata: [free-exercise-db](https://github.com/yuhonas/free-exercise-db)
+  (yuhonas), whose repository declares the **Unlicense** for its original work.
+  There are 873 upstream exercises with 2 photos each, plus 2
+  HypertrophyOS-authored text-only entries.
 - Exercise images from pinned free-exercise-db commit
-  `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` are bundled under
-  `public/exercise-images/`. The production service worker attempts to precache
-  the catalog after the core app shell; image caching is best-effort, and any
-  missed image is fetched on its first successful online view. The app's normal
-  image URLs are same-origin.
+  `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` remain checked in under
+  `public/exercise-images/` for local review. Distributable builds omit those
+  files, render accessible placeholders, and disable photo caching while rights
+  remain unverified.
+- The inherited photos' redistribution rights are **unverified**. The
+  [original source warns that it did not own their copyright](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images).
+  See `../LICENSES.md` before any public photo-bearing release.
 - If wger-derived enrichment is added later, keep attribution and share-alike
   tracking for the CC-BY-SA 4.0 data.
 

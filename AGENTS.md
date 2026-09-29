@@ -81,7 +81,7 @@ Design docs are at the **repo root**. Reconcile against them before coding — d
 - ✅ **P1 — Tracker:** library, logging, rest timer, history, CSV import/export, Dexie. *(committed)*
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
-- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md` and the market grocery list in `Competitive-Research-Grocery-List.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The full upstream exercise-photo catalog is bundled; real-device install/quota/update/eviction validation remains.
+- ⬜ **P4 — Local-first parity & PWA:** continue the free-first plan in `Free-First-Launch-Plan.md` and the market grocery list in `Competitive-Research-Grocery-List.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The upstream exercise-photo catalog remains checked in for local review but is excluded from public builds pending rights clearance; real-device install/quota/update/eviction validation remains.
 - ⬜ **P5 — Native/platform & optional sync/community:** accounts/sync, app stores, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
 - ⬜ **Content/data tasks:** enrich the remaining secondary-muscle rows, validate the bundled exercise-image catalog on real devices, and fill remaining instruction/mechanic/force metadata gaps.
 
@@ -95,7 +95,7 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 - **If design is wrong/missing:** update the design doc *and* note it in `PROGRESS.md`. Don't silently diverge.
 - **Tests:** each engine/helper has unit tests; use the worked examples in the spec docs as fixtures. Keep `npm --prefix app run test` green.
 - **Commits:** small, focused, reference the phase/feature.
-- **Licensing:** core dataset is Unlicense (public domain). wger-derived data is CC-BY-SA 4.0 — keep a `LICENSES`/attribution file. *(Not legal advice.)*
+- **Licensing:** the base dataset repository declares the Unlicense for its original work, but the inherited exercise photos have unverified rights; do not call those images public domain. wger-derived data is CC-BY-SA 4.0 — keep `LICENSES.md`/`ATTRIBUTION.md` current. *(Not legal advice.)*
 - **Repeatable workflows:** Codex-readable project skills in `.agents/skills/` (`spec-driven-build`, `source-command-design-sync`, `feature-build`); portable workflow notes in `.agents/workflows/` including `loop.md`. Legacy Claude slash commands remain in `.claude/commands/` (`/implement-next-phase`, `/design-sync`, `/log-progress`, `/loop`).
 
 ---
