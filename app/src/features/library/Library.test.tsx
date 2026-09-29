@@ -6,13 +6,14 @@ import userEvent from '@testing-library/user-event'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { ComponentProps } from 'react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createCustomExercise } from '../../db/operations'
+import type { Exercise } from '../../types'
 import { useCompletedExerciseCounts } from './useCompletedExerciseCounts'
 import Library from './Library'
 
 const testData = vi.hoisted(() => {
-  const press = {
+  const press: Exercise = {
     id: 'incline-dumbbell-press',
     name: 'Incline Dumbbell Press',
     aliases: ['DB Press', 'Élévation DB'],
@@ -30,7 +31,7 @@ const testData = vi.hoisted(() => {
     isCustom: false,
     source: 'test',
   }
-  const squat = {
+  const squat: Exercise = {
     id: 'bodyweight-squat',
     name: 'Bodyweight Squat',
     force: 'push',
@@ -47,7 +48,7 @@ const testData = vi.hoisted(() => {
     isCustom: false,
     source: 'test',
   }
-  const bike = {
+  const bike: Exercise = {
     id: 'stationary-bike',
     name: 'Stationary Bike',
     force: null,
@@ -66,6 +67,11 @@ const testData = vi.hoisted(() => {
     exercises: [press, squat, bike],
     equipment: ['dumbbell'],
   }
+})
+
+const baselineExercises = [...testData.exercises]
+afterEach(() => {
+  testData.exercises.splice(0, testData.exercises.length, ...baselineExercises)
 })
 
 const offlineImageMocks = vi.hoisted(() => ({
@@ -177,6 +183,84 @@ describe('Library exercise entries', () => {
       expect(screen.getByRole('combobox', { name })).toBeVisible()
     }
   })
+
+  it('shows exercises before advanced controls on a narrow screen and reopens them accessibly', async () => {
+    const user = userEvent.setup()
+    const originalWidth = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    try {
+      renderLibrary()
+
+      const filters = screen.getByRole('button', { name: 'Filters' })
+      const offline = screen.getByRole('button', { name: /Offline photos/ })
+      expect(filters).toHaveAttribute('aria-expanded', 'false')
+      expect(offline).toHaveAttribute('aria-expanded', 'false')
+      expect(screen.getByRole('combobox', { name: 'Muscle group', hidden: true })).not.toBeVisible()
+      expect(screen.getByRole('button', { name: 'Save filtered photos offline', hidden: true })).not.toBeVisible()
+      expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
+      expect(screen.getByRole('combobox', { name: 'Sort by' })).toBeVisible()
+
+      await user.click(filters)
+      await user.click(offline)
+      expect(filters).toHaveAttribute('aria-expanded', 'true')
+      expect(offline).toHaveAttribute('aria-expanded', 'true')
+      expect(screen.getByRole('combobox', { name: 'Muscle group' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Save filtered photos offline' })).toBeVisible()
+
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Muscle group' }), '1')
+      await user.click(filters)
+      expect(filters).toHaveAttribute('aria-expanded', 'false')
+      expect(filters).toHaveTextContent('1 active')
+      expect(screen.getByText('Muscle: Chest')).toBeVisible()
+      await user.click(filters)
+      expect(screen.getByRole('combobox', { name: 'Muscle group' })).toHaveValue('1')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth })
+    }
+  })
+
+  it('renders ranked exercises in batches and resets the batch when search changes', async () => {
+    const user = userEvent.setup()
+    const extras = Array.from({ length: 60 }, (_, index) => ({
+      ...testData.exercises[0],
+      id: `extra-${index}`,
+      name: `Extra exercise ${String(index).padStart(2, '0')}`,
+      images: [`extra-${index}/start.jpg`],
+    }))
+    testData.exercises.push(...extras)
+    try {
+      vi.mocked(useCompletedExerciseCounts).mockReturnValue(new Map([['extra-59', 300]]))
+      renderLibrary()
+
+      const cards = () => within(screen.getByRole('list')).getAllByRole('button')
+      expect(screen.getByText('Showing 50 of 63 exercises')).toBeVisible()
+      expect(cards()).toHaveLength(50)
+      expect(cards()[0]).toHaveTextContent('Extra exercise 59')
+
+      await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
+      expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Show 13 more exercises' }))
+      expect(screen.getByText('Showing 63 of 63 exercises')).toBeVisible()
+      expect(cards()).toHaveLength(63)
+      expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
+
+      await user.type(screen.getByPlaceholderText('Search exercises...'), 'Extra exercise')
+      await waitFor(() => expect(screen.getByText('Showing 50 of 60 exercises')).toBeVisible())
+      expect(cards()).toHaveLength(50)
+      expect(screen.getByRole('button', { name: 'Show 10 more exercises' })).toBeVisible()
+
+      await user.click(screen.getByRole('button', { name: 'Clear search' }))
+      await waitFor(() => expect(screen.getByText('Showing 50 of 63 exercises')).toBeVisible())
+      expect(cards()).toHaveLength(50)
+
+      await user.click(screen.getByRole('button', { name: 'Show 13 more exercises' }))
+      await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'alphabetical')
+      expect(screen.getByText('Showing 50 of 63 exercises')).toBeVisible()
+      expect(cards()).toHaveLength(50)
+    } finally {
+      testData.exercises.splice(testData.exercises.length - extras.length, extras.length)
+    }
+  }, 15000)
 
   it('starts with completed-workout frequency, shows the count, and allows A–Z sorting', async () => {
     const user = userEvent.setup()

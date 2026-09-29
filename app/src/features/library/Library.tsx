@@ -16,6 +16,13 @@ import type { Exercise, Region } from '../../types'
 import CustomExerciseForm from './CustomExerciseForm'
 import { useCompletedExerciseCounts } from './useCompletedExerciseCounts'
 
+const LIBRARY_BATCH_SIZE = 50
+const WIDE_LIBRARY_BREAKPOINT = 640
+
+function wideLibraryViewport(): boolean {
+  return typeof window !== 'undefined' && window.innerWidth >= WIDE_LIBRARY_BREAKPOINT
+}
+
 /**
  * Browse / search the bundled and local exercise library. When opened with ?pick=<workoutId>
  * it acts as an exercise picker that adds the tapped exercise to that workout.
@@ -42,6 +49,9 @@ export default function Library({
   const [category, setCategory] = useState<string | null>(null)
   const [region, setRegion] = useState<Region | null>(null)
   const [sort, setSort] = useState<LibrarySort>('most_completed')
+  const [filtersOpen, setFiltersOpen] = useState(wideLibraryViewport)
+  const [offlineOpen, setOfflineOpen] = useState(wideLibraryViewport)
+  const [visiblePage, setVisiblePage] = useState({ key: '', count: LIBRARY_BATCH_SIZE })
   const [creatingCustom, setCreatingCustom] = useState(false)
   const [offlineImageStatus, setOfflineImageStatus] = useState<
     'idle' | 'saving' | 'saved' | 'partial' | 'unsupported' | 'error'
@@ -63,8 +73,27 @@ export default function Library({
     return () => clearTimeout(timer)
   }, [query])
 
-  const CAP = 400
-  const { results, matchCount } = useMemo(() => {
+  // Keep controls immediately usable after rotating an iPhone or resizing a desktop window.
+  // A resize within the same breakpoint does not discard the user's disclosure choice.
+  useEffect(() => {
+    let wasWide = wideLibraryViewport()
+    const onResize = () => {
+      const isWide = wideLibraryViewport()
+      if (isWide === wasWide) return
+      wasWide = isWide
+      setFiltersOpen(isWide)
+      setOfflineOpen(isWide)
+    }
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+
+  const resultKey = JSON.stringify([debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, sort])
+  const visibleCount = visiblePage.key === resultKey ? visiblePage.count : LIBRARY_BATCH_SIZE
+  useEffect(() => {
+    setVisiblePage({ key: resultKey, count: LIBRARY_BATCH_SIZE })
+  }, [resultKey])
+  const { sortedMatches, matchCount } = useMemo(() => {
     const hasTextQuery = debouncedQuery.trim().length > 0
     const q = normalizeSearchText(debouncedQuery)
     const matched = libraryExercises.filter((e) => {
@@ -86,18 +115,19 @@ export default function Library({
       return true
     })
     return {
-      results: completionCounts === undefined
+      sortedMatches: completionCounts === undefined
         ? []
-        : sortLibraryExercises(matched, completionCounts, sort).slice(0, CAP),
+        : sortLibraryExercises(matched, completionCounts, sort),
       matchCount: matched.length,
     }
   }, [debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, libraryExercises, completionCounts, sort])
+  const results = sortedMatches.slice(0, visibleCount)
 
   const offlineExercises = useMemo(
-    () => results
+    () => sortedMatches
       .slice(0, LIBRARY_OFFLINE_EXERCISE_LIMIT)
       .filter((exercise) => !exercise.isCustom && exercise.images.length > 0),
-    [results],
+    [sortedMatches],
   )
   const offlineImageUrls = useMemo(
     () => [...new Set(offlineExercises.flatMap((exercise) => exercise.images.map(imageUrl)))],
@@ -106,7 +136,7 @@ export default function Library({
 
   useEffect(() => {
     setOfflineImageStatus('idle')
-  }, [results])
+  }, [sortedMatches])
 
   function handleClick(e: Exercise) {
     if (onPick) onPick(e)
@@ -162,6 +192,8 @@ export default function Library({
   // Check if any filters are active
   const hasActiveFilters = muscleId !== null || equipment !== null || level !== null || 
                           mechanic !== null || force !== null || category !== null || region !== null
+  const activeFilterCount = [muscleId, equipment, level, mechanic, force, category, region]
+    .filter((value) => value !== null).length
 
   // Clear all filters
   function clearAllFilters() {
@@ -189,7 +221,7 @@ export default function Library({
           <span className="text-xs text-muted-deep">
             {completionCounts === undefined
               ? 'Sorting exercise history...'
-              : `Showing ${Math.min(CAP, matchCount)} of ${matchCount} exercises`}
+              : `Showing ${results.length} of ${matchCount} exercises`}
           </span>
         </div>
         {/*
@@ -215,42 +247,67 @@ export default function Library({
       )}
 
       {!picking && offlineExercises.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-lg border border-ink/10 bg-surface-2 p-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-semibold text-ink">Offline photo preparation</p>
-            {/* Each number means something different — the cap, how many filtered exercises have
-                photos, and how many image files that covers. Label them so "50 ... 50 ... 100"
-                cannot be misread as one repeated figure. */}
-            <p className="text-xs text-muted">
-              Save photos so this filter works offline. Covers up to{' '}
-              {LIBRARY_OFFLINE_EXERCISE_LIMIT} exercises — {offlineExercises.length}{' '}
-              {offlineExercises.length === 1 ? 'exercise matches' : 'exercises match'} right now,{' '}
-              {offlineImageUrls.length} {offlineImageUrls.length === 1 ? 'photo' : 'photos'} in total.
-            </p>
-            {offlineImageStatus === 'partial' && (
-              <p className="mt-1 text-xs text-warning">Some filtered photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
-            )}
-            {offlineImageStatus === 'unsupported' && (
-              <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
-            )}
-            {offlineImageStatus === 'error' && (
-              <p className="mt-1 text-xs text-danger">No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.</p>
-            )}
-          </div>
+        <div className="rounded-lg border border-ink/10 bg-surface-2">
           <Button
-            variant="outline"
+            variant="ghost"
             size="sm"
-            radius="md"
             type="button"
-            onClick={() => void saveFilteredImagesOffline()}
-            disabled={offlineImageStatus === 'saving'}
+            aria-expanded={offlineOpen}
+            aria-controls="library-offline-photos"
+            onClick={() => setOfflineOpen((open) => !open)}
+            className="min-h-11 w-full justify-between px-3 text-left"
           >
-            {offlineImageStatus === 'saving'
-              ? 'Saving filtered photos...'
-              : offlineImageStatus === 'saved'
-                ? 'Saved filtered photos offline'
-                : 'Save filtered photos offline'}
+            <span>Offline photos</span>
+            <span className="text-xs font-normal text-muted-deep" aria-live="polite">
+              {offlineImageStatus === 'saving' ? 'Saving…'
+                : offlineImageStatus === 'saved' ? 'Saved'
+                  : offlineImageStatus === 'partial' ? 'Partially saved'
+                    : offlineImageStatus === 'error' ? 'Retry needed'
+                      : offlineImageStatus === 'unsupported' ? 'Unavailable'
+                        : `${offlineExercises.length} exercises`}
+            </span>
           </Button>
+          <div
+            id="library-offline-photos"
+            hidden={!offlineOpen}
+            className={offlineOpen
+              ? 'flex flex-col gap-3 px-3 pb-3 sm:flex-row sm:items-center sm:justify-between'
+              : 'hidden'}
+          >
+            <div>
+              {/* Each number means something different — the cap, how many filtered exercises have
+                  photos, and how many image files that covers. */}
+              <p className="text-xs text-muted">
+                Save photos so this filter works offline. Covers up to{' '}
+                {LIBRARY_OFFLINE_EXERCISE_LIMIT} exercises — {offlineExercises.length}{' '}
+                {offlineExercises.length === 1 ? 'exercise matches' : 'exercises match'} right now,{' '}
+                {offlineImageUrls.length} {offlineImageUrls.length === 1 ? 'photo' : 'photos'} in total.
+              </p>
+              {offlineImageStatus === 'partial' && (
+                <p className="mt-1 text-xs text-warning">Some filtered photos were saved; the rest were not. Workouts and backups are safe. Retry when online.</p>
+              )}
+              {offlineImageStatus === 'unsupported' && (
+                <p className="mt-1 text-xs text-muted-deep">Offline photo storage is not available in this browser.</p>
+              )}
+              {offlineImageStatus === 'error' && (
+                <p className="mt-1 text-xs text-danger">No filtered photos were saved. Workouts and backups are safe. Check browser storage or your connection and try again.</p>
+              )}
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              radius="md"
+              type="button"
+              onClick={() => void saveFilteredImagesOffline()}
+              disabled={offlineImageStatus === 'saving'}
+            >
+              {offlineImageStatus === 'saving'
+                ? 'Saving filtered photos...'
+                : offlineImageStatus === 'saved'
+                  ? 'Saved filtered photos offline'
+                  : 'Save filtered photos offline'}
+            </Button>
+          </div>
         </div>
       )}
 
@@ -274,6 +331,33 @@ export default function Library({
             ✕
           </Button>
         )}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          className="min-h-11"
+          aria-expanded={filtersOpen}
+          aria-controls="library-filters"
+          onClick={() => setFiltersOpen((open) => !open)}
+        >
+          Filters{activeFilterCount > 0 ? ` · ${activeFilterCount} active` : ''}
+        </Button>
+        <label className="ml-auto flex items-center gap-2 text-xs text-muted" htmlFor="library-sort">
+          <span className="hidden sm:inline">Sort by</span>
+          <select
+            id="library-sort"
+            aria-label="Sort by"
+            value={sort}
+            onChange={(event) => setSort(event.target.value as LibrarySort)}
+            className="min-h-11 rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
+          >
+            <option value="most_completed">Most completed</option>
+            <option value="alphabetical">Name A–Z</option>
+          </select>
+        </label>
       </div>
 
       {/* Filter Chips */}
@@ -402,6 +486,7 @@ export default function Library({
         </div>
       )}
 
+      <div id="library-filters" hidden={!filtersOpen} className={filtersOpen ? 'flex flex-col gap-3' : 'hidden'}>
       {/* Filter Grid */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
         <div>
@@ -525,20 +610,6 @@ export default function Library({
           ))}
         </div>
       </div>
-
-      <div className="flex justify-end">
-        <label className="flex items-center gap-2 text-xs text-muted" htmlFor="library-sort">
-          Sort by
-          <select
-            id="library-sort"
-            value={sort}
-            onChange={(event) => setSort(event.target.value as LibrarySort)}
-            className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
-          >
-            <option value="most_completed">Most completed</option>
-            <option value="alphabetical">Name A–Z</option>
-          </select>
-        </label>
       </div>
 
       {/* Results */}
@@ -627,6 +698,20 @@ export default function Library({
           </li>
         )}
       </ul>
+      {completionCounts !== undefined && results.length < matchCount && (
+        <Button
+          variant="outline"
+          size="sm"
+          type="button"
+          className="min-h-11 self-center"
+          onClick={() => setVisiblePage({
+            key: resultKey,
+            count: Math.min(visibleCount + LIBRARY_BATCH_SIZE, matchCount),
+          })}
+        >
+          Show {Math.min(LIBRARY_BATCH_SIZE, matchCount - results.length)} more exercises
+        </Button>
+      )}
     </div>
   )
 }
