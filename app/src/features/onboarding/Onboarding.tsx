@@ -388,6 +388,13 @@ export default function Onboarding() {
             </button>
             <div>
               <p className="mb-2 text-sm font-medium text-ink">Available equipment</p>
+              <p className="mb-2 text-xs text-muted-deep">
+                {bodyweightOnly
+                  ? 'Bodyweight-only mode excludes equipment-based lifts.'
+                  : equipment.length === 0
+                    ? 'No selection means recommendations can use any equipment.'
+                    : 'Recommendations use only the selected equipment.'}
+              </p>
               <div className="flex flex-wrap gap-1.5">
                 {EQUIPMENT.map((item) => {
                   const on = equipment.includes(item)
@@ -440,7 +447,13 @@ export default function Onboarding() {
                 <p className="mt-1">display units</p>
               </div>
               <div className="ol-card p-3">
-                <p className="font-semibold text-ink">{bodyweightOnly ? 'Bodyweight' : 'Equipped'}</p>
+                <p className="font-semibold text-ink">
+                  {bodyweightOnly
+                    ? 'Bodyweight'
+                    : equipment.length === 0
+                      ? 'Any equipment'
+                      : 'Equipped'}
+                </p>
                 <p className="mt-1">training mode</p>
               </div>
             </div>
