@@ -14,6 +14,7 @@ import { localDayKey } from '../../lib/date'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { clearCachedExerciseImages } from '../../lib/offlineImages'
+import { EXERCISE_PHOTOS_AVAILABLE } from '../../lib/exercisePhotos'
 import {
   inspectStorageEstimate,
   inspectStoragePersistence,
@@ -495,8 +496,9 @@ export default function Settings({
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Offline content</h2>
         <p className="text-xs leading-5 text-muted-deep">
-          Bundled exercise photos work offline after installation. Optional runtime cache copies
-          are separate from workouts and JSON backups; clear them here to reclaim browser storage.
+          {EXERCISE_PHOTOS_AVAILABLE
+            ? 'Local development includes exercise photos. Optional runtime cache copies are separate from workouts and JSON backups; clear them here to reclaim browser storage.'
+            : 'Exercise photos are unavailable in this public build while their distribution rights are reviewed. Clear previously saved copies here if needed; workouts and JSON backups are unaffected.'}
         </p>
         <Button
           variant="outline"
@@ -582,7 +584,7 @@ export default function Settings({
       </section>
 
       <p className="ol-secondary text-center text-muted-deep">
-        {EXERCISES.length} exercises — bundled free-exercise-db (Unlicense) plus local custom content — HypertrophyOS
+        {EXERCISES.length} exercises — based on free-exercise-db plus local custom content — HypertrophyOS
       </p>
     </div>
   )

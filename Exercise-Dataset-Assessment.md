@@ -15,14 +15,14 @@
 
 ## Candidates
 
-### 1. free-exercise-db (yuhonas) — RECOMMENDED
-- **License:** **Unlicense (public domain).** Maximum freedom — no attribution or share-alike obligations. Best possible license for an open-source project.
+### 1. free-exercise-db (yuhonas) — RECOMMENDED FOR METADATA
+- **License:** The repository declares the **Unlicense** for its original work. This does not establish rights to inherited images; do not treat the photo catalog as verified public domain.
 - **Size:** ~870 exercises.
 - **Format:** clean per-exercise JSON, already structured for app use. Schema includes: `id, name, force, level, mechanic, equipment, primaryMuscles, secondaryMuscles, instructions, category, images`.
-- **Images:** 2 static photos per exercise (start/end position) — exactly the static imagery we want, no video.
+- **Images:** 2 static photos per exercise (start/end position), but their redistribution rights are unverified. The [original source's image guide](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images) says the photos were collected from the internet and the author did not own their copyright.
 - **Access:** download the repo, or hit a combined `exercises.json` + raw image URLs on GitHub. Includes Postgres import helpers.
 - **Caveats:** `force`, `mechanic`, and `equipment` are incomplete on *some* entries (schema allows null). A few duplicate images. Muscle taxonomy is coarser than Fitbod's (see "the muscle-mapping gap" below).
-- **Why it wins:** permissive license + already-app-shaped JSON + static photos = least friction. It's literally built by someone who wanted to make a fitness app.
+- **Why it wins for the data layer:** already-app-shaped JSON and a repository-level permissive license. The photos are a separate public-release risk, not a licensing advantage.
 
 ### 2. wger — strong secondary source
 - **License:** code AGPL-3.0; **exercise data CC-BY-SA 4.0** (commercial use OK *with attribution*, and derivative datasets must be shared under the same license).
@@ -38,7 +38,7 @@
 - **Verdict:** not worth the licensing complexity given we don't need the media.
 
 ### 4. exercises.json (wrkout) — the original upstream
-- The source free-exercise-db was derived from. Less structured. No reason to use it directly over free-exercise-db.
+- The source free-exercise-db was derived from. Less structured, but its [image provenance warning](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images) is material to any downstream distribution.
 
 ---
 
@@ -57,9 +57,9 @@ This is a one-time data-cleaning task, not a blocker. Budget real time for it; i
 
 ## Recommendation
 
-**Build on free-exercise-db as the base** (public domain, app-ready JSON, static photos), and **enrich muscle mapping from wger** where free-exercise-db is thin. Layer your own canonical muscle taxonomy + a normalization/cleanup pass on top.
+**Build on free-exercise-db as the metadata base** (app-ready JSON with an Unlicense notice for the repository's original work), and **enrich muscle mapping from wger** where free-exercise-db is thin. Layer your own canonical muscle taxonomy + a normalization/cleanup pass on top. Treat the inherited photos separately until their rights are established or they are replaced/omitted for public distribution.
 
-**Licensing note for the repo:** if you stay purely on free-exercise-db, you owe nothing (Unlicense). The moment you incorporate wger data, you take on **CC-BY-SA 4.0 attribution + share-alike for that data** — keep wger-derived data clearly tracked so you can comply (attribution file + same-license release of your exercise dataset). This is compatible with open-source; just document it.
+**Licensing note for the repo:** the free-exercise-db license notice is not proof that its inherited images can be redistributed. Separately, wger-derived data brings **CC-BY-SA 4.0 attribution + share-alike for that data** — keep its provenance tracked so the project can comply. Review the applicable rights before publishing.
 
 *Not legal advice — confirm license compatibility with a real source review before publishing.*
 

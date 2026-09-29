@@ -1,3 +1,5 @@
+import { EXERCISE_PHOTOS_AVAILABLE } from './exercisePhotos'
+
 export const RUNTIME_CACHE_NAME = 'hypertrophyos-runtime-v1'
 export const LIBRARY_OFFLINE_EXERCISE_LIMIT = 50
 const EXERCISE_CDN_ORIGIN = 'https://cdn.jsdelivr.net'
@@ -27,6 +29,9 @@ export async function cacheImageUrls(urls: readonly string[]): Promise<OfflineIm
   if (uniqueUrls.length === 0) {
     return { requested: 0, saved: 0, failed: 0, unsupported: false }
   }
+
+  // Do not make even explicit photo requests from a distributable build.
+  if (!EXERCISE_PHOTOS_AVAILABLE) return emptyResult(uniqueUrls.length, true)
 
   if (!('caches' in globalThis)) {
     return emptyResult(uniqueUrls.length, true)

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { imageUrl } from '../db/content'
+import { EXERCISE_PHOTOS_AVAILABLE } from '../lib/exercisePhotos'
 
 /**
  * Lazy bundled image with a graceful placeholder when offline / missing.
@@ -19,7 +20,7 @@ export default function ExerciseImage({
 }) {
   const [failed, setFailed] = useState(false)
   const decorative = alt === ''
-  if (!path || failed) {
+  if (!EXERCISE_PHOTOS_AVAILABLE || !path || failed) {
     return (
       <div
         role={decorative ? undefined : 'img'}

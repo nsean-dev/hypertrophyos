@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs'
-import { dirname, extname, join, posix, relative, sep } from 'node:path'
+import { dirname, extname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const appRoot = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -180,25 +180,9 @@ function scanTextAsset(relativePath) {
 
 assert(existsSync(distRoot), 'dist directory is missing')
 
-const sourceExercises = JSON.parse(readFileSync(join(appRoot, 'src/data/exercises.json'), 'utf8'))
-const expectedExerciseImages = [
-  ...new Set(sourceExercises.flatMap((exercise) => exercise.images ?? [])),
-]
-for (const imagePath of expectedExerciseImages) {
-  assert(
-    isSafeRelativePath(imagePath) && imagePath.endsWith('.jpg'),
-    `invalid source exercise image path: ${imagePath}`,
-  )
-}
-const expectedExerciseImageSet = new Set(expectedExerciseImages)
-
 const artifactFiles = walkFiles()
 for (const relativePath of artifactFiles) {
   assert(isSafeRelativePath(relativePath), `unsafe deploy path: dist/${relativePath}`)
-  const isExpectedExerciseImage =
-    relativePath.startsWith('exercise-images/') &&
-    expectedExerciseImageSet.has(relativePath.slice('exercise-images/'.length))
-  if (isExpectedExerciseImage) continue
   if (hasSensitiveArtifactName(relativePath)) {
     if (/\.(?:map|map\.gz)$/i.test(relativePath)) {
       fail(`source map leaked: dist/${relativePath}`)
@@ -241,6 +225,11 @@ const privacyNotice = readFileSync(requireFile('privacy.html'), 'utf8')
 assert(privacyNotice.includes('Data handling notice'), 'privacy.html must describe its status')
 assert(privacyNotice.includes('IndexedDB') && privacyNotice.includes('localStorage'), 'privacy.html must describe local storage')
 assert(privacyNotice.includes('Erase local data'), 'privacy.html must explain local erasure')
+assert(
+  privacyNotice.includes('Current public builds do not include exercise photos') &&
+    privacyNotice.includes('The current public version does not request exercise photos'),
+  'privacy.html must describe the photo-free public build',
+)
 
 const serviceWorker = readFileSync(requireFile('sw.js'), 'utf8')
 assert(serviceWorker.includes('OFFLINE_NAVIGATION_BODY'), 'service worker needs an offline navigation response')
@@ -265,14 +254,17 @@ assert(
     serviceWorker.includes('cache.delete(request)'),
   'service worker updates must remove shell entries no longer shipped',
 )
+assert(
+  serviceWorker.includes('const EXERCISE_PHOTOS_ENABLED = false') &&
+    serviceWorker.includes('const EXERCISE_IMAGE_SHELL = /* withheld: image rights unverified */ []'),
+  'public service worker must disable exercise photos and omit the image shell',
+)
 const generatedExerciseImages = [
   ...serviceWorker.matchAll(/"\/exercise-images\/([^"]+\.jpg)"/g),
 ].map((match) => match[1])
 assert(
-  generatedExerciseImages.length === expectedExerciseImages.length &&
-    new Set(generatedExerciseImages).size === expectedExerciseImages.length &&
-    expectedExerciseImages.every((imagePath) => generatedExerciseImages.includes(imagePath)),
-  `service worker must precache every exercise image (${expectedExerciseImages.length} expected, ${generatedExerciseImages.length} generated)`,
+  generatedExerciseImages.length === 0,
+  `public service worker must not precache exercise images (${generatedExerciseImages.length} generated)`,
 )
 assert(
   serviceWorker.includes('EXERCISE_IMAGE_PATH_PREFIX') &&
@@ -321,12 +313,6 @@ assert(
     serviceWorker.includes("key.startsWith(SHELL_CACHE_PREFIX)"),
   'service worker must isolate and clean only its own versioned shell caches',
 )
-for (const imagePath of expectedExerciseImages) {
-  // requireFile validates deploy-relative URL paths, which always use `/` even when this checker
-  // runs under Windows. Native path.join would create a backslash and then correctly fail safety
-  // validation before the actual file check.
-  requireFile(posix.join('exercise-images', imagePath))
-}
 assert(
   serviceWorker.includes('EXERCISE_CDN_PATH_PREFIX') &&
     serviceWorker.includes('/gh/yuhonas/free-exercise-db@') &&
@@ -338,5 +324,5 @@ const redirects = readFileSync(requireFile('_redirects'), 'utf8').trim()
 assert(redirects === '/* /index.html 200', '_redirects must preserve SPA fallback')
 
 console.log(
-  `[public-build-check] deploy artifact looks safe and installable (${artifactFiles.length} files; ${expectedExerciseImages.length} exercise images)`,
+  `[public-build-check] deploy artifact looks safe and installable (${artifactFiles.length} files; 0 exercise images)`,
 )

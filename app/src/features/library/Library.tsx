@@ -6,6 +6,7 @@ import { listCustomExercises } from '../../db/operations'
 import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { sortLibraryExercises, type LibrarySort } from '../../lib/exerciseFrequency'
 import { cacheImageUrls, LIBRARY_OFFLINE_EXERCISE_LIMIT } from '../../lib/offlineImages'
+import { EXERCISE_PHOTOS_AVAILABLE } from '../../lib/exercisePhotos'
 import { Button } from '../../ui'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
@@ -145,7 +146,7 @@ export default function Library({
   }
 
   async function saveFilteredImagesOffline() {
-    if (offlineImageUrls.length === 0 || offlineImageStatus === 'saving') return
+    if (!EXERCISE_PHOTOS_AVAILABLE || offlineImageUrls.length === 0 || offlineImageStatus === 'saving') return
 
     setOfflineImageStatus('saving')
     try {
@@ -246,7 +247,7 @@ export default function Library({
         />
       )}
 
-      {!picking && offlineExercises.length > 0 && (
+      {EXERCISE_PHOTOS_AVAILABLE && !picking && offlineExercises.length > 0 && (
         <div className="rounded-lg border border-ink/10 bg-surface-2">
           <Button
             variant="ghost"
@@ -627,11 +628,13 @@ export default function Library({
               align="left"
               className="w-full gap-4"
             >
-              <ExerciseImage
-                path={e.images[0]}
-                alt=""
-                className="aspect-square h-16 w-16 shrink-0 rounded-lg"
-              />
+              {EXERCISE_PHOTOS_AVAILABLE && (
+                <ExerciseImage
+                  path={e.images[0]}
+                  alt=""
+                  className="aspect-square h-16 w-16 shrink-0 rounded-lg"
+                />
+              )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 break-words text-sm font-semibold text-ink">{e.name}</p>

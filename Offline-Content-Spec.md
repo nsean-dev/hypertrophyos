@@ -1,13 +1,12 @@
 # Offline Content Specification
 
-**Status:** P4 implementation slice; the complete upstream exercise-photo
-catalog is bundled and production-emitted. The service worker attempts to
-precache every photo after the launch-critical shell, but photo caching is
-best-effort and does not determine whether worker installation succeeds.
-Selected-photo preparation and runtime-cache cleanup remain optional
-browser-cache controls.
+**Status:** P4 implementation slice. The complete upstream exercise-photo
+catalog remains checked in for local development review, but is **withheld from
+public builds** while redistribution rights are unverified. Public builds
+render placeholders, omit the photo files and precache list, and disable photo
+requests. Legacy runtime-cache cleanup remains available.
 
-## Decision: photos download up front (2026-09-27)
+## Historical offline policy, suspended for public builds (2026-09-27)
 
 The product owner chose to **attempt precaching the full exercise-photo catalog
 (~99 MB) during install, after the core shell**, rather than caching photos only
@@ -16,7 +15,10 @@ photos the lifter has never opened are attempted up front. The one-time
 download cost is accepted to maximize offline coverage, while network failures
 and browser quota still prevent a guarantee that every photo is available.
 
-Do not switch to on-demand photo caching without asking. An on-demand version was drafted on
+The full-catalog preference remains recorded, but the 2026-09-29 image-rights
+decision takes precedence for public builds. Do not restore photo distribution
+or switch to on-demand photo caching without a new rights-cleared decision.
+An on-demand version was drafted on
 2026-09-26 and reverted before it landed; the draft is preserved outside git in
 `.agents/backups/other-agent-wip-2026-09-27/`. The shell stays atomic and photos stay
 best-effort (below), so a failed photo never costs offline launch.
@@ -29,7 +31,7 @@ CacheStorage entries are only a browser performance/legacy-CDN cache, not a new
 source record. The logged set remains the source of truth and no Dexie, backup,
 or sync schema changes are required.
 
-## Selected-photo contract
+## Selected-photo contract (local development only while rights are unresolved)
 
 - Exercise Detail may expose `Save photos offline` for exercises with one or
   more normalized static image paths as an optional runtime warm-up control.
@@ -49,7 +51,7 @@ or sync schema changes are required.
   is not a progress or usage record, and is not treated as durable content
   storage.
 
-## Bounded Library-preparation contract
+## Bounded Library-preparation contract (local development only while rights are unresolved)
 
 - Library exposes `Save filtered photos offline` for the first 50 matching
   normalized exercises in the current deterministic result order.
@@ -77,50 +79,33 @@ or sync schema changes are required.
 
 - Every upstream exercise row with static images (873 rows × 2 positions =
   1,746 images) is checked into `app/public/exercise-images/` from pinned
-  Unlicense source commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49`. The two HypertrophyOS-authored text-only rows remain
+  source commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` for local
+  development review. The two HypertrophyOS-authored text-only rows remain
   image-free and continue to use the local placeholder.
-- `imageUrl` resolves normalized source paths to same-origin
-  `/exercise-images/...` assets. The source JSON copies remain unchanged and no
-  runtime exercise-photo request depends on the CDN.
-- The production Vite build emits the complete asset tree and injects the
-  generated image list into the service worker. After the core shell is cached,
-  the worker attempts image caching in bounded batches; individual image failures
-  do not fail the shell install.
-- A successful PWA install guarantees the launch-critical shell, not that every
-  image is cached. Images that did not cache are fetched on their first
-  successful online view and may be stored in the runtime cache when browser
-  storage allows; users can also explicitly retry selected or filtered photos
-  before going offline.
-- The public-build check verifies the generated precache marker and the full
-  1,746-image count so an incomplete deployment cannot silently ship. It checks
-  emitted assets, not runtime CacheStorage quota or device-side caching success.
+- Public builds omit all inherited photo files and the worker's photo precache
+  list, render placeholders, and disable photo-preparation requests. The
+  deploy-artifact check rejects any emitted exercise image. These safeguards
+  remain until permission or rights-cleared replacements are documented.
+- In local development, `imageUrl` resolves normalized source paths to
+  same-origin `/exercise-images/...` assets. The source JSON copies remain
+  unchanged. The public app does not render these URLs or prepare the photos.
+- The production Vite build emits **no** inherited exercise-photo files and
+  injects an empty photo list into the service worker. The public-build check
+  rejects any emitted exercise image and verifies photo handling is disabled.
 
 ## Service-worker behavior
 
 The production service worker caches the built application assets as its
-launch-critical, build-specific shell. It attempts the generated same-origin
-exercise-image list in batches in that shell cache, but image failures are
-best-effort and do not reject installation. Each image request has a
-15-second timeout and is aborted when it expires; a timed-out image counts as
-one failed best-effort attempt, and the worker continues with the remaining
-catalog. This bounds a single stalled request, not total install time. The
-worker's install event still waits for all image attempts to settle, so a first
-install or update can perform substantial network and storage work before
-completing. The build
-identifier is derived during production build and changes when emitted app or
-offline-content bytes change; it is never a wall-clock value. Bundled image,
+launch-critical, build-specific shell. Its generated photo list is empty, so
+installation makes no exercise-photo requests. It refuses same-origin inherited
+photo paths and the legacy exercise-photo CDN path, including requests from an
+older still-open tab after worker activation. The build identifier is derived
+from emitted app/offline-content bytes and changes when those bytes change.
 JavaScript, stylesheet, and other generated asset requests use the current
 worker's shell cache first, so a waiting worker cannot overwrite the shell used
-by the active worker. Legacy CDN image requests remain outside the normal
-`imageUrl` contract and use the stable runtime cache only when explicitly
-requested.
-
-If an image was not cached during installation, `cacheFirst` fetches it on the
-first successful online view and attempts to store it in the runtime cache.
-Exercise Detail and Library also offer explicit photo-preparation controls. A
-successful installation therefore does not prove that the full photo catalog
-is available offline; browser quota, network conditions, and device validation
-remain relevant.
+by the active worker. The source worker retains the previous bounded
+best-effort photo-caching implementation for local testing, but the public
+build's empty list never enters that loop.
 
 When a later deployment installs a waiting service worker, the app reports the
 pending update in Settings. Applying the update is user-triggered: the app sends
@@ -148,9 +133,9 @@ simply do not show the update control.
 
 ## Product boundary
 
-This slice bundles the complete 875-exercise upstream photo library and attempts
-full-catalog offline caching while keeping authored text-only entries honest.
-The app shell remains installable when optional image caching is partial or
-unavailable. Licensing remains bounded to the existing Unlicense source
-attribution; broader real-device install, latency, quota, update, and eviction
-testing remains separate launch work.
+The local development build retains the inherited photo catalog for review.
+The public build omits it pending rights review; the original source's
+[image warning](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images)
+does not support a public-domain claim for those photos. The app shell and
+text-based workouts remain available without images. Real-device install,
+update, quota, and eviction testing remains separate launch work.

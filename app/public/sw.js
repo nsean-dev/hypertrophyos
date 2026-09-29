@@ -6,6 +6,8 @@ const SHELL_CACHE = `${SHELL_CACHE_PREFIX}${CACHE_BUILD_ID}`
 const RUNTIME_CACHE = 'hypertrophyos-runtime-v1'
 const EXERCISE_CDN_PATH_PREFIX = '/gh/yuhonas/free-exercise-db@'
 const EXERCISE_IMAGE_PATH_PREFIX = '/exercise-images/'
+// The production build turns this off until the inherited photos have cleared rights review.
+const EXERCISE_PHOTOS_ENABLED = true
 // Keep one stalled photo request from holding the sequential install batches forever.
 const EXERCISE_IMAGE_REQUEST_TIMEOUT_MS = 15_000
 // Production builds replace this marker with all bundled exercise-image paths.
@@ -221,6 +223,18 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
 
   const url = new URL(request.url)
+
+  // A newly activated public worker must not fetch or serve stale exercise photos,
+  // including requests from an older open tab still using this origin.
+  if (!EXERCISE_PHOTOS_ENABLED && (
+    (url.origin === self.location.origin && url.pathname.startsWith(EXERCISE_IMAGE_PATH_PREFIX)) ||
+    (url.hostname === 'cdn.jsdelivr.net' &&
+      url.pathname.startsWith(EXERCISE_CDN_PATH_PREFIX) &&
+      url.pathname.includes('/exercises/'))
+  )) {
+    event.respondWith(new Response('Exercise photos are not available in this build.', { status: 404 }))
+    return
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(navigateWithFallback(request))

@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { bundledInstructionsLoaded, getExercise, imageUrl, loadBundledInstructions } from '../../db/content'
 import { addExerciseToWorkout, deleteCustomExercise } from '../../db/operations'
 import { cacheImageUrls } from '../../lib/offlineImages'
+import { EXERCISE_PHOTOS_AVAILABLE } from '../../lib/exercisePhotos'
 import { Button } from '../../ui'
 import ExerciseImage from '../../ui/ExerciseImage'
 import MuscleTags from '../../ui/MuscleTags'
@@ -103,7 +104,7 @@ export default function ExerciseDetail() {
   }
 
   async function saveImagesOffline() {
-    if (currentExercise.images.length === 0 || offlineImageSavingRef.current) return
+    if (!EXERCISE_PHOTOS_AVAILABLE || currentExercise.images.length === 0 || offlineImageSavingRef.current) return
 
     const requestId = offlineImageRequestRef.current
     offlineImageSavingRef.current = true
@@ -214,12 +215,14 @@ export default function ExerciseDetail() {
 
       <ExerciseFeedbackControl exerciseId={exercise.id} />
 
-      <div className="grid grid-cols-2 gap-2">
-        <ExerciseImage path={exercise.images[0]} alt={`${exercise.name} start`} className="aspect-square w-full rounded-xl" />
-        <ExerciseImage path={exercise.images[1]} alt={`${exercise.name} end`} className="aspect-square w-full rounded-xl" />
-      </div>
+      {EXERCISE_PHOTOS_AVAILABLE && (
+        <div className="grid grid-cols-2 gap-2">
+          <ExerciseImage path={exercise.images[0]} alt={`${exercise.name} start`} className="aspect-square w-full rounded-xl" />
+          <ExerciseImage path={exercise.images[1]} alt={`${exercise.name} end`} className="aspect-square w-full rounded-xl" />
+        </div>
+      )}
 
-      {exercise.images.length > 0 && (
+      {EXERCISE_PHOTOS_AVAILABLE && exercise.images.length > 0 && (
         <div className="flex flex-col gap-2 rounded-lg border border-ink/10 bg-surface-2 p-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <p className="text-sm font-semibold text-ink">Static exercise photos</p>

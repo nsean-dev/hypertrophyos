@@ -33,12 +33,12 @@
       <ul>
         <li>All app-owned user records are stored in this site's IndexedDB, including workouts and logged sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos.</li>
         <li>The active rest-timer deadline, duration, and workout ID are stored in this site's localStorage.</li>
-        <li>The browser may cache the app, exercise instructions, and exercise photos to make them available offline. These public assets are separate from your training records.</li>
+        <li>The browser may cache the app and exercise instructions for offline use. Current public builds do not include exercise photos. Older installed versions may still have cached copies; those are separate from your training records and can be cleared in Settings.</li>
       </ul>
 
       <h2>Sharing and downloads</h2>
       <p>The app has no account, built-in analytics or advertising SDK, or automatic workout or photo upload. CSV exports and full JSON backups are downloaded only when you request them. A full JSON backup includes your progress photos. Keep downloaded files somewhere you trust; the app cannot remove them later.</p>
-      <p>Normal app and exercise-photo requests use this site's host. Older installed versions may request a pinned exercise-photo CDN path during cache migration. Like any website, the site operator's host may receive request information such as your IP address and browser details; this app cannot erase the host's logs.</p>
+      <p>Normal app requests use this site's host. The current public version does not request exercise photos. Older installed versions may have requested them from this host or a pinned exercise-photo CDN before updating. Like any website, the site operator's host may receive request information such as your IP address and browser details; this app cannot erase the host's logs.</p>
 
       <h2>Erase data from this browser</h2>
       <p>In Settings, use “Erase local data” to remove this site's current and legacy workout databases and its rest-timer record. Export a backup first if you want to keep your records. The action cannot delete separately downloaded backups, data on other devices or browser profiles, host logs, or cached public app assets. You can clear all data for this site using your browser's site settings.</p>

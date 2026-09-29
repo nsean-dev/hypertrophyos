@@ -52,6 +52,42 @@ function loadActivateHandler() {
 }
 
 describe('service worker runtime', () => {
+  it('refuses inherited photo requests from both local paths and the legacy CDN in a public build', async () => {
+    const listeners = new Map<string, (event: {
+      request: Request
+      respondWith: (response: Response) => void
+    }) => void>()
+    const self = {
+      location: { origin: 'https://example.test' },
+      addEventListener: (type: string, listener: (event: {
+        request: Request
+        respondWith: (response: Response) => void
+      }) => void) => listeners.set(type, listener),
+    }
+    const fetch = vi.fn()
+    const publicWorker = SERVICE_WORKER_SOURCE.replace(
+      'const EXERCISE_PHOTOS_ENABLED = true',
+      'const EXERCISE_PHOTOS_ENABLED = false',
+    )
+    expect(publicWorker).not.toBe(SERVICE_WORKER_SOURCE)
+    runInNewContext(publicWorker, { self, URL: globalThis.URL, Response: globalThis.Response, fetch })
+
+    const onFetch = listeners.get('fetch')
+    if (!onFetch) throw new Error('service worker did not register a fetch handler')
+    for (const url of [
+      'https://example.test/exercise-images/Bench_Press/0.jpg',
+      'https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@pinned/exercises/Bench_Press/0.jpg',
+    ]) {
+      let response: Response | undefined
+      onFetch({
+        request: new Request(url),
+        respondWith(value) { response = value },
+      })
+      expect(response?.status).toBe(404)
+    }
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('removes shell entries that a later build no longer ships', async () => {
     const { activate, caches, shellCache } = loadActivateHandler()
     let activation: Promise<unknown> | undefined
@@ -127,10 +163,10 @@ function loadInstallHandler(options: {
 
   /*
    * `public/sw.js` ships the marker `const EXERCISE_IMAGE_SHELL = []`, which vite replaces at build
-   * time with the real 1,746-entry list. Running the source as-is would make every image assertion
+   * time with an empty list until photo rights are resolved. Running the source as-is would make every image assertion
    * below vacuously true - the first version of this test passed against BOTH the fixed and the
    * broken implementation for exactly that reason. Inject a stand-in list so the test exercises the
-   * shape the user actually installs.
+   * historical local-photo caching branch without distributing it.
    */
   const buildAssetPaths = ['/assets/index-old.js', '/assets/index-old.css']
   const withImages = SERVICE_WORKER_SOURCE.replace(
