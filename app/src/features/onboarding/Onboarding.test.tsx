@@ -154,6 +154,26 @@ describe('Onboarding equipment', () => {
     mocks.updateSettings.mockResolvedValue(undefined)
   })
 
+  it('explains that no selected equipment leaves recommendations unrestricted', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByText('No selection means recommendations can use any equipment.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Barbell' })).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByText('Any equipment')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Start training' }))
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith(expect.objectContaining({
+      bodyweightOnly: false,
+      equipment: [],
+    }))
+  })
+
   it('lets the user select equipment and includes it in the equipped completion payload', async () => {
     const user = userEvent.setup()
     render(<Onboarding />)
@@ -167,6 +187,7 @@ describe('Onboarding equipment', () => {
 
     await user.click(screen.getByRole('button', { name: 'Barbell' }))
     await user.click(screen.getByRole('button', { name: 'Dumbbell' }))
+    expect(screen.getByText('Recommendations use only the selected equipment.')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Next' }))
 
     expect(screen.getByText('Equipped')).toBeVisible()
@@ -202,6 +223,7 @@ describe('Onboarding equipment', () => {
     await user.click(screen.getByRole('button', { name: 'Barbell' }))
     await user.click(screen.getByRole('button', { name: /Bodyweight only/ }))
 
+    expect(screen.getByText('Bodyweight-only mode excludes equipment-based lifts.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Barbell' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Dumbbell' })).toBeDisabled()
 
