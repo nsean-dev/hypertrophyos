@@ -406,7 +406,7 @@ describe('service worker install', () => {
 })
 
 describe('service worker and explicit photo preparation integration', () => {
-  it('keeps a prepared bundled photo available after its build shell is replaced', async () => {
+  it('refuses an old cached photo after the photo-free public worker activates', async () => {
     const origin = 'https://example.test'
     const imagePath = '/exercise-images/selected/0.jpg'
     const imageUrl = new URL(imagePath, origin).href
@@ -448,7 +448,7 @@ describe('service worker and explicit photo preparation integration', () => {
     const activateHandlers = new Map<string, WorkerListener>()
     const networkFetch = vi.fn(async () => new Response('network fallback'))
 
-    const loadWorker = (buildId: string, imagePaths: string[]) => {
+    const loadWorker = (buildId: string, imagePaths: string[], photosEnabled = true) => {
       const self = {
         registration: { active: {} },
         location: { origin },
@@ -461,6 +461,10 @@ describe('service worker and explicit photo preparation integration', () => {
       }
       const source = SERVICE_WORKER_SOURCE
         .replace("const CACHE_BUILD_ID = '__BUILD_ID__'", `const CACHE_BUILD_ID = '${buildId}'`)
+        .replace(
+          'const EXERCISE_PHOTOS_ENABLED = true',
+          `const EXERCISE_PHOTOS_ENABLED = ${photosEnabled}`,
+        )
         .replace(
           'const EXERCISE_IMAGE_SHELL = []',
           `const EXERCISE_IMAGE_SHELL = ${JSON.stringify(imagePaths)}`,
@@ -503,11 +507,12 @@ describe('service worker and explicit photo preparation integration', () => {
     const runtimeCache = await caches.open(RUNTIME_CACHE_NAME)
     expect(await (await runtimeCache.match(new Request(imageUrl)))?.text()).toBe('selected photo bytes')
 
-    // A later build no longer lists this image in its shell. Activation prunes only the old
-    // build-specific shell; the prepared runtime copy remains available to the new worker.
+    // A public build no longer lists this image. Activation removes the old
+    // photo-bearing shell; a previous runtime copy remains user-clearable, but
+    // the current public worker must not serve it.
     const newShell = await caches.open('hypertrophyos-shell-new')
     await newShell.put(new Request(new URL('/', origin)), new Response('new app shell'))
-    loadWorker('new', [])
+    loadWorker('new', [], false)
     let activation: Promise<unknown> | undefined
     activateHandlers.get('new')?.({ waitUntil: (promise) => { activation = promise } })
     expect(activation).toBeDefined()
@@ -517,7 +522,8 @@ describe('service worker and explicit photo preparation integration', () => {
     expect(cacheEntries.has(RUNTIME_CACHE_NAME)).toBe(true)
     activeBuild = 'new'
     const updatedResponse = await pageFetch(new Request(imageUrl))
-    expect(await updatedResponse.text()).toBe('selected photo bytes')
+    expect(updatedResponse.status).toBe(404)
+    expect(await updatedResponse.text()).toContain('Exercise photos are not available')
     expect(networkFetch).not.toHaveBeenCalled()
   })
 })
