@@ -44,8 +44,12 @@ A floating **Start Workout** button appears across most tabs.
   workouts containing at least one logged non-warm-up set with positive reps, duration, or distance.
   Count an exercise at most once per workout, include only source rows visible through the current
   time, and derive counts from the log for both bundled and custom exercises. Search and filters
-  apply before sorting and the display cap; ties and no-history lists use name A–Z, and users can
-  switch to A–Z explicitly. Cards with history show the completed-workout count.
+  apply before sorting and the initial **50-card** display batch; users can reveal further batches
+  of 50 until all matches are reachable. A search/filter/sort change starts again at the first
+  batch. Ties and no-history lists use name A–Z, and users can switch to A–Z explicitly. Cards
+  with history show the completed-workout count. On narrow screens, search and sorting remain
+  visible while filters and optional offline-photo preparation begin collapsed; active filter
+  chips remain visible and the controls can be expanded without losing their selections.
 - **Create Custom Exercise** form for name, force, level, mechanic, equipment, instructions, and
   one primary plus optional secondary canonical muscle groups. Strength custom exercises may also
   set an optional bodyweight contribution percentage for transparent recovery, volume, and
