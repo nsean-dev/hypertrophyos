@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BackupRestoreResult, ImportResult } from '../../db/operations'
@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   clearOfflinePhotos: vi.fn<
     () => Promise<{ removed: number; unsupported: boolean }>
   >(),
+  eraseLocalData: vi.fn<() => Promise<void>>(),
   inspectStorageEstimate: vi.fn(),
   inspectStoragePersistence: vi.fn(),
   requestStoragePersistence: vi.fn(),
@@ -34,6 +35,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../db/db', () => ({
+  eraseLocalUserData: mocks.eraseLocalData,
   updateSettings: vi.fn(),
 }))
 
@@ -120,6 +122,7 @@ describe('Settings backup controls', () => {
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
     mocks.clearOfflinePhotos.mockReset().mockResolvedValue({ removed: 0, unsupported: false })
+    mocks.eraseLocalData.mockReset().mockResolvedValue(undefined)
     mocks.inspectStorageEstimate.mockReset().mockResolvedValue({
       usageBytes: 50_000_000,
       quotaBytes: 100_000_000,
@@ -361,6 +364,80 @@ describe('Settings backup controls', () => {
         /On iPhone or iPad, use Share then Add to Home Screen\. On Android, use your browser menu's Install or Add to Home Screen action when available\./,
       ),
     ).toBeVisible()
+  })
+
+  it('links the data notice and leaves records alone if erasure is cancelled', async () => {
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const onErased = vi.fn()
+    const user = userEvent.setup()
+    render(<Settings onLocalDataErased={onErased} />)
+
+    expect(screen.getByRole('link', { name: 'How HypertrophyOS handles data' }))
+      .toHaveAttribute('href', '/privacy.html')
+    await user.click(screen.getByRole('button', { name: 'Erase local data' }))
+
+    expect(confirmMock).toHaveBeenCalledOnce()
+    expect(confirmMock.mock.calls[0]?.[0]).toContain('downloaded backup')
+    expect(confirmMock.mock.calls[0]?.[0]).toContain('saved programs and templates')
+    expect(confirmMock.mock.calls[0]?.[0]).toContain('gym profiles and equipment')
+    expect(confirmMock.mock.calls[0]?.[0]).toContain('exercise feedback')
+    expect(mocks.eraseLocalData).not.toHaveBeenCalled()
+    expect(onErased).not.toHaveBeenCalled()
+  })
+
+  it('erases once, prevents duplicate submissions, then returns to first run', async () => {
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    let finishErase: () => void = () => undefined
+    mocks.eraseLocalData.mockReturnValue(new Promise<void>((resolve) => { finishErase = resolve }))
+    const onErased = vi.fn()
+    const user = userEvent.setup()
+    render(<Settings onLocalDataErased={onErased} />)
+
+    await user.click(screen.getByRole('button', { name: 'Erase local data' }))
+    expect(mocks.eraseLocalData).toHaveBeenCalledOnce()
+    expect(screen.getByRole('button', { name: 'Erasing local data...' })).toBeDisabled()
+    expect(onErased).not.toHaveBeenCalled()
+
+    finishErase()
+    await waitFor(() => expect(onErased).toHaveBeenCalledOnce())
+    expect(mocks.eraseLocalData).toHaveBeenCalledOnce()
+  })
+
+  it('gives actionable guidance if another tab keeps the deletion pending', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    let finishErase: () => void = () => undefined
+    mocks.eraseLocalData.mockReturnValue(new Promise<void>((resolve) => { finishErase = resolve }))
+    const onErased = vi.fn()
+    render(<Settings onLocalDataErased={onErased} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Erase local data' }))
+    await act(async () => { await vi.advanceTimersByTimeAsync(10_000) })
+
+    expect(screen.getByRole('status')).toHaveTextContent('Close other HypertrophyOS tabs')
+    expect(screen.getByRole('button', { name: 'Erasing local data...' })).toBeDisabled()
+    expect(onErased).not.toHaveBeenCalled()
+
+    await act(async () => { finishErase() })
+    expect(onErased).toHaveBeenCalledOnce()
+  })
+
+  it('reports a failed erasure and allows a retry without claiming success', async () => {
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    mocks.eraseLocalData.mockRejectedValueOnce(new Error('database blocked'))
+    const onErased = vi.fn()
+    const user = userEvent.setup()
+    render(<Settings onLocalDataErased={onErased} />)
+
+    await user.click(screen.getByRole('button', { name: 'Erase local data' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not finish erasing local data')
+    expect(screen.getByRole('button', { name: 'Erase local data' })).toBeEnabled()
+    expect(onErased).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Erase local data' }))
+    await waitFor(() => expect(onErased).toHaveBeenCalledOnce())
+    expect(mocks.eraseLocalData).toHaveBeenCalledTimes(2)
   })
 
   it('shows storage protection status and lets the user retry the browser request', async () => {

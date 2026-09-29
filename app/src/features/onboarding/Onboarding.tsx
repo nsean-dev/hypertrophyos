@@ -202,6 +202,12 @@ export default function Onboarding() {
       <header className="shrink-0">
         <p className="eyebrow text-accent">HypertrophyOS setup</p>
         <h1 className="ol-screen-title mt-2 text-ink">Set up your first workout.</h1>
+        <p className="mt-2 text-xs leading-5 text-muted-deep">
+          Your training data stays in this browser.{' '}
+          <a href="/privacy.html" className="text-accent underline underline-offset-2">
+            How your data is handled
+          </a>
+        </p>
         <div className="mt-4 grid grid-cols-4 gap-1.5">
           {steps.map((name, index) => (
             <div key={name} className="flex flex-col gap-1">

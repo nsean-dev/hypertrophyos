@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { updateSettings } from '../../db/db'
+import { eraseLocalUserData, updateSettings } from '../../db/db'
 import {
   importWorkoutCsv,
   exportWorkoutsCsv,
@@ -33,17 +33,23 @@ import {
 import type { Units } from '../../types'
 import { Button } from '../../ui'
 
-export default function Settings() {
+export default function Settings({
+  onLocalDataErased = () => window.location.reload(),
+}: { onLocalDataErased?: () => void } = {}) {
   const settings = useSettings()
   const fileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
   const csvTriggerRef = useRef<HTMLButtonElement>(null)
   const backupTriggerRef = useRef<HTMLButtonElement>(null)
+  const erasePendingRef = useRef(false)
   const [importing, setImporting] = useState(false)
   const [restoring, setRestoring] = useState(false)
   const [importFocusRequest, setImportFocusRequest] = useState(0)
   const [restoreFocusRequest, setRestoreFocusRequest] = useState(0)
   const [clearingOfflinePhotos, setClearingOfflinePhotos] = useState(false)
+  const [erasingLocalData, setErasingLocalData] = useState(false)
+  const [eraseWaiting, setEraseWaiting] = useState(false)
+  const [eraseMessage, setEraseMessage] = useState<string | null>(null)
   const [result, setResult] = useState<ImportResult | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [offlinePhotoMessage, setOfflinePhotoMessage] = useState<string | null>(null)
@@ -231,6 +237,34 @@ export default function Settings() {
     } finally {
       setClearingOfflinePhotos(false)
     }
+  }
+
+  async function eraseThisBrowserData() {
+    if (erasePendingRef.current) return
+    if (!confirm(
+      'Erase all locally stored HypertrophyOS data from this browser, including workouts and sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos? Close other HypertrophyOS tabs first. This cannot be undone without a downloaded backup. Other devices, downloaded backups, host logs, and cached public app assets are not deleted.',
+    )) return
+
+    erasePendingRef.current = true
+    setErasingLocalData(true)
+    setEraseWaiting(false)
+    setEraseMessage(null)
+    // IndexedDB deletion can remain pending, not reject, while another tab keeps the database
+    // open. Give an actionable status without pretending that a timeout cancelled the deletion.
+    const waitWarning = window.setTimeout(() => setEraseWaiting(true), 10_000)
+    try {
+      await eraseLocalUserData()
+    } catch (err) {
+      reportError(err, 'Could not erase local data')
+      setEraseMessage('Could not finish erasing local data. Close other HypertrophyOS tabs, check this browser’s data, and retry or clear this site’s data in browser settings.')
+      setEraseWaiting(false)
+      erasePendingRef.current = false
+      setErasingLocalData(false)
+      return
+    } finally {
+      window.clearTimeout(waitWarning)
+    }
+    onLocalDataErased()
   }
 
   async function protectLocalData() {
@@ -508,6 +542,43 @@ export default function Settings() {
           onChange={onBackupFile}
           className="hidden"
         />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="data-privacy-heading">
+        <h2 id="data-privacy-heading" className="ol-card-title text-muted">Your data &amp; privacy</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          Training and body data are stored in this browser. You can download a backup; full
+          backups include progress photos. Read the same-origin data notice for storage and hosting details.
+        </p>
+        <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+          How HypertrophyOS handles data
+        </a>
+        <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
+          <h3 className="text-sm font-semibold text-ink">Erase this browser’s data</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-deep">
+            Export a backup first if you want to keep your records. This removes all local user
+            records, including workouts, saved programs, gym profiles, and photos. It cannot remove
+            downloaded backups, other devices' data, or host logs. Close other HypertrophyOS tabs first.
+          </p>
+          <Button
+            variant="danger"
+            size="sm"
+            radius="lg"
+            type="button"
+            onClick={() => void eraseThisBrowserData()}
+            disabled={erasingLocalData}
+            className="mt-3"
+          >
+            {erasingLocalData ? 'Erasing local data...' : 'Erase local data'}
+          </Button>
+          {eraseWaiting && (
+            <p role="status" className="mt-2 text-xs text-muted-deep">
+              Still waiting for this browser to release the data. Close other HypertrophyOS tabs
+              and keep this one open; the erase will finish when the browser allows it.
+            </p>
+          )}
+          {eraseMessage && <p role="alert" className="mt-2 text-xs text-danger">{eraseMessage}</p>}
+        </div>
       </section>
 
       <p className="ol-secondary text-center text-muted-deep">

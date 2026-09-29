@@ -17,6 +17,7 @@ const OFFLINE_NAVIGATION_BODY =
 
 const APP_SHELL = [
   '/',
+  '/privacy.html',
   '/manifest.webmanifest',
   // Exercise instructions are fetched on demand rather than bundled (they were 77.6% of the
   // catalog and cost ~202 KB gzip on every cold start). Precaching them here is what keeps the
@@ -195,7 +196,10 @@ async function navigateWithFallback(request) {
   let cachedShell
   try {
     const shellCache = await caches.open(SHELL_CACHE)
-    cachedShell = await shellCache.match('/', MATCH_OPTIONS)
+    // Static notices must retain their own content offline. App routes still use the
+    // pinned root shell so a waiting worker cannot serve a different build mid-session.
+    const shellPath = new URL(request.url).pathname === '/privacy.html' ? '/privacy.html' : '/'
+    cachedShell = await shellCache.match(shellPath, MATCH_OPTIONS)
   } catch {
     // A blocked or unavailable CacheStorage must not prevent online recovery.
     cachedShell = undefined

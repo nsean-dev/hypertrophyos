@@ -5,6 +5,7 @@ import { clamp } from '../lib/num'
 import { PLATE_CONFIG } from '../lib/plates'
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
+import { REST_TIMER_STORAGE_KEY } from '../lib/restTimerPersistence'
 import type {
   Workout,
   WorkoutExercise,
@@ -376,6 +377,25 @@ async function doMigrateLegacyDatabase(): Promise<void> {
 export function migrateLegacyDatabase(): Promise<void> {
   legacyMigration ??= doMigrateLegacyDatabase()
   return legacyMigration
+}
+
+/** Erase this origin's user-owned records without leaving a legacy copy to migrate back. */
+export async function eraseLocalUserData(): Promise<void> {
+  // The app's first-run migration may still be copying source rows when Settings opens.
+  await migrateLegacyDatabase()
+
+  // If browser storage refuses removal, do not report a complete wipe or remove the databases.
+  // This key contains only an active timer deadline, duration, and workout id.
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(REST_TIMER_STORAGE_KEY)
+  } catch {
+    throw new Error('Could not clear local rest-timer storage. Clear this site’s browser data or retry.')
+  }
+
+  // Delete the older database first. If this fails, the current records remain available and a
+  // later launch cannot silently copy old rows back into an otherwise empty current database.
+  await Dexie.delete(LEGACY_DB_NAME)
+  await db.delete()
 }
 
 /** Read normalized plan config; readonly snapshots opt out of first-run default writes. */

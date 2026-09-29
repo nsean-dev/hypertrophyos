@@ -26,5 +26,6 @@ origin-wide usage estimate alongside the existing persistence-protection status.
 
 ## Non-goals
 
-This contract does not promise a fixed quota, prevent browser eviction, or delete user source data.
+This storage-estimate contract does not promise a fixed quota, prevent browser eviction, or delete
+user source data. The separately confirmed erasure flow is specified in `Local-Data-Controls-Spec.md`.
 Real-device install, quota, update, and eviction QA remains a deployment validation task.

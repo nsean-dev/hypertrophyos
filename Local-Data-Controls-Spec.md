@@ -1,0 +1,42 @@
+# Local Data Controls — Specification
+
+*P4 contract for factual data disclosure and deliberate same-device erasure. This is a technical
+product description, not a jurisdiction-specific legal privacy policy.*
+
+## Disclosure
+
+- Before onboarding is completed and from Settings, users can open a same-origin data-handling
+  notice. The notice is a static, readable page included in the public build and offline app shell.
+- Describe the current sources precisely: user records and progress photos in IndexedDB, the
+  active rest-timer deadline/workout id in localStorage, and public app/exercise assets in browser
+  caches. No account, built-in analytics or ad SDK, or automatic workout/photo upload exists.
+- Explain that CSV/JSON downloads are user-initiated, full JSON backups contain progress photos,
+  separately downloaded files remain the user's responsibility, and a chosen host may process
+  ordinary HTTP metadata. A public operator must supply its own identity, contact, and host-specific
+  legal policy before launch; the app must not invent those details.
+
+## Erasure
+
+- Settings offers a clearly destructive, explicitly confirmed action to erase user-owned training,
+  plan, settings, custom-exercise, body-metric, and progress-photo records on this browser origin.
+  It also clears the local rest-timer state. Export remains available before erasure.
+- Await any in-flight one-time legacy migration, clear the rest-timer key, remove the old
+  `workout-app` database, then remove the current `hypertrophyos` database. If timer or legacy
+  deletion fails, leave the current database
+  intact so a later launch cannot silently re-import old data after a nominally successful wipe.
+  Deleting the whole current database includes future user tables without a hard-coded table list.
+- On success, reload the app into first-run onboarding to clear in-memory custom content. On error,
+  do not claim success; advise closing other tabs and retrying. A pending action cannot be submitted
+  twice. A blocked IndexedDB deletion can wait without rejecting; after 10 seconds show a
+  close-other-tabs status, leave the operation pending, and never report success until it resolves.
+- This action cannot delete exported files, another browser/device's data, hosting logs, or public
+  service-worker/app assets. The notice and confirmation must say so; users can separately clear
+  all browser site data for this origin.
+
+## Compatibility and verification
+
+- No Dexie schema or JSON backup-format change. Existing backups remain restorable after erasure.
+- Test all current source tables and the legacy database with real IndexedDB, cancellation and
+  failure states in Settings, pre-onboarding notice access, and production/offline inclusion.
+- Do not run the action against a real user origin during verification; use isolated test databases
+  and a fresh local preview origin.

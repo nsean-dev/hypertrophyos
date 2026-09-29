@@ -777,6 +777,12 @@ Workout count, current streak (consecutive weeks meeting `workouts_per_week`), m
   v9; v1–v9 restore compatibility remains unchanged. Regression coverage includes an empty database,
   legacy singletons, grouped-set insert/delete from a second connection, failed reads, and a full
   grouped-log export/restore round trip.
+- **Same-device erasure:** after explicit user confirmation, wait for the one-time legacy migration,
+  clear the local rest-timer key, delete the old `workout-app` database before the current
+  `hypertrophyos` database, then reload into first-run onboarding. Deleting whole databases includes all
+  current and future user-owned source tables without changing Dexie schema v11 or backup v9.
+  If deleting the legacy database fails, do not delete the current database: an old copy must not
+  reappear after a nominal wipe. Exported files and public app/photo caches are separate.
 - **Workout template JSON (format v1):** one `WorkoutTemplate` plus its `TemplateExercise` slots can
   be exported as a portable `kind: "workout_template"` HypertrophyOS JSON file. Import is additive:
   it mints fresh local ids, clears stale source/program links from the exporting device, and leaves

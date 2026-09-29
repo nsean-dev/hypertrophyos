@@ -76,6 +76,13 @@ describe('Onboarding defaults and completion', () => {
     expect(mocks.updateSettings).not.toHaveBeenCalled()
   })
 
+  it('offers the same-origin data notice before the first choice', () => {
+    render(<Onboarding />)
+
+    expect(screen.getByRole('link', { name: 'How your data is handled' }))
+      .toHaveAttribute('href', '/privacy.html')
+  })
+
   it('keeps one training day selected when the user tries to clear the required schedule', async () => {
     const user = userEvent.setup()
     render(<Onboarding />)

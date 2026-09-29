@@ -30,6 +30,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Exercise-Replacement-Spec.md` - safe session-only exercise substitution and ranking.
 - `Offline-Content-Spec.md` - selected exercise-photo caching and offline-content boundaries.
 - `Storage-Management-Spec.md` - advisory browser quota visibility and local-storage boundaries.
+- `Local-Data-Controls-Spec.md` - factual privacy disclosure and confirmed same-device erasure.
 - `Activity-Logging-Spec.md` - cardio and timed/stretching set entry over existing source fields.
 - `Superset-Execution-Spec.md` - contiguous superset/circuit ordering and active-session execution blocks.
 - `Workout-Execution-Spec.md` - local pause/resume status semantics and Workout-tab recovery.

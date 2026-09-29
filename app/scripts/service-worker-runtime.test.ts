@@ -170,6 +170,7 @@ describe('service worker install', () => {
     // One atomic addAll, and it must be the small shell - not the 1,700-entry image list.
     expect(addedAll).toHaveLength(1)
     expect(addedAll[0]).toContain('/')
+    expect(addedAll[0]).toContain('/privacy.html')
     expect(addedAll[0]).toEqual(expect.arrayContaining(['/assets/index-old.js', '/assets/index-old.css']))
     expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
     expect(added).toEqual(['/exercise-images/e0/0.jpg', '/exercise-images/e1/0.jpg'])
@@ -311,6 +312,15 @@ describe('service worker install', () => {
     })
     await vi.waitFor(() => expect(response).toBeDefined())
     expect(await response!.text()).toBe('hypertrophyos-shell-old:/')
+
+    let privacyResponse: Response | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'navigate', url: 'https://example.test/privacy.html' } as Request,
+      respondWith: (promise) => { void promise.then((value) => { privacyResponse = value }) },
+    })
+    await vi.waitFor(() => expect(privacyResponse).toBeDefined())
+    expect(await privacyResponse!.text()).toBe('hypertrophyos-shell-old:/privacy.html')
 
     online = true
     networkFetch.mockClear()

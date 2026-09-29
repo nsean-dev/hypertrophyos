@@ -19,6 +19,7 @@ const ROOT_DEPLOY_FILES = new Set([
   'icons.svg',
   'index.html',
   'manifest.webmanifest',
+  'privacy.html',
   'sw.js',
 ])
 const DEPLOY_ASSET_PATTERN = /^assets\/[^/]+\.(?:css|js|woff2?)$/
@@ -236,8 +237,14 @@ const index = readFileSync(requireFile('index.html'), 'utf8')
 assert(index.includes('/manifest.webmanifest'), 'index.html must link the manifest')
 assert(index.includes('/apple-touch-icon.png'), 'index.html must link the Apple touch icon')
 
+const privacyNotice = readFileSync(requireFile('privacy.html'), 'utf8')
+assert(privacyNotice.includes('Data handling notice'), 'privacy.html must describe its status')
+assert(privacyNotice.includes('IndexedDB') && privacyNotice.includes('localStorage'), 'privacy.html must describe local storage')
+assert(privacyNotice.includes('Erase local data'), 'privacy.html must explain local erasure')
+
 const serviceWorker = readFileSync(requireFile('sw.js'), 'utf8')
 assert(serviceWorker.includes('OFFLINE_NAVIGATION_BODY'), 'service worker needs an offline navigation response')
+assert(serviceWorker.includes("'/privacy.html'"), 'service worker must precache the privacy notice')
 const cacheBuildId = serviceWorker.match(/const CACHE_BUILD_ID = '([0-9a-f]{12})'/)?.[1]
 assert(cacheBuildId, 'service worker must contain a content-derived build id')
 assert(

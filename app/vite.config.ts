@@ -29,6 +29,7 @@ const PUBLIC_ASSETS = [
   'icon-maskable-512.png',
   'icons.svg',
   'manifest.webmanifest',
+  'privacy.html',
   'sw.js',
 ] as const
 

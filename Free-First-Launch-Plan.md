@@ -51,6 +51,10 @@ Build tasks before public PWA launch:
 - Completed-workout reports now offer a one-click full JSON backup reminder, while Settings remains
   the durable backup/restore surface.
 - Settings explains that workouts, plans, settings, custom exercises, and body data stay in the current browser/device until optional account sync exists.
+- Before onboarding and in Settings, users can read a same-origin, offline-available data-handling
+  notice. Settings can explicitly erase user-owned records on this browser origin after confirmation;
+  downloaded backups and host-side logs are outside that action. This factual notice does not replace
+  the public host operator's identity/contact details and jurisdiction-specific legal review.
 - Test iOS Safari install first, then Android Chrome; on both, verify offline launch, workout logging, suspend/reopen, and reload persistence.
 - The complete 873-row upstream exercise-photo catalog is bundled and emitted with the production build, and the worker attempts all 1,746 images during install/update. A successful install guarantees the app shell, not every photo: network failures or browser quota can leave gaps. Successful online views may enter the runtime cache when storage allows; Exercise Detail/Library offer explicit preparation controls. Service-worker updates reconcile the app shell while retaining user-prepared runtime photos. Real-device iPhone first-install latency, quota, update, and eviction validation remain launch follow-up work.
 
