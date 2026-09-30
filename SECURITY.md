@@ -6,10 +6,9 @@ exports or backup files in a security report.
 
 ## Reporting
 
-Once the repository is hosted on a platform with private vulnerability
-reporting, use that channel for sensitive reports. Until then, report through
-the maintainer's private project channel rather than publishing exploit details
-in a public issue.
+Report vulnerabilities privately through GitHub's **Security → Report a
+vulnerability** form for this repository. Do not publish exploit details in a
+public issue.
 
 ## Dependency audit notes
 

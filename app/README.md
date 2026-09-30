@@ -1,11 +1,11 @@
 # HypertrophyOS
 
-A free, open-source Fitbod-style workout app. This build is a React + TypeScript +
+A free, open-source, local-first strength-training app. This build is a React + TypeScript +
 Vite web app with local-first persistence in the browser through Dexie/IndexedDB.
 
-See the planning docs in the project root (`Technical-Design-Document.md`,
-`Fitbod-Feature-Audit.md`, and the companion specs) for the full product vision,
-parity backlog, and engine contracts.
+See the planning docs in `docs/specs/` (start with
+`Technical-Design-Document.md`) for the product vision, backlog, and engine
+contracts.
 
 ## What's implemented
 

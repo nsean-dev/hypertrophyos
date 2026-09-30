@@ -28,6 +28,9 @@ HypertrophyOS is currently a local-first browser application.
   and legacy user databases and rest-timer record. It does not remove downloaded
   backups, other devices' data, host logs, or public cached assets.
 
+HypertrophyOS is not a medical device and does not provide medical advice.
+Recovery estimates and workout prescriptions are general training heuristics.
+
 If you self-host the app, your hosting provider may receive ordinary HTTP
 metadata such as the request IP address and user agent. Configure retention and
 security policies for the host you choose. This is a product disclosure, not

@@ -9,15 +9,10 @@
 
 ## 0. Project summary
 
-A free, open-source workout app that reproduces the capabilities of Fitbod — manual + AI-generated strength workouts, set logging, recovery-aware programming, strength analytics, weekly volume targets, rich customization, and platform integrations — **excluding exercise demonstration videos** and Fitbod's proprietary algorithms (which are reimplemented here as original, transparent designs). The current implementation is a local-first, self-hostable React/Vite PWA.
+A free, open-source, local-first strength-training app — manual + generated strength workouts, set logging, recovery-aware programming, strength analytics, weekly volume targets, rich customization, and platform integrations. All engines are original, transparent designs; exercise demonstration videos are out of scope. The current implementation is a local-first, self-hostable React/Vite PWA.
 
 **Companion docs** (read for full detail):
-- `MacroFactor-Workouts-Feature-Audit.md` - program-first, RIR/progression, import/export, and logging deep dive.
-- `Feature-Inventory.md` — every feature, screen by screen.
-- `Fitbod-Feature-Audit.md` — 2026 official-help parity audit and roadmap deltas.
-- `Competitive-Research-Grocery-List.md` — MacroFactor Workouts, Fitbod, and gym-tracker market grocery list.
 - `Free-First-Launch-Plan.md` - free-first distribution, PWA launch, and account-sync sequencing.
-- `MVP-Prioritization.md` — phased build order.
 - `Exercise-Dataset-Assessment.md` — dataset choice + licensing.
 - `Dataset-Profile.md` — profile of the actual data + 14-group taxonomy.
 - `Data-Model.md` — full schema.
@@ -44,7 +39,7 @@ A free, open-source workout app that reproduces the capabilities of Fitbod — m
 - `Movement-Limitations-Spec.md` - conservative plan-level movement filters for generation and replacement.
 - `Max-Effort-Prompt-Spec.md` - derived, conservative readiness prompts for familiar high-effort top sets.
 - `Generator-Explainability-Spec.md` - persisted, deterministic reasons for generated sessions and exercise choices.
-- `exercises.json` — the 875-exercise dataset, ready to import.
+- `app/src/data/exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
 
@@ -134,7 +129,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 
 ---
 
-## 5. Build phases (from `MVP-Prioritization.md`)
+## 5. Build phases
 
 | Phase | Delivers | Engines needed |
 |---|---|---|

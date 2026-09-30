@@ -52,3 +52,8 @@ if (!isUsable(globalThis.sessionStorage)) {
     value: createMemoryStorage(),
   })
 }
+
+// Match the slower CI runners: Testing Library's default 1 s waitFor budget is shorter than a
+// full-screen re-render under parallel load. Real hangs still fail at Vitest's testTimeout.
+import { configure } from '@testing-library/react'
+configure({ asyncUtilTimeout: 5_000 })

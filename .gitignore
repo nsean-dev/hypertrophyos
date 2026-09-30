@@ -53,3 +53,6 @@ CLAUDE.md
 IMG_*.png
 codex-clipboard-*.png
 design/
+
+# Private research (competitor audits); kept local, never published.
+docs/private/

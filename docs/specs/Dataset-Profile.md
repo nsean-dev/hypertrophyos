@@ -1,7 +1,6 @@
 # Exercise Dataset Profile
 
-*Profiling of the actual dataset (`exercises.json`, mirrored into
-`app/src/data/exercises.json`) to confirm it is buildable and to lock in the
+*Profiling of the actual dataset (`app/src/data/exercises.json`) to confirm it is buildable and to lock in the
 muscle taxonomy. Metadata base: yuhonas/free-exercise-db, whose repository
 declares the Unlicense for its original work. Inherited photo rights are
 unverified; see `LICENSES.md`.
@@ -56,7 +55,7 @@ throughout this normalization layer.
 
 ## Runtime content normalization
 
-The app preserves both copies of `exercises.json` unchanged and layers the
+The app preserves `exercises.json` unchanged and layers the
 following app-authored fallbacks at normalization time:
 
 | Fallback | Rows | Policy |
@@ -164,8 +163,7 @@ compound lower-body work.
 
 ## Files
 
-- `exercises.json` - root design-side copy of the 875-exercise dataset.
-- `app/src/data/exercises.json` - app runtime copy of the same dataset.
+- `app/src/data/exercises.json` - the 875-exercise dataset (single copy).
 - Images retain their upstream relative paths in the source JSON, while the
   1,746 upstream static images remain checked in under
   `app/public/exercise-images/` for local review. Public builds omit the files,
