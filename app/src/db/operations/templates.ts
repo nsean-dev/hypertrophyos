@@ -60,7 +60,7 @@ export async function getTemplateExercises(templateId: string): Promise<Template
 }
 
 /** Read a workout source block as one parent/child snapshot before saving it as a template. */
-export async function readWorkoutTemplateSource(workoutId: string): Promise<{
+async function readWorkoutTemplateSource(workoutId: string): Promise<{
   workout: Workout
   workoutExercises: WorkoutExercise[]
 }> {
@@ -77,7 +77,7 @@ export async function readWorkoutTemplateSource(workoutId: string): Promise<{
 }
 
 /** Read a saved-workout parent and its ordered slots as one parent/child snapshot. */
-export async function readTemplateSource(templateId: string): Promise<{
+async function readTemplateSource(templateId: string): Promise<{
   template: WorkoutTemplate
   templateExercises: TemplateExercise[]
 }> {
@@ -203,7 +203,7 @@ export function latestLoggedWeightAt(
  * when it contains at least one usable working set, but warm-ups and effort fields are preserved so
  * the pure progression engine can apply its normal filtering and RIR/failure rules.
  */
-export type ProgressionHistoryWorkoutExercise = Pick<WorkoutExercise, 'id' | 'exerciseId'> &
+type ProgressionHistoryWorkoutExercise = Pick<WorkoutExercise, 'id' | 'exerciseId'> &
   Partial<Pick<WorkoutExercise, 'targetSets' | 'targetReps' | 'targetWeightKg'>>
 
 export interface ProgressionHistorySession {
@@ -281,7 +281,7 @@ export function latestProgressionSessionByExerciseAt(
 }
 
 /** Read logged performance and its workout-slot prescriptions from one database snapshot. */
-export async function readProgressionHistorySnapshot(): Promise<{
+async function readProgressionHistorySnapshot(): Promise<{
   workoutExercises: WorkoutExercise[]
   sets: ExerciseSet[]
 }> {
@@ -304,7 +304,7 @@ export async function getLatestProgressionSessionByExercise(
   return latestProgressionSessionByExerciseAt(workoutExercises, sets, exerciseIds, asOf)
 }
 
-export function highestLoggedWeight(performance: ProgressionSetPerformance[]): number | null {
+function highestLoggedWeight(performance: ProgressionSetPerformance[]): number | null {
   const highest = performance.reduce(
     (max, set) =>
       !set.isWarmup &&
@@ -321,7 +321,7 @@ export function highestLoggedWeight(performance: ProgressionSetPerformance[]): n
   return highest > 0 ? highest : null
 }
 
-export function repRangeForTemplateExercise(
+function repRangeForTemplateExercise(
   templateExercise: TemplateExercise,
   plan: PlanConfig,
 ): readonly [number, number] {
@@ -479,7 +479,7 @@ export async function createWorkoutFromTemplateWithOptions(
   return workout.id
 }
 
-export function requireStandaloneTemplate(
+function requireStandaloneTemplate(
   template: WorkoutTemplate | undefined,
   missingMessage = 'Saved workout not found.',
 ): WorkoutTemplate {
@@ -868,7 +868,7 @@ export async function replaceTemplateExercise(
   })
 }
 
-export async function collectPortableCustomExercises(
+async function collectPortableCustomExercises(
   exerciseIds: readonly (string | null | undefined)[],
   label: string,
 ): Promise<Exercise[]> {
@@ -1010,7 +1010,7 @@ export async function importProgramJson(text: string): Promise<string> {
 }
 
 /** Read the complete current program source block before building an independent copy. */
-export async function readProgramDuplicationSource(programId: string): Promise<{
+async function readProgramDuplicationSource(programId: string): Promise<{
   source: Program
   sourceTemplates: WorkoutTemplate[]
   sourceExercises: TemplateExercise[]

@@ -34,7 +34,7 @@ export interface GymProfileSummary {
   equipment: string[]
 }
 
-export function roundKgValue(value: number): number {
+function roundKgValue(value: number): number {
   return Math.round(value * 1000) / 1000
 }
 

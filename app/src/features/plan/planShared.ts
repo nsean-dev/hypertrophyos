@@ -1,0 +1,104 @@
+import { updatePlanConfig } from '../../db/db'
+import { EXERCISES,getExercise } from '../../db/content'
+import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { surface } from '../../ui/errors'
+import type {
+PlanConfig,Program,ProgramStatus
+} from '../../types'
+
+
+export const save = (patch: Partial<PlanConfig>) => surface(
+  updatePlanConfig(patch),
+  'Could not save plan',
+  () => updatePlanConfig(patch),
+)
+export const DAY_OPTIONS = [
+  { value: 1, label: 'Mon' },
+  { value: 2, label: 'Tue' },
+  { value: 3, label: 'Wed' },
+  { value: 4, label: 'Thu' },
+  { value: 5, label: 'Fri' },
+  { value: 6, label: 'Sat' },
+  { value: 0, label: 'Sun' },
+]
+const STRENGTH_FOCUS_CATEGORIES = new Set([
+  'strength',
+  'powerlifting',
+  'olympic weightlifting',
+  'strongman',
+])
+export function listFocusExerciseOptions() {
+  return EXERCISES
+    .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+export function listMachineExerciseOptions() {
+  return EXERCISES
+    .filter((exercise) => exercise.equipment === 'machine')
+    .sort((a, b) => a.name.localeCompare(b.name))
+}
+export const MAX_VISIBLE_FOCUS_EXERCISES = 40
+export const MAX_VISIBLE_PROGRAM_EXERCISES = 40
+export type ProgramReplacementScope = 'program' | 'current_cycle'
+
+export function parseWeightList(text: string): number[] {
+  const values = text
+    .split(/[,\s]+/)
+    .map((item) => Number(item.trim()))
+    .filter((item) => Number.isFinite(item) && item > 0 && item <= 1000)
+    .map((item) => Math.round(item * 1000) / 1000)
+  return [...new Set(values)].sort((a, b) => a - b)
+}
+
+export function parsePlateList(text: string): number[] {
+  return parseWeightList(text).sort((a, b) => b - a)
+}
+
+export function programStatusLabel(status: ProgramStatus): string {
+  switch (status) {
+    case 'active':
+      return 'Active'
+    case 'completed':
+      return 'Completed'
+    case 'archived':
+      return 'Archived'
+    case 'library':
+      return 'Library'
+  }
+}
+
+export function downloadText(filename: string, text: string, type: string) {
+  const blob = new Blob([text], { type })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+export function programEmphasisSummary(program: Program): string | null {
+  const focusExercises = (program.focusExerciseIds ?? [])
+    .map((id) => getExercise(id)?.name ?? id)
+    .filter((name): name is string => name != null)
+  const focus = (program.focusMuscleTargets ?? [])
+    .map((target) => {
+      const name = MUSCLE_GROUPS.find((muscle) => muscle.id === target.muscleGroupId)?.name
+      return name ? `${name} ${target.points}` : null
+    })
+    .filter((name): name is string => name != null)
+  const deprioritized = (program.deprioritizedMuscleGroupIds ?? [])
+    .map((id) => MUSCLE_GROUPS.find((muscle) => muscle.id === id)?.name ?? null)
+    .filter((name): name is string => name != null)
+  const parts: string[] = []
+  if (focusExercises.length > 0) parts.push(`Focus lifts: ${focusExercises.join(', ')}`)
+  if (focus.length > 0) parts.push(`Focus: ${focus.join(', ')}`)
+  if (deprioritized.length > 0) parts.push(`Lower priority: ${deprioritized.join(', ')}`)
+  return parts.length > 0 ? parts.join(' · ') : null
+}
+
+export function safeFileNamePart(name: string): string {
+  const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return safe || 'program'
+}

@@ -32,7 +32,7 @@ export function assertCustomExerciseNamesAvailable(exercise: Exercise, existingI
 }
 
 /** Include persisted custom rows so validation remains correct before another tab hydrates its cache. */
-export function assertPersistedCustomExerciseNamesAvailable(
+function assertPersistedCustomExerciseNamesAvailable(
   exercise: Exercise,
   existingId: string | undefined,
   persistedExercises: readonly Exercise[],

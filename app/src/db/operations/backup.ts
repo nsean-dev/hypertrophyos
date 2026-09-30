@@ -29,7 +29,7 @@ export function ensureUniqueBackupIds<T extends { id: string }>(rows: readonly T
   }
 }
 
-export function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
+function ensureBackupLinks(data: HypertrophyOSBackup['data']): void {
   ensureUniqueBackupIds(data.workouts, 'workout')
   ensureUniqueBackupIds(data.workoutExercises, 'workout exercise')
   ensureUniqueBackupIds(data.exerciseSets, 'exercise set')
