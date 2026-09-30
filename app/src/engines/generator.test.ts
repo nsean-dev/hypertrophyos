@@ -1815,3 +1815,44 @@ describe('generator', () => {
     expect(indexes[indexes.length - 1] - indexes[0] + 1).toBe(indexes.length)
   })
 })
+
+describe('no-history starting loads', () => {
+  // With no history and no related lift, the first load is bodyweight x experience factor x
+  // (isolation factor) x the lowest primary-muscle scale, rounded through the exercise's loading.
+  function coldStartCeilingKg(exerciseId: string): number {
+    const ex = getExercise(exerciseId)!
+    const primaries = ex.muscles.filter((m) => m.role === 'primary').map((m) => m.muscleGroupId)
+    const scales = primaries.map((id) => GENERATOR_CONFIG.bodyweightLoadScaleByPrimaryMuscle[id] ?? 1)
+    const scale = scales.length > 0 ? Math.min(...scales) : 1
+    const mech = ex.mechanic === 'compound' ? 1 : GENERATOR_CONFIG.isolationBodyweightFactor
+    return 80 * GENERATOR_CONFIG.bodyweightStrengthFactor[PLAN.experience] * mech * scale
+  }
+
+  it('scales first-session loads by the muscle trained, so shoulder and arm work starts lighter than chest', () => {
+    const byMuscle = (muscleGroupIds: number[]) =>
+      generateWorkout(input({ muscleGroupIds })).exercises.filter((e) => e.targetWeightKg != null)
+
+    const chest = byMuscle([1])
+    const shoulders = byMuscle([2])
+    const biceps = byMuscle([7])
+    expect(chest.length).toBeGreaterThan(0)
+    expect(shoulders.length).toBeGreaterThan(0)
+    expect(biceps.length).toBeGreaterThan(0)
+
+    for (const e of [...chest, ...shoulders, ...biceps]) {
+      // Rounding to available loading may go up by at most one loading step.
+      expect(e.targetWeightKg!).toBeLessThanOrEqual(coldStartCeilingKg(e.exerciseId) + PLAN.loadingIncrementKg + 1e-9)
+    }
+    const heaviest = (list: typeof chest) => Math.max(...list.map((e) => e.targetWeightKg!))
+    expect(heaviest(shoulders)).toBeLessThan(heaviest(chest))
+    expect(heaviest(biceps)).toBeLessThan(heaviest(chest))
+  })
+
+  it('keeps every primary-muscle scale at or below 1.2x a chest press and above zero', () => {
+    for (const scale of Object.values(GENERATOR_CONFIG.bodyweightLoadScaleByPrimaryMuscle)) {
+      expect(scale).toBeGreaterThan(0)
+      expect(scale).toBeLessThanOrEqual(1.2)
+    }
+    expect(Object.keys(GENERATOR_CONFIG.bodyweightLoadScaleByPrimaryMuscle)).toHaveLength(14)
+  })
+})

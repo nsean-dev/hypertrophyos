@@ -207,6 +207,13 @@ export interface GeneratorConfig {
   repRanges: Record<Goal, [number, number]>
   /** Working weight for a compound as a fraction of bodyweight, by experience. */
   bodyweightStrengthFactor: Record<Experience, number>
+  /** No-history isolation lifts start at this fraction of the compound bodyweight estimate. */
+  isolationBodyweightFactor: number
+  /**
+   * No-history load scale by primary muscle group id, relative to a chest press (1.0). A lift uses
+   * the lowest scale among its primary muscles; unlisted groups use 1.
+   */
+  bodyweightLoadScaleByPrimaryMuscle: Record<number, number>
   /** Fallback bump when detailed progression history is not available. */
   progressionStep: number
   weightIncrementKg: number
@@ -314,6 +321,26 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   // narrow and heavy because strength IS load-dependent. See Workout-Generator-Spec.md "Reps".
   repRanges: { strength: [4, 6], build_muscle: [8, 15], endurance: [15, 20], general: [8, 15] },
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
+  isolationBodyweightFactor: 0.4,
+  // Conservative first-session ratios from typical relative strength between patterns: overhead
+  // pressing and raises run about half a bench press, curls well under that, legs somewhat above.
+  // Only no-history, no-related-lift exercises use this; one logged session replaces it.
+  bodyweightLoadScaleByPrimaryMuscle: {
+    1: 1, // Chest
+    2: 0.5, // Shoulders
+    3: 0.7, // Triceps
+    4: 0.9, // Upper Back
+    5: 1, // Lower Back
+    6: 1, // Traps
+    7: 0.4, // Biceps
+    8: 0.3, // Forearms
+    9: 1.2, // Quadriceps
+    10: 1, // Hamstrings
+    11: 1.2, // Glutes
+    12: 1, // Calves
+    13: 0.6, // Hips / Adductors
+    14: 0.3, // Abdominals
+  },
   progressionStep: 0.025,
   weightIncrementKg: 2.5,
   supersetRestMultiplier: 0.65,
@@ -1436,8 +1463,11 @@ function prescribe(
       ],
     }
   }
+  const muscleScales = primaryMuscles(ex.id).map((id) => cfg.bodyweightLoadScaleByPrimaryMuscle[id] ?? 1)
+  const muscleScale = muscleScales.length > 0 ? Math.min(...muscleScales) : 1
   const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
-    (ex.mechanic === 'compound' ? 1 : 0.4)
+    (ex.mechanic === 'compound' ? 1 : cfg.isolationBodyweightFactor) *
+    muscleScale
   return { reps, weightKg: generatedWeightFromTarget(input.bodyweightKg * factor, loading) }
 }
 
