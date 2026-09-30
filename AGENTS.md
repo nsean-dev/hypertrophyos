@@ -54,7 +54,7 @@ Design docs live in **`docs/specs/`**. Private competitor research lives in `doc
 
 - `types.ts` — domain entities (mirrors `docs/specs/Data-Model.md`).
 - `lib/` — pure, tested helpers: `units`, `volume`, `muscleMap`, `csv`, `date`, `num`.
-- `db/` — `content.ts` (normalized exercise library), `db.ts` (Dexie), `operations.ts` (mutations + CSV import/export), `exerciseAliases.ts`.
+- `db/` — `content.ts` (normalized exercise library), `db.ts` (Dexie), `operations.ts` (public mutation/query API; re-exports the domain modules in `db/operations/`), `exerciseAliases.ts`.
 - `engines/` — `recovery`, `generator`, `strength`, `targets`, `achievements`, `calories` (each with `.test.ts`).
 - `features/` — `workout`, `body`, `targets`, `history`, `library`, `plan`, `settings`.
 - `ui/` — layout shell, shared components, hooks.

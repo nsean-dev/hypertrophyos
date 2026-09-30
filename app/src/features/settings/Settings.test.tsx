@@ -8,6 +8,7 @@ import type { BackupRestoreResult, ImportResult } from '../../db/operations'
 import { localDateInputToMs, localDayKey } from '../../lib/date'
 import { initializePwaInstall } from '../../ui/pwaInstall'
 import { updateSettings } from '../../db/db'
+import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 import Settings from './Settings'
 
 const mocks = vi.hoisted(() => ({
@@ -134,6 +135,13 @@ describe('Settings backup controls', () => {
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
     vi.restoreAllMocks()
+  })
+
+  it('shows the health disclaimer in the About section', async () => {
+    await renderSettingsAndWaitForStorage()
+
+    expect(screen.getByRole('heading', { name: 'About' })).toBeVisible()
+    expect(screen.getByText(HEALTH_DISCLAIMER)).toBeVisible()
   })
 
   it('exports a JSON backup and starts a download dated with the local calendar date', async () => {
