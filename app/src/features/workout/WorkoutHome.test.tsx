@@ -361,7 +361,11 @@ describe('WorkoutHome paused sessions', () => {
     expect(screen.getByText('Rest day · no days set')).toBeVisible()
     expect(screen.getByText('No completed workouts yet')).toBeVisible()
     expect(screen.getByText('Import a template to add your first reusable workout.')).toBeVisible()
-    expect(screen.getByText('Inline plan settings')).toBeVisible()
+    expect(screen.getByText('Using My plan equipment')).toBeVisible()
+    // The gym-profile card loads late; it must sit below the primary actions so it cannot shift them.
+    expect(screen.getByRole('button', { name: 'Generate workout' })
+      .compareDocumentPosition(screen.getByText('Using My plan equipment')))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(screen.getByText('No on-demand workouts are available in this app build.')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Start blank' })).toBeEnabled()
     expect(screen.getByRole('button', { name: 'Generate workout' })).toBeEnabled()

@@ -424,53 +424,6 @@ export default function WorkoutHome() {
         </div>
       </div>
 
-      {gymProfiles !== undefined && (
-        <section className="rounded-card border border-ink/[0.08] bg-surface px-3 py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="eyebrow text-muted">Gym profile</p>
-              <h2 className="mt-0.5 truncate text-sm font-semibold text-ink">
-                {activeGymProfile?.profile.name ?? 'Inline plan settings'}
-              </h2>
-              {activeGymProfile && (
-                <p className="mt-0.5 text-xs text-muted">
-                  {activeGymProfile.equipment.length} equipment · {activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · {formatWeight(activeGymProfile.profile.loadingIncrementKg, settings.units, settings.units === 'kg' ? 2 : 1)} step
-                </p>
-              )}
-            </div>
-            <NavLink
-              to="/plan"
-              className="ol-text-action shrink-0"
-            >
-              {gymProfileList.length === 0 ? 'Set up profile' : 'Edit plan'}
-            </NavLink>
-          </div>
-          {gymProfileList.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {gymProfileList.map(({ profile }) => {
-                const active = plan.activeGymProfileId === profile.id
-                return (
-                  <Button
-                    variant={active ? 'selected' : 'outline'}
-                    size="xs"
-                    radius="lg"
-                    key={profile.id}
-                    type="button"
-                    aria-label={active ? `${profile.name} active` : `Use ${profile.name}`}
-                    aria-pressed={active}
-                    onClick={() => void switchGymProfile(profile.id)}
-                    disabled={active || switchingProfile != null}
-                    className={active ? 'disabled:opacity-100' : undefined}
-                  >
-                    {switchingProfile === profile.id ? 'Switching...' : active ? 'Active' : profile.name}
-                  </Button>
-                )
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
       {/* Deliberate raw exception: the in-progress workout is a full card row with nested content. */}
       {activeWorkout ? (
         <button
@@ -701,6 +654,54 @@ export default function WorkoutHome() {
             </NavLink>
           </div>
         </div>
+      )}
+
+      {/* Below the primary actions: profiles load after first paint and must not shift those buttons. */}
+      {gymProfiles !== undefined && (
+        <section className="rounded-card border border-ink/[0.08] bg-surface px-3 py-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="eyebrow text-muted">Gym profile</p>
+              <h2 className="mt-0.5 truncate text-sm font-semibold text-ink">
+                {activeGymProfile?.profile.name ?? 'Using My plan equipment'}
+              </h2>
+              {activeGymProfile && (
+                <p className="mt-0.5 text-xs text-muted">
+                  {activeGymProfile.equipment.length} equipment · {activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · {formatWeight(activeGymProfile.profile.loadingIncrementKg, settings.units, settings.units === 'kg' ? 2 : 1)} step
+                </p>
+              )}
+            </div>
+            <NavLink
+              to="/plan"
+              className="ol-text-action shrink-0"
+            >
+              {gymProfileList.length === 0 ? 'Set up profile' : 'Edit plan'}
+            </NavLink>
+          </div>
+          {gymProfileList.length > 0 && (
+            <div className="mt-2 flex flex-wrap gap-2">
+              {gymProfileList.map(({ profile }) => {
+                const active = plan.activeGymProfileId === profile.id
+                return (
+                  <Button
+                    variant={active ? 'selected' : 'outline'}
+                    size="xs"
+                    radius="lg"
+                    key={profile.id}
+                    type="button"
+                    aria-label={active ? `${profile.name} active` : `Use ${profile.name}`}
+                    aria-pressed={active}
+                    onClick={() => void switchGymProfile(profile.id)}
+                    disabled={active || switchingProfile != null}
+                    className={active ? 'disabled:opacity-100' : undefined}
+                  >
+                    {switchingProfile === profile.id ? 'Switching...' : active ? 'Active' : profile.name}
+                  </Button>
+                )
+              })}
+            </div>
+          )}
+        </section>
       )}
 
       <details
