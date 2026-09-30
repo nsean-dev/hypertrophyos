@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { updatePlanConfig, updateSettings } from '../../db/db'
+import { completeOnboarding } from '../../db/db'
 import { EQUIPMENT } from '../../db/content'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
 import { displayToKg, kgToDisplay } from '../../lib/units'
@@ -163,8 +163,8 @@ export default function Onboarding() {
     setSaving(true)
     setError(null)
     try {
-      await Promise.all([
-        updatePlanConfig({
+      await completeOnboarding(
+        {
           goal,
           fitnessDiscipline,
           limitationTags,
@@ -175,13 +175,12 @@ export default function Onboarding() {
           sessionDurationMin,
           bodyweightOnly,
           equipment: bodyweightOnly ? [] : equipment,
-        }),
-        updateSettings({
+        },
+        {
           units,
           bodyweightKg,
-          onboardingCompletedAt: Date.now(),
-        }),
-      ])
+        },
+      )
     } catch (err) {
       const action = { label: 'Retry', onClick: () => void finish() }
       setError(formatErrorMessage(err, 'Could not finish setup', action))

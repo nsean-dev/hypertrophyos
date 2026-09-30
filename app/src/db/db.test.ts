@@ -139,8 +139,10 @@ const { MockDexie } = vi.hoisted(() => {
       throw new Error(`Injected ${table}.${operation} failure`)
     }
 
-    async transaction<T>(_mode: string, _tables: unknown, scope: () => Promise<T>): Promise<T> {
-      const snapshots = this.tableList().map((table) => ({ table, snapshot: table.snapshot() }))
+    async transaction<T>(_mode: string, ...tablesAndScope: unknown[]): Promise<T> {
+      const scope = tablesAndScope.at(-1) as () => Promise<T>
+      const tables = tablesAndScope.slice(0, -1).flat() as MockTable<{ id: string }>[]
+      const snapshots = tables.map((table) => ({ table, snapshot: table.snapshot() }))
       try {
         return await scope()
       } catch (error) {
@@ -170,6 +172,7 @@ import {
   getPlanConfig,
   getSettings,
   migrateLegacyDatabase,
+  completeOnboarding,
   updatePlanConfig,
   updateSettings,
 } from './db'
@@ -654,4 +657,43 @@ describe('settings and plan config writes', () => {
     expect(stored?.bodyweightKg).toBe(DEFAULT_SETTINGS.bodyweightKg)
     expect(stored?.defaultRestSeconds).toBe(DEFAULT_SETTINGS.defaultRestSeconds)
   })
+
+  it('commits the selected plan and settings together before marking onboarding complete', async () => {
+    await updatePlanConfig({ warmupSetsEnabled: false })
+    await updateSettings({ defaultRestSeconds: 150 })
+
+    await completeOnboarding(
+      { goal: 'strength', workoutsPerWeek: 3, scheduleDays: [1, 3, 5] },
+      { units: 'lb', bodyweightKg: 85 },
+    )
+
+    await expect(getPlanConfig()).resolves.toMatchObject({
+      goal: 'strength', workoutsPerWeek: 3, scheduleDays: [1, 3, 5], warmupSetsEnabled: false,
+    })
+    await expect(getSettings()).resolves.toMatchObject({
+      units: 'lb', bodyweightKg: 85, defaultRestSeconds: 150,
+      onboardingCompletedAt: expect.any(Number),
+    })
+  })
+
+  it.each(['planConfig', 'settings'] as const)(
+    'rolls back both first-run records when the %s write fails',
+    async (failedTable) => {
+      await updatePlanConfig({ goal: 'build_muscle', workoutsPerWeek: 4 })
+      await updateSettings({ units: 'kg', bodyweightKg: 80 })
+      const priorPlan = await db.planConfig.get('singleton')
+      const priorSettings = await db.settings.get('singleton')
+      const testDb = db as unknown as InstanceType<typeof MockDexie>
+      testDb.failNext(failedTable, 'put')
+
+      await expect(completeOnboarding(
+        { goal: 'strength', workoutsPerWeek: 3 },
+        { units: 'lb', bodyweightKg: 85 },
+      )).rejects.toThrow(`Injected ${failedTable}.put failure`)
+
+      await expect(db.planConfig.get('singleton')).resolves.toEqual(priorPlan)
+      await expect(db.settings.get('singleton')).resolves.toEqual(priorSettings)
+      await expect(getSettings()).resolves.toMatchObject({ onboardingCompletedAt: null })
+    },
+  )
 })

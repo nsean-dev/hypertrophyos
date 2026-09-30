@@ -596,6 +596,24 @@ export async function updatePlanConfig(patch: Partial<PlanConfig>): Promise<void
   })
 }
 
+/** Finish first-run setup without ever exposing a completion marker for an unsaved plan. */
+export async function completeOnboarding(
+  planPatch: Partial<PlanConfig>,
+  settingsPatch: Pick<Settings, 'units' | 'bodyweightKg'>,
+): Promise<void> {
+  await db.transaction('rw', db.planConfig, db.settings, async () => {
+    const currentPlan = { ...DEFAULT_PLAN, ...(await db.planConfig.get('singleton')), id: 'singleton' }
+    const currentSettings = (await db.settings.get('singleton')) ?? DEFAULT_SETTINGS
+    await db.planConfig.put(clampPlan({ ...currentPlan, ...planPatch, id: 'singleton' }))
+    await db.settings.put(clampSettings({
+      ...currentSettings,
+      ...settingsPatch,
+      onboardingCompletedAt: Date.now(),
+      id: 'singleton',
+    }))
+  })
+}
+
 let idCounter = 0
 /** Monotonic, collision-resistant id for new records. */
 export function newId(prefix = 'id'): string {

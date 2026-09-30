@@ -10,6 +10,7 @@ import Onboarding from './Onboarding'
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 
 const mocks = vi.hoisted(() => ({
+  completeOnboarding: vi.fn(),
   updatePlanConfig: vi.fn(),
   updateSettings: vi.fn(),
   plan: {
@@ -31,9 +32,16 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../db/db', () => ({
-  updatePlanConfig: (...args: unknown[]) => mocks.updatePlanConfig(...args),
-  updateSettings: (...args: unknown[]) => mocks.updateSettings(...args),
+  completeOnboarding: (...args: unknown[]) => mocks.completeOnboarding(...args),
 }))
+
+beforeEach(() => {
+  mocks.completeOnboarding.mockReset().mockImplementation(async (planPatch, settingsPatch) => {
+    // Inspect the same two payloads as before; DB rollback is covered in db.test.ts.
+    await mocks.updatePlanConfig(planPatch)
+    await mocks.updateSettings({ ...settingsPatch, onboardingCompletedAt: Date.now() })
+  })
+})
 
 vi.mock('../../db/content', () => ({
   EQUIPMENT: ['Barbell', 'Dumbbell'],
@@ -303,6 +311,7 @@ describe('Onboarding flow and persistence contracts', () => {
     }
 
     await user.click(screen.getByRole('button', { name: 'Start training' }))
+    expect(mocks.completeOnboarding).toHaveBeenCalledOnce()
     expect(mocks.updatePlanConfig).toHaveBeenCalledOnce()
     expect(mocks.updateSettings).toHaveBeenCalledOnce()
   })

@@ -247,7 +247,7 @@ The full 2026-06-26 source-backed matrix lives in `Fitbod-Feature-Audit.md`. Imp
 - **Personal records & achievements/milestones** — PR detection, badges, streaks.
 
 ### Onboarding & goals
-- **Initial onboarding flow** — goal selection (build muscle / strength / endurance / general fitness), experience, equipment, schedule, body metrics.
+- **Initial onboarding flow** — goal selection (build muscle / strength / endurance / general fitness), experience, equipment, schedule, body metrics; final confirmation saves the plan and completion state atomically.
 - **Goal-driven programming** — rep ranges and exercise selection adapt to the chosen goal.
 
 ### Integrations & platform

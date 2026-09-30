@@ -166,7 +166,7 @@ Device-local app preferences and launch state. These are user-owned records incl
 | units | enum | kg / lb display preference; fresh installs default to lb, saved preferences remain unchanged, and this is the only home of the field (it is not on `PlanConfig`) |
 | default_rest_seconds | int | default rest timer duration |
 | bodyweight_kg | float | kg internally; latest body metric may update it |
-| onboarding_completed_at | datetime? | null means show first-run setup |
+| onboarding_completed_at | datetime? | null means show first-run setup; final confirmation writes the plan and settings together in one transaction, so a failed save leaves setup incomplete and neither record partially updated |
 
 ### GymProfile + GymEquipment
 Named local equipment environments (e.g. "Home", "Commercial Gym"). A profile is a source record
