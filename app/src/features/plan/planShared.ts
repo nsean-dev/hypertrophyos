@@ -2,8 +2,9 @@ import { updatePlanConfig } from '../../db/db'
 import { EXERCISES,getExercise } from '../../db/content'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
 import { surface } from '../../ui/errors'
+import { displayToKg,kgToDisplay } from '../../lib/units'
 import type {
-PlanConfig,Program,ProgramStatus
+PlanConfig,Program,ProgramStatus,Units
 } from '../../types'
 
 
@@ -49,6 +50,31 @@ export function parseWeightList(text: string): number[] {
     .filter((item) => Number.isFinite(item) && item > 0 && item <= 1000)
     .map((item) => Math.round(item * 1000) / 1000)
   return [...new Set(values)].sort((a, b) => a - b)
+}
+
+export function unitWord(units: Units): 'kilograms' | 'pounds' {
+  return units === 'kg' ? 'kilograms' : 'pounds'
+}
+
+/**
+ * A stored kg load as the lifter types and reads it. kg keeps its full 3-decimal storage precision so
+ * an untouched field saves back unchanged; lb rounds to hundredths, which turns a stored conversion
+ * like 20.412 kg back into 45.
+ */
+export function kgForEditing(kg: number, units: Units): number {
+  const scale = units === 'kg' ? 1000 : 100
+  return Math.round(kgToDisplay(kg, units) * scale) / scale
+}
+
+/** A typed load in the lifter's unit, as stored: kg rounded to the 3 decimals the plan clamps keep. */
+export function storedKgFromTyped(value: number, units: Units): number {
+  return Math.round(displayToKg(value, units) * 1000) / 1000
+}
+
+/** Parse a typed load list in the lifter's unit into ascending, de-duplicated stored kg. */
+export function parseWeightListToKg(text: string, units: Units): number[] {
+  const kg = parseWeightList(text).map((value) => storedKgFromTyped(value, units))
+  return [...new Set(kg)].sort((a, b) => a - b)
 }
 
 export function parsePlateList(text: string): number[] {

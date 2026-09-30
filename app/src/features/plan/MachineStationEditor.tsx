@@ -9,15 +9,20 @@ import type {
 MachineStationProfile
 } from '../../types'
 import { Field } from './PlanFormControls'
-import { listMachineExerciseOptions,parseWeightList } from './planShared'
+import type { Units } from '../../types'
+import { kgForEditing,listMachineExerciseOptions,parseWeightListToKg,storedKgFromTyped,unitWord } from './planShared'
 
 export function MachineStationEditor({
   value,
   onChange,
+  units,
 }: {
   value: MachineStationProfile[]
   onChange: (profiles: MachineStationProfile[]) => void
+  /** The lifter's display unit: stack loads are typed and shown in it, and saved as kg. */
+  units: Units
 }) {
+  const unitName = unitWord(units)
   const [exerciseQuery, setExerciseQuery] = useState('')
   const profiles = normalizeMachineStationProfiles(value)
   const machineExerciseOptions = listMachineExerciseOptions()
@@ -140,33 +145,35 @@ export function MachineStationEditor({
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-loads-${profile.id}`}>
-                  Exact stack loads (kilograms)
+                  Exact stack loads ({unitName})
                 </label>
                 <input
                   id={`machine-station-loads-${profile.id}`}
-                  key={profile.availableWeightsKg.join(',')}
-                  defaultValue={profile.availableWeightsKg.join(', ')}
-                  onBlur={(event) => updateStation(profile.id, { availableWeightsKg: parseWeightList(event.target.value) })}
-                  placeholder="10, 20, 30, 40"
+                  key={`${units}:${profile.availableWeightsKg.join(',')}`}
+                  defaultValue={profile.availableWeightsKg.map((kg) => kgForEditing(kg, units)).join(', ')}
+                  onBlur={(event) => updateStation(profile.id, { availableWeightsKg: parseWeightListToKg(event.target.value, units) })}
+                  placeholder={units === 'kg' ? '10, 20, 30, 40' : '20, 40, 60, 80'}
                   className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
                 />
               </div>
               <div>
                 <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-step-${profile.id}`}>
-                  Station loading step (kilograms)
+                  Station loading step ({unitName})
                 </label>
                 <input
                   id={`machine-station-step-${profile.id}`}
                   type="number"
                   inputMode="decimal"
-                  min={0.25}
-                  max={50}
-                  step={0.25}
-                  key={profile.loadingIncrementKg == null ? 'none' : profile.loadingIncrementKg}
-                  defaultValue={profile.loadingIncrementKg ?? ''}
+                  min={kgForEditing(0.25, units)}
+                  max={kgForEditing(50, units)}
+                  step={units === 'kg' ? 0.25 : 0.5}
+                  key={`${units}:${profile.loadingIncrementKg ?? 'none'}`}
+                  defaultValue={profile.loadingIncrementKg == null ? '' : kgForEditing(profile.loadingIncrementKg, units)}
                   onBlur={(event) => {
                     const raw = event.target.value.trim()
-                    updateStation(profile.id, { loadingIncrementKg: raw === '' ? null : Number(raw) })
+                    updateStation(profile.id, {
+                      loadingIncrementKg: raw === '' ? null : storedKgFromTyped(Number(raw), units),
+                    })
                   }}
                   placeholder="Use plan step"
                   className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"

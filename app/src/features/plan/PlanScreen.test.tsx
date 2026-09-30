@@ -241,6 +241,7 @@ function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
 
 beforeEach(() => {
   mocks.plan = makePlan()
+  mocks.units = 'kg'
   mocks.planRevision = 0
   mocks.planListeners.clear()
   mocks.reportError.mockReset()
@@ -699,7 +700,7 @@ describe('PlanScreen plan input edges', () => {
 
     render(<PlanScreen />)
 
-    const bandLoads = getFieldInput('Band resistance equivalents', 'textbox')
+    const bandLoads = getFieldInput('Band resistance equivalents (kilograms)', 'textbox')
     await user.clear(bandLoads)
     await user.type(bandLoads, '20, 5, 10, 5.5555')
     await user.tab()
@@ -2237,6 +2238,32 @@ describe('PlanScreen weight and plate list parsing', () => {
     expect(screen.getByRole('spinbutton', { name: 'Bar weight (kilograms)' })).toHaveValue(standardBarbellEquipmentKg('lb').barWeightKg)
   })
 
+  it('shows and accepts load lists in pounds for a pounds lifter, storing kg', async () => {
+    mocks.units = 'lb'
+    mocks.plan = { ...mocks.plan!, dumbbellWeightsKg: [11.34, 13.608] }
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    // Stored kg reads back as the lb dumbbells on the rack.
+    const dumbbells = getFieldInput('Dumbbell loads (pounds)', 'textbox')
+    expect(dumbbells).toHaveValue('25, 30')
+    await user.clear(dumbbells)
+    await user.type(dumbbells, '35, 25')
+    await user.tab()
+    expect(mocks.updatePlanConfig).toHaveBeenLastCalledWith({
+      activeGymProfileId: null,
+      dumbbellWeightsKg: [11.34, 15.876],
+    })
+
+    const fallback = getFieldInput('Fallback exact loads (pounds)', 'textbox')
+    await user.type(fallback, '45')
+    await user.tab()
+    expect(mocks.updatePlanConfig).toHaveBeenLastCalledWith({
+      activeGymProfileId: null,
+      availableWeightsKg: [20.412],
+    })
+  })
+
   it('shows and accepts bar and plates in pounds for a pounds lifter, storing kg', async () => {
     mocks.units = 'lb'
     mocks.plan = { ...mocks.plan!, ...standardBarbellEquipmentKg('lb') }
@@ -2244,6 +2271,7 @@ describe('PlanScreen weight and plate list parsing', () => {
     render(<PlanScreen />)
 
     expect(screen.getByRole('spinbutton', { name: 'Bar weight (pounds)' })).toHaveValue(45)
+    expect(screen.getByRole('spinbutton', { name: 'Loading increment (pounds)' })).toHaveValue(5)
     const plates = screen.getByRole('textbox', { name: 'Plate denominations (pounds per side)' })
     expect(plates).toHaveValue('45, 35, 25, 10, 5, 2.5')
 
