@@ -33,6 +33,7 @@ import {
 } from '../../ui/pwaInstall'
 import type { Units } from '../../types'
 import { Button } from '../../ui'
+import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 
 export default function Settings({
   onLocalDataErased = () => window.location.reload(),
@@ -581,6 +582,11 @@ export default function Settings({
           )}
           {eraseMessage && <p role="alert" className="mt-2 text-xs text-danger">{eraseMessage}</p>}
         </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">About</h2>
+        <p className="text-xs leading-5 text-muted">{HEALTH_DISCLAIMER}</p>
       </section>
 
       <p className="ol-secondary text-center text-muted-deep">

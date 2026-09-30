@@ -4,6 +4,7 @@ import '@testing-library/jest-dom/vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 import Onboarding from './Onboarding'
 
 /** The flow's four steps: Goal, Schedule, Equipment, Start. */
@@ -113,6 +114,19 @@ describe('Onboarding defaults and completion', () => {
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith(
       expect.objectContaining({ scheduleDays: [5] }),
     )
+  })
+
+  it('shows the health disclaimer on the final step without blocking completion', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+
+    expect(screen.queryByText(HEALTH_DISCLAIMER)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    expect(screen.getByText(HEALTH_DISCLAIMER)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Start training' })).toBeEnabled()
   })
 
   it('preserves selected goal, experience, and schedule in the completion payload', async () => {
