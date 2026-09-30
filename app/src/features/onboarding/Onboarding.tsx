@@ -9,6 +9,7 @@ import { TRAINING_SPLIT_OPTIONS, trainingSplitOption } from '../../lib/trainingS
 import { formatErrorMessage, reportError } from '../../ui/errors'
 import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit, Units } from '../../types'
 import { Button } from '../../ui'
+import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 const DAY_OPTIONS = [
@@ -420,6 +421,7 @@ export default function Onboarding() {
                 backup or restore one somewhere else.
               </p>
             </div>
+            <p className="text-xs leading-5 text-muted-deep">{HEALTH_DISCLAIMER}</p>
             <div className="grid grid-cols-2 gap-3 text-xs text-muted">
               <div className="ol-card p-3">
                 <p className="font-semibold text-ink">{scheduleDays.length} days</p>
