@@ -23,6 +23,7 @@ import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import GroupedSetDraftEditor from './GroupedSetDraftEditor'
 import SetSegmentEditor from './SetSegmentEditor'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import { resolveLoggedRepsAndWeight } from './setDraft'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -54,6 +55,11 @@ interface SetDraft {
   setType: LoggableSetType
   isWarmup: boolean
   hitFailure: boolean
+  /**
+   * True for the manual Log Set button, whose blank fields show the prescription as placeholders
+   * and so mean "as shown". Quick-log buttons state their exact values (including "no weight").
+   */
+  usePrescriptionForBlanks?: boolean
 }
 
 interface SetEditDraft {
@@ -178,6 +184,7 @@ export default function GuidedExerciseLogCard({
       setType: workingSetType,
       isWarmup: warmup,
       hitFailure,
+      usePrescriptionForBlanks: true,
     },
   ) {
     if (saveLock.current) return
@@ -192,12 +199,22 @@ export default function GuidedExerciseLogCard({
       reportError(new Error('Choose left or right before logging a unilateral set.'), 'Could not log set')
       return
     }
+    const resolved = isGroupedSetType(draft.setType) && !draft.isWarmup
+      ? { ok: true as const, reps: r, weightKg }
+      : resolveLoggedRepsAndWeight(
+        { repsText: String(draft.reps), weightText: String(draft.weight), reps: r, weightKg, isWarmup: draft.isWarmup },
+        draft.usePrescriptionForBlanks === true ? we : { targetReps: null, targetWeightKg: null },
+      )
+    if (!resolved.ok) {
+      reportError(new Error(resolved.message), 'Could not log set')
+      return
+    }
     saveLock.current = true
     setSaving(true)
     try {
       const data: Partial<ExerciseSet> = {
-        reps: r,
-        weightKg,
+        reps: resolved.reps,
+        weightKg: resolved.weightKg,
         isWarmup: draft.isWarmup,
         multiplier: m ?? 1,
         ...(partial == null ? {} : { partialReps: partial }),

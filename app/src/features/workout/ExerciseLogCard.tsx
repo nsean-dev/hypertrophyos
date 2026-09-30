@@ -33,6 +33,7 @@ import GroupedSetDraftEditor from './GroupedSetDraftEditor'
 import SetSegmentEditor from './SetSegmentEditor'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
+import { resolveLoggedRepsAndWeight } from './setDraft'
 
 const PROGRESSION_LABELS: Record<NonNullable<WorkoutExercise['progressionAction']>, string> = {
   add_reps: 'Add reps',
@@ -171,12 +172,19 @@ export default function ExerciseLogCard({
       reportError(new Error('Choose left or right before logging a unilateral set.'), 'Could not log set')
       return
     }
+    const resolved = isGroupedSetType(workingSetType) && !warmup
+      ? { ok: true as const, reps: r, weightKg }
+      : resolveLoggedRepsAndWeight({ repsText: reps, weightText: weight, reps: r, weightKg, isWarmup: warmup }, we)
+    if (!resolved.ok) {
+      reportError(new Error(resolved.message), 'Could not log set')
+      return
+    }
     saveLock.current = true
     setSaving(true)
     try {
       const data: Partial<ExerciseSet> = {
-        reps: r,
-        weightKg,
+        reps: resolved.reps,
+        weightKg: resolved.weightKg,
         isWarmup: warmup,
         multiplier: m ?? 1,
         ...(partial == null ? {} : { partialReps: partial }),

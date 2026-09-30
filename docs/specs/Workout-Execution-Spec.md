@@ -97,6 +97,17 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 
+## Blank fields log the prescription
+
+The working-set draft shows the prescribed reps and load as placeholder text, so tapping **Log
+set** with those fields blank logs exactly what is shown: blank reps take `target_reps` and blank
+weight takes the exact `target_weight_kg` (not the rounded display value). Typed values always win,
+including an explicit `0`. Typed text that is not a non-negative number is refused with an error
+instead of being replaced. Warm-ups never inherit the working target, RIR is never assumed, and a
+set that would still have neither reps nor weight is refused rather than stored as an empty row.
+Guided quick-log buttons keep their explicit values (for example "8 reps (no weight)").
+Implemented once in `features/workout/setDraft.ts` and used by both the standard and guided cards.
+
 ## Target RIR during logging
 
 - A rep-based workout slot may carry one optional `targetRir` from 0 through 10 for each

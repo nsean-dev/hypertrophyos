@@ -649,10 +649,11 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(rirInput, '3')
     await user.click(screen.getByRole('button', { name: 'Log Set' }))
 
+    // Blank reps and weight log the prescription shown in the fields (8 @ 80 kg).
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-        reps: null,
-        weightKg: null,
+        reps: 8,
+        weightKg: 80,
         isWarmup: false,
         multiplier: 1,
         rir: 3,
@@ -678,8 +679,8 @@ describe('GuidedExerciseLogCard', () => {
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-        reps: null,
-        weightKg: null,
+        reps: 8,
+        weightKg: 80,
         isWarmup: false,
         multiplier: 1,
         partialReps: 2,
@@ -708,7 +709,7 @@ describe('GuidedExerciseLogCard', () => {
     }))
   })
 
-  it('turns negative manual reps and weight into null values', async () => {
+  it('refuses negative manual reps and weight instead of logging them or the target', async () => {
     const user = userEvent.setup()
     renderCard()
 
@@ -717,17 +718,24 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(weightInput, '-5')
     await user.click(screen.getByRole('button', { name: 'Log Set' }))
 
-    await waitFor(() => {
-      expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-        reps: null,
-        weightKg: null,
-        isWarmup: false,
-        multiplier: 1,
-        rir: null,
-        hitFailure: false,
-        note: null,
-      })
-    })
+    expect(mocks.logSet).not.toHaveBeenCalled()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Reps and weight must be zero or more.' }),
+      'Could not log set',
+    )
+  })
+
+  it('refuses a manual set that is still empty when there is no prescription', async () => {
+    const user = userEvent.setup()
+    renderCard({ we: { ...workoutExercise, targetReps: null, targetWeightKg: null } })
+
+    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+
+    expect(mocks.logSet).not.toHaveBeenCalled()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Enter reps or weight before logging this set.' }),
+      'Could not log set',
+    )
   })
 
   it('carries and trims guided set notes, then exposes the shared feedback control', async () => {

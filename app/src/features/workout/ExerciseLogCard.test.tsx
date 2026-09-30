@@ -670,10 +670,11 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     await user.click(screen.getByRole('button', { name: 'Log set' }))
 
+    // Blank reps and weight log the prescription shown in the fields (8 @ 80 kg).
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-        reps: null,
-        weightKg: null,
+        reps: 8,
+        weightKg: 80,
         isWarmup: false,
         multiplier: 1,
         rir: 2,
@@ -703,8 +704,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-        reps: null,
-        weightKg: null,
+        reps: 8,
+        weightKg: 80,
         isWarmup: false,
         multiplier: 1,
         partialReps: 2,
@@ -739,10 +740,12 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), 'amrap')
     await user.click(screen.getByRole('checkbox', { name: 'Warm-up set' }))
     await user.type(screen.getByTitle('reps in reserve'), '4')
+    await user.type(screen.getByPlaceholderText('8'), '5')
     await user.click(screen.getByRole('button', { name: 'Log set' }))
 
+    // A warm-up never inherits the working target weight; only what was typed is logged.
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-      reps: null,
+      reps: 5,
       weightKg: null,
       isWarmup: true,
       multiplier: 1,
@@ -1119,5 +1122,46 @@ describe('ExerciseLogCard - the weight unit is in the accessible name', () => {
     renderCard({}, { units: 'kg' })
 
     expect(screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
+  })
+})
+
+describe('ExerciseLogCard blank set logging', () => {
+  it('refuses to save a set with neither reps nor weight instead of storing an empty row', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard({ targetReps: null, targetWeightKg: null })
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
+
+    expect(mocks.logSet).not.toHaveBeenCalled()
+    expect(mocks.reportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'Enter reps or weight before logging this set.' }),
+      'Could not log set',
+    )
+  })
+
+  it('refuses a blank warm-up rather than logging the working target as a warm-up', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.click(screen.getByRole('checkbox', { name: 'Warm-up set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
+
+    expect(mocks.logSet).not.toHaveBeenCalled()
+  })
+
+  it('logs typed values over the prescription', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.type(screen.getByPlaceholderText('8'), '6')
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 6,
+      weightKg: 80,
+    })))
   })
 })
