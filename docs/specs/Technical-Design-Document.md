@@ -23,7 +23,7 @@ A free, open-source, local-first strength-training app — manual + generated st
 - `Workout-Reports-Spec.md` - derived post-workout report sections and browser-native text sharing.
 - `Exercise-Feedback-Spec.md` - local exercise ratings and generator recommendation preferences.
 - `Exercise-Replacement-Spec.md` - safe session-only exercise substitution and ranking.
-- `Offline-Content-Spec.md` - selected exercise-photo caching and offline-content boundaries.
+- `Offline-Content-Spec.md` - local-development photo caching and the photo-free public-build boundary.
 - `Storage-Management-Spec.md` - advisory browser quota visibility and local-storage boundaries.
 - `Local-Data-Controls-Spec.md` - factual privacy disclosure and confirmed same-device erasure.
 - `Activity-Logging-Spec.md` - cardio and timed/stretching set entry over existing source fields.
@@ -47,7 +47,7 @@ A free, open-source, local-first strength-training app — manual + generated st
 
 **In scope:** four-tab app (Workout / Body / Targets / Log), plan configuration, onboarding, manual + generated workouts, structured programs, saved workouts/templates, guided workouts, on-demand templates, set-level logging, rest timer, supersets, warm-ups, timed intervals, exercise feedback, reps-in-reserve/no-more-reps, transparent progression rules, exercise history & trends, workout reports, recovery body map, strength scores & est-1RM, weekly set targets, body composition, progress photos, calendar, PRs/streaks/milestones, gym/equipment profiles, units, data import/export, self-hosted PWA installability, and later platform integrations (Apple Health/Watch/widgets/Live Activities, Android Health Connect/Wear OS, Strava/Fitbit, Bluetooth heart-rate support).
 
-**Out of scope:** exercise demonstration videos / how-to media (text instructions + static photos only); paid subscription management. Community/Clubs is an optional later-phase decision because Fitbod now documents a beta Clubs feature; if implemented, it should be self-hosted, private by default, and easy to disable.
+**Out of scope:** exercise demonstration videos and paid subscription management. Text instructions are included. Inherited static exercise photos are for local development review only while their redistribution rights remain unverified; public builds omit them and render placeholders. Rights-cleared static replacements may be considered later. Community/Clubs is an optional later-phase decision because Fitbod now documents a beta Clubs feature; if implemented, it should be self-hosted, private by default, and easy to disable.
 
 **Original reimplementations (not copied):** recovery model, workout generator, strength scoring. All documented and tunable.
 
@@ -70,7 +70,7 @@ stack.
 ├─────────────────────────────────────────────┤
 │ Data layer:  local DB (Dexie/IndexedDB)     │  ← log is source of truth; derived data cached
 ├─────────────────────────────────────────────┤
-│ Content:  exercises.json import + images     │
+│ Content:  exercises.json + text instructions │
 └─────────────────────────────────────────────┘
 ```
 
@@ -156,7 +156,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 - **This planning was done in Cowork; the build is in `app/`.** Continue in the existing React/Vite/Dexie web app unless the user explicitly asks to create a separate native client.
 - P1-P3 are implemented. Continue with P4 parity and self-host polish before starting native/wearable/backend work.
 - Implement each engine as **pure, unit-tested functions** over the data layer; keep parameters in config.
-- **Licensing:** core dataset is Unlicense (public domain, no obligations); any wger-derived data carries CC-BY-SA 4.0 (attribution + share-alike). Keep an attribution/licenses file in the repo. *(Not legal advice — review before publishing.)*
+- **Licensing:** the base dataset repository declares the Unlicense for its original work, but this does not establish rights to inherited exercise photos. Keep those photos out of public builds until their rights are verified or cleared replacements are available. Any future wger-derived data needs an explicit decision and CC-BY-SA 4.0 attribution/share-alike compliance; maintain provenance in the repo's attribution and licensing files. *(Not legal advice — review before publishing.)*
 
 ---
 
