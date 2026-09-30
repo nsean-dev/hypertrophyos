@@ -94,10 +94,10 @@ export interface GenerateWorkoutOptions extends GeneratorSessionOverrides {
   muscleGroupIds?: number[]
 }
 
-export const SPLIT_DAY_VALUES = new Set<SplitDay>(['push', 'pull', 'legs', 'upper', 'lower', 'full'])
+const SPLIT_DAY_VALUES = new Set<SplitDay>(['push', 'pull', 'legs', 'upper', 'lower', 'full'])
 
 /** Validate transient generator controls before reading history or opening a write path. */
-export function normalizeGenerateWorkoutOptions(
+function normalizeGenerateWorkoutOptions(
   optionsOrDay?: SplitDay | GenerateWorkoutOptions,
 ): GenerateWorkoutOptions {
   const source: GenerateWorkoutOptions =
@@ -175,8 +175,8 @@ export function normalizeGenerateWorkoutOptions(
   return normalized
 }
 
-export type CurrentGeneratorInput = Omit<GeneratorInput, 'day' | 'muscleGroupIds'>
-export type CurrentGeneratorPlanResolver = (sourcePlan: PlanConfig) => PlanConfig | Promise<PlanConfig>
+type CurrentGeneratorInput = Omit<GeneratorInput, 'day' | 'muscleGroupIds'>
+type CurrentGeneratorPlanResolver = (sourcePlan: PlanConfig) => PlanConfig | Promise<PlanConfig>
 
 /** Gather the current source-of-truth inputs shared by one generated session or program block. */
 export async function getCurrentGeneratorInput(

@@ -247,7 +247,7 @@ export async function ungroupWorkoutExercises(
 
 // ---- Set logging -----------------------------------------------------------
 
-export function buildLoggedSet(
+function buildLoggedSet(
   workoutExerciseId: string,
   data: Partial<ExerciseSet>,
   id: string,
@@ -285,12 +285,12 @@ export function buildLoggedSet(
   return set
 }
 
-export async function nextSetIndex(workoutExerciseId: string): Promise<number> {
+async function nextSetIndex(workoutExerciseId: string): Promise<number> {
   const rows = await db.exerciseSets.where({ workoutExerciseId }).toArray()
   return rows.reduce((next, row) => Math.max(next, row.setIndex + 1), 0)
 }
 
-export async function requireWorkoutExercise(workoutExerciseId: string): Promise<void> {
+async function requireWorkoutExercise(workoutExerciseId: string): Promise<void> {
   if (!(await db.workoutExercises.get(workoutExerciseId))) {
     throw new Error('Exercise slot not found.')
   }
@@ -415,7 +415,7 @@ export function segmentLoggedAt(
   return value
 }
 
-export function assertSegmentParent(parent: ExerciseSet): void {
+function assertSegmentParent(parent: ExerciseSet): void {
   const setType = effectiveSetType(parent)
   if (parent.isWarmup || setType === 'warmup') {
     throw new Error('A warm-up set cannot have drop/myo bouts.')
