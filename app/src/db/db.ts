@@ -2,7 +2,7 @@
 // bundled exercise content is in memory and local custom content is persisted here.
 import Dexie, { type Table } from 'dexie'
 import { clamp } from '../lib/num'
-import { PLATE_CONFIG } from '../lib/plates'
+import { matchingBarbellPreset, PLATE_CONFIG, standardBarbellEquipmentKg } from '../lib/plates'
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
 import { REST_TIMER_STORAGE_KEY } from '../lib/restTimerPersistence'
@@ -604,7 +604,13 @@ export async function completeOnboarding(
   await db.transaction('rw', db.planConfig, db.settings, async () => {
     const currentPlan = { ...DEFAULT_PLAN, ...(await db.planConfig.get('singleton')), id: 'singleton' }
     const currentSettings = (await db.settings.get('singleton')) ?? DEFAULT_SETTINGS
-    await db.planConfig.put(clampPlan({ ...currentPlan, ...planPatch, id: 'singleton' }))
+    // A pounds lifter gets pound plates. Only replaces the untouched kg defaults, so a restored or
+    // hand-edited barbell setup is never overwritten.
+    const barbellPreset =
+      settingsPatch.units === 'lb' && matchingBarbellPreset(currentPlan) === 'kg'
+        ? standardBarbellEquipmentKg('lb')
+        : {}
+    await db.planConfig.put(clampPlan({ ...currentPlan, ...barbellPreset, ...planPatch, id: 'singleton' }))
     await db.settings.put(clampSettings({
       ...currentSettings,
       ...settingsPatch,

@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { PlanConfig, Program, TemplateExercise, WorkoutTemplate } from '../../types'
 import { PROGRAM_FOCUS_POINT_LIMIT } from '../../lib/programEmphasis'
+import { standardBarbellEquipmentKg } from '../../lib/plates'
 import PlanScreen from './PlanScreen'
 
 const mocks = vi.hoisted(() => ({
@@ -51,6 +52,7 @@ const mocks = vi.hoisted(() => ({
   importProgramJson: vi.fn(),
   plan: undefined as PlanConfig | undefined,
   recentExerciseTimestampsById: new Map([['bench', [1_700_000_000_000]]]),
+  units: 'kg' as 'kg' | 'lb',
   planRevision: 0,
   planListeners: new Set<() => void>(),
   exercises: [
@@ -93,6 +95,7 @@ vi.mock('../../ui/hooks', () => ({
     return mocks.plan
   },
   useRecentExerciseTimestamps: () => mocks.recentExerciseTimestampsById,
+  useSettings: () => ({ units: mocks.units }),
 }))
 
 vi.mock('../../db/operations', () => ({
@@ -2151,6 +2154,7 @@ describe('PlanScreen program lifecycle - declining a destructive action', () => 
 describe('PlanScreen weight and plate list parsing', () => {
   beforeEach(() => {
     mocks.updatePlanConfig.mockReset()
+    mocks.units = 'kg'
   })
 
   async function typeAndBlur(label: string, text: string) {
@@ -2211,6 +2215,45 @@ describe('PlanScreen weight and plate list parsing', () => {
     const patch = await typeAndBlur('Plate denominations (kilograms per side)', '2.5, 20, 10, 20')
 
     expect(patch.availablePlatesKg).toEqual([20, 10, 2.5])
+  })
+
+  it('switches the whole barbell setup to standard lb plates in one tap and shows it as selected', async () => {
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+    const lbPreset = screen.getByRole('button', { name: /Standard lb plates/ })
+    const kgPreset = screen.getByRole('button', { name: /Standard kg plates/ })
+    // The default plan is the kg setup.
+    expect(kgPreset).toHaveAttribute('aria-pressed', 'true')
+    expect(lbPreset).toHaveAttribute('aria-pressed', 'false')
+
+    await user.click(lbPreset)
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
+      activeGymProfileId: null,
+      ...standardBarbellEquipmentKg('lb'),
+    })
+    await waitFor(() => expect(screen.getByRole('button', { name: /Standard lb plates/ })).toHaveAttribute('aria-pressed', 'true'))
+    // The bar field re-reads the saved value instead of keeping the old default.
+    expect(screen.getByRole('spinbutton', { name: 'Bar weight (kilograms)' })).toHaveValue(standardBarbellEquipmentKg('lb').barWeightKg)
+  })
+
+  it('shows and accepts bar and plates in pounds for a pounds lifter, storing kg', async () => {
+    mocks.units = 'lb'
+    mocks.plan = { ...mocks.plan!, ...standardBarbellEquipmentKg('lb') }
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    expect(screen.getByRole('spinbutton', { name: 'Bar weight (pounds)' })).toHaveValue(45)
+    const plates = screen.getByRole('textbox', { name: 'Plate denominations (pounds per side)' })
+    expect(plates).toHaveValue('45, 35, 25, 10, 5, 2.5')
+
+    await user.clear(plates)
+    await user.type(plates, '25, 45')
+    await user.tab()
+    expect(mocks.updatePlanConfig).toHaveBeenLastCalledWith({
+      activeGymProfileId: null,
+      availablePlatesKg: [20.412, 11.34],
+    })
   })
 })
 

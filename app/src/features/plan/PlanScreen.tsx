@@ -1,6 +1,6 @@
 import { useEffect,useRef,useState,type ChangeEvent } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { usePlanConfig } from '../../ui/hooks'
+import { usePlanConfig,useSettings } from '../../ui/hooks'
 import { db,MAX_FOCUS_EXERCISES } from '../../db/db'
 import {
 applyGymProfile,
@@ -24,6 +24,8 @@ PROGRAM_DEPRIORITIZED_LIMIT,
 PROGRAM_FOCUS_POINT_LIMIT,
 } from '../../lib/programEmphasis'
 import { formatProgramProgress } from '../../lib/programs'
+import { matchingBarbellPreset,standardBarbellEquipmentKg } from '../../lib/plates'
+import { displayToKg,kgToDisplay } from '../../lib/units'
 import { TRAINING_SPLIT_OPTIONS,trainingSplitOption } from '../../lib/trainingSplits'
 import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -49,6 +51,16 @@ export default function PlanScreen() {
   const programFileRef = useRef<HTMLInputElement>(null)
   const programImportTriggerRef = useRef<HTMLButtonElement>(null)
   const plan = usePlanConfig()
+  const units = useSettings().units
+  const unitWord = units === 'kg' ? 'kilograms' : 'pounds'
+  // Bar and plates are stored in kg (core invariant) but typed and read in the lifter's unit.
+  // kg keeps its full 3-decimal storage precision so an untouched field saves back unchanged; lb
+  // rounds to hundredths, which turns stored conversions like 20.412 kg back into 45.
+  const toDisplay = (kg: number) => {
+    const scale = units === 'kg' ? 1000 : 100
+    return Math.round(kgToDisplay(kg, units) * scale) / scale
+  }
+  const toStoredKg = (value: number) => Math.round(displayToKg(value, units) * 1000) / 1000
   // The selector options come from the mutable synchronous content view. Keep this live query as
   // an invalidation signal so create/restore/edit/delete operations in another live surface cause
   // an already-mounted Plan/program editor to render against the refreshed custom rows.
@@ -786,7 +798,7 @@ export default function PlanScreen() {
                             ? ` · ${profile.machineStationProfiles?.length} machine stations`
                             : ''}
                           {' · '}
-                          {profile.barWeightKg} kg bar
+                          {toDisplay(profile.barWeightKg)} {units} bar
                           {profile.availablePlatesKg.length > 0 ? ` · ${profile.availablePlatesKg.length} plates` : ''}
                         </p>
                       </div>
@@ -926,36 +938,71 @@ export default function PlanScreen() {
         onChange={(machineStationProfiles) => save({ activeGymProfileId: null, machineStationProfiles })}
       />
 
+      <Field
+        label="Barbell setup"
+        hint="Sets the bar, plate sizes, and load step together. Fine-tune them below."
+      >
+        <div className="flex flex-wrap gap-2">
+          {([
+            ['lb', 'Standard lb plates', '45 lb bar · 45–2.5 lb plates'],
+            ['kg', 'Standard kg plates', '20 kg bar · 25–1.25 kg plates'],
+          ] as const).map(([units, label, detail]) => {
+            const active = matchingBarbellPreset(plan) === units
+            return (
+              <Button
+                key={units}
+                type="button"
+                size="sm"
+                radius="lg"
+                variant={active ? 'selected' : 'outline'}
+                aria-pressed={active}
+                aria-label={`${label}: ${detail}`}
+                onClick={() => save({ activeGymProfileId: null, ...standardBarbellEquipmentKg(units) })}
+              >
+                {label}
+              </Button>
+            )
+          })}
+        </div>
+      </Field>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Bar weight" hint="Used by the plate calculator.">
           <input
+            key={`${units}:${plan.barWeightKg}`}
             type="number"
             inputMode="decimal"
-            aria-label="Bar weight (kilograms)"
-            min={1}
-            max={100}
-            step={0.25}
-            defaultValue={plan.barWeightKg}
-            onBlur={(e) => save({ activeGymProfileId: null, barWeightKg: Number(e.target.value) || plan.barWeightKg })}
+            aria-label={`Bar weight (${unitWord})`}
+            min={toDisplay(1)}
+            max={toDisplay(100)}
+            step={units === 'kg' ? 0.25 : 0.5}
+            defaultValue={toDisplay(plan.barWeightKg)}
+            onBlur={(e) => {
+              const value = Number(e.target.value)
+              save({ activeGymProfileId: null, barWeightKg: value > 0 ? toStoredKg(value) : plan.barWeightKg })
+            }}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>
 
         <Field
-          label="Plate denominations (kilograms per side)"
+          label={`Plate denominations (${unitWord} per side)`}
           hint={`${plan.availablePlatesKg.length} plate sizes`}
         >
           <input
-            key={plan.availablePlatesKg.join(',')}
+            key={`${units}:${plan.availablePlatesKg.join(',')}`}
             /*
              * The unit used to live only in the hint below, which is a plain paragraph associated
              * with nothing, and the aria-label replaced the label outright - so it reached no
              * screen-reader user at all.
              */
-            aria-label="Plate denominations (kilograms per side)"
-            defaultValue={plan.availablePlatesKg.join(', ')}
-            onBlur={(e) => save({ activeGymProfileId: null, availablePlatesKg: parsePlateList(e.target.value) })}
-            placeholder="25, 20, 15, 10, 5, 2.5, 1.25"
+            aria-label={`Plate denominations (${unitWord} per side)`}
+            defaultValue={plan.availablePlatesKg.map(toDisplay).join(', ')}
+            onBlur={(e) => save({
+              activeGymProfileId: null,
+              availablePlatesKg: parsePlateList(e.target.value).map(toStoredKg).sort((a, b) => b - a),
+            })}
+            placeholder={units === 'kg' ? '25, 20, 15, 10, 5, 2.5, 1.25' : '45, 35, 25, 10, 5, 2.5'}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>

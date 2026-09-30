@@ -10,6 +10,7 @@ import {
   getPlanConfig,
   getSettings,
 } from './db'
+import { standardBarbellEquipmentKg } from '../lib/plates'
 
 describe('first-run persistence with real Dexie transactions', () => {
   beforeEach(async () => {
@@ -48,5 +49,21 @@ describe('first-run persistence with real Dexie transactions', () => {
       units: 'lb', bodyweightKg: 85, defaultRestSeconds: 150,
       onboardingCompletedAt: expect.any(Number),
     })
+  })
+  it('gives a pounds lifter standard lb plates, and survives the plan clamp unchanged', async () => {
+    await completeOnboarding({ workoutsPerWeek: 4 }, { units: 'lb', bodyweightKg: 80 })
+    const plan = await getPlanConfig()
+    expect(plan).toMatchObject(standardBarbellEquipmentKg('lb'))
+  })
+
+  it('keeps kg defaults for a kilogram lifter', async () => {
+    await completeOnboarding({ workoutsPerWeek: 4 }, { units: 'kg', bodyweightKg: 80 })
+    expect(await getPlanConfig()).toMatchObject(standardBarbellEquipmentKg('kg'))
+  })
+
+  it('never overwrites a barbell setup the lifter already changed (e.g. restored from backup)', async () => {
+    await db.planConfig.put({ ...DEFAULT_PLAN, barWeightKg: 15, availablePlatesKg: [20, 10, 5] })
+    await completeOnboarding({ workoutsPerWeek: 4 }, { units: 'lb', bodyweightKg: 80 })
+    expect(await getPlanConfig()).toMatchObject({ barWeightKg: 15, availablePlatesKg: [20, 10, 5] })
   })
 })

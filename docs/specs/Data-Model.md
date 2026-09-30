@@ -157,6 +157,16 @@ Drives the workout generator. Mirrors the "My Plan" screen.
 | bar_weight_kg | float | bar used by the plate calculator; copied from the active `GymProfile` or edited directly |
 | available_plates_kg | float[] | plate denominations available per side for barbell loading; copied from the active `GymProfile` or edited directly; also derives barbell progression/generator load steps when no exact load list overrides it |
 
+**Standard barbell presets.** `lib/plates.ts` `standardBarbellEquipmentKg(units)` defines two
+presets that set `bar_weight_kg`, `available_plates_kg`, and `loading_increment_kg` together: kg
+(20 kg bar; 25/20/15/10/5/2.5/1.25 kg plates; 2.5 kg step, identical to the long-standing defaults)
+and lb (45 lb bar; 45/35/25/10/5/2.5 lb plates; 5 lb step), stored in kg rounded to three decimals.
+First-run setup that picks pounds applies the lb preset only when the plan still holds the untouched
+kg defaults, so a restored or edited setup is never overwritten. The Plan screen offers both presets
+and edits the bar and plates in the lifter's display unit while storing kg. The plate calculator fits
+plates with a 0.01 display-unit tolerance so three-decimal kg storage of lb plates cannot leave an
+exact 5 lb step one 2.5 lb pair short.
+
 ### Settings (one per local install)
 Device-local app preferences and launch state. These are user-owned records included in full JSON backups.
 

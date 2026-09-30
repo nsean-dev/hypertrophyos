@@ -3,9 +3,12 @@ import {
   PLATE_CONFIG,
   barbellLoadingIncrementKg,
   calcPlates,
+  matchingBarbellPreset,
   plateConfigFromKgInventory,
   platesList,
+  standardBarbellEquipmentKg,
 } from './plates'
+import { kgToDisplay } from './units'
 
 describe('calcPlates (kg)', () => {
   it('100kg on a 20kg bar = 25 + 15 per side', () => {
@@ -149,5 +152,45 @@ describe('calcPlates (lb)', () => {
     expect(platesList(r)).toEqual([5.512])
     expect(r.achieved).toBeCloseTo(target, 10)
     expect(r.remainder).toBeCloseTo(0, 10)
+  })
+})
+
+describe('standard barbell presets', () => {
+  it('stores the lb preset in kg that reads back as whole US plates', () => {
+    const lb = standardBarbellEquipmentKg('lb')
+    const cfg = plateConfigFromKgInventory(lb.barWeightKg, lb.availablePlatesKg)
+    expect(cfg.barLb).toBeCloseTo(45, 2)
+    expect(cfg.platesLb.map((p) => Math.round(p * 100) / 100)).toEqual([45, 35, 25, 10, 5, 2.5])
+    expect(kgToDisplay(lb.loadingIncrementKg, 'lb')).toBeCloseTo(5, 2)
+  })
+
+  it('loads every 5 lb step exactly with lb plates, so no suggestion is left short', () => {
+    const lb = standardBarbellEquipmentKg('lb')
+    const cfg = plateConfigFromKgInventory(lb.barWeightKg, lb.availablePlatesKg)
+    for (let steps = 9; steps <= 120; steps += 1) {
+      // Suggested loads are multiples of the stored kg step, displayed in lb.
+      const target = kgToDisplay(steps * lb.loadingIncrementKg, 'lb')
+      const result = calcPlates(target, 'lb', cfg)
+      expect(Math.abs(result.remainder)).toBeLessThan(0.01)
+    }
+    const r135 = calcPlates(kgToDisplay(27 * lb.loadingIncrementKg, 'lb'), 'lb', cfg)
+    expect(r135.perSide.map((p) => [Math.round(p.weight * 10) / 10, p.count])).toEqual([[45, 1]])
+  })
+
+  it('keeps the kg preset equal to the long-standing kg defaults', () => {
+    expect(standardBarbellEquipmentKg('kg')).toEqual({
+      barWeightKg: 20,
+      availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+      loadingIncrementKg: 2.5,
+    })
+  })
+
+  it('recognizes which preset a setup matches, ignoring plate order', () => {
+    const lb = standardBarbellEquipmentKg('lb')
+    expect(matchingBarbellPreset(standardBarbellEquipmentKg('kg'))).toBe('kg')
+    expect(matchingBarbellPreset({ ...lb, availablePlatesKg: [...lb.availablePlatesKg].reverse() })).toBe('lb')
+    expect(matchingBarbellPreset({ ...lb, barWeightKg: 15 })).toBeNull()
+    expect(matchingBarbellPreset({ ...standardBarbellEquipmentKg('kg'), availablePlatesKg: [] })).toBe('kg')
+    expect(matchingBarbellPreset({ ...lb, availablePlatesKg: lb.availablePlatesKg.slice(1) })).toBeNull()
   })
 })
