@@ -10,6 +10,7 @@ import { initializePwaInstall } from '../../ui/pwaInstall'
 import { updateSettings } from '../../db/db'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 import Settings from './Settings'
+import { standardBarbellEquipmentKg } from '../../lib/plates'
 
 const mocks = vi.hoisted(() => ({
   exportBackup: vi.fn<() => Promise<string>>(),
@@ -24,6 +25,13 @@ const mocks = vi.hoisted(() => ({
   inspectStorageEstimate: vi.fn(),
   inspectStoragePersistence: vi.fn(),
   requestStoragePersistence: vi.fn(),
+  updatePlanConfig: vi.fn(),
+  // Standard kg barbell setup (the long-standing default) unless a test changes it.
+  plan: {
+    barWeightKg: 20,
+    availablePlatesKg: [25, 20, 15, 10, 5, 2.5, 1.25],
+    loadingIncrementKg: 2.5,
+  } as { barWeightKg: number; availablePlatesKg: number[]; loadingIncrementKg: number },
   settings: {
     id: 'singleton',
     // Widened from `as const` so tests can exercise the pounds path, which is where the
@@ -37,6 +45,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../db/db', () => ({
   eraseLocalUserData: mocks.eraseLocalData,
+  updatePlanConfig: (...args: unknown[]) => mocks.updatePlanConfig(...args),
   updateSettings: vi.fn(),
 }))
 
@@ -58,6 +67,7 @@ vi.mock('../../db/content', () => ({
 
 vi.mock('../../ui/hooks', () => ({
   useSettings: () => mocks.settings,
+  usePlanConfig: () => mocks.plan,
 }))
 
 vi.mock('../../ui/storagePersistence', () => ({
@@ -795,5 +805,39 @@ describe('Settings units and bodyweight', () => {
     // Already correct here, unlike the three weight inputs fixed on 2026-09-07 - pinned so it stays.
     expect(screen.getByRole('spinbutton', { name: 'Bodyweight (pounds)' })).toBeVisible()
     expect(screen.queryByRole('spinbutton', { name: 'Bodyweight' })).toBeNull()
+  })
+})
+
+describe('Settings barbell unit nudge', () => {
+  const kgPlan = { ...mocks.plan }
+  afterEach(() => {
+    mocks.settings.units = 'kg'
+    mocks.plan = { ...kgPlan }
+    mocks.updatePlanConfig.mockReset()
+  })
+
+  it('offers pound plates to a pounds lifter still on the standard kg setup', async () => {
+    mocks.settings.units = 'lb'
+    mocks.updatePlanConfig.mockResolvedValue(undefined)
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Use standard lb plates' }))
+
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({
+      activeGymProfileId: null,
+      ...standardBarbellEquipmentKg('lb'),
+    })
+  })
+
+  it('says nothing when units and plates agree, or when the plates are custom', () => {
+    const { unmount } = render(<Settings />)
+    expect(screen.queryByRole('button', { name: /Use standard (kg|lb) plates/ })).not.toBeInTheDocument()
+    unmount()
+
+    mocks.settings.units = 'lb'
+    mocks.plan = { ...kgPlan, availablePlatesKg: [20, 10, 5] }
+    render(<Settings />)
+    expect(screen.queryByRole('button', { name: /Use standard (kg|lb) plates/ })).not.toBeInTheDocument()
   })
 })

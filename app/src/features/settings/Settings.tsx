@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { eraseLocalUserData, updateSettings } from '../../db/db'
+import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
 import {
   importWorkoutCsv,
   exportWorkoutsCsv,
@@ -8,11 +8,12 @@ import {
   clearImportedWorkouts,
   type ImportResult,
 } from '../../db/operations'
-import { useSettings } from '../../ui/hooks'
+import { usePlanConfig, useSettings } from '../../ui/hooks'
 import { EXERCISES } from '../../db/content'
 import { localDayKey } from '../../lib/date'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
+import { matchingBarbellPreset, standardBarbellEquipmentKg } from '../../lib/plates'
 import { clearCachedExerciseImages } from '../../lib/offlineImages'
 import { EXERCISE_PHOTOS_AVAILABLE } from '../../lib/exercisePhotos'
 import {
@@ -58,6 +59,10 @@ export default function Settings({
   const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | 'checking'>('checking')
   const [storageEstimate, setStorageEstimate] = useState<StorageEstimateStatus | 'checking'>('checking')
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
+  const plan = usePlanConfig()
+  // Offer to swap only a standard setup for the other unit's standard setup; custom plates are left alone.
+  const barbellPreset = matchingBarbellPreset(plan)
+  const barbellUnitMismatch = barbellPreset != null && barbellPreset !== settings.units
 
   useEffect(() => {
     let mounted = true
@@ -308,6 +313,26 @@ export default function Settings({
             ))}
           </div>
         </Row>
+        {barbellUnitMismatch && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-accent/30 bg-focus px-3 py-2.5">
+            <p className="min-w-[12rem] flex-1 text-xs leading-5 text-muted">
+              You log in {settings.units === 'kg' ? 'kilograms' : 'pounds'}, but your barbell is set up with standard{' '}
+              {barbellPreset === 'kg' ? 'kilogram' : 'pound'} plates, so suggested loads land on
+              {settings.units === 'kg' ? ' odd kilogram' : ' odd pound'} numbers.
+            </p>
+            <Button
+              size="sm"
+              radius="lg"
+              type="button"
+              onClick={() => {
+                const patch = { activeGymProfileId: null, ...standardBarbellEquipmentKg(settings.units) }
+                void surface(updatePlanConfig(patch), 'Could not save plan', () => updatePlanConfig(patch))
+              }}
+            >
+              Use standard {settings.units === 'kg' ? 'kg' : 'lb'} plates
+            </Button>
+          </div>
+        )}
 
         <Row label="Default rest (seconds)">
           <input
