@@ -22,3 +22,12 @@ describe('units', () => {
     expect(formatWeight(45.359237, 'lb', 0)).toBe('100 lb')
   })
 })
+
+describe('formatWeight grouping', () => {
+  it('groups thousands and keeps trimmed decimals', () => {
+    expect(formatWeight(4645.2, 'lb', 0)).toBe('10,241 lb')
+    expect(formatWeight(1800, 'kg', 0)).toBe('1,800 kg')
+    expect(formatWeight(47.628, 'lb', 1)).toBe('105 lb')
+    expect(formatWeight(52.5, 'kg', 1)).toBe('52.5 kg')
+  })
+})

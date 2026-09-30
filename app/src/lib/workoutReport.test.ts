@@ -29,7 +29,7 @@ describe('buildWorkoutReport', () => {
     })
 
     expect(report).toContain('Push Day')
-    expect(report).toContain('1 exercises - 1800 kg volume')
+    expect(report).toContain('1 exercises - 1,800 kg volume')
     expect(report).toContain('44 min')
     expect(report).toContain('W1. 8 reps x 60 kg')
     expect(report).toContain('2. 10 reps +2 partial x 80 kg - RIR 2, failure')

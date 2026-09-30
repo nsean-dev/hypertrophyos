@@ -1237,8 +1237,8 @@ describe('ActiveWorkout session volume in pounds', () => {
 
     renderWorkout()
 
-    // 8 x 100 kg is 800 kg, which is 1764 lb.
-    expect(screen.getByText('1764 lb volume')).toBeVisible()
+    // 8 x 100 kg is 800 kg, which is 1,764 lb.
+    expect(screen.getByText('1,764 lb volume')).toBeVisible()
     expect(screen.queryByText('800 lb volume')).toBeNull()
   })
 })

@@ -26,5 +26,7 @@ export function displayToKg(value: number, units: Units): number {
 export function formatWeight(kg: number, units: Units, decimals = 1): string {
   const v = kgToDisplay(kg, units)
   const rounded = Number(v.toFixed(decimals))
-  return `${rounded} ${units}`
+  // Group thousands (10,240 lb) so session volumes read at a glance. A fixed locale keeps share
+  // text and tests identical on every device; decimals still drop trailing zeros (105, not 105.0).
+  return `${rounded.toLocaleString('en-US', { maximumFractionDigits: decimals })} ${units}`
 }

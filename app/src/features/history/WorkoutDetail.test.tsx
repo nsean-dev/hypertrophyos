@@ -1045,8 +1045,8 @@ describe('WorkoutDetail in pounds', () => {
       await reportBuild
     })
 
-    // 980 kg is 2161 lb. Relabelling it would understate the session by well over half.
-    expect(screen.getByText('2161 lb volume')).toBeVisible()
+    // 980 kg is 2,161 lb. Relabelling it would understate the session by well over half.
+    expect(screen.getByText('2,161 lb volume')).toBeVisible()
     expect(screen.queryByText('980 lb volume')).toBeNull()
   })
 

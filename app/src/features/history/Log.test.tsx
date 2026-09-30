@@ -354,9 +354,9 @@ describe('Log history in pounds', () => {
 
     render(<Log />)
 
-    // 480 kg is 1058 lb.
+    // 480 kg is 1,058 lb.
     // The number and the word "volume" are separate text nodes, so match the formatted value.
-    expect(screen.getByText(/1058 lb/)).toBeVisible()
+    expect(screen.getByText(/1,058 lb/)).toBeVisible()
     expect(screen.queryByText(/480 lb/)).toBeNull()
   })
 })

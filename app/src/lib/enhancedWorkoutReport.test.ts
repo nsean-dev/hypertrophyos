@@ -579,7 +579,7 @@ describe('enhancedWorkoutReport', () => {
     
     // Verify text contains expected sections
     expect(text).toContain('Push Day')
-    expect(text).toContain('1800 kg volume')
+    expect(text).toContain('1,800 kg volume')
     expect(text).toContain('240 kcal')
     expect(text).toContain('Weekly Muscle Targets')
     expect(text).toContain('Recovery Impact')
@@ -987,7 +987,7 @@ describe('enhancedWorkoutReport', () => {
     } as unknown as Parameters<typeof enhancedReportToText>[0])
 
     expect(text).toContain('Not completed')
-    expect(text).toContain('1 exercises - 3968 lb volume')
+    expect(text).toContain('1 exercises - 3,968 lb volume')
     expect(text).toContain('Bench: 5 reps x 55.1 lb (est 1RM: 220.5 lb)')
     expect(text).toContain('Behind: Shoulders')
     expect(text).toContain('Most fatigued: Chest')
@@ -1489,8 +1489,8 @@ describe('enhancedReportToText in pounds', () => {
 
     const text = enhancedReportToText(report as unknown as Parameters<typeof enhancedReportToText>[0])
 
-    // 1800 kg is 3968 lb.
-    expect(text).toContain('3968 lb volume')
+    // 1,800 kg is 3,968 lb.
+    expect(text).toContain('3,968 lb volume')
     expect(text).not.toContain('1800 lb volume')
   })
 })
