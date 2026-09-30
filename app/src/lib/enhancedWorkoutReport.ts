@@ -3,7 +3,7 @@ import { setSegmentsBySet } from '../db/operations'
 import { getExercise } from '../db/content'
 import { formatWeight, kgToDisplay } from './units'
 import { totalVolumeKg, type SetSegmentsBySet } from './volume'
-import { estimateCalories } from '../engines/calories'
+import { estimateCalories, workoutDurationMin } from '../engines/calories'
 import { findPRSetIds, setEst1RM, STRENGTH_CONFIG } from '../engines/strength'
 import { computeWeeklyTargets } from '../engines/targets'
 import { computeRecovery, RECOVERY_CONFIG } from '../engines/recovery'
@@ -154,17 +154,6 @@ function safeWorkoutVolume(
     const contribution = totalVolumeKg([set], segmentsBySet, asOf)
     return sum + (finiteNonNegative(contribution) ?? 0)
   }, 0)
-}
-
-function safeWorkoutDuration(startedAt: number | null, completedAt: number | null): number | undefined {
-  if (
-    !Number.isFinite(startedAt) ||
-    !Number.isFinite(completedAt) ||
-    startedAt == null ||
-    completedAt == null ||
-    completedAt <= startedAt
-  ) return undefined
-  return (completedAt - startedAt) / 60_000
 }
 
 function localWeekBounds(now: number): { start: number; end: number } {
@@ -326,7 +315,7 @@ export async function buildEnhancedWorkoutReport(
 
   // Calculate basic metrics
   const volumeKg = safeWorkoutVolume(allSets, segmentsBySet, reportAt)
-  const durationMin = safeWorkoutDuration(workout.startedAt, workout.completedAt)
+  const durationMin = workoutDurationMin(workout.startedAt, workout.completedAt)
   const completedExerciseCount = new Set(
     allSets
       .filter((set) => reportSetType(set) !== 'warmup')

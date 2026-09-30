@@ -22,6 +22,22 @@ export function estimateDurationMin(workingSets: number, cfg: CaloriesConfig = C
   return Number.isFinite(minutes) && minutes > 0 ? minutes : 0
 }
 
+/**
+ * Real session minutes from the workout's own timestamps, or undefined when they are missing or
+ * inverted (e.g. imported rows), in which case callers fall back to the set-count estimate. Every
+ * calorie surface uses this so one workout never shows two different kcal figures.
+ */
+export function workoutDurationMin(startedAt: number | null | undefined, completedAt: number | null | undefined): number | undefined {
+  if (
+    startedAt == null ||
+    completedAt == null ||
+    !Number.isFinite(startedAt) ||
+    !Number.isFinite(completedAt) ||
+    completedAt <= startedAt
+  ) return undefined
+  return (completedAt - startedAt) / 60_000
+}
+
 /** Whether these source rows include typed or legacy timed/activity work. */
 export function setsContainTimedActivity(sets: ExerciseSet[]): boolean {
   return sets.some(

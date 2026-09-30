@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { estimateCalories, estimateDurationMin, CALORIES_CONFIG } from './calories'
+import { estimateCalories, estimateDurationMin, workoutDurationMin, CALORIES_CONFIG } from './calories'
 import type { ExerciseSet } from '../types'
 
 function set(over: Partial<ExerciseSet> = {}): ExerciseSet {
@@ -114,5 +114,16 @@ describe('calories', () => {
   it('is 0 with no bodyweight or no working sets', () => {
     expect(estimateCalories([set()], 0)).toBe(0)
     expect(estimateCalories([], 80)).toBe(0)
+  })
+})
+
+describe('workoutDurationMin', () => {
+  it('returns real minutes only for valid, ordered timestamps', () => {
+    expect(workoutDurationMin(0, 30 * 60_000)).toBe(30)
+    expect(workoutDurationMin(null, 1)).toBeUndefined()
+    expect(workoutDurationMin(5, null)).toBeUndefined()
+    expect(workoutDurationMin(10, 10)).toBeUndefined()
+    expect(workoutDurationMin(20, 10)).toBeUndefined()
+    expect(workoutDurationMin(Number.NaN, 10)).toBeUndefined()
   })
 })

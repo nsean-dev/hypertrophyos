@@ -25,7 +25,7 @@ import {
   type EnhancedWorkoutReport,
 } from '../../lib/workoutReport'
 import { buildWorkoutCardSvg, WORKOUT_CARD_DIMENSIONS } from '../../lib/workoutCard'
-import { estimateCalories, setsContainTimedActivity } from '../../engines/calories'
+import { estimateCalories, workoutDurationMin, setsContainTimedActivity } from '../../engines/calories'
 import WorkoutReportSections from './WorkoutReportSections'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { WorkoutExercise } from '../../types'
@@ -219,10 +219,7 @@ export default function WorkoutDetail() {
       .filter((set) => !set.isWarmup && set.setType !== 'warmup')
       .map((set) => set.workoutExerciseId),
   ).size
-  const durationMin =
-    workout.startedAt && workout.completedAt && workout.completedAt > workout.startedAt
-      ? (workout.completedAt - workout.startedAt) / 60000
-      : undefined
+  const durationMin = workoutDurationMin(workout.startedAt, workout.completedAt)
   const calories = estimateCalories(allSets, settings.bodyweightKg, durationMin)
 
   async function reportText(): Promise<string> {

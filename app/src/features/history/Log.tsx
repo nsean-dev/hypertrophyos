@@ -10,7 +10,7 @@ import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { effectiveLoad } from '../../lib/volume'
 import { formatWeight } from '../../lib/units'
-import { estimateCalories } from '../../engines/calories'
+import { estimateCalories, workoutDurationMin } from '../../engines/calories'
 import { localDateInputToMs, localDateInputValue, localDayKey } from '../../lib/date'
 import { filterSetsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { MedalIcon } from '../../ui/icons'
@@ -91,7 +91,7 @@ export default function Log() {
           (sum, set) => sum + effectiveLoad(set, segmentsBySet.get(set.id) ?? [], now),
           0,
         ),
-        calories: estimateCalories(sets, settings.bodyweightKg),
+        calories: estimateCalories(sets, settings.bodyweightKg, workoutDurationMin(w.startedAt, w.completedAt)),
         preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
       })
     }
@@ -185,7 +185,7 @@ export default function Log() {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
         <h1 className="ol-screen-title text-ink">History</h1>
         <div className="flex items-center gap-2">
-          <span className="whitespace-nowrap text-xs text-muted-deep">{list.length} workouts</span>
+          <span className="whitespace-nowrap text-xs text-muted-deep">{list.length} {list.length === 1 ? 'workout' : 'workouts'}</span>
           <Button
             className="whitespace-nowrap"
             size="sm"

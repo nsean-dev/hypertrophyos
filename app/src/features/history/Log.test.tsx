@@ -462,6 +462,44 @@ describe('Log rendered database summary alternatives', () => {
     expect(undatedCard).not.toHaveTextContent('kcal')
     expect(undatedCard.querySelectorAll('p')[1]?.textContent).toBe('')
   })
+
+  it('uses the real session length for kcal, matching the workout report', async () => {
+    const now = Date.now()
+    // 60 real minutes at 80 kg and MET 5: 5 x 3.5 x 80 / 200 x 60 = 420 kcal. The set-count
+    // estimate for 2 sets would be about 27 kcal, which is what the list used to show.
+    const workouts = [
+      { id: 'w-timed', name: 'Hour session', status: 'completed', startedAt: now - 3_600_000, completedAt: now },
+    ]
+    const workoutExercises = [{ id: 'we-bench', workoutId: 'w-timed', exerciseId: 'bench', orderIndex: 0 }]
+    const exerciseSets = [0, 1].map((setIndex) => ({
+      id: `set-${setIndex}`,
+      workoutExerciseId: 'we-bench',
+      setIndex,
+      reps: 10,
+      weightKg: 10,
+      durationS: null,
+      setType: 'normal',
+      isWarmup: false,
+      multiplier: 1,
+      partialReps: null,
+      loggedAt: now - 1_000,
+    }))
+    dbMock.workouts.where.mockReturnValue({
+      equals: () => ({ toArray: async () => workouts }),
+    })
+    dbMock.workoutExercises.toArray.mockResolvedValue(workoutExercises)
+    dbMock.exerciseSets.toArray.mockResolvedValue(exerciseSets)
+    vi.mocked(getExercise).mockImplementation((id: string) => (
+      id === 'bench' ? ({ id, name: 'Bench Press' } as ReturnType<typeof getExercise>) : undefined
+    ))
+    vi.mocked(useLiveQuery).mockImplementation(useRenderedLiveQuery as never)
+
+    render(<Log />)
+
+    await waitFor(() => expect(screen.getByText('Hour session')).toBeVisible())
+    expect(screen.getByRole('link', { name: /Hour session/ })).toHaveTextContent('420 kcal')
+    expect(screen.getByText('1 workout')).toBeVisible()
+  })
 })
 
 describe('Log empty history', () => {
