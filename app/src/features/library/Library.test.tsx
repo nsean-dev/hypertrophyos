@@ -244,7 +244,10 @@ describe('Library exercise entries', () => {
       expect(cards()).toHaveLength(63)
       expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
 
-      await user.type(screen.getByPlaceholderText('Search exercises...'), 'Extra exercise')
+      // Paste rather than type: each keystroke re-renders 50 cards, which is slow on CI runners
+      // and not what this test is about (batch reset when the search changes).
+      await user.click(screen.getByPlaceholderText('Search exercises...'))
+      await user.paste('Extra exercise')
       await waitFor(() => expect(screen.getByText('Showing 50 of 60 exercises')).toBeVisible())
       expect(cards()).toHaveLength(50)
       expect(screen.getByRole('button', { name: 'Show 10 more exercises' })).toBeVisible()
@@ -260,7 +263,7 @@ describe('Library exercise entries', () => {
     } finally {
       testData.exercises.splice(testData.exercises.length - extras.length, extras.length)
     }
-  }, 15000)
+  })
 
   it('starts with completed-workout frequency, shows the count, and allows A–Z sorting', async () => {
     const user = userEvent.setup()
