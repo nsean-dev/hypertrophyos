@@ -373,11 +373,19 @@ export default function ActiveWorkout() {
       )}
 
       {!isCompleted && (
-        <section
+        // Collapsed by default so the first exercise is on screen without scrolling on a phone.
+        <details
           aria-label="Workout rest settings"
-          className="rounded-card border border-ink/[0.07] bg-surface px-3 py-2.5"
+          className="group rounded-card border border-ink/[0.07] bg-surface px-3 py-1"
         >
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span className="text-sm font-semibold text-ink">Rest between sets</span>
+            <span className="text-xs font-medium text-muted">
+              {sessionRestOverride == null ? 'Exercise targets' : `${sessionRestOverride} s override`}
+              <span aria-hidden="true" className="ml-1 inline-block transition group-open:rotate-180">⌄</span>
+            </span>
+          </summary>
+          <div className="flex flex-wrap items-end justify-between gap-3 pb-2">
             <div className="min-w-[12rem] flex-1">
               <p className="text-sm font-semibold text-ink">Workout rest override</p>
               <p className="mt-0.5 text-xs leading-5 text-muted-deep">
@@ -426,13 +434,13 @@ export default function ActiveWorkout() {
               )}
             </div>
           </div>
-          <p className="ol-secondary mt-2 text-muted-deep" aria-live="polite">
+          <p className="ol-secondary pb-2 text-muted-deep" aria-live="polite">
             {sessionRestOverride == null
               ? `Using each exercise's rest target; the Settings default of ${settings.defaultRestSeconds} seconds applies when one is blank.`
               : `Subsequent non-warm-up sets use ${sessionRestOverride} seconds. The current timer is unchanged.`}
           </p>
-          {sessionRestError && <p className="mt-1 text-xs text-danger" role="alert">{sessionRestError}</p>}
-        </section>
+          {sessionRestError && <p className="mt-1 pb-2 text-xs text-danger" role="alert">{sessionRestError}</p>}
+        </details>
       )}
 
       {executionExerciseList.length > 0 && (
@@ -450,7 +458,12 @@ export default function ActiveWorkout() {
               </>
             )}
           </div>
-          {/* Deliberate raw exception: the switch has fixed h-6/w-11 track-and-knob geometry. */}
+          {/*
+            * Deliberate raw exception: the switch has fixed h-6/w-11 track-and-knob geometry.
+            * The track is an inner span, not the button itself: on touch screens index.css gives every
+            * button a 44x44 minimum, which turned a button-as-track into a circle with the knob stuck
+            * in its corner. The button is now only the (44px) hit area around the pill.
+            */}
           <button
             type="button"
             aria-pressed={guidedMode}
@@ -460,13 +473,18 @@ export default function ActiveWorkout() {
               setSupersetEditorOpen(false)
               setSelectedForSuperset([])
             }}
-            className={`relative h-6 w-11 rounded-full transition ${guidedMode ? 'bg-accent' : 'bg-raised'}`}
+            className="inline-flex shrink-0 items-center justify-center"
           >
             <span
-              className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
-                guidedMode ? 'left-[22px]' : 'left-0.5'
-              }`}
-            />
+              data-testid="guided-mode-track"
+              className={`relative block h-6 w-11 rounded-full transition ${guidedMode ? 'bg-accent' : 'bg-raised'}`}
+            >
+              <span
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition ${
+                  guidedMode ? 'left-[22px]' : 'left-0.5'
+                }`}
+              />
+            </span>
           </button>
         </div>
       )}

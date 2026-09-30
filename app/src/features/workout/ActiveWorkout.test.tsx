@@ -419,6 +419,12 @@ describe('ActiveWorkout finish flow', () => {
     renderWorkout()
 
     expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '90')
+    // Collapsed by default so the first exercise stays on screen; the summary shows the active rest.
+    const restPanel = screen.getByRole('group', { name: 'Workout rest settings' })
+    expect(restPanel).not.toHaveAttribute('open')
+    expect(within(restPanel).getByText('Exercise targets')).toBeInTheDocument()
+    await user.click(within(restPanel).getByText('Rest between sets'))
+    expect(restPanel).toHaveAttribute('open')
     await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
     expect(screen.getByText(/Using each exercise's rest target/)).toBeVisible()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
@@ -426,6 +432,7 @@ describe('ActiveWorkout finish flow', () => {
     await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
 
     expect(screen.getByText(/Subsequent non-warm-up sets use 45 seconds/)).toBeVisible()
+    expect(within(restPanel).getByText('45 s override')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Log mocked set' }))
     await waitFor(() => expect(screen.getByTestId('rest-timer')).toHaveAttribute('data-seconds', '45'))
 
@@ -438,6 +445,7 @@ describe('ActiveWorkout finish flow', () => {
     const user = userEvent.setup()
 
     renderWorkout()
+    await user.click(screen.getByText('Rest between sets'))
     await user.type(screen.getByRole('spinbutton', { name: 'Workout rest override (seconds)' }), '-1')
     await user.click(screen.getByRole('button', { name: 'Apply rest override' }))
 
@@ -801,6 +809,11 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.queryByText('Guided exercise: bench-press')).not.toBeInTheDocument()
 
     expect(screen.getByRole('button', { name: 'Enable guided mode' })).toHaveAttribute('aria-pressed', 'false')
+    // The pill track must be a child span: touch CSS forces every button to 44x44, which would
+    // turn a button-as-track into a circle.
+    const guidedTrack = within(screen.getByRole('button', { name: 'Enable guided mode' })).getByTestId('guided-mode-track')
+    expect(guidedTrack.tagName).toBe('SPAN')
+    expect(guidedTrack).toHaveClass('h-6', 'w-11', 'rounded-full')
 
     await user.click(guidedToggle())
 
