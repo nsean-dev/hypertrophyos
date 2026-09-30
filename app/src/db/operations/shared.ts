@@ -194,7 +194,7 @@ export function sanitizeWholeNonNegative(v: number | null | undefined): number |
   return n == null ? null : Math.round(n)
 }
 
-export function sanitizeWholeRange(v: number | null | undefined, max: number): number | null {
+function sanitizeWholeRange(v: number | null | undefined, max: number): number | null {
   const n = sanitizeWholeNonNegative(v)
   return n == null ? null : clamp(n, 0, max)
 }

@@ -24,7 +24,7 @@ export function sanitizeExerciseFeedbackRating(value: unknown): number | null {
   return n == null || n < 1 ? null : clamp(Math.round(n), 1, 5)
 }
 
-export function sanitizeExerciseFeedbackRecommendation(
+function sanitizeExerciseFeedbackRecommendation(
   value: unknown,
 ): ExerciseFeedbackRecommendation | null {
   return typeof value === 'string' &&

@@ -132,7 +132,7 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
   }
 }
 
-export function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet {
+function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet {
   // Re-sanitize at the DB boundary even though csv.ts already validated, so the
   // import path is consistent with logSet/updateSet and resilient to parser changes.
   const setType = effectiveSetType(r)
@@ -158,7 +158,7 @@ export function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): Exerc
   }
 }
 
-export function sessionName(names: string[]): string {
+function sessionName(names: string[]): string {
   if (names.length === 0) return 'Workout'
   const first = findExerciseByName(names[0])
   // Name the session after the dominant region, fallback to a generic label.

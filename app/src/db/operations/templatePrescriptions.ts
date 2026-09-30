@@ -33,7 +33,7 @@ export interface TemplateExercisePrescriptionPatch {
 
 export type ProgramPrescriptionScope = 'this_day' | 'all_program' | 'current_cycle'
 
-export function normalizeTemplatePrescriptionWhole(
+function normalizeTemplatePrescriptionWhole(
   value: number | null,
   label: string,
   minimum: number,
@@ -43,19 +43,19 @@ export function normalizeTemplatePrescriptionWhole(
   return Math.max(minimum, Math.round(value))
 }
 
-export function normalizeTemplatePrescriptionWeight(value: number | null): number | null {
+function normalizeTemplatePrescriptionWeight(value: number | null): number | null {
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error('targetWeightKg must be finite.')
   return Math.max(0, value)
 }
 
-export function normalizeTemplateSetType(
+function normalizeTemplateSetType(
   value: TemplateExercisePrescriptionPatch['setType'],
 ): TemplateExercise['setType'] {
   return normalizePlannedSetType(value)
 }
 
-export function normalizeTemplateProgressionMode(value: ProgressionMode | null | undefined): ProgressionMode | null {
+function normalizeTemplateProgressionMode(value: ProgressionMode | null | undefined): ProgressionMode | null {
   if (value == null) return null
   if (value !== 'reps_first' && value !== 'weight_first') {
     throw new Error('progressionMode must be reps_first or weight_first.')
@@ -63,13 +63,13 @@ export function normalizeTemplateProgressionMode(value: ProgressionMode | null |
   return value
 }
 
-export function normalizeTemplateTempoNotes(value: string | null | undefined): string | null {
+function normalizeTemplateTempoNotes(value: string | null | undefined): string | null {
   if (value == null) return null
   if (typeof value !== 'string') throw new Error('tempoNotes must be a string or null.')
   return sanitizeNote(value)
 }
 
-export function normalizeTemplateRepBound(value: number | null | undefined, label: string): number | null {
+function normalizeTemplateRepBound(value: number | null | undefined, label: string): number | null {
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error(`${label} must be finite.`)
   return Math.max(1, Math.round(value))
@@ -90,13 +90,13 @@ export function normalizeTemplateRepRange(
   return { minReps: min, maxReps: max }
 }
 
-export function normalizeTemplatePrescriptionRir(value: number | null): number | null {
+function normalizeTemplatePrescriptionRir(value: number | null): number | null {
   if (value == null) return null
   if (!Number.isFinite(value)) throw new Error('targetRir must be finite.')
   return clamp(Math.round(value), 0, 10)
 }
 
-export function normalizeTemplatePrescriptionDuration(value: number | null): number | null {
+function normalizeTemplatePrescriptionDuration(value: number | null): number | null {
   if (value == null) return null
   if (!Number.isFinite(value) || value <= 0) {
     throw new Error('targetDurationS must be a positive finite number.')
@@ -128,7 +128,7 @@ export function normalizeTemplateRoundSchedule(
   })
 }
 
-export function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
+function clearIncompatibleTemplateRoundSchedules(next: TemplateExercise): void {
   const roundCount = next.targetSets == null ? null : Math.round(next.targetSets)
   if (next.targetDurationS != null) {
     next.targetReps = null
@@ -196,7 +196,7 @@ export function programCycleOverrideFieldsFromTemplate(
   }
 }
 
-export function sameNumberArray(left: number[] | null, right: number[] | null): boolean {
+function sameNumberArray(left: number[] | null, right: number[] | null): boolean {
   return left === right || (
     left != null &&
     right != null &&
@@ -205,7 +205,7 @@ export function sameNumberArray(left: number[] | null, right: number[] | null): 
   )
 }
 
-export function sameWarmupPrescriptions(
+function sameWarmupPrescriptions(
   left: WarmupSetPrescription[] | null | undefined,
   right: WarmupSetPrescription[] | null | undefined,
 ): boolean {

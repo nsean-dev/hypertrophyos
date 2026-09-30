@@ -190,7 +190,7 @@ export function gymProfilePlanPatch(
   }
 }
 
-export async function resolveProgramGenerationPlan(
+async function resolveProgramGenerationPlan(
   sourcePlan: PlanConfig,
   input: ProgramGenerationPlanInput,
 ): Promise<PlanConfig> {
@@ -233,7 +233,7 @@ export function withNormalizedProgramEmphasis(program: Program): Program {
   }
 }
 
-export function orderedProgramTemplates(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
+function orderedProgramTemplates(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
   return [...sourceTemplates].sort(
     (a, b) =>
       (a.programOrderIndex ?? 0) - (b.programOrderIndex ?? 0) ||
@@ -247,12 +247,12 @@ export async function listCurrentProgramTemplates(program: Program): Promise<Wor
   return orderedProgramTemplates(templates.filter((template) => isCurrentProgramTemplate(program, template)))
 }
 
-export async function listCurrentProgramTemplateExercises(program: Program): Promise<TemplateExercise[]> {
+async function listCurrentProgramTemplateExercises(program: Program): Promise<TemplateExercise[]> {
   const templateIds = new Set((await listCurrentProgramTemplates(program)).map((template) => template.id))
   return (await db.templateExercises.toArray()).filter((exercise) => templateIds.has(exercise.templateId))
 }
 
-export async function listCurrentProgramCycleOverrides(program: Program): Promise<ProgramCycleOverride[]> {
+async function listCurrentProgramCycleOverrides(program: Program): Promise<ProgramCycleOverride[]> {
   const currentExerciseIds = new Set(
     (await listCurrentProgramTemplateExercises(program)).map((exercise) => exercise.id),
   )
@@ -261,7 +261,7 @@ export async function listCurrentProgramCycleOverrides(program: Program): Promis
   )
 }
 
-export function compactProgramTemplateOrder(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
+function compactProgramTemplateOrder(sourceTemplates: WorkoutTemplate[]): WorkoutTemplate[] {
   return sourceTemplates.map((template, index) => ({ ...template, programOrderIndex: index }))
 }
 
@@ -707,7 +707,7 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
 }
 
 /** Caller supplies a transaction over all five regeneration source tables. */
-export async function readProgramRegenerationSource(programId: string) {
+async function readProgramRegenerationSource(programId: string) {
   const program = await db.programs.get(programId)
   if (!program) throw new Error('Program not found.')
   const templates = await listCurrentProgramTemplates(program)
@@ -836,7 +836,7 @@ export async function createStarterProgram(
 }
 
 /** Read selected standalone template parents and slots as one source snapshot. */
-export async function readProgramTemplateSources(templateIds: readonly string[]): Promise<{
+async function readProgramTemplateSources(templateIds: readonly string[]): Promise<{
   sourceTemplates: WorkoutTemplate[]
   sourceExercises: TemplateExercise[]
 }> {

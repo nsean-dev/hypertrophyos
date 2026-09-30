@@ -56,7 +56,7 @@ export function latestBodyweightMetricAt(
   return filterRowsAt(metrics, asOf).find((metric) => metric.bodyweightKg != null && metric.bodyweightKg > 0)
 }
 
-export async function syncBodyweightSettingFromLatestMetric(): Promise<void> {
+async function syncBodyweightSettingFromLatestMetric(): Promise<void> {
   const metrics = await db.bodyMetrics
     .orderBy('loggedAt')
     .reverse()
@@ -102,23 +102,23 @@ export async function latestBodyMetric(asOf = Date.now()): Promise<BodyMetric | 
 
 // ---- Progress photos -------------------------------------------------------
 
-export const PROGRESS_PHOTO_POSES: readonly ProgressPhotoPose[] = ['front', 'side', 'back', 'other']
+const PROGRESS_PHOTO_POSES: readonly ProgressPhotoPose[] = ['front', 'side', 'back', 'other']
 /** Decimal bytes; this is also the browser-file boundary enforced by the Body view. */
 export const MAX_PROGRESS_PHOTO_FILE_BYTES = 6_000_000
-export const MAX_PROGRESS_PHOTO_DATA_URL_LENGTH =
+const MAX_PROGRESS_PHOTO_DATA_URL_LENGTH =
   'data:image/jpeg;base64,'.length + Math.ceil(MAX_PROGRESS_PHOTO_FILE_BYTES / 3) * 4
-export const PROGRESS_PHOTO_DATA_URL_PREFIX_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,/i
+const PROGRESS_PHOTO_DATA_URL_PREFIX_RE = /^data:image\/(?:jpeg|png|webp|gif);base64,/i
 
 export type ProgressPhotoInput = Pick<ProgressPhoto, 'imageDataUrl'> &
   Partial<Omit<ProgressPhoto, 'id' | 'imageDataUrl' | 'createdAt'>>
 
-export function sanitizeProgressPhotoPose(value: unknown): ProgressPhotoPose {
+function sanitizeProgressPhotoPose(value: unknown): ProgressPhotoPose {
   return typeof value === 'string' && (PROGRESS_PHOTO_POSES as readonly string[]).includes(value)
     ? (value as ProgressPhotoPose)
     : 'other'
 }
 
-export function sanitizeProgressPhotoDataUrl(value: unknown): string {
+function sanitizeProgressPhotoDataUrl(value: unknown): string {
   if (typeof value !== 'string') throw new Error('Progress photo image data is required.')
   const dataUrl = value.trim()
   if (dataUrl.length > MAX_PROGRESS_PHOTO_DATA_URL_LENGTH) {

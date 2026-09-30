@@ -204,12 +204,12 @@ export function normalizeBackupPlan(value: unknown): PlanConfig {
   }
 }
 
-export function nullableTimestamp(obj: Record<string, unknown>, key: string, label: string): number | null {
+function nullableTimestamp(obj: Record<string, unknown>, key: string, label: string): number | null {
   const value = nullableFiniteField(obj, key, label)
   return value == null ? null : sanitizeNonNegative(value)
 }
 
-export function nullablePositiveField(
+function nullablePositiveField(
   obj: Record<string, unknown>,
   key: string,
   label: string,
@@ -238,7 +238,7 @@ export function normalizeBackupWorkout(value: unknown, label: string): Workout {
   }
 }
 
-export function nullableWholeNumber(
+function nullableWholeNumber(
   obj: Record<string, unknown>,
   key: string,
   label: string,
@@ -264,7 +264,7 @@ export function normalizeWarmupPrescriptions(
   return normalized.length > 0 ? normalized : null
 }
 
-export function normalizeBackupRoundSchedule(
+function normalizeBackupRoundSchedule(
   values: unknown[] | null,
   label: string,
   targetDurationS: number | null,
@@ -660,7 +660,7 @@ export function ensurePortableCustomExerciseDefinitions(customExercises: readonl
   }
 }
 
-export function normalizePortableCustomExercises(value: unknown, label: string): Exercise[] {
+function normalizePortableCustomExercises(value: unknown, label: string): Exercise[] {
   if (value == null) return []
   if (!Array.isArray(value)) throw new Error(`${label}.customExercises must be an array.`)
   const customExercises = value.map((item, index) =>

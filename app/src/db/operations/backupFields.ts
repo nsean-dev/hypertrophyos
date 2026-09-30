@@ -15,7 +15,7 @@ import { BACKUP_TABLE_INTRODUCED_IN_VERSION } from './shared'
 
 // ---- Full JSON backup / restore -------------------------------------------
 
-export const UNIT_VALUES: Units[] = ['kg', 'lb']
+const UNIT_VALUES: Units[] = ['kg', 'lb']
 export const EXPERIENCE_VALUES: Experience[] = ['beginner', 'intermediate', 'advanced']
 export const SPLIT_VALUES: TrainingSplit[] = ['full_body', 'upper_lower', 'push_pull_legs']
 export const GOAL_VALUES: Goal[] = ['build_muscle', 'strength', 'endurance', 'general']

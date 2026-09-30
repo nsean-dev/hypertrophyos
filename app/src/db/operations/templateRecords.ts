@@ -53,7 +53,7 @@ export function copyExerciseRecord(exercise: Exercise, id = exercise.id): Exerci
   }
 }
 
-export function buildImportedCustomExerciseRecords(
+function buildImportedCustomExerciseRecords(
   sourceExercises: readonly Exercise[] | undefined,
   makeId: (prefix: string) => string,
 ): { customExercises: Exercise[]; customExerciseIdBySource: Map<string, string> } {
@@ -69,7 +69,7 @@ export function buildImportedCustomExerciseRecords(
   return { customExercises, customExerciseIdBySource }
 }
 
-export function remapImportedExerciseId(
+function remapImportedExerciseId(
   exerciseId: string,
   customExerciseIdBySource: ReadonlyMap<string, string>,
 ): string {
@@ -109,7 +109,7 @@ export function isCurrentProgramTemplate(
 }
 
 /** Copy a workout-exercise prescription into a fresh template slot (pure). */
-export function templateExerciseFromWorkoutExercise(
+function templateExerciseFromWorkoutExercise(
   templateId: string,
   we: WorkoutExercise,
   orderIndex: number,
@@ -607,7 +607,7 @@ export function buildProgramRecordsFromTemplates(
   return { program, workoutTemplates, templateExercises }
 }
 
-export function assertGeneratedProgramDays(generatedWorkouts: GeneratedWorkout[]): void {
+function assertGeneratedProgramDays(generatedWorkouts: GeneratedWorkout[]): void {
   if (generatedWorkouts.length === 0) throw new Error('Generate at least one program day.')
   for (const [index, generated] of generatedWorkouts.entries()) {
     if (generated.exercises.length === 0) {
@@ -616,7 +616,7 @@ export function assertGeneratedProgramDays(generatedWorkouts: GeneratedWorkout[]
   }
 }
 
-export function buildGeneratedProgramDayRecords(
+function buildGeneratedProgramDayRecords(
   program: Program,
   generatedWorkouts: GeneratedWorkout[],
   { now = Date.now(), makeId = newId }: BuilderOptions = {},
@@ -859,7 +859,7 @@ export function orderedTemplateExercises(sourceExercises: TemplateExercise[]): T
   return [...sourceExercises].sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
 }
 
-export function compactTemplateExerciseOrder(sourceExercises: TemplateExercise[]): TemplateExercise[] {
+function compactTemplateExerciseOrder(sourceExercises: TemplateExercise[]): TemplateExercise[] {
   return sourceExercises.map((te, i) => ({ ...te, orderIndex: i }))
 }
 
