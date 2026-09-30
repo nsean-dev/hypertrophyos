@@ -25,7 +25,6 @@ PROGRAM_FOCUS_POINT_LIMIT,
 } from '../../lib/programEmphasis'
 import { formatProgramProgress } from '../../lib/programs'
 import { matchingBarbellPreset,standardBarbellEquipmentKg } from '../../lib/plates'
-import { displayToKg,kgToDisplay } from '../../lib/units'
 import { TRAINING_SPLIT_OPTIONS,trainingSplitOption } from '../../lib/trainingSplits'
 import { VARIABILITY_DESCRIPTIONS } from '../../lib/variability'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -45,22 +44,16 @@ import { DayToggleGrid,Field,Segmented,Toggle,WeightListField } from './PlanForm
 import { ProgramCreator } from './ProgramCreator'
 import { ProgramDayList } from './ProgramDayList'
 import { ProgramSettingsEditor } from './ProgramSettingsEditor'
-import { MAX_VISIBLE_FOCUS_EXERCISES,downloadText,listFocusExerciseOptions,parsePlateList,parseWeightList,programEmphasisSummary,programStatusLabel,safeFileNamePart,save } from './planShared'
+import { MAX_VISIBLE_FOCUS_EXERCISES,downloadText,listFocusExerciseOptions,parsePlateList,programEmphasisSummary,programStatusLabel,safeFileNamePart,save,kgForEditing,parseWeightListToKg,storedKgFromTyped,unitWord } from './planShared'
 
 export default function PlanScreen() {
   const programFileRef = useRef<HTMLInputElement>(null)
   const programImportTriggerRef = useRef<HTMLButtonElement>(null)
   const plan = usePlanConfig()
   const units = useSettings().units
-  const unitWord = units === 'kg' ? 'kilograms' : 'pounds'
-  // Bar and plates are stored in kg (core invariant) but typed and read in the lifter's unit.
-  // kg keeps its full 3-decimal storage precision so an untouched field saves back unchanged; lb
-  // rounds to hundredths, which turns stored conversions like 20.412 kg back into 45.
-  const toDisplay = (kg: number) => {
-    const scale = units === 'kg' ? 1000 : 100
-    return Math.round(kgToDisplay(kg, units) * scale) / scale
-  }
-  const toStoredKg = (value: number) => Math.round(displayToKg(value, units) * 1000) / 1000
+  const unitName = unitWord(units)
+  // Loads are stored in kg (core invariant) but typed and read in the lifter's unit.
+  const toDisplay = (kg: number) => kgForEditing(kg, units)
   // The selector options come from the mutable synchronous content view. Keep this live query as
   // an invalidation signal so create/restore/edit/delete operations in another live surface cause
   // an already-mounted Plan/program editor to render against the refreshed custom rows.
@@ -862,24 +855,31 @@ export default function PlanScreen() {
 
       <Field label="Loading increment" hint="Used for generated targets and progression rounding.">
         <input
+          key={`${units}:${plan.loadingIncrementKg}`}
           type="number"
           inputMode="decimal"
-          aria-label="Loading increment (kilograms)"
-          min={0.25}
-          max={50}
-          step={0.25}
-          defaultValue={plan.loadingIncrementKg}
-          onBlur={(e) => save({ activeGymProfileId: null, loadingIncrementKg: Number(e.target.value) || plan.loadingIncrementKg })}
+          aria-label={`Loading increment (${unitName})`}
+          min={toDisplay(0.25)}
+          max={toDisplay(50)}
+          step={units === 'kg' ? 0.25 : 0.5}
+          defaultValue={toDisplay(plan.loadingIncrementKg)}
+          onBlur={(e) => {
+            const value = Number(e.target.value)
+            save({
+              activeGymProfileId: null,
+              loadingIncrementKg: value > 0 ? storedKgFromTyped(value, units) : plan.loadingIncrementKg,
+            })
+          }}
           className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
         />
       </Field>
 
       <Field
-        label="Fallback exact loads (kilograms)"
+        label={`Fallback exact loads (${unitName})`}
         hint={plan.availableWeightsKg.length === 0 ? 'Optional loads for fixed bars or other equipment.' : `${plan.availableWeightsKg.length} loads`}
       >
         <input
-          key={plan.availableWeightsKg.join(',')}
+          key={`${units}:${plan.availableWeightsKg.join(',')}`}
           /*
            * The unit belongs in the label and therefore in the accessible name, following the
            * machine-station editor below, which already does this correctly. These values are
@@ -887,10 +887,10 @@ export default function PlanScreen() {
            * pounds who types plate sizes here silently mis-scales every load the generator picks.
            * This field previously stated no unit at all - visible or accessible.
            */
-          aria-label="Fallback exact loads (kilograms)"
-          defaultValue={plan.availableWeightsKg.join(', ')}
-          onBlur={(e) => save({ activeGymProfileId: null, availableWeightsKg: parseWeightList(e.target.value) })}
-          placeholder="10, 12.5, 15, 17.5"
+          aria-label={`Fallback exact loads (${unitName})`}
+          defaultValue={plan.availableWeightsKg.map(toDisplay).join(', ')}
+          onBlur={(e) => save({ activeGymProfileId: null, availableWeightsKg: parseWeightListToKg(e.target.value, units) })}
+          placeholder={units === 'kg' ? '10, 12.5, 15, 17.5' : '20, 25, 30, 35'}
           className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
         />
       </Field>
@@ -900,40 +900,46 @@ export default function PlanScreen() {
           label="Dumbbell loads"
           value={plan.dumbbellWeightsKg}
           hint={plan.dumbbellWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.dumbbellWeightsKg.length} loads`}
-          placeholder="10, 12.5, 15, 17.5"
+          placeholder={units === 'kg' ? '10, 12.5, 15, 17.5' : '20, 25, 30, 35'}
+          units={units}
           onSave={(weights) => save({ activeGymProfileId: null, dumbbellWeightsKg: weights })}
         />
         <WeightListField
           label="Kettlebell loads"
           value={plan.kettlebellWeightsKg}
           hint={plan.kettlebellWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.kettlebellWeightsKg.length} loads`}
-          placeholder="8, 12, 16, 20, 24"
+          placeholder={units === 'kg' ? '8, 12, 16, 20, 24' : '18, 26, 35, 44, 53'}
+          units={units}
           onSave={(weights) => save({ activeGymProfileId: null, kettlebellWeightsKg: weights })}
         />
         <WeightListField
           label="Cable loads"
           value={plan.cableWeightsKg}
           hint={plan.cableWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.cableWeightsKg.length} loads`}
-          placeholder="5, 10, 15, 20"
+          placeholder={units === 'kg' ? '5, 10, 15, 20' : '10, 20, 30, 40'}
+          units={units}
           onSave={(weights) => save({ activeGymProfileId: null, cableWeightsKg: weights })}
         />
         <WeightListField
           label="Machine loads"
           value={plan.machineWeightsKg}
           hint={plan.machineWeightsKg.length === 0 ? 'Uses fallback loads or increment.' : `${plan.machineWeightsKg.length} loads`}
-          placeholder="10, 20, 30, 40"
+          placeholder={units === 'kg' ? '10, 20, 30, 40' : '20, 40, 60, 80'}
+          units={units}
           onSave={(weights) => save({ activeGymProfileId: null, machineWeightsKg: weights })}
         />
         <WeightListField
           label="Band resistance equivalents"
           value={plan.bandResistanceKg}
           hint={plan.bandResistanceKg.length === 0 ? 'Optional estimates; bands vary by stretch.' : `${plan.bandResistanceKg.length} checkpoints`}
-          placeholder="5, 10, 15, 20"
+          placeholder={units === 'kg' ? '5, 10, 15, 20' : '10, 20, 30, 40'}
+          units={units}
           onSave={(weights) => save({ activeGymProfileId: null, bandResistanceKg: weights })}
         />
       </div>
 
       <MachineStationEditor
+        units={units}
         value={plan.machineStationProfiles ?? []}
         onChange={(machineStationProfiles) => save({ activeGymProfileId: null, machineStationProfiles })}
       />
@@ -972,21 +978,21 @@ export default function PlanScreen() {
             key={`${units}:${plan.barWeightKg}`}
             type="number"
             inputMode="decimal"
-            aria-label={`Bar weight (${unitWord})`}
+            aria-label={`Bar weight (${unitName})`}
             min={toDisplay(1)}
             max={toDisplay(100)}
             step={units === 'kg' ? 0.25 : 0.5}
             defaultValue={toDisplay(plan.barWeightKg)}
             onBlur={(e) => {
               const value = Number(e.target.value)
-              save({ activeGymProfileId: null, barWeightKg: value > 0 ? toStoredKg(value) : plan.barWeightKg })
+              save({ activeGymProfileId: null, barWeightKg: value > 0 ? storedKgFromTyped(value, units) : plan.barWeightKg })
             }}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
         </Field>
 
         <Field
-          label={`Plate denominations (${unitWord} per side)`}
+          label={`Plate denominations (${unitName} per side)`}
           hint={`${plan.availablePlatesKg.length} plate sizes`}
         >
           <input
@@ -996,11 +1002,11 @@ export default function PlanScreen() {
              * with nothing, and the aria-label replaced the label outright - so it reached no
              * screen-reader user at all.
              */
-            aria-label={`Plate denominations (${unitWord} per side)`}
+            aria-label={`Plate denominations (${unitName} per side)`}
             defaultValue={plan.availablePlatesKg.map(toDisplay).join(', ')}
             onBlur={(e) => save({
               activeGymProfileId: null,
-              availablePlatesKg: parsePlateList(e.target.value).map(toStoredKg).sort((a, b) => b - a),
+              availablePlatesKg: parsePlateList(e.target.value).map((v) => storedKgFromTyped(v, units)).sort((a, b) => b - a),
             })}
             placeholder={units === 'kg' ? '25, 20, 15, 10, 5, 2.5, 1.25' : '45, 35, 25, 10, 5, 2.5'}
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"

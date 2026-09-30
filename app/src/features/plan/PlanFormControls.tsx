@@ -1,5 +1,6 @@
 import { Button } from '../../ui'
-import { DAY_OPTIONS,parseWeightList } from './planShared'
+import type { Units } from '../../types'
+import { DAY_OPTIONS,kgForEditing,parseWeightListToKg,unitWord } from './planShared'
 
 export function Segmented<T extends string>({
   value,
@@ -49,21 +50,26 @@ export function WeightListField({
   value,
   hint,
   placeholder,
+  units,
   onSave,
 }: {
   label: string
+  /** Stored kg. */
   value: number[]
   hint: string
   placeholder: string
-  onSave: (weights: number[]) => void
+  /** The lifter's display unit: loads are typed and shown in it, and saved as kg. */
+  units: Units
+  onSave: (weightsKg: number[]) => void
 }) {
+  const labelWithUnit = `${label} (${unitWord(units)})`
   return (
-    <Field label={label} hint={hint}>
+    <Field label={labelWithUnit} hint={hint}>
       <input
-        key={value.join(',')}
-        defaultValue={value.join(', ')}
-        aria-label={label}
-        onBlur={(e) => onSave(parseWeightList(e.target.value))}
+        key={`${units}:${value.join(',')}`}
+        defaultValue={value.map((kg) => kgForEditing(kg, units)).join(', ')}
+        aria-label={labelWithUnit}
+        onBlur={(e) => onSave(parseWeightListToKg(e.target.value, units))}
         placeholder={placeholder}
         className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
       />
