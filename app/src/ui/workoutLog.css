@@ -92,6 +92,7 @@
 .workout-log-type { grid-area: type; }
 .workout-log-warmup { grid-area: warmup; }
 .workout-log-add { grid-area: add; }
+.workout-log-add-icon { display: none; }
 .workout-log-delete { grid-area: delete; }
 .workout-log-note { grid-area: note; }
 
@@ -126,6 +127,10 @@
   .workout-log-field-label {
     display: none;
   }
+
+  /* The wide grid gives the log button a 1.5rem column: show "+" there, the words on phones. */
+  .workout-log-add-label { display: none; }
+  .workout-log-add-icon { display: inline; }
 
   .workout-log-copy,
   .workout-log-set-number,

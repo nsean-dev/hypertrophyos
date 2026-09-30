@@ -405,7 +405,8 @@ export default function GuidedExerciseLogCard({
             </div>
             <p className="text-sm capitalize text-muted-deep">
               {exercise.equipment ?? 'bodyweight'}
-              {prescription && <span className="text-accent"> · {prescription}</span>}
+              {/* normal-case: the line capitalizes the equipment name, which also turned "x" and "lb" into "X" and "Lb". */}
+              {prescription && <span className="text-accent normal-case"> · {prescription}</span>}
             </p>
             {isUnilateral && (
               <p className="mt-1 text-xs text-accent/90">Unilateral: choose left or right for each set</p>

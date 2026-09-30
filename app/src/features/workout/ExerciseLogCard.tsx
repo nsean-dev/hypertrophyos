@@ -324,7 +324,8 @@ export default function ExerciseLogCard({
           </div>
           <p className="text-xs capitalize text-muted-deep">
             {exercise.equipment ?? 'bodyweight'}
-            {prescription && <span className="text-accent"> · {prescription}</span>}
+            {/* normal-case: the line capitalizes the equipment name, which also turned "x" and "lb" into "X" and "Lb". */}
+            {prescription && <span className="text-accent normal-case"> · {prescription}</span>}
           </p>
           {exercise.isCustom && exercise.category === 'strength' && (
             <p className="ol-secondary mt-1 text-accent/90">Primary tracking metric: {trackingMetricLabel}</p>
@@ -616,8 +617,14 @@ export default function ExerciseLogCard({
             type="button"
             onClick={add}
             className="workout-log-add"
+            aria-label="Log set"
           >
-            +
+            {/*
+              * "+" alone read as "add a row" and was announced as "plus"; this button saves the set.
+              * Phones show the words; the dense wide grid keeps "+" (see workoutLog.css).
+              */}
+            <span aria-hidden="true" className="workout-log-add-label">Log set</span>
+            <span aria-hidden="true" className="workout-log-add-icon">+</span>
           </Button>}
           <label className="workout-log-field workout-log-note text-xs text-muted-deep">
             <span data-label="Note (optional)" className="workout-log-field-label" />

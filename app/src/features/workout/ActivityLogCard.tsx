@@ -243,13 +243,13 @@ export default function ActivityLogCard({
           <p className="text-xs capitalize text-muted-deep">
             {activityLabel} activity · {exercise.equipment ?? 'bodyweight'}
             {we.targetSets != null && (
-              <span className="text-accent">
+              <span className="text-accent normal-case">
                 {' · '}
                 {plannedRounds ?? we.targetSets} {(plannedRounds ?? we.targetSets) === 1 ? 'round' : 'rounds'}
               </span>
             )}
             {isStrengthTimedInterval && (
-              <span className="text-accent">
+              <span className="text-accent normal-case">
                 {' · target '}
                 {nextTargetDurationS}s{roundDurationSchedule}
                 {nextRestSeconds != null && ` · rest ${nextRestSeconds}s`}

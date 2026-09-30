@@ -333,7 +333,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     await user.type(screen.getByPlaceholderText('8'), '9')
     await user.type(screen.getByPlaceholderText('80'), '82.5')
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
       reps: 9,
@@ -351,7 +351,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     renderCard({}, { units })
     await user.type(screen.getByPlaceholderText('8'), '8')
     await user.type(screen.getByPlaceholderText(placeholder), input)
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
       reps: 8,
@@ -376,7 +376,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.type(screen.getByPlaceholderText('8'), '10')
     await user.clear(screen.getByPlaceholderText('80'))
     await user.type(screen.getByPlaceholderText('80'), '85')
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
       reps: 10,
@@ -397,7 +397,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard({ exerciseId: customExercise.id })
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Choose left or right before logging a unilateral set.' }),
@@ -639,7 +639,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.type(rirInput, '1')
     await user.type(noteInput, '  brace  ')
     await user.click(failureInput)
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -668,7 +668,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(rirInput).toHaveValue('2')
     expect(screen.getByText(/3 x 8 · 6–10 reps @ 80 kg · RIR 2/)).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -699,7 +699,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     renderCard()
     await user.type(screen.getByTitle('partial reps'), '2')
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -721,7 +721,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     renderCard()
     await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), setType)
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
@@ -739,7 +739,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), 'amrap')
     await user.click(screen.getByRole('checkbox', { name: 'Warm-up set' }))
     await user.type(screen.getByTitle('reps in reserve'), '4')
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
       reps: null,
@@ -760,7 +760,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     await user.type(screen.getByPlaceholderText('8'), '6')
     await user.type(screen.getByPlaceholderText('80'), '70')
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -795,7 +795,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(within(entryControls).getByTitle('failure / no more reps')).toBeChecked()
     expect(within(entryControls).getByLabelText('Set note')).toHaveValue('steady bar path')
 
-    await user.click(within(entryControls).getByRole('button', { name: '+' }))
+    await user.click(within(entryControls).getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -868,7 +868,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.type(repsInput, '10')
     await user.type(weightInput, '85')
     await user.type(screen.getByLabelText('Set note'), ' retry this save ')
-    await user.click(screen.getByRole('button', { name: '+' }))
+    await user.click(screen.getByRole('button', { name: 'Log set' }))
 
     await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
       expect.any(Error),
