@@ -21,7 +21,7 @@ export const DAY_OPTIONS = [
   { value: 6, label: 'Sat' },
   { value: 0, label: 'Sun' },
 ]
-export const STRENGTH_FOCUS_CATEGORIES = new Set([
+const STRENGTH_FOCUS_CATEGORIES = new Set([
   'strength',
   'powerlifting',
   'olympic weightlifting',

@@ -54,7 +54,7 @@ export function portableCustomExercise(id = 'custom_exported_press') {
   )
 }
 
-export function portableCustomDefinition(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+function portableCustomDefinition(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return structuredClone({ ...portableCustomExercise(), ...overrides }) as Record<string, unknown>
 }
 
