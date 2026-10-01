@@ -464,6 +464,16 @@ describe('ExerciseDetail', () => {
       expect(routerMocks.navigate).toHaveBeenCalledWith('/workout/workout-42')
     })
   })
+
+  it('puts Add to workout above the instructions and feedback, so it is reachable without scrolling', async () => {
+    routerMocks.searchParams = new URLSearchParams({ pick: 'workout-42' })
+    renderDetail()
+
+    const add = screen.getByRole('button', { name: 'Add to workout' })
+    const follows = (el: Element) => add.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
+    expect(follows(await screen.findByRole('heading', { name: 'Instructions' }))).toBeTruthy()
+    expect(follows(screen.getByRole('button', { name: 'Recommend more' }))).toBeTruthy()
+  })
 })
 
 /*
