@@ -7,7 +7,8 @@ getPlanConfig
 import {
 EQUIPMENT,getExercise as getExerciseContent
 } from '../content'
-import { muscleGroupById } from '../../lib/muscleMap'
+import { muscleGroupById, muscleName } from '../../lib/muscleMap'
+import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import { effectiveRepCredit } from '../../lib/reps'
 import { computeRecovery,RECOVERY_CONFIG } from '../../engines/recovery'
 import { computeStrength,STRENGTH_CONFIG } from '../../engines/strength'
@@ -333,6 +334,18 @@ export async function generateAndCreateWorkout(
       ) === true,
     )
     if (!hasSelectedMuscleExercise) {
+      // Recovery still applies to picked muscles. Say so, rather than a generic "no match" that
+      // invites a Retry which can only fail the same way.
+      const threshold = GENERATOR_CONFIG.recoveryDropThreshold
+      const recovering = options.muscleGroupIds
+        .map((id) => ({ id, pct: currentInput.recovery.find((r) => r.muscleGroupId === id)?.recoveredPct ?? 100 }))
+        .filter(({ pct }) => pct < threshold)
+      if (recovering.length === options.muscleGroupIds.length && recovering.length > 0) {
+        const list = recovering.map(({ id, pct }) => `${muscleName(id)} (${Math.round(pct)}%)`).join(', ')
+        throw new WorkoutRequestBlockedError(
+          `${list} ${recovering.length === 1 ? 'is' : 'are'} still recovering; picked muscles need ${threshold}% recovery for new work. Pick another muscle or train ${recovering.length === 1 ? 'it' : 'them'} once recovered. No workout was created.`,
+        )
+      }
       throw new Error('No eligible exercises matched the selected muscles. No workout was created.')
     }
   }

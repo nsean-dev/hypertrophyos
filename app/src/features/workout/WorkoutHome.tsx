@@ -41,6 +41,7 @@ import { listReplacementCandidates } from '../../engines/replacement'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { Button, LinkButton } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
+import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
@@ -185,7 +186,9 @@ export default function WorkoutHome() {
     try {
       id = await generateAndCreateWorkout(options)
     } catch (err) {
-      reportError(err, 'Could not generate workout', { label: 'Retry', onClick: () => void generateForMuscles() })
+      // A blocked request (e.g. every picked muscle still recovering) would fail the same way again.
+      if (err instanceof WorkoutRequestBlockedError) reportError(err, 'Could not generate workout')
+      else reportError(err, 'Could not generate workout', { label: 'Retry', onClick: () => void generateForMuscles() })
       return
     } finally {
       setGenerating(false)

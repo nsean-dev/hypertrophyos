@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { GymProfileSummary, ProgramSummary, TemplateSummary } from '../../db/operations'
 import type { ResolvedOnDemandWorkout } from '../../lib/onDemandWorkouts'
+import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import type { PlanConfig, TemplateExercise, Workout } from '../../types'
 import WorkoutHome from './WorkoutHome'
 
@@ -551,6 +552,19 @@ describe('WorkoutHome paused sessions', () => {
       })
     })
     expect(mocks.plan).toEqual(savedPlan)
+  })
+
+  it('reports a blocked muscle request without offering a retry that would fail again', async () => {
+    const blocked = new WorkoutRequestBlockedError('Chest (0%) is still recovering.')
+    mocks.generateAndCreateWorkout.mockRejectedValueOnce(blocked)
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(blocked, 'Could not generate workout'))
   })
 
   it('rejects unsupported custom durations before generation', async () => {

@@ -5,6 +5,7 @@
 // the user what happened without leaking storage or browser internals. main.tsx
 // also forwards unhandledrejection as a net.
 import { GroupedSetValidationError } from '../lib/groupedSet'
+import { WorkoutRequestBlockedError } from '../lib/workoutRequestError'
 
 export interface ErrorAction {
   label: string
@@ -198,6 +199,7 @@ export function formatErrorMessage(
   context?: string,
   action?: ErrorAction,
 ): string {
+  if (err instanceof WorkoutRequestBlockedError) return err.message
   if (err instanceof GroupedSetValidationError) {
     return withNextStep(`${err.message} No saved data was changed.`, action)
   }
