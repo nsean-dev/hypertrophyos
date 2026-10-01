@@ -378,7 +378,7 @@ describe('database mutation atomicity', () => {
     vi.setSystemTime(now)
     try {
       await expect(generateAndCreateWorkout({ muscleGroupIds: [1] })).rejects.toThrow(
-        /no eligible exercises matched the selected muscles.*no workout was created/i,
+        /^Chest \(\d+%\) is still recovering.*no workout was created/i,
       )
     } finally {
       vi.useRealTimers()
