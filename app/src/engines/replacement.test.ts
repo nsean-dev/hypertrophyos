@@ -319,6 +319,8 @@ describe('replacement engine', () => {
         variedRecentPenalty: 1,
         balancedRecentBonus: 0,
         balancedNoveltyBonus: 0,
+        stapleBonus: 0,
+        stapleOrderStep: 0,
       },
     })
     expect(varied.map((candidate) => candidate.exercise.id)).toEqual(['dumbbell', 'same-bar'])
@@ -338,6 +340,8 @@ describe('replacement engine', () => {
         variedRecentPenalty: 0,
         balancedRecentBonus: 0,
         balancedNoveltyBonus: 0,
+        stapleBonus: 0,
+        stapleOrderStep: 0,
       },
     })
 

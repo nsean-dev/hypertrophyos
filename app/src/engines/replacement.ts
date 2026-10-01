@@ -1,6 +1,7 @@
 import { EXERCISES } from '../db/content'
 import { muscleName } from '../lib/muscleMap'
 import { exerciseMatchesAnyLimitation } from '../lib/limitations'
+import { isStapleExercise, stapleRank } from '../lib/stapleExercises'
 import { GENERATOR_CONFIG, scoreExerciseFeedback } from './generator'
 import type { Exercise, ExerciseFeedback, PlanConfig, Variability } from '../types'
 
@@ -30,6 +31,14 @@ export interface ReplacementConfig {
   variedRecentPenalty: number
   balancedRecentBonus: number
   balancedNoveltyBonus: number
+  /**
+   * Widely taught staple lift (`lib/stapleExercises.ts`), or any lift marked "recommend more";
+   * "recommend less" removes it. Breaks the many exact score ties that otherwise fell back to
+   * alphabetical id order without outweighing a shared primary muscle.
+   */
+  stapleBonus: number
+  /** Per-position deduction so the more canonical staple wins a tie. */
+  stapleOrderStep: number
 }
 
 export const REPLACEMENT_CONFIG: ReplacementConfig = {
@@ -43,6 +52,8 @@ export const REPLACEMENT_CONFIG: ReplacementConfig = {
   variedRecentPenalty: 8,
   balancedRecentBonus: 4,
   balancedNoveltyBonus: 4,
+  stapleBonus: 20,
+  stapleOrderStep: 0.01,
 }
 
 export interface ReplacementCandidate {
@@ -122,6 +133,7 @@ function movementReasons(
   if (current.equipment != null && current.equipment === candidate.equipment) {
     reasons.push(`Same ${current.equipment} equipment`)
   }
+  if (isStapleExercise(candidate.id) && feedback?.recommendation !== 'less') reasons.push('Widely used staple lift')
   if (feedback?.recommendation === 'more') reasons.push('Marked as recommended more')
   if (feedback?.recommendation === 'less') reasons.push('Marked as recommended less')
   if (feedback?.recommendation === 'exclude') reasons.push('Excluded preference fallback')
@@ -159,7 +171,11 @@ function scoreCandidate(
     }
   }
 
-  score += scoreExerciseFeedback(input.exerciseFeedbackById?.get(candidate.id), GENERATOR_CONFIG)
+  const feedback = input.exerciseFeedbackById?.get(candidate.id)
+  score += scoreExerciseFeedback(feedback, GENERATOR_CONFIG)
+  if (feedback?.recommendation === 'more' || (feedback?.recommendation !== 'less' && isStapleExercise(candidate.id))) {
+    score += cfg.stapleBonus - stapleRank(candidate.id) * cfg.stapleOrderStep
+  }
   return score
 }
 
