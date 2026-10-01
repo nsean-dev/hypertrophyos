@@ -9,6 +9,7 @@ import { barbellLoadingIncrementKg } from '../lib/plates'
 import { machineStationForExercise } from '../lib/machineStations'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
 import { clamp } from '../lib/num'
+import { isStapleExercise, stapleRank } from '../lib/stapleExercises'
 import { variabilityGenerationReason } from '../lib/variability'
 import { STRENGTH_CONFIG, workingWeightFromEst1RM, type StrengthConfig } from './strength'
 import {
@@ -172,6 +173,13 @@ export interface ExerciseSelectionScoringConfig {
   recentlyUsedBonus: number
   variedNoveltyBonus: number
   balancedBonus: number
+  /**
+   * Soft points for a widely taught staple lift (`lib/stapleExercises.ts`), or any lift the lifter
+   * marked "recommend more". Below focus lifts; "recommend less" removes it.
+   */
+  stapleExerciseBonus: number
+  /** Tiny per-position deduction so list order (squat before lunge) settles ties among staples. */
+  stapleOrderStep: number
 }
 
 export interface GeneratorConfig {
@@ -283,6 +291,10 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
     recentlyUsedBonus: 25,
     variedNoveltyBonus: 25,
     balancedBonus: 12,
+    // Above the compound bonus so a staple curl beats a dataset-labelled "compound" drag curl; the
+    // compound bonus still orders staples, and feedback overrides staple status (rankExercise).
+    stapleExerciseBonus: 65,
+    stapleOrderStep: 0.01,
   },
   weeklyTargetCreditPerWorkingSet: 2,
   avgSetSeconds: 40,
@@ -934,6 +946,12 @@ export function rankExercise(
   score += cfg.primaryMuscleFocusBonus * primaryMuscleInvolvementShare(ex, targetMuscleId)
   score += primaryForceAlignment(ex, targetMuscleId, cfg)
   score += fitnessDisciplineBonus(ex, discipline, cfg)
+  // Staple status is a default the lifter's own feedback overrides: "recommend less" removes it,
+  // "recommend more" grants it, so a liked niche lift still outranks an untouched staple.
+  const recommendation = feedbackById?.get(ex.id)?.recommendation
+  if (recommendation === 'more' || (recommendation !== 'less' && isStapleExercise(ex.id))) {
+    score += cfg.selectionScoring.stapleExerciseBonus - stapleRank(ex.id) * cfg.selectionScoring.stapleOrderStep
+  }
   const usedRecently = recent.has(ex.id)
   if (variability === 'consistent') {
     score += usedRecently ? cfg.selectionScoring.recentlyUsedBonus : 0
@@ -996,6 +1014,10 @@ function selectionReasonsFor(
   if (feedback?.recommendation === 'more') reasons.push('Your recommend-more preference supported this choice.')
   if (feedback?.rating != null && feedback.rating > 3) {
     reasons.push(`Your ${feedback.rating}/5 exercise rating supported this choice.`)
+  }
+  // Last, so the lifter's own continuity and feedback reasons win the four-reason cap.
+  if (!activityLabel && isStapleExercise(ex.id) && feedback?.recommendation !== 'less') {
+    reasons.push('A widely used staple lift for this muscle.')
   }
 
   return reasons.slice(0, 4)

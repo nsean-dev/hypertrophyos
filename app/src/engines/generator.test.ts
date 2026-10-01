@@ -25,6 +25,8 @@ import {
 } from './generator'
 import { EXERCISES, getExercise } from '../db/content'
 import { exerciseMatchesAnyLimitation } from '../lib/limitations'
+import { isStapleExercise } from '../lib/stapleExercises'
+import { MUSCLE_GROUPS } from '../lib/muscleMap'
 import { STRENGTH_CONFIG, workingWeightFromEst1RM } from './strength'
 import type { ExerciseFeedback, MuscleRecoveryState, PlanConfig } from '../types'
 
@@ -400,6 +402,7 @@ describe('generator', () => {
       'Primary mover for Quadriceps.',
       'Isolation movement fills targeted muscle volume.',
       'Kept a recently used lift for continuity.',
+      'A widely used staple lift for this muscle.',
     ])
   })
 
@@ -456,6 +459,7 @@ describe('generator', () => {
     expect(neutralSlot?.selectionReasons).toEqual([
       'Primary mover for Quadriceps.',
       'Isolation movement fills targeted muscle volume.',
+      'A widely used staple lift for this muscle.',
     ])
     expect(neutralSlot?.selectionReasons).not.toContain('Your 3/5 exercise rating supported this choice.')
   })
@@ -1840,8 +1844,12 @@ describe('no-history starting loads', () => {
     expect(biceps.length).toBeGreaterThan(0)
 
     for (const e of [...chest, ...shoulders, ...biceps]) {
-      // Rounding to available loading may go up by at most one loading step.
-      expect(e.targetWeightKg!).toBeLessThanOrEqual(coldStartCeilingKg(e.exerciseId) + PLAN.loadingIncrementKg + 1e-9)
+      // Rounding to available loading may go up by at most one loading step, and a barbell lift
+      // can never load lighter than the empty bar.
+      const barFloor = getExercise(e.exerciseId)?.equipment === 'barbell' ? PLAN.barWeightKg : 0
+      expect(e.targetWeightKg!).toBeLessThanOrEqual(
+        Math.max(coldStartCeilingKg(e.exerciseId) + PLAN.loadingIncrementKg, barFloor) + 1e-9,
+      )
     }
     const heaviest = (list: typeof chest) => Math.max(...list.map((e) => e.targetWeightKg!))
     expect(heaviest(shoulders)).toBeLessThan(heaviest(chest))
@@ -1854,5 +1862,44 @@ describe('no-history starting loads', () => {
       expect(scale).toBeLessThanOrEqual(1.2)
     }
     expect(Object.keys(GENERATOR_CONFIG.bodyweightLoadScaleByPrimaryMuscle)).toHaveLength(14)
+  })
+})
+
+describe('staple lift preference', () => {
+  const firstPickFor = (muscleGroupId: number, over: Partial<GeneratorInput> = {}) =>
+    generateWorkout(input({
+      muscleGroupIds: [muscleGroupId],
+      plan: { ...PLAN, focusExercisesEnabled: false },
+      ...over,
+    })).exercises[0]?.exerciseId
+
+  it('opens every muscle group with a staple lift for an unrestricted lifter', () => {
+    const nonStaple = MUSCLE_GROUPS
+      .map((group) => ({ muscle: group.name, pick: firstPickFor(group.id) }))
+      .filter(({ pick }) => pick == null || !isStapleExercise(pick))
+    expect(nonStaple).toEqual([])
+  })
+
+  it('prefers the more canonical staple when staples tie (squat before lunge)', () => {
+    expect(['Barbell_Squat', 'Front_Barbell_Squat']).toContain(firstPickFor(9))
+    expect(firstPickFor(7)).toBe('Barbell_Curl')
+  })
+
+  it('lets the lifter override staple status with feedback', () => {
+    const feedback = (exerciseId: string, recommendation: 'more' | 'less'): ExerciseFeedback => ({
+      id: `feedback:${exerciseId}`,
+      exerciseId,
+      rating: null,
+      recommendation,
+      restSeconds: null,
+      createdAt: 1,
+      updatedAt: 1,
+    })
+    // "Recommend less" on the staple curl hands the slot to another lift.
+    const lessCurl = firstPickFor(7, { exerciseFeedbackById: new Map([['Barbell_Curl', feedback('Barbell_Curl', 'less')]]) })
+    expect(lessCurl).not.toBe('Barbell_Curl')
+    // "Recommend more" on a niche curl beats every untouched staple.
+    const moreDrag = firstPickFor(7, { exerciseFeedbackById: new Map([['Drag_Curl', feedback('Drag_Curl', 'more')]]) })
+    expect(moreDrag).toBe('Drag_Curl')
   })
 })

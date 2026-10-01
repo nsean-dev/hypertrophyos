@@ -174,6 +174,14 @@ For each muscle needing sets, pick exercises from the DB.
   exercise bonuses are soft ranking weights held in the generator's single selection-score config.
   They rank only candidates that already passed the eligibility, recovery, feedback, and deduplication
   rules; they never override those constraints.
+- **Staple lifts:** the dataset has no popularity signal, and equal scores used to fall back to
+  exercise-id order, which favoured whatever sorted first alphabetically. `lib/stapleExercises.ts`
+  is an app-authored list of widely taught lifts covering every canonical muscle;
+  membership earns `stapleExerciseBonus` (65, above the compound bonus so a staple curl beats a
+  dataset-labelled "compound" drag curl), minus `stapleOrderStep` per list position so the more
+  canonical staple wins a tie. Feedback overrides staple status: *recommend less* removes the bonus
+  and *recommend more* grants it to any lift. The exercise's reasons gain "A widely used staple lift
+  for this muscle." as the lowest-priority line. Staples are never made eligible by this rule.
 - **Fitness discipline:** apply the configured `fitness_discipline` movement bonus after the
   compound/equipment/coverage baseline. `general_fitness` is neutral; `bodybuilding` favors
   targeted isolation work; `powerlifting` favors compound work and bench/squat/deadlift
