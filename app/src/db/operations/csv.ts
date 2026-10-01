@@ -158,15 +158,9 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
   }
 }
 
+// Imported sessions get a fixed name; region-based naming would be a separate product change.
 function sessionName(names: string[]): string {
-  if (names.length === 0) return 'Workout'
-  const first = findExerciseByName(names[0])
-  // Name the session after the dominant region, fallback to a generic label.
-  if (first && first.muscles[0]) {
-    const region = first.muscles[0].muscleGroupId
-    void region
-  }
-  return 'Imported Workout'
+  return names.length === 0 ? 'Workout' : 'Imported Workout'
 }
 
 /** Export all logged sets back to the portable workout CSV format. */
