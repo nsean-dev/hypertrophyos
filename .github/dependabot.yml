@@ -6,6 +6,13 @@ updates:
       interval: weekly
     open-pull-requests-limit: 4
     groups:
+      # vitest and its @vitest/* plugins pin each other's exact version, so a lone
+      # @vitest/coverage-v8 major fails npm ci. Listed first so it wins over minor-and-patch.
+      vitest:
+        applies-to: version-updates
+        patterns:
+          - "vitest"
+          - "@vitest/*"
       minor-and-patch:
         applies-to: version-updates
         patterns:
