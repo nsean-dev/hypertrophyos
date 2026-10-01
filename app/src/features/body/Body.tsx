@@ -786,6 +786,7 @@ function RecoveryView() {
   const byId = new Map(recovery.map((s) => [s.muscleGroupId, s]))
   const freshCount = recovery.filter((s) => s.recoveredPct >= RECOVERY_CONFIG.freshThresholdPct).length
   const lastAt = (completed ?? []).reduce((m, w) => Math.max(m, w.completedAt ?? 0), 0)
+  // oxlint-disable-next-line react/purity -- intentional as-of-render age; the view re-renders on every live-query update
   const daysSince = lastAt > 0 ? Math.floor((Date.now() - lastAt) / DAY_MS) : null
 
   return (

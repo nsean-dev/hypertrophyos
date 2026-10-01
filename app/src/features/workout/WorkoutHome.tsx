@@ -1039,6 +1039,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
   const exercises = useLiveQuery(() => getTemplateExercises(templateId), [templateId])
   const feedbackRows = useLiveQuery(() => db.exerciseFeedback.toArray(), [])
   const recentExerciseTimestampsById = useRecentExerciseTimestamps()
+  // oxlint-disable-next-line react/purity -- replacement ranking deliberately evaluates history against a fresh render-time now
   const replacementAsOf = Date.now()
   const feedbackById = new Map((feedbackRows ?? []).map((feedback) => [feedback.exerciseId, feedback]))
 

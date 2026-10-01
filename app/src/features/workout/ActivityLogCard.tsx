@@ -98,6 +98,7 @@ export default function ActivityLogCard({
 
   useEffect(() => {
     if (!setsLoaded) return
+    // oxlint-disable-next-line react/set-state-in-effect -- syncs the duration draft from rounds loaded from the database
     setDuration(durationForRound(we, loggedRounds)?.toString() ?? '')
   }, [loggedRounds, setsLoaded, we])
 

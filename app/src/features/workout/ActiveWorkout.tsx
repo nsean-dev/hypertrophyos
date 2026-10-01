@@ -66,6 +66,7 @@ export default function ActiveWorkout() {
   const dialogWasOpenRef = useRef(false)
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- the route reuses this component across workout ids; drafts reset per workout
     setSessionRestDraft('')
     setSessionRestOverride(null)
     setSessionRestError(null)
@@ -107,6 +108,7 @@ export default function ActiveWorkout() {
 
   useEffect(() => {
     const count = executionExerciseList.length
+    // oxlint-disable-next-line react/set-state-in-effect -- clamps the guided position when the exercise list from the database shrinks
     setGuidedIndex((current) => count === 0 ? 0 : Math.min(current, count - 1))
   }, [executionExerciseList])
 
@@ -115,6 +117,7 @@ export default function ActiveWorkout() {
       return
     }
     if (allSets == null) return
+    // oxlint-disable-next-line react/set-state-in-effect -- follows logged sets from the live database query
     setGuidedIndex(deriveGuidedIndex(executionExerciseList, allSets))
   }, [allSets, executionExerciseList, guidedMode])
 

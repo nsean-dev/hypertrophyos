@@ -34,6 +34,7 @@ export default function ExerciseFeedbackControl({
   const [restDraft, setRestDraft] = useState('')
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- syncs the draft from the saved value in the live database query
     setRestDraft(feedback?.restSeconds == null ? '' : String(feedback.restSeconds))
   }, [feedback?.restSeconds])
 

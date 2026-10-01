@@ -162,6 +162,7 @@ export default function WorkoutDetail() {
 
   useEffect(() => {
     if (!reportWorkoutId || reportCompletedAt == null) {
+      // oxlint-disable-next-line react/set-state-in-effect -- clears the async report load when the workout disappears
       setEnhancedReport(null)
       setReportLoading(false)
       setReportStatus(null)
