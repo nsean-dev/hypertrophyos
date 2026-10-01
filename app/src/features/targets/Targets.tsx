@@ -173,6 +173,7 @@ function Overview({ summary, daysLeft }: { summary: TargetSummary; daysLeft: num
 export default function Targets() {
   const data = useWeeklyTargets()
   const history = useWeeklyTargetHistory(6)
+  // oxlint-disable-next-line react/purity -- week bounds are computed as of this render, matching useWeeklyTargets
   const now = Date.now()
   const { end } = weekBounds(now)
   const today = new Date(now)

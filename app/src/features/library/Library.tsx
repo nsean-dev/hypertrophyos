@@ -92,6 +92,7 @@ export default function Library({
   const resultKey = JSON.stringify([debouncedQuery, muscleId, equipment, level, mechanic, force, category, region, sort])
   const visibleCount = visiblePage.key === resultKey ? visiblePage.count : LIBRARY_BATCH_SIZE
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- forgets the expanded batch so returning to an earlier search starts at one batch again
     setVisiblePage({ key: resultKey, count: LIBRARY_BATCH_SIZE })
   }, [resultKey])
   const { sortedMatches, matchCount } = useMemo(() => {
@@ -136,6 +137,7 @@ export default function Library({
   )
 
   useEffect(() => {
+    // oxlint-disable-next-line react/set-state-in-effect -- a new result set invalidates the previous offline-photo status
     setOfflineImageStatus('idle')
   }, [sortedMatches])
 

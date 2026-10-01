@@ -51,6 +51,7 @@ export default function ExerciseDetail() {
     const requestId = offlineImageRequestRef.current + 1
     offlineImageRequestRef.current = requestId
     offlineImageSavingRef.current = false
+    // oxlint-disable-next-line react/set-state-in-effect -- resets status as part of cancelling the previous exercise's async photo request
     setOfflineImageStatus('idle')
     return () => {
       if (offlineImageRequestRef.current === requestId) {

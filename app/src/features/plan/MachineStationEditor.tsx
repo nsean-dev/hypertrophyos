@@ -12,6 +12,12 @@ import { Field } from './PlanFormControls'
 import type { Units } from '../../types'
 import { kgForEditing,listMachineExerciseOptions,parseWeightListToKg,storedKgFromTyped,unitWord } from './planShared'
 
+
+// Called only from the add-station click handler; kept outside the component so time reads stay out of render.
+function newMachineStationId(position: number): string {
+  return `machine_station_${Date.now().toString(36)}_${position}`
+}
+
 export function MachineStationEditor({
   value,
   onChange,
@@ -42,7 +48,7 @@ export function MachineStationEditor({
     update([
       ...profiles,
       {
-        id: `machine_station_${Date.now().toString(36)}_${profiles.length + 1}`,
+        id: newMachineStationId(profiles.length + 1),
         name: firstAvailable.name,
         exerciseIds: [firstAvailable.id],
         availableWeightsKg: [],
