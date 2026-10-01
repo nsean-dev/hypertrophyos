@@ -171,6 +171,9 @@ export default defineConfig({
     // UI tests drive full screens through jsdom; on 2-4 vCPU CI runners with the whole suite
     // running in parallel, a few take longer than Vitest's 5 s default without hanging.
     testTimeout: 20_000,
+    // Vitest 5 defaults clearMocks to true, which wipes calls recorded while a module loads
+    // (e.g. App.tsx's top-level createBrowserRouter). Keep Vitest 4's behaviour explicitly.
+    clearMocks: false,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json'],
