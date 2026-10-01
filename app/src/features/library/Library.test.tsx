@@ -232,17 +232,24 @@ describe('Library exercise entries', () => {
       vi.mocked(useCompletedExerciseCounts).mockReturnValue(new Map([['extra-59', 300]]))
       renderLibrary()
 
-      const cards = () => within(screen.getByRole('list')).getAllByRole('button')
+      // Plain text/DOM queries: role queries compute accessible names for all 50-63 card buttons on
+      // every call (~330 ms each in jsdom), which timed this test out on 2-CPU CI runners.
+      const cards = () => Array.from(screen.getByRole('list').querySelectorAll('button'))
+      const button = (text: string) => {
+        const element = screen.getByText(text).closest('button')
+        if (!element) throw new Error(`No button with text: ${text}`)
+        return element
+      }
       expect(screen.getByText('Showing 50 of 63 exercises')).toBeVisible()
       expect(cards()).toHaveLength(50)
       expect(cards()[0]).toHaveTextContent('Extra exercise 59')
 
-      await user.click(screen.getByRole('button', { name: 'Save filtered photos offline' }))
-      expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
-      await user.click(screen.getByRole('button', { name: 'Show 13 more exercises' }))
+      await user.click(button('Save filtered photos offline'))
+      expect(button('Saved filtered photos offline')).toBeVisible()
+      await user.click(button('Show 13 more exercises'))
       expect(screen.getByText('Showing 63 of 63 exercises')).toBeVisible()
       expect(cards()).toHaveLength(63)
-      expect(screen.getByRole('button', { name: 'Saved filtered photos offline' })).toBeVisible()
+      expect(button('Saved filtered photos offline')).toBeVisible()
 
       // Paste rather than type: each keystroke re-renders 50 cards, which is slow on CI runners
       // and not what this test is about (batch reset when the search changes).
@@ -250,13 +257,13 @@ describe('Library exercise entries', () => {
       await user.paste('Extra exercise')
       await waitFor(() => expect(screen.getByText('Showing 50 of 60 exercises')).toBeVisible())
       expect(cards()).toHaveLength(50)
-      expect(screen.getByRole('button', { name: 'Show 10 more exercises' })).toBeVisible()
+      expect(button('Show 10 more exercises')).toBeVisible()
 
-      await user.click(screen.getByRole('button', { name: 'Clear search' }))
+      await user.click(screen.getByLabelText('Clear search'))
       await waitFor(() => expect(screen.getByText('Showing 50 of 63 exercises')).toBeVisible())
       expect(cards()).toHaveLength(50)
 
-      await user.click(screen.getByRole('button', { name: 'Show 13 more exercises' }))
+      await user.click(button('Show 13 more exercises'))
       await user.selectOptions(screen.getByRole('combobox', { name: 'Sort by' }), 'alphabetical')
       expect(screen.getByText('Showing 50 of 63 exercises')).toBeVisible()
       expect(cards()).toHaveLength(50)
