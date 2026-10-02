@@ -85,6 +85,22 @@ describe('Onboarding defaults and completion', () => {
     expect(mocks.updateSettings).not.toHaveBeenCalled()
   })
 
+  it('points out when training days and workouts per week disagree, and matches them on request', async () => {
+    const user = userEvent.setup()
+    render(<Onboarding />)
+    await user.click(screen.getByRole('button', { name: 'Next' }))
+
+    // Defaults agree (3 days, 3 per week), so nothing is shown.
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Tue' }))
+    expect(screen.getByRole('note')).toHaveTextContent('You picked 4 training days but 3 workouts per week.')
+
+    await user.click(screen.getByRole('button', { name: 'Use 4 per week' }))
+    expect(screen.getByRole('spinbutton', { name: 'Workouts per week' })).toHaveValue(4)
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
+  })
+
   it('offers the same-origin data notice before the first choice', () => {
     render(<Onboarding />)
 

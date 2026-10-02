@@ -419,6 +419,16 @@ describe('PlanScreen plan input edges', () => {
       .getByText('Barbell setup')).toBeInTheDocument()
   })
 
+  it('offers to match workouts per week to the chosen training days', async () => {
+    mocks.plan = makePlan({ workoutsPerWeek: 5, scheduleDays: [1, 3, 5] })
+    const user = userEvent.setup()
+    render(<PlanScreen />)
+
+    expect(screen.getByRole('note')).toHaveTextContent('You picked 3 training days but 5 workouts per week.')
+    await user.click(screen.getByRole('button', { name: 'Use 3 per week' }))
+    expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ workoutsPerWeek: 3 })
+  })
+
   it('reports zero selected training days and saves the first day selected', async () => {
     mocks.plan = makePlan({ scheduleDays: [] })
     const user = userEvent.setup()

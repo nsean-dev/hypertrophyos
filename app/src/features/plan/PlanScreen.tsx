@@ -39,6 +39,7 @@ Goal,
 LimitationTag,ProgramDeloadMode,TrainingSplit,
 Variability
 } from '../../types'
+import { FrequencyMismatchNote } from './FrequencyMismatchNote'
 import { MachineStationEditor } from './MachineStationEditor'
 import { DayToggleGrid,Field,Segmented,Toggle,WeightListField } from './PlanFormControls'
 import { ProgramCreator } from './ProgramCreator'
@@ -495,6 +496,11 @@ export default function PlanScreen() {
         <Field label="Training days" hint={`${plan.scheduleDays.length} selected`}>
           <DayToggleGrid selectedDays={plan.scheduleDays} onToggle={toggleScheduleDay} />
         </Field>
+        <FrequencyMismatchNote
+          workoutsPerWeek={plan.workoutsPerWeek}
+          dayCount={plan.scheduleDays.length}
+          onMatch={() => save({ workoutsPerWeek: plan.scheduleDays.length })}
+        />
 
         <div className="flex flex-col gap-1 rounded-card border border-ink/[0.07] p-3">
           <Toggle label="Focus exercises" on={plan.focusExercisesEnabled} onChange={(v) => save({ focusExercisesEnabled: v })} />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { completeOnboarding } from '../../db/db'
 import { EQUIPMENT } from '../../db/content'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
+import { FrequencyMismatchNote } from '../plan/FrequencyMismatchNote'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { LIMITATION_OPTIONS, normalizeLimitationTags } from '../../lib/limitations'
 import { parseNonNegative } from '../../lib/num'
@@ -341,6 +342,13 @@ export default function Onboarding() {
                     </Button>
                   )
                 })}
+              </div>
+              <div className="mt-2">
+                <FrequencyMismatchNote
+                  workoutsPerWeek={workoutsPerWeek}
+                  dayCount={scheduleDays.length}
+                  onMatch={() => setWorkoutsPerWeek(scheduleDays.length)}
+                />
               </div>
             </div>
             <Field label="Units">
