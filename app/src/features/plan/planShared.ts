@@ -1,6 +1,7 @@
 import { updatePlanConfig } from '../../db/db'
 import { EXERCISES,getExercise } from '../../db/content'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { isStapleExercise } from '../../lib/stapleExercises'
 import { surface } from '../../ui/errors'
 import { displayToKg,kgToDisplay } from '../../lib/units'
 import type {
@@ -31,7 +32,10 @@ const STRENGTH_FOCUS_CATEGORIES = new Set([
 export function listFocusExerciseOptions() {
   return EXERCISES
     .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    // Staple lifts first so the short visible list (and each search) leads with bench press and
+    // squats, not "3/4 Sit-Up"; then A-Z.
+    .sort((a, b) =>
+      Number(isStapleExercise(b.id)) - Number(isStapleExercise(a.id)) || a.name.localeCompare(b.name))
 }
 
 export function listMachineExerciseOptions() {
