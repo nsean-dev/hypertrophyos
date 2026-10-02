@@ -911,11 +911,10 @@ export default function Body() {
               radius="lg"
               aria-pressed={view === v}
               onClick={() => setView(v)}
-              // The tab label is the view id, which is lowercase by necessity; every other tab and
-              // chip group in the app is Title Case. Presented only - `view` is unchanged.
-              className="w-full capitalize min-[375px]:w-auto"
+              className="w-full min-[375px]:w-auto"
             >
-              {v}
+              {/* Title Case in the text itself, not via CSS, so screen readers announce "Strength". */}
+              {v.charAt(0).toUpperCase() + v.slice(1)}
             </Button>
           ))}
         </div>

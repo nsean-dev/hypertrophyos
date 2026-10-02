@@ -52,7 +52,7 @@ export const REPLACEMENT_CONFIG: ReplacementConfig = {
   variedRecentPenalty: 8,
   balancedRecentBonus: 4,
   balancedNoveltyBonus: 4,
-  stapleBonus: 20,
+  stapleBonus: 40,
   stapleOrderStep: 0.01,
 }
 

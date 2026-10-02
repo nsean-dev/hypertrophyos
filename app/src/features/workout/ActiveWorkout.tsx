@@ -783,7 +783,8 @@ export default function ActiveWorkout() {
               onClick={pause}
               disabled={finishOpen || discardOpen || finishing || discarding || pausing}
             >
-              {pausing ? 'Pausing...' : 'Pause'}
+              {/* "Workout" disambiguates it from the rest timer's own Pause. */}
+              {pausing ? 'Pausing workout...' : 'Pause workout'}
             </Button>
             <Button
               variant="primary"

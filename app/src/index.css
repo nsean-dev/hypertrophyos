@@ -345,6 +345,18 @@ textarea,
  * enlarging select text would widen the dense filter rows for no benefit. Checkboxes and radios
  * have no text to zoom.
  */
+/*
+ * The 44px floor above stretches every disclosure summary ("Why this workout?", "Why this
+ * exercise?") but left its one line of text pinned to the top, so a closed disclosure read as a tall,
+ * mostly empty block on a phone. align-content centres it inside the taller box while keeping
+ * display: list-item, which the disclosure triangle depends on.
+ */
+@media (pointer: coarse) {
+  summary {
+    align-content: center;
+  }
+}
+
 @media (pointer: coarse) {
   input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
   textarea {

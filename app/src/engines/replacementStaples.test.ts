@@ -19,6 +19,12 @@ describe('replacement staple preference', () => {
     expect(topIds('Barbell_Curl').slice(0, 3).every(isStapleExercise)).toBe(true)
   })
 
+  it('suggests common squat alternatives instead of box-squat variants', () => {
+    const squat = topIds('Barbell_Squat')
+    expect(squat.slice(0, 4).every(isStapleExercise)).toBe(true)
+    expect(squat.slice(0, 4)).not.toContain('Box_Squat_with_Chains')
+  })
+
   it('explains a staple suggestion and lets "recommend less" remove the preference', () => {
     const [first] = listReplacementCandidates(getExercise('Barbell_Curl')!, { plan: DEFAULT_PLAN })
     expect(first.reasons).toContain('Widely used staple lift')

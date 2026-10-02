@@ -1,6 +1,7 @@
 import { updatePlanConfig } from '../../db/db'
 import { EXERCISES,getExercise } from '../../db/content'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
+import { isStapleExercise } from '../../lib/stapleExercises'
 import { surface } from '../../ui/errors'
 import { displayToKg,kgToDisplay } from '../../lib/units'
 import type {
@@ -31,13 +32,21 @@ const STRENGTH_FOCUS_CATEGORIES = new Set([
 export function listFocusExerciseOptions() {
   return EXERCISES
     .filter((exercise) => STRENGTH_FOCUS_CATEGORIES.has(exercise.category))
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort(staplesFirstThenName)
+}
+
+/**
+ * Staple lifts first so short lists (and each search) lead with leg press or bench press rather
+ * than whatever sorts first alphabetically; then A-Z.
+ */
+function staplesFirstThenName(a: { id: string; name: string }, b: { id: string; name: string }): number {
+  return Number(isStapleExercise(b.id)) - Number(isStapleExercise(a.id)) || a.name.localeCompare(b.name)
 }
 
 export function listMachineExerciseOptions() {
   return EXERCISES
     .filter((exercise) => exercise.equipment === 'machine')
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort(staplesFirstThenName)
 }
 export const MAX_VISIBLE_FOCUS_EXERCISES = 40
 export const MAX_VISIBLE_PROGRAM_EXERCISES = 40

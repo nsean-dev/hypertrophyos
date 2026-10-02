@@ -180,6 +180,10 @@ export default function Settings({
   }
 
   async function loadSample() {
+    // Sample rows are real imported workouts: one stray tap would feed recovery, targets, and PRs.
+    if (!confirm(
+      'Add the sample workouts to your history? They count toward recovery, targets, and records like real workouts. You can remove them later with Clear imported workouts.',
+    )) return
     try {
       await runImport(buildSampleWorkoutCsv())
     } catch (err) {

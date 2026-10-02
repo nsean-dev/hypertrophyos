@@ -63,7 +63,7 @@ describe('RestTimer', () => {
 
     expect(screen.getByText('Resting')).toBeVisible()
     expect(screen.getByText('0:05')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause rest timer' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
   })
 
@@ -91,7 +91,7 @@ describe('RestTimer', () => {
     view.rerender(<RestTimer seconds={90} startToken={1} workoutId="w_test" />)
     expect(screen.getByText('0:29')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pause rest timer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
     expect(screen.getByText('0:30')).toBeVisible()
   })
@@ -108,7 +108,7 @@ describe('RestTimer', () => {
     })
     expect(screen.getByText('0:44')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pause rest timer' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remove 15 seconds' }))
     expect(screen.getByText('0:29')).toBeVisible()
     act(() => {
@@ -192,9 +192,9 @@ describe('RestTimer', () => {
     })
     expect(screen.getByText('0:03')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pause' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Pause rest timer' }))
     expect(screen.getByText('Rest paused')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Resume rest timer' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restart' })).toBeVisible()
 
     act(() => {
@@ -202,7 +202,7 @@ describe('RestTimer', () => {
     })
     expect(screen.getByText('0:03')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Resume' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Resume rest timer' }))
     act(() => {
       vi.advanceTimersByTime(3_000)
     })
@@ -233,7 +233,7 @@ describe('RestTimer', () => {
     expect(screen.getByText('Resting')).toBeVisible()
     expect(screen.getByText('0:02')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Skip' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Pause' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Pause rest timer' })).toBeVisible()
     expect(screen.queryByText('Rest complete.')).not.toBeInTheDocument()
 
     act(() => {

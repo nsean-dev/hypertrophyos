@@ -173,7 +173,7 @@ describe('Body recovery and muscle navigation', () => {
   it('opens directly on the composition view when requested by the dashboard', () => {
     renderBody({ initialEntry: '/body?view=composition' })
 
-    expect(screen.getByRole('button', { name: 'composition' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Composition' })).toHaveClass('bg-accent')
     expect(screen.getByText('Trends')).toBeVisible()
     expect(screen.getByText('Not enough weight history')).toBeVisible()
     expect(screen.getByText('Add another snapshot to see a weight trend.')).toBeVisible()
@@ -209,10 +209,10 @@ describe('Body recovery and muscle navigation', () => {
     expect(screen.getByText('68%')).toBeVisible()
     expect(screen.getByText('fresh muscle groups').previousElementSibling).toHaveTextContent('2/14')
 
-    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
     expect(screen.queryByRole('img', { name: 'Front muscle recovery' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'recovery' }))
+    await user.click(screen.getByRole('button', { name: 'Recovery' }))
     expect(screen.getByRole('img', { name: 'Front muscle recovery' })).toBeVisible()
   })
 
@@ -226,7 +226,7 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useStrengthSeries).mockReturnValue([])
 
     renderBody()
-    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
 
     const chestLink = screen.getByRole('link', { name: /Chest.*71/ })
     expect(chestLink).toHaveAttribute('href', '/body/muscle/1')
@@ -247,7 +247,7 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useMuscleScoreSeries).mockReturnValue([])
 
     renderBody({ withMuscleDetail: true })
-    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
     await user.click(screen.getByRole('link', { name: /Chest.*71/ }))
 
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
@@ -272,13 +272,13 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useMuscleScoreSeries).mockReturnValue([])
 
     renderBody({ withMuscleDetail: true })
-    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
     await user.click(screen.getByRole('link', { name: /Chest.*71/ }))
     expect(screen.getByRole('heading', { name: 'Chest' })).toBeVisible()
 
     await user.click(screen.getByRole('button', { name: 'Back' }))
 
-    expect(screen.getByRole('button', { name: 'recovery' })).toHaveClass('bg-accent')
+    expect(screen.getByRole('button', { name: 'Recovery' })).toHaveClass('bg-accent')
     expect(screen.getByRole('img', { name: 'Front muscle recovery' })).toBeVisible()
     expect(screen.getByRole('img', { name: 'Back muscle recovery' })).toBeVisible()
   })
@@ -294,7 +294,7 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useMuscleScoreSeries).mockReturnValue([])
 
     renderBody({ withMuscleDetail: true })
-    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
 
     expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('—')
     expect(screen.getByText(
@@ -322,7 +322,7 @@ describe('Body recovery and muscle navigation', () => {
     vi.mocked(useMuscleScoreSeries).mockReturnValue([])
 
     renderBody()
-    await user.click(screen.getByRole('button', { name: 'strength' }))
+    await user.click(screen.getByRole('button', { name: 'Strength' }))
 
     expect(screen.getByText('Overall strength score').previousElementSibling).toHaveTextContent('0')
     expect(screen.queryByText('No strength score yet. Log weighted sets to build it.')).not.toBeInTheDocument()
@@ -441,7 +441,7 @@ describe('Body progress photos', () => {
 
     renderBody({ initialEntry: '/body?view=photos' })
 
-    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('1')
+    expect(screen.getByText('Photos', { selector: ':not(button)' }).nextElementSibling).toHaveTextContent('1')
     expect(screen.getByRole('img', { name: /^Front progress photo from/ })).toBeVisible()
     expect(screen.getByText('No front comparison yet')).toBeVisible()
 
@@ -461,7 +461,7 @@ describe('Body progress photos', () => {
 
     renderBody({ initialEntry: '/body?view=photos' })
 
-    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('3')
+    expect(screen.getByText('Photos', { selector: ':not(button)' }).nextElementSibling).toHaveTextContent('3')
     expect(screen.getByRole('img', { name: 'Before front progress photo' })).toHaveAttribute('src', 'data:image/png;base64,old')
     expect(screen.getByRole('img', { name: 'After front progress photo' })).toHaveAttribute('src', 'data:image/png;base64,new')
 
@@ -479,14 +479,14 @@ describe('Body progress photos', () => {
 
     renderBody({ initialEntry: '/body?view=photos' })
 
-    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('0')
+    expect(screen.getByText('Photos', { selector: ':not(button)' }).nextElementSibling).toHaveTextContent('0')
     expect(screen.queryByRole('img', { name: /progress photo/ })).not.toBeInTheDocument()
 
     act(() => {
       vi.advanceTimersByTime(60_000)
     })
 
-    expect(screen.getByText('Photos').nextElementSibling).toHaveTextContent('1')
+    expect(screen.getByText('Photos', { selector: ':not(button)' }).nextElementSibling).toHaveTextContent('1')
     expect(screen.getByRole('img', { name: /^Front progress photo from/ })).toBeVisible()
   })
 
