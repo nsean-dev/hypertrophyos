@@ -315,9 +315,10 @@ function mockProgramQueries({
   })
 }
 
+// The plan's own controls come first; the program creator (Programs section, last) repeats them.
 function getMainSessionInput(): HTMLInputElement {
   const sessionLabels = screen.getAllByText('Workout time budget (minutes)', { exact: true })
-  const field = sessionLabels[1]?.parentElement
+  const field = sessionLabels[0]?.parentElement
   if (!field) throw new Error('Main session field was not rendered')
   return within(field).getByRole('spinbutton')
 }
@@ -404,6 +405,20 @@ describe('PlanScreen plan input edges', () => {
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
   })
 
+  it('groups the plan into named sections with jump links, programs last', () => {
+    render(<PlanScreen />)
+
+    const nav = screen.getByRole('navigation', { name: 'Plan sections' })
+    expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      '#plan-schedule', '#plan-equipment', '#plan-muscles', '#plan-programs',
+    ])
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Schedule & goals', 'Exercises & equipment', 'Muscles & limitations', 'Programs',
+    ])
+    expect(within(screen.getByRole('region', { name: 'Exercises & equipment' }))
+      .getByText('Barbell setup')).toBeInTheDocument()
+  })
+
   it('reports zero selected training days and saves the first day selected', async () => {
     mocks.plan = makePlan({ scheduleDays: [] })
     const user = userEvent.setup()
@@ -418,7 +433,7 @@ describe('PlanScreen plan input edges', () => {
     expect(mondayButtons).toHaveLength(2)
     for (const button of mondayButtons) expect(button).toBeEnabled()
 
-    await user.click(mondayButtons[1])
+    await user.click(mondayButtons[0])
 
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith({ scheduleDays: [1] })
   })
@@ -452,7 +467,7 @@ describe('PlanScreen plan input edges', () => {
     expect(fullBodyDescriptions).toHaveLength(2)
     for (const description of fullBodyDescriptions) expect(description).toBeVisible()
     const splitButtons = screen.getAllByRole('button', { name: 'Push / Pull / Legs' })
-    await user.click(splitButtons[1])
+    await user.click(splitButtons[0])
 
     mocks.plan = makePlan({ trainingSplit: 'push_pull_legs' })
     view.rerender(<PlanScreen />)
