@@ -8,12 +8,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
 import type { GymProfileSummary, ProgramSummary, TemplateSummary } from '../../db/operations'
 import type { ResolvedOnDemandWorkout } from '../../lib/onDemandWorkouts'
+import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import type { PlanConfig, TemplateExercise, Workout } from '../../types'
 import WorkoutHome from './WorkoutHome'
 
 const mocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   reportError: vi.fn(),
+  recovery: undefined as { muscleGroupId: number; recoveredPct: number }[] | undefined,
   createWorkout: vi.fn(),
   createWorkoutFromOnDemand: vi.fn(),
   createWorkoutFromTemplateWithOptions: vi.fn(),
@@ -193,6 +195,7 @@ vi.mock('../../ui/hooks', () => ({
   usePlanConfig: () => mocks.plan,
   useSettings: () => mocks.settings,
   useRecentExerciseTimestamps: () => mocks.recentExerciseTimestampsById,
+  useRecovery: () => mocks.recovery,
 }))
 
 function makePlan(overrides: Partial<PlanConfig> = {}): PlanConfig {
@@ -551,6 +554,41 @@ describe('WorkoutHome paused sessions', () => {
       })
     })
     expect(mocks.plan).toEqual(savedPlan)
+  })
+
+  it('shows each muscle recovery in the picker and flags ones under the generator threshold', async () => {
+    mocks.recovery = [
+      { muscleGroupId: 1, recoveredPct: 12.4 },
+      { muscleGroupId: 2, recoveredPct: 88 },
+    ]
+    try {
+      const user = userEvent.setup()
+      render(<WorkoutHome />)
+      await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+
+      const chest = screen.getByRole('button', { name: 'Chest, 12% recovered, recovering' })
+      expect(chest).toHaveTextContent('12%')
+    expect(within(chest).getByText('12%')).toHaveClass('text-warning')
+      expect(screen.getByRole('button', { name: 'Shoulders, 88% recovered' })).toHaveTextContent('88%')
+      // Still selectable: it can be combined with recovered muscles.
+      await user.click(chest)
+      expect(chest).toHaveAttribute('aria-pressed', 'true')
+    } finally {
+      mocks.recovery = undefined
+    }
+  })
+
+  it('reports a blocked muscle request without offering a retry that would fail again', async () => {
+    const blocked = new WorkoutRequestBlockedError('Chest (0%) is still recovering.')
+    mocks.generateAndCreateWorkout.mockRejectedValueOnce(blocked)
+    const user = userEvent.setup()
+    render(<WorkoutHome />)
+
+    await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+    await user.click(screen.getByRole('button', { name: 'Chest' }))
+    await user.click(screen.getByRole('button', { name: 'Generate 1 muscle' }))
+
+    await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(blocked, 'Could not generate workout'))
   })
 
   it('rejects unsupported custom durations before generation', async () => {

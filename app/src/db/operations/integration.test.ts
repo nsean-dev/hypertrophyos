@@ -39,6 +39,7 @@ import { computeRecovery,RECOVERY_CONFIG } from '../../engines/recovery'
 import { computeStrength,STRENGTH_CONFIG } from '../../engines/strength'
 import { computeWeeklyTargets,weekBounds } from '../../engines/targets'
 import { GENERATOR_CONFIG } from '../../engines/generator'
+import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import { loggedSet,we,tpl,te,generatedWorkout,ATOMIC_EXERCISE_ID,atomicWorkoutRecord,atomicProgramRecord,atomicSet,atomicTransactionTables,loggedSourceSnapshot,backupSourceSnapshot,row } from './testing/fixtures'
 
 describe('database mutation atomicity', () => {
@@ -67,6 +68,20 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.workoutExercises.count()).toBe(0)
     expect(atomicDb.transactionTables).toEqual([])
+  })
+
+  it('explains, without a retryable generic error, when every picked muscle is still recovering', async () => {
+    const now = Date.now()
+    await atomicDb.workouts.add(atomicWorkoutRecord({ id: 'w-chest', status: 'completed', startedAt: now - 3_600_000, completedAt: now - 60_000 }))
+    await atomicDb.workoutExercises.add(we({ id: 'we-chest', workoutId: 'w-chest', exerciseId: 'Barbell_Bench_Press_-_Medium_Grip' }))
+    for (let setIndex = 0; setIndex < 16; setIndex += 1) {
+      await atomicDb.exerciseSets.add(loggedSet({ id: `chest-${setIndex}`, workoutExerciseId: 'we-chest', setIndex, loggedAt: now - 120_000 }))
+    }
+
+    const attempt = generateAndCreateWorkout({ muscleGroupIds: [1] })
+    await expect(attempt).rejects.toBeInstanceOf(WorkoutRequestBlockedError)
+    await expect(attempt).rejects.toThrow(/^Chest \(\d+%\) is still recovering; picked muscles need 35% recovery/)
+    expect(await atomicDb.workouts.where('status').equals('in_progress').count()).toBe(0)
   })
 
   it('rejects invalid Pick Muscles controls before creating any workout state', async () => {
@@ -363,7 +378,7 @@ describe('database mutation atomicity', () => {
     vi.setSystemTime(now)
     try {
       await expect(generateAndCreateWorkout({ muscleGroupIds: [1] })).rejects.toThrow(
-        /no eligible exercises matched the selected muscles.*no workout was created/i,
+        /^Chest \(\d+%\) is still recovering.*no workout was created/i,
       )
     } finally {
       vi.useRealTimers()

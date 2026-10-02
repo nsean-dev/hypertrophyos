@@ -41,6 +41,7 @@ import { listReplacementCandidates } from '../../engines/replacement'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { Button, LinkButton } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
+import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
@@ -59,7 +60,8 @@ import {
   ProgramCycleComparisonWidget,
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
-import { usePlanConfig, useRecentExerciseTimestamps, useSettings } from '../../ui/hooks'
+import { GENERATOR_CONFIG } from '../../engines/generator'
+import { usePlanConfig, useRecentExerciseTimestamps, useRecovery, useSettings } from '../../ui/hooks'
 import type { PlanConfig } from '../../types'
 
 type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
@@ -185,7 +187,9 @@ export default function WorkoutHome() {
     try {
       id = await generateAndCreateWorkout(options)
     } catch (err) {
-      reportError(err, 'Could not generate workout', { label: 'Retry', onClick: () => void generateForMuscles() })
+      // A blocked request (e.g. every picked muscle still recovering) would fail the same way again.
+      if (err instanceof WorkoutRequestBlockedError) reportError(err, 'Could not generate workout')
+      else reportError(err, 'Could not generate workout', { label: 'Retry', onClick: () => void generateForMuscles() })
       return
     } finally {
       setGenerating(false)
@@ -534,26 +538,7 @@ export default function WorkoutHome() {
                   </Button>
                 )}
               </div>
-              <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
-                {MUSCLE_GROUPS.map((muscle) => {
-                  const selected = selectedMuscleIds.includes(muscle.id)
-                  return (
-                    <Button
-                      variant={selected ? 'selected' : 'outline'}
-                      size="sm"
-                      radius="lg"
-                      align="left"
-                      key={muscle.id}
-                      type="button"
-                      aria-pressed={selected}
-                      onClick={() => toggleMuscle(muscle.id)}
-                      className="w-full"
-                    >
-                      {muscle.name}
-                    </Button>
-                  )
-                })}
-              </div>
+              <MusclePickerChips selectedMuscleIds={selectedMuscleIds} onToggle={toggleMuscle} />
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <label className="text-xs font-semibold text-muted-deep">
                   Workout duration (minutes)
@@ -1239,4 +1224,52 @@ function downloadText(filename: string, text: string, type: string) {
 function safeFileNamePart(name: string): string {
   const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
   return safe || 'template'
+}
+
+/**
+ * Muscle chips for Pick Muscles, each with its current recovery. A muscle under the generator's
+ * recovery threshold shows its percentage in amber (and "recovering" in its accessible name) so the
+ * lifter sees why it would be skipped before picking it; it stays selectable alongside other muscles. Mounted only while the picker is open,
+ * so Train home does not load recovery otherwise.
+ */
+function MusclePickerChips({
+  selectedMuscleIds,
+  onToggle,
+}: {
+  selectedMuscleIds: number[]
+  onToggle: (id: number) => void
+}) {
+  const recovery = useRecovery()
+  const threshold = GENERATOR_CONFIG.recoveryDropThreshold
+  return (
+    <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+      {MUSCLE_GROUPS.map((muscle) => {
+        const selected = selectedMuscleIds.includes(muscle.id)
+        const pct = recovery?.find((r) => r.muscleGroupId === muscle.id)?.recoveredPct
+        const rounded = pct == null ? null : Math.round(pct)
+        const recovering = rounded != null && rounded < threshold
+        return (
+          <Button
+            variant={selected ? 'selected' : 'outline'}
+            size="sm"
+            radius="lg"
+            align="left"
+            key={muscle.id}
+            type="button"
+            aria-pressed={selected}
+            aria-label={rounded == null ? muscle.name : `${muscle.name}, ${rounded}% recovered${recovering ? ', recovering' : ''}`}
+            onClick={() => onToggle(muscle.id)}
+            className="w-full justify-between gap-2"
+          >
+            <span className="truncate">{muscle.name}</span>
+            {rounded != null && (
+              <span aria-hidden="true" className={`shrink-0 text-xs font-normal ${recovering ? 'text-warning' : 'text-muted-deep'}`}>
+                {rounded}%
+              </span>
+            )}
+          </Button>
+        )
+      })}
+    </div>
+  )
 }

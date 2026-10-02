@@ -1,5 +1,6 @@
 import { filterSetsAt, isWorkoutVisibleAt } from './historyTime'
 import type { Exercise, ExerciseSet, Workout, WorkoutExercise } from '../types'
+import { isStapleExercise } from './stapleExercises'
 
 type FrequencyWorkout = Pick<Workout, 'id' | 'status' | 'startedAt' | 'completedAt'>
 type FrequencySlot = Pick<WorkoutExercise, 'id' | 'workoutId' | 'exerciseId'>
@@ -49,8 +50,12 @@ export function sortLibraryExercises<T extends Pick<Exercise, 'id' | 'name'>>(
   counts: ReadonlyMap<string, number>,
   sort: LibrarySort,
 ): T[] {
+  // Among equal counts (every exercise, for a new lifter), widely used staple lifts come first so
+  // the default list opens on bench press and squats rather than "3/4 Sit-Up" and foam rolling.
+  const staple = (exercise: T) => (isStapleExercise(exercise.id) ? 1 : 0)
   return [...exercises].sort((a, b) =>
     (sort === 'most_completed' ? (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0) : 0) ||
+    (sort === 'most_completed' ? staple(b) - staple(a) : 0) ||
     a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }) ||
     a.id.localeCompare(b.id),
   )

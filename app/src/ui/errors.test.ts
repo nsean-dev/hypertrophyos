@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { STATIC_FAILURE_COPY, formatErrorMessage, reportError, subscribeError, surface } from './errors'
 import { newBoutDraft, parseBoutDraft } from '../lib/groupedSet'
+import { WorkoutRequestBlockedError } from '../lib/workoutRequestError'
 
 describe('error surface helpers', () => {
   beforeEach(() => {
@@ -287,5 +288,12 @@ describe('every rendered error surface announces itself', () => {
       silent.map((s) => `${s.where} renders {${s.binding}} with no announcement role`),
       'an error drawn but not announced reads as success to anyone not looking straight at it',
     ).toEqual([])
+  })
+})
+
+describe('blocked workout requests', () => {
+  it('shows the lifter-facing reason verbatim instead of the generic generation copy', () => {
+    const err = new WorkoutRequestBlockedError('Chest (0%) is still recovering. No workout was created.')
+    expect(formatErrorMessage(err, 'Could not generate workout')).toBe(err.message)
   })
 })

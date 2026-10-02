@@ -78,3 +78,31 @@ describe('completed exercise frequency', () => {
     expect(exercises[0]?.id).toBe('bike') // input is not mutated
   })
 })
+
+describe('sortLibraryExercises staples', () => {
+  const list = [
+    { id: '3_4_Sit-Up', name: '3/4 Sit-Up' },
+    { id: 'Barbell_Squat', name: 'Barbell Squat' },
+    { id: 'Ab_Crunch_Machine', name: 'Ab Crunch Machine' },
+    { id: 'Barbell_Bench_Press_-_Medium_Grip', name: 'Barbell Bench Press - Medium Grip' },
+  ]
+
+  it('puts staple lifts before other equal-count exercises, after anything used more', () => {
+    const counts = new Map([['Ab_Crunch_Machine', 2]])
+    expect(sortLibraryExercises(list, counts, 'most_completed').map((e) => e.id)).toEqual([
+      'Ab_Crunch_Machine',
+      'Barbell_Bench_Press_-_Medium_Grip',
+      'Barbell_Squat',
+      '3_4_Sit-Up',
+    ])
+  })
+
+  it('leaves Name A-Z purely alphabetical', () => {
+    expect(sortLibraryExercises(list, new Map(), 'alphabetical').map((e) => e.id)).toEqual([
+      '3_4_Sit-Up',
+      'Ab_Crunch_Machine',
+      'Barbell_Bench_Press_-_Medium_Grip',
+      'Barbell_Squat',
+    ])
+  })
+})

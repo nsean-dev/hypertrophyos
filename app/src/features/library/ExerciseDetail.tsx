@@ -214,7 +214,29 @@ export default function ExerciseDetail() {
 
       <MuscleTags muscles={exercise.muscles} />
 
-      <ExerciseFeedbackControl exerciseId={exercise.id} />
+      {/* Actions first: in the add-exercise flow, Add to workout must not sit below the instructions. */}
+      <div className="flex gap-2">
+        <Button
+          variant="outline"
+          size="md"
+          radius="lg"
+          onClick={() => navigate(`/exercise/${exercise.id}/history`)}
+          className="flex-1"
+        >
+          View history
+        </Button>
+        {pickWorkoutId && (
+          <Button
+            variant="primary"
+            size="md"
+            radius="lg"
+            className="flex-1"
+            onClick={add}
+          >
+            Add to workout
+          </Button>
+        )}
+      </div>
 
       {EXERCISE_PHOTOS_AVAILABLE && (
         <div className="grid grid-cols-2 gap-2">
@@ -268,28 +290,8 @@ export default function ExerciseDetail() {
         </div>
       )}
 
-      <div className="flex gap-2">
-        <Button
-          variant="outline"
-          size="md"
-          radius="lg"
-          onClick={() => navigate(`/exercise/${exercise.id}/history`)}
-          className="flex-1"
-        >
-          View history
-        </Button>
-        {pickWorkoutId && (
-          <Button
-            variant="primary"
-            size="md"
-            radius="lg"
-            className="flex-1"
-            onClick={add}
-          >
-            Add to workout
-          </Button>
-        )}
-      </div>
+      {/* Preferences last: they tune future recommendations, not how to do the lift today. */}
+      <ExerciseFeedbackControl exerciseId={exercise.id} />
     </div>
   )
 }
