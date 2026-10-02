@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { listFocusExerciseOptions, MAX_VISIBLE_FOCUS_EXERCISES } from './planShared'
+import { listFocusExerciseOptions, listMachineExerciseOptions, MAX_VISIBLE_FOCUS_EXERCISES } from './planShared'
 import { isStapleExercise } from '../../lib/stapleExercises'
 
 describe('listFocusExerciseOptions', () => {
@@ -13,5 +13,14 @@ describe('listFocusExerciseOptions', () => {
     const options = listFocusExerciseOptions()
     const staples = options.filter((ex) => isStapleExercise(ex.id)).map((ex) => ex.name)
     expect(staples).toEqual([...staples].sort((a, b) => a.localeCompare(b)))
+  })
+})
+
+describe('listMachineExerciseOptions', () => {
+  it('leads with staple machines such as the leg press', () => {
+    const options = listMachineExerciseOptions()
+    expect(isStapleExercise(options[0].id)).toBe(true)
+    expect(options.findIndex((ex) => ex.id === 'Leg_Press'))
+      .toBeLessThan(options.findIndex((ex) => !isStapleExercise(ex.id)))
   })
 })
