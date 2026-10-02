@@ -665,7 +665,7 @@ describe('ActiveWorkout finish flow', () => {
     const user = userEvent.setup()
 
     renderWorkout()
-    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    await user.click(screen.getByRole('button', { name: 'Pause workout' }))
 
     await waitFor(() => {
       expect(mocks.pauseWorkout).toHaveBeenCalledWith(workout.id)
@@ -681,11 +681,11 @@ describe('ActiveWorkout finish flow', () => {
       }),
     )
     renderWorkout()
-    const pauseButton = screen.getByRole('button', { name: 'Pause' })
+    const pauseButton = screen.getByRole('button', { name: 'Pause workout' })
     fireRapidDoubleClick(pauseButton)
 
     expect(mocks.pauseWorkout).toHaveBeenCalledOnce()
-    expect(screen.getByRole('button', { name: 'Pausing...' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pausing workout...' })).toBeDisabled()
     resolvePause?.()
     await waitFor(() => expect(mocks.navigate).toHaveBeenCalledWith('/'))
   })
@@ -698,7 +698,7 @@ describe('ActiveWorkout finish flow', () => {
 
     expect(screen.getByRole('button', { name: 'Done editing' })).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Finish workout' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Pause' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Pause workout' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Discard' })).not.toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Done editing' }))
@@ -1121,7 +1121,7 @@ describe('ActiveWorkout finish flow', () => {
     const view = renderWorkout()
     await user.click(guidedToggle())
     expect(screen.getByText('Guided exercise: overhead-press')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Pause' }))
+    await user.click(screen.getByRole('button', { name: 'Pause workout' }))
 
     await waitFor(() => {
       expect(mocks.pauseWorkout).toHaveBeenCalledWith(workout.id)

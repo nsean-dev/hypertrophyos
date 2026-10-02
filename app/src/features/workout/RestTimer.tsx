@@ -321,6 +321,8 @@ export default function RestTimer({
                   setPaused(false)
                 }
               }}
+              // Named for the timer: the workout screen also has a "Pause workout" button.
+              aria-label={running ? 'Pause rest timer' : 'Resume rest timer'}
             >
               {running ? 'Pause' : 'Resume'}
             </Button>
