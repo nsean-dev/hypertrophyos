@@ -615,7 +615,20 @@ describe('Settings backup controls', () => {
     expect(await screen.findByText('Cleared 1 saved exercise photo.')).toBeVisible()
   })
 
+  it('asks before adding sample workouts to real history, and adds nothing when declined', async () => {
+    const confirmSpy = vi.fn(() => false)
+    vi.stubGlobal('confirm', confirmSpy)
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Load sample export' }))
+
+    expect(confirmSpy).toHaveBeenCalledWith(expect.stringMatching(/count toward recovery, targets, and records.*Clear imported workouts/))
+    expect(mocks.importCsv).not.toHaveBeenCalled()
+  })
+
   it('loads a synthetic sample without fetching private local files', async () => {
+    vi.stubGlobal('confirm', vi.fn(() => true))
     const user = userEvent.setup()
     render(<Settings />)
 
