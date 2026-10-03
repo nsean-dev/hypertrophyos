@@ -38,6 +38,9 @@ The App Store build runs the same app inside a native iOS shell (`docs/NATIVE_IO
   calls for workout data, analytics, or advertising.
 - Rest-timer alerts are scheduled locally with iOS; they are not push notifications.
 - Exports and backups open the iOS share sheet, so you choose where each file goes.
+- The progress-photo system picker can offer "Take Photo". Choosing it asks for camera permission;
+  saved progress photos stay in the app's on-device storage. Choosing an existing photo uses the
+  system picker without granting the app access to your whole photo library.
 - The app's privacy manifest (`app/ios/App/App/PrivacyInfo.xcprivacy`) declares no tracking and no
   collected data.
 

@@ -164,6 +164,9 @@ def verify_ipa(path, config):
             raise ValueError("Exported IPA identity, version, build number, or encryption declaration does not match the release")
         if infos[0].replace("Info.plist", "PrivacyInfo.xcprivacy") not in names:
             raise ValueError("The exported IPA is missing the app privacy manifest")
+        camera_purpose = info.get("NSCameraUsageDescription")
+        if not isinstance(camera_purpose, str) or not camera_purpose.strip():
+            raise ValueError("The exported IPA is missing the camera purpose text required by the progress-photo picker")
 
 
 def cleanup(directory):
@@ -200,7 +203,7 @@ def main():
         verify_ipa(paths[0], release_config(os.environ, require_credentials=False))
         with open(os.environ["GITHUB_ENV"], "a") as output:
             output.write("IOS_IPA_PATH=" + str(paths[0]) + "\n")
-        print("Verified exported IPA identity, version, encryption declaration, and privacy manifest.")
+        print("Verified exported IPA identity, version, encryption declaration, privacy manifest, and camera purpose text.")
     else:
         raise ValueError("Unknown iOS release action")
 

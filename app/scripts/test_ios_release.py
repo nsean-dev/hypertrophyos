@@ -102,7 +102,8 @@ class ReleaseValidationTests(unittest.TestCase):
 
     def test_exported_ipa_checks_actual_bundled_metadata_and_manifest(self):
         info = {"CFBundleIdentifier": self.config["bundle"], "CFBundleShortVersionString": "1.0.0",
-                "CFBundleVersion": "12.2", "ITSAppUsesNonExemptEncryption": False}
+                "CFBundleVersion": "12.2", "ITSAppUsesNonExemptEncryption": False,
+                "NSCameraUsageDescription": "Take a progress photo when you choose."}
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "App.ipa"
             def write_ipa(metadata, manifest=True):
@@ -116,6 +117,13 @@ class ReleaseValidationTests(unittest.TestCase):
                                ("CFBundleShortVersionString", "1.1.0"), ("ITSAppUsesNonExemptEncryption", True)]:
                 write_ipa({**info, key: value})
                 with self.subTest(key=key), self.assertRaises(ValueError):
+                    release.verify_ipa(path, self.config)
+            for purpose in [None, "", "  ", False]:
+                metadata = {**info, "NSCameraUsageDescription": purpose}
+                if purpose is None:
+                    del metadata["NSCameraUsageDescription"]
+                write_ipa(metadata)
+                with self.subTest(camera_purpose=purpose), self.assertRaisesRegex(ValueError, "camera purpose text"):
                     release.verify_ipa(path, self.config)
             write_ipa(info, manifest=False)
             with self.assertRaisesRegex(ValueError, "privacy manifest"):

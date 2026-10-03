@@ -25,6 +25,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-03 — iOS release automation (#58):** manual signed App Store archive/export and optional
+  TestFlight upload, with temporary credential cleanup; unsigned device Release builds now run in
+  native CI. Owner signing setup and device acceptance are documented in `docs/IOS_RELEASE.md`.
 - **2026-10-03 — Tailwind 4 (#32):** official upgrade tool plus manual fixes: reverted its rewrites of
   prose ("rounded" -> "rounded-sm" in engine messages/tests) and of the Button `outline` variant; font
   CSS imported from `main.tsx` (v4 PostCSS dropped Fraunces' relative URLs). Screens pixel-identical

@@ -86,8 +86,9 @@ From Actions → **iOS release** → Run workflow, select the reviewed branch/co
 
 The workflow overrides bundle ID/version/build through a generated Xcode configuration, and uses
 the same bundle ID for the Capacitor config. It preserves those numbers on export. It checks the
-actual exported IPA metadata and bundled privacy manifest before saving the IPA and debug symbols
-as a GitHub Actions artifact (retained for seven days). The signing files are excluded from artifacts.
+actual exported IPA metadata, bundled privacy manifest, and camera purpose text before saving the
+IPA and debug symbols as a GitHub Actions artifact (retained for seven days). The signing files are
+excluded from artifacts.
 
 The current app uses no custom/nonexempt encryption; `ITSAppUsesNonExemptEncryption` is `false` in
 the app Info.plist. Reassess this declaration if encryption features or SDKs are added. Capacitor
@@ -112,7 +113,11 @@ Complete on a TestFlight iPhone, and on an iPad while the app targets both devic
   permission keeps the timer usable; ending/cancelling rest removes its alert. Check haptics.
 - Export CSV, full JSON backup, and a saved workout/program with Save to Files/share; reimport from
   Files and verify records. Check share-sheet cancellation and grouped-set backup fidelity.
-- Import a progress photo through the system picker, relaunch, and confirm it remains local.
+- In Body → Photos, import an existing photo through the system picker, then use its "Take Photo"
+  action on a device with a camera. Confirm the camera prompt explains local progress photos,
+  save a photo, relaunch, and confirm it remains local. Denying camera access or cancelling the
+  picker must leave existing photos intact and allow importing an existing image. The simulator
+  has no camera; this acceptance check requires a physical device.
 - Upgrade from a prior TestFlight build with existing data and confirm history survives. Validate
   confirmed local-data erasure and first-run onboarding afterward.
 - Check large text/VoiceOver on onboarding, the active logger, timers, and Settings.
