@@ -1,8 +1,12 @@
+import { Capacitor } from '@capacitor/core'
 export const SERVICE_WORKER_UPDATE_EVENT = 'hypertrophyos:service-worker-update-ready'
 const ACTIVATION_TIMEOUT_MS = 30_000
 let pendingActivationWatch: { cancel: () => void } | undefined
 
 function serviceWorkerAvailable(): boolean {
+  // The native iOS app bundles every asset, and WKWebView does not run service workers for the
+  // capacitor:// scheme, so offline caching is the web build's job only.
+  if (Capacitor.isNativePlatform()) return false
   return typeof navigator !== 'undefined' && 'serviceWorker' in navigator
 }
 

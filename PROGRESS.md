@@ -11,11 +11,16 @@ transcripts — CI and commit messages record those.*
 - **Exercise photos are withheld from public builds** until their rights are cleared; the local
   catalog stays checked in for review (`LICENSES.md`).
 - **No language rewrite**: stay on React + TypeScript + Vite + Dexie.
+- **Native iOS via Capacitor** (2026-10-02): an App Store app wraps the existing web app; no
+  React Native/SwiftUI rewrite; builds on GitHub Actions macOS runners (`docs/NATIVE_IOS.md`).
 - **Open for the owner**: Tailwind 4 migration (#32), branch protection on `main` (#14), the
   hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
 
 ## Recent
 
+- **2026-10-02 — iOS scaffold:** Capacitor 8 and the generated `app/ios/` project; `npm run
+  ios:sync`; the service worker is skipped on native. Next: native rest-timer notifications,
+  haptics, icon/launch art, macOS CI workflow.
 - **2026-10-03 — Maintenance (#36–#38):** CI moved to Node 24 with Dependabot ignoring
   `@types/node` majors; `SECURITY.md` now audits the shipped dependency set (`--omit=dev`) and
   notes the dev-only Tailwind 3 `braces` advisories; this log trimmed to the rule-6 format.
