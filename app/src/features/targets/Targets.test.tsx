@@ -106,6 +106,9 @@ describe('Targets view', () => {
     expect(screen.getByRole('heading', { name: '0 of 0 target sets' })).toBeVisible()
     expect(screen.getByText('0/0 goals hit')).toBeVisible()
     expect(screen.getByText('0% overall', { exact: true })).toBeVisible()
+    // Muscle-weighted credit (primary 1.0 + secondary 0.5), not a count of logged sets.
+    expect(screen.getByText('Target sets credited')).toBeVisible()
+    expect(screen.queryByText('Sets logged')).toBeNull()
   })
 
   it('counts remaining local calendar days without an extra day at fall-back', () => {

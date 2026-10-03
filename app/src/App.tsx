@@ -13,6 +13,7 @@ const ExerciseHistory = lazy(() => import('./features/history/ExerciseHistory'))
 const Log = lazy(() => import('./features/history/Log'))
 const WorkoutDetail = lazy(() => import('./features/history/WorkoutDetail'))
 const Settings = lazy(() => import('./features/settings/Settings'))
+const Licenses = lazy(() => import('./features/settings/Licenses'))
 const Body = lazy(() => import('./features/body/Body'))
 const MuscleStrengthDetail = lazy(() => import('./features/body/MuscleStrengthDetail'))
 const Targets = lazy(() => import('./features/targets/Targets'))
@@ -40,6 +41,7 @@ const router = createBrowserRouter([
       { path: 'library/:exerciseId', element: <ExerciseDetail /> },
       { path: 'exercise/:exerciseId/history', element: <ExerciseHistory /> },
       { path: 'settings', element: <Settings /> },
+      { path: 'settings/licenses', element: <Licenses /> },
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

@@ -556,6 +556,19 @@ describe('WorkoutHome paused sessions', () => {
     expect(mocks.plan).toEqual(savedPlan)
   })
 
+  it('flags a muscle just under the threshold as recovering instead of rounding it up to 35%', async () => {
+    mocks.recovery = [{ muscleGroupId: 1, recoveredPct: 34.6 }]
+    try {
+      const user = userEvent.setup()
+      render(<WorkoutHome />)
+      await user.click(screen.getByRole('button', { name: 'Pick muscles' }))
+      const chest = screen.getByRole('button', { name: 'Chest, 34% recovered, recovering' })
+      expect(within(chest).getByText('34%')).toHaveClass('text-warning')
+    } finally {
+      mocks.recovery = undefined
+    }
+  })
+
   it('shows each muscle recovery in the picker and flags ones under the generator threshold', async () => {
     mocks.recovery = [
       { muscleGroupId: 1, recoveredPct: 12.4 },

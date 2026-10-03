@@ -32,14 +32,17 @@ under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL); the package'
 
 ## Runtime dependencies
 
-Production builds bundle these npm packages. Their full license texts are
-shipped with the app at `/third-party-notices.txt` (source:
-`app/public/third-party-notices.txt`; regenerate it from `node_modules` when
-these dependencies change).
+Production builds bundle these npm packages, and the iOS app also ships the
+native Capacitor code. Their full license texts (and Dexie's Apache-2.0 NOTICE)
+are shipped with the app at `/third-party-notices.txt`. That file is regenerated
+from `node_modules` before every build by
+`app/scripts/generate-third-party-notices.mjs` (`npm run notices`), and the
+public-build check fails if any production dependency is missing from it.
 
 | Package | License |
 |---|---|
 | react, react-dom, react-router | MIT |
+| @capacitor/core, ios, filesystem, haptics, local-notifications, share, splash-screen, status-bar | MIT |
 | dexie, dexie-react-hooks | Apache-2.0 |
 | @fontsource/fraunces | OFL-1.1 |
 

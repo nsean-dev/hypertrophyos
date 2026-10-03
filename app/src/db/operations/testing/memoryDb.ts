@@ -47,6 +47,20 @@ class AtomicMemoryCollection {
     )
   }
 
+  between(lower: unknown, upper: unknown, includeLower = true, includeUpper = false): AtomicMemoryCollection {
+    return new AtomicMemoryCollection(
+      this.table,
+      (row) => {
+        const value = row[this.sortKey ?? ''] as number
+        return this.predicate(row) &&
+          (includeLower ? value >= (lower as number) : value > (lower as number)) &&
+          (includeUpper ? value <= (upper as number) : value < (upper as number))
+      },
+      this.sortKey,
+      this.descending,
+    )
+  }
+
   filter(predicate: (row: AtomicMemoryRow) => boolean): AtomicMemoryCollection {
     return new AtomicMemoryCollection(this.table, (row) => this.predicate(row) && predicate(row))
   }

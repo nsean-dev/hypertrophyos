@@ -6,16 +6,14 @@
 // persists or clears its deadline calls these, which keeps the one pending alert in step with
 // start, adjust, pause, resume, skip, and completion. All calls are best-effort: an alert failure
 // must never break the timer the lifter is looking at.
-import { Capacitor } from '@capacitor/core'
+import { isNativeApp } from './platform'
 import { LocalNotifications } from '@capacitor/local-notifications'
 import type { BrowserNotificationPermission } from './browserNotifications'
 
 /** One rest period at a time, so one fixed notification id is replaced or cancelled. */
 export const REST_ALERT_NOTIFICATION_ID = 41_001
 
-export function isNativeApp(): boolean {
-  return Capacitor.isNativePlatform()
-}
+export { isNativeApp }
 
 /** Map the OS permission onto the browser vocabulary the timer UI already speaks. */
 export async function getNativeAlertPermission(): Promise<BrowserNotificationPermission> {
@@ -37,10 +35,30 @@ export async function requestNativeAlertPermission(): Promise<BrowserNotificatio
   }
 }
 
-export async function scheduleNativeRestAlert(deadlineMs: number): Promise<void> {
-  if (!isNativeApp() || !Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) return
-  try {
+/*
+ * Every alert operation runs through one queue, and each new request bumps a generation. Without
+ * this, a schedule (cancel, then schedule) and a Skip's cancel could interleave on the native
+ * bridge as cancel, cancel, schedule, so a skipped or paused rest would still alert at its old
+ * deadline. A schedule that a later call has superseded drops its schedule step.
+ */
+let alertQueue: Promise<void> = Promise.resolve()
+let alertGeneration = 0
+
+function enqueue(operation: () => Promise<void>): Promise<void> {
+  const run = alertQueue.then(operation).catch(() => {
+    // Permission not granted, nothing pending, or OS refusal: the in-app countdown still works.
+  })
+  alertQueue = run
+  return run
+}
+
+export function scheduleNativeRestAlert(deadlineMs: number): Promise<void> {
+  if (!isNativeApp() || !Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) return Promise.resolve()
+  const generation = ++alertGeneration
+  return enqueue(async () => {
+    if (generation !== alertGeneration) return
     await LocalNotifications.cancel({ notifications: [{ id: REST_ALERT_NOTIFICATION_ID }] })
+    if (generation !== alertGeneration) return
     await LocalNotifications.schedule({
       notifications: [{
         id: REST_ALERT_NOTIFICATION_ID,
@@ -49,16 +67,13 @@ export async function scheduleNativeRestAlert(deadlineMs: number): Promise<void>
         schedule: { at: new Date(deadlineMs), allowWhileIdle: true },
       }],
     })
-  } catch {
-    // Permission not granted or OS refusal: the in-app countdown still works.
-  }
+  })
 }
 
-export async function cancelNativeRestAlert(): Promise<void> {
-  if (!isNativeApp()) return
-  try {
+export function cancelNativeRestAlert(): Promise<void> {
+  if (!isNativeApp()) return Promise.resolve()
+  alertGeneration++
+  return enqueue(async () => {
     await LocalNotifications.cancel({ notifications: [{ id: REST_ALERT_NOTIFICATION_ID }] })
-  } catch {
-    // Nothing pending, or the OS refused; either way there is no alert to clean up.
-  }
+  })
 }

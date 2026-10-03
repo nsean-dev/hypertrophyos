@@ -65,9 +65,11 @@ const settingsMock = vi.hoisted(() => ({
   },
 }))
 
+const achievementsMock = vi.hoisted(() => ({ current: undefined as unknown }))
+
 vi.mock('../../ui/hooks', () => ({
   useSettings: () => settingsMock.current as Settings,
-  useAchievements: () => undefined,
+  useAchievements: () => achievementsMock.current,
 }))
 
 vi.mock('./Calendar', () => ({
@@ -97,6 +99,17 @@ describe('Log past-workout flow', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
+  })
+
+  it('says "workout", not "workouts", for a single logged workout', () => {
+    achievementsMock.current = { totalWorkouts: 1, currentStreakWeeks: 0, thisWeek: { done: 1, goal: 4 }, badges: [] }
+    try {
+      render(<Log />)
+      expect(screen.getByText('workout')).toBeVisible()
+      expect(screen.queryByText('workouts')).toBeNull()
+    } finally {
+      achievementsMock.current = undefined
+    }
   })
 
   it('creates a dated past workout and opens its logger', async () => {

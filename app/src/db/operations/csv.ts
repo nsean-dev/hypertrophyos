@@ -36,6 +36,25 @@ export interface ImportResult {
   setsImported: number
   unmatchedExercises: string[]
   rowsSkipped: number
+  /** Rows matching a set already in history (e.g. re-importing your own export), not added again. */
+  duplicateSetsSkipped: number
+}
+
+/**
+ * Identity of a logged set for duplicate detection. CSV dates carry whole seconds, so time is
+ * compared at second precision; weight is compared to the gram so export rounding cannot split a
+ * match.
+ */
+function setIdentity(
+  exerciseId: string,
+  loggedAt: number,
+  reps: number | null,
+  weightKg: number | null,
+  durationS: number | null,
+  setType: string,
+): string {
+  const weight = weightKg == null ? '' : Math.round(weightKg * 1000)
+  return `${exerciseId}|${Math.floor(loggedAt / 1000)}|${reps ?? ''}|${weight}|${durationS ?? 0}|${setType}`
 }
 
 /**
@@ -114,22 +133,52 @@ export function buildImportRecords(sessions: GroupedSession[]): {
 /** Import a portable workout CSV string into Workouts / WorkoutExercises / ExerciseSets. */
 export async function importWorkoutCsv(text: string): Promise<ImportResult> {
   const { rows, rowsSkipped } = parseWorkoutCsvWithStats(text)
-  const sessions = groupRowsIntoSessions(rows)
-  const { workouts, workoutExercises, exerciseSets, unmatched } = buildImportRecords(sessions)
 
   // Fresh ids every import, so add-only: a collision rejects the whole import instead of overwriting.
-  await db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
+  return db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
+    // Skip rows already in history, so importing your own export (or the same file twice) does not
+    // double-count recovery, targets, and records.
+    const existing = new Set<string>()
+    if (rows.length > 0) {
+      let lo = Infinity
+      let hi = -Infinity
+      for (const r of rows) {
+        if (r.loggedAt < lo) lo = r.loggedAt
+        if (r.loggedAt > hi) hi = r.loggedAt
+      }
+      const nearby = await db.exerciseSets.where('loggedAt').between(lo - 1000, hi + 1000, true, true).toArray()
+      const weIds = [...new Set(nearby.map((set) => set.workoutExerciseId))]
+      const wes = await db.workoutExercises.bulkGet(weIds)
+      const exerciseByWe = new Map<string, string>()
+      for (const we of wes) if (we) exerciseByWe.set(we.id, we.exerciseId)
+      for (const set of nearby) {
+        const exerciseId = exerciseByWe.get(set.workoutExerciseId)
+        if (!exerciseId) continue
+        existing.add(setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, effectiveSetType(set)))
+      }
+    }
+    let duplicateSetsSkipped = 0
+    const fresh = rows.filter((r) => {
+      const match = findExerciseByName(r.exercise)
+      if (!match) return true
+      const duplicate = existing.has(setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r)))
+      if (duplicate) duplicateSetsSkipped++
+      return !duplicate
+    })
+
+    const sessions = groupRowsIntoSessions(fresh)
+    const { workouts, workoutExercises, exerciseSets, unmatched } = buildImportRecords(sessions)
     await db.workouts.bulkAdd(workouts)
     await db.workoutExercises.bulkAdd(workoutExercises)
     await db.exerciseSets.bulkAdd(exerciseSets)
+    return {
+      workoutsCreated: workouts.length,
+      setsImported: exerciseSets.length,
+      unmatchedExercises: unmatched,
+      rowsSkipped,
+      duplicateSetsSkipped,
+    }
   })
-
-  return {
-    workoutsCreated: workouts.length,
-    setsImported: exerciseSets.length,
-    unmatchedExercises: unmatched,
-    rowsSkipped,
-  }
 }
 
 function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet {

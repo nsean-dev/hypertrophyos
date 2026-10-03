@@ -55,12 +55,12 @@ A free, open-source, local-first strength-training app — manual + generated st
 
 ## 2. Architecture
 
-**Offline-first, single-device for v1.** The actual build is a React 19 + TypeScript + Vite + Tailwind web app with Dexie/IndexedDB, packaged as a self-hostable PWA. The free-first launch path is documented in `Free-First-Launch-Plan.md`: publish the PWA/static site first, keep GitHub as the open-source home, and add optional account sync only after local backup/restore and the P4 workout loop are polished. Cloud accounts/sync, native mobile wrappers, wearable apps, and third-party integrations are later phases and additive.
+**Offline-first, single-device for v1.** The actual build is a React 19 + TypeScript + Vite + Tailwind web app with Dexie/IndexedDB, packaged as a self-hostable PWA. The free-first launch path is documented in `Free-First-Launch-Plan.md`: publish the PWA/static site first, keep GitHub as the open-source home, and add optional account sync only after local backup/restore and the P4 workout loop are polished. An iOS App Store build wraps this same app with Capacitor (decided 2026-10-02; `../NATIVE_IOS.md`). Cloud accounts/sync, Android, wearable apps, and third-party integrations are later phases and additive.
 
-**Primary mobile target:** iPhone Safari installed to the Home Screen. Keep the
-PWA responsive and offline-capable across devices, but judge v1 launch readiness
-first by the iPhone workout loop; do not silently convert the web app to a native
-stack.
+**Primary mobile target:** the iPhone workout loop, shipped both as the installed
+PWA and as the Capacitor App Store app built from the same code (`../NATIVE_IOS.md`).
+Keep the PWA responsive and offline-capable across devices; do not silently convert
+the web app to a different native stack.
 
 ```
 ┌─────────────────────────────────────────────┐
@@ -80,7 +80,7 @@ stack.
 - All muscle references use the **14-group canonical taxonomy**; a lookup maps raw dataset labels → canonical at import.
 - Every algorithm's magic numbers live in a **single config table** per engine for tuning without code changes.
 
-**Tech stack (actual):** React 19 + TypeScript + Vite + Tailwind, Dexie/IndexedDB for offline local storage, Vitest for unit tests, oxlint for linting. Native iOS/Android or wearable apps are future companion surfaces, not a silent migration path.
+**Tech stack (actual):** React 19 + TypeScript + Vite + Tailwind, Dexie/IndexedDB for offline local storage, Vitest for unit tests, oxlint for linting. The iOS app is the same build in a Capacitor shell (`../NATIVE_IOS.md`); Android or wearable apps are future companion surfaces, not a silent migration path.
 
 ---
 
@@ -119,7 +119,7 @@ recovered_pct(m) = 100 × (1 − min(1, fatigue(m)/capacity(m)))
 Est-1RM per set uses the configured formula (Epley default, Brzycki alternative with its own rep cap); per-muscle scores normalize 1RMs to strength-to-bodyweight indices and aggregate by involvement+recency; overall score weights muscles by region. Derived daily series feed Body-tab charts, PRs, and averages. The same estimator seeds generator weights for new exercises.
 
 ### Weekly set-target accounting (`TARGETS_CONFIG`)
-Each canonical muscle has a base weekly working-set target scaled by the selected training goal. Logged sets credit primary muscles at 1.0 and secondary muscles at 0.5. The generator's target-deficit multiplier is `floor + range × unmet_fraction`; defaults of 0.5 and 1.0 make a met target read 0.5 and a wholly unmet target read 1.5. Missing custom-map entries use the configured base-set and goal-multiplier fallbacks. These values live in the pure target engine's `TARGETS_CONFIG`; the 1.0/0.5 muscle-credit rule remains the canonical taxonomy contract.
+Each canonical muscle has a base weekly working-set target scaled by the selected training goal. Logged sets credit primary muscles at 1.0 and secondary muscles at 0.5. The Targets screen therefore labels its weekly total "target sets credited": one logged set can credit several muscles, so the total is not a count of logged sets. The generator's target-deficit multiplier is `floor + range × unmet_fraction`; defaults of 0.5 and 1.0 make a met target read 0.5 and a wholly unmet target read 1.5. Missing custom-map entries use the configured base-set and goal-multiplier fallbacks. These values live in the pure target engine's `TARGETS_CONFIG`; the 1.0/0.5 muscle-credit rule remains the canonical taxonomy contract.
 
 ### Achievement milestones (`ACHIEVEMENTS_CONFIG`)
 Workout-count and consecutive-week badge thresholds, plus the minimum normalized weekly goal, live in one config while retaining the current defaults: workout counts **1, 10, 25, 50, 100, 250, 500, 1,000**; streaks **4, 12, 26, 52 weeks**; minimum goal **1 workout/week**. Counts derive from completed workouts only through the supplied evaluation time, and an uncompleted current week does not break a streak.
@@ -154,7 +154,7 @@ Pure set/weight progression over logged working sets. Handles reps-first and wei
 
 ## 7. Implementation handoff notes
 - **This planning was done in Cowork; the build is in `app/`.** Continue in the existing React/Vite/Dexie web app unless the user explicitly asks to create a separate native client.
-- P1-P3 are implemented. Continue with P4 parity and self-host polish before starting native/wearable/backend work.
+- P1-P3 are implemented. P4 parity continues alongside the Capacitor iOS app (`../NATIVE_IOS.md`); wearable/backend work stays later.
 - Implement each engine as **pure, unit-tested functions** over the data layer; keep parameters in config.
 - **Licensing:** the base dataset repository declares the Unlicense for its original work, but this does not establish rights to inherited exercise photos. Keep those photos out of public builds until their rights are verified or cleared replacements are available. Any future wger-derived data needs an explicit decision and CC-BY-SA 4.0 attribution/share-alike compliance; maintain provenance in the repo's attribution and licensing files. *(Not legal advice — review before publishing.)*
 

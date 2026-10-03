@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
 import { db } from '../../db/db'
@@ -142,7 +143,7 @@ export default function Log() {
           <div className="grid grid-cols-3 gap-2 text-center">
             <div>
               <p className="ol-numeric-readout text-ink">{ach.totalWorkouts}</p>
-              <p className="ol-secondary text-muted-deep">workouts</p>
+              <p className="ol-secondary text-muted-deep">{ach.totalWorkouts === 1 ? 'workout' : 'workouts'}</p>
             </div>
             <div>
               <p className="ol-numeric-readout text-success">{ach.currentStreakWeeks}</p>
@@ -272,7 +273,7 @@ export default function Log() {
                   </p>
                 </div>
                 <p className="mt-1 text-xs text-muted">
-                  {s.exerciseCount} exercises · {s.setCount} sets ·{' '}
+                  {plural(s.exerciseCount, 'exercise')} · {plural(s.setCount, 'set')} ·{' '}
                   {formatWeight(s.volumeKg, settings.units, 0)} volume
                   {s.calories > 0 && ` · ${s.calories} kcal`}
                 </p>

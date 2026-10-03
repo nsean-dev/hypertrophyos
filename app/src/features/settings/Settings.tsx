@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { isNativeApp } from '../../lib/platform'
+import { saveExportText } from '../../lib/saveExport'
 import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
 import {
   importWorkoutCsv,
@@ -35,12 +38,12 @@ import {
 import type { Units } from '../../types'
 import { Button } from '../../ui'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
-import { isNativeApp } from '../../lib/nativeRestAlert'
 
 export default function Settings({
   onLocalDataErased = () => window.location.reload(),
 }: { onLocalDataErased?: () => void } = {}) {
   const settings = useSettings()
+  const native = isNativeApp()
   const fileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
   const csvTriggerRef = useRef<HTMLButtonElement>(null)
@@ -61,7 +64,6 @@ export default function Settings({
   const [storageEstimate, setStorageEstimate] = useState<StorageEstimateStatus | 'checking'>('checking')
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
   const plan = usePlanConfig()
-  const nativeApp = isNativeApp()
   // Offer to swap only a standard setup for the other unit's standard setup; custom plates are left alone.
   const barbellPreset = matchingBarbellPreset(plan)
   const barbellUnitMismatch = barbellPreset != null && barbellPreset !== settings.units
@@ -196,7 +198,7 @@ export default function Settings({
   async function doExport() {
     try {
       const csv = await exportWorkoutsCsv()
-      downloadText('hypertrophyos-workouts.csv', csv, 'text/csv')
+      await saveExportText('hypertrophyos-workouts.csv', csv, 'text/csv')
     } catch (err) {
       fail('Could not export workout CSV', err, { label: 'Retry', onClick: () => void doExport() })
     }
@@ -206,7 +208,7 @@ export default function Settings({
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
-      downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setResult(null)
       setMessage('Backup exported.')
     } catch (err) {
@@ -451,17 +453,21 @@ export default function Settings({
         {result && (
           <div className="rounded-card border border-ink/[0.07] bg-surface p-3 text-xs text-muted">
             <p className="font-medium text-success">
-              Imported {result.setsImported} sets across {result.workoutsCreated} workouts.
+              Imported {result.setsImported} {result.setsImported === 1 ? 'set' : 'sets'} across{' '}
+              {result.workoutsCreated} {result.workoutsCreated === 1 ? 'workout' : 'workouts'}.
+              {result.duplicateSetsSkipped > 0 && (
+                <> Skipped {result.duplicateSetsSkipped} {result.duplicateSetsSkipped === 1 ? 'set' : 'sets'} already in history.</>
+              )}
             </p>
             {result.rowsSkipped > 0 && (
               <p className="mt-1 text-brand">
-                {result.rowsSkipped} rows skipped (unrecognized date or malformed).
+                {result.rowsSkipped} {result.rowsSkipped === 1 ? 'row' : 'rows'} skipped (unrecognized date or malformed).
               </p>
             )}
             {result.unmatchedExercises.length > 0 && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-brand">
-                  {result.unmatchedExercises.length} exercise names didn't match the library
+                  {result.unmatchedExercises.length} exercise {result.unmatchedExercises.length === 1 ? "name didn't" : "names didn't"} match the library
                 </summary>
                 <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
                   {result.unmatchedExercises.map((n) => (
@@ -474,11 +480,9 @@ export default function Settings({
         )}
       </section>
 
-      {/*
-        * The App Store app has no browser to install from, no service-worker cache, and stores data
-        * inside its own container, so the web install/storage/offline-cache controls do not apply.
-        */}
-      {nativeApp ? (
+      {/* Install, browser storage protection, and service-worker photo caches are browser concepts;
+          the native app is installed, keeps its own storage, and runs no service worker. */}
+      {native && (
         <section className="flex flex-col gap-3">
           <h2 className="ol-card-title text-muted">On this iPhone</h2>
           <p className="text-xs leading-5 text-muted-deep">
@@ -487,81 +491,78 @@ export default function Settings({
             so export a full backup before removing the app or moving to a new phone.
           </p>
         </section>
-      ) : (
-        <>
-        <section className="flex flex-col gap-3">
-          <h2 className="ol-card-title text-muted">Install</h2>
-          <p className="text-xs leading-5 text-muted-deep">
-            HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
-            and body data stay in this browser on this device; there is no account sync yet. Add it
-            to your home screen from your browser menu for app-style launch, and keep full JSON
-            backups before clearing browser data or moving devices.
-          </p>
-          <PwaInstallControl />
-          <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
+      )}
+      {!native && <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Install</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
+          and body data stay in this browser on this device; there is no account sync yet. Add it
+          to your home screen from your browser menu for app-style launch, and keep full JSON
+          backups before clearing browser data or moving devices.
+        </p>
+        <PwaInstallControl />
+        <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
+          <div aria-live="polite">
+            <p className="text-sm font-medium text-ink">Local storage protection</p>
+            <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            radius="lg"
+            type="button"
+            onClick={() => void protectLocalData()}
+            disabled={storageStatus === 'checking'}
+            className="self-start"
+          >
+            {storageStatus === 'checking'
+              ? 'Checking...'
+              : storageStatus === 'persistent'
+                ? 'Check again'
+              : 'Protect local data'}
+          </Button>
+          <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
             <div aria-live="polite">
-              <p className="text-sm font-medium text-ink">Local storage protection</p>
-              <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
+              <p className="text-sm font-medium text-ink">Browser storage estimate</p>
+              <p className="mt-1 text-xs leading-5 text-muted-deep">
+                {storageEstimateMessage(storageEstimate)}
+              </p>
             </div>
             <Button
               variant="outline"
               size="sm"
               radius="lg"
               type="button"
-              onClick={() => void protectLocalData()}
-              disabled={storageStatus === 'checking'}
-              className="self-start"
+              onClick={() => void refreshStorageEstimate()}
+              disabled={storageEstimate === 'checking'}
+              className="shrink-0"
             >
-              {storageStatus === 'checking'
-                ? 'Checking...'
-                : storageStatus === 'persistent'
-                  ? 'Check again'
-                : 'Protect local data'}
+              {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
             </Button>
-            <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
-              <div aria-live="polite">
-                <p className="text-sm font-medium text-ink">Browser storage estimate</p>
-                <p className="mt-1 text-xs leading-5 text-muted-deep">
-                  {storageEstimateMessage(storageEstimate)}
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                radius="lg"
-                type="button"
-                onClick={() => void refreshStorageEstimate()}
-                disabled={storageEstimate === 'checking'}
-                className="shrink-0"
-              >
-                {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
-              </Button>
-            </div>
           </div>
-        </section>
+        </div>
+      </section>}
 
-        <section className="flex flex-col gap-3">
-          <h2 className="ol-card-title text-muted">Offline content</h2>
-          <p className="text-xs leading-5 text-muted-deep">
-            {EXERCISE_PHOTOS_AVAILABLE
-              ? 'Local development includes exercise photos. Optional runtime cache copies are separate from workouts and JSON backups; clear them here to reclaim browser storage.'
-              : 'Exercise photos are unavailable in this public build while their distribution rights are reviewed. Clear previously saved copies here if needed; workouts and JSON backups are unaffected.'}
-          </p>
-          <Button
-            variant="outline"
-            size="md"
-            radius="lg"
-            type="button"
-            onClick={() => void clearOfflinePhotos()}
-            disabled={clearingOfflinePhotos}
-            className="self-start"
-          >
-            {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
-          </Button>
-          {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
-        </section>
-        </>
-      )}
+      {!native && <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Offline content</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          {EXERCISE_PHOTOS_AVAILABLE
+            ? 'Local development includes exercise photos. Optional runtime cache copies are separate from workouts and JSON backups; clear them here to reclaim browser storage.'
+            : 'Exercise photos are unavailable in this public build while their distribution rights are reviewed. Clear previously saved copies here if needed; workouts and JSON backups are unaffected.'}
+        </p>
+        <Button
+          variant="outline"
+          size="md"
+          radius="lg"
+          type="button"
+          onClick={() => void clearOfflinePhotos()}
+          disabled={clearingOfflinePhotos}
+          className="self-start"
+        >
+          {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
+        </Button>
+        {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
+      </section>}
 
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Backup</h2>
@@ -604,9 +605,9 @@ export default function Settings({
         <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
           How HypertrophyOS handles data
         </a>
-        <a href="/third-party-notices.txt" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+        <Link to="/settings/licenses" className="self-start text-sm font-medium text-accent underline underline-offset-2">
           Open-source licenses
-        </a>
+        </Link>
         <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
           <h3 className="text-sm font-semibold text-ink">Erase this browser’s data</h3>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
@@ -692,15 +693,6 @@ function PwaInstallControl() {
   )
 }
 
-function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 function storageStatusMessage(status: StoragePersistenceStatus | 'checking'): string {
   switch (status) {

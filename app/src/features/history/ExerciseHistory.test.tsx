@@ -310,7 +310,7 @@ describe('ExerciseHistory', () => {
 
     await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
 
-    expect(screen.getByText('1 logged workouts')).toBeVisible()
+    expect(screen.getByText('1 logged workout')).toBeVisible()
     expect(useExercise1RMSeries).toHaveBeenLastCalledWith(EXERCISE.id, 26, 1)
   })
 
@@ -339,7 +339,7 @@ describe('ExerciseHistory', () => {
 
     await act(async () => { await vi.advanceTimersByTimeAsync(1000) })
 
-    expect(screen.getByText('1 logged workouts')).toBeVisible()
+    expect(screen.getByText('1 logged workout')).toBeVisible()
     expect(useExercise1RMSeries).toHaveBeenLastCalledWith(EXERCISE.id, 26, 2)
   })
 
@@ -392,7 +392,7 @@ describe('ExerciseHistory', () => {
     vi.setSystemTime(boundary)
     act(() => { window.dispatchEvent(new Event('focus')) })
 
-    expect(screen.getByText('1 logged workouts')).toBeVisible()
+    expect(screen.getByText('1 logged workout')).toBeVisible()
   })
 
   it('renders the empty history state and navigates back', async () => {
@@ -422,7 +422,7 @@ describe('ExerciseHistory', () => {
 
     renderExerciseHistory()
 
-    expect(screen.getByText('1 logged workouts')).toBeVisible()
+    expect(screen.getByText('1 logged workout')).toBeVisible()
     const sessionCard = screen.getByRole('listitem')
     expect(within(sessionCard).getByText('Push Day')).toBeVisible()
 

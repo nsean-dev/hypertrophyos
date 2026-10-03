@@ -103,15 +103,6 @@ export function programStatusLabel(status: ProgramStatus): string {
   }
 }
 
-export function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 export function programEmphasisSummary(program: Program): string | null {
   const focusExercises = (program.focusExerciseIds ?? [])

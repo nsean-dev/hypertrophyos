@@ -343,7 +343,7 @@ describe('Library exercise entries', () => {
     await user.selectOptions(screen.getByDisplayValue('All equipment'), 'dumbbell')
     await user.selectOptions(screen.getByDisplayValue('All categories'), 'strength')
 
-    expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible()
+    expect(screen.getByText('Showing 1 of 1 exercise')).toBeVisible()
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Stationary Bike/ })).not.toBeInTheDocument()
@@ -364,7 +364,7 @@ describe('Library exercise entries', () => {
     await user.selectOptions(screen.getByDisplayValue('All categories'), 'strength')
     await user.click(screen.getByRole('button', { name: 'Push' }))
 
-    expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible()
+    expect(screen.getByText('Showing 1 of 1 exercise')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear muscle filter' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear equipment filter' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Clear level filter' })).toBeVisible()
@@ -394,7 +394,7 @@ describe('Library exercise entries', () => {
 
     await user.click(push)
     expect(push).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible()
+    expect(screen.getByText('Showing 1 of 1 exercise')).toBeVisible()
 
     await user.click(push)
     expect(push).toHaveAttribute('aria-pressed', 'false')
@@ -496,7 +496,7 @@ describe('Library exercise entries', () => {
     renderLibrary()
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'db press')
-    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
+    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercise')).toBeVisible())
 
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()
@@ -507,7 +507,7 @@ describe('Library exercise entries', () => {
     renderLibrary()
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'elevation db')
-    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
+    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercise')).toBeVisible())
 
     expect(getExerciseCard('Incline Dumbbell Press')).toBeVisible()
     expect(screen.queryByRole('button', { name: /Bodyweight Squat/ })).toBeNull()
@@ -518,7 +518,7 @@ describe('Library exercise entries', () => {
     renderLibrary()
 
     await user.type(screen.getByPlaceholderText('Search exercises...'), 'bike')
-    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercises')).toBeVisible())
+    await waitFor(() => expect(screen.getByText('Showing 1 of 1 exercise')).toBeVisible())
     await user.click(screen.getByRole('button', { name: 'Clear search' }))
 
     expect(screen.getByPlaceholderText('Search exercises...')).toHaveValue('')

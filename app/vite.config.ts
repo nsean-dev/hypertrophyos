@@ -35,8 +35,9 @@ const PUBLIC_ASSETS = [
 
 // Strict Content-Security-Policy for the photo-free production build. Injected
 // only at build time so Vite's dev server (inline
-// HMR scripts + ws) keeps working. For best results, also set this as a real
-// HTTP header (covers frame-ancestors) when deploying.
+// HMR scripts + ws) keeps working. frame-ancestors is deliberately absent: browsers
+// ignore it in a <meta> CSP (and log an error on every page), so it is delivered
+// only as a real HTTP header by public/_headers.
 const CSP = [
   "default-src 'self'",
   "img-src 'self' data:",
@@ -49,7 +50,6 @@ const CSP = [
   "object-src 'none'",
   "base-uri 'none'",
   "form-action 'none'",
-  "frame-ancestors 'none'",
 ].join('; ')
 
 function cspPlugin(): Plugin {

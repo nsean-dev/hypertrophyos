@@ -13,7 +13,7 @@ This file anchors Codex to the project's design. **Read it at the start of every
 - **React 19 + TypeScript + Vite + Tailwind**, in `app/`.
 - **Offline-first** local storage via **Dexie (IndexedDB)** — no account, runs in the browser.
 - **Vitest** for unit tests; **oxlint** for linting.
-- This is a **React web app** (react-dom + react-router), *not* React Native. If a true native mobile app is wanted later, that's a deliberate future decision — flag it, don't silently migrate.
+- This is a **React web app** (react-dom + react-router), *not* React Native. **Decided 2026-10-02:** it also ships as an iOS App Store app by wrapping this same build with **Capacitor** (`docs/NATIVE_IOS.md`); no rewrite. Native-only code goes behind `Capacitor.isNativePlatform()` and must keep the web build working. A React Native/SwiftUI rewrite would still be a deliberate decision — flag it, don't silently migrate.
 
 ## Build / test commands
 
@@ -35,7 +35,8 @@ Design docs live in **`docs/specs/`**. Private competitor research lives in `doc
 | Doc | Use it for |
 |---|---|
 | `docs/specs/Technical-Design-Document.md` | **Start here.** Consolidated spec + index. |
-| `docs/specs/Free-First-Launch-Plan.md` | Distribution path: free PWA first, backup/restore, optional account sync, app stores later. |
+| `docs/specs/Free-First-Launch-Plan.md` | Distribution path: free PWA, backup/restore, optional account sync. |
+| `docs/NATIVE_IOS.md` | iOS App Store app via Capacitor: decision, layout, Mac-free CI build, release checklist. |
 | `docs/specs/Data-Model.md` | Schema — entities, fields, relationships. |
 | `docs/specs/Dataset-Profile.md` | Exercise data + 14-group muscle taxonomy. |
 | `docs/specs/Exercise-Dataset-Assessment.md` | Dataset source + licensing. |
@@ -77,7 +78,8 @@ Design docs live in **`docs/specs/`**. Private competitor research lives in `doc
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
 - ⬜ **P4 — Local-first parity & PWA:** work comes only from open GitHub issues (see *Autonomous loop rules*). Background: `docs/specs/Free-First-Launch-Plan.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The upstream exercise-photo catalog remains checked in for local review but is excluded from public builds pending rights clearance; real-device install/quota/update/eviction validation remains.
-- ⬜ **P5 — Native/platform & optional sync/community:** accounts/sync, app stores, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
+- 🟡 **Native iOS (Capacitor):** in progress — scaffold, OS rest alerts, haptics, icon/launch art, simulator CI build done; signing/TestFlight, privacy manifest, and native file export remain (`docs/NATIVE_IOS.md`).
+- ⬜ **P5 — Platform & optional sync/community:** accounts/sync, Google Play, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
 - ⬜ **Content/data tasks:** enrich the remaining secondary-muscle rows, validate the bundled exercise-image catalog on real devices, and fill remaining instruction/mechanic/force metadata gaps.
 
 Always update `PROGRESS.md` after meaningful work so the design side (Cowork) sees current state.

@@ -223,8 +223,21 @@ const index = readFileSync(requireFile('index.html'), 'utf8')
 assert(index.includes('/manifest.webmanifest'), 'index.html must link the manifest')
 assert(index.includes('/apple-touch-icon.png'), 'index.html must link the Apple touch icon')
 
+const metaCsp = index.match(/http-equiv="Content-Security-Policy"\s+content="([^"]*)"/)?.[1] ?? ''
+assert(metaCsp.includes("default-src 'self'"), 'index.html must carry the meta CSP')
+// Browsers ignore frame-ancestors in a <meta> CSP and log an error on every page; _headers sends it.
+assert(!metaCsp.includes('frame-ancestors'), 'meta CSP must not include frame-ancestors')
+const headers = readFileSync(requireFile('_headers'), 'utf8')
+const headerCsp = headers.match(/Content-Security-Policy:\s*(.+)/)?.[1] ?? ''
+assert(headerCsp.includes("frame-ancestors 'none'"), '_headers CSP must deliver frame-ancestors')
+assert(!/https?:\/\//.test(headerCsp), '_headers CSP must not allow remote origins in the photo-free build')
+
 const notices = readFileSync(requireFile('third-party-notices.txt'), 'utf8')
 assert(notices.includes('Apache License') && notices.includes('dexie NOTICE'), 'third-party notices must include Apache-2.0 text and NOTICE')
+const appPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+for (const name of Object.keys(appPackage.dependencies ?? {})) {
+  assert(notices.includes(`\n${name}@`), `third-party notices are missing production dependency ${name}; run npm run notices`)
+}
 
 const privacyNotice = readFileSync(requireFile('privacy.html'), 'utf8')
 assert(privacyNotice.includes('Data handling notice'), 'privacy.html must describe its status')
