@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ReactNode } from 'react'
 import '@testing-library/jest-dom/vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,6 +14,7 @@ import Settings from './Settings'
 import { standardBarbellEquipmentKg } from '../../lib/plates'
 
 const mocks = vi.hoisted(() => ({
+  native: false,
   exportBackup: vi.fn<() => Promise<string>>(),
   exportCsv: vi.fn<() => Promise<string>>(),
   clearImportedWorkouts: vi.fn<() => Promise<number>>(),
@@ -26,7 +28,6 @@ const mocks = vi.hoisted(() => ({
   inspectStoragePersistence: vi.fn(),
   requestStoragePersistence: vi.fn(),
   updatePlanConfig: vi.fn(),
-  native: false,
   // Standard kg barbell setup (the long-standing default) unless a test changes it.
   plan: {
     barWeightKg: 20,
@@ -43,6 +44,12 @@ const mocks = vi.hoisted(() => ({
     onboardingCompletedAt: null,
   },
 }))
+
+vi.mock('react-router', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => <a href={to} {...rest}>{children}</a>,
+}))
+
+vi.mock('../../lib/platform', () => ({ isNativeApp: () => mocks.native }))
 
 vi.mock('../../db/db', () => ({
   eraseLocalUserData: mocks.eraseLocalData,
@@ -65,8 +72,6 @@ vi.mock('../../lib/offlineImages', () => ({
 vi.mock('../../db/content', () => ({
   EXERCISES: [{ id: 'exercise-1' }],
 }))
-
-vi.mock('../../lib/nativeRestAlert', () => ({ isNativeApp: () => mocks.native }))
 
 vi.mock('../../ui/hooks', () => ({
   useSettings: () => mocks.settings,
@@ -132,6 +137,7 @@ describe('Settings backup controls', () => {
       setsImported: 3,
       unmatchedExercises: [],
       rowsSkipped: 0,
+      duplicateSetsSkipped: 0,
     })
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
@@ -288,6 +294,7 @@ describe('Settings backup controls', () => {
         setsImported: 3,
         unmatchedExercises: [],
         rowsSkipped: 0,
+        duplicateSetsSkipped: 0,
       })
       .mockRejectedValueOnce(new Error('CSV payload is malformed'))
     const user = userEvent.setup()
@@ -298,7 +305,7 @@ describe('Settings backup controls', () => {
       input,
       new File(['first'], 'first.csv', { type: 'text/csv' }),
     )
-    expect(await screen.findByText('Imported 3 sets across 1 workouts.')).toBeVisible()
+    expect(await screen.findByText('Imported 3 sets across 1 workout.')).toBeVisible()
 
     await user.upload(
       input,
@@ -309,7 +316,7 @@ describe('Settings backup controls', () => {
         'This CSV is not a valid HypertrophyOS workout export. No workouts were added. Choose a HypertrophyOS CSV export. Tap Retry.',
       ),
     ).toBeVisible()
-    expect(screen.queryByText('Imported 3 sets across 1 workouts.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Imported 3 sets across 1 workout.')).not.toBeInTheDocument()
   })
 
   it('shows skipped rows and unmatched exercise details after a successful import', async () => {
@@ -318,6 +325,7 @@ describe('Settings backup controls', () => {
       setsImported: 4,
       unmatchedExercises: ['Mystery movement'],
       rowsSkipped: 2,
+      duplicateSetsSkipped: 1,
     })
     const user = userEvent.setup()
     const { container } = render(<Settings />)
@@ -327,9 +335,9 @@ describe('Settings backup controls', () => {
       new File(['workout export'], 'workouts.csv', { type: 'text/csv' }),
     )
 
-    expect(await screen.findByText('Imported 4 sets across 2 workouts.')).toBeVisible()
+    expect(await screen.findByText(/Imported 4 sets across 2 workouts\. Skipped 1 set already in history\./)).toBeVisible()
     expect(screen.getByText('2 rows skipped (unrecognized date or malformed).')).toBeVisible()
-    await user.click(screen.getByText("1 exercise names didn't match the library"))
+    await user.click(screen.getByText("1 exercise name didn't match the library"))
     expect(screen.getByText('Mystery movement')).toBeVisible()
   })
 
@@ -863,21 +871,25 @@ describe('Settings in the native iOS app', () => {
     mocks.native = false
   })
 
-  it('replaces browser install, storage, and photo-cache controls with an on-device note', () => {
-    mocks.native = true
+  it('opens the license notices inside the app instead of a bare text file', () => {
     render(<Settings />)
-
-    expect(screen.getByRole('heading', { name: 'On this iPhone' })).toBeVisible()
-    expect(screen.getByText(/Deleting the app deletes this data/)).toBeVisible()
-    expect(screen.queryByRole('heading', { name: 'Install' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Protect local data' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Clear saved exercise photos' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Export backup' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Open-source licenses' })).toHaveAttribute('href', '/settings/licenses')
   })
 
   it('keeps the web controls in the browser build', () => {
     render(<Settings />)
     expect(screen.getByRole('heading', { name: 'Install' })).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'On this iPhone' })).not.toBeInTheDocument()
+  })
+
+  it('replaces browser install, storage, and photo-cache controls with an on-device note', () => {
+    mocks.native = true
+    render(<Settings />)
+    expect(screen.getByRole('heading', { name: 'On this iPhone' })).toBeVisible()
+    expect(screen.getByText(/Deleting the app deletes this data/)).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Install' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Protect local data/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear saved exercise photos' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Export backup' })).toBeVisible()
   })
 })

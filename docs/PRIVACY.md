@@ -28,6 +28,19 @@ HypertrophyOS is currently a local-first browser application.
   and legacy user databases and rest-timer record. It does not remove downloaded
   backups, other devices' data, host logs, or public cached assets.
 
+## iPhone app (Capacitor)
+
+The App Store build runs the same app inside a native iOS shell (`docs/NATIVE_IOS.md`):
+
+- Records live in the app's on-device storage, not a browser profile. "Erase local data" works the
+  same way; deleting the app also deletes its data.
+- No host receives requests for your data: the app's assets are bundled, and it makes no network
+  calls for workout data, analytics, or advertising.
+- Rest-timer alerts are scheduled locally with iOS; they are not push notifications.
+- Exports and backups open the iOS share sheet, so you choose where each file goes.
+- The app's privacy manifest (`app/ios/App/App/PrivacyInfo.xcprivacy`) declares no tracking and no
+  collected data.
+
 HypertrophyOS is not a medical device and does not provide medical advice.
 Recovery estimates and workout prescriptions are general training heuristics.
 

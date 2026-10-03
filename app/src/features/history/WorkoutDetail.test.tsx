@@ -999,7 +999,7 @@ describe('WorkoutDetail', () => {
 
     expect(await screen.findByRole('heading', { name: 'Post-workout report' })).toBeVisible()
     expect(screen.getByRole('heading', { name: EMPTY_COMPLETED_WORKOUT.name })).toBeVisible()
-    expect(screen.getByText('1 exercises')).toBeVisible()
+    expect(screen.getByText('1 exercise')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Personal records' })).toBeVisible()
     expect(screen.getByText('No new personal records')).toBeVisible()

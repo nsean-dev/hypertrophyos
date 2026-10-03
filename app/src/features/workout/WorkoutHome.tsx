@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { saveExportText } from '../../lib/saveExport'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router'
 import { db } from '../../db/db'
@@ -42,6 +43,7 @@ import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { Button, LinkButton } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
+import { recoveryStatus } from '../../lib/recoveryThreshold'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
@@ -328,7 +330,7 @@ export default function WorkoutHome() {
     try {
       const json = await exportWorkoutTemplateJson(id)
       const day = localDayKey(Date.now())
-      downloadText(
+      await saveExportText(
         `hypertrophyos-template-${safeFileNamePart(name)}-${day}.json`,
         json,
         'application/json',
@@ -1214,15 +1216,6 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   )
 }
 
-function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 function safeFileNamePart(name: string): string {
   const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
@@ -1249,8 +1242,9 @@ function MusclePickerChips({
       {MUSCLE_GROUPS.map((muscle) => {
         const selected = selectedMuscleIds.includes(muscle.id)
         const pct = recovery?.find((r) => r.muscleGroupId === muscle.id)?.recoveredPct
-        const rounded = pct == null ? null : Math.round(pct)
-        const recovering = rounded != null && rounded < threshold
+        const status = pct == null ? null : recoveryStatus(pct, threshold)
+        const rounded = status?.shownPct ?? null
+        const recovering = status?.recovering === true
         return (
           <Button
             variant={selected ? 'selected' : 'outline'}

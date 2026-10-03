@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
@@ -27,6 +28,7 @@ import ExerciseLogCard from './ExerciseLogCard'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
+import { endRestForWorkout } from '../../lib/restSession'
 import { hapticSetLogged } from '../../lib/haptics'
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
@@ -247,6 +249,7 @@ export default function ActiveWorkout() {
     setFinishing(true)
     try {
       await completeWorkout(workout!.id)
+      endRestForWorkout(workout!.id)
     } catch (err) {
       finishingRef.current = false
       setFinishing(false)
@@ -264,6 +267,7 @@ export default function ActiveWorkout() {
     setDiscarding(true)
     try {
       await deleteWorkout(workout!.id)
+      endRestForWorkout(workout!.id)
     } catch (err) {
       discardingRef.current = false
       setDiscarding(false)
@@ -354,6 +358,8 @@ export default function ActiveWorkout() {
 
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
+      {/* The visible title is an editable input, so the page heading is for assistive tech only. */}
+      <h1 className="sr-only">Active workout: {workout.name}</h1>
       <input
         aria-label="Workout name"
         defaultValue={workout.name}
@@ -364,7 +370,7 @@ export default function ActiveWorkout() {
         className="ol-card-title bg-transparent text-ink"
       />
       <div className="flex gap-4 text-xs text-muted">
-        <span>{executionExerciseList.length} exercises</span>
+        <span>{plural(executionExerciseList.length, 'exercise')}</span>
         <span>{formatWeight(volume, settings.units, 0)} volume</span>
       </div>
 

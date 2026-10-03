@@ -20,6 +20,13 @@ transcripts — CI and commit messages record those.*
 
 - **2026-10-03 — Train home order:** saved and recent workouts now come before the built-in on-demand
   catalog (they started ~5 phone screens down); native-app wording for the local-data reminder.
+- **2026-10-03 — Review fixes (#40–#52):** CSV re-import skips sets already in history (spec
+  updated; decision: dedupe on exercise/second/reps/weight/duration/type); Targets total labelled
+  "target sets credited"; plurals fixed app-wide; Pick Muscles judges recovery like the generator;
+  native rest alerts serialized and ended on finish/discard; iOS exports via the share sheet;
+  in-app licenses page; browser-only Settings hidden natively; app privacy manifest; notices
+  generated from all production dependencies; CSP cleanup; header fits 320px; a11y names and h1;
+  iOS CI runs on PRs; docs record the Capacitor decision.
 - **2026-10-02 — App Store listing draft:** `docs/APP_STORE_LISTING.md` (copy, keywords, "Data Not
   Collected" privacy answers, review notes, screenshot list). A hosted privacy-policy URL is still needed.
 - **2026-10-02 — Native Settings copy:** in the iOS app, browser install/storage/photo-cache

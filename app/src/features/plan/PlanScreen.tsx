@@ -1,4 +1,5 @@
 import { useEffect,useRef,useState,type ChangeEvent } from 'react'
+import { saveExportText } from '../../lib/saveExport'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig,useSettings } from '../../ui/hooks'
 import { db,MAX_FOCUS_EXERCISES } from '../../db/db'
@@ -45,7 +46,7 @@ import { DayToggleGrid,Field,Segmented,Toggle,WeightListField } from './PlanForm
 import { ProgramCreator } from './ProgramCreator'
 import { ProgramDayList } from './ProgramDayList'
 import { ProgramSettingsEditor } from './ProgramSettingsEditor'
-import { MAX_VISIBLE_FOCUS_EXERCISES,downloadText,listFocusExerciseOptions,parsePlateList,programEmphasisSummary,programStatusLabel,safeFileNamePart,save,kgForEditing,parseWeightListToKg,storedKgFromTyped,unitWord } from './planShared'
+import { MAX_VISIBLE_FOCUS_EXERCISES,listFocusExerciseOptions,parsePlateList,programEmphasisSummary,programStatusLabel,safeFileNamePart,save,kgForEditing,parseWeightListToKg,storedKgFromTyped,unitWord } from './planShared'
 
 const PLAN_SECTIONS = [
   { id: 'plan-schedule', label: 'Schedule' },
@@ -225,7 +226,7 @@ export default function PlanScreen() {
     try {
       const json = await exportProgramJson(id)
       const day = localDayKey(Date.now())
-      downloadText(
+      await saveExportText(
         `hypertrophyos-program-${safeFileNamePart(name)}-${day}.json`,
         json,
         'application/json',

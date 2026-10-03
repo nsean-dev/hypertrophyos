@@ -118,6 +118,21 @@ export function clearRestTimer(storage = defaultStorage()): void {
   }
 }
 
+/** Clear the persisted rest period only if it belongs to `workoutId` (another workout's is kept). */
+export function clearRestTimerForWorkout(workoutId: string, storage = defaultStorage()): boolean {
+  if (!storage) return false
+  try {
+    const raw = storage.getItem(REST_TIMER_STORAGE_KEY)
+    if (!raw) return false
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed) || parsed.workoutId !== workoutId) return false
+  } catch {
+    return false
+  }
+  clearRestTimer(storage)
+  return true
+}
+
 export function loadRestTimer(
   workoutId: string,
   nowMs: number,

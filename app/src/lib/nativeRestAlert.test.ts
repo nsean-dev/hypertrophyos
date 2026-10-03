@@ -65,4 +65,27 @@ describe('native rest alerts', () => {
     mocks.checkPermissions.mockResolvedValueOnce({ display: 'prompt' })
     await expect(getNativeAlertPermission()).resolves.toBe('default')
   })
+
+  it('does not let a Skip racing an in-flight schedule leave an alert behind', async () => {
+    // The schedule's own cancel is slow; Skip's cancel is requested meanwhile.
+    let releaseFirstCancel: () => void = () => {}
+    mocks.cancel.mockImplementationOnce(() => new Promise<void>((resolve) => { releaseFirstCancel = resolve }))
+    const scheduled = scheduleNativeRestAlert(Date.now() + 90_000)
+    await vi.waitFor(() => expect(mocks.cancel).toHaveBeenCalledTimes(1))
+    const skipped = cancelNativeRestAlert()
+    releaseFirstCancel()
+    await Promise.all([scheduled, skipped])
+
+    expect(mocks.schedule).not.toHaveBeenCalled()
+    expect(mocks.cancel).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps alert operations in request order', async () => {
+    const order: string[] = []
+    mocks.cancel.mockImplementation(async () => { order.push('cancel') })
+    mocks.schedule.mockImplementation(async () => { order.push('schedule') })
+    await Promise.all([scheduleNativeRestAlert(Date.now() + 60_000), scheduleNativeRestAlert(Date.now() + 90_000)])
+    // The first schedule is superseded before it runs, so only the second one schedules.
+    expect(order).toEqual(['cancel', 'schedule'])
+  })
 })

@@ -248,6 +248,14 @@ export function unguardCsvField(v: string): string {
   return needsInjectionGuard(rest) ? rest : v
 }
 
+/**
+ * Stored kg values are lb conversions (47.627999999 for 105 lb). Six decimals keeps the file
+ * readable and stable while staying far below a gram, so import matching is unaffected.
+ */
+function csvNumber(v: number): string {
+  return String(Number(v.toFixed(6)))
+}
+
 /** Serialize parsed rows back to the export CSV (round-trip compatible). */
 export function toWorkoutCsv(rows: ParsedSetRow[]): string {
   const body = rows.map((r) =>
@@ -255,11 +263,11 @@ export function toWorkoutCsv(rows: ParsedSetRow[]): string {
       r.date,
       csvField(r.exercise),
       r.reps ?? '',
-      r.weightKg ?? '',
-      r.durationS ?? 0,
-      r.distanceM ?? 0,
-      r.incline ?? 0,
-      r.resistance ?? 0,
+      r.weightKg == null ? '' : csvNumber(r.weightKg),
+      csvNumber(r.durationS ?? 0),
+      csvNumber(r.distanceM ?? 0),
+      csvNumber(r.incline ?? 0),
+      csvNumber(r.resistance ?? 0),
       r.isWarmup ? 'true' : 'false',
       csvField(r.note ?? ''),
       r.multiplier,
