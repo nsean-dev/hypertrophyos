@@ -449,17 +449,21 @@ export default function Settings({
         {result && (
           <div className="rounded-card border border-ink/[0.07] bg-surface p-3 text-xs text-muted">
             <p className="font-medium text-success">
-              Imported {result.setsImported} sets across {result.workoutsCreated} workouts.
+              Imported {result.setsImported} {result.setsImported === 1 ? 'set' : 'sets'} across{' '}
+              {result.workoutsCreated} {result.workoutsCreated === 1 ? 'workout' : 'workouts'}.
+              {result.duplicateSetsSkipped > 0 && (
+                <> Skipped {result.duplicateSetsSkipped} {result.duplicateSetsSkipped === 1 ? 'set' : 'sets'} already in history.</>
+              )}
             </p>
             {result.rowsSkipped > 0 && (
               <p className="mt-1 text-brand">
-                {result.rowsSkipped} rows skipped (unrecognized date or malformed).
+                {result.rowsSkipped} {result.rowsSkipped === 1 ? 'row' : 'rows'} skipped (unrecognized date or malformed).
               </p>
             )}
             {result.unmatchedExercises.length > 0 && (
               <details className="mt-2">
                 <summary className="cursor-pointer text-brand">
-                  {result.unmatchedExercises.length} exercise names didn't match the library
+                  {result.unmatchedExercises.length} exercise {result.unmatchedExercises.length === 1 ? "name didn't" : "names didn't"} match the library
                 </summary>
                 <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
                   {result.unmatchedExercises.map((n) => (

@@ -495,6 +495,18 @@ describe('database mutation atomicity', () => {
     expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates', 'templateExercises'])
   })
 
+  it('skips CSV rows already in history, so re-importing an export adds nothing', async () => {
+    const csv = toWorkoutCsv([row(), row({ date: '2026-06-23 23:02:10 +0000', weightKg: 47.62799999999999 })])
+    const first = await importWorkoutCsv(csv)
+    expect(first.setsImported).toBeGreaterThan(0)
+    expect(first.duplicateSetsSkipped).toBe(0)
+    const before = await atomicDb.exerciseSets.toArray()
+
+    const second = await importWorkoutCsv(csv)
+    expect(second).toMatchObject({ setsImported: 0, workoutsCreated: 0, duplicateSetsSkipped: first.setsImported })
+    expect(await atomicDb.exerciseSets.toArray()).toHaveLength(before.length)
+  })
+
   it('keeps existing source rows when CSV import fails after creating its parent rows', async () => {
     const oldWorkout = atomicWorkoutRecord({ id: 'w-old-import' })
     const oldSlot = we({ id: 'we-old-import', workoutId: oldWorkout.id, exerciseId: ATOMIC_EXERCISE_ID })

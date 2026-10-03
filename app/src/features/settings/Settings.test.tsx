@@ -129,6 +129,7 @@ describe('Settings backup controls', () => {
       setsImported: 3,
       unmatchedExercises: [],
       rowsSkipped: 0,
+      duplicateSetsSkipped: 0,
     })
     mocks.restoreBackup.mockReset()
     mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
@@ -285,6 +286,7 @@ describe('Settings backup controls', () => {
         setsImported: 3,
         unmatchedExercises: [],
         rowsSkipped: 0,
+        duplicateSetsSkipped: 0,
       })
       .mockRejectedValueOnce(new Error('CSV payload is malformed'))
     const user = userEvent.setup()
@@ -295,7 +297,7 @@ describe('Settings backup controls', () => {
       input,
       new File(['first'], 'first.csv', { type: 'text/csv' }),
     )
-    expect(await screen.findByText('Imported 3 sets across 1 workouts.')).toBeVisible()
+    expect(await screen.findByText('Imported 3 sets across 1 workout.')).toBeVisible()
 
     await user.upload(
       input,
@@ -306,7 +308,7 @@ describe('Settings backup controls', () => {
         'This CSV is not a valid HypertrophyOS workout export. No workouts were added. Choose a HypertrophyOS CSV export. Tap Retry.',
       ),
     ).toBeVisible()
-    expect(screen.queryByText('Imported 3 sets across 1 workouts.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Imported 3 sets across 1 workout.')).not.toBeInTheDocument()
   })
 
   it('shows skipped rows and unmatched exercise details after a successful import', async () => {
@@ -315,6 +317,7 @@ describe('Settings backup controls', () => {
       setsImported: 4,
       unmatchedExercises: ['Mystery movement'],
       rowsSkipped: 2,
+      duplicateSetsSkipped: 1,
     })
     const user = userEvent.setup()
     const { container } = render(<Settings />)
@@ -324,9 +327,9 @@ describe('Settings backup controls', () => {
       new File(['workout export'], 'workouts.csv', { type: 'text/csv' }),
     )
 
-    expect(await screen.findByText('Imported 4 sets across 2 workouts.')).toBeVisible()
+    expect(await screen.findByText(/Imported 4 sets across 2 workouts\. Skipped 1 set already in history\./)).toBeVisible()
     expect(screen.getByText('2 rows skipped (unrecognized date or malformed).')).toBeVisible()
-    await user.click(screen.getByText("1 exercise names didn't match the library"))
+    await user.click(screen.getByText("1 exercise name didn't match the library"))
     expect(screen.getByText('Mystery movement')).toBeVisible()
   })
 

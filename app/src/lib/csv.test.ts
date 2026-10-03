@@ -415,3 +415,13 @@ describe('csv injection guard round trip', () => {
     expect(roundTripNote("'=1+1")).toBe('=1+1')
   })
 })
+
+describe('toWorkoutCsv number formatting', () => {
+  it('rounds stored-kg float noise to six decimals', () => {
+    const csv = toWorkoutCsv([{
+      date: '2026-06-23 23:00:45 +0000', loggedAt: 0, exercise: 'Bench', reps: 8, weightKg: 47.62799999999999,
+      durationS: null, distanceM: null, incline: null, resistance: null, isWarmup: false, note: null, multiplier: 1,
+    }])
+    expect(csv.split('\n')[1]).toContain(',8,47.628,0,0,0,0,')
+  })
+})
