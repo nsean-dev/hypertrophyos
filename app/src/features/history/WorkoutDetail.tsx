@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { saveExportText, saveExportBlob } from '../../lib/saveExport'
 import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router'
@@ -51,30 +52,7 @@ function cardFileName(workoutName: string, format: CardFormat = 'svg'): string {
   return `${slug || 'workout'}-card.${format}`
 }
 
-function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.rel = 'noopener'
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  URL.revokeObjectURL(url)
-}
 
-function downloadBlob(filename: string, blob: Blob) {
-  const url = URL.createObjectURL(blob)
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = filename
-  anchor.rel = 'noopener'
-  document.body.appendChild(anchor)
-  anchor.click()
-  anchor.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 0)
-}
 
 function svgToPngBlob(svg: string): Promise<Blob> {
   return new Promise((resolve, reject) => {
@@ -328,10 +306,10 @@ export default function WorkoutDetail() {
         })),
       })
       if (format === 'png') {
-        downloadBlob(cardFileName(workout.name, 'png'), await svgToPngBlob(svg))
+        await saveExportBlob(cardFileName(workout.name, 'png'), await svgToPngBlob(svg))
         setCardStatus('PNG card downloaded')
       } else {
-        downloadBlob(cardFileName(workout.name), new Blob([svg], { type: 'image/svg+xml' }))
+        await saveExportBlob(cardFileName(workout.name), new Blob([svg], { type: 'image/svg+xml' }))
         setCardStatus('Card downloaded')
       }
     } catch (err) {
@@ -369,7 +347,7 @@ export default function WorkoutDetail() {
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
-      downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setBackupStatus('Backup downloaded')
     } catch (err) {
       reportError(err, 'Could not export backup', { label: 'Retry', onClick: () => void exportBackup() })

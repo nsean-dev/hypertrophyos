@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { saveExportText } from '../../lib/saveExport'
 import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
 import {
   importWorkoutCsv,
@@ -194,7 +195,7 @@ export default function Settings({
   async function doExport() {
     try {
       const csv = await exportWorkoutsCsv()
-      downloadText('hypertrophyos-workouts.csv', csv, 'text/csv')
+      await saveExportText('hypertrophyos-workouts.csv', csv, 'text/csv')
     } catch (err) {
       fail('Could not export workout CSV', err, { label: 'Retry', onClick: () => void doExport() })
     }
@@ -204,7 +205,7 @@ export default function Settings({
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
-      downloadText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setResult(null)
       setMessage('Backup exported.')
     } catch (err) {
@@ -677,15 +678,6 @@ function PwaInstallControl() {
   )
 }
 
-function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 function storageStatusMessage(status: StoragePersistenceStatus | 'checking'): string {
   switch (status) {

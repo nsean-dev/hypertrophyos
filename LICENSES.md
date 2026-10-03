@@ -42,7 +42,7 @@ public-build check fails if any production dependency is missing from it.
 | Package | License |
 |---|---|
 | react, react-dom, react-router | MIT |
-| @capacitor/core, ios, haptics, local-notifications, splash-screen, status-bar | MIT |
+| @capacitor/core, ios, filesystem, haptics, local-notifications, share, splash-screen, status-bar | MIT |
 | dexie, dexie-react-hooks | Apache-2.0 |
 | @fontsource/fraunces | OFL-1.1 |
 

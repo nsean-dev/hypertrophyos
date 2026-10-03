@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { saveExportText } from '../../lib/saveExport'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router'
 import { db } from '../../db/db'
@@ -328,7 +329,7 @@ export default function WorkoutHome() {
     try {
       const json = await exportWorkoutTemplateJson(id)
       const day = localDayKey(Date.now())
-      downloadText(
+      await saveExportText(
         `hypertrophyos-template-${safeFileNamePart(name)}-${day}.json`,
         json,
         'application/json',
@@ -1212,15 +1213,6 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
   )
 }
 
-function downloadText(filename: string, text: string, type: string) {
-  const blob = new Blob([text], { type })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  a.click()
-  URL.revokeObjectURL(url)
-}
 
 function safeFileNamePart(name: string): string {
   const safe = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')

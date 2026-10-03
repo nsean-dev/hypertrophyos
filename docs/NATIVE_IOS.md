@@ -47,6 +47,9 @@ on the existing GitHub repository (no new service):
       `python app/scripts/generate-ios-icon.py` from the app's dumbbell mark.
 - [x] GitHub Actions macOS workflow, milestone 1: `.github/workflows/ios.yml` builds an unsigned
       simulator app on `macos-15` (manual or on native-relevant pushes; macOS minutes cost 10x).
+- [x] Exports and backups: `lib/saveExport.ts` writes the file with `@capacitor/filesystem` and
+      opens the iOS share sheet (`@capacitor/share`), because WKWebView ignores `<a download>`.
+      Verify Save to Files on the simulator/device.
 - [ ] Milestone 2: signed build and TestFlight upload (needs the Apple Developer account and an
       App Store Connect API key as repository secrets).
 - [ ] App Store listing: privacy policy (exists as `privacy.html`), screenshots, description,
