@@ -18,6 +18,13 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-03 — Review fixes (#40–#52):** CSV re-import skips sets already in history (spec
+  updated; decision: dedupe on exercise/second/reps/weight/duration/type); Targets total labelled
+  "target sets credited"; plurals fixed app-wide; Pick Muscles judges recovery like the generator;
+  native rest alerts serialized and ended on finish/discard; iOS exports via the share sheet;
+  in-app licenses page; browser-only Settings hidden natively; app privacy manifest; notices
+  generated from all production dependencies; CSP cleanup; header fits 320px; a11y names and h1;
+  iOS CI runs on PRs; docs record the Capacitor decision.
 - **2026-10-02 — iOS CI:** `.github/workflows/ios.yml` compiles the iOS app on a GitHub macOS
   runner.
 - **2026-10-02 — iOS icon and launch screen:** `app/scripts/generate-ios-icon.py` draws the App Store
