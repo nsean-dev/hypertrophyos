@@ -18,7 +18,7 @@ import { TemplatePrescriptionForm } from '../../ui/TemplatePrescriptionForm'
 import type {
 PlanConfig,Program
 } from '../../types'
-import { MAX_VISIBLE_PROGRAM_EXERCISES } from './planShared'
+import { MAX_VISIBLE_PROGRAM_EXERCISES, staplesFirstThenName } from './planShared'
 import type { ProgramReplacementScope } from './planShared'
 
 export function ProgramDayEditor({
@@ -53,7 +53,7 @@ export function ProgramDayEditor({
     .filter((exercise) =>
       normalizedExerciseQuery.length === 0 || exercise.name.toLowerCase().includes(normalizedExerciseQuery),
     )
-    .sort((a, b) => a.name.localeCompare(b.name))
+    .sort(staplesFirstThenName)
     .slice(0, MAX_VISIBLE_PROGRAM_EXERCISES)
 
   async function replaceSlot(

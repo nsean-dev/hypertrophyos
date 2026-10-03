@@ -341,7 +341,8 @@ export function ProgramFocusExerciseFields({
     .filter((exercise) => selectedIds.has(exercise.id) || normalizedQuery === '' || exercise.name.toLowerCase().includes(normalizedQuery))
     .sort((a, b) => {
       const selectedDifference = Number(selectedIds.has(b.id)) - Number(selectedIds.has(a.id))
-      return selectedDifference !== 0 ? selectedDifference : a.name.localeCompare(b.name)
+      // Stable sort: unselected lifts keep listFocusExerciseOptions' staples-first order.
+      return selectedDifference
     })
     .slice(0, MAX_VISIBLE_FOCUS_EXERCISES)
 
