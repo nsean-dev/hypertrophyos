@@ -1,5 +1,11 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+// Fraunces serif display face (self-hosted via @fontsource; CSP 'self'-friendly). Imported from JS,
+// not index.css: @tailwindcss/postcss inlines CSS @imports without rebasing their relative font
+// URLs, so Vite never bundled the font files and titles fell back to a generic serif.
+import '@fontsource/fraunces/400.css'
+import '@fontsource/fraunces/500.css'
+import '@fontsource/fraunces/600.css'
 import './index.css'
 import App from './App.tsx'
 import AppErrorBoundary from './ui/AppErrorBoundary'

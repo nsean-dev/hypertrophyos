@@ -77,7 +77,7 @@ Design docs live in **`docs/specs/`**. Private competitor research lives in `doc
 - ✅ **P1 — Tracker:** library, logging, rest timer, history, CSV import/export, Dexie. *(committed)*
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
-- ⬜ **P4 — Local-first parity & PWA:** work follows the user's current goal and relevant open GitHub issues (see *Autonomous loop rules*); no issue label is required. Background: `docs/specs/Free-First-Launch-Plan.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The upstream exercise-photo catalog remains checked in for local review but is excluded from public builds pending rights clearance; real-device install/quota/update/eviction validation remains.
+- ⬜ **P4 — Local-first parity & PWA:** agents pick work themselves (see *Autonomous loop rules*). Background: `docs/specs/Free-First-Launch-Plan.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The upstream exercise-photo catalog remains checked in for local review but is excluded from public builds pending rights clearance; real-device install/quota/update/eviction validation remains.
 - 🟡 **Native iOS (Capacitor):** in progress — scaffold, OS rest alerts, haptics, icon/launch art, simulator CI build done; signing/TestFlight, privacy manifest, and native file export remain (`docs/NATIVE_IOS.md`).
 - ⬜ **P5 — Platform & optional sync/community:** accounts/sync, Google Play, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
 - ⬜ **Content/data tasks:** enrich the remaining secondary-muscle rows, validate the bundled exercise-image catalog on real devices, and fill remaining instruction/mechanic/force metadata gaps.
@@ -101,13 +101,19 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 
 These guide autonomous work under the user's authorized goal. Explicit user instructions take precedence.
 
-1. **No `agent-ready` tag is required.** Work from the user's current goal and relevant open GitHub issues, preferring the oldest suitable issue. When no suitable issue exists, continue concrete work within the authorized goal; an empty issue queue or missing label is not a blocker. Do not invent unrelated tasks.
-2. **Do not open new review, audit, or regression-test tasks yourself.** If you notice a real problem, write it down as a proposed issue in your final message, and a human decides whether to file it.
-3. **One focused change per run.** Work on a branch, open a PR that references the issue when one exists, then stop. Never push directly to `main`.
+1. **Choose your own work; no label is required.** Take, in order: any open GitHub issue (oldest
+   first); otherwise the next open item in `PROGRESS.md` ("Open for the owner" excluded),
+   `docs/NATIVE_IOS.md`, or the P4 list above; otherwise the most valuable improvement you can find
+   by using the app at iPhone width (375px): bugs, confusing flows, wrong numbers, slow screens.
+2. **Ship things a lifter would notice.** Prefer fixes and features over audits. Do not spend a run
+   only on review notes, coverage-padding tests, or re-verifying finished work; add tests that pin
+   the behavior you change. Product-intent decisions still go to rule 5.
+3. **One focused change per run.** Work on a branch, open a PR describing the change (reference
+   the issue if there is one), then stop. Never push directly to `main`.
 4. **Done means GitHub CI is green on the PR.** If CI fails, you get at most two fix attempts, then stop and comment on the PR with what is blocking.
-5. **Design questions go to a human.** If a spec and the code disagree on product intent (not a plain bug), comment on the issue with the options and stop. Do not pick one yourself.
+5. **Design questions go to a human.** If a spec and the code disagree on product intent (not a plain bug), write the options in the issue, PR, or final message and stop. Do not pick one yourself.
 6. **`PROGRESS.md` gets one short entry per merged PR:** what changed and any decision made. No test-count reports or verification transcripts; CI records those.
-7. **Budget:** at most 5 runs per day. Stop early after two runs in a row that end without a merged PR.
+7. **Stop when stuck:** stop after two runs in a row that end without a merged PR, and say why.
 
 ## How Cowork ↔ Codex stay in sync
 

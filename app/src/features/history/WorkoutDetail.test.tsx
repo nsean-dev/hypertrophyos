@@ -554,7 +554,7 @@ describe('WorkoutDetail', () => {
     const longNoteElement = within(benchCard).getByText(
       (_content, element) => element?.textContent === `Note: ${longNote}`,
     )
-    expect(longNoteElement).toHaveClass('break-words', 'whitespace-pre-wrap')
+    expect(longNoteElement).toHaveClass('wrap-break-word', 'whitespace-pre-wrap')
     expect(within(rowCard).getByText('Note: row exercise only')).toBeVisible()
     expect(within(rowCard).queryByText(`Note: ${longNote}`)).not.toBeInTheDocument()
     expect(screen.getAllByText(/^Note:/)).toHaveLength(3)

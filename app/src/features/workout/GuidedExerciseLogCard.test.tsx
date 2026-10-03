@@ -215,7 +215,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard()
 
     const title = screen.getByRole('link', { name: longName })
-    expect(title).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    expect(title).toHaveClass('min-w-0', 'flex-1', 'wrap-break-word')
     expect(title).not.toHaveClass('truncate')
     expect(screen.getByText('0 sets').parentElement).toHaveClass('shrink-0')
   })

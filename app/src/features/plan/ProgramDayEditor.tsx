@@ -150,14 +150,14 @@ export function ProgramDayEditor({
             placeholder="Search exercises"
             aria-label={`Search exercises for ${program.name} ${templateId}`}
             disabled={exerciseBusy || replacementBusy != null || structuralBusy != null}
-            className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+            className="min-h-11 flex-1 rounded-sm bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
           />
           <select
             value={selectedExerciseId}
             onChange={(e) => setSelectedExerciseId(e.target.value)}
             aria-label={`Exercise to add to ${program.name} ${templateId}`}
             disabled={exerciseBusy || replacementBusy != null || structuralBusy != null}
-            className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+            className="min-h-11 flex-1 rounded-sm bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
           >
             <option value="">Choose exercise</option>
             {exerciseOptions.map((exercise) => (
@@ -208,7 +208,7 @@ export function ProgramDayEditor({
             return (
               <li key={slot.id} className="rounded-lg bg-surface-2 px-3 py-2">
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                  <p className="min-w-0 break-words text-sm font-medium text-ink">{exerciseName}</p>
+                  <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">{exerciseName}</p>
                   <div className="flex shrink-0 gap-1.5">
                     <Button
                       type="button"
@@ -228,7 +228,7 @@ export function ProgramDayEditor({
                       disabled={disabled || index === 0}
                       aria-label={`Move ${exerciseName} up`}
                       title="Move exercise up"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
                     >
                       <ChevronUpIcon className="h-4 w-4" />
                     </button>
@@ -239,7 +239,7 @@ export function ProgramDayEditor({
                       disabled={disabled || index === exercises.length - 1}
                       aria-label={`Move ${exerciseName} down`}
                       title="Move exercise down"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
                     >
                       <ChevronDownIcon className="h-4 w-4" />
                     </button>
@@ -250,7 +250,7 @@ export function ProgramDayEditor({
                       disabled={disabled}
                       aria-label={`Remove ${exerciseName} from program day`}
                       title="Remove exercise"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded bg-base-deep text-muted hover:text-danger disabled:opacity-30"
+                      className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
                     >
                       <TrashIcon className="h-4 w-4" />
                     </button>
@@ -317,7 +317,7 @@ export function ProgramDayEditor({
                             type="button"
                             onClick={() => void replaceSlot(slot.id, candidate.exercise.id, replacementScope)}
                             disabled={replacementBusy != null || structuralBusy != null || exerciseBusy}
-                            className="rounded-lg border border-ink/[0.08] bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                            className="rounded-lg border border-ink/8 bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
                           >
                             <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                             {candidate.reasons.length > 0 && (

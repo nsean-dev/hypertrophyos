@@ -640,7 +640,7 @@ export default function Library({
               )}
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="min-w-0 break-words text-sm font-semibold text-ink">{e.name}</p>
+                  <p className="min-w-0 wrap-break-word text-sm font-semibold text-ink">{e.name}</p>
                   <span className="ml-2 shrink-0 rounded-full bg-ink/5 px-2 py-1 text-xs font-medium capitalize text-ink">
                     {e.level}
                   </span>

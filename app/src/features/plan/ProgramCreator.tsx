@@ -334,7 +334,7 @@ export function ProgramCreator({
           </p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {starterPrograms.map((starter) => (
-              <div key={starter.slug} className="rounded-lg border border-ink/[0.08] bg-base-deep px-3 py-2.5">
+              <div key={starter.slug} className="rounded-lg border border-ink/8 bg-base-deep px-3 py-2.5">
                 <p className="text-sm font-semibold text-ink">{starter.name}</p>
                 <p className="mt-0.5 text-xs text-muted-deep">
                   {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} minutes

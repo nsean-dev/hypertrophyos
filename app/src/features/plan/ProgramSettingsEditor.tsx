@@ -242,7 +242,7 @@ export function ProgramEmphasisFields({
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-ink/[0.08] bg-surface-2 px-3 py-3">
+    <div className="flex flex-col gap-3 rounded-lg border border-ink/8 bg-surface-2 px-3 py-3">
       <div>
         <p className="text-sm font-semibold text-ink">Program muscle emphasis</p>
         <p className="mt-0.5 text-xs leading-5 text-muted-deep">
@@ -259,7 +259,7 @@ export function ProgramEmphasisFields({
             const blocked = points === 0 && focusPointsUsed >= PROGRAM_FOCUS_POINT_LIMIT
             return (
               <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-base-deep px-3 py-2">
-                <span className="min-w-0 flex-1 break-words text-sm text-ink">{muscle.name}</span>
+                <span className="min-w-0 flex-1 wrap-break-word text-sm text-ink">{muscle.name}</span>
                 <div className="flex items-center gap-2">
                   <Button
                     type="button"
@@ -383,10 +383,10 @@ export function ProgramFocusExerciseFields({
               disabled={disabled || (!selected && value.length >= MAX_FOCUS_EXERCISES)}
               onClick={() => toggle(exercise.id)}
               className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
-                selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
+                selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/8 bg-base-deep text-muted'
               }`}
             >
-              <span className="min-w-0 flex-1 break-words">{exercise.name}</span>
+              <span className="min-w-0 flex-1 wrap-break-word">{exercise.name}</span>
               <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                 {selected ? 'Selected' : 'Select'}
               </span>

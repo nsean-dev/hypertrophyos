@@ -252,7 +252,7 @@ export function TemplatePrescriptionForm({
           value={draft.targetSets}
           aria-label={`Sets for ${exerciseName}`}
           onChange={(e) => change('targetSets', e.target.value)}
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -268,7 +268,7 @@ export function TemplatePrescriptionForm({
           aria-label={`Target RIR for ${exerciseName}`}
           onChange={(e) => change('targetRir', e.target.value)}
           placeholder="optional"
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -282,7 +282,7 @@ export function TemplatePrescriptionForm({
           disabled={draft.targetDurationS.trim() !== ''}
           aria-label={`Reps for ${exerciseName}`}
           onChange={(e) => change('targetReps', e.target.value)}
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -297,7 +297,7 @@ export function TemplatePrescriptionForm({
           aria-label={`Minimum reps for ${exerciseName}`}
           onChange={(e) => change('minReps', e.target.value)}
           placeholder="optional"
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -312,7 +312,7 @@ export function TemplatePrescriptionForm({
           aria-label={`Maximum reps for ${exerciseName}`}
           onChange={(e) => change('maxReps', e.target.value)}
           placeholder="optional"
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -322,7 +322,7 @@ export function TemplatePrescriptionForm({
           disabled={draft.targetDurationS.trim() !== ''}
           aria-label={`Progression mode for ${exerciseName}`}
           onChange={(e) => change('progressionMode', e.target.value)}
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         >
           <option value="">Plan default</option>
           <option value="reps_first">Reps first</option>
@@ -336,7 +336,7 @@ export function TemplatePrescriptionForm({
           disabled={draft.targetDurationS.trim() !== ''}
           aria-label={`Set type for ${exerciseName}`}
           onChange={(e) => change('setType', e.target.value)}
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         >
           <option value="">Normal</option>
           {LOGGABLE_SET_TYPE_VALUES.filter((value) => value !== 'normal').map((value) => (
@@ -353,7 +353,7 @@ export function TemplatePrescriptionForm({
           aria-label={`Tempo notes for ${exerciseName}`}
           onChange={(e) => change('tempoNotes', e.target.value)}
           placeholder="e.g. 3-1-1"
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -376,7 +376,7 @@ export function TemplatePrescriptionForm({
            */
           aria-label={`Weight in kilograms for ${exerciseName}`}
           onChange={(e) => change('targetWeightKg', e.target.value)}
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
       </label>
       <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -390,11 +390,11 @@ export function TemplatePrescriptionForm({
           aria-label={`Duration for ${exerciseName}`}
           onChange={(e) => change('targetDurationS', e.target.value)}
           placeholder="optional for timed"
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
       </label>
       {supportsWarmup && draft.targetDurationS.trim() === '' && (
-        <div className="col-span-2 rounded border border-ink/10 bg-base-deep p-2 sm:col-span-12">
+        <div className="col-span-2 rounded-sm border border-ink/10 bg-base-deep p-2 sm:col-span-12">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
           <p className="ol-secondary font-semibold text-muted-deep">Warm-up plan</p>
@@ -436,7 +436,7 @@ export function TemplatePrescriptionForm({
                           itemIndex === index ? { ...item, reps: e.target.value } : item,
                         ),
                       }))}
-                      className="w-full rounded border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded-sm border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
                     />
                   </label>
                   <label className="text-eyebrow flex min-w-28 flex-1 flex-col gap-1 text-muted-deep">
@@ -455,7 +455,7 @@ export function TemplatePrescriptionForm({
                         ),
                       }))}
                       placeholder="bodyweight"
-                      className="w-full rounded border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
+                      className="w-full rounded-sm border border-ink/10 bg-surface px-2 py-1.5 text-xs text-ink"
                     />
                   </label>
                   <Button
@@ -488,7 +488,7 @@ export function TemplatePrescriptionForm({
           value={draft.restSeconds}
           aria-label={`Rest for ${exerciseName}`}
           onChange={(e) => change('restSeconds', e.target.value)}
-          className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+          className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
       </label>
       {draft.targetDurationS.trim() !== '' && (
@@ -502,7 +502,7 @@ export function TemplatePrescriptionForm({
               aria-label={`Round durations for ${exerciseName}`}
               onChange={(e) => change('roundDurationsS', e.target.value)}
               placeholder="e.g. 30, 45, 60"
-              className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+              className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
             />
           </label>
           <label className="ol-secondary flex flex-col gap-1 text-muted-deep">
@@ -514,7 +514,7 @@ export function TemplatePrescriptionForm({
               aria-label={`Round rest for ${exerciseName}`}
               onChange={(e) => change('roundRestSeconds', e.target.value)}
               placeholder="e.g. 15, 20, 25"
-              className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+              className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
             />
           </label>
         </>
@@ -527,7 +527,7 @@ export function TemplatePrescriptionForm({
             disabled={disabled || saving}
             aria-label={`Apply prescription for ${exerciseName}`}
             onChange={(e) => setScope(e.target.value as ProgramPrescriptionScope)}
-            className="w-full rounded border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
+            className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
           >
             <option value="this_day">This program day (selected exercise)</option>
             {currentCycleIndex != null && (

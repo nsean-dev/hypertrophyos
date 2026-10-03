@@ -156,7 +156,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
           placeholder={`Day ${days.length + 1}`}
           aria-label="New program day name"
           disabled={busyDay != null}
-          className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
+          className="min-h-11 flex-1 rounded-sm bg-base-deep px-3 py-2 text-xs text-ink disabled:opacity-50"
         />
         <Button
           type="button"
@@ -187,7 +187,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
             value={selectedTemplateId}
             onChange={(e) => setSelectedTemplateId(e.target.value)}
             aria-label="Saved workout to add as program day"
-            className="min-h-11 flex-1 rounded bg-base-deep px-3 py-2 text-xs text-ink"
+            className="min-h-11 flex-1 rounded-sm bg-base-deep px-3 py-2 text-xs text-ink"
           >
             <option value="">Add saved workout</option>
             {addableTemplateList.map(({ template, exerciseCount }) => (
@@ -276,7 +276,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     disabled={disabled || index === 0}
                     aria-label="Move day up"
                     title="Move day up"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
                   >
                     <ChevronUpIcon className="h-4 w-4" />
                   </button>
@@ -289,7 +289,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     disabled={disabled || index === days.length - 1}
                     aria-label="Move day down"
                     title="Move day down"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
                   >
                     <ChevronDownIcon className="h-4 w-4" />
                   </button>
@@ -324,7 +324,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     disabled={disabled || days.length <= 1}
                     aria-label="Delete day"
                     title="Delete day"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded bg-surface-2 text-muted hover:text-danger disabled:opacity-30"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-danger disabled:opacity-30"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>

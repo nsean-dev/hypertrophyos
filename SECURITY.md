@@ -18,14 +18,15 @@ Before publishing a release, audit the dependencies that ship to users:
 npm --prefix app audit --omit=dev --audit-level=high
 ```
 
-This reports zero vulnerabilities on current `main`. A full `npm audit` that
-includes development tooling also reports high-severity `braces` advisories
-([GHSA-vfj7-8cjw-p6xm](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm))
-reached through Tailwind CSS 3's file-watching dependencies. They run only at
-build time on this repository's own source and are not shipped; they clear with
-the Tailwind 4 decision tracked in issue #32.
+This reports zero vulnerabilities on current `main`. Since the Tailwind CSS 4
+upgrade, a full `npm audit` that includes development tooling reports no high
+findings; it shows moderate `uuid` advisories
+([GHSA-w5hq-g745-h8pq](https://github.com/advisories/GHSA-w5hq-g745-h8pq))
+reached only through `@capacitor/cli`'s Xcode project tooling, which runs at
+build time on this repository's own files and is not shipped.
 
 Earlier advisories, now patched, stay in the release record:
 
 - [PostCSS source-map path traversal advisory](https://github.com/advisories/GHSA-r28c-9q8g-f849)
 - [React Router RSC CSRF advisory](https://github.com/advisories/GHSA-qwww-vcr4-c8h2)
+- [braces stack-exhaustion advisory](https://github.com/advisories/GHSA-vfj7-8cjw-p6xm) (cleared by the Tailwind 4 upgrade)

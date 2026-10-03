@@ -1,187 +1,93 @@
-/* Fraunces serif display face (self-hosted via @fontsource — CSP 'self'-friendly). */
-@import '@fontsource/fraunces/400.css';
-@import '@fontsource/fraunces/500.css';
-@import '@fontsource/fraunces/600.css';
+@import 'tailwindcss';
 
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@theme {
+  --color-base: #1a1614;
+  --color-base-deep: #15110f;
+  --color-surface: #231f1c;
+  --color-surface-2: #2c2623;
+  --color-raised: #3a322e;
+  --color-ink: #f2ede8;
+  --color-muted: #b8ada4;
+  --color-muted-deep: #a2968e;
+  --color-accent: #86b0ff;
+  --color-accent-ink: #0f1830;
+  --color-success: #5bd58a;
+  --color-brand: #e85d00;
+  --color-focus: #2f3037;
+  --color-danger: #ff8f8b;
+  --color-danger-ink: #3a1113;
+  --color-danger-surface: #2a1a19;
+  --color-warning: #f5c26b;
 
-:root {
-  color-scheme: dark;
-}
+  --font-display: Fraunces, ui-serif, Georgia, serif;
+  --font-sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
+  --text-screen-title: 2.125rem;
+  --text-screen-title--line-height: 2.5rem;
+  --text-card-title: 1.25rem;
+  --text-card-title--line-height: 1.75rem;
+  --text-row-label: 0.875rem;
+  --text-row-label--line-height: 1.25rem;
+  --text-secondary: 0.75rem;
+  --text-secondary--line-height: 1.25rem;
+  --text-eyebrow: 0.6875rem;
+  --text-eyebrow--line-height: 1rem;
+  --text-numeric-readout: 2rem;
+  --text-numeric-readout--line-height: 2.5rem;
+  --text-button-label: 0.875rem;
+  --text-button-label--line-height: 1.25rem;
 
-body {
-  @apply bg-base text-ink antialiased;
-  font-family: theme('fontFamily.sans');
-}
+  --radius-card: 15px;
 
-/*
- * Native-app feel on iOS/Android home-screen installs.
- *
- * The shell is already app-shaped: a fixed header, one scrolling <main>, and a bottom tab bar (see
- * ui/Layout.tsx). These rules remove the remaining "this is a web page" tells:
- *
- * - The document itself never rubber-bands, so dragging on the header or tab bar cannot pull the
- *   whole chrome off-screen. <main> keeps its own native bounce but does not chain it to the page.
- * - No grey tap flash, no double-tap zoom on controls (pinch-zoom stays available for
- *   accessibility), and no iOS link-preview callout when a tab or button is long-pressed mid-set.
- * - UI chrome is not text-selectable, so a long press on a button does not start a selection.
- *   Inputs, textareas, and ordinary content text stay selectable.
- * - iOS does not inflate font sizes on rotation.
- */
-html {
-  -webkit-text-size-adjust: 100%;
-  text-size-adjust: 100%;
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-html,
-body {
-  overscroll-behavior: none;
-}
-
-main {
-  overscroll-behavior-y: contain;
-}
-
-button,
-a,
-summary,
-nav,
-header,
-[role='button'],
-[role='tab'] {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
+  --tracking-label: 0.08em;
 }
 
 /*
- * Safari can make a text field uneditable when an ancestor has user-select: none, so text entry is
- * restored explicitly. `label` is deliberately absent from the list above for the same reason.
- */
-input,
-textarea,
-[contenteditable='true'] {
-  -webkit-user-select: auto;
-  user-select: auto;
-}
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
 
-/*
- * Loading skeletons ("ghost" placeholders). A placeholder block in the shape of the content it
- * stands in for, with a soft highlight sweeping across it, reads as "arriving" rather than
- * "broken". Under prefers-reduced-motion the global rule below cuts the animation to one instant
- * iteration that ends with the highlight off-screen, so the blocks stay as static ghosts.
- */
-.ol-skeleton {
-  position: relative;
-  overflow: hidden;
-  border-radius: 0.375rem;
-  background-color: rgb(242 237 232 / 0.07);
-}
-
-.ol-skeleton::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgb(242 237 232 / 0.07) 50%, transparent);
-  animation: ol-shimmer 1.4s ease-in-out infinite;
-}
-
-@keyframes ol-shimmer {
-  to {
-    transform: translateX(100%);
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
   }
 }
 
-/*
- * Delayed reveal for loading states. Most loads here are IndexedDB reads or cached chunks that
- * finish in a few milliseconds, and a skeleton that flashes for one frame looks worse than none.
- * The placeholder is invisible for its first 180ms and only then fades in, so only a load slow
- * enough to notice ever shows one.
- */
-.ol-delayed-reveal {
-  animation: ol-reveal 200ms ease-out 180ms both;
-}
-
-@keyframes ol-reveal {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-/*
- * Screen changes crossfade through the View Transitions API (React Router's `viewTransition` on the
- * tab and header links; Safari 18+, Chrome 111+, instant elsewhere). The header and tab bar carry
- * their own transition names, so they stay put while only the page content fades, as in a native
- * tab switch. Kept short: a transition you notice waiting for is too long.
- */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation-duration: 160ms;
-  animation-timing-function: ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
-  }
-}
-
-/*
- * Press feedback. Native controls answer a touch immediately; without this a tap on a web button
- * gives no visible response until whatever it triggers finishes. Touch devices only (hover: none),
- * so desktop keeps its hover styles, and disabled controls never appear pressable. No transition:
- * iOS highlights instantly on touch-down, and a transition here would also override Tailwind's
- * `transition-colors` on Button (this selector outranks a single utility class).
- */
-@media (hover: none) {
-  button:not(:disabled):active,
-  a[href]:active,
-  summary:active,
-  [role='button']:not([aria-disabled='true']):active {
-    opacity: 0.6;
-  }
-}
-
-@layer components {
+@utility ol-screen-title {
   /*
    * Role-keyed type scale. Keep the semantic names at call sites so a screen title or numeric
    * readout cannot quietly drift just because one screen chose a different pixel utility. The
-   * role tokens themselves live in tailwind.config.js; these classes own only presentation, so
+   * role tokens themselves live in the @theme block above; these classes own only presentation, so
    * existing color/spacing utilities remain available where the same role needs a different tone.
    */
-  .ol-screen-title {
-    @apply font-display text-screen-title tracking-tight;
-  }
-  .ol-card-title {
-    @apply font-display text-card-title;
-  }
-  .ol-row-label {
-    @apply text-row-label font-medium;
-  }
-  .ol-secondary {
-    @apply text-secondary;
-  }
+  @apply font-display text-screen-title tracking-tight;
+}
+
+@utility ol-card-title {
+  @apply font-display text-card-title;
+}
+
+@utility ol-row-label {
+  @apply text-row-label font-medium;
+}
+
+@utility ol-secondary {
+  @apply text-secondary;
+}
+
+@utility eyebrow {
   /* Small UPPERCASE letter-spaced eyebrow label (e.g. "TODAY · PUSH/PULL/LEGS"). */
-  .eyebrow {
-    @apply text-eyebrow font-semibold uppercase tracking-label text-muted;
-  }
+  @apply text-eyebrow font-semibold uppercase tracking-label text-muted;
+}
+
+@utility ol-text-action {
   /*
    * Inline text action (a link that navigates, not a filled button).
    *
@@ -196,22 +102,183 @@ textarea,
    * survives without color perception, and unlike `::after` generated content it cannot leak a
    * stray glyph into the accessible name. Offset so it clears the descenders on letter-spaced caps.
    */
-  .ol-text-action {
-    @apply text-xs font-semibold uppercase tracking-label text-accent underline decoration-accent/40 underline-offset-4;
-  }
-  .ol-numeric-readout {
-    @apply font-display text-numeric-readout tabular-nums;
-  }
-  .ol-button-label {
-    @apply text-button-label font-semibold;
-  }
+  @apply text-xs font-semibold uppercase tracking-label text-accent underline decoration-accent/40 underline-offset-4;
+}
+
+@utility ol-numeric-readout {
+  @apply font-display text-numeric-readout tabular-nums;
+}
+
+@utility ol-button-label {
+  @apply text-button-label font-semibold;
+}
+
+@utility ol-card {
   /* Standard HypertrophyOS card: 15px radius, warm surface, hairline border. */
-  .ol-card {
-    @apply rounded-card border border-ink/[0.07] bg-surface;
-  }
+  @apply rounded-card border border-ink/[0.07] bg-surface;
+}
+
+@utility ol-pill {
   /* Pill button/chip. */
-  .ol-pill {
-    @apply inline-flex items-center gap-1.5 rounded-full border border-ink/[0.07] bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted;
+  @apply inline-flex items-center gap-1.5 rounded-full border border-ink/[0.07] bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted;
+}
+
+@layer utilities {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    @apply bg-base text-ink antialiased;
+    font-family: var(--font-sans);
+  }
+
+  /*
+ * Native-app feel on iOS/Android home-screen installs.
+ *
+ * The shell is already app-shaped: a fixed header, one scrolling <main>, and a bottom tab bar (see
+ * ui/Layout.tsx). These rules remove the remaining "this is a web page" tells:
+ *
+ * - The document itself never rubber-bands, so dragging on the header or tab bar cannot pull the
+ *   whole chrome off-screen. <main> keeps its own native bounce but does not chain it to the page.
+ * - No grey tap flash, no double-tap zoom on controls (pinch-zoom stays available for
+ *   accessibility), and no iOS link-preview callout when a tab or button is long-pressed mid-set.
+ * - UI chrome is not text-selectable, so a long press on a button does not start a selection.
+ *   Inputs, textareas, and ordinary content text stay selectable.
+ * - iOS does not inflate font sizes on rotation.
+ */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  main {
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  a,
+  summary,
+  nav,
+  header,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /*
+ * Safari can make a text field uneditable when an ancestor has user-select: none, so text entry is
+ * restored explicitly. `label` is deliberately absent from the list above for the same reason.
+ */
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: auto;
+    user-select: auto;
+  }
+
+  /*
+ * Loading skeletons ("ghost" placeholders). A placeholder block in the shape of the content it
+ * stands in for, with a soft highlight sweeping across it, reads as "arriving" rather than
+ * "broken". Under prefers-reduced-motion the global rule below cuts the animation to one instant
+ * iteration that ends with the highlight off-screen, so the blocks stay as static ghosts.
+ */
+  .ol-skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    background-color: rgb(242 237 232 / 0.07);
+  }
+
+  .ol-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(242 237 232 / 0.07) 50%,
+      transparent
+    );
+    animation: ol-shimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes ol-shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  /*
+ * Delayed reveal for loading states. Most loads here are IndexedDB reads or cached chunks that
+ * finish in a few milliseconds, and a skeleton that flashes for one frame looks worse than none.
+ * The placeholder is invisible for its first 180ms and only then fades in, so only a load slow
+ * enough to notice ever shows one.
+ */
+  .ol-delayed-reveal {
+    animation: ol-reveal 200ms ease-out 180ms both;
+  }
+
+  @keyframes ol-reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /*
+ * Screen changes crossfade through the View Transitions API (React Router's `viewTransition` on the
+ * tab and header links; Safari 18+, Chrome 111+, instant elsewhere). The header and tab bar carry
+ * their own transition names, so they stay put while only the page content fades, as in a native
+ * tab switch. Kept short: a transition you notice waiting for is too long.
+ */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 160ms;
+    animation-timing-function: ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+
+  /*
+ * Press feedback. Native controls answer a touch immediately; without this a tap on a web button
+ * gives no visible response until whatever it triggers finishes. Touch devices only (hover: none),
+ * so desktop keeps its hover styles, and disabled controls never appear pressable. No transition:
+ * iOS highlights instantly on touch-down, and a transition here would also override Tailwind's
+ * `transition-colors` on Button (this selector outranks a single utility class).
+ */
+  @media (hover: none) {
+    button:not(:disabled):active,
+    a[href]:active,
+    summary:active,
+    [role='button']:not([aria-disabled='true']):active {
+      opacity: 0.6;
+    }
   }
 }
 
@@ -236,9 +303,9 @@ textarea,
   a[href],
   summary
 ):focus-visible {
-  outline: 2px solid theme('colors.ink');
+  outline: 2px solid var(--color-ink);
   outline-offset: 3px;
-  box-shadow: 0 0 0 5px theme('colors.base-deep');
+  box-shadow: 0 0 0 5px var(--color-base-deep);
 }
 
 /*
