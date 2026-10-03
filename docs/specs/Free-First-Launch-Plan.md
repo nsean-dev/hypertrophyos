@@ -126,9 +126,12 @@ Account-sync exit criteria:
 
 ## App store path
 
-Do not start with the iOS App Store.
+**Superseded for iOS (2026-10-02):** the owner chose to ship an App Store app now, as a Capacitor
+wrapper around this same React + Dexie app (no rewrite; the web/PWA keeps working). See
+`docs/NATIVE_IOS.md`. The original reasoning below is kept for context and still applies to Google
+Play.
 
-Native stores are useful later, but they add cost and maintenance:
+Native stores add cost and maintenance:
 
 - Apple Developer Program currently costs $99/year.
 - Google Play Console currently has a one-time registration fee.
@@ -162,7 +165,7 @@ Continue in this order:
 3. Use the complete JSON backup/restore format as the seed contract for future sync.
 4. Design account sync against `Data-Model.md` before coding it.
 5. Choose the first sync backend only after the JSON backup shape survives real-device testing.
-6. Keep App Store/Google Play as P5+ platform work, not the first launch channel.
+6. Ship the iOS App Store app via Capacitor (`docs/NATIVE_IOS.md`, decided 2026-10-02); keep Google Play as later platform work.
 
 ## Cost facts to re-check before launch
 
