@@ -30,3 +30,21 @@ export function formatWeight(kg: number, units: Units, decimals = 1): string {
   // text and tests identical on every device; decimals still drop trailing zeros (105, not 105.0).
   return `${rounded.toLocaleString('en-US', { maximumFractionDigits: decimals })} ${units}`
 }
+
+// Body measurements are stored in cm; pound users enter and read them in inches.
+export const CM_PER_INCH = 2.54
+
+/** The length unit that goes with a weight unit: inches for pounds, centimeters for kilograms. */
+export function lengthUnit(units: Units): 'cm' | 'in' {
+  return units === 'kg' ? 'cm' : 'in'
+}
+
+/** Convert a stored cm value into the display length unit. */
+export function cmToDisplay(cm: number, units: Units): number {
+  return units === 'kg' ? cm : cm / CM_PER_INCH
+}
+
+/** Convert a length the user typed (cm or inches) back to cm for storage. */
+export function displayToCm(value: number, units: Units): number {
+  return units === 'kg' ? value : value * CM_PER_INCH
+}
