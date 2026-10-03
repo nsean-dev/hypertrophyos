@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -178,5 +178,12 @@ describe('iOS safe-area insets', () => {
     const header = container.querySelector('header')
     // max() so devices without an inset keep the original py-3 (0.75rem) spacing.
     expect(header?.className).toContain('pt-[max(0.75rem,env(safe-area-inset-top))]')
+  })
+
+  it('hides the wordmark below 360px so the header fits 320pt iPhones, keeping a named home button', () => {
+    renderLayout('/')
+    const home = screen.getByRole('button', { name: 'HypertrophyOS home' })
+    expect(within(home).getByText('HypertrophyOS').className).toContain('max-[359px]:hidden')
+    expect(home.className).toContain('min-w-0')
   })
 })

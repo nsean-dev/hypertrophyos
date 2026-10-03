@@ -75,15 +75,17 @@ export default function Layout() {
           variant="ghost"
           size="md"
           radius="md"
-          className="gap-2"
+          className="min-w-0 gap-2"
+          aria-label="HypertrophyOS home"
           onClick={() => navigate('/', { viewTransition: true })}
         >
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-brand text-white">
             <IconDumbbell className="h-4 w-4" />
           </span>
-          <span className="text-lg font-semibold tracking-tight text-ink">HypertrophyOS</span>
+          {/* Below 360px (320pt iPhones, Display Zoom) the wordmark would push Settings off-screen. */}
+          <span className="text-lg font-semibold tracking-tight text-ink max-[359px]:hidden">HypertrophyOS</span>
         </Button>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <NavLink
             to="/library"
             viewTransition
