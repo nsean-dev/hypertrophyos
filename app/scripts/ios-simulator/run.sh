@@ -43,6 +43,17 @@ xcodebuild -project "$verify_ios/App.xcodeproj" -scheme SimulatorVerification \
 verify_result=$?
 set -e
 tail -60 "$verify_out/xcode-test.log"
+python3 - "$verify_out" <<'PY'
+from pathlib import Path
+import sys
+out = Path(sys.argv[1])
+lines = (out / 'xcode-test.log').read_text().splitlines()
+summary = '\n'.join(line for line in lines if any(marker in line for marker in (
+    'error:', 'Test Case ', 'Executed ', '** TEST ', 'XCTSkip', 'skipped (',
+))) + '\n'
+(out / 'test-summary.txt').write_text(summary)
+print(summary)
+PY
 if verify_container="$(xcrun simctl get_app_container "$verify_device" com.hypertrophyos.app data)"; then
   mkdir -p "$verify_out/exported-files"
   find "$verify_container/Library/Caches" -maxdepth 1 -name 'simulator-*' -type f \

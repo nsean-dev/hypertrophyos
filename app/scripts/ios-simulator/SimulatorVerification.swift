@@ -65,9 +65,10 @@ final class SimulatorVerification: XCTestCase {
         if enable.waitForExistence(timeout: 3) {
             enable.tap()
             let allow = app.alerts.buttons["Allow"].firstMatch
-            XCTAssertTrue(allow.waitForExistence(timeout: 10))
-            allow.tap()
+            // XCTest's default interruption handler may already have accepted this prompt.
+            if allow.waitForExistence(timeout: 2) { allow.tap() }
         }
+        expectText("Alerts on")
         expectText("Pending alerts: 1")
         tap("Add 15 seconds")
         // Time spent accepting permission can shorten the requested extension slightly.
@@ -101,7 +102,7 @@ final class SimulatorVerification: XCTestCase {
 
     func testSaveToFilesWhenDestinationAvailable() throws {
         tap("JSON backup")
-        let saveToFiles = app.buttons["Save to Files"].firstMatch
+        let saveToFiles = app.cells["Save to Files"].firstMatch
         if !saveToFiles.isHittable { app.swipeUp() }
         XCTAssertTrue(saveToFiles.waitForExistence(timeout: 10))
         saveToFiles.tap()
