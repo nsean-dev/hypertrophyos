@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { isNativeApp } from '../../lib/platform'
 import { saveExportText } from '../../lib/saveExport'
 import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
 import {
@@ -41,6 +43,7 @@ export default function Settings({
   onLocalDataErased = () => window.location.reload(),
 }: { onLocalDataErased?: () => void } = {}) {
   const settings = useSettings()
+  const native = isNativeApp()
   const fileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
   const csvTriggerRef = useRef<HTMLButtonElement>(null)
@@ -477,7 +480,9 @@ export default function Settings({
         )}
       </section>
 
-      <section className="flex flex-col gap-3">
+      {/* Install, browser storage protection, and service-worker photo caches are browser concepts;
+          the native app is installed, keeps its own storage, and runs no service worker. */}
+      {!native && <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Install</h2>
         <p className="text-xs leading-5 text-muted-deep">
           HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
@@ -526,9 +531,9 @@ export default function Settings({
             </Button>
           </div>
         </div>
-      </section>
+      </section>}
 
-      <section className="flex flex-col gap-3">
+      {!native && <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Offline content</h2>
         <p className="text-xs leading-5 text-muted-deep">
           {EXERCISE_PHOTOS_AVAILABLE
@@ -547,7 +552,7 @@ export default function Settings({
           {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
         </Button>
         {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
-      </section>
+      </section>}
 
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Backup</h2>
@@ -590,9 +595,9 @@ export default function Settings({
         <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
           How HypertrophyOS handles data
         </a>
-        <a href="/third-party-notices.txt" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+        <Link to="/settings/licenses" className="self-start text-sm font-medium text-accent underline underline-offset-2">
           Open-source licenses
-        </a>
+        </Link>
         <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
           <h3 className="text-sm font-semibold text-ink">Erase this browser’s data</h3>
           <p className="mt-1 text-xs leading-5 text-muted-deep">

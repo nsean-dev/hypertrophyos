@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import type { ReactNode } from 'react'
 import '@testing-library/jest-dom/vitest'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -13,6 +14,7 @@ import Settings from './Settings'
 import { standardBarbellEquipmentKg } from '../../lib/plates'
 
 const mocks = vi.hoisted(() => ({
+  native: false,
   exportBackup: vi.fn<() => Promise<string>>(),
   exportCsv: vi.fn<() => Promise<string>>(),
   clearImportedWorkouts: vi.fn<() => Promise<number>>(),
@@ -42,6 +44,12 @@ const mocks = vi.hoisted(() => ({
     onboardingCompletedAt: null,
   },
 }))
+
+vi.mock('react-router', () => ({
+  Link: ({ to, children, ...rest }: { to: string; children: ReactNode }) => <a href={to} {...rest}>{children}</a>,
+}))
+
+vi.mock('../../lib/platform', () => ({ isNativeApp: () => mocks.native }))
 
 vi.mock('../../db/db', () => ({
   eraseLocalUserData: mocks.eraseLocalData,
@@ -855,5 +863,25 @@ describe('Settings barbell unit nudge', () => {
     mocks.plan = { ...kgPlan, availablePlatesKg: [20, 10, 5] }
     render(<Settings />)
     expect(screen.queryByRole('button', { name: /Use standard (kg|lb) plates/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Settings in the native iOS app', () => {
+  afterEach(() => {
+    mocks.native = false
+  })
+
+  it('opens the license notices inside the app instead of a bare text file', () => {
+    render(<Settings />)
+    expect(screen.getByRole('link', { name: 'Open-source licenses' })).toHaveAttribute('href', '/settings/licenses')
+  })
+
+  it('hides browser-only install, storage-protection, and photo-cache controls', () => {
+    mocks.native = true
+    render(<Settings />)
+    expect(screen.queryByRole('heading', { name: 'Install' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Protect local data/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Clear saved exercise photos' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Export backup' })).toBeVisible()
   })
 })
