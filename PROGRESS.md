@@ -6,6 +6,8 @@ transcripts — CI and commit messages record those.*
 
 ## Decisions on record
 
+- **Issue labels are optional** (2026-10-03, owner instruction): continue work within the user's
+  authorized goal without requiring an `agent-ready` tag or an existing issue.
 - **Strength rep range is 4–6** (issue #5): `GENERATOR_CONFIG.repRanges.strength` and
   `Workout-Generator-Spec.md` agree.
 - **Exercise photos are withheld from public builds** until their rights are cleared; the local
