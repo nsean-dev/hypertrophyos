@@ -65,6 +65,9 @@ const mocks = vi.hoisted(() => ({
   ],
 }))
 
+// Mark one non-alphabetical-first lift as a staple so list ordering is observable.
+vi.mock('../../lib/stapleExercises', () => ({ isStapleExercise: (id: string) => id === 'overhead' }))
+
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
 }))
@@ -548,6 +551,12 @@ describe('PlanScreen plan input edges', () => {
         'How much to rotate vs. repeat exercises. Favor eligible lifts not used recently when possible.',
       ),
     ).toBeVisible()
+  })
+
+  it('lists staple focus lifts first instead of re-sorting them alphabetically', () => {
+    render(<PlanScreen />)
+    const choices = within(screen.getByLabelText('Focus exercise choices')).getAllByRole('button')
+    expect(choices[0]).toHaveAccessibleName('Select Barbell Overhead Press as focus exercise')
   })
 
   it('searches and persists selected focus lifts, including deselection', async () => {
