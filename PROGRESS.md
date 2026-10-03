@@ -18,6 +18,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-03 — Train home order:** saved and recent workouts now come before the built-in on-demand
+  catalog (they started ~5 phone screens down); native-app wording for the local-data reminder.
 - **2026-10-02 — App Store listing draft:** `docs/APP_STORE_LISTING.md` (copy, keywords, "Data Not
   Collected" privacy answers, review notes, screenshot list). A hosted privacy-policy URL is still needed.
 - **2026-10-02 — Native Settings copy:** in the iOS app, browser install/storage/photo-cache

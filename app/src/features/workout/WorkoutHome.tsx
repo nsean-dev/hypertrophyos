@@ -61,6 +61,7 @@ import {
 } from '../../ui/widgets'
 import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { GENERATOR_CONFIG } from '../../engines/generator'
+import { isNativeApp } from '../../lib/nativeRestAlert'
 import { usePlanConfig, useRecentExerciseTimestamps, useRecovery, useSettings } from '../../ui/hooks'
 import type { PlanConfig } from '../../types'
 
@@ -790,16 +791,6 @@ export default function WorkoutHome() {
         </section>
       )}
 
-      <OnDemandWorkoutSection
-        workouts={onDemandWorkouts}
-        onStartWorkout={(slug) => {
-          void startOnDemand(slug)
-        }}
-        disabled={activeWorkout != null || skippingProgram != null || workoutStartPending}
-        startingSlug={startingOnDemand}
-        errorMessage={onDemandError}
-      />
-
       <section className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-3">
           <p className="eyebrow">Saved workouts</p>
@@ -1001,12 +992,24 @@ export default function WorkoutHome() {
         )}
       </div>
 
+      {/* The built-in catalog comes after the lifter's own saved and recent workouts. */}
+      <OnDemandWorkoutSection
+        workouts={onDemandWorkouts}
+        onStartWorkout={(slug) => {
+          void startOnDemand(slug)
+        }}
+        disabled={activeWorkout != null || skippingProgram != null || workoutStartPending}
+        startingSlug={startingOnDemand}
+        errorMessage={onDemandError}
+      />
+
       {recentSorted.length > 0 && (
         <section className="rounded-card border border-accent/30 bg-focus p-4">
           <p className="eyebrow text-accent">Local data</p>
           <p className="mt-2 text-sm text-muted">
-            Your log is saved on this device. Export a full backup before clearing browser data,
-            changing devices, or switching domains.
+            {isNativeApp()
+              ? 'Your log is saved in the app on this iPhone. Export a full backup before deleting the app or moving to a new phone.'
+              : 'Your log is saved on this device. Export a full backup before clearing browser data, changing devices, or switching domains.'}
           </p>
           <LinkButton to="/settings" size="sm" className="mt-3 uppercase tracking-label">
             Open Settings

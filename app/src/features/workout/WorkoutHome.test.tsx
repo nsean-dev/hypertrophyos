@@ -578,6 +578,14 @@ describe('WorkoutHome paused sessions', () => {
     }
   })
 
+  it('lists saved and recent workouts before the built-in catalog', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([])
+    render(<WorkoutHome />)
+    const saved = screen.getByText('Saved workouts')
+    const catalog = screen.getAllByText('On-demand workouts', { exact: false })[0]
+    expect(saved.compareDocumentPosition(catalog) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('reports a blocked muscle request without offering a retry that would fail again', async () => {
     const blocked = new WorkoutRequestBlockedError('Chest (0%) is still recovering.')
     mocks.generateAndCreateWorkout.mockRejectedValueOnce(blocked)
