@@ -18,6 +18,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-03 — Agents pick their own work:** the `agent-ready` label requirement is removed from
+  `AGENTS.md`; Codex chooses from open issues, open items, or improvements it finds, favouring
+  user-visible changes, still via branch + PR + green CI.
 - **2026-10-03 — Train home order:** saved and recent workouts now come before the built-in on-demand
   catalog (they started ~5 phone screens down); native-app wording for the local-data reminder.
 - **2026-10-03 — Review fixes (#40–#52):** CSV re-import skips sets already in history (spec
