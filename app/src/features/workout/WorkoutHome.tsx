@@ -42,6 +42,7 @@ import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { Button, LinkButton } from '../../ui'
 import { reportError, surface } from '../../ui/errors'
 import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
+import { recoveryStatus } from '../../lib/recoveryThreshold'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import { ChevronDownIcon, ChevronUpIcon, PlayIcon, TrashIcon } from '../../ui/icons'
@@ -1246,8 +1247,9 @@ function MusclePickerChips({
       {MUSCLE_GROUPS.map((muscle) => {
         const selected = selectedMuscleIds.includes(muscle.id)
         const pct = recovery?.find((r) => r.muscleGroupId === muscle.id)?.recoveredPct
-        const rounded = pct == null ? null : Math.round(pct)
-        const recovering = rounded != null && rounded < threshold
+        const status = pct == null ? null : recoveryStatus(pct, threshold)
+        const rounded = status?.shownPct ?? null
+        const recovering = status?.recovering === true
         return (
           <Button
             variant={selected ? 'selected' : 'outline'}
