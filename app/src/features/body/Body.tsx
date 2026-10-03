@@ -19,7 +19,7 @@ import { MUSCLE_GROUPS, REGION_LABELS } from '../../lib/muscleMap'
 import { localDateInputToMs, localDayKey } from '../../lib/date'
 import { filterRowsAt, isWorkoutVisibleAt } from '../../lib/historyTime'
 import { parseNonNegative } from '../../lib/num'
-import { displayToKg, formatWeight, kgToDisplay } from '../../lib/units'
+import { cmToDisplay, displayToCm, displayToKg, formatWeight, kgToDisplay, lengthUnit } from '../../lib/units'
 import { surface, reportError } from '../../ui/errors'
 import Sparkline from '../../ui/Sparkline'
 import EmptyState from '../../ui/EmptyState'
@@ -178,6 +178,15 @@ function parseMetric(value: string): number | null {
   return value.trim() === '' ? null : parseNonNegative(value)
 }
 
+function displayLengthInputToCm(value: string, units: Units): number | null {
+  const n = parseMetric(value)
+  return n == null ? null : displayToCm(n, units)
+}
+
+function formatLength(cm: number, units: Units): string {
+  return `${Number(cmToDisplay(cm, units).toFixed(1))} ${lengthUnit(units)}`
+}
+
 function displayWeightInputToKg(value: string, units: Units): number | null {
   const n = parseMetric(value)
   return n == null ? null : displayToKg(n, units)
@@ -318,11 +327,11 @@ function BodyCompositionView() {
       loggedAt,
       bodyweightKg,
       bodyFatPct: parseMetric(form.bodyFat),
-      chestCm: parseMetric(form.chest),
-      waistCm: parseMetric(form.waist),
-      hipsCm: parseMetric(form.hips),
-      armCm: parseMetric(form.arm),
-      thighCm: parseMetric(form.thigh),
+      chestCm: displayLengthInputToCm(form.chest, units),
+      waistCm: displayLengthInputToCm(form.waist, units),
+      hipsCm: displayLengthInputToCm(form.hips, units),
+      armCm: displayLengthInputToCm(form.arm, units),
+      thighCm: displayLengthInputToCm(form.thigh, units),
       note: form.note,
     }
     const hasValue =
@@ -358,9 +367,9 @@ function BodyCompositionView() {
         />
         <MetricStat
           label="Waist"
-          value={latestWaist == null ? '—' : `${Number(latestWaist.toFixed(1))} cm`}
-          previous={previousWaist}
-          suffix=" cm"
+          value={latestWaist == null ? '—' : formatLength(latestWaist, units)}
+          previous={previousWaist == null ? null : cmToDisplay(previousWaist, units)}
+          suffix={` ${lengthUnit(units)}`}
         />
         <div className="ol-card p-4">
           <p className="eyebrow mb-1">Entries</p>
@@ -430,11 +439,11 @@ function BodyCompositionView() {
             suffix="%"
             max={100}
           />
-          <BodyMetricInputField label="Chest" value={form.chest} onChange={(chest) => updateForm({ chest })} suffix="centimeters" />
-          <BodyMetricInputField label="Waist" value={form.waist} onChange={(waist) => updateForm({ waist })} suffix="centimeters" />
-          <BodyMetricInputField label="Hips" value={form.hips} onChange={(hips) => updateForm({ hips })} suffix="centimeters" />
-          <BodyMetricInputField label="Arm" value={form.arm} onChange={(arm) => updateForm({ arm })} suffix="centimeters" />
-          <BodyMetricInputField label="Thigh" value={form.thigh} onChange={(thigh) => updateForm({ thigh })} suffix="centimeters" />
+          <BodyMetricInputField label="Chest" value={form.chest} onChange={(chest) => updateForm({ chest })} suffix={units === 'kg' ? 'centimeters' : 'inches'} />
+          <BodyMetricInputField label="Waist" value={form.waist} onChange={(waist) => updateForm({ waist })} suffix={units === 'kg' ? 'centimeters' : 'inches'} />
+          <BodyMetricInputField label="Hips" value={form.hips} onChange={(hips) => updateForm({ hips })} suffix={units === 'kg' ? 'centimeters' : 'inches'} />
+          <BodyMetricInputField label="Arm" value={form.arm} onChange={(arm) => updateForm({ arm })} suffix={units === 'kg' ? 'centimeters' : 'inches'} />
+          <BodyMetricInputField label="Thigh" value={form.thigh} onChange={(thigh) => updateForm({ thigh })} suffix={units === 'kg' ? 'centimeters' : 'inches'} />
         </div>
         <textarea
           value={form.note}
@@ -755,7 +764,7 @@ function formatMetricLine(metric: BodyMetric, units: Units): string {
   if (metric.bodyFatPct != null) parts.push(`${Number(metric.bodyFatPct.toFixed(1))}% fat`)
   for (const { key, label } of MEASUREMENTS) {
     const value = metric[key]
-    if (value != null) parts.push(`${label} ${Number(value.toFixed(1))} cm`)
+    if (value != null) parts.push(`${label} ${formatLength(value, units)}`)
   }
   return parts.length ? parts.join(' · ') : 'Note only'
 }

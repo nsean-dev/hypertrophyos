@@ -235,6 +235,8 @@ Local body-composition snapshot. These records power the Body tab's weight/body-
 | hips_cm | float? | optional measurement |
 | arm_cm | float? | optional measurement |
 | thigh_cm | float? | optional measurement |
+
+Measurements are stored in centimeters. Like weight (stored kg, shown in the user's unit), they are displayed and entered in inches when `Settings.units` is `lb` (1 in = 2.54 cm) and in centimeters for `kg`.
 | note | text? | optional local note |
 
 Body composition is evaluated as history, not as a forecast: future-dated imported or manually entered

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { kgToLb, lbToKg, kgToDisplay, displayToKg, formatWeight } from './units'
+import { kgToLb, lbToKg, kgToDisplay, displayToKg, formatWeight, cmToDisplay, displayToCm, lengthUnit } from './units'
 
 describe('units', () => {
   it('converts kg to lb and back', () => {
@@ -29,5 +29,16 @@ describe('formatWeight grouping', () => {
     expect(formatWeight(1800, 'kg', 0)).toBe('1,800 kg')
     expect(formatWeight(47.628, 'lb', 1)).toBe('105 lb')
     expect(formatWeight(52.5, 'kg', 1)).toBe('52.5 kg')
+  })
+})
+
+describe('body measurement lengths', () => {
+  it('shows inches for pound users and keeps centimeters for kilogram users', () => {
+    expect(lengthUnit('lb')).toBe('in')
+    expect(lengthUnit('kg')).toBe('cm')
+    expect(cmToDisplay(81.28, 'lb')).toBeCloseTo(32)
+    expect(cmToDisplay(81.28, 'kg')).toBe(81.28)
+    expect(displayToCm(32, 'lb')).toBeCloseTo(81.28)
+    expect(displayToCm(80, 'kg')).toBe(80)
   })
 })

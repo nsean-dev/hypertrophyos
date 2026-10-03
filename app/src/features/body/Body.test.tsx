@@ -365,14 +365,16 @@ describe('Body metric and date input boundaries', () => {
     const inputs = screen.getAllByRole('spinbutton')
     await user.type(inputs[0] as HTMLElement, '220.5')
     await user.type(inputs[1] as HTMLElement, '0')
-    await user.type(inputs[2] as HTMLElement, '82.5')
+    await user.type(inputs[2] as HTMLElement, '32.5')
     await user.click(screen.getByRole('button', { name: 'Save' }))
 
     await waitFor(() => expect(createBodyMetric).toHaveBeenCalledTimes(1))
     const input = vi.mocked(createBodyMetric).mock.calls[0]?.[0]
     expect(input?.bodyweightKg).toBeCloseTo(220.5 * 0.45359237, 5)
     expect(input?.bodyFatPct).toBe(0)
-    expect(input?.chestCm).toBe(82.5)
+    // Pound users type measurements in inches; storage stays centimeters.
+    expect(screen.getByLabelText(/Chest/)).toBeInTheDocument()
+    expect(input?.chestCm).toBeCloseTo(32.5 * 2.54, 5)
     expect(input?.loggedAt).toBe(morning)
     expect(localDayKey(input?.loggedAt ?? 0)).toBe(localDayKey(morning))
   })
@@ -387,6 +389,16 @@ describe('Body metric and date input boundaries', () => {
 
     expect(createBodyMetric).not.toHaveBeenCalled()
     expect(screen.getByText('Use non-negative numbers for body metrics.')).toBeVisible()
+  })
+
+  it('shows stored centimeter measurements in inches for a pound user', () => {
+    const now = Date.now()
+    mockCompositionQueries([{ ...metric('today', now, 80), waistCm: 81.28 }], 'lb')
+
+    renderBody({ initialEntry: '/body?view=composition' })
+
+    expect(screen.getAllByText('32 in').length).toBeGreaterThan(0)
+    expect(screen.queryByText(/81\.3 cm/)).not.toBeInTheDocument()
   })
 
   it('keeps local-today metrics visible while excluding future rows from composition', () => {
