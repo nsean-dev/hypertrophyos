@@ -7,14 +7,10 @@ The exercise library is based on
 repository declares the [Unlicense](https://unlicense.org/) for its original
 work. This does not establish rights to images inherited from another source.
 
-The locally checked-in exercise images under `app/public/exercise-images/` come
-from upstream commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49`. They are
-excluded from distributable builds while their rights are reviewed. The legacy
-jsDelivr path is retained only for cleanup of older runtime caches.
-The [original source's image
-guide](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images)
-warns that its author did not own the images' copyright. Photo rights remain
-unverified; see `LICENSES.md`. This attribution is not a permission grant.
+The upstream exercise photos were removed from this repository because their
+copyright was never established; the exercise text data above is what remains.
+Any future exercise images are AI-generated and owner-reviewed
+(`docs/EXERCISE_IMAGES.md`).
 
 ## Typography
 

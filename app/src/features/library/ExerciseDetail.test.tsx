@@ -8,6 +8,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import type { Exercise } from '../../types'
 import ExerciseDetail from './ExerciseDetail'
 
+// These tests cover the photo plumbing, which stays in place while photos are switched off.
+vi.mock('../../lib/exercisePhotos', () => ({ EXERCISE_PHOTOS_AVAILABLE: true }))
+
 const routerMocks = vi.hoisted(() => ({
   navigate: vi.fn(),
   params: { exerciseId: undefined as string | undefined },

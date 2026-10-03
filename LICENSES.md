@@ -10,19 +10,14 @@ HypertrophyOS. The application source code is MIT-licensed; see `LICENSE`.
   whose repository declares the [Unlicense](https://unlicense.org/) for its
   original work. That repository's license notice does not establish rights
   to every third-party asset it contains.
-- The locally checked-in exercise images under `app/public/exercise-images/`
-  are copied from upstream commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49`.
-  Distributable builds omit them. The legacy jsDelivr path is retained only
-  for transition cleanup of older runtime caches.
+- The upstream exercise photos were **removed** from this repository
+  (2026-10-03); none are bundled or distributed. Replacements must be
+  AI-generated and individually reviewed under `docs/EXERCISE_IMAGES.md`.
 - The pinned source [credits wrkout/exercises.json as its original
-  dataset](https://github.com/yuhonas/free-exercise-db/blob/b0eed061e1c832b3ed815fbaa4b45b3cdc14df49/README.md).
-  That project's [exercise-image contribution
-  guide](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images)
-  says its images were collected from the internet and that the project author
-  did not own their copyright. We have not established permission for the
-  bundled photos. Do **not** describe them as verified Unlicense/public-domain
-  images. Public distribution needs rights review, permission, rights-cleared
-  replacements, or a photo-free build; current public builds use the last option.
+  dataset](https://github.com/yuhonas/free-exercise-db/blob/b0eed061e1c832b3ed815fbaa4b45b3cdc14df49/README.md),
+  whose [image guide](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images)
+  says its photos were collected from the internet and not owned by the
+  author. That is why they were removed.
 
 ## Font
 

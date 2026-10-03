@@ -4,6 +4,9 @@ import { runInNewContext } from 'node:vm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cacheImageUrls, RUNTIME_CACHE_NAME } from '../src/lib/offlineImages'
 
+// cacheImageUrls seeds the photo an older build cached; photos are switched off in this build.
+vi.mock('../src/lib/exercisePhotos', () => ({ EXERCISE_PHOTOS_AVAILABLE: true }))
+
 const SERVICE_WORKER_SOURCE = readFileSync(join(process.cwd(), 'public/sw.js'), 'utf8')
 
 afterEach(() => {

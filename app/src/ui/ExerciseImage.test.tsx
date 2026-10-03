@@ -5,6 +5,9 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ExerciseImage from './ExerciseImage'
 
+// These tests cover the photo plumbing, which stays in place while photos are switched off.
+vi.mock('../lib/exercisePhotos', () => ({ EXERCISE_PHOTOS_AVAILABLE: true }))
+
 const imageUrlMock = vi.hoisted(() => vi.fn((path: string) => `/test-images/${path}`))
 
 vi.mock('../db/content', () => ({

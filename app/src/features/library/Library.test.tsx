@@ -12,6 +12,9 @@ import type { Exercise } from '../../types'
 import { useCompletedExerciseCounts } from './useCompletedExerciseCounts'
 import Library from './Library'
 
+// These tests cover the photo plumbing, which stays in place while photos are switched off.
+vi.mock('../../lib/exercisePhotos', () => ({ EXERCISE_PHOTOS_AVAILABLE: true }))
+
 const testData = vi.hoisted(() => {
   const press: Exercise = {
     id: 'incline-dumbbell-press',
