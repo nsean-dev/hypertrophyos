@@ -18,6 +18,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-02 — iOS CI:** `.github/workflows/ios.yml` compiles the iOS app on a GitHub macOS
+  runner.
 - **2026-10-02 — iOS icon and launch screen:** `app/scripts/generate-ios-icon.py` draws the App Store
   icon and launch images; status bar style set.
 - **2026-10-02 — Native haptics:** `lib/haptics.ts` gives a tap on set logged and on rest complete in
