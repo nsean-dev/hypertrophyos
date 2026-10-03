@@ -15,6 +15,8 @@ const config: CapacitorConfig = {
   plugins: {
     SplashScreen: { launchAutoHide: true, backgroundColor: '#1A1614', showSpinner: false },
     LocalNotifications: { iconColor: '#86B0FF' },
+    // 'DARK' = light status-bar text, for the app's dark surfaces.
+    StatusBar: { style: 'DARK', backgroundColor: '#1A1614' },
   },
 }
 
