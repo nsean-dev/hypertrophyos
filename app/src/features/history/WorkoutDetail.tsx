@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
@@ -396,7 +397,7 @@ export default function WorkoutDetail() {
           {workout.completedAt ? new Date(workout.completedAt).toLocaleString() : ''}
         </p>
         <div className="mt-2 flex gap-4 text-xs text-muted">
-          <span>{blocks.length} exercises</span>
+          <span>{plural(blocks.length, 'exercise')}</span>
           {workout.completedAt != null
             ? <span>{formatWeight(volume, settings.units, 0)} volume</span>
             : <span>{workout.status === 'in_progress' ? 'In-progress prescription' : 'Planned prescription'}</span>}

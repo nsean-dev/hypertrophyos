@@ -170,7 +170,7 @@ export default function RestTimer({
     }
     // Finished while we were gone: surface the completed state, but do not replay the alarm -
     // buzzing about a rest period that ended minutes ago is noise, not a cue.
-    clearRestTimer()
+    forgetDeadline()
     setRestoredElapsedSeconds(restored.agoSeconds)
     remainingRef.current = 0
     setRemaining(0)

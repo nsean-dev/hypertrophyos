@@ -37,10 +37,30 @@ export async function requestNativeAlertPermission(): Promise<BrowserNotificatio
   }
 }
 
-export async function scheduleNativeRestAlert(deadlineMs: number): Promise<void> {
-  if (!isNativeApp() || !Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) return
-  try {
+/*
+ * Every alert operation runs through one queue, and each new request bumps a generation. Without
+ * this, a schedule (cancel, then schedule) and a Skip's cancel could interleave on the native
+ * bridge as cancel, cancel, schedule, so a skipped or paused rest would still alert at its old
+ * deadline. A schedule that a later call has superseded drops its schedule step.
+ */
+let alertQueue: Promise<void> = Promise.resolve()
+let alertGeneration = 0
+
+function enqueue(operation: () => Promise<void>): Promise<void> {
+  const run = alertQueue.then(operation).catch(() => {
+    // Permission not granted, nothing pending, or OS refusal: the in-app countdown still works.
+  })
+  alertQueue = run
+  return run
+}
+
+export function scheduleNativeRestAlert(deadlineMs: number): Promise<void> {
+  if (!isNativeApp() || !Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) return Promise.resolve()
+  const generation = ++alertGeneration
+  return enqueue(async () => {
+    if (generation !== alertGeneration) return
     await LocalNotifications.cancel({ notifications: [{ id: REST_ALERT_NOTIFICATION_ID }] })
+    if (generation !== alertGeneration) return
     await LocalNotifications.schedule({
       notifications: [{
         id: REST_ALERT_NOTIFICATION_ID,
@@ -49,16 +69,13 @@ export async function scheduleNativeRestAlert(deadlineMs: number): Promise<void>
         schedule: { at: new Date(deadlineMs), allowWhileIdle: true },
       }],
     })
-  } catch {
-    // Permission not granted or OS refusal: the in-app countdown still works.
-  }
+  })
 }
 
-export async function cancelNativeRestAlert(): Promise<void> {
-  if (!isNativeApp()) return
-  try {
+export function cancelNativeRestAlert(): Promise<void> {
+  if (!isNativeApp()) return Promise.resolve()
+  alertGeneration++
+  return enqueue(async () => {
     await LocalNotifications.cancel({ notifications: [{ id: REST_ALERT_NOTIFICATION_ID }] })
-  } catch {
-    // Nothing pending, or the OS refused; either way there is no alert to clean up.
-  }
+  })
 }

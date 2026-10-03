@@ -12,6 +12,7 @@ import ActiveWorkout from './ActiveWorkout'
 const mocks = vi.hoisted(() => ({
   completeWorkout: vi.fn(),
   deleteWorkout: vi.fn(),
+  endRestForWorkout: vi.fn(),
   groupWorkoutExercises: vi.fn(),
   getExercise: vi.fn(),
   navigate: vi.fn(),
@@ -222,6 +223,8 @@ vi.mock('./ActivityLogCard', () => ({
     </div>
   ),
 }))
+
+vi.mock('../../lib/restSession', () => ({ endRestForWorkout: mocks.endRestForWorkout }))
 
 vi.mock('./RestTimer', () => ({
   default: ({ seconds, workoutId }: { seconds: number; workoutId: string }) => (
@@ -475,7 +478,7 @@ describe('ActiveWorkout finish flow', () => {
 
     renderWorkout()
 
-    expect(screen.getByText('1 exercises')).toBeVisible()
+    expect(screen.getByText('1 exercise')).toBeVisible()
     expect(screen.getByText('0 kg volume')).toBeVisible()
 
     const finishTrigger = screen.getByRole('button', { name: 'Finish workout' })
@@ -492,6 +495,8 @@ describe('ActiveWorkout finish flow', () => {
       expect(mocks.navigate).toHaveBeenCalledWith(`/log/${workout.id}`)
     })
     expect(mocks.completeWorkout).toHaveBeenCalledOnce()
+    // A rest still running must not alert after the workout is finished.
+    expect(mocks.endRestForWorkout).toHaveBeenCalledWith(workout.id)
   })
 
   it('closes the finish confirmation with Escape and returns focus to its trigger', async () => {

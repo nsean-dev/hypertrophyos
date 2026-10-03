@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from 'react'
+import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, useSearchParams } from 'react-router'
 import { EQUIPMENT, EXERCISES, imageUrl, normalizeSearchText } from '../../db/content'
@@ -224,7 +225,7 @@ export default function Library({
           <span className="text-xs text-muted-deep">
             {completionCounts === undefined
               ? 'Sorting exercise history...'
-              : `Showing ${results.length} of ${matchCount} exercises`}
+              : `Showing ${results.length} of ${plural(matchCount, 'exercise')}`}
           </span>
         </div>
         {/*
@@ -267,7 +268,7 @@ export default function Library({
                   : offlineImageStatus === 'partial' ? 'Partially saved'
                     : offlineImageStatus === 'error' ? 'Retry needed'
                       : offlineImageStatus === 'unsupported' ? 'Unavailable'
-                        : `${offlineExercises.length} exercises`}
+                        : plural(offlineExercises.length, 'exercise')}
             </span>
           </Button>
           <div
