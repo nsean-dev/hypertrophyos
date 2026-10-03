@@ -197,7 +197,7 @@ export default function Targets() {
       <Overview summary={summary} daysLeft={daysLeft} />
 
       <div className="flex gap-2.5">
-        <Stat value={formatSetCount(summary.completed)} label="Sets logged" />
+        <Stat value={formatSetCount(summary.completed)} label="Target sets credited" />
         <Stat value={`${summary.goalsHit}/${summary.muscleCount}`} label="Goals hit" />
         <Stat value={daysLeft} label="Days left" />
       </div>

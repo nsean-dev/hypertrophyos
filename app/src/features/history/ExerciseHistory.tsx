@@ -143,7 +143,7 @@ export default function ExerciseHistory() {
         Back
       </Button>
       <h1 className="ol-screen-title text-ink">{exercise.name}</h1>
-      <p className="-mt-2 text-xs text-muted-deep">{list.length} logged workouts</p>
+      <p className="-mt-2 text-xs text-muted-deep">{list.length} logged {list.length === 1 ? 'workout' : 'workouts'}</p>
 
       <TrendChart title="Est. 1RM trend" series={series} weeks={weeks} onWeeks={setWeeks} format={e1} />
 

@@ -142,7 +142,7 @@ export default function Log() {
           <div className="grid grid-cols-3 gap-2 text-center">
             <div>
               <p className="ol-numeric-readout text-ink">{ach.totalWorkouts}</p>
-              <p className="ol-secondary text-muted-deep">workouts</p>
+              <p className="ol-secondary text-muted-deep">{ach.totalWorkouts === 1 ? 'workout' : 'workouts'}</p>
             </div>
             <div>
               <p className="ol-numeric-readout text-success">{ach.currentStreakWeeks}</p>
