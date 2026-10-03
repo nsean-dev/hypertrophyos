@@ -11,6 +11,7 @@ import { formatErrorMessage, reportError } from '../../ui/errors'
 import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit, Units } from '../../types'
 import { Button } from '../../ui'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
+import { isNativeApp } from '../../lib/platform'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 const DAY_OPTIONS = [
@@ -199,12 +200,12 @@ export default function Onboarding() {
   const isLast = step === steps.length - 1
 
   return (
-    <div className="mx-auto flex h-full max-w-md flex-col bg-base px-4 py-5">
+    <div className="mx-auto flex h-full max-w-md flex-col bg-base px-4 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <header className="shrink-0">
         <p className="eyebrow text-accent">HypertrophyOS setup</p>
         <h1 className="ol-screen-title mt-2 text-ink">Set up your first workout.</h1>
         <p className="mt-2 text-xs leading-5 text-muted-deep">
-          Your training data stays in this browser.{' '}
+          {isNativeApp() ? 'Your training data stays on this iPhone.' : 'Your training data stays in this browser.'}{' '}
           <a href="/privacy.html" className="text-accent underline underline-offset-2">
             How your data is handled
           </a>

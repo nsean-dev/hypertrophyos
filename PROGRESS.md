@@ -30,7 +30,8 @@ transcripts — CI and commit messages record those.*
 ## Recent
 
 - **2026-10-03 — iOS export/rest verification:** allow local blob images for PNG cards and photo
-  previews; preserve deliberately extended rest time on relaunch. Add opt-in simulator runtime
+  previews; preserve deliberately extended rest time on relaunch and keep onboarding clear of
+  iPhone safe areas. Add opt-in simulator runtime
   verification with native file/share and rest-alert evidence, separate from release assets.
 
 - **2026-10-03 — Pre-public cleanup:** removed the 1,746 unverified photos (provenance-checked AI
