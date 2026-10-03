@@ -482,6 +482,16 @@ export default function Settings({
 
       {/* Install, browser storage protection, and service-worker photo caches are browser concepts;
           the native app is installed, keeps its own storage, and runs no service worker. */}
+      {native && (
+        <section className="flex flex-col gap-3">
+          <h2 className="ol-card-title text-muted">On this iPhone</h2>
+          <p className="text-xs leading-5 text-muted-deep">
+            Your workouts, plans, settings, custom exercises, and body data are stored inside the
+            app on this device; there is no account sync yet. Deleting the app deletes this data,
+            so export a full backup before removing the app or moving to a new phone.
+          </p>
+        </section>
+      )}
       {!native && <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Install</h2>
         <p className="text-xs leading-5 text-muted-deep">

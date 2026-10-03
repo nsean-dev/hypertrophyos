@@ -56,8 +56,8 @@ on the existing GitHub repository (no new service):
 - [x] `docs/PRIVACY.md` and `privacy.html` describe the native app.
 - [ ] Milestone 2: signed build and TestFlight upload (needs the Apple Developer account and an
       App Store Connect API key as repository secrets).
-- [ ] App Store listing: privacy policy (exists as `privacy.html`), screenshots, description,
-      age rating, and the "no exercise photos" content note below.
+- [x] App Store listing draft: `docs/APP_STORE_LISTING.md`.
+- [ ] Host the privacy policy at a public URL (Apple requires one) and capture screenshots.
 
 ## Content constraint: exercise photos
 

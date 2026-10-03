@@ -25,6 +25,11 @@ transcripts — CI and commit messages record those.*
   in-app licenses page; browser-only Settings hidden natively; app privacy manifest; notices
   generated from all production dependencies; CSP cleanup; header fits 320px; a11y names and h1;
   iOS CI runs on PRs; docs record the Capacitor decision.
+- **2026-10-02 — App Store listing draft:** `docs/APP_STORE_LISTING.md` (copy, keywords, "Data Not
+  Collected" privacy answers, review notes, screenshot list). A hosted privacy-policy URL is still needed.
+- **2026-10-02 — Native Settings copy:** in the iOS app, browser install/storage/photo-cache
+  controls are replaced by an "On this iPhone" note (data lives in the app; back up before deleting
+  it).
 - **2026-10-02 — iOS CI:** `.github/workflows/ios.yml` compiles the iOS app on a GitHub macOS
   runner.
 - **2026-10-02 — iOS icon and launch screen:** `app/scripts/generate-ios-icon.py` draws the App Store

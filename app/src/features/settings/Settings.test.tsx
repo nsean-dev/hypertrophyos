@@ -876,9 +876,17 @@ describe('Settings in the native iOS app', () => {
     expect(screen.getByRole('link', { name: 'Open-source licenses' })).toHaveAttribute('href', '/settings/licenses')
   })
 
-  it('hides browser-only install, storage-protection, and photo-cache controls', () => {
+  it('keeps the web controls in the browser build', () => {
+    render(<Settings />)
+    expect(screen.getByRole('heading', { name: 'Install' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'On this iPhone' })).not.toBeInTheDocument()
+  })
+
+  it('replaces browser install, storage, and photo-cache controls with an on-device note', () => {
     mocks.native = true
     render(<Settings />)
+    expect(screen.getByRole('heading', { name: 'On this iPhone' })).toBeVisible()
+    expect(screen.getByText(/Deleting the app deletes this data/)).toBeVisible()
     expect(screen.queryByRole('heading', { name: 'Install' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Protect local data/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Clear saved exercise photos' })).toBeNull()
