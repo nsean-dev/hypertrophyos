@@ -19,8 +19,8 @@ export function FrequencyMismatchNote({
   const days = `${dayCount} training ${dayCount === 1 ? 'day' : 'days'}`
   const sessions = `${workoutsPerWeek} ${workoutsPerWeek === 1 ? 'workout' : 'workouts'} per week`
   return (
-    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/[0.06] px-3 py-2">
-      <p className="min-w-[12rem] flex-1 text-xs leading-5 text-muted">
+    <div role="note" className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/30 bg-warning/6 px-3 py-2">
+      <p className="min-w-48 flex-1 text-xs leading-5 text-muted">
         You picked {days} but {sessions}. Workouts per week sets your split and weekly goal; days set
         when a session is expected.
       </p>

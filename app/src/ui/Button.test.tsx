@@ -40,7 +40,7 @@ describe('Button', () => {
     expect(button).toHaveClass(
       'min-h-11',
       'rounded-lg',
-      'focus-visible:outline',
+      'focus-visible:outline-solid',
       'focus-visible:outline-2',
       'focus-visible:outline-offset-3',
       'focus-visible:outline-ink',
@@ -137,7 +137,7 @@ describe('Button', () => {
   it('keeps the coarse-pointer touch target at the xs size', () => {
     render(<Button size="xs">Dense</Button>)
     const button = screen.getByRole('button', { name: 'Dense' })
-    expect(button).toHaveClass('px-2', '[@media(pointer:coarse)]:min-h-11')
+    expect(button).toHaveClass('px-2', 'pointer-coarse:min-h-11')
     expect(button).not.toHaveClass('px-3')
   })
   // tertiary and ghost are different roles in the palette: `muted` is secondary text, `muted-deep`

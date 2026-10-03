@@ -260,7 +260,7 @@ export default function ExerciseHistory() {
                     return (
                       <span
                         key={x.id}
-                        className={`max-w-full whitespace-pre-wrap break-words rounded-md px-2 py-0.5 text-xs ${
+                        className={`max-w-full whitespace-pre-wrap wrap-break-word rounded-md px-2 py-0.5 text-xs ${
                           x.isWarmup
                             ? 'bg-warning/10 text-warning/80'
                             : effectiveRepCredit(x) > 0 && x.weightKg === topWeight && topWeight > 0

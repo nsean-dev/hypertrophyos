@@ -225,14 +225,14 @@ export default function ActivityLogCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
-              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-ink">
+              <span className="shrink-0 rounded-sm bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-ink">
                 Focus
               </span>
             )}
             {we.supersetGroup != null && (
               <span
                 title="Superset group"
-                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
+                className="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
               >
                 S{we.supersetGroup}
               </span>

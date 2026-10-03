@@ -118,6 +118,8 @@ function isKnownLiteralUrl(url) {
     url.startsWith('http://www.w3.org/XML/1998/namespace') ||
     url.startsWith('https://github.com/ungap/url-search-params') ||
     url.startsWith('https://react.dev/errors/') ||
+    // Tailwind's /*! tailwindcss vX | MIT License | https://tailwindcss.com */ licence banner.
+    url === 'https://tailwindcss.com' ||
     url.startsWith('https://reactrouter.com/en/main/routers/picking-a-router') ||
     url === 'https://cdn.jsdelivr.net' ||
     url.startsWith('https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@')

@@ -314,19 +314,19 @@ export default function ExerciseLogCard({
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             {we.isFocus && (
-              <span className="shrink-0 rounded bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-ink">
+              <span className="shrink-0 rounded-sm bg-brand/20 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-ink">
                 Focus
               </span>
             )}
             {we.supersetGroup != null && (
               <span
                 title="Superset group"
-                className="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
+                className="shrink-0 rounded-sm bg-surface-2 px-1.5 py-0.5 text-eyebrow font-bold uppercase tracking-wide text-muted"
               >
                 S{we.supersetGroup}
               </span>
             )}
-            <Link to={`/library/${exercise.id}`} className="min-w-0 break-words text-sm font-semibold text-ink">
+            <Link to={`/library/${exercise.id}`} className="min-w-0 wrap-break-word text-sm font-semibold text-ink">
               {exercise.name}
             </Link>
           </div>
@@ -457,7 +457,7 @@ export default function ExerciseLogCard({
                   type="button"
                   onClick={() => void replaceWith(candidate.exercise.id)}
                   disabled={replaceBusy}
-                  className="rounded-lg border border-ink/[0.08] bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                  className="rounded-lg border border-ink/8 bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
                 >
                   <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                   {candidate.reasons.length > 0 && (

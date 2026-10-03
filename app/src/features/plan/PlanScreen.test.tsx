@@ -1617,7 +1617,7 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
     const programDayRow = screen.getByRole('button', { name: 'Replace Barbell Bench Press' }).closest('li')
     const programDayTitle = programDayRow?.querySelector('p.text-sm')
-    expect(programDayTitle).toHaveClass('min-w-0', 'break-words')
+    expect(programDayTitle).toHaveClass('min-w-0', 'wrap-break-word')
     expect(programDayTitle).not.toHaveClass('truncate')
     await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
     const replacementPicker = screen.getByText('Choose a similar exercise').parentElement
@@ -1764,7 +1764,7 @@ describe('PlanScreen plan input edges', () => {
     const row = replace.closest('li')
     const title = row?.querySelector('p.text-sm')
     expect(title).toHaveTextContent(longExerciseName)
-    expect(title).toHaveClass('min-w-0', 'break-words')
+    expect(title).toHaveClass('min-w-0', 'wrap-break-word')
     expect(title).not.toHaveClass('truncate')
     expect(title?.parentElement).toHaveClass('flex-col')
   })
@@ -1805,7 +1805,7 @@ describe('PlanScreen plan input edges', () => {
     })
     const programMuscleRow = programMuscleButtons[programMuscleButtons.length - 1]?.parentElement?.parentElement
     const programMuscleLabel = programMuscleRow?.querySelector('span')
-    expect(programMuscleLabel).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    expect(programMuscleLabel).toHaveClass('min-w-0', 'flex-1', 'wrap-break-word')
     expect(programMuscleLabel).not.toHaveClass('truncate')
 
     const programFocusSearches = screen.getAllByRole('searchbox', {
@@ -1816,7 +1816,7 @@ describe('PlanScreen plan input edges', () => {
       name: 'Select Barbell Deadlift as program focus exercise',
     })
     const programFocusName = programFocusChoices[programFocusChoices.length - 1]?.querySelector('span')
-    expect(programFocusName).toHaveClass('min-w-0', 'flex-1', 'break-words')
+    expect(programFocusName).toHaveClass('min-w-0', 'flex-1', 'wrap-break-word')
     expect(programFocusName).not.toHaveClass('truncate')
     await user.click(programFocusChoices[programFocusChoices.length - 1])
     await user.clear(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }))

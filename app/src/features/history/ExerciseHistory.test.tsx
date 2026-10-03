@@ -461,7 +461,7 @@ describe('ExerciseHistory', () => {
     const notedChip = screen.getByText(
       (_content, element) => element?.textContent === `8 x 100 · ${longNote}`,
     )
-    expect(notedChip).toHaveClass('max-w-full', 'break-words', 'whitespace-pre-wrap')
+    expect(notedChip).toHaveClass('max-w-full', 'wrap-break-word', 'whitespace-pre-wrap')
     expect(screen.getByText('10 x 90')).toBeVisible()
   })
 

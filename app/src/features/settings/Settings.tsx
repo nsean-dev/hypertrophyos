@@ -323,7 +323,7 @@ export default function Settings({
         </Row>
         {barbellUnitMismatch && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-accent/30 bg-focus px-3 py-2.5">
-            <p className="min-w-[12rem] flex-1 text-xs leading-5 text-muted">
+            <p className="min-w-48 flex-1 text-xs leading-5 text-muted">
               You log in {settings.units === 'kg' ? 'kilograms' : 'pounds'}, but your barbell is set up with standard{' '}
               {barbellPreset === 'kg' ? 'kilogram' : 'pound'} plates, so suggested loads land on
               {settings.units === 'kg' ? ' odd kilogram' : ' odd pound'} numbers.

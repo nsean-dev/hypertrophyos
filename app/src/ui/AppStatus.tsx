@@ -116,7 +116,7 @@ export default function AppStatus() {
         <div
           role="status"
           aria-live="polite"
-          className="flex flex-col gap-2 rounded-card border border-accent/25 bg-accent/[0.04] p-3"
+          className="flex flex-col gap-2 rounded-card border border-accent/25 bg-accent/4 p-3"
         >
           <div>
             <p className="text-sm font-medium text-ink">An app update is ready</p>

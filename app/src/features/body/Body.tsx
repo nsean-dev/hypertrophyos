@@ -717,7 +717,7 @@ function ProgressPhotoCompareImage({ label, photo }: { label: string; photo: Pro
       <img
         src={photo.imageDataUrl}
         alt={`${label} ${formatPose(photo.pose).toLowerCase()} progress photo`}
-        className="aspect-[3/4] w-full rounded-lg bg-base-deep object-cover"
+        className="aspect-3/4 w-full rounded-lg bg-base-deep object-cover"
       />
       <figcaption className="mt-2 flex items-center justify-between gap-2 text-xs text-muted">
         <span>{label}</span>
@@ -733,7 +733,7 @@ function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
       <img
         src={photo.imageDataUrl}
         alt={`${formatPose(photo.pose)} progress photo from ${formatDate(photo.takenAt)}`}
-        className="aspect-[3/4] w-full bg-base-deep object-cover"
+        className="aspect-3/4 w-full bg-base-deep object-cover"
       />
       <div className="flex items-start justify-between gap-3 p-3">
         <div className="min-w-0">

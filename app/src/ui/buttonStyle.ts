@@ -70,10 +70,10 @@ const sizeClasses: Record<ButtonSize, string> = {
    * their order in the generated stylesheet, not by the order they appear in the class attribute,
    * so `className="px-2"` would silently lose to the size's `px-3` some of the time.
    */
-  xs: '[@media(pointer:coarse)]:min-h-11 px-2 py-1 ol-secondary font-medium',
+  xs: 'pointer-coarse:min-h-11 px-2 py-1 ol-secondary font-medium',
   // Small keeps the compact desktop rhythm used by existing controls while owning the touch
   // target on coarse pointers. The global floor remains a safety net for legacy controls.
-  sm: '[@media(pointer:coarse)]:min-h-11 px-3 py-2 ol-button-label',
+  sm: 'pointer-coarse:min-h-11 px-3 py-2 ol-button-label',
   md: 'min-h-11 px-4 py-2 ol-button-label',
 }
 
@@ -99,7 +99,7 @@ export function buttonClassName({
 }: ButtonStyleProps): string {
   return [
     'inline-flex items-center justify-center transition-colors',
-    'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink',
+    'focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-ink',
     'focus-visible:shadow-[0_0_0_5px_#15110F]',
     'disabled:cursor-not-allowed disabled:opacity-50',
     radiusClasses[radius],

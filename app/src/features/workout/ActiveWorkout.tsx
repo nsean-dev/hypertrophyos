@@ -375,7 +375,7 @@ export default function ActiveWorkout() {
       </div>
 
       {generationReasons.length > 0 && (
-        <details className="rounded-card border border-accent/20 bg-accent/[0.04] px-3 py-2">
+        <details className="rounded-card border border-accent/20 bg-accent/4 px-3 py-2">
           <summary className="cursor-pointer text-sm font-semibold text-ink">Why this workout?</summary>
           <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-deep">
             {generationReasons.map((reason) => <li key={reason}>{reason}</li>)}
@@ -397,7 +397,7 @@ export default function ActiveWorkout() {
             </span>
           </summary>
           <div className="flex flex-wrap items-end justify-between gap-3 pb-2">
-            <div className="min-w-[12rem] flex-1">
+            <div className="min-w-48 flex-1">
               <p className="text-sm font-semibold text-ink">Workout rest override</p>
               <p className="mt-0.5 text-xs leading-5 text-muted-deep">
                 Apply one rest target to subsequent non-warm-up sets without changing exercise prescriptions.
@@ -553,7 +553,7 @@ export default function ActiveWorkout() {
                       disabled={!canSelect || supersetBusy}
                       onClick={() => toggleSupersetSelection(we.id)}
                       className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-45 ${
-                        selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
+                        selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/8 bg-base-deep text-muted'
                       }`}
                     >
                       <span className="min-w-0 truncate">{name}</span>
@@ -627,7 +627,7 @@ export default function ActiveWorkout() {
               <section
                 key={`superset-${section.supersetGroup}`}
                 aria-label={groupLabel}
-                className="rounded-card border border-accent/25 bg-accent/[0.04] p-2"
+                className="rounded-card border border-accent/25 bg-accent/4 p-2"
               >
                 <div className="flex items-baseline justify-between gap-2 px-1 pb-1.5">
                   <p className="text-xs font-bold uppercase tracking-label text-accent">
