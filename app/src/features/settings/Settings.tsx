@@ -35,6 +35,7 @@ import {
 import type { Units } from '../../types'
 import { Button } from '../../ui'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
+import { isNativeApp } from '../../lib/nativeRestAlert'
 
 export default function Settings({
   onLocalDataErased = () => window.location.reload(),
@@ -60,6 +61,7 @@ export default function Settings({
   const [storageEstimate, setStorageEstimate] = useState<StorageEstimateStatus | 'checking'>('checking')
   const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
   const plan = usePlanConfig()
+  const nativeApp = isNativeApp()
   // Offer to swap only a standard setup for the other unit's standard setup; custom plates are left alone.
   const barbellPreset = matchingBarbellPreset(plan)
   const barbellUnitMismatch = barbellPreset != null && barbellPreset !== settings.units
@@ -472,77 +474,94 @@ export default function Settings({
         )}
       </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="ol-card-title text-muted">Install</h2>
-        <p className="text-xs leading-5 text-muted-deep">
-          HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
-          and body data stay in this browser on this device; there is no account sync yet. Add it
-          to your home screen from your browser menu for app-style launch, and keep full JSON
-          backups before clearing browser data or moving devices.
-        </p>
-        <PwaInstallControl />
-        <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
-          <div aria-live="polite">
-            <p className="text-sm font-medium text-ink">Local storage protection</p>
-            <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            radius="lg"
-            type="button"
-            onClick={() => void protectLocalData()}
-            disabled={storageStatus === 'checking'}
-            className="self-start"
-          >
-            {storageStatus === 'checking'
-              ? 'Checking...'
-              : storageStatus === 'persistent'
-                ? 'Check again'
-              : 'Protect local data'}
-          </Button>
-          <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
+      {/*
+        * The App Store app has no browser to install from, no service-worker cache, and stores data
+        * inside its own container, so the web install/storage/offline-cache controls do not apply.
+        */}
+      {nativeApp ? (
+        <section className="flex flex-col gap-3">
+          <h2 className="ol-card-title text-muted">On this iPhone</h2>
+          <p className="text-xs leading-5 text-muted-deep">
+            Your workouts, plans, settings, custom exercises, and body data are stored inside the
+            app on this device; there is no account sync yet. Deleting the app deletes this data,
+            so export a full backup before removing the app or moving to a new phone.
+          </p>
+        </section>
+      ) : (
+        <>
+        <section className="flex flex-col gap-3">
+          <h2 className="ol-card-title text-muted">Install</h2>
+          <p className="text-xs leading-5 text-muted-deep">
+            HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
+            and body data stay in this browser on this device; there is no account sync yet. Add it
+            to your home screen from your browser menu for app-style launch, and keep full JSON
+            backups before clearing browser data or moving devices.
+          </p>
+          <PwaInstallControl />
+          <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
             <div aria-live="polite">
-              <p className="text-sm font-medium text-ink">Browser storage estimate</p>
-              <p className="mt-1 text-xs leading-5 text-muted-deep">
-                {storageEstimateMessage(storageEstimate)}
-              </p>
+              <p className="text-sm font-medium text-ink">Local storage protection</p>
+              <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
             </div>
             <Button
               variant="outline"
               size="sm"
               radius="lg"
               type="button"
-              onClick={() => void refreshStorageEstimate()}
-              disabled={storageEstimate === 'checking'}
-              className="shrink-0"
+              onClick={() => void protectLocalData()}
+              disabled={storageStatus === 'checking'}
+              className="self-start"
             >
-              {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
+              {storageStatus === 'checking'
+                ? 'Checking...'
+                : storageStatus === 'persistent'
+                  ? 'Check again'
+                : 'Protect local data'}
             </Button>
+            <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
+              <div aria-live="polite">
+                <p className="text-sm font-medium text-ink">Browser storage estimate</p>
+                <p className="mt-1 text-xs leading-5 text-muted-deep">
+                  {storageEstimateMessage(storageEstimate)}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                radius="lg"
+                type="button"
+                onClick={() => void refreshStorageEstimate()}
+                disabled={storageEstimate === 'checking'}
+                className="shrink-0"
+              >
+                {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
+              </Button>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="flex flex-col gap-3">
-        <h2 className="ol-card-title text-muted">Offline content</h2>
-        <p className="text-xs leading-5 text-muted-deep">
-          {EXERCISE_PHOTOS_AVAILABLE
-            ? 'Local development includes exercise photos. Optional runtime cache copies are separate from workouts and JSON backups; clear them here to reclaim browser storage.'
-            : 'Exercise photos are unavailable in this public build while their distribution rights are reviewed. Clear previously saved copies here if needed; workouts and JSON backups are unaffected.'}
-        </p>
-        <Button
-          variant="outline"
-          size="md"
-          radius="lg"
-          type="button"
-          onClick={() => void clearOfflinePhotos()}
-          disabled={clearingOfflinePhotos}
-          className="self-start"
-        >
-          {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
-        </Button>
-        {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
-      </section>
+        <section className="flex flex-col gap-3">
+          <h2 className="ol-card-title text-muted">Offline content</h2>
+          <p className="text-xs leading-5 text-muted-deep">
+            {EXERCISE_PHOTOS_AVAILABLE
+              ? 'Local development includes exercise photos. Optional runtime cache copies are separate from workouts and JSON backups; clear them here to reclaim browser storage.'
+              : 'Exercise photos are unavailable in this public build while their distribution rights are reviewed. Clear previously saved copies here if needed; workouts and JSON backups are unaffected.'}
+          </p>
+          <Button
+            variant="outline"
+            size="md"
+            radius="lg"
+            type="button"
+            onClick={() => void clearOfflinePhotos()}
+            disabled={clearingOfflinePhotos}
+            className="self-start"
+          >
+            {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
+          </Button>
+          {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
+        </section>
+        </>
+      )}
 
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Backup</h2>

@@ -2,6 +2,8 @@
 
 *Shared between Cowork (design) and Claude Code (build). Keep it current so either side can pick up the thread. Newest at top.*
 
+- **Native Settings copy (2026-10-02):** In the iOS app, Settings showed web-only controls: "Add it to your home screen", PWA install, "best-effort" browser storage protection and estimate, and the photo runtime-cache clear. When `isNativeApp()`, those are replaced by an **On this iPhone** note: data is stored inside the app; deleting the app deletes it, so export a full backup first. Backup, restore, CSV, privacy, and erase are unchanged. Two tests (native vs web); full suite, lint, TypeScript pass.
+
 - **iOS CI on GitHub macOS runners (2026-10-02):** iOS step 4. New `.github/workflows/ios.yml`: on `macos-15`, `npm ci`, `npm run ios:sync` (web build + public-build check + `cap sync ios`), then an unsigned `xcodebuild` for the iOS Simulator, uploading the `.app` as an artifact (7 days). Runs on demand or when native-relevant files change on `main`, because macOS minutes cost 10x. First run starts with this push; result to be checked in the Actions tab. Signing and TestFlight are milestone 2 (needs the Apple Developer account).
 
 - **iOS icon and launch screen (2026-10-02):** iOS step 3. New `app/scripts/generate-ios-icon.py` (Pillow, 4x supersampled) draws the app's dumbbell mark into the Xcode asset catalog: a 1024×1024 opaque, full-bleed App Store icon (no alpha, since App Store Connect rejects transparency; ~13% margin for the iOS corner mask, unlike `icon-512.png` which draws its own tile) and three 2732² launch images on the page background with a small centred mark, replacing Capacitor's placeholder art. Status bar set to light text on the dark background. `docs/NATIVE_IOS.md` checklist updated.

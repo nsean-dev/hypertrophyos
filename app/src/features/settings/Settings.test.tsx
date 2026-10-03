@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   inspectStoragePersistence: vi.fn(),
   requestStoragePersistence: vi.fn(),
   updatePlanConfig: vi.fn(),
+  native: false,
   // Standard kg barbell setup (the long-standing default) unless a test changes it.
   plan: {
     barWeightKg: 20,
@@ -64,6 +65,8 @@ vi.mock('../../lib/offlineImages', () => ({
 vi.mock('../../db/content', () => ({
   EXERCISES: [{ id: 'exercise-1' }],
 }))
+
+vi.mock('../../lib/nativeRestAlert', () => ({ isNativeApp: () => mocks.native }))
 
 vi.mock('../../ui/hooks', () => ({
   useSettings: () => mocks.settings,
@@ -852,5 +855,29 @@ describe('Settings barbell unit nudge', () => {
     mocks.plan = { ...kgPlan, availablePlatesKg: [20, 10, 5] }
     render(<Settings />)
     expect(screen.queryByRole('button', { name: /Use standard (kg|lb) plates/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('Settings in the native iOS app', () => {
+  afterEach(() => {
+    mocks.native = false
+  })
+
+  it('replaces browser install, storage, and photo-cache controls with an on-device note', () => {
+    mocks.native = true
+    render(<Settings />)
+
+    expect(screen.getByRole('heading', { name: 'On this iPhone' })).toBeVisible()
+    expect(screen.getByText(/Deleting the app deletes this data/)).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'Install' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Protect local data' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Clear saved exercise photos' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Export backup' })).toBeVisible()
+  })
+
+  it('keeps the web controls in the browser build', () => {
+    render(<Settings />)
+    expect(screen.getByRole('heading', { name: 'Install' })).toBeVisible()
+    expect(screen.queryByRole('heading', { name: 'On this iPhone' })).not.toBeInTheDocument()
   })
 })
