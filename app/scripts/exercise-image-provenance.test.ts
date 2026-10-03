@@ -14,7 +14,7 @@ const MANIFEST = JSON.parse(
 
 function listFiles(dir: string): string[] {
   if (!existsSync(dir)) return []
-  return readdirSync(dir).flatMap((name: string) => {
+  return readdirSync(dir).flatMap((name) => {
     const full = join(dir, name)
     return statSync(full).isDirectory() ? listFiles(full) : [relative(IMAGE_ROOT, full).split('\\').join('/')]
   })

@@ -30,7 +30,7 @@ service worker) is kept so reviewed images can drop in.
 
    `path` is relative to `app/public/exercise-images/` and matches the exercise's `images` entry
    in `exercises.json` (two per exercise: `0.jpg` start, `1.jpg` end).
-5. Commit the image and its manifest entry together. `src/data/exerciseImageProvenance.test.ts`
+5. Commit the image and its manifest entry together. `app/scripts/exercise-image-provenance.test.ts`
    fails CI if any committed image lacks a complete entry, or an entry has no file.
 
 ## Turning photos on
