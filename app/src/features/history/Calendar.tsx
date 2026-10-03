@@ -6,6 +6,7 @@ const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 /** Monthly calendar with a dot on days that have a completed workout. */
 export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) {
+  // oxlint-disable-next-line react/purity -- the initial month and today marker are as of this render
   const today = new Date()
   const [ym, setYm] = useState({ y: today.getFullYear(), m: today.getMonth() })
 

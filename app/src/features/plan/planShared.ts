@@ -39,7 +39,7 @@ export function listFocusExerciseOptions() {
  * Staple lifts first so short lists (and each search) lead with leg press or bench press rather
  * than whatever sorts first alphabetically; then A-Z.
  */
-function staplesFirstThenName(a: { id: string; name: string }, b: { id: string; name: string }): number {
+export function staplesFirstThenName(a: { id: string; name: string }, b: { id: string; name: string }): number {
   return Number(isStapleExercise(b.id)) - Number(isStapleExercise(a.id)) || a.name.localeCompare(b.name)
 }
 
