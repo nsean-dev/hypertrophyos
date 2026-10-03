@@ -1,0 +1,63 @@
+name: iOS build
+
+# Compiles the Capacitor iOS app on a GitHub-hosted Mac (there is no local Mac; see
+# docs/NATIVE_IOS.md). Milestone 1: an unsigned simulator build that proves the Xcode project
+# compiles. Signing and the TestFlight upload come once an Apple Developer account exists.
+#
+# macOS runner minutes count at 10x Linux minutes against the account's included allowance, so this
+# runs only when native-relevant files change, or on demand from the Actions tab.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'app/ios/**'
+      - 'app/capacitor.config.ts'
+      - 'app/package.json'
+      - 'app/package-lock.json'
+      - 'app/src/lib/nativeRestAlert.ts'
+      - 'app/src/lib/haptics.ts'
+      - '.github/workflows/ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator-build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm ci --prefix app
+      - name: Build web app and copy it into the iOS project
+        run: npm --prefix app run ios:sync
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Build for the iOS Simulator (unsigned)
+        working-directory: app/ios/App
+        run: |
+          xcodebuild \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+      - name: Upload the simulator app
+        uses: actions/upload-artifact@v4
+        with:
+          name: HypertrophyOS-simulator
+          path: app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          retention-days: 7
