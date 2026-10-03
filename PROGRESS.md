@@ -13,6 +13,10 @@ transcripts — CI and commit messages record those.*
 - **No language rewrite**: stay on React + TypeScript + Vite + Dexie.
 - **Native iOS via Capacitor** (2026-10-02): an App Store app wraps the existing web app; no
   React Native/SwiftUI rewrite; builds on GitHub Actions macOS runners (`docs/NATIVE_IOS.md`).
+- **iOS release signing:** manually dispatched archive/export uses a distribution certificate
+  and explicit App Store profile; a team API key authenticates optional TestFlight upload.
+  Setup and first-device acceptance are documented in `docs/IOS_RELEASE.md`; the first signed
+  run still requires the owner's Apple credentials.
 - **Open for the owner**: Tailwind 4 migration (#32), branch protection on `main` (#14), the
   hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
 

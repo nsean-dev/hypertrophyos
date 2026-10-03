@@ -1,10 +1,10 @@
 import type { CapacitorConfig } from '@capacitor/cli'
 
 // Native iOS shell for the same offline-first React app (see docs/NATIVE_IOS.md).
-// appId is a placeholder until the Apple Developer account exists; it can change freely
-// before the first App Store Connect upload.
+// The release workflow supplies the registered IOS_BUNDLE_ID to both Capacitor and Xcode.
+// The default can change freely before the first App Store Connect upload.
 const config: CapacitorConfig = {
-  appId: 'com.hypertrophyos.app',
+  appId: process.env.IOS_BUNDLE_ID || 'com.hypertrophyos.app',
   appName: 'HypertrophyOS',
   webDir: 'dist',
   ios: {

@@ -4,6 +4,13 @@
 !.env.example
 *.pem
 *.key
+*.p8
+*.p12
+*.csr
+*.cer
+*.mobileprovision
+*.xcarchive/
+*.ipa
 secrets.*
 credentials.*
 
