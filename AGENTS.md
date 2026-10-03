@@ -110,6 +110,17 @@ These guide autonomous work under the user's authorized goal. Explicit user inst
    the behavior you change. Product-intent decisions still go to rule 5.
 3. **One focused change per run.** Work on a branch, open a PR describing the change (reference
    the issue if there is one), then stop. Never push directly to `main`.
+   - Start every run from a fresh branch off `origin/main`:
+     `git fetch origin && git switch -c <topic> origin/main`. Do not keep a local `master`/`main`
+     with unpushed commits, and do not run "merge GitHub main into local master" syncs.
+   - Push only that branch (`git push -u origin <topic>`), then open the PR. Never
+     `git push origin main`, `git push origin HEAD:main`, or force-push to `main`.
+   - Merging happens through the PR after the `verify` check passes. If `main` moved and the PR
+     conflicts, merge `origin/main` into the branch (no rebase or force-push once pushed),
+     re-run the checks, and push the branch again.
+   - `main` is not protected by GitHub on this private repository (rulesets need a paid plan),
+     so this rule is the only guard. A direct push to `main` is a bug: report it in your final
+     message.
 4. **Done means GitHub CI is green on the PR.** If CI fails, you get at most two fix attempts, then stop and comment on the PR with what is blocking.
 5. **Design questions go to a human.** If a spec and the code disagree on product intent (not a plain bug), write the options in the issue, PR, or final message and stop. Do not pick one yourself.
 6. **`PROGRESS.md` gets one short entry per merged PR:** what changed and any decision made. No test-count reports or verification transcripts; CI records those.
