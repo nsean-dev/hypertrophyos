@@ -1,6 +1,6 @@
 # Strength Scoring & Est-1RM — Specification
 
-*The last of the three "intelligence" engines. Fitbod's strength scores ("mSTRENGTH") are proprietary; this is our own transparent design. It produces three things the Body tab and the generator need:*
+*The last of the three "intelligence" engines. This is our own transparent design. It produces three things the Body tab and the generator need:*
 
 1. **Estimated 1-rep-max (est-1RM)** per exercise — the base unit of strength.
 2. **Muscle strength score** — a per-muscle-group number that rolls up exercise 1RMs.

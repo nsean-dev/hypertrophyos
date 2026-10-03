@@ -164,8 +164,8 @@ compound lower-body work.
 ## Files
 
 - `app/src/data/exercises.json` - the 875-exercise dataset (single copy).
-- Images retain their upstream relative paths in the source JSON, while the
-  1,746 upstream static images remain checked in under
-  `app/public/exercise-images/` for local review. Public builds omit the files,
-  disable photo requests, and render placeholders while rights are unverified.
+- Images retain their upstream relative paths in the source JSON, but the
+  upstream photo files were removed (unverified copyright). The app renders
+  placeholders; reviewed AI-generated replacements use the same paths
+  (`../EXERCISE_IMAGES.md`).
   Authored text-only entries remain image-free. See `Offline-Content-Spec.md`.

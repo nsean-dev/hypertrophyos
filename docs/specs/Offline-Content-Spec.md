@@ -77,10 +77,10 @@ or sync schema changes are required.
 
 ## Full bundled-catalog contract
 
-- Every upstream exercise row with static images (873 rows × 2 positions =
-  1,746 images) is checked into `app/public/exercise-images/` from pinned
-  source commit `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` for local
-  development review. The two HypertrophyOS-authored text-only rows remain
+- The 1,746 upstream photos were removed from the repository (2026-10-03,
+  unverified copyright). `EXERCISE_PHOTOS_AVAILABLE` is false in every build;
+  reviewed AI-generated replacements land under `app/public/exercise-images/`
+  per `../EXERCISE_IMAGES.md`. The two HypertrophyOS-authored text-only rows remain
   image-free and continue to use the local placeholder.
 - Public builds omit all inherited photo files and the worker's photo precache
   list, render placeholders, and disable photo-preparation requests. The

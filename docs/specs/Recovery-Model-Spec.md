@@ -1,6 +1,6 @@
 # Recovery Model — Specification
 
-*An original, transparent muscle-recovery model for the open-source app. Fitbod's recovery algorithm is proprietary; this is our own design, grounded in standard training-science concepts (volume load, muscle involvement, and exponential recovery). It must be documented and tunable — never a black box.*
+*An original, transparent muscle-recovery model for the open-source app. This is our own design, grounded in standard training-science concepts (volume load, muscle involvement, and exponential recovery). It must be documented and tunable — never a black box.*
 
 **What it produces:** a `recovered_pct` (0–100%) for each of the 14 muscle groups at any moment in time. This single output drives the **body map** (color per muscle) and feeds the **workout generator** (prefer recovered muscles, avoid fatigued ones).
 

@@ -67,11 +67,10 @@ on the existing GitHub repository (no new service):
 
 ## Content constraint: exercise photos
 
-The inherited exercise photos have unverified rights and are excluded from public builds; the iOS
-app must stay photo-free until rights-cleared images exist (Apple can reject unlicensed content).
-AI-generated photos were considered and deferred: generated anatomy and form are often wrong, which
-is a safety problem for instructional images, and each image would need expert review. Preferred
-path: reviewed illustrations for the ~80 staple lifts first.
+The inherited exercise photos were removed (unverified rights). The owner chose AI-generated
+replacements, each reviewed by eye for correct, safe form before it is committed
+(`EXERCISE_IMAGES.md`); the iOS app stays photo-free until that reviewed set exists. Start with the
+~80 staple lifts.
 
 ## Simulator verification
 

@@ -5,6 +5,9 @@ import {
   RUNTIME_CACHE_NAME,
 } from './offlineImages'
 
+// These tests cover the photo plumbing, which stays in place while photos are switched off.
+vi.mock('./exercisePhotos', () => ({ EXERCISE_PHOTOS_AVAILABLE: true }))
+
 describe('offline image cache', () => {
   afterEach(() => {
     vi.restoreAllMocks()
