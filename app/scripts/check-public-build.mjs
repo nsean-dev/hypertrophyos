@@ -234,6 +234,10 @@ assert(!/https?:\/\//.test(headerCsp), '_headers CSP must not allow remote origi
 
 const notices = readFileSync(requireFile('third-party-notices.txt'), 'utf8')
 assert(notices.includes('Apache License') && notices.includes('dexie NOTICE'), 'third-party notices must include Apache-2.0 text and NOTICE')
+const appPackage = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+for (const name of Object.keys(appPackage.dependencies ?? {})) {
+  assert(notices.includes(`\n${name}@`), `third-party notices are missing production dependency ${name}; run npm run notices`)
+}
 
 const privacyNotice = readFileSync(requireFile('privacy.html'), 'utf8')
 assert(privacyNotice.includes('Data handling notice'), 'privacy.html must describe its status')

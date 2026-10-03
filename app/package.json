@@ -14,7 +14,8 @@
     "test:targets-dst": "node scripts/run-targets-dst-tests.mjs",
     "test:coverage": "node scripts/run-tests.mjs run --coverage --testTimeout=15000",
     "split:content": "node scripts/split-exercise-instructions.mjs",
-    "prebuild": "node scripts/split-exercise-instructions.mjs",
+    "notices": "node scripts/generate-third-party-notices.mjs",
+    "prebuild": "node scripts/split-exercise-instructions.mjs && node scripts/generate-third-party-notices.mjs",
     "ios:sync": "npm run build && cap sync ios"
   },
   "dependencies": {
