@@ -1,6 +1,6 @@
 # Workout Generator — Specification
 
-*An original algorithm for building a single workout session. Fitbod's generator is proprietary; this is our own transparent design. It consumes the **plan config**, the **recovery state** (see `Recovery-Model-Spec.md`), and the **exercise DB** (`exercises.json` → schema), and outputs an ordered `Workout` with `WorkoutExercise` slots and prescribed sets/reps/weight.*
+*An original algorithm for building a single workout session. This is our own transparent design. It consumes the **plan config**, the **recovery state** (see `Recovery-Model-Spec.md`), and the **exercise DB** (`exercises.json` → schema), and outputs an ordered `Workout` with `WorkoutExercise` slots and prescribed sets/reps/weight.*
 
 **Inputs → Output**
 ```

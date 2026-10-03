@@ -5,7 +5,7 @@
 
 **Current hosting status:** local-only/Tailscale preview is a temporary iPhone testing setup, not a change to the public free-PWA launch goal. Automatic Cloudflare deployment is not currently enabled; public hosting remains a deliberate launch step after validation.
 
-This plan answers the product/distribution question: "How do we push this app in the most-free direction while still making it feel like Fitbod or MacroFactor: open app, start workout, end session, keep the log forever?"
+This plan answers the product/distribution question: "How do we push this app in the most-free direction while still making it feel like a polished commercial training app: open app, start workout, end session, keep the log forever?"
 
 ## Current reality
 
@@ -43,7 +43,7 @@ Build tasks before public PWA launch:
 
 - First-run onboarding is implemented for goal, experience, split, equipment, schedule, units, and bodyweight; continue with real-device polish.
 - In-app install/storage guidance, an explicit same-device data explanation, a browser-supported install prompt captured at app boot (so it is still available when the lazy Settings route opens), and a post-workout backup reminder are implemented; iOS Safari/Android Chrome behavior still needs real-device validation.
-- The prior full-catalog photo-offline preference is suspended for public builds while image rights remain unverified. The 1,746 checked-in photos stay available for local development review, but public builds omit them, render placeholders, and perform no photo precaching or preparation. Re-enable photo distribution only after rights are established or replacements are cleared.
+- The prior full-catalog photo-offline preference is suspended for public builds while image rights remain unverified. The upstream photos were removed from the repository; builds omit photos, render placeholders, and perform no photo precaching or preparation. Re-enable photo distribution only after rights are established or replacements are cleared.
 - Installed PWAs surface a waiting service-worker update in Settings; the user can activate it explicitly, and the app reloads only after the new worker controls the page without touching local data. Each build precaches its generated app assets in a build-specific shell cache, so installing a waiting worker cannot mix a new root/asset set into the currently active worker before the user applies the update.
 - Settings now reports whether the browser is protecting local storage and lets the user retry the persistence request; this is advisory only and does not replace JSON backups.
 - Settings also shows the browser's read-only origin storage usage/quota estimate with an 80% low-space warning and a manual refresh; it does not measure only workout data or guarantee protection from eviction.

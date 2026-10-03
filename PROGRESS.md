@@ -19,12 +19,18 @@ transcripts — CI and commit messages record those.*
   and explicit App Store profile; a team API key authenticates optional TestFlight upload.
   Setup and first-device acceptance are documented in `docs/IOS_RELEASE.md`; the first signed
   run still requires the owner's Apple credentials.
+- **Exercise photos removed** (2026-10-03): the unverified upstream photos are gone; replacements are
+  owner-reviewed AI images with provenance (`docs/EXERCISE_IMAGES.md`).
+- **Anonymity before public release** (2026-10-03): no personal name or competitor names in tracked
+  files; publish as a fresh repository so history carries neither.
 - **Tailwind CSS 4** (#32, 2026-10-03): migrated; theme tokens live in `@theme` in `src/index.css`.
 - **Open for the owner**: branch protection on `main` (#14), the
   hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
 
 ## Recent
 
+- **2026-10-03 — Pre-public cleanup:** removed the 1,746 unverified photos (provenance-checked AI
+  images replace them later); competitor names removed from specs; owner username replaced in docs.
 - **2026-10-03 — iOS release automation (#58):** manual signed App Store archive/export and optional
   TestFlight upload, with temporary credential cleanup; unsigned device Release builds now run in
   native CI. Owner signing setup and device acceptance are documented in `docs/IOS_RELEASE.md`.

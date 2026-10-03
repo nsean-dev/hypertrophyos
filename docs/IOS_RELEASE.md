@@ -63,9 +63,9 @@ Base64 whitespace is accepted. With GitHub CLI, the binary files can be encoded 
 the environment secrets without printing their contents:
 
 ```bash
-base64 < distribution.p12 | gh secret set IOS_DISTRIBUTION_P12_BASE64 --env ios-release --repo nsean-dev/hypertrophyos
-base64 < profile.mobileprovision | gh secret set IOS_PROVISION_PROFILE_BASE64 --env ios-release --repo nsean-dev/hypertrophyos
-gh secret set ASC_API_PRIVATE_KEY --env ios-release --repo nsean-dev/hypertrophyos < AuthKey_YOURKEYID.p8
+base64 < distribution.p12 | gh secret set IOS_DISTRIBUTION_P12_BASE64 --env ios-release --repo OWNER/REPO
+base64 < profile.mobileprovision | gh secret set IOS_PROVISION_PROFILE_BASE64 --env ios-release --repo OWNER/REPO
+gh secret set ASC_API_PRIVATE_KEY --env ios-release --repo OWNER/REPO < AuthKey_YOURKEYID.p8
 ```
 
 The workflow checks required settings before installing dependencies. Signing secrets are passed

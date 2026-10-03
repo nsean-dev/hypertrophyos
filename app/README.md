@@ -74,14 +74,8 @@ and achievements are derived and rebuildable.
   (yuhonas), whose repository declares the **Unlicense** for its original work.
   There are 873 upstream exercises with 2 photos each, plus 2
   HypertrophyOS-authored text-only entries.
-- Exercise images from pinned free-exercise-db commit
-  `b0eed061e1c832b3ed815fbaa4b45b3cdc14df49` remain checked in under
-  `public/exercise-images/` for local review. Distributable builds omit those
-  files, render accessible placeholders, and disable photo caching while rights
-  remain unverified.
-- The inherited photos' redistribution rights are **unverified**. The
-  [original source warns that it did not own their copyright](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images).
-  See `../LICENSES.md` before any public photo-bearing release.
+- The upstream exercise photos were removed (unverified copyright). The app
+  renders accessible placeholders; replacements follow `../docs/EXERCISE_IMAGES.md`.
 - If wger-derived enrichment is added later, keep attribution and share-alike
   tracking for the CC-BY-SA 4.0 data.
 
