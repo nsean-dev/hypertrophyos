@@ -18,6 +18,10 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-02 — iOS icon and launch screen:** `app/scripts/generate-ios-icon.py` draws the App Store
+  icon and launch images; status bar style set.
+- **2026-10-02 — Native haptics:** `lib/haptics.ts` gives a tap on set logged and on rest complete in
+  the iOS app (iPhones lack `navigator.vibrate`).
 - **2026-10-02 — Native rest alerts:** `lib/nativeRestAlert.ts` schedules one OS notification at
   the rest deadline (no-op in the browser); fixed Pause and Skip leaving a stale persisted
   deadline for the next launch.

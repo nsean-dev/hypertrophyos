@@ -12,6 +12,7 @@ import {
   requestNativeAlertPermission,
   scheduleNativeRestAlert,
 } from '../../lib/nativeRestAlert'
+import { hapticRestComplete } from '../../lib/haptics'
 import { Button } from '../../ui'
 
 function beep() {
@@ -35,13 +36,7 @@ function beep() {
 
 function completionFeedback() {
   beep()
-  try {
-    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
-      navigator.vibrate([120, 80, 120])
-    }
-  } catch {
-    /* haptics not available */
-  }
+  hapticRestComplete()
 }
 
 function normalizeSeconds(s: number): number {
