@@ -120,6 +120,8 @@ function isKnownLiteralUrl(url) {
     url.startsWith('https://react.dev/errors/') ||
     // Tailwind's /*! tailwindcss vX | MIT License | https://tailwindcss.com */ licence banner.
     url === 'https://tailwindcss.com' ||
+    // privacy.html links (a plain hyperlink, never fetched) to the web host's privacy statement.
+    url === 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement' ||
     url.startsWith('https://reactrouter.com/en/main/routers/picking-a-router') ||
     url === 'https://cdn.jsdelivr.net' ||
     url.startsWith('https://cdn.jsdelivr.net/gh/yuhonas/free-exercise-db@')
@@ -245,6 +247,10 @@ const privacyNotice = readFileSync(requireFile('privacy.html'), 'utf8')
 assert(privacyNotice.includes('Data handling notice'), 'privacy.html must describe its status')
 assert(privacyNotice.includes('IndexedDB') && privacyNotice.includes('localStorage'), 'privacy.html must describe local storage')
 assert(privacyNotice.includes('Erase local data'), 'privacy.html must explain local erasure')
+assert(
+  privacyNotice.includes('Who runs this app and where it is hosted') && privacyNotice.includes('Questions and changes'),
+  'privacy.html must name the operator, host, and contact',
+)
 assert(
   privacyNotice.includes('Current public builds do not include exercise photos') &&
     privacyNotice.includes('The current public version does not request exercise photos'),
