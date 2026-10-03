@@ -211,6 +211,14 @@ describe('ExerciseLogCard generated warm-ups', () => {
     vi.restoreAllMocks()
   })
 
+  it('names every new-set field for assistive tech, not just by title or CSS label', () => {
+    renderCard()
+
+    for (const name of ['Reps for new set', 'Partial reps for new set', 'Weight for new set in kilograms', 'Multiplier for new set', 'RIR for new set']) {
+      expect(screen.getByRole('textbox', { name })).toBeInTheDocument()
+    }
+  })
+
   it('shows generated warm-up options while saved sets are still loading', () => {
     renderCard()
 

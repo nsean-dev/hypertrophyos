@@ -354,6 +354,8 @@ export default function ActiveWorkout() {
 
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
+      {/* The visible title is an editable input, so the page heading is for assistive tech only. */}
+      <h1 className="sr-only">Active workout: {workout.name}</h1>
       <input
         aria-label="Workout name"
         defaultValue={workout.name}

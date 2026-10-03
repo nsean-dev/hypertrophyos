@@ -545,6 +545,8 @@ export default function ExerciseLogCard({
             <input
               value={reps}
               onChange={(e) => setReps(e.target.value)}
+              // The visible field label is CSS-generated content, not document text.
+              aria-label="Reps for new set"
               inputMode="numeric"
               placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -555,6 +557,7 @@ export default function ExerciseLogCard({
             <input
               value={partialReps}
               onChange={(e) => setPartialReps(e.target.value)}
+              aria-label="Partial reps for new set"
               inputMode="numeric"
               placeholder="0"
               title="partial reps"
@@ -566,6 +569,7 @@ export default function ExerciseLogCard({
             <input
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
+              aria-label={`Weight for new set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
               inputMode="decimal"
               placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -576,6 +580,7 @@ export default function ExerciseLogCard({
             <input
               value={multiplier}
               onChange={(e) => setMultiplier(e.target.value)}
+              aria-label="Multiplier for new set"
               inputMode="decimal"
               placeholder="1"
               title="multiplier"
@@ -587,6 +592,7 @@ export default function ExerciseLogCard({
             <input
               value={rir}
               onChange={(e) => setRir(e.target.value)}
+              aria-label="RIR for new set"
               inputMode="numeric"
               placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
               title="reps in reserve"

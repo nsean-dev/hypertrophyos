@@ -394,6 +394,12 @@ describe('ActiveWorkout finish flow', () => {
     expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
   })
 
+  it('gives the active workout a page heading even though its title is an editable field', () => {
+    renderWorkout()
+
+    expect(screen.getByRole('heading', { level: 1, name: /^Active workout: / })).toBeInTheDocument()
+  })
+
   it('passes recent exercise history into standard replacement cards', () => {
     renderWorkout()
 
