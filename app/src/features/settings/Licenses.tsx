@@ -35,7 +35,7 @@ export default function Licenses() {
       ) : text == null ? (
         <LoadingState label="Loading licenses" />
       ) : (
-        <pre className="whitespace-pre-wrap break-words text-xs leading-5 text-muted-deep">{text}</pre>
+        <pre className="whitespace-pre-wrap wrap-break-word text-xs leading-5 text-muted-deep">{text}</pre>
       )}
     </div>
   )

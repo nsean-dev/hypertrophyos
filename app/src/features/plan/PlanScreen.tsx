@@ -378,7 +378,7 @@ export default function PlanScreen() {
         * Jump links: the form runs about twelve phone screens, so each group is one tap away.
         * Everything stays rendered (not collapsed) so no setting is hidden from search or tests.
         */}
-      <nav aria-label="Plan sections" className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-base/95 px-4 py-2 backdrop-blur">
+      <nav aria-label="Plan sections" className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-base/95 px-4 py-2 backdrop-blur-sm">
         {PLAN_SECTIONS.map(({ id, label }) => (
           <a
             key={id}
@@ -550,7 +550,7 @@ export default function PlanScreen() {
                   disabled={!selected && focusExerciseIds.length >= MAX_FOCUS_EXERCISES}
                   onClick={() => toggleFocusExercise(exercise.id)}
                   className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
-                    selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/[0.08] bg-base-deep text-muted'
+                    selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/8 bg-base-deep text-muted'
                   }`}
                 >
                   <span className="min-w-0 truncate">{exercise.name}</span>
@@ -1027,7 +1027,7 @@ export default function PlanScreen() {
                                 void changeProgramDeloadMode(program.id, e.target.value as ProgramDeloadMode)
                               }}
                               disabled={busyProgram != null}
-                              className="rounded border border-ink/10 bg-base-deep px-2 py-1 text-xs text-ink disabled:opacity-50"
+                              className="rounded-sm border border-ink/10 bg-base-deep px-2 py-1 text-xs text-ink disabled:opacity-50"
                             >
                               <option value="none">None</option>
                               <option value="first_cycle">First cycle</option>

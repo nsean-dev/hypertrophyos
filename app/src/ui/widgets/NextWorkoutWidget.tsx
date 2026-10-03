@@ -114,7 +114,7 @@ export function NextWorkoutWidget({
             }}
             disabled={disabled || !actionAvailable}
             size="sm"
-            className="h-12 w-12 !rounded-full !p-0 shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30"
+            className="h-12 w-12 rounded-full! p-0! shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30"
             aria-label={disabled ? 'Resume current workout first' : 'Start next workout'}
             title={disabled ? 'Resume the current workout before starting the next program day.' : undefined}
           >

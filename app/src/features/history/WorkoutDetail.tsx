@@ -382,7 +382,7 @@ export default function WorkoutDetail() {
           {calories > 0 && <span>{calories} kcal</span>}
         </div>
         {generationReasons.length > 0 && (
-          <details className="mt-3 rounded-card border border-accent/20 bg-accent/[0.04] px-3 py-2">
+          <details className="mt-3 rounded-card border border-accent/20 bg-accent/4 px-3 py-2">
             <summary className="cursor-pointer text-sm font-semibold text-ink">Why this workout?</summary>
             <ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-5 text-muted-deep">
               {generationReasons.map((reason) => <li key={reason}>{reason}</li>)}
@@ -442,7 +442,7 @@ export default function WorkoutDetail() {
       {workout.completedAt != null && (
         <section
           aria-labelledby="backup-reminder-title"
-          className="rounded-card border border-accent/25 bg-accent/[0.04] p-4"
+          className="rounded-card border border-accent/25 bg-accent/4 p-4"
         >
           <p className="eyebrow text-accent">Local data</p>
           <h2 id="backup-reminder-title" className="ol-card-title mt-1 text-ink">
@@ -536,7 +536,7 @@ export default function WorkoutDetail() {
                       </span>
                     )}
                     {note && (
-                      <span className="col-span-2 col-start-2 min-w-0 whitespace-pre-wrap break-words text-xs italic text-muted-deep">
+                      <span className="col-span-2 col-start-2 min-w-0 whitespace-pre-wrap wrap-break-word text-xs italic text-muted-deep">
                         Note: {note}
                       </span>
                     )}

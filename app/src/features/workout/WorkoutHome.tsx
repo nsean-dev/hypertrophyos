@@ -413,7 +413,7 @@ export default function WorkoutHome() {
             className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
               scheduleContext.isTrainingDay
                 ? 'border-accent/30 bg-focus text-accent'
-                : 'border-ink/[0.08] bg-surface text-muted'
+                : 'border-ink/8 bg-surface text-muted'
             }`}
           >
             {scheduleContext.isTrainingDay
@@ -576,7 +576,7 @@ export default function WorkoutHome() {
                 </label>
               </div>
               {sessionEquipmentMode === 'custom' && (
-                <div className="mt-3 rounded-lg border border-ink/[0.08] bg-base-deep p-3">
+                <div className="mt-3 rounded-lg border border-ink/8 bg-base-deep p-3">
                   <p className="text-xs text-muted-deep">Choose one or more equipment types for this workout only.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Custom workout equipment choices">
                     {sessionEquipmentOptions.map((equipment) => {
@@ -646,7 +646,7 @@ export default function WorkoutHome() {
 
       {/* Below the primary actions: profiles load after first paint and must not shift those buttons. */}
       {gymProfiles !== undefined && (
-        <section className="rounded-card border border-ink/[0.08] bg-surface px-3 py-2.5">
+        <section className="rounded-card border border-ink/8 bg-surface px-3 py-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="eyebrow text-muted">Gym profile</p>
@@ -693,7 +693,7 @@ export default function WorkoutHome() {
       )}
 
       <details
-        className="group rounded-card border border-ink/[0.08] bg-surface"
+        className="group rounded-card border border-ink/8 bg-surface"
         onToggle={(event) => setInsightsOpen(event.currentTarget.open)}
       >
         <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
@@ -704,9 +704,9 @@ export default function WorkoutHome() {
           <ChevronDownIcon className="h-4 w-4 shrink-0 text-muted transition-transform group-open:rotate-180" />
         </summary>
         {insightsOpen && (
-          <div className="border-t border-ink/[0.08] p-4">
+          <div className="border-t border-ink/8 p-4">
             {activeProgram && (
-              <section className="mb-4 rounded-lg border border-ink/[0.08] bg-base-deep p-3" aria-labelledby="dashboard-analytics-heading">
+              <section className="mb-4 rounded-lg border border-ink/8 bg-base-deep p-3" aria-labelledby="dashboard-analytics-heading">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
                     <h2 id="dashboard-analytics-heading" className="text-sm font-semibold text-ink">Analytics scope</h2>
@@ -762,7 +762,7 @@ export default function WorkoutHome() {
       </details>
 
       {pausedWorkouts.length > 0 && (
-        <section className="rounded-card border border-ink/[0.08] bg-surface p-4">
+        <section className="rounded-card border border-ink/8 bg-surface p-4">
           <div className="flex items-baseline justify-between gap-3">
             <p className="eyebrow text-muted">Paused workouts</p>
             <p className="text-xs text-muted-deep">Saved locally</p>
@@ -921,7 +921,7 @@ export default function WorkoutHome() {
                           <span className="text-sm text-ink">Weight adaptation</span>
                           <select
                             aria-label={`Weight adaptation for ${template.name}`}
-                            className="rounded border border-ink/20 bg-base px-2 py-1 text-sm"
+                            className="rounded-sm border border-ink/20 bg-base px-2 py-1 text-sm"
                             disabled={templateOptions[template.id]?.regenerate || false}
                             value={templateOptions[template.id]?.weightAdaptation || 'original_template'}
                             onChange={(e) => {
@@ -1129,7 +1129,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                           type="button"
                           onClick={() => void replaceSlot(slot.id, candidate.exercise.id)}
                           disabled={replacementBusy != null}
-                          className="rounded-lg border border-ink/[0.08] bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
+                          className="rounded-lg border border-ink/8 bg-surface-2 px-2.5 py-2 text-left hover:border-accent/50 disabled:opacity-50"
                         >
                           <span className="block text-xs font-semibold text-ink">{candidate.exercise.name}</span>
                           {candidate.reasons.length > 0 && (
@@ -1164,7 +1164,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 disabled={disabled || index === 0}
                 aria-label="Move exercise up"
                 title="Move exercise up"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
               >
                 <ChevronUpIcon className="h-4 w-4" />
               </button>
@@ -1176,7 +1176,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 disabled={disabled || index === exercises.length - 1}
                 aria-label="Move exercise down"
                 title="Move exercise down"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
               >
                 <ChevronDownIcon className="h-4 w-4" />
               </button>
@@ -1188,7 +1188,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 disabled={disabled || exercises.length <= 1}
                 aria-label="Remove exercise"
                 title="Remove exercise"
-                className="inline-flex h-8 w-8 items-center justify-center rounded bg-base-deep text-muted hover:text-danger disabled:opacity-30"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
               >
                 <TrashIcon className="h-4 w-4" />
               </button>

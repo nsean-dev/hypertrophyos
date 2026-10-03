@@ -13,11 +13,16 @@ transcripts — CI and commit messages record those.*
 - **No language rewrite**: stay on React + TypeScript + Vite + Dexie.
 - **Native iOS via Capacitor** (2026-10-02): an App Store app wraps the existing web app; no
   React Native/SwiftUI rewrite; builds on GitHub Actions macOS runners (`docs/NATIVE_IOS.md`).
-- **Open for the owner**: Tailwind 4 migration (#32), branch protection on `main` (#14), the
+- **Tailwind CSS 4** (#32, 2026-10-03): migrated; theme tokens live in `@theme` in `src/index.css`.
+- **Open for the owner**: branch protection on `main` (#14), the
   hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
 
 ## Recent
 
+- **2026-10-03 — Tailwind 4 (#32):** official upgrade tool plus manual fixes: reverted its rewrites of
+  prose ("rounded" -> "rounded-sm" in engine messages/tests) and of the Button `outline` variant; font
+  CSS imported from `main.tsx` (v4 PostCSS dropped Fraunces' relative URLs). Screens pixel-identical
+  to v3 at 375px; dev-only `braces` advisories cleared.
 - **2026-10-03 — Train home order:** saved and recent workouts now come before the built-in on-demand
   catalog (they started ~5 phone screens down); native-app wording for the local-data reminder.
 - **2026-10-03 — Review fixes (#40–#52):** CSV re-import skips sets already in history (spec

@@ -56,9 +56,9 @@ function Figure({
 }) {
   const gradientId = `body-silhouette-${label.toLowerCase()}`
   return (
-    <div className="flex min-w-0 flex-col items-center rounded-xl border border-ink/[0.06] bg-base-deep/50 px-1 pb-3 pt-3">
+    <div className="flex min-w-0 flex-col items-center rounded-xl border border-ink/6 bg-base-deep/50 px-1 pb-3 pt-3">
       <span className="eyebrow text-muted-deep">{label}</span>
-      <svg viewBox="0 0 160 300" className="mt-1 h-auto w-full max-w-[10rem]" role="img" aria-label={`${label} muscle recovery`}>
+      <svg viewBox="0 0 160 300" className="mt-1 h-auto w-full max-w-40" role="img" aria-label={`${label} muscle recovery`}>
         <defs>
           <linearGradient id={gradientId} x1="0" x2="1" y1="0" y2="1">
             <stop offset="0" stopColor="#62564d" />
@@ -105,7 +105,7 @@ export default function BodyMap({ recovery }: { recovery: MuscleRecoveryState[] 
           <p className="eyebrow text-accent">Muscle readiness</p>
           <h2 className="ol-card-title mt-0.5 text-ink">Recovery map</h2>
         </div>
-        <span className="shrink-0 rounded-full border border-ink/[0.08] px-2 py-1 text-[11px] text-muted">14 groups</span>
+        <span className="shrink-0 rounded-full border border-ink/8 px-2 py-1 text-[11px] text-muted">14 groups</span>
       </div>
       <div className="grid grid-cols-2 gap-2 sm:gap-3">
         <Figure shapes={FRONT} byId={byId} label="Front" />

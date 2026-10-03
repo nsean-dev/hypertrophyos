@@ -32,7 +32,7 @@ export function OnDemandWorkoutSection({
       )}
       {errorMessage && <p className="text-sm text-danger" role="alert">{errorMessage}</p>}
       {workouts.length === 0 ? (
-        <p className="rounded-lg border border-ink/[0.08] bg-surface p-3 text-sm text-muted">
+        <p className="rounded-lg border border-ink/8 bg-surface p-3 text-sm text-muted">
           No on-demand workouts are available in this app build.
         </p>
       ) : (
