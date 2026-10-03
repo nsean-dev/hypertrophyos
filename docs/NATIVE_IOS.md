@@ -72,3 +72,30 @@ app must stay photo-free until rights-cleared images exist (Apple can reject unl
 AI-generated photos were considered and deferred: generated anatomy and form are often wrong, which
 is a safety problem for instructional images, and each image would need expert review. Preferred
 path: reviewed illustrations for the ~80 staple lifts first.
+
+## Simulator verification
+
+The normal iOS workflow compiles an unsigned simulator app and device archive. To exercise the
+native bridge, dispatch **iOS build** with `verify_runtime` enabled:
+
+```bash
+gh workflow run ios.yml --ref <branch> -f verify_runtime=true
+```
+
+On a Mac, run `npm --prefix app ci`, `npm --prefix app run ios:sync`, and the simulator build command
+from `ios.yml`, then `bash app/scripts/ios-simulator/run.sh` from the repository root. The script
+creates a disposable available iPhone simulator, installs and launches the production bundle, and
+captures first launch. It then adds a temporary XCTest scheme and fixture using the production CSP,
+real React report/rest components, Dexie, and Capacitor plugins. Neither the fixture nor its test
+target is included in normal builds or the device archive; cleanup restores the project/config.
+
+Checks cover JSON bytes and grouped-backup restore, CSV bytes and duplicate-safe reimport, native
+share-sheet cancellation, SVG/PNG cards (including PNG signature and dimensions), OS alert
+scheduling, rest adjustment/relaunch, pause/resume/skip, ending rest with the workout, and background
+delivery. Save to Files is exercised when the simulator offers a writable destination; an explicit
+XCTest skip records when it does not. The `HypertrophyOS-simulator-verification` artifact contains
+screenshots, the XCTest result bundle, logs, simulator/Xcode identity, and exported fixture files.
+
+Use the device acceptance checklist in `IOS_RELEASE.md` for Files reimport via the system picker,
+denied notification permission, locked/terminated device alerts, camera, haptics, and TestFlight
+upgrades. Simulator delivery does not establish physical-device timing or tactile feedback.

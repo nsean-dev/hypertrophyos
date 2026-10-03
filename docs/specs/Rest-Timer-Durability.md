@@ -37,6 +37,9 @@ Deliberate details:
 - **Backwards clock changes are clamped**: a stored deadline further out than the rest length itself
   means the device clock moved (travel, DST, manual change). Trusting it would strand the user on a
   countdown longer than any rest they configured.
+- **Added time survives relaunch**: new records retain `maxRemainingSeconds`, the larger of the
+  original prescription and the remaining time deliberately requested. Restoration clamps to this
+  bound; legacy records still clamp to `totalSeconds`. Restart keeps the original prescription.
 - **The alarm is not replayed on restore.** Buzzing about a rest period that ended minutes ago is a
   false cue, not a helpful one.
 - **Storage failures are non-fatal.** Safari in private mode throws on `localStorage` access; the

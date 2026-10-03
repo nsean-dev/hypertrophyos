@@ -25,6 +25,10 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-03 — iOS export/rest verification:** allow local blob images for PNG cards and photo
+  previews; preserve deliberately extended rest time on relaunch. Add opt-in simulator runtime
+  verification with native file/share and rest-alert evidence, separate from release assets.
+
 - **2026-10-03 — iOS release automation (#58):** manual signed App Store archive/export and optional
   TestFlight upload, with temporary credential cleanup; unsigned device Release builds now run in
   native CI. Owner signing setup and device acceptance are documented in `docs/IOS_RELEASE.md`.
