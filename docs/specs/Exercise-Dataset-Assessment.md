@@ -21,7 +21,7 @@
 - **Format:** clean per-exercise JSON, already structured for app use. Schema includes: `id, name, force, level, mechanic, equipment, primaryMuscles, secondaryMuscles, instructions, category, images`.
 - **Images:** 2 static photos per exercise (start/end position), but their redistribution rights are unverified. The [original source's image guide](https://github.com/wrkout/exercises.json/blob/master/CONTRIBUTING.md#exercise-images) says the photos were collected from the internet and the author did not own their copyright.
 - **Access:** download the repo, or hit a combined `exercises.json` + raw image URLs on GitHub. Includes Postgres import helpers.
-- **Caveats:** `force`, `mechanic`, and `equipment` are incomplete on *some* entries (schema allows null). A few duplicate images. Muscle taxonomy is coarser than Fitbod's (see "the muscle-mapping gap" below).
+- **Caveats:** `force`, `mechanic`, and `equipment` are incomplete on *some* entries (schema allows null). A few duplicate images. Muscle taxonomy is coarser than the app's 14-group model (see "the muscle-mapping gap" below).
 - **Why it wins for the data layer:** already-app-shaped JSON and a repository-level permissive license. The photos are a separate public-release risk, not a licensing advantage.
 
 ### 2. wger — strong secondary source
@@ -44,7 +44,7 @@
 
 ## The muscle-mapping gap (the real work)
 
-No open dataset matches Fitbod's granularity out of the box. free-exercise-db uses broad muscle labels (e.g. "chest", "biceps", "quadriceps"); Fitbod tracks **~14 muscle groups** for recovery and weights primary=1 / secondary=0.5 set.
+No open dataset matches the granularity this app needs out of the box. free-exercise-db uses broad muscle labels (e.g. "chest", "biceps", "quadriceps"); HypertrophyOS tracks **14 muscle groups** for recovery and credits primary = 1.0 / secondary = 0.5 per set.
 
 You will need a **normalization layer**:
 1. Define your own canonical muscle taxonomy (~14 groups, matching what the recovery model and set targets need).
