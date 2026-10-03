@@ -99,7 +99,7 @@ Always update `PROGRESS.md` after meaningful work so the design side (Cowork) se
 
 ## Autonomous loop rules (dispatcher / scheduled runs)
 
-These override any open-ended goal elsewhere in this file or in `.agents/`.
+These guide autonomous work under the user's authorized goal. Explicit user instructions take precedence.
 
 1. **Choose your own work; no label is required.** Take, in order: any open GitHub issue (oldest
    first); otherwise the next open item in `PROGRESS.md` ("Open for the owner" excluded),

@@ -27,5 +27,7 @@ jobs:
         run: npm --prefix app run test
       - name: Test DST week boundaries
         run: npm --prefix app run test:targets-dst
+      - name: Test iOS release validation
+        run: python3 -m unittest discover -s app/scripts -p 'test_ios_release.py'
       - name: Build and check public artifact
         run: npm --prefix app run build

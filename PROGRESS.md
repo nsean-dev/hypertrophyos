@@ -6,6 +6,8 @@ transcripts — CI and commit messages record those.*
 
 ## Decisions on record
 
+- **Issue labels are optional** (2026-10-03, owner instruction): continue work within the user's
+  authorized goal without requiring an `agent-ready` tag or an existing issue.
 - **Strength rep range is 4–6** (issue #5): `GENERATOR_CONFIG.repRanges.strength` and
   `Workout-Generator-Spec.md` agree.
 - **Exercise photos are withheld from public builds** until their rights are cleared; the local
@@ -13,6 +15,10 @@ transcripts — CI and commit messages record those.*
 - **No language rewrite**: stay on React + TypeScript + Vite + Dexie.
 - **Native iOS via Capacitor** (2026-10-02): an App Store app wraps the existing web app; no
   React Native/SwiftUI rewrite; builds on GitHub Actions macOS runners (`docs/NATIVE_IOS.md`).
+- **iOS release signing:** manually dispatched archive/export uses a distribution certificate
+  and explicit App Store profile; a team API key authenticates optional TestFlight upload.
+  Setup and first-device acceptance are documented in `docs/IOS_RELEASE.md`; the first signed
+  run still requires the owner's Apple credentials.
 - **Tailwind CSS 4** (#32, 2026-10-03): migrated; theme tokens live in `@theme` in `src/index.css`.
 - **Open for the owner**: branch protection on `main` (#14), the
   hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
