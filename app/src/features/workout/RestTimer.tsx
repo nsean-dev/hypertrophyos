@@ -5,6 +5,13 @@ import {
   showBrowserNotification,
 } from '../../lib/browserNotifications'
 import { clearRestTimer, loadRestTimer, saveRestTimer } from '../../lib/restTimerPersistence'
+import {
+  cancelNativeRestAlert,
+  getNativeAlertPermission,
+  isNativeApp,
+  requestNativeAlertPermission,
+  scheduleNativeRestAlert,
+} from '../../lib/nativeRestAlert'
 import { Button } from '../../ui'
 
 function beep() {
@@ -98,14 +105,28 @@ export default function RestTimer({
     return Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
   }
 
+  /*
+   * Every deadline change goes through these two, so the persisted rest period (survives an app
+   * kill) and the native OS alert (fires while the phone is locked) never disagree with the screen.
+   */
+  function persistDeadline(deadlineMs: number, totalSeconds: number) {
+    saveRestTimer({ deadlineMs, totalSeconds, workoutId })
+    void scheduleNativeRestAlert(deadlineMs)
+  }
+
+  function forgetDeadline() {
+    clearRestTimer()
+    void cancelNativeRestAlert()
+  }
+
   function startCountdown(duration: number) {
     const initial = normalizeSeconds(duration)
     prescriptionSecondsRef.current = initial
     remainingRef.current = initial
     const deadline = Date.now() + initial * 1000
     deadlineRef.current = deadline
-    // Persist so an iOS PWA kill mid-rest does not silently lose the rest period.
-    saveRestTimer({ deadlineMs: deadline, totalSeconds: initial, workoutId })
+    // Persist so an iOS app kill mid-rest does not silently lose the rest period.
+    persistDeadline(deadline, initial)
     setRemaining(initial)
     setRunning(true)
     setPaused(false)
@@ -117,7 +138,7 @@ export default function RestTimer({
   }
 
   function completeCountdown() {
-    clearRestTimer()
+    forgetDeadline()
     deadlineRef.current = null
     remainingRef.current = 0
     setRemaining(0)
@@ -162,6 +183,16 @@ export default function RestTimer({
     setDone(true)
   }, [workoutId])
 
+  // The OS owns the native permission; read it once (the browser value is synchronous).
+  useEffect(() => {
+    if (!isNativeApp()) return
+    let cancelled = false
+    void getNativeAlertPermission().then((permission) => {
+      if (!cancelled) setNotificationPermission(permission)
+    })
+    return () => { cancelled = true }
+  }, [])
+
   // Auto-start when a new set is logged.
   //
   // `startCountdown` is deliberately NOT a dependency, and must not become one. It is a plain
@@ -202,8 +233,13 @@ export default function RestTimer({
   async function enableBrowserAlerts() {
     if (requestingAlerts) return
     setRequestingAlerts(true)
-    setNotificationPermission(await requestBrowserNotificationPermission())
+    const permission = isNativeApp()
+      ? await requestNativeAlertPermission()
+      : await requestBrowserNotificationPermission()
+    setNotificationPermission(permission)
     setRequestingAlerts(false)
+    // A rest already running when alerts are enabled should still alert at its deadline.
+    if (permission === 'granted' && deadlineRef.current != null) void scheduleNativeRestAlert(deadlineRef.current)
   }
 
   function adjustRemaining(delta: number) {
@@ -212,8 +248,8 @@ export default function RestTimer({
     setRemaining(next)
     const deadline = running ? Date.now() + next * 1000 : null
     deadlineRef.current = deadline
-    if (deadline == null) clearRestTimer()
-    else saveRestTimer({ deadlineMs: deadline, totalSeconds: prescriptionSecondsRef.current || next, workoutId })
+    if (deadline == null) forgetDeadline()
+    else persistDeadline(deadline, prescriptionSecondsRef.current || next)
   }
 
   return (
@@ -313,10 +349,14 @@ export default function RestTimer({
                     return
                   }
                   deadlineRef.current = null
+                  // A paused rest must neither resume itself after a relaunch nor alert later.
+                  forgetDeadline()
                   setRunning(false)
                   setPaused(true)
                 } else {
-                  deadlineRef.current = Date.now() + remainingRef.current * 1000
+                  const deadline = Date.now() + remainingRef.current * 1000
+                  deadlineRef.current = deadline
+                  persistDeadline(deadline, prescriptionSecondsRef.current || remainingRef.current)
                   setRunning(true)
                   setPaused(false)
                 }
@@ -345,6 +385,8 @@ export default function RestTimer({
               radius="md"
               type="button"
               onClick={() => {
+                // Skipped rest is over: no alert, and no "finished while closed" after a relaunch.
+                forgetDeadline()
                 setRunning(false)
                 setPaused(false)
                 deadlineRef.current = null

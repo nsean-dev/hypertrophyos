@@ -18,6 +18,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-02 — Native rest alerts:** `lib/nativeRestAlert.ts` schedules one OS notification at
+  the rest deadline (no-op in the browser); fixed Pause and Skip leaving a stale persisted
+  deadline for the next launch.
 - **2026-10-02 — iOS scaffold:** Capacitor 8 and the generated `app/ios/` project; `npm run
   ios:sync`; the service worker is skipped on native. Next: native rest-timer notifications,
   haptics, icon/launch art, macOS CI workflow.

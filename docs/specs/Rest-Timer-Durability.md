@@ -66,3 +66,16 @@ The **Screen Wake Lock API** (`navigator.wakeLock`, Safari 16.4+) keeps the scre
 period runs, which makes termination far less likely and keeps the audio cue viable. It is a genuine
 battery/UX trade-off and should be an explicit user setting rather than a default, so it is recorded
 here as an option rather than shipped silently.
+
+## Native iOS alerts and pause/skip persistence (2026-10-02)
+
+- In the Capacitor iOS app (`docs/NATIVE_IOS.md`), the rest-complete alert is scheduled with the OS
+  (`@capacitor/local-notifications`, one fixed id) for the timer's deadline, so it fires while the
+  phone is locked or the app is closed. `lib/nativeRestAlert.ts` owns it; the timer routes every
+  deadline change through `persistDeadline` / `forgetDeadline`, which save or clear the persisted
+  record and schedule or cancel the alert together. The browser build is unchanged (no-ops).
+- Permission is still requested only from the timer's explicit *Enable alerts* action; on native it
+  maps the OS state onto the existing `granted` / `denied` / `default` vocabulary.
+- Fixed: **Pause** left the persisted deadline in place (a relaunch resumed the paused rest as
+  running) and **Skip** left it too (a relaunch reported "Rest finished … while the app was closed").
+  Pause now clears it, Resume persists a fresh deadline, and Skip clears it.

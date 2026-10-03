@@ -277,6 +277,27 @@ describe('RestTimer recovery after the app is terminated', () => {
     localStorage.clear()
   })
 
+  it('forgets a skipped rest, so a relaunch does not claim it finished while closed', () => {
+    render(<RestTimer seconds={90} startToken={1} workoutId="w_test" />)
+    expect(localStorage.getItem(REST_TIMER_STORAGE_KEY)).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Skip' }))
+
+    expect(localStorage.getItem(REST_TIMER_STORAGE_KEY)).toBeNull()
+  })
+
+  it('does not persist a paused rest as running, and persists it again on resume', () => {
+    render(<RestTimer seconds={90} startToken={1} workoutId="w_test" />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause rest timer' }))
+    expect(localStorage.getItem(REST_TIMER_STORAGE_KEY)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Resume rest timer' }))
+    const saved = JSON.parse(localStorage.getItem(REST_TIMER_STORAGE_KEY) ?? 'null')
+    expect(saved).toMatchObject({ workoutId: 'w_test' })
+    expect(saved.deadlineMs).toBeGreaterThan(Date.now())
+  })
+
   it('resumes a rest period that was still running when the app was killed', () => {
     localStorage.setItem(
       REST_TIMER_STORAGE_KEY,
