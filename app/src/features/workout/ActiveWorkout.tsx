@@ -27,6 +27,7 @@ import ExerciseLogCard from './ExerciseLogCard'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
+import { hapticSetLogged } from '../../lib/haptics'
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
 const UNRESOLVED_WORKOUT = Symbol('unresolved active workout')
@@ -194,6 +195,7 @@ export default function ActiveWorkout() {
     : null
 
   function onSetLogged(seconds?: number | null) {
+    hapticSetLogged()
     setRestSeconds(sessionRestOverride ?? seconds ?? settings.defaultRestSeconds)
     setRestToken((t) => t + 1)
   }
