@@ -585,6 +585,9 @@ export default function Settings({
         <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
           How HypertrophyOS handles data
         </a>
+        <a href="/third-party-notices.txt" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+          Open-source licenses
+        </a>
         <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
           <h3 className="text-sm font-semibold text-ink">Erase this browser’s data</h3>
           <p className="mt-1 text-xs leading-5 text-muted-deep">

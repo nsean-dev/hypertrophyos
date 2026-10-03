@@ -30,6 +30,22 @@ The app bundles Fraunces through `@fontsource/fraunces`. The font is distributed
 under the [SIL Open Font License 1.1](https://scripts.sil.org/OFL); the package's
 `LICENSE` file contains the copyright and full license text.
 
+## Runtime dependencies
+
+Production builds bundle these npm packages. Their full license texts are
+shipped with the app at `/third-party-notices.txt` (source:
+`app/public/third-party-notices.txt`; regenerate it from `node_modules` when
+these dependencies change).
+
+| Package | License |
+|---|---|
+| react, react-dom, react-router | MIT |
+| dexie, dexie-react-hooks | Apache-2.0 |
+| @fontsource/fraunces | OFL-1.1 |
+
+Development-only tooling (Vite, Vitest, Tailwind, oxlint, etc.) is not shipped
+in the build.
+
 ## Application source
 
 Original HypertrophyOS source code and documentation are released under the MIT

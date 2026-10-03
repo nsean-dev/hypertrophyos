@@ -19,6 +19,7 @@ const ROOT_DEPLOY_FILES = new Set([
   'index.html',
   'manifest.webmanifest',
   'privacy.html',
+  'third-party-notices.txt',
   'sw.js',
 ])
 const DEPLOY_ASSET_PATTERN = /^assets\/[^/]+\.(?:css|js|woff2?)$/
@@ -158,6 +159,8 @@ function scanTextAsset(relativePath) {
   REMOTE_URL_PATTERN.lastIndex = 0
   for (const match of content.matchAll(REMOTE_URL_PATTERN)) {
     const url = trimUrl(match[0])
+    // License texts cite their canonical URLs as plain text; nothing fetches them.
+    if (relativePath === 'third-party-notices.txt') continue
     assert(isKnownLiteralUrl(url), `unexpected remote URL in dist/${relativePath}: ${url}`)
   }
   WEBSOCKET_URL_PATTERN.lastIndex = 0
@@ -219,6 +222,9 @@ for (const icon of manifest.icons ?? []) {
 const index = readFileSync(requireFile('index.html'), 'utf8')
 assert(index.includes('/manifest.webmanifest'), 'index.html must link the manifest')
 assert(index.includes('/apple-touch-icon.png'), 'index.html must link the Apple touch icon')
+
+const notices = readFileSync(requireFile('third-party-notices.txt'), 'utf8')
+assert(notices.includes('Apache License') && notices.includes('dexie NOTICE'), 'third-party notices must include Apache-2.0 text and NOTICE')
 
 const privacyNotice = readFileSync(requireFile('privacy.html'), 'utf8')
 assert(privacyNotice.includes('Data handling notice'), 'privacy.html must describe its status')
