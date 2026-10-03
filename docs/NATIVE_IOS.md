@@ -49,8 +49,8 @@ on the existing GitHub repository (no new service):
       simulator app on `macos-15` (manual or on native-relevant pushes; macOS minutes cost 10x).
 - [ ] Milestone 2: signed build and TestFlight upload (needs the Apple Developer account and an
       App Store Connect API key as repository secrets).
-- [ ] App Store listing: privacy policy (exists as `privacy.html`), screenshots, description,
-      age rating, and the "no exercise photos" content note below.
+- [x] App Store listing draft: `docs/APP_STORE_LISTING.md`.
+- [ ] Host the privacy policy at a public URL (Apple requires one) and capture screenshots.
 
 ## Content constraint: exercise photos
 
