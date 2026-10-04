@@ -30,6 +30,8 @@ export interface RestTimerRecord {
   deadlineMs: number
   /** The full rest length, so a restored timer can render its progress correctly. */
   totalSeconds: number
+  /** Restore bound after a deliberate time adjustment; legacy records use totalSeconds. */
+  maxRemainingSeconds?: number
   /** Scopes the record so a stale rest period cannot resurrect inside a different workout. */
   workoutId: string
 }
@@ -47,6 +49,11 @@ function isRecord(value: unknown): value is RestTimerRecord {
     typeof r.totalSeconds === 'number' &&
     Number.isFinite(r.totalSeconds) &&
     r.totalSeconds > 0 &&
+    (r.maxRemainingSeconds === undefined || (
+      typeof r.maxRemainingSeconds === 'number' &&
+      Number.isFinite(r.maxRemainingSeconds) &&
+      r.maxRemainingSeconds >= r.totalSeconds
+    )) &&
     typeof r.workoutId === 'string' &&
     r.workoutId.length > 0
   )
@@ -70,11 +77,13 @@ export function interpretRestTimerRecord(
   const remainingMs = record.deadlineMs - nowMs
   if (remainingMs > 0) {
     /*
-     * Guard against a deadline further out than the rest period itself, which means the device
+     * Guard against a deadline further out than the deliberately requested rest, which means the device
      * clock moved backwards (travel, DST, manual change) since the record was written. Trusting it
-     * would strand the user on a countdown that never ends, so clamp to the rest length.
+     * would strand the user on a countdown that never ends, so clamp to the saved bound.
      */
-    const remainingSeconds = Math.min(Math.ceil(remainingMs / 1000), record.totalSeconds)
+    const remainingSeconds = Math.min(
+      Math.ceil(remainingMs / 1000), record.maxRemainingSeconds ?? record.totalSeconds,
+    )
     return { status: 'running', remainingSeconds, totalSeconds: record.totalSeconds }
   }
 

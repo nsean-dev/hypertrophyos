@@ -105,7 +105,10 @@ export default function RestTimer({
    * kill) and the native OS alert (fires while the phone is locked) never disagree with the screen.
    */
   function persistDeadline(deadlineMs: number, totalSeconds: number) {
-    saveRestTimer({ deadlineMs, totalSeconds, workoutId })
+    saveRestTimer({
+      deadlineMs, totalSeconds, workoutId,
+      maxRemainingSeconds: Math.max(totalSeconds, Math.ceil((deadlineMs - Date.now()) / 1000)),
+    })
     void scheduleNativeRestAlert(deadlineMs)
   }
 
@@ -279,11 +282,11 @@ export default function RestTimer({
             onClick={() => void enableBrowserAlerts()}
             disabled={requestingAlerts}
           >
-            {requestingAlerts ? 'Enabling alerts...' : 'Enable browser alerts'}
+            {requestingAlerts ? 'Enabling alerts...' : isNativeApp() ? 'Enable alerts' : 'Enable browser alerts'}
           </Button>
         )}
         {notificationPermission === 'granted' && (
-          <span className="ol-secondary text-muted-deep" aria-label="Browser alerts enabled">
+          <span className="ol-secondary text-muted-deep" aria-label={isNativeApp() ? 'Alerts enabled' : 'Browser alerts enabled'}>
             Alerts on
           </span>
         )}

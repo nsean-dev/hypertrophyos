@@ -1,0 +1,120 @@
+import XCTest
+
+final class SimulatorVerification: XCTestCase {
+    let app = XCUIApplication(bundleIdentifier: "com.hypertrophyos.app")
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Simulator verification"].waitForExistence(timeout: 20))
+    }
+
+    override func tearDownWithError() throws {
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        print(app.debugDescription)
+        app.terminate()
+    }
+
+    func tap(_ label: String) {
+        let button = app.buttons[label].firstMatch
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "Missing button: \(label)")
+        if !button.isHittable { app.swipeUp() }
+        button.tap()
+    }
+
+    func expectText(_ text: String, timeout: TimeInterval = 15) {
+        let element = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+        XCTAssertTrue(element.waitForExistence(timeout: timeout), "Missing text: \(text)")
+    }
+
+    func dismissShare() {
+        let close = app.buttons["Close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "Native share sheet did not open")
+        close.tap()
+    }
+
+    func testExportBytesAndShareCancellation() {
+        tap("JSON backup")
+        dismissShare()
+        expectText("PASS JSON backup")
+        tap("CSV export")
+        dismissShare()
+        expectText("PASS CSV export")
+    }
+
+    func testReportPngThroughProductionComponent() {
+        tap("report")
+        tap("Export PNG")
+        dismissShare()
+        expectText("PNG card downloaded")
+        tap("Check PNG bytes")
+        expectText("PASS PNG bytes")
+        tap("Export card")
+        dismissShare()
+        expectText("Card downloaded")
+        tap("Check SVG bytes")
+        expectText("PASS SVG bytes")
+    }
+
+    func testRestAlertsAndRelaunch() {
+        tap("rest")
+        tap("Start long rest")
+        let enable = app.buttons["Enable alerts"]
+        if enable.waitForExistence(timeout: 3) {
+            enable.tap()
+            let allow = app.alerts.buttons["Allow"].firstMatch
+            // XCTest's default interruption handler may already have accepted this prompt.
+            if allow.waitForExistence(timeout: 2) { allow.tap() }
+        }
+        expectText("Alerts on")
+        expectText("Pending alerts: 1")
+        tap("Add 15 seconds")
+        // Time spent accepting permission can shorten the requested extension slightly.
+        app.terminate()
+        app.launch()
+        tap("rest")
+        expectText("Resting")
+        expectText("Pending alerts: 1")
+        tap("Pause rest timer")
+        expectText("Pending alerts: 0")
+        expectText("Persisted: no")
+        tap("Resume rest timer")
+        expectText("Pending alerts: 1")
+        tap("Skip")
+        expectText("Pending alerts: 0")
+        tap("Start long rest")
+        expectText("Pending alerts: 1")
+        tap("End workout rest")
+        expectText("Pending alerts: 0")
+        expectText("Persisted: no")
+        tap("Skip")
+        tap("Start short rest")
+        XCUIDevice.shared.press(.home)
+        // XCTest polls for a delivery long enough for the app to be suspended at the deadline.
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let banner = springboard.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Rest complete'")).firstMatch
+        _ = banner.waitForExistence(timeout: 8)
+        app.activate()
+        expectText("Delivered alerts: 1")
+    }
+
+    func testSaveToFilesWhenDestinationAvailable() throws {
+        tap("JSON backup")
+        let saveToFiles = app.cells["Save to Files"].firstMatch
+        if !saveToFiles.isHittable { app.swipeUp() }
+        XCTAssertTrue(saveToFiles.waitForExistence(timeout: 10))
+        saveToFiles.tap()
+        let onPhone = app.staticTexts["On My iPhone"].firstMatch
+        if onPhone.waitForExistence(timeout: 3) && onPhone.isHittable { onPhone.tap() }
+        let save = app.buttons["Save"].firstMatch
+        guard save.waitForExistence(timeout: 10), save.isEnabled else {
+            throw XCTSkip("Simulator has no writable Files destination; complete Save to Files on a configured simulator/device.")
+        }
+        save.tap()
+        let replace = app.buttons["Replace"].firstMatch
+        if replace.waitForExistence(timeout: 2) { replace.tap() }
+        expectText("PASS JSON backup")
+    }
+}
