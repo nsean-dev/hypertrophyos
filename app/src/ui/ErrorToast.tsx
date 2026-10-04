@@ -26,7 +26,7 @@ export default function ErrorToast() {
 
   if (!toast) return null
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-16 z-50 flex justify-center px-4">
+    <div className="pointer-events-none fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-50 flex justify-center pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))]">
       <div
         role="alert"
         className="pointer-events-auto flex max-w-md items-start gap-3 rounded-card border border-danger/40 bg-surface px-4 py-3 text-sm text-danger shadow-lg backdrop-blur-sm"
