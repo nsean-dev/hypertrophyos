@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-04 — iPhone rotation safe areas:** the app shell clears the side cutout in landscape;
+  error alerts stay above the bottom tabs and clear all insets. Simulator verification measures
+  the production layout in portrait and both landscape orientations.
 - **2026-10-04 — Rest alerts with unavailable storage:** finishing or discarding a workout cancels
   its native alert even when timer persistence fails or the app relaunches, while keeping another
   workout's alert.

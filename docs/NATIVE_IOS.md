@@ -95,6 +95,10 @@ timer persistence fails, and background
 delivery. Save to Files is exercised when the simulator offers a writable destination; an explicit
 XCTest skip records when it does not. The `HypertrophyOS-simulator-verification` artifact contains
 screenshots, the XCTest result bundle, logs, simulator/Xcode identity, and exported fixture files.
+The fixture also loads the production styles and layout, rotates through portrait and both
+landscape orientations, and measures controls against the iPhone's actual safe-area insets. Header,
+scrolling content, and tabs clear the side cutout; error alerts clear the insets and bottom tabs,
+with dismissal still reachable after rotation.
 
 Use the device acceptance checklist in `IOS_RELEASE.md` for Files reimport via the system picker,
 denied notification permission, locked/terminated device alerts, camera, haptics, and TestFlight

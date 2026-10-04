@@ -1,10 +1,12 @@
 import XCTest
+import UIKit
 
 final class SimulatorVerification: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "com.hypertrophyos.app")
 
     override func setUpWithError() throws {
         continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
         app.launch()
         XCTAssertTrue(app.staticTexts["Simulator verification"].waitForExistence(timeout: 20))
     }
@@ -56,6 +58,26 @@ final class SimulatorVerification: XCTestCase {
         expectText("Card downloaded")
         tap("Check SVG bytes")
         expectText("PASS SVG bytes")
+    }
+
+    func testShellSafeAreasAfterRotation() {
+        tap("layout")
+        expectText("Layout verification")
+        tap("Show safe-area alert")
+        XCTAssertTrue(app.buttons["Retry"].waitForExistence(timeout: 10))
+        defer { XCUIDevice.shared.orientation = .portrait }
+        for orientation in [UIDeviceOrientation.portrait, .landscapeLeft, .landscapeRight, .portrait] {
+            XCUIDevice.shared.orientation = orientation
+            tap("Check safe areas")
+            expectText("PASS safe areas: \(orientation.isLandscape ? "landscape" : "portrait")")
+            XCTAssertTrue(app.buttons["Dismiss"].isHittable, "Error dismissal must remain reachable")
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "Shell-safe-areas-\(orientation.rawValue)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+        }
+        tap("Dismiss")
+        XCTAssertFalse(app.buttons["Retry"].exists)
     }
 
     func testRestAlertsAndRelaunch() {

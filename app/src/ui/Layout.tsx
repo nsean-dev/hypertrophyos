@@ -66,7 +66,9 @@ export default function Layout() {
   }, [location])
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-6xl flex-col bg-base">
+    // In landscape the iPhone cutout moves to a side. Keep the entire shell's content,
+    // including the scroll area and tab targets, inside those horizontal safe areas.
+    <div className="mx-auto flex h-full w-full max-w-6xl flex-col bg-base pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]">
       {/* pt uses the iOS safe-area inset (see viewport-fit=cover in index.html): with
           status-bar-style black-translucent the header would otherwise render under the clock
           and battery. max() keeps the normal py-3 spacing on devices with no inset. */}

@@ -11,6 +11,9 @@ import { endRestForWorkout } from '../../src/lib/restSession'
 import { REST_TIMER_STORAGE_KEY } from '../../src/lib/restTimerPersistence'
 import RestTimer from '../../src/features/workout/RestTimer'
 import WorkoutDetail from '../../src/features/history/WorkoutDetail'
+import Layout from '../../src/ui/Layout'
+import { reportError } from '../../src/ui/errors'
+import '../../src/index.css'
 
 const workoutId = 'simulator-workout'
 const restId = 'simulator-rest'
@@ -31,6 +34,61 @@ async function readText(path: string): Promise<string> {
   const result = await Filesystem.readFile({ path, directory: Directory.Cache, encoding: Encoding.UTF8 })
   assert(typeof result.data === 'string', 'Expected a UTF-8 file')
   return result.data
+}
+
+// Measure rendered controls against WKWebView's real safe areas. Class-name checks and a
+// desktop browser cannot establish that the cutout and home indicator are actually cleared.
+function SafeAreaVerification() {
+  const [status, setStatus] = useState('Ready to check safe areas')
+  useEffect(() => {
+    const reset = () => setStatus('Ready to check safe areas')
+    window.addEventListener('resize', reset)
+    return () => window.removeEventListener('resize', reset)
+  }, [])
+
+  function check() {
+    const probe = document.createElement('div')
+    probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'
+    document.body.appendChild(probe)
+    const style = getComputedStyle(probe)
+    const top = parseFloat(style.paddingTop)
+    const right = parseFloat(style.paddingRight)
+    const bottom = parseFloat(style.paddingBottom)
+    const left = parseFloat(style.paddingLeft)
+    probe.remove()
+    try {
+      const landscape = innerWidth > innerHeight
+      assert(landscape ? left > 0 && right > 0 : top > 0 && bottom > 0,
+        'Run on an iPhone with a cutout and viewport-fit=cover')
+      const controls = document.querySelectorAll('header button, header a, main, nav a, [role="alert"]')
+      assert(controls.length >= 8, 'Production shell controls are missing')
+      for (const control of controls) {
+        const rect = control.getBoundingClientRect()
+        const name = control.getAttribute('aria-label') ?? control.textContent ?? control.tagName
+        assert(rect.left >= left - 1 && rect.right <= innerWidth - right + 1,
+          `${name} overlaps a horizontal safe area`)
+        assert(rect.top >= top - 1 && rect.bottom <= innerHeight - bottom + 1,
+          `${name} overlaps a vertical safe area`)
+      }
+      const alert = document.querySelector('[role="alert"]')
+      const tabs = document.querySelector('nav')
+      assert(alert && tabs, 'Show the safe-area alert before checking')
+      assert(alert.getBoundingClientRect().bottom <= tabs.getBoundingClientRect().top + 1,
+        'Error alert overlaps the bottom tabs')
+      setStatus(`PASS safe areas: ${landscape ? 'landscape' : 'portrait'}; insets ${top}/${right}/${bottom}/${left}`)
+    } catch (error) {
+      setStatus(`FAIL safe areas: ${String(error)}`)
+    }
+  }
+
+  return <section className="p-4">
+    <h1 className="ol-screen-title">Layout verification</h1>
+    <p role="status" className="my-4">{status}</p>
+    <button onClick={() => reportError(new Error('Fixture write failure'), 'Could not save set', {
+      label: 'Retry', onClick: () => {},
+    })}>Show safe-area alert</button>
+    <button onClick={check} className="ml-4">Check safe areas</button>
+  </section>
 }
 
 export function Fixture() {
@@ -89,10 +147,14 @@ export function Fixture() {
     assert(view.getUint32(16) === 1080 && view.getUint32(20) === 1350, 'Incorrect card dimensions')
   }
 
-  return <>
+  if (screen === 'layout') return <MemoryRouter><Routes>
+    <Route path="/" element={<Layout />}><Route index element={<SafeAreaVerification />} /></Route>
+  </Routes></MemoryRouter>
+
+  return <div className="h-full overflow-y-auto px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]">
     <h1>Simulator verification</h1>
     <nav style={{ display: 'flex', gap: 8 }}>
-      {['exports', 'report', 'rest'].map(name => <button key={name} onClick={() => setScreen(name)}>{name}</button>)}
+      {['exports', 'report', 'rest', 'layout'].map(name => <button key={name} onClick={() => setScreen(name)}>{name}</button>)}
     </nav>
     <p role="status">{status}</p>
     {screen === 'exports' && <>
@@ -127,7 +189,7 @@ export function Fixture() {
       }}>End workout rest</button>
       <RestTimer seconds={seconds} startToken={token} workoutId={restId} />
     </>}
-  </>
+  </div>
 }
 
 createRoot(document.getElementById('root')!).render(<Fixture />)
