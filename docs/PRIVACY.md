@@ -45,9 +45,22 @@ The App Store build runs the same app inside a native iOS shell (`docs/NATIVE_IO
 HypertrophyOS is not a medical device and does not provide medical advice.
 Recovery estimates and workout prescriptions are general training heuristics.
 
+## Operator, hosting, and contact (effective 2026-10-04)
+
+- **Operator:** the HypertrophyOS project (a free, open-source project; no company).
+- **Web hosting:** GitHub Pages serves the static files. GitHub may record request
+  metadata (IP address, user agent, requested paths) to deliver and protect the site,
+  under the [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
+  The project does not receive, view, or retain those logs and runs no analytics or cookies.
+- **iPhone app:** distributed by Apple's App Store under Apple's privacy policy.
+- **What the project collects:** nothing. There is no account or server receiving user data.
+- **Children:** the app collects no personal information, so it does not knowingly
+  collect information from children.
+- **Contact:** open an issue on the project's public GitHub repository. Issues are public;
+  do not include personal or health details.
+- **Changes:** updates are published at `/privacy.html` with a new effective date.
+
 If you self-host the app, your hosting provider may receive ordinary HTTP
-metadata such as the request IP address and user agent. Configure retention and
-security policies for the host you choose. This is a product disclosure, not
-legal advice; review it for the jurisdiction and deployment where you publish.
-The public hosting operator's identity, contact, retention details, and
-jurisdiction-specific policy remain to be supplied before public launch.
+metadata such as the request IP address and user agent; you become the operator
+and should replace this section with your own details. This is a product
+disclosure, not legal advice.

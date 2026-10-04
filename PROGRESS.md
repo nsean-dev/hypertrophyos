@@ -24,11 +24,14 @@ transcripts — CI and commit messages record those.*
 - **Anonymity before public release** (2026-10-03): no personal name or competitor names in tracked
   files; publish as a fresh repository so history carries neither.
 - **Tailwind CSS 4** (#32, 2026-10-03): migrated; theme tokens live in `@theme` in `src/index.css`.
-- **Open for the owner**: branch protection on `main` (#14), the
-  hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
+- **Privacy operator details** (2026-10-04): operator "the HypertrophyOS project", web hosting on
+  GitHub Pages (GitHub's request logs; the project keeps none), contact via public GitHub issues.
+- **Open for the owner**: branch protection on `main` (#14).
 
 ## Recent
 
+- **2026-10-04 — Privacy notice completed:** operator, GitHub Pages hosting, "collects nothing",
+  children, contact, and change policy in `privacy.html` and `docs/PRIVACY.md`.
 - **2026-10-03 — iOS export/rest verification:** allow local blob images for PNG cards and photo
   previews; preserve deliberately extended rest time on relaunch and keep onboarding clear of
   iPhone safe areas. Add opt-in simulator runtime
