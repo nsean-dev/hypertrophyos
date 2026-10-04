@@ -51,7 +51,10 @@ dist-ssr/
 
 # Local agent/workspace handoff files and automation state are not part of the public project.
 .agents/
-.claude/
+.claude/*
+# The cloud-session setup hook is shared; everything else under .claude/ stays local.
+!.claude/settings.json
+!.claude/hooks/
 CLAUDE.md
 .hermes/
 .hermes_backup/
