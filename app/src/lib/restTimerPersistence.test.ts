@@ -74,6 +74,14 @@ describe('interpretRestTimerRecord', () => {
     })
   })
 
+  it('uses the deliberately extended bound while preserving the restart prescription', () => {
+    const record = { deadlineMs: NOW + 100_000, totalSeconds: 30, maxRemainingSeconds: 45, workoutId: WORKOUT }
+    expect(interpretRestTimerRecord(record, WORKOUT, NOW)).toEqual({
+      status: 'running', remainingSeconds: 45, totalSeconds: 30,
+    })
+    expect(interpretRestTimerRecord({ ...record, maxRemainingSeconds: -1 }, WORKOUT, NOW)).toBeNull()
+  })
+
   it.each([
     ['null', null],
     ['a string', 'nope'],

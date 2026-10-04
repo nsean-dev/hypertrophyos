@@ -12,6 +12,11 @@ name: iOS build
 # xcodebuild. Pull requests run it too, so a broken native build is caught before it lands.
 on:
   workflow_dispatch:
+    inputs:
+      verify_runtime:
+        description: 'Launch an iPhone simulator and verify exports and rest alerts (extra macOS minutes)'
+        type: boolean
+        default: false
   pull_request:
     paths: &native-paths
       - 'app/ios/**'
@@ -21,6 +26,7 @@ on:
       - '.github/workflows/ios.yml'
       - '.github/workflows/ios-release.yml'
       - 'app/scripts/ios-release.py'
+      - 'app/scripts/ios-simulator/**'
   push:
     branches: [main]
     paths: *native-paths
@@ -78,4 +84,14 @@ jobs:
         with:
           name: HypertrophyOS-simulator
           path: app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          retention-days: 7
+      - name: Verify exports and rest alerts on a running simulator
+        if: github.event_name == 'workflow_dispatch' && inputs.verify_runtime
+        run: bash app/scripts/ios-simulator/run.sh
+      - name: Upload simulator verification evidence
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.verify_runtime
+        uses: actions/upload-artifact@v7
+        with:
+          name: HypertrophyOS-simulator-verification
+          path: app/ios/App/build/verification-results
           retention-days: 7

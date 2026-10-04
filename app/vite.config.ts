@@ -40,7 +40,7 @@ const PUBLIC_ASSETS = [
 // only as a real HTTP header by public/_headers.
 const CSP = [
   "default-src 'self'",
-  "img-src 'self' data:",
+  "img-src 'self' data: blob:", // Local SVG-to-PNG cards and progress-photo previews.
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'", // Vite/Tailwind injected styles
   "connect-src 'self'",

@@ -221,6 +221,17 @@ describe('RestTimer', () => {
     expect(screen.queryByRole('button', { name: 'Skip' })).not.toBeInTheDocument()
   })
 
+  it('keeps added rest time after relaunch without changing the restart prescription', () => {
+    const view = render(<RestTimer seconds={30} startToken={1} workoutId="w_test" />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add 15 seconds' }))
+    view.unmount()
+    render(<RestTimer seconds={30} startToken={0} workoutId="w_test" />)
+    expect(screen.getByText('0:45')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Pause rest timer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Restart' }))
+    expect(screen.getByText('0:30')).toBeVisible()
+  })
+
   it('restarts a completed timer', () => {
     stubAudioContext()
     render(<RestTimer seconds={2} startToken={1} workoutId="w_test" />)
