@@ -1,4 +1,4 @@
-import { cancelNativeRestAlert, getNativeRestAlertWorkoutId } from './nativeRestAlert'
+import { cancelNativeRestAlert, cancelNativeRestAlertForWorkout } from './nativeRestAlert'
 import { clearRestTimer, clearRestTimerForWorkout } from './restTimerPersistence'
 
 /** Data replacement or erasure invalidates the rest session, regardless of its workout id. */
@@ -14,10 +14,5 @@ export function endRestSession(): Promise<void> {
  */
 export function endRestForWorkout(workoutId: string): void {
   const clearedRecord = clearRestTimerForWorkout(workoutId)
-  const alertWorkoutId = getNativeRestAlertWorkoutId()
-  // Prefer the live identity: a failed write can leave another workout's older record behind.
-  // After relaunch, the matching persisted record is the remaining evidence of ownership.
-  if (alertWorkoutId === workoutId || (alertWorkoutId === null && clearedRecord)) {
-    void cancelNativeRestAlert()
-  }
+  void cancelNativeRestAlertForWorkout(workoutId, clearedRecord)
 }

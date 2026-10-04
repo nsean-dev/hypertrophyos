@@ -10,20 +10,33 @@ import { REST_TIMER_STORAGE_KEY, saveRestTimer } from '../../lib/restTimerPersis
 
 const native = vi.hoisted(() => ({
   pending: new Set<number>(), cancellation: null as Promise<void> | null,
+  extras: new Map<number, { workoutId?: string }>(),
+  pendingRead: null as Promise<void> | null, reads: 0,
   cancels: 0, schedules: 0,
 }))
 vi.mock('../../lib/platform', () => ({ isNativeApp: () => true }))
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
     checkPermissions: async () => ({ display: 'granted' }),
+    getPending: async () => {
+      native.reads++
+      if (native.pendingRead) await native.pendingRead
+      return { notifications: [...native.pending].map(id => ({ id, extra: native.extras.get(id) })) }
+    },
     cancel: async ({ notifications }: { notifications: { id: number }[] }) => {
       native.cancels++
       if (native.cancellation) await native.cancellation
-      for (const notification of notifications) native.pending.delete(notification.id)
+      for (const notification of notifications) {
+        native.pending.delete(notification.id)
+        native.extras.delete(notification.id)
+      }
     },
-    schedule: async ({ notifications }: { notifications: { id: number }[] }) => {
+    schedule: async ({ notifications }: { notifications: { id: number; extra?: { workoutId: string } }[] }) => {
       native.schedules++
-      for (const notification of notifications) native.pending.add(notification.id)
+      for (const notification of notifications) {
+        native.pending.add(notification.id)
+        native.extras.set(notification.id, notification.extra ?? {})
+      }
     },
   },
 }))
@@ -34,11 +47,13 @@ describe('ending native rest when timer storage fails', () => {
     localStorage.clear()
     native.cancels = 0
     native.schedules = 0
+    native.reads = 0
   })
 
   afterEach(async () => {
     cleanup()
     native.cancellation = null
+    native.pendingRead = null
     vi.restoreAllMocks()
     await cancelNativeRestAlert()
   })
@@ -109,6 +124,53 @@ describe('ending native rest when timer storage fails', () => {
 
     await vi.waitFor(() => expect(native.pending.size).toBe(0))
     expect(localStorage.getItem(REST_TIMER_STORAGE_KEY)).toBeNull()
+  })
+
+  it('cancels its OS alert after relaunch even when no timer record could be saved', async () => {
+    blockTimerWrites()
+    await startRest()
+    cleanup()
+    vi.resetModules()
+    const { endRestForWorkout: endAfterRelaunch } = await import('../../lib/restSession')
+
+    endAfterRelaunch('active')
+
+    await vi.waitFor(() => expect(native.pending.size).toBe(0))
+  })
+
+  it('keeps the newer OS alert after relaunch when an older timer record survived a failed write', async () => {
+    saveRestTimer({ workoutId: 'older', deadlineMs: Date.now() + 60_000, totalSeconds: 60 })
+    blockTimerWrites()
+    await startRest()
+    cleanup()
+    vi.resetModules()
+    const { endRestForWorkout: endAfterRelaunch } = await import('../../lib/restSession')
+
+    await act(async () => { endAfterRelaunch('older') })
+
+    expect(localStorage.getItem(REST_TIMER_STORAGE_KEY)).toBeNull()
+    expect(native.pending.has(REST_ALERT_NOTIFICATION_ID)).toBe(true)
+  })
+
+  it('keeps a new rest that starts while relaunch cleanup is reading pending OS alerts', async () => {
+    blockTimerWrites()
+    await startRest()
+    cleanup()
+    vi.resetModules()
+    const { endRestForWorkout: endAfterRelaunch } = await import('../../lib/restSession')
+    const { scheduleNativeRestAlert } = await import('../../lib/nativeRestAlert')
+    let release: () => void = () => undefined
+    native.pendingRead = new Promise<void>((resolve) => { release = resolve })
+    endAfterRelaunch('active')
+    await vi.waitFor(() => expect(native.reads).toBe(1))
+
+    const nextRest = scheduleNativeRestAlert(Date.now() + 60_000, 'next')
+    release()
+    await nextRest
+
+    expect(native.pending.has(REST_ALERT_NOTIFICATION_ID)).toBe(true)
+    expect(native.extras.get(REST_ALERT_NOTIFICATION_ID)?.workoutId).toBe('next')
+    expect(native.cancels).toBe(2) // Replacement cancellations for the two starts only.
   })
 
   it('supersedes an in-flight schedule when its workout ends without persistence', async () => {

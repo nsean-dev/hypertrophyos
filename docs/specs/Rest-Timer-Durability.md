@@ -82,8 +82,10 @@ here as an option rather than shipped silently.
 - Each live native alert also remembers its workout id in memory. Finishing or discarding that
   workout cancels its alert even when timer storage cannot be written or read. This live identity
   takes precedence over an older persisted record left by a failed write, so ending an older
-  workout cannot cancel the new workout's alert. A matching persisted record remains the fallback
-  after an app relaunch. No workout source field or backup-format change is needed.
+  workout cannot cancel the new workout's alert. The OS alert also carries the workout id in its
+  notification metadata, so cleanup after an app relaunch works without timer storage. Matching
+  persisted records remain compatible with alerts from older app versions. No workout source
+  field or backup-format change is needed.
 - Fixed: **Pause** left the persisted deadline in place (a relaunch resumed the paused rest as
   running) and **Skip** left it too (a relaunch reported "Rest finished … while the app was closed").
   Pause now clears it, Resume persists a fresh deadline, and Skip clears it.
