@@ -109,7 +109,7 @@ export default function RestTimer({
       deadlineMs, totalSeconds, workoutId,
       maxRemainingSeconds: Math.max(totalSeconds, Math.ceil((deadlineMs - Date.now()) / 1000)),
     })
-    void scheduleNativeRestAlert(deadlineMs)
+    void scheduleNativeRestAlert(deadlineMs, workoutId)
   }
 
   function forgetDeadline() {
@@ -237,7 +237,7 @@ export default function RestTimer({
     setNotificationPermission(permission)
     setRequestingAlerts(false)
     // A rest already running when alerts are enabled should still alert at its deadline.
-    if (permission === 'granted' && deadlineRef.current != null) void scheduleNativeRestAlert(deadlineRef.current)
+    if (permission === 'granted' && deadlineRef.current != null) void scheduleNativeRestAlert(deadlineRef.current, workoutId)
   }
 
   function adjustRemaining(delta: number) {

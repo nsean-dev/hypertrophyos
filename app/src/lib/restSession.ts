@@ -1,4 +1,4 @@
-import { cancelNativeRestAlert } from './nativeRestAlert'
+import { cancelNativeRestAlert, cancelNativeRestAlertForWorkout } from './nativeRestAlert'
 import { clearRestTimer, clearRestTimerForWorkout } from './restTimerPersistence'
 
 /** Data replacement or erasure invalidates the rest session, regardless of its workout id. */
@@ -13,5 +13,6 @@ export function endRestSession(): Promise<void> {
  * if it is this workout's) and the pending native alert, so neither outlives the session.
  */
 export function endRestForWorkout(workoutId: string): void {
-  if (clearRestTimerForWorkout(workoutId)) void cancelNativeRestAlert()
+  const clearedRecord = clearRestTimerForWorkout(workoutId)
+  void cancelNativeRestAlertForWorkout(workoutId, clearedRecord)
 }
