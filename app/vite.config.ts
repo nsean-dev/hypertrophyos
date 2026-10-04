@@ -30,6 +30,7 @@ const PUBLIC_ASSETS = [
   'manifest.webmanifest',
   'privacy.html',
   'third-party-notices.txt',
+  'robots.txt',
   'sw.js',
 ] as const
 

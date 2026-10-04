@@ -20,6 +20,7 @@ const ROOT_DEPLOY_FILES = new Set([
   'manifest.webmanifest',
   'privacy.html',
   'third-party-notices.txt',
+  'robots.txt',
   'sw.js',
 ])
 const DEPLOY_ASSET_PATTERN = /^assets\/[^/]+\.(?:css|js|woff2?)$/
