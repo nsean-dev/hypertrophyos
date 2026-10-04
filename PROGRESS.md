@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-04 — Rest cleanup on data replacement:** successful backup restore and data erasure
+  end the previous timer and cancel its native alert; a failed restore preserves the active session.
 - **2026-10-04 — Privacy notice completed:** operator, GitHub Pages hosting, "collects nothing",
   children, contact, and change policy in `privacy.html` and `docs/PRIVACY.md`.
 - **2026-10-03 — Pre-public cleanup:** removed the 1,746 unverified photos (provenance-checked AI

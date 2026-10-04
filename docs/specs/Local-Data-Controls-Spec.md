@@ -21,7 +21,8 @@ product description, not a jurisdiction-specific legal privacy policy.*
 
 - Settings offers a clearly destructive, explicitly confirmed action to erase user-owned training,
   plan, settings, custom-exercise, body-metric, and progress-photo records on this browser origin.
-  It also clears the local rest-timer state. Export remains available before erasure.
+  It also clears the local rest-timer state and cancels the native rest alert after successful
+  deletion. Export remains available before erasure.
 - Await any in-flight one-time legacy migration, clear the rest-timer key, remove the old
   `workout-app` database, then remove the current `hypertrophyos` database. If timer or legacy
   deletion fails, leave the current database
@@ -37,6 +38,11 @@ product description, not a jurisdiction-specific legal privacy policy.*
 
 ## Compatibility and verification
 
+- A successful full-backup restore replaces the dataset and ends the previous rest session:
+  clear the persisted timer and cancel its native alert, even if the restored workout has the same
+  id or no timer record remains. Rejected backups and rolled-back restore transactions preserve
+  the existing session. Native cancellation is best-effort and runs after the data commit;
+  erasure waits for the queued cancellation before Settings reloads the app.
 - No Dexie schema or JSON backup-format change. Existing backups remain restorable after erasure.
 - Test all current source tables and the legacy database with real IndexedDB, cancellation and
   failure states in Settings, pre-onboarding notice access, and production/offline inclusion.

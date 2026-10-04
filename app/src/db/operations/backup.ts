@@ -10,6 +10,7 @@ import {
 effectiveSetType
 } from '../../lib/setType'
 import { normalizeMachineStationProfiles } from '../../lib/machineStations'
+import { endRestSession } from '../../lib/restSession'
 import {
 CUSTOM_EXERCISE_ID_PREFIX
 } from '../../lib/customExercise'
@@ -617,6 +618,8 @@ export async function restoreHypertrophyOSBackup(text: string): Promise<BackupRe
       if (customExercises.length > 0) await db.customExercises.bulkPut(customExercises)
     },
   )
+  // Only a committed replacement invalidates the old session; native calls stay outside Dexie.
+  await endRestSession()
   hydrateCustomExercises(customExercises)
 
   return {
