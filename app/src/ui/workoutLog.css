@@ -1,0 +1,184 @@
+/*
+ * Exercise logging has two deliberate density modes. Phone-width screens keep the three
+ * primary inputs together and label them in the field; the remaining controls follow in small
+ * groups. At tablet/landscape widths the same fields become the aligned table used by the
+ * existing set history. Keeping these tracks in CSS avoids relying on dynamically assembled
+ * Tailwind arbitrary-value classes, which can silently compile as a single implicit grid column.
+ */
+.workout-log-header,
+.workout-log-grid {
+  display: grid;
+  min-width: 0;
+  gap: 0.5rem;
+}
+
+.workout-log-header {
+  display: none;
+}
+
+.workout-log-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-areas:
+    'copy copy copy'
+    'side side side'
+    'reps weight rir'
+    'partial multiplier multiplier'
+    'failure warmup add'
+    'note note note'
+    'type type type';
+}
+
+.workout-log-grid--row {
+  grid-template-areas:
+    'set set set'
+    'side side side'
+    'reps weight rir'
+    'partial multiplier multiplier'
+    'failure type warmup'
+    'delete delete delete'
+    'note note note';
+}
+
+.workout-log-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+/*
+ * Stack the label above its box on a phone.
+ *
+ * These cells were a flex ROW, so inside the 100px mobile column the 44px checkbox and its gap left
+ * roughly 52px for the label - not enough for "WARM-UP", which broke mid-word onto a second line
+ * inside a 44px-tall control, on the screen a lifter uses mid-set. Every other cell in this grid
+ * (`.workout-log-field`) already stacks its label above its input, so matching that hands the label
+ * the full column width and keeps the row rhythm consistent.
+ *
+ * Only the phone layout is affected: at >=640px `.workout-log-field-label` is display:none and the
+ * header row supplies the column names, leaving a single centred checkbox either way.
+ */
+.workout-log-checkbox {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+}
+
+.workout-log-field > input,
+.workout-log-field > select {
+  min-width: 0;
+}
+
+.workout-log-field-label {
+  display: block;
+}
+
+.workout-log-field-label::before {
+  content: attr(data-label);
+}
+
+.workout-log-copy { grid-area: copy; }
+.workout-log-set-number { grid-area: set; }
+.workout-log-side { grid-area: side; }
+.workout-log-reps { grid-area: reps; }
+.workout-log-partial { grid-area: partial; }
+.workout-log-weight { grid-area: weight; }
+.workout-log-multiplier { grid-area: multiplier; }
+.workout-log-rir { grid-area: rir; }
+.workout-log-failure { grid-area: failure; }
+.workout-log-type { grid-area: type; }
+.workout-log-warmup { grid-area: warmup; }
+.workout-log-add { grid-area: add; }
+.workout-log-add-icon { display: none; }
+.workout-log-delete { grid-area: delete; }
+.workout-log-note { grid-area: note; }
+
+@media (min-width: 640px) {
+  .workout-log-header {
+    display: grid;
+    grid-template-columns: 2rem minmax(2.75rem, 1fr) 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem 2rem minmax(4.5rem, 1fr) 2rem 1.5rem;
+  }
+
+  .workout-log-header--unilateral {
+    grid-template-columns: 2rem 4.5rem minmax(2.75rem, 1fr) 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem 2rem minmax(4.5rem, 1fr) 2rem 1.5rem;
+  }
+
+  .workout-log-grid {
+    grid-template-areas: none;
+    grid-template-columns: 2rem minmax(2.75rem, 1fr) 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem 2rem 2rem 1.5rem;
+    align-items: center;
+  }
+
+  .workout-log-grid--row {
+    grid-template-columns: 2rem minmax(2.75rem, 1fr) 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem 2rem minmax(4.5rem, 1fr) 2rem 1.5rem;
+  }
+
+  .workout-log-grid--unilateral {
+    grid-template-columns: 2rem 4.5rem minmax(2.75rem, 1fr) 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem 2rem 2rem 1.5rem;
+  }
+
+  .workout-log-grid--row.workout-log-grid--unilateral {
+    grid-template-columns: 2rem 4.5rem minmax(2.75rem, 1fr) 2.75rem minmax(3.5rem, 1fr) 2.75rem 2.75rem 2rem minmax(4.5rem, 1fr) 2rem 1.5rem;
+  }
+
+  .workout-log-field-label {
+    display: none;
+  }
+
+  /* The wide grid gives the log button a 1.5rem column: show "+" there, the words on phones. */
+  .workout-log-add-label { display: none; }
+  .workout-log-add-icon { display: inline; }
+
+  .workout-log-copy,
+  .workout-log-set-number,
+  .workout-log-side,
+  .workout-log-reps,
+  .workout-log-partial,
+  .workout-log-weight,
+  .workout-log-multiplier,
+  .workout-log-rir,
+  .workout-log-failure,
+  .workout-log-type,
+  .workout-log-warmup,
+  .workout-log-add,
+  .workout-log-delete,
+  .workout-log-note {
+    grid-area: auto;
+  }
+
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-copy { grid-column: 1; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-reps { grid-column: 2; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-partial { grid-column: 3; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-weight { grid-column: 4; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-multiplier { grid-column: 5; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-rir { grid-column: 6; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-failure { grid-column: 7; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-type { grid-column: 8; }
+  .workout-log-grid:not(.workout-log-grid--unilateral) .workout-log-warmup { grid-column: 8; }
+  .workout-log-grid:not(.workout-log-grid--row):not(.workout-log-grid--unilateral) .workout-log-warmup { grid-column: 8; }
+  .workout-log-grid:not(.workout-log-grid--row):not(.workout-log-grid--unilateral) .workout-log-add { grid-column: 9; }
+  .workout-log-grid:not(.workout-log-grid--row) .workout-log-type { grid-column: 1 / -1; }
+  .workout-log-grid:not(.workout-log-grid--row) .workout-log-note { grid-column: 1 / -1; }
+  .workout-log-grid.workout-log-grid--row:not(.workout-log-grid--unilateral) .workout-log-type { grid-column: 8; }
+  .workout-log-grid.workout-log-grid--row:not(.workout-log-grid--unilateral) .workout-log-warmup { grid-column: 9; }
+  .workout-log-grid.workout-log-grid--row:not(.workout-log-grid--unilateral) .workout-log-delete { grid-column: 10; }
+
+  .workout-log-grid--unilateral .workout-log-copy { grid-column: 1; }
+  .workout-log-grid--unilateral .workout-log-side { grid-column: 2; }
+  .workout-log-grid--unilateral .workout-log-reps { grid-column: 3; }
+  .workout-log-grid--unilateral .workout-log-partial { grid-column: 4; }
+  .workout-log-grid--unilateral .workout-log-weight { grid-column: 5; }
+  .workout-log-grid--unilateral .workout-log-multiplier { grid-column: 6; }
+  .workout-log-grid--unilateral .workout-log-rir { grid-column: 7; }
+  .workout-log-grid--unilateral .workout-log-failure { grid-column: 8; }
+  .workout-log-grid--unilateral .workout-log-type { grid-column: 9; }
+  .workout-log-grid--unilateral .workout-log-warmup { grid-column: 10; }
+  .workout-log-grid--unilateral .workout-log-add { grid-column: 10; }
+  .workout-log-grid--row.workout-log-grid--unilateral .workout-log-warmup { grid-column: 10; }
+  .workout-log-grid--row.workout-log-grid--unilateral .workout-log-delete { grid-column: 11; }
+
+  .workout-log-note { grid-column: 1 / -1 !important; }
+}

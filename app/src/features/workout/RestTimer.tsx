@@ -1,0 +1,399 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  getBrowserNotificationPermission,
+  requestBrowserNotificationPermission,
+  showBrowserNotification,
+} from '../../lib/browserNotifications'
+import { clearRestTimer, loadRestTimer, saveRestTimer } from '../../lib/restTimerPersistence'
+import {
+  cancelNativeRestAlert,
+  getNativeAlertPermission,
+  isNativeApp,
+  requestNativeAlertPermission,
+  scheduleNativeRestAlert,
+} from '../../lib/nativeRestAlert'
+import { hapticRestComplete } from '../../lib/haptics'
+import { Button } from '../../ui'
+
+function beep() {
+  try {
+    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    const ctx = new Ctx()
+    const osc = ctx.createOscillator()
+    const gain = ctx.createGain()
+    osc.connect(gain)
+    gain.connect(ctx.destination)
+    osc.frequency.value = 880
+    gain.gain.setValueAtTime(0.001, ctx.currentTime)
+    gain.gain.exponentialRampToValueAtTime(0.3, ctx.currentTime + 0.02)
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6)
+    osc.start()
+    osc.stop(ctx.currentTime + 0.6)
+  } catch {
+    /* audio not available */
+  }
+}
+
+function completionFeedback() {
+  beep()
+  hapticRestComplete()
+}
+
+function normalizeSeconds(s: number): number {
+  return Number.isFinite(s) ? Math.max(0, Math.floor(s)) : 0
+}
+
+function fmt(s: number): string {
+  const safe = normalizeSeconds(s)
+  const m = Math.floor(safe / 60)
+  const sec = safe % 60
+  return `${m}:${String(sec).padStart(2, '0')}`
+}
+
+/**
+ * Plain-language age for a rest period that ended while the app was terminated. Deliberately coarse:
+ * the user needs "did this just finish or ages ago", not a stopwatch reading.
+ */
+function describeElapsed(seconds: number): string {
+  if (seconds < 60) return 'just now'
+  const minutes = Math.round(seconds / 60)
+  return minutes === 1 ? '1 minute ago' : `${minutes} minutes ago`
+}
+
+const REST_ADJUSTMENT_SECONDS = 15
+
+/**
+ * Countdown rest timer. `startToken` changes each time a set is logged, which
+ * (re)starts the countdown from `seconds`. Pause keeps the remaining time;
+ * completion uses best-effort audio and haptic feedback.
+ */
+export default function RestTimer({
+  seconds,
+  startToken,
+  workoutId,
+}: {
+  seconds: number
+  startToken: number
+  /** Scopes the persisted rest period so it cannot resurrect inside a different workout. */
+  workoutId: string
+}) {
+  const [remaining, setRemaining] = useState(0)
+  const [running, setRunning] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const [done, setDone] = useState(false)
+  const [notificationPermission, setNotificationPermission] = useState(getBrowserNotificationPermission)
+  const [requestingAlerts, setRequestingAlerts] = useState(false)
+  const [restoredElapsedSeconds, setRestoredElapsedSeconds] = useState<number | null>(null)
+  const remainingRef = useRef(0)
+  const secondsRef = useRef(seconds)
+  const prescriptionSecondsRef = useRef(0)
+  const deadlineRef = useRef<number | null>(null)
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+
+  // Keep the latest prescription available for the next start token without allowing
+  // an unrelated rest-setting change to restart the current transient timer.
+  secondsRef.current = seconds
+
+  function remainingFromClock(): number {
+    const deadline = deadlineRef.current
+    if (deadline == null) return remainingRef.current
+    return Math.max(0, Math.ceil((deadline - Date.now()) / 1000))
+  }
+
+  /*
+   * Every deadline change goes through these two, so the persisted rest period (survives an app
+   * kill) and the native OS alert (fires while the phone is locked) never disagree with the screen.
+   */
+  function persistDeadline(deadlineMs: number, totalSeconds: number) {
+    saveRestTimer({ deadlineMs, totalSeconds, workoutId })
+    void scheduleNativeRestAlert(deadlineMs)
+  }
+
+  function forgetDeadline() {
+    clearRestTimer()
+    void cancelNativeRestAlert()
+  }
+
+  function startCountdown(duration: number) {
+    const initial = normalizeSeconds(duration)
+    prescriptionSecondsRef.current = initial
+    remainingRef.current = initial
+    const deadline = Date.now() + initial * 1000
+    deadlineRef.current = deadline
+    // Persist so an iOS app kill mid-rest does not silently lose the rest period.
+    persistDeadline(deadline, initial)
+    setRemaining(initial)
+    setRunning(true)
+    setPaused(false)
+    setDone(false)
+  }
+
+  function restartCountdown() {
+    startCountdown(prescriptionSecondsRef.current)
+  }
+
+  function completeCountdown() {
+    forgetDeadline()
+    deadlineRef.current = null
+    remainingRef.current = 0
+    setRemaining(0)
+    setRunning(false)
+    setPaused(false)
+    setDone(true)
+    completionFeedback()
+    void showBrowserNotification('Rest complete.', {
+      body: 'Your rest period is complete. Start your next round when ready.',
+      tag: 'hypertrophyos-rest-complete',
+    })
+  }
+
+  /*
+   * Recover a rest period that outlived the page.
+   *
+   * Runs once on mount and before the start-token effect can fire, because the app being relaunched
+   * is exactly the case where `startToken` is still 0 and nothing else would start the timer. If the
+   * deadline is still ahead, the countdown resumes with the true remaining time; if it passed while
+   * the app was terminated, the user is told it finished rather than being shown nothing at all.
+   */
+  useEffect(() => {
+    const restored = loadRestTimer(workoutId, Date.now())
+    if (!restored) return
+    prescriptionSecondsRef.current = restored.totalSeconds
+    if (restored.status === 'running') {
+      remainingRef.current = restored.remainingSeconds
+      deadlineRef.current = Date.now() + restored.remainingSeconds * 1000
+      setRemaining(restored.remainingSeconds)
+      setRunning(true)
+      setPaused(false)
+      setDone(false)
+      return
+    }
+    // Finished while we were gone: surface the completed state, but do not replay the alarm -
+    // buzzing about a rest period that ended minutes ago is noise, not a cue.
+    forgetDeadline()
+    setRestoredElapsedSeconds(restored.agoSeconds)
+    remainingRef.current = 0
+    setRemaining(0)
+    setRunning(false)
+    setDone(true)
+  }, [workoutId])
+
+  // The OS owns the native permission; read it once (the browser value is synchronous).
+  useEffect(() => {
+    if (!isNativeApp()) return
+    let cancelled = false
+    void getNativeAlertPermission().then((permission) => {
+      if (!cancelled) setNotificationPermission(permission)
+    })
+    return () => { cancelled = true }
+  }, [])
+
+  // Auto-start when a new set is logged.
+  //
+  // `startCountdown` is deliberately NOT a dependency, and must not become one. It is a plain
+  // function redefined on every render, so listing it would re-run this effect on every render and
+  // restart the rest period continuously. Staleness is already handled without it: `secondsRef` is
+  // resynced each render, and `workoutId` is captured fresh in the render where `startToken`
+  // changes. Wrapping it in `useCallback` is not a fix either - its identity would then change with
+  // `workoutId`, restarting a rest period on a workout switch.
+  useEffect(() => {
+    if (startToken === 0) return
+    setRestoredElapsedSeconds(null)
+    startCountdown(secondsRef.current)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startToken])
+
+  useEffect(() => {
+    if (!running) return
+    intervalRef.current = setInterval(() => {
+      const next = remainingFromClock()
+      remainingRef.current = next
+      setRemaining(next)
+      if (next === 0) {
+        completeCountdown()
+      }
+    }, 1000)
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current)
+        intervalRef.current = null
+      }
+    }
+  }, [running])
+
+  if (!running && !done && remaining === 0) {
+    return null
+  }
+
+  async function enableBrowserAlerts() {
+    if (requestingAlerts) return
+    setRequestingAlerts(true)
+    const permission = isNativeApp()
+      ? await requestNativeAlertPermission()
+      : await requestBrowserNotificationPermission()
+    setNotificationPermission(permission)
+    setRequestingAlerts(false)
+    // A rest already running when alerts are enabled should still alert at its deadline.
+    if (permission === 'granted' && deadlineRef.current != null) void scheduleNativeRestAlert(deadlineRef.current)
+  }
+
+  function adjustRemaining(delta: number) {
+    const next = Math.max(0, remainingFromClock() + delta)
+    remainingRef.current = next
+    setRemaining(next)
+    const deadline = running ? Date.now() + next * 1000 : null
+    deadlineRef.current = deadline
+    if (deadline == null) forgetDeadline()
+    else persistDeadline(deadline, prescriptionSecondsRef.current || next)
+  }
+
+  return (
+    <div
+      className={`sticky bottom-0 z-10 flex items-center justify-between rounded-card border px-4 py-2.5 ${
+        done
+          ? 'animate-pulse border-success bg-success/15 text-success'
+          : 'ol-card text-ink'
+      }`}
+    >
+      <span
+        className="text-sm font-medium"
+        role="status"
+        aria-live={done ? 'assertive' : 'polite'}
+        aria-atomic="true"
+      >
+        {done
+          ? restoredElapsedSeconds != null
+            ? `Rest finished ${describeElapsed(restoredElapsedSeconds)} while the app was closed.`
+            : 'Rest complete.'
+          : paused
+            ? 'Rest paused'
+            : 'Resting'}
+      </span>
+      <div className="flex flex-wrap items-center justify-end gap-2">
+        {notificationPermission === 'default' && (
+          <Button
+            variant="secondary"
+            size="xs"
+            radius="md"
+            type="button"
+            onClick={() => void enableBrowserAlerts()}
+            disabled={requestingAlerts}
+          >
+            {requestingAlerts ? 'Enabling alerts...' : 'Enable browser alerts'}
+          </Button>
+        )}
+        {notificationPermission === 'granted' && (
+          <span className="ol-secondary text-muted-deep" aria-label="Browser alerts enabled">
+            Alerts on
+          </span>
+        )}
+        {!done && (
+          <>
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
+              type="button"
+              onClick={() => adjustRemaining(-REST_ADJUSTMENT_SECONDS)}
+              disabled={remaining <= REST_ADJUSTMENT_SECONDS}
+              aria-label="Remove 15 seconds"
+            >
+              −15 seconds
+            </Button>
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
+              type="button"
+              onClick={() => adjustRemaining(REST_ADJUSTMENT_SECONDS)}
+              aria-label="Add 15 seconds"
+            >
+              +15 seconds
+            </Button>
+          </>
+        )}
+        <span className="ol-numeric-readout font-mono" aria-label={`${fmt(remaining)} remaining`}>
+          {fmt(remaining)}
+        </span>
+        {done ? (
+          <Button
+            variant="primary"
+            size="xs"
+            radius="md"
+            type="button"
+            onClick={() => {
+              restartCountdown()
+            }}
+          >
+            Restart
+          </Button>
+        ) : (
+          <>
+            <Button
+              variant="primary"
+              size="xs"
+              radius="md"
+              type="button"
+              onClick={() => {
+                if (running) {
+                  const next = remainingFromClock()
+                  remainingRef.current = next
+                  setRemaining(next)
+                  if (next === 0) {
+                    completeCountdown()
+                    return
+                  }
+                  deadlineRef.current = null
+                  // A paused rest must neither resume itself after a relaunch nor alert later.
+                  forgetDeadline()
+                  setRunning(false)
+                  setPaused(true)
+                } else {
+                  const deadline = Date.now() + remainingRef.current * 1000
+                  deadlineRef.current = deadline
+                  persistDeadline(deadline, prescriptionSecondsRef.current || remainingRef.current)
+                  setRunning(true)
+                  setPaused(false)
+                }
+              }}
+              // Named for the timer: the workout screen also has a "Pause workout" button.
+              aria-label={running ? 'Pause rest timer' : 'Resume rest timer'}
+            >
+              {running ? 'Pause' : 'Resume'}
+            </Button>
+            {!running && (
+              <Button
+                variant="secondary"
+                size="xs"
+                radius="md"
+                type="button"
+                onClick={() => {
+                  restartCountdown()
+                }}
+              >
+                Restart
+              </Button>
+            )}
+            <Button
+              variant="secondary"
+              size="xs"
+              radius="md"
+              type="button"
+              onClick={() => {
+                // Skipped rest is over: no alert, and no "finished while closed" after a relaunch.
+                forgetDeadline()
+                setRunning(false)
+                setPaused(false)
+                deadlineRef.current = null
+                remainingRef.current = 0
+                setRemaining(0)
+              }}
+            >
+              Skip
+            </Button>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}

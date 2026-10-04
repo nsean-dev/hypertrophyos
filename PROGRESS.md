@@ -1,0 +1,102 @@
+# PROGRESS — Build Handoff Log
+
+*Shared between Cowork (design) and the build agents. Newest at top. One short entry per merged
+PR: what changed and any decision made (AGENTS.md rule 6). No test counts or verification
+transcripts — CI and commit messages record those.*
+
+## Decisions on record
+
+- **Issue labels are optional** (2026-10-03, owner instruction): continue work within the user's
+  authorized goal without requiring an `agent-ready` tag or an existing issue.
+- **Strength rep range is 4–6**: `GENERATOR_CONFIG.repRanges.strength` and
+  `Workout-Generator-Spec.md` agree.
+- **No language rewrite**: stay on React + TypeScript + Vite + Dexie.
+- **Native iOS via Capacitor** (2026-10-02): an App Store app wraps the existing web app; no
+  React Native/SwiftUI rewrite; builds on GitHub Actions macOS runners (`docs/NATIVE_IOS.md`).
+- **iOS release signing:** manually dispatched archive/export uses a distribution certificate
+  and explicit App Store profile; a team API key authenticates optional TestFlight upload.
+  Setup and first-device acceptance are documented in `docs/IOS_RELEASE.md`; the first signed
+  run still requires the owner's Apple credentials.
+- **Exercise photos removed** (2026-10-03): the unverified upstream photos are gone; replacements are
+  owner-reviewed AI images with provenance (`docs/EXERCISE_IMAGES.md`).
+- **Anonymity before public release** (2026-10-03): no personal name or competitor names in tracked
+  files; publish as a fresh repository so history carries neither.
+- **Tailwind CSS 4** (2026-10-03): migrated; theme tokens live in `@theme` in `src/index.css`.
+- **Open for the owner**: branch protection on `main`, the
+  hosting operator's identity/contact/retention text for `docs/PRIVACY.md` and `privacy.html`.
+
+## Recent
+
+- **2026-10-03 — Pre-public cleanup:** removed the 1,746 unverified photos (provenance-checked AI
+  images replace them later); competitor names removed from specs; owner username replaced in docs.
+- **2026-10-03 — iOS release automation:** manual signed App Store archive/export and optional
+  TestFlight upload, with temporary credential cleanup; unsigned device Release builds now run in
+  native CI. Owner signing setup and device acceptance are documented in `docs/IOS_RELEASE.md`.
+- **2026-10-03 — Tailwind 4:** official upgrade tool plus manual fixes: reverted its rewrites of
+  prose ("rounded" -> "rounded-sm" in engine messages/tests) and of the Button `outline` variant; font
+  CSS imported from `main.tsx` (v4 PostCSS dropped Fraunces' relative URLs). Screens pixel-identical
+  to v3 at 375px; dev-only `braces` advisories cleared.
+- **2026-10-03 — Agents pick their own work:** the `agent-ready` label requirement is removed from
+  `AGENTS.md`; Codex chooses from open issues, open items, or improvements it finds, favouring
+  user-visible changes, still via branch + PR + green CI.
+- **2026-10-03 — Train home order:** saved and recent workouts now come before the built-in on-demand
+  catalog (they started ~5 phone screens down); native-app wording for the local-data reminder.
+- **2026-10-03 — Review fixes:** CSV re-import skips sets already in history (spec
+  updated; decision: dedupe on exercise/second/reps/weight/duration/type); Targets total labelled
+  "target sets credited"; plurals fixed app-wide; Pick Muscles judges recovery like the generator;
+  native rest alerts serialized and ended on finish/discard; iOS exports via the share sheet;
+  in-app licenses page; browser-only Settings hidden natively; app privacy manifest; notices
+  generated from all production dependencies; CSP cleanup; header fits 320px; a11y names and h1;
+  iOS CI runs on PRs; docs record the Capacitor decision.
+- **2026-10-02 — App Store listing draft:** `docs/APP_STORE_LISTING.md` (copy, keywords, "Data Not
+  Collected" privacy answers, review notes, screenshot list). A hosted privacy-policy URL is still needed.
+- **2026-10-02 — Native Settings copy:** in the iOS app, browser install/storage/photo-cache
+  controls are replaced by an "On this iPhone" note (data lives in the app; back up before deleting
+  it).
+- **2026-10-02 — iOS CI:** `.github/workflows/ios.yml` compiles the iOS app on a GitHub macOS
+  runner.
+- **2026-10-02 — iOS icon and launch screen:** `app/scripts/generate-ios-icon.py` draws the App Store
+  icon and launch images; status bar style set.
+- **2026-10-02 — Native haptics:** `lib/haptics.ts` gives a tap on set logged and on rest complete in
+  the iOS app (iPhones lack `navigator.vibrate`).
+- **2026-10-02 — Native rest alerts:** `lib/nativeRestAlert.ts` schedules one OS notification at
+  the rest deadline (no-op in the browser); fixed Pause and Skip leaving a stale persisted
+  deadline for the next launch.
+- **2026-10-02 — iOS scaffold:** Capacitor 8 and the generated `app/ios/` project; `npm run
+  ios:sync`; the service worker is skipped on native. Next: native rest-timer notifications,
+  haptics, icon/launch art, macOS CI workflow.
+- **2026-10-03 — Maintenance:** CI moved to Node 24 with Dependabot ignoring
+  `@types/node` majors; `SECURITY.md` now audits the shipped dependency set (`--omit=dev`) and
+  notes the dev-only Tailwind 3 `braces` advisories; this log trimmed to the rule-6 format.
+- **2026-10-01 — Third-party license notices:** full MIT/Apache-2.0/OFL texts plus Dexie's
+  NOTICE ship at `/third-party-notices.txt`, linked from Settings; `Local-Data-Controls-Spec.md`
+  moved into `docs/specs/`.
+- **2026-10-02 — Staples first in pickers:** replacement, machine-station and focus-lift pickers
+  rank widely taught lifts first; squat replacements fixed.
+- **2026-10-02 — My plan in sections** with sticky jump links; a note flags when training days and
+  workouts per week disagree.
+- **2026-10-02 — UI polish:** disclosure summaries centred inside the 44px touch floor; Body tabs in
+  Title Case; the workout and rest-timer Pause buttons labelled apart; sample-export import asks
+  first.
+- **2026-09-30 — Exercise detail and Library:** actions above reading content; Library opens on
+  staple lifts; Pick Muscles shows recovery and explains a recovering muscle.
+- **2026-09-30 — Generator prefers staple lifts** (`lib/stapleExercises.ts`, `stapleExerciseBonus`);
+  cold-start loads scale by primary muscle (`bodyweightLoadScaleByPrimaryMuscle`).
+- **2026-09-30 — Logging fixes:** blank set fields log the shown prescription instead of empty
+  sets; one kcal figure per workout (`workoutDurationMin`); thousands grouped in weight totals.
+- **2026-09-30 — Pound lifters:** lb plate preset, lb-native load fields in My plan, and a Settings
+  nudge when plates don't match units.
+- **2026-09-29 — Public-release prep:** photo-free public build; local data controls (privacy
+  notice, confirmed erase); atomic first-run setup; GitHub/local history reconciled.
+- **2026-09-28 — Repository cleanup:** docs moved to `docs/`, `db/operations.ts` and
+  `PlanScreen.tsx` split into modules, code-split bundle, health disclaimer in app, CI actions
+  updated, Dependabot added, oxlint React warnings resolved, Vitest 5.
+
+## Earlier (P1–P3 and P4 groundwork, to 2026-09-28)
+
+P1 tracker, P2 recovery model and generator, and P3 analytics (strength scoring, weekly targets,
+body map, calendar, calories, achievements, PR tracking, trend charts) are complete. P4 groundwork
+covered backup/restore (v1–v9, integrity checks), PWA install/update/offline behaviour, grouped
+drop/myo sets, supersets, set notes, activity logging, programs/templates, exercise replacement,
+progression rules, mobile accessibility audits, and per-engine tunable configs. Detail lives in
+git history and the specs under `docs/specs/`.

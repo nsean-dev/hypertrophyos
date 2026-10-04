@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Install dependencies
+        run: npm ci --prefix app
+      - name: Lint
+        run: npm --prefix app run lint
+      - name: Test
+        run: npm --prefix app run test
+      - name: Test DST week boundaries
+        run: npm --prefix app run test:targets-dst
+      - name: Test iOS release validation
+        run: python3 -m unittest discover -s app/scripts -p 'test_ios_release.py'
+      - name: Build and check public artifact
+        run: npm --prefix app run build

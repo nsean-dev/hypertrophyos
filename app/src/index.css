@@ -1,0 +1,465 @@
+@import 'tailwindcss';
+
+@theme {
+  --color-base: #1a1614;
+  --color-base-deep: #15110f;
+  --color-surface: #231f1c;
+  --color-surface-2: #2c2623;
+  --color-raised: #3a322e;
+  --color-ink: #f2ede8;
+  --color-muted: #b8ada4;
+  --color-muted-deep: #a2968e;
+  --color-accent: #86b0ff;
+  --color-accent-ink: #0f1830;
+  --color-success: #5bd58a;
+  --color-brand: #e85d00;
+  --color-focus: #2f3037;
+  --color-danger: #ff8f8b;
+  --color-danger-ink: #3a1113;
+  --color-danger-surface: #2a1a19;
+  --color-warning: #f5c26b;
+
+  --font-display: Fraunces, ui-serif, Georgia, serif;
+  --font-sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+
+  --text-screen-title: 2.125rem;
+  --text-screen-title--line-height: 2.5rem;
+  --text-card-title: 1.25rem;
+  --text-card-title--line-height: 1.75rem;
+  --text-row-label: 0.875rem;
+  --text-row-label--line-height: 1.25rem;
+  --text-secondary: 0.75rem;
+  --text-secondary--line-height: 1.25rem;
+  --text-eyebrow: 0.6875rem;
+  --text-eyebrow--line-height: 1rem;
+  --text-numeric-readout: 2rem;
+  --text-numeric-readout--line-height: 2.5rem;
+  --text-button-label: 0.875rem;
+  --text-button-label--line-height: 1.25rem;
+
+  --radius-card: 15px;
+
+  --tracking-label: 0.08em;
+}
+
+/*
+  The default border color has changed to `currentcolor` in Tailwind CSS v4,
+  so we've added these compatibility styles to make sure everything still
+  looks the same as it did with Tailwind CSS v3.
+
+  If we ever want to remove these styles, we need to add an explicit border
+  color utility to any element that depends on these defaults.
+*/
+@layer base {
+  *,
+  ::after,
+  ::before,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200, currentcolor);
+  }
+}
+
+@utility ol-screen-title {
+  /*
+   * Role-keyed type scale. Keep the semantic names at call sites so a screen title or numeric
+   * readout cannot quietly drift just because one screen chose a different pixel utility. The
+   * role tokens themselves live in the @theme block above; these classes own only presentation, so
+   * existing color/spacing utilities remain available where the same role needs a different tone.
+   */
+  @apply font-display text-screen-title tracking-tight;
+}
+
+@utility ol-card-title {
+  @apply font-display text-card-title;
+}
+
+@utility ol-row-label {
+  @apply text-row-label font-medium;
+}
+
+@utility ol-secondary {
+  @apply text-secondary;
+}
+
+@utility eyebrow {
+  /* Small UPPERCASE letter-spaced eyebrow label (e.g. "TODAY · PUSH/PULL/LEGS"). */
+  @apply text-eyebrow font-semibold uppercase tracking-label text-muted;
+}
+
+@utility ol-text-action {
+  /*
+   * Inline text action (a link that navigates, not a filled button).
+   *
+   * Accent uppercase micro-type is ALSO the app's "live context" eyebrow - TODAY, IN PROGRESS,
+   * ACTIVE PROGRAM, REPORT and a dozen others are inert `.eyebrow text-accent` labels. The three
+   * tappable text links were using the same accent color, uppercase, 600 weight and label tracking,
+   * differing only by one pixel of font size, so nothing marked them as tappable. "GYM PROFILE" (a
+   * label) and "EDIT PLAN" (a link) sit inside the same card and were indistinguishable, and on a
+   * touch device there is no hover state to reveal the difference.
+   *
+   * The underline is the affordance rather than a chevron: it is the universal link signal, it
+   * survives without color perception, and unlike `::after` generated content it cannot leak a
+   * stray glyph into the accessible name. Offset so it clears the descenders on letter-spaced caps.
+   */
+  @apply text-xs font-semibold uppercase tracking-label text-accent underline decoration-accent/40 underline-offset-4;
+}
+
+@utility ol-numeric-readout {
+  @apply font-display text-numeric-readout tabular-nums;
+}
+
+@utility ol-button-label {
+  @apply text-button-label font-semibold;
+}
+
+@utility ol-card {
+  /* Standard HypertrophyOS card: 15px radius, warm surface, hairline border. */
+  @apply rounded-card border border-ink/[0.07] bg-surface;
+}
+
+@utility ol-pill {
+  /* Pill button/chip. */
+  @apply inline-flex items-center gap-1.5 rounded-full border border-ink/[0.07] bg-surface-2 px-3 py-1.5 text-xs font-medium text-muted;
+}
+
+@layer utilities {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+  }
+
+  body {
+    @apply bg-base text-ink antialiased;
+    font-family: var(--font-sans);
+  }
+
+  /*
+ * Native-app feel on iOS/Android home-screen installs.
+ *
+ * The shell is already app-shaped: a fixed header, one scrolling <main>, and a bottom tab bar (see
+ * ui/Layout.tsx). These rules remove the remaining "this is a web page" tells:
+ *
+ * - The document itself never rubber-bands, so dragging on the header or tab bar cannot pull the
+ *   whole chrome off-screen. <main> keeps its own native bounce but does not chain it to the page.
+ * - No grey tap flash, no double-tap zoom on controls (pinch-zoom stays available for
+ *   accessibility), and no iOS link-preview callout when a tab or button is long-pressed mid-set.
+ * - UI chrome is not text-selectable, so a long press on a button does not start a selection.
+ *   Inputs, textareas, and ordinary content text stay selectable.
+ * - iOS does not inflate font sizes on rotation.
+ */
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  html,
+  body {
+    overscroll-behavior: none;
+  }
+
+  main {
+    overscroll-behavior-y: contain;
+  }
+
+  button,
+  a,
+  summary,
+  nav,
+  header,
+  [role='button'],
+  [role='tab'] {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /*
+ * Safari can make a text field uneditable when an ancestor has user-select: none, so text entry is
+ * restored explicitly. `label` is deliberately absent from the list above for the same reason.
+ */
+  input,
+  textarea,
+  [contenteditable='true'] {
+    -webkit-user-select: auto;
+    user-select: auto;
+  }
+
+  /*
+ * Loading skeletons ("ghost" placeholders). A placeholder block in the shape of the content it
+ * stands in for, with a soft highlight sweeping across it, reads as "arriving" rather than
+ * "broken". Under prefers-reduced-motion the global rule below cuts the animation to one instant
+ * iteration that ends with the highlight off-screen, so the blocks stay as static ghosts.
+ */
+  .ol-skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.375rem;
+    background-color: rgb(242 237 232 / 0.07);
+  }
+
+  .ol-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(242 237 232 / 0.07) 50%,
+      transparent
+    );
+    animation: ol-shimmer 1.4s ease-in-out infinite;
+  }
+
+  @keyframes ol-shimmer {
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  /*
+ * Delayed reveal for loading states. Most loads here are IndexedDB reads or cached chunks that
+ * finish in a few milliseconds, and a skeleton that flashes for one frame looks worse than none.
+ * The placeholder is invisible for its first 180ms and only then fades in, so only a load slow
+ * enough to notice ever shows one.
+ */
+  .ol-delayed-reveal {
+    animation: ol-reveal 200ms ease-out 180ms both;
+  }
+
+  @keyframes ol-reveal {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  /*
+ * Screen changes crossfade through the View Transitions API (React Router's `viewTransition` on the
+ * tab and header links; Safari 18+, Chrome 111+, instant elsewhere). The header and tab bar carry
+ * their own transition names, so they stay put while only the page content fades, as in a native
+ * tab switch. Kept short: a transition you notice waiting for is too long.
+ */
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 160ms;
+    animation-timing-function: ease-out;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    ::view-transition-group(*),
+    ::view-transition-old(*),
+    ::view-transition-new(*) {
+      animation: none !important;
+    }
+  }
+
+  /*
+ * Press feedback. Native controls answer a touch immediately; without this a tap on a web button
+ * gives no visible response until whatever it triggers finishes. Touch devices only (hover: none),
+ * so desktop keeps its hover styles, and disabled controls never appear pressable. No transition:
+ * iOS highlights instantly on touch-down, and a transition here would also override Tailwind's
+ * `transition-colors` on Button (this selector outranks a single utility class).
+ */
+  @media (hover: none) {
+    button:not(:disabled):active,
+    a[href]:active,
+    summary:active,
+    [role='button']:not([aria-disabled='true']):active {
+      opacity: 0.6;
+    }
+  }
+}
+
+/*
+ * Keyboard focus.
+ *
+ * The shared Button primitive carries these same focus tokens for migrated controls. Keep the
+ * keyboard affordance here so every native control, legacy control, and link gets the same
+ * treatment, including controls added later. `:focus-visible` deliberately excludes pointer
+ * focus, so clicking a control does not leave this ring behind.
+ *
+ * The light inner outline clears the 3:1 non-text contrast threshold on the dark base/surface
+ * colors. The base-deep outer keyline supplies the contrasting edge on accent-filled controls;
+ * outline and box-shadow paint outside the element without changing its layout dimensions.
+ */
+:where(
+  button,
+  select,
+  textarea,
+  input:not([type='hidden']),
+  [role='button'],
+  a[href],
+  summary
+):focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 5px var(--color-base-deep);
+}
+
+/*
+ * Touch tap targets.
+ *
+ * HypertrophyOS is used on a phone, mid-set, often one-handed and with chalky or sweaty hands.
+ * Apple's HIG and WCAG 2.5.5 both put the minimum comfortable target at 44px; measured on the
+ * onboarding screen at 375px, every one of the 21 interactive controls was under it — the filter
+ * chips sat at 24px and even the primary "Next" button at 36px.
+ *
+ * The shared Button primitive owns its default target and the coarse-pointer target for its compact
+ * size. This remains a safety net for native controls and legacy call sites while migration is in
+ * progress; it can be removed only after those call sites have their own primitive contract.
+ *
+ * Gated on `pointer: coarse` on purpose: a mouse is precise, so the denser desktop layout is left
+ * exactly as designed and only touch devices pay the extra height. `min-height` is used rather than
+ * an expanded ::after hit area because an invisible 44px overlay on every button would overlap its
+ * neighbours in the app's tight chip rows and silently steal their taps.
+ */
+@media (pointer: coarse) {
+  button,
+  select,
+  textarea,
+  [role='button'],
+  /*
+   * `input:not([type='hidden'])` rather than a list of `input[type='text']`-style selectors: an
+   * attribute selector only matches when the attribute is literally present, and much of the log
+   * grid renders bare `<input>` with the type left implicit. Enumerating the types silently missed
+   * every one of them.
+   */
+  input:not([type='hidden']),
+  /*
+   * Anchors are included for nav and card links, which are aimed at exactly like buttons. This is
+   * safe for prose links: `min-height` has no effect on a non-replaced inline element, so only
+   * anchors that are already block/flex pick it up.
+   */
+  a,
+  /*
+   * `summary` was the one entry this list was missing.
+   *
+   * The focus-ring rule above governs the same set of interactive elements and names seven:
+   * button, select, textarea, input, [role='button'], a[href] and summary. This list had six -
+   * every one of those except summary - so the app's seven disclosure triangles ("Why this
+   * workout?", "Why this exercise?") were keyboard-focusable with a proper ring but were only 16
+   * and 20 pixels tall to a thumb. Found by sweeping every interactive element in the running app
+   * against the floor rather than by reading the rule.
+   *
+   * Two lists that must agree drifting apart is the same failure mode the input selector comment
+   * above records; keep them in step.
+   */
+  summary {
+    min-height: 44px;
+    /*
+     * Width matters as much as height, and was missed the first time.
+     *
+     * WCAG 2.5.5 and Apple's HIG specify a target AREA, not a target height. Measured after the
+     * height floor landed, `/plan` still had 71 controls narrower than 44px - including the 28px
+     * `+`/`-` steppers, which sit directly next to each other, so a near-miss on one hits the
+     * other and changes the wrong number.
+     *
+     * Verified before shipping that this actually fits: at both 375px and 320px, across /plan,
+     * /log, /, /library and /settings, every control reaches 44px wide with zero horizontal
+     * overflow and nothing pushed offscreen. The dense stepper rows were the risk and they hold.
+     */
+    min-width: 44px;
+  }
+}
+
+/*
+ * Reduced motion.
+ *
+ * The app uses transitions for feedback and Tailwind's indefinite `animate-pulse` for loading and
+ * completion states. Honor the operating-system preference by removing the motion while keeping
+ * the existing color, status text, and loading surfaces visible so their meaning is preserved.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-pulse {
+    animation: none !important;
+  }
+}
+
+/*
+ * iOS zoom-on-focus.
+ *
+ * Mobile Safari zooms the whole viewport when a text-entry field is focused with a computed
+ * font-size below 16px, and it does NOT zoom back out. Measured in the running app at 375px, the
+ * active-workout logging grid renders 34 inputs and the reps, weight, rest-override and set-note
+ * fields were all 14px - so every tap into a reps box mid-set threw the layout into a zoomed state
+ * the lifter then had to pinch out of, one-handed, between sets.
+ *
+ * 16px is the exact threshold; 15.9px still zooms. Applied only on coarse pointers so the denser
+ * desktop form rhythm is unchanged.
+ *
+ * `select` is deliberately excluded: iOS opens a native picker for it rather than zooming, and
+ * enlarging select text would widen the dense filter rows for no benefit. Checkboxes and radios
+ * have no text to zoom.
+ */
+/*
+ * The 44px floor above stretches every disclosure summary ("Why this workout?", "Why this
+ * exercise?") but left its one line of text pinned to the top, so a closed disclosure read as a tall,
+ * mostly empty block on a phone. align-content centres it inside the taller box while keeping
+ * display: list-item, which the disclosure triangle depends on.
+ */
+@media (pointer: coarse) {
+  summary {
+    align-content: center;
+  }
+}
+
+@media (pointer: coarse) {
+  input:not([type='hidden']):not([type='checkbox']):not([type='radio']):not([type='range']):not([type='color']),
+  textarea {
+    /*
+     * `!important` is load-bearing here, not laziness. 90 form controls carry an explicit
+     * `text-sm`/`text-xs`, and a Tailwind utility (specificity 0,1,0) beats a bare element selector
+     * (0,0,1) - the same trap that silently defeated the 44px touch-target floor and the focus ring.
+     * Editing 90 call sites would drift back within a release.
+     *
+     * Overriding them is safe because this is a platform constraint with an exact threshold, not a
+     * style preference: below 16px iOS zooms, full stop. There is no legitimate reason for a
+     * touch-device text field to opt out, so there is nothing valid to override.
+     */
+    font-size: 16px !important;
+  }
+}
+
+/*
+ * Hide number-input spinners.
+ *
+ * NOT for the log grid, despite what this comment used to say: measured in the running app, that
+ * grid renders 24 inputs and none of them is `type='number'` - they are bare `<input>` elements
+ * with `inputMode="numeric"`, which have no spinners to hide. These rules still earn their place on
+ * the real `type='number'` fields elsewhere (the workout rest override, the onboarding number
+ * fields, the body-metric fields), so they stay; only the reason was wrong.
+ *
+ * Worth knowing when editing selectors here: those grid inputs carry no `type` attribute at all, so
+ * `input[type='text']` does not match them while the `.type` PROPERTY still reads "text". That is
+ * the same trap the touch-target comment above records, and it is why the rules there are written
+ * as `input:not([type='hidden'])` rather than as a list of positive type selectors.
+ */
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+input[type='number'] {
+  -moz-appearance: textfield;
+}

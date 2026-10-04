@@ -1,0 +1,746 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
+import { isNativeApp } from '../../lib/platform'
+import { saveExportText } from '../../lib/saveExport'
+import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
+import {
+  importWorkoutCsv,
+  exportWorkoutsCsv,
+  exportHypertrophyOSBackup,
+  restoreHypertrophyOSBackup,
+  clearImportedWorkouts,
+  type ImportResult,
+} from '../../db/operations'
+import { usePlanConfig, useSettings } from '../../ui/hooks'
+import { EXERCISES } from '../../db/content'
+import { localDayKey } from '../../lib/date'
+import { parseNonNegative } from '../../lib/num'
+import { displayToKg, kgToDisplay } from '../../lib/units'
+import { matchingBarbellPreset, standardBarbellEquipmentKg } from '../../lib/plates'
+import { clearCachedExerciseImages } from '../../lib/offlineImages'
+import { EXERCISE_PHOTOS_AVAILABLE } from '../../lib/exercisePhotos'
+import {
+  inspectStorageEstimate,
+  inspectStoragePersistence,
+  requestStoragePersistence,
+  STORAGE_WARNING_PERCENT,
+  type StorageEstimateStatus,
+  type StoragePersistenceStatus,
+} from '../../ui/storagePersistence'
+import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
+import { formatErrorMessage, reportError, surface, type ErrorAction } from '../../ui/errors'
+import {
+  getPwaInstallState,
+  promptPwaInstall,
+  subscribePwaInstall,
+  type PwaInstallState,
+} from '../../ui/pwaInstall'
+import type { Units } from '../../types'
+import { Button } from '../../ui'
+import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
+
+export default function Settings({
+  onLocalDataErased = () => window.location.reload(),
+}: { onLocalDataErased?: () => void } = {}) {
+  const settings = useSettings()
+  const native = isNativeApp()
+  const fileRef = useRef<HTMLInputElement>(null)
+  const backupFileRef = useRef<HTMLInputElement>(null)
+  const csvTriggerRef = useRef<HTMLButtonElement>(null)
+  const backupTriggerRef = useRef<HTMLButtonElement>(null)
+  const erasePendingRef = useRef(false)
+  const [importing, setImporting] = useState(false)
+  const [restoring, setRestoring] = useState(false)
+  const [importFocusRequest, setImportFocusRequest] = useState(0)
+  const [restoreFocusRequest, setRestoreFocusRequest] = useState(0)
+  const [clearingOfflinePhotos, setClearingOfflinePhotos] = useState(false)
+  const [erasingLocalData, setErasingLocalData] = useState(false)
+  const [eraseWaiting, setEraseWaiting] = useState(false)
+  const [eraseMessage, setEraseMessage] = useState<string | null>(null)
+  const [result, setResult] = useState<ImportResult | null>(null)
+  const [message, setMessage] = useState<string | null>(null)
+  const [offlinePhotoMessage, setOfflinePhotoMessage] = useState<string | null>(null)
+  const [storageStatus, setStorageStatus] = useState<StoragePersistenceStatus | 'checking'>('checking')
+  const [storageEstimate, setStorageEstimate] = useState<StorageEstimateStatus | 'checking'>('checking')
+  const bodyweightDisplay = Number(kgToDisplay(settings.bodyweightKg, settings.units).toFixed(1))
+  const plan = usePlanConfig()
+  // Offer to swap only a standard setup for the other unit's standard setup; custom plates are left alone.
+  const barbellPreset = matchingBarbellPreset(plan)
+  const barbellUnitMismatch = barbellPreset != null && barbellPreset !== settings.units
+
+  useEffect(() => {
+    let mounted = true
+    void Promise.all([inspectStoragePersistence(), inspectStorageEstimate()]).then(([status, estimate]) => {
+      if (mounted) {
+        setStorageStatus(status)
+        setStorageEstimate(estimate)
+      }
+    })
+    return () => {
+      mounted = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (importing || importFocusRequest === 0) return
+    csvTriggerRef.current?.focus()
+  }, [importFocusRequest, importing])
+
+  useEffect(() => {
+    if (restoring || restoreFocusRequest === 0) return
+    backupTriggerRef.current?.focus()
+  }, [restoreFocusRequest, restoring])
+
+  function fail(context: string, err: unknown, action?: ErrorAction) {
+    setResult(null)
+    setMessage(formatErrorMessage(err, context, action))
+    reportError(err, context, action)
+  }
+
+  async function runImport(text: string) {
+    setImporting(true)
+    setResult(null)
+    setMessage(null)
+    try {
+      const res = await importWorkoutCsv(text)
+      setResult(res)
+    } catch (err) {
+      fail('Import failed', err, { label: 'Retry', onClick: () => void runImport(text) })
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  async function importFile(file: File) {
+    try {
+      await runImport(await file.text())
+    } catch (err) {
+      fail('Could not read file', err, { label: 'Retry', onClick: () => void importFile(file) })
+    }
+  }
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    try {
+      await importFile(file)
+    } finally {
+      input.value = '' // always reset so the same file can be re-selected
+      setImportFocusRequest((request) => request + 1)
+    }
+  }
+
+  async function restoreBackup(text: string) {
+    setRestoring(true)
+    setResult(null)
+    setMessage(null)
+    try {
+      const restored = await restoreHypertrophyOSBackup(text)
+      setMessage(
+        `Restored ${restored.setsRestored} sets with ${restored.setSegmentsRestored} grouped bouts, ` +
+        `${restored.workoutsRestored} workouts, ` +
+          `${restored.programsRestored} programs, ${restored.templatesRestored} templates, ` +
+          `${restored.programCycleOverridesRestored} current-cycle overrides, ` +
+          `${restored.customExercisesRestored} custom exercises, ` +
+          `${restored.exerciseFeedbackRestored} exercise feedback records, ` +
+          `${restored.gymProfilesRestored} gym profiles, ` +
+          `${restored.bodyMetricsRestored} body snapshots, and ${restored.progressPhotosRestored} photos.`,
+      )
+    } catch (err) {
+      fail('Restore failed', err, { label: 'Retry', onClick: () => void restoreBackup(text) })
+    } finally {
+      setRestoring(false)
+    }
+  }
+
+  async function restoreBackupFile(file: File) {
+    try {
+      await restoreBackup(await file.text())
+    } catch (err) {
+      fail('Restore failed', err, { label: 'Retry', onClick: () => void restoreBackupFile(file) })
+    }
+  }
+
+  async function onBackupFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    const ok = confirm(
+      'Restore this backup? It will replace local workout logs (including sets and grouped bouts), saved workout templates, programs and current-cycle changes, custom exercises, settings and plan, exercise feedback, body measurements and photos, and gym profiles and equipment on this device.',
+    )
+    if (!ok) {
+      input.value = ''
+      queueMicrotask(() => backupTriggerRef.current?.focus())
+      setRestoreFocusRequest((request) => request + 1)
+      return
+    }
+    try {
+      await restoreBackupFile(file)
+    } finally {
+      input.value = ''
+      setRestoreFocusRequest((request) => request + 1)
+    }
+  }
+
+  async function loadSample() {
+    // Sample rows are real imported workouts: one stray tap would feed recovery, targets, and PRs.
+    if (!confirm(
+      'Add the sample workouts to your history? They count toward recovery, targets, and records like real workouts. You can remove them later with Clear imported workouts.',
+    )) return
+    try {
+      await runImport(buildSampleWorkoutCsv())
+    } catch (err) {
+      fail('Could not load sample', err, { label: 'Retry', onClick: () => void loadSample() })
+    }
+  }
+
+  async function doExport() {
+    try {
+      const csv = await exportWorkoutsCsv()
+      await saveExportText('hypertrophyos-workouts.csv', csv, 'text/csv')
+    } catch (err) {
+      fail('Could not export workout CSV', err, { label: 'Retry', onClick: () => void doExport() })
+    }
+  }
+
+  async function doBackup() {
+    try {
+      const json = await exportHypertrophyOSBackup()
+      const day = localDayKey(Date.now())
+      await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      setResult(null)
+      setMessage('Backup exported.')
+    } catch (err) {
+      fail('Could not export backup', err, { label: 'Retry', onClick: () => void doBackup() })
+    }
+  }
+
+  async function clearImported() {
+    if (!confirm('Remove all imported workouts?')) return
+    try {
+      const n = await clearImportedWorkouts()
+      setResult(null)
+      setMessage(`Removed ${n} imported workouts.`)
+    } catch (err) {
+      fail('Could not clear imported workouts', err, { label: 'Retry', onClick: () => void clearImported() })
+    }
+  }
+
+  async function clearOfflinePhotos() {
+    if (
+      !confirm(
+        'Clear saved exercise photos? This removes only cached photos and does not affect workouts or backups.',
+      )
+    ) {
+      return
+    }
+
+    setClearingOfflinePhotos(true)
+    setOfflinePhotoMessage(null)
+    try {
+      const cleared = await clearCachedExerciseImages()
+      setOfflinePhotoMessage(
+        cleared.unsupported
+          ? 'Offline photo storage is not available in this browser.'
+          : `Cleared ${cleared.removed} saved exercise photo${cleared.removed === 1 ? '' : 's'}.`,
+      )
+    } catch (err) {
+      const action = { label: 'Retry', onClick: () => void clearOfflinePhotos() }
+      setOfflinePhotoMessage(formatErrorMessage(err, 'Could not clear saved exercise photos', action))
+      reportError(err, 'Could not clear saved exercise photos', action)
+    } finally {
+      setClearingOfflinePhotos(false)
+    }
+  }
+
+  async function eraseThisBrowserData() {
+    if (erasePendingRef.current) return
+    if (!confirm(
+      'Erase all locally stored HypertrophyOS data from this browser, including workouts and sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos? Close other HypertrophyOS tabs first. This cannot be undone without a downloaded backup. Other devices, downloaded backups, host logs, and cached public app assets are not deleted.',
+    )) return
+
+    erasePendingRef.current = true
+    setErasingLocalData(true)
+    setEraseWaiting(false)
+    setEraseMessage(null)
+    // IndexedDB deletion can remain pending, not reject, while another tab keeps the database
+    // open. Give an actionable status without pretending that a timeout cancelled the deletion.
+    const waitWarning = window.setTimeout(() => setEraseWaiting(true), 10_000)
+    try {
+      await eraseLocalUserData()
+    } catch (err) {
+      reportError(err, 'Could not erase local data')
+      setEraseMessage('Could not finish erasing local data. Close other HypertrophyOS tabs, check this browser’s data, and retry or clear this site’s data in browser settings.')
+      setEraseWaiting(false)
+      erasePendingRef.current = false
+      setErasingLocalData(false)
+      return
+    } finally {
+      window.clearTimeout(waitWarning)
+    }
+    onLocalDataErased()
+  }
+
+  async function protectLocalData() {
+    setStorageStatus('checking')
+    setStorageStatus(await requestStoragePersistence())
+    void refreshStorageEstimate()
+  }
+
+  async function refreshStorageEstimate() {
+    setStorageEstimate('checking')
+    setStorageEstimate(await inspectStorageEstimate())
+  }
+
+  return (
+    <div className="flex flex-col gap-6 px-4 py-5">
+      <h1 className="ol-screen-title text-ink">Settings</h1>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Preferences</h2>
+
+        <Row label="Units">
+          <div className="flex overflow-hidden rounded-lg border border-ink/10">
+            {(['lb', 'kg'] as Units[]).map((u) => (
+              <Button
+                key={u}
+                variant={settings.units === u ? 'primary' : 'ghost'}
+                size="md"
+                radius="md"
+                type="button"
+                aria-pressed={settings.units === u}
+                onClick={() => surface(
+                  updateSettings({ units: u }),
+                  'Could not save setting',
+                  () => updateSettings({ units: u }),
+                )}
+              >
+                {u === 'kg' ? 'Kilograms' : 'Pounds'}
+              </Button>
+            ))}
+          </div>
+        </Row>
+        {barbellUnitMismatch && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-card border border-accent/30 bg-focus px-3 py-2.5">
+            <p className="min-w-48 flex-1 text-xs leading-5 text-muted">
+              You log in {settings.units === 'kg' ? 'kilograms' : 'pounds'}, but your barbell is set up with standard{' '}
+              {barbellPreset === 'kg' ? 'kilogram' : 'pound'} plates, so suggested loads land on
+              {settings.units === 'kg' ? ' odd kilogram' : ' odd pound'} numbers.
+            </p>
+            <Button
+              size="sm"
+              radius="lg"
+              type="button"
+              onClick={() => {
+                const patch = { activeGymProfileId: null, ...standardBarbellEquipmentKg(settings.units) }
+                void surface(updatePlanConfig(patch), 'Could not save plan', () => updatePlanConfig(patch))
+              }}
+            >
+              Use standard {settings.units === 'kg' ? 'kg' : 'lb'} plates
+            </Button>
+          </div>
+        )}
+
+        <Row label="Default rest (seconds)">
+          <input
+            type="number"
+            inputMode="decimal"
+            aria-label="Default rest (seconds)"
+            min={0}
+            max={3600}
+            step={5}
+            defaultValue={settings.defaultRestSeconds}
+            onBlur={(e) => {
+              const defaultRestSeconds = parseNonNegative(e.target.value) ?? 0
+              void surface(
+                updateSettings({ defaultRestSeconds }),
+                'Could not save setting',
+                () => updateSettings({ defaultRestSeconds }),
+              )
+            }}
+            className="w-24 rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-right text-sm text-ink"
+          />
+        </Row>
+
+        <Row label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}>
+          <input
+            key={settings.units}
+            type="number"
+            inputMode="decimal"
+            aria-label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}
+            min={0}
+            max={settings.units === 'kg' ? 1000 : 2205}
+            step={0.5}
+            defaultValue={bodyweightDisplay}
+            onBlur={(e) => {
+              const value = parseNonNegative(e.target.value) ?? 0
+              void surface(
+                updateSettings({ bodyweightKg: displayToKg(value, settings.units) }),
+                'Could not save setting',
+                () => updateSettings({ bodyweightKg: displayToKg(value, settings.units) }),
+              )
+            }}
+            className="w-24 rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-right text-sm text-ink"
+          />
+        </Row>
+
+        <Row label="Setup">
+          <Button
+            variant="secondary"
+            size="sm"
+            radius="card"
+            type="button"
+            onClick={() =>
+              surface(
+                updateSettings({ onboardingCompletedAt: null }),
+                'Could not restart setup',
+                () => updateSettings({ onboardingCompletedAt: null }),
+              )
+            }
+          >
+            Run again
+          </Button>
+        </Row>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Data</h2>
+        <p className="text-xs text-muted-deep">
+          Import a portable workout CSV{' '}
+          to populate your history, or export everything you've logged.
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={csvTriggerRef}
+            onClick={() => fileRef.current?.click()}
+            disabled={importing}>
+            {importing ? 'Importing...' : 'Import CSV'}
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
+            type="button"
+            onClick={loadSample}
+            disabled={importing}
+          >
+            Load sample export
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
+            type="button"
+            onClick={doExport}
+          >
+            Export CSV
+          </Button>
+          <Button
+            variant="danger"
+            size="md"
+            radius="card"
+            type="button"
+            onClick={clearImported}
+          >
+            Clear imported workouts
+          </Button>
+        </div>
+        <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
+
+        {message && <p className="text-xs text-muted">{message}</p>}
+        {result && (
+          <div className="rounded-card border border-ink/[0.07] bg-surface p-3 text-xs text-muted">
+            <p className="font-medium text-success">
+              Imported {result.setsImported} {result.setsImported === 1 ? 'set' : 'sets'} across{' '}
+              {result.workoutsCreated} {result.workoutsCreated === 1 ? 'workout' : 'workouts'}.
+              {result.duplicateSetsSkipped > 0 && (
+                <> Skipped {result.duplicateSetsSkipped} {result.duplicateSetsSkipped === 1 ? 'set' : 'sets'} already in history.</>
+              )}
+            </p>
+            {result.rowsSkipped > 0 && (
+              <p className="mt-1 text-brand">
+                {result.rowsSkipped} {result.rowsSkipped === 1 ? 'row' : 'rows'} skipped (unrecognized date or malformed).
+              </p>
+            )}
+            {result.unmatchedExercises.length > 0 && (
+              <details className="mt-2">
+                <summary className="cursor-pointer text-brand">
+                  {result.unmatchedExercises.length} exercise {result.unmatchedExercises.length === 1 ? "name didn't" : "names didn't"} match the library
+                </summary>
+                <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
+                  {result.unmatchedExercises.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Install, browser storage protection, and service-worker photo caches are browser concepts;
+          the native app is installed, keeps its own storage, and runs no service worker. */}
+      {native && (
+        <section className="flex flex-col gap-3">
+          <h2 className="ol-card-title text-muted">On this iPhone</h2>
+          <p className="text-xs leading-5 text-muted-deep">
+            Your workouts, plans, settings, custom exercises, and body data are stored inside the
+            app on this device; there is no account sync yet. Deleting the app deletes this data,
+            so export a full backup before removing the app or moving to a new phone.
+          </p>
+        </section>
+      )}
+      {!native && <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Install</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          HypertrophyOS is a local-first web app. Your workouts, plans, settings, custom exercises,
+          and body data stay in this browser on this device; there is no account sync yet. Add it
+          to your home screen from your browser menu for app-style launch, and keep full JSON
+          backups before clearing browser data or moving devices.
+        </p>
+        <PwaInstallControl />
+        <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] bg-surface p-3">
+          <div aria-live="polite">
+            <p className="text-sm font-medium text-ink">Local storage protection</p>
+            <p className="mt-1 text-xs leading-5 text-muted-deep">{storageStatusMessage(storageStatus)}</p>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            radius="lg"
+            type="button"
+            onClick={() => void protectLocalData()}
+            disabled={storageStatus === 'checking'}
+            className="self-start"
+          >
+            {storageStatus === 'checking'
+              ? 'Checking...'
+              : storageStatus === 'persistent'
+                ? 'Check again'
+              : 'Protect local data'}
+          </Button>
+          <div className="flex items-center justify-between gap-3 border-t border-ink/[0.07] pt-3">
+            <div aria-live="polite">
+              <p className="text-sm font-medium text-ink">Browser storage estimate</p>
+              <p className="mt-1 text-xs leading-5 text-muted-deep">
+                {storageEstimateMessage(storageEstimate)}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              radius="lg"
+              type="button"
+              onClick={() => void refreshStorageEstimate()}
+              disabled={storageEstimate === 'checking'}
+              className="shrink-0"
+            >
+              {storageEstimate === 'checking' ? 'Checking...' : 'Refresh'}
+            </Button>
+          </div>
+        </div>
+      </section>}
+
+      {!native && <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Offline content</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          {EXERCISE_PHOTOS_AVAILABLE
+            ? 'Local development includes exercise photos. Optional runtime cache copies are separate from workouts and JSON backups; clear them here to reclaim browser storage.'
+            : 'Exercise photos are unavailable in this public build while their distribution rights are reviewed. Clear previously saved copies here if needed; workouts and JSON backups are unaffected.'}
+        </p>
+        <Button
+          variant="outline"
+          size="md"
+          radius="lg"
+          type="button"
+          onClick={() => void clearOfflinePhotos()}
+          disabled={clearingOfflinePhotos}
+          className="self-start"
+        >
+          {clearingOfflinePhotos ? 'Clearing saved photos...' : 'Clear saved exercise photos'}
+        </Button>
+        {offlinePhotoMessage && <p className="text-xs text-muted">{offlinePhotoMessage}</p>}
+      </section>}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">Backup</h2>
+        <p className="text-xs text-muted-deep">
+          Full backups include local workouts, sets, custom exercises, programs, templates, exercise feedback, plan settings, app preferences, gym profiles, body snapshots, and photos.
+        </p>
+
+        <div className="flex flex-wrap gap-2">
+          <Button
+            onClick={doBackup}>
+            Export backup
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
+            ref={backupTriggerRef}
+            type="button"
+            onClick={() => backupFileRef.current?.click()}
+            disabled={restoring}
+          >
+            {restoring ? 'Restoring...' : 'Restore backup'}
+          </Button>
+        </div>
+        <input
+          ref={backupFileRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={onBackupFile}
+          className="hidden"
+        />
+      </section>
+
+      <section className="flex flex-col gap-3" aria-labelledby="data-privacy-heading">
+        <h2 id="data-privacy-heading" className="ol-card-title text-muted">Your data &amp; privacy</h2>
+        <p className="text-xs leading-5 text-muted-deep">
+          Training and body data are stored in this browser. You can download a backup; full
+          backups include progress photos. Read the same-origin data notice for storage and hosting details.
+        </p>
+        <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+          How HypertrophyOS handles data
+        </a>
+        <Link to="/settings/licenses" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+          Open-source licenses
+        </Link>
+        <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
+          <h3 className="text-sm font-semibold text-ink">Erase this browser’s data</h3>
+          <p className="mt-1 text-xs leading-5 text-muted-deep">
+            Export a backup first if you want to keep your records. This removes all local user
+            records, including workouts, saved programs, gym profiles, and photos. It cannot remove
+            downloaded backups, other devices' data, or host logs. Close other HypertrophyOS tabs first.
+          </p>
+          <Button
+            variant="danger"
+            size="sm"
+            radius="lg"
+            type="button"
+            onClick={() => void eraseThisBrowserData()}
+            disabled={erasingLocalData}
+            className="mt-3"
+          >
+            {erasingLocalData ? 'Erasing local data...' : 'Erase local data'}
+          </Button>
+          {eraseWaiting && (
+            <p role="status" className="mt-2 text-xs text-muted-deep">
+              Still waiting for this browser to release the data. Close other HypertrophyOS tabs
+              and keep this one open; the erase will finish when the browser allows it.
+            </p>
+          )}
+          {eraseMessage && <p role="alert" className="mt-2 text-xs text-danger">{eraseMessage}</p>}
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="ol-card-title text-muted">About</h2>
+        <p className="text-xs leading-5 text-muted">{HEALTH_DISCLAIMER}</p>
+      </section>
+
+      <p className="ol-secondary text-center text-muted-deep">
+        {EXERCISES.length} exercises — based on free-exercise-db plus local custom content — HypertrophyOS
+      </p>
+    </div>
+  )
+}
+
+function PwaInstallControl() {
+  const [installState, setInstallState] = useState<PwaInstallState>(() => getPwaInstallState())
+  const [installing, setInstalling] = useState(false)
+
+  useEffect(() => {
+    return subscribePwaInstall(setInstallState)
+  }, [])
+
+  async function install() {
+    if (!installState.installEvent || installing) return
+    setInstalling(true)
+    try {
+      await promptPwaInstall()
+    } finally {
+      setInstalling(false)
+    }
+  }
+
+  if (installState.installed) {
+    return <p className="text-xs text-success">Installed for app-style launch on this device.</p>
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      {installState.installEvent && (
+        <Button
+          variant="primary"
+          size="md"
+          radius="lg"
+          type="button"
+          onClick={() => void install()}
+          disabled={installing}
+          className="self-start"
+        >
+          {installing ? 'Installing...' : 'Install app'}
+        </Button>
+      )}
+      <p className="text-xs leading-5 text-muted-deep">
+        On iPhone or iPad, use Share then Add to Home Screen. On Android, use your browser menu's
+        Install or Add to Home Screen action when available.
+      </p>
+    </div>
+  )
+}
+
+
+function storageStatusMessage(status: StoragePersistenceStatus | 'checking'): string {
+  switch (status) {
+    case 'checking':
+      return 'Checking whether this browser can protect local app data from eviction.'
+    case 'persistent':
+      return 'Persistent storage is enabled. Local data is less likely to be evicted, but keep JSON backups before moving or clearing this device.'
+    case 'best-effort':
+      return 'This browser is using best-effort storage. Keep JSON backups before clearing browser data or moving devices.'
+    case 'unsupported':
+      return 'This browser does not expose persistent-storage protection. Keep JSON backups before clearing browser data or moving devices.'
+    case 'error':
+      return 'The browser could not report storage protection. Keep JSON backups before clearing browser data or moving devices.'
+  }
+}
+
+function storageEstimateMessage(status: StorageEstimateStatus | 'checking'): string {
+  if (status === 'checking') return 'Checking browser storage usage and quota.'
+  if (status === 'unsupported') {
+    return 'This browser does not expose an origin storage estimate. Keep JSON backups before clearing browser data or moving devices.'
+  }
+  if (status === 'error') {
+    return 'The browser could not report origin storage usage. Keep JSON backups before clearing browser data or moving devices.'
+  }
+  const message = `Using ${formatStorageBytes(status.usageBytes)} of ${formatStorageBytes(status.quotaBytes)} for this browser origin (${status.percentUsed}%).`
+  return status.percentUsed >= STORAGE_WARNING_PERCENT
+    ? `${message} Free space is getting low; export a JSON backup and clear optional exercise-photo cache if needed.`
+    : message
+}
+
+function formatStorageBytes(bytes: number): string {
+  if (bytes < 1024) return `${Math.round(bytes)} B`
+  const units = ['KB', 'MB', 'GB', 'TB']
+  let value = bytes / 1024
+  let unitIndex = 0
+  while (value >= 1024 && unitIndex < units.length - 1) {
+    value /= 1024
+    unitIndex += 1
+  }
+  const decimals = value >= 10 ? 1 : 2
+  return `${value.toFixed(decimals)} ${units[unitIndex]}`
+}
+
+function Row({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center justify-between">
+      <span className="text-sm text-muted">{label}</span>
+      {children}
+    </div>
+  )
+}

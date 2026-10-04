@@ -1,0 +1,127 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '../../db/db'
+import { listProgramDaySummaries } from '../../db/operations'
+import { resolveProgramDayPosition } from '../../lib/programs'
+import { PlayIcon } from '../icons'
+import { Button, LinkButton } from '../index'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
+
+interface NextWorkoutWidgetProps {
+  /** The active program id, so the parent can advance the program pointer atomically. */
+  onStartWorkout?: (programId: string) => void
+  /** Advance an explicit rest slot without creating a workout. */
+  onSkipRestDay?: (programId: string) => void
+  disabled?: boolean
+}
+
+export function NextWorkoutWidget({
+  onStartWorkout,
+  onSkipRestDay,
+  disabled = false,
+}: NextWorkoutWidgetProps) {
+  const activeProgram = useLiveQuery(async () => {
+    const programs = await db.programs.where('status').equals('active').toArray()
+    return programs[0] || null
+  }, [])
+
+  const activeProgramDays = useLiveQuery(async () => {
+    if (!activeProgram) return []
+    return listProgramDaySummaries(activeProgram.id)
+  }, [activeProgram?.id])
+
+  const dayPosition = activeProgram && activeProgramDays
+    ? resolveProgramDayPosition(activeProgram.currentTemplateIndex, activeProgramDays.length)
+    : null
+  const nextWorkoutDay = dayPosition && activeProgramDays
+    ? activeProgramDays[dayPosition.index]
+    : null
+
+  if (activeProgram === undefined || activeProgramDays === undefined) {
+    return <LoadingState label="Loading next workout" variant="skeleton" title="Next workout" />
+  }
+
+  if (!activeProgram) {
+    return (
+      <EmptyState
+        title="No active program"
+        description="Create or activate a program in My plan to see the next workout."
+        action={<LinkButton to="/plan" size="sm">Open My plan</LinkButton>}
+      />
+    )
+  }
+
+  if (!nextWorkoutDay || !dayPosition) {
+    return (
+      <EmptyState
+        title="No upcoming program day"
+        description="Add a day to the active program in My plan before starting a workout."
+        action={<LinkButton to="/plan" size="sm">Edit program</LinkButton>}
+      />
+    )
+  }
+
+  const progressPercent = dayPosition.progressPct
+  const isRestDay = nextWorkoutDay.template.isRestDay === true
+  const isEmptyTrainingDay = !isRestDay && nextWorkoutDay.exerciseCount === 0
+  const actionAvailable = !isEmptyTrainingDay && (isRestDay ? onSkipRestDay != null : onStartWorkout != null)
+
+  return (
+    <div className="rounded-card border border-accent/30 bg-focus p-4">
+      <div className="flex items-center justify-between">
+        <div className="min-w-0">
+          <p className="eyebrow text-accent">Next workout</p>
+          <h3 className="ol-card-title mt-1 truncate text-ink">{nextWorkoutDay.template.name}</h3>
+          <p className="mt-1 text-sm text-muted">
+            {isRestDay
+              ? `${activeProgram.name} • Rest day`
+              : `${activeProgram.name} • Day ${dayPosition.number} of ${dayPosition.total}`}
+          </p>
+          <div className="mt-2 flex items-center gap-2">
+            <div className="flex-1 h-2 rounded-full bg-ink/10 overflow-hidden">
+              <div 
+                className="h-full rounded-full bg-accent"
+                style={{ width: `${Math.min(100, Math.max(0, progressPercent))}%` }}
+              />
+            </div>
+            <span className="text-xs font-medium text-ink">{progressPercent}%</span>
+          </div>
+        </div>
+        {isEmptyTrainingDay ? (
+          <div className="max-w-44 text-right">
+            <p className="text-xs font-semibold text-ink">Needs exercises</p>
+            <p className="ol-secondary mt-1 leading-4 text-muted-deep">
+              Add at least one exercise in My plan before starting this day.
+            </p>
+          </div>
+        ) : isRestDay ? (
+          <Button
+            onClick={() => {
+              if (!disabled) onSkipRestDay?.(activeProgram.id)
+            }}
+            disabled={disabled || !actionAvailable}
+            size="sm"
+            className="font-bold uppercase tracking-label shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30"
+            aria-label={disabled ? 'Resume current workout first' : 'Skip rest day'}
+            title={disabled ? 'Resume the current workout before advancing the program.' : undefined}
+          >
+            Skip rest day
+          </Button>
+        ) : (
+          <Button
+            onClick={() => {
+              if (!disabled) onStartWorkout?.(activeProgram.id)
+            }}
+            disabled={disabled || !actionAvailable}
+            size="sm"
+            className="h-12 w-12 rounded-full! p-0! shadow-lg shadow-accent/20 transition-shadow hover:shadow-accent/30"
+            aria-label={disabled ? 'Resume current workout first' : 'Start next workout'}
+            title={disabled ? 'Resume the current workout before starting the next program day.' : undefined}
+          >
+            <PlayIcon className="h-6 w-6 text-accent-ink" />
+          </Button>
+        )}
+      </div>
+    </div>
+  )
+}

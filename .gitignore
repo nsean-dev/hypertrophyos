@@ -1,0 +1,65 @@
+# Secrets — API keys for Claude/OpenAI must never be committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.csr
+*.cer
+*.mobileprovision
+*.xcarchive/
+*.ipa
+secrets.*
+credentials.*
+
+# Dependencies / build output
+node_modules/
+dist/
+build/
+.next/
+out/
+coverage/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+
+# Local data (local-first app: user databases stay local)
+*.db
+*.sqlite
+*.sqlite3
+
+# Logs / OS / editor
+*.log
+logs/
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# --- Project-specific private files (kept from the previous .gitignore) ---
+# Personal data: the real workout export is private. The local "Load sample export" reads it from disk.
+app/public/WorkoutExport.csv
+WorkoutExport.csv
+npm-debug.log*
+*.local
+dist-ssr/
+
+# Local agent/workspace handoff files and automation state are not part of the public project.
+.agents/
+.claude/
+CLAUDE.md
+.hermes/
+.hermes_backup/
+
+# Reference screenshots, image dumps, and private design explorations.
+IMG_*.png
+codex-clipboard-*.png
+design/
+
+# Private research (competitor audits); kept local, never published.
+docs/private/

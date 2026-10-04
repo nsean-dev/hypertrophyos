@@ -1,0 +1,96 @@
+import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
+import { kgToDisplay } from '../../lib/units'
+import { useSettings, useVolumeMix } from '../hooks'
+import LoadingState from '../LoadingState'
+import EmptyState from '../EmptyState'
+
+interface VolumeMixWidgetProps {
+  programId?: string | null
+  scope?: DashboardAnalyticsScope
+}
+
+function formatVolume(valueKg: number, units: 'kg' | 'lb'): string {
+  return `${Math.round(kgToDisplay(valueKg, units)).toLocaleString()} ${units}-reps`
+}
+
+export function VolumeMixWidget({ programId, scope = 'all_workouts' }: VolumeMixWidgetProps = {}) {
+  const summary = useVolumeMix(programId)
+  const settings = useSettings()
+  const scopeLabel = scope === 'active_program' ? 'Active program' : 'All logged workouts'
+
+  if (!summary) {
+    return (
+      <LoadingState
+        label="Loading volume mix"
+        variant="skeleton"
+        title="Volume mix"
+        description={`This week · ${scopeLabel}`}
+      />
+    )
+  }
+
+  const externalPct = summary.totalKg > 0 ? (summary.externalLoadKg / summary.totalKg) * 100 : 0
+  const bodyweightPct = summary.totalKg > 0 ? (summary.bodyweightProxyKg / summary.totalKg) * 100 : 0
+
+  return (
+    <section className="rounded-card border border-ink/10 bg-surface p-4" aria-label="Volume mix">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="eyebrow text-muted">Volume mix</p>
+          <p className="mt-1 text-xs text-muted-deep">This week · {scopeLabel}</p>
+        </div>
+        <div className="shrink-0 text-right">
+          <p className="text-xs text-muted-deep">Total</p>
+          <p className="ol-numeric-readout text-ink">
+            {formatVolume(summary.totalKg, settings.units)}
+          </p>
+        </div>
+      </div>
+
+      {summary.workingSets === 0 ? (
+        <EmptyState
+          className="mt-4"
+          title="No working-set volume this week"
+          description="Log working sets to see the external-load and bodyweight mix here."
+        />
+      ) : (
+        <>
+          <div
+            className="mt-4 flex h-3 overflow-hidden rounded-full bg-ink/10"
+            role="img"
+            aria-label={`${Math.round(externalPct)}% external load and ${Math.round(bodyweightPct)}% bodyweight proxy volume`}
+          >
+            <div className="bg-accent" style={{ width: `${externalPct}%` }} />
+            <div className="bg-success" style={{ width: `${bodyweightPct}%` }} />
+          </div>
+
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <div className="rounded-lg bg-base-deep p-3">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted">
+                <span className="h-2 w-2 rounded-full bg-accent" />
+                External load
+              </div>
+              <p className="ol-numeric-readout mt-1 text-ink">
+                {formatVolume(summary.externalLoadKg, settings.units)}
+              </p>
+          <p className="ol-secondary mt-1 tabular-nums text-muted-deep">{Math.round(externalPct)}%</p>
+            </div>
+            <div className="rounded-lg bg-base-deep p-3">
+              <div className="flex items-center gap-2 text-xs font-medium text-muted">
+                <span className="h-2 w-2 rounded-full bg-success" />
+                Bodyweight proxy
+              </div>
+              <p className="ol-numeric-readout mt-1 text-ink">
+                {formatVolume(summary.bodyweightProxyKg, settings.units)}
+              </p>
+          <p className="ol-secondary mt-1 tabular-nums text-muted-deep">{Math.round(bodyweightPct)}%</p>
+            </div>
+          </div>
+          <p className="mt-3 text-xs text-muted-deep">
+            {summary.workingSets} working set{summary.workingSets === 1 ? '' : 's'} · warm-ups and timed sets excluded
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
