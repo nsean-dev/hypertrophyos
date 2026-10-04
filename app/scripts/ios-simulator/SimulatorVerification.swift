@@ -90,6 +90,12 @@ final class SimulatorVerification: XCTestCase {
         expectText("Pending alerts: 0")
         expectText("Persisted: no")
         tap("Skip")
+        tap("Start rest without storage")
+        expectText("Pending alerts: 1")
+        expectText("Persisted: no")
+        tap("End workout rest")
+        expectText("Pending alerts: 0")
+        tap("Skip")
         tap("Start short rest")
         XCUIDevice.shared.press(.home)
         // XCTest polls for a delivery long enough for the app to be suspended at the deadline.

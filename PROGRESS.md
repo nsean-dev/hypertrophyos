@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-04 — Rest alerts with unavailable storage:** finishing or discarding a workout cancels
+  its live native alert even when timer persistence fails, while keeping another workout's alert.
 - **2026-10-04 — Rest cleanup on data replacement:** successful backup restore and data erasure
   end the previous timer and cancel its native alert; a failed restore preserves the active session.
 - **2026-10-04 — Privacy notice completed:** operator, GitHub Pages hosting, "collects nothing",

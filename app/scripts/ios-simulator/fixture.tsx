@@ -15,6 +15,7 @@ import WorkoutDetail from '../../src/features/history/WorkoutDetail'
 const workoutId = 'simulator-workout'
 const restId = 'simulator-rest'
 const completedAt = Date.now() - 60_000
+const originalStorageWrite = Storage.prototype.setItem
 await db.settings.put({ ...DEFAULT_SETTINGS, onboardingCompletedAt: completedAt })
 await db.planConfig.put(DEFAULT_PLAN)
 await db.workouts.put({ id: workoutId, name: 'Simulator Session', status: 'completed', source: 'manual', startedAt: completedAt - 600_000, completedAt, programId: null, programTemplateId: null, programCycleIndex: null })
@@ -111,8 +112,19 @@ export function Fixture() {
     {screen === 'rest' && <>
       <p>{probe}</p>
       <button onClick={() => { setSeconds(60); setToken(value => value + 1) }}>Start long rest</button>
+      <button onClick={() => {
+        localStorage.removeItem(REST_TIMER_STORAGE_KEY)
+        Storage.prototype.setItem = function (key, value) {
+          if (key === REST_TIMER_STORAGE_KEY) throw new DOMException('Fixture quota failure', 'QuotaExceededError')
+          originalStorageWrite.call(this, key, value)
+        }
+        setSeconds(60); setToken(value => value + 1)
+      }}>Start rest without storage</button>
       <button onClick={() => { setSeconds(4); setToken(value => value + 1) }}>Start short rest</button>
-      <button onClick={() => endRestForWorkout(restId)}>End workout rest</button>
+      <button onClick={() => {
+        endRestForWorkout(restId)
+        Storage.prototype.setItem = originalStorageWrite
+      }}>End workout rest</button>
       <RestTimer seconds={seconds} startToken={token} workoutId={restId} />
     </>}
   </>

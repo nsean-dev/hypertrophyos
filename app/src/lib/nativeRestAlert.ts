@@ -43,6 +43,12 @@ export async function requestNativeAlertPermission(): Promise<BrowserNotificatio
  */
 let alertQueue: Promise<void> = Promise.resolve()
 let alertGeneration = 0
+let alertWorkoutId: string | null = null
+
+/** Live identity survives a timer-storage failure; persisted state handles app relaunches. */
+export function getNativeRestAlertWorkoutId(): string | null {
+  return alertWorkoutId
+}
 
 function enqueue(operation: () => Promise<void>): Promise<void> {
   const run = alertQueue.then(operation).catch(() => {
@@ -52,8 +58,9 @@ function enqueue(operation: () => Promise<void>): Promise<void> {
   return run
 }
 
-export function scheduleNativeRestAlert(deadlineMs: number): Promise<void> {
+export function scheduleNativeRestAlert(deadlineMs: number, workoutId: string | null = null): Promise<void> {
   if (!isNativeApp() || !Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) return Promise.resolve()
+  alertWorkoutId = workoutId
   const generation = ++alertGeneration
   return enqueue(async () => {
     if (generation !== alertGeneration) return
@@ -72,6 +79,7 @@ export function scheduleNativeRestAlert(deadlineMs: number): Promise<void> {
 
 export function cancelNativeRestAlert(): Promise<void> {
   if (!isNativeApp()) return Promise.resolve()
+  alertWorkoutId = null
   alertGeneration++
   return enqueue(async () => {
     await LocalNotifications.cancel({ notifications: [{ id: REST_ALERT_NOTIFICATION_ID }] })

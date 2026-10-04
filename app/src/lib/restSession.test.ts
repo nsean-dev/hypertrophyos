@@ -2,7 +2,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ cancel: vi.fn() }))
-vi.mock('./nativeRestAlert', () => ({ cancelNativeRestAlert: mocks.cancel }))
+vi.mock('./nativeRestAlert', () => ({
+  cancelNativeRestAlert: mocks.cancel,
+  getNativeRestAlertWorkoutId: () => null,
+}))
 
 const { endRestForWorkout } = await import('./restSession')
 const { REST_TIMER_STORAGE_KEY, saveRestTimer } = await import('./restTimerPersistence')

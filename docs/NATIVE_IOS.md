@@ -90,7 +90,8 @@ target is included in normal builds or the device archive; cleanup restores the 
 
 Checks cover JSON bytes and grouped-backup restore, CSV bytes and duplicate-safe reimport, native
 share-sheet cancellation, SVG/PNG cards (including PNG signature and dimensions), OS alert
-scheduling, rest adjustment/relaunch, pause/resume/skip, ending rest with the workout, and background
+scheduling, rest adjustment/relaunch, pause/resume/skip, ending rest with the workout even when
+timer persistence fails, and background
 delivery. Save to Files is exercised when the simulator offers a writable destination; an explicit
 XCTest skip records when it does not. The `HypertrophyOS-simulator-verification` artifact contains
 screenshots, the XCTest result bundle, logs, simulator/Xcode identity, and exported fixture files.
