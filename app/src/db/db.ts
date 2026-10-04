@@ -6,6 +6,7 @@ import { matchingBarbellPreset, PLATE_CONFIG, standardBarbellEquipmentKg } from 
 import { normalizeLimitationTags } from '../lib/limitations'
 import { normalizeMachineStationProfiles } from '../lib/machineStations'
 import { REST_TIMER_STORAGE_KEY } from '../lib/restTimerPersistence'
+import { endRestSession } from '../lib/restSession'
 import type {
   Workout,
   WorkoutExercise,
@@ -396,6 +397,8 @@ export async function eraseLocalUserData(): Promise<void> {
   // later launch cannot silently copy old rows back into an otherwise empty current database.
   await Dexie.delete(LEGACY_DB_NAME)
   await db.delete()
+  // Settings reloads immediately after this resolves; finish the queued bridge call first.
+  await endRestSession()
 }
 
 /** Read normalized plan config; readonly snapshots opt out of first-run default writes. */
