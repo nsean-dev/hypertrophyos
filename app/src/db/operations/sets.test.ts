@@ -30,6 +30,7 @@ describe('grouped set child operations', () => {
   beforeEach(async () => {
     atomicDb.reset()
     idControl.make = idGen()
+    await atomicDb.workouts.put(atomicWorkoutRecord({ id: 'w_x' }))
     await atomicDb.workoutExercises.put(we({ id: 'we1' }))
   })
 
@@ -44,7 +45,7 @@ describe('grouped set child operations', () => {
       expect.objectContaining({ exerciseSetId: id, segmentIndex: 1, reps: 4, weightKg: 50, hitFailure: true, loggedAt: 5_100 }),
     ])
     expect((await listSetSegments(id)).every((bout) => !('side' in bout) && !('multiplier' in bout))).toBe(true)
-    expect(atomicTransactionTables()).toEqual(['workoutExercises', 'exerciseSets', 'exerciseSetSegments'])
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets', 'exerciseSetSegments'])
   })
 
   it.each(['ordinary', 'grouped'] as const)(
@@ -61,8 +62,8 @@ describe('grouped set child operations', () => {
       expect(await atomicDb.exerciseSets.toArray()).toEqual([])
       expect(await atomicDb.exerciseSetSegments.toArray()).toEqual([])
       expect(atomicTransactionTables()).toEqual(kind === 'ordinary'
-        ? ['workoutExercises', 'exerciseSets']
-        : ['workoutExercises', 'exerciseSets', 'exerciseSetSegments'])
+        ? ['workouts', 'workoutExercises', 'exerciseSets']
+        : ['workouts', 'workoutExercises', 'exerciseSets', 'exerciseSetSegments'])
     },
   )
 
@@ -126,7 +127,7 @@ describe('grouped set child operations', () => {
     expect(new Set([grouped, next, ordinary]).size).toBe(3)
     expect((await listSetSegments(grouped)).map((bout) => bout.reps)).toEqual([4])
     expect((await listSetSegments(next)).map((bout) => bout.reps)).toEqual([2])
-    expect(atomicTransactionTables()).toEqual(['workoutExercises', 'exerciseSets'])
+    expect(atomicTransactionTables()).toEqual(['workouts', 'workoutExercises', 'exerciseSets'])
   })
 
   it('creates, updates, orders, batches, and gaplessly deletes child bouts', async () => {
@@ -236,6 +237,7 @@ describe('logged-set validation and source boundaries', () => {
     slotPatch: Partial<WorkoutExercise> = {},
   ): Promise<WorkoutExercise> {
     const slot = we({ id: 'we-validation', ...slotPatch })
+    await atomicDb.workouts.put(atomicWorkoutRecord({ id: slot.workoutId }))
     await atomicDb.workoutExercises.put(slot)
     return slot
   }

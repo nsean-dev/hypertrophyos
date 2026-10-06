@@ -253,6 +253,7 @@ function buildLoggedSet(
   data: Partial<ExerciseSet>,
   id: string,
   setIndex: number,
+  defaultLoggedAt: number | null,
 ): ExerciseSet {
   const clean = sanitizeSetFields(data)
   const setType = canonicalSetType({
@@ -281,7 +282,7 @@ function buildLoggedSet(
     partialReps: setType === 'timed' ? null : clean.partialReps ?? null,
     rir: setType === 'warmup' || setType === 'timed' ? null : clean.rir ?? null,
     hitFailure: clean.hitFailure ?? false,
-    loggedAt: validLoggedAt(data.loggedAt),
+    loggedAt: validLoggedAt(data.loggedAt === undefined ? defaultLoggedAt : data.loggedAt),
   }
   return set
 }
@@ -291,19 +292,21 @@ async function nextSetIndex(workoutExerciseId: string): Promise<number> {
   return rows.reduce((next, row) => Math.max(next, row.setIndex + 1), 0)
 }
 
-async function requireWorkoutExercise(workoutExerciseId: string): Promise<void> {
-  if (!(await db.workoutExercises.get(workoutExerciseId))) {
-    throw new Error('Exercise slot not found.')
-  }
+async function workoutLoggingDate(workoutExerciseId: string): Promise<number | null> {
+  const slot = await db.workoutExercises.get(workoutExerciseId)
+  if (!slot) throw new Error('Exercise slot not found.')
+  const workout = await db.workouts.get(slot.workoutId)
+  if (!workout) throw new Error('Workout not found.')
+  return workout.status === 'completed' ? workout.completedAt : null
 }
 
 export async function logSet(
   workoutExerciseId: string,
   data: Partial<ExerciseSet>,
 ): Promise<string> {
-  return db.transaction('rw', db.workoutExercises, db.exerciseSets, async () => {
-    await requireWorkoutExercise(workoutExerciseId)
-    const set = buildLoggedSet(workoutExerciseId, data, newId('s'), await nextSetIndex(workoutExerciseId))
+  return db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
+    const loggedAt = await workoutLoggingDate(workoutExerciseId)
+    const set = buildLoggedSet(workoutExerciseId, data, newId('s'), await nextSetIndex(workoutExerciseId), loggedAt)
     await db.exerciseSets.add(set)
     return set.id
   })
@@ -324,9 +327,9 @@ export async function logGroupedSet(
   validateGroupedBout(parentData, 'Parent set')
   if (childBouts.length === 0) throw new GroupedSetValidationError('Add at least one follow-on bout before logging this group.')
   childBouts.forEach((bout, index) => validateGroupedBout(bout, `Bout ${index + 1}`))
-  return db.transaction('rw', db.workoutExercises, db.exerciseSets, db.exerciseSetSegments, async () => {
-    await requireWorkoutExercise(workoutExerciseId)
-    const parent = buildLoggedSet(workoutExerciseId, parentData, newId('s'), await nextSetIndex(workoutExerciseId))
+  return db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, db.exerciseSetSegments, async () => {
+    const loggedAt = await workoutLoggingDate(workoutExerciseId)
+    const parent = buildLoggedSet(workoutExerciseId, parentData, newId('s'), await nextSetIndex(workoutExerciseId), loggedAt)
     const segments = childBouts.map((bout, index) => buildSetSegmentRecord(parent, index, newId('seg'), bout))
     await db.exerciseSets.add(parent)
     await db.exerciseSetSegments.bulkAdd(segments)

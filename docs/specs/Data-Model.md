@@ -408,10 +408,15 @@ import, or restore.
 | hit_failure | bool | | true when the set reached failure / no more reps |
 | logged_at | datetime | Date | |
 
-Every new `ExerciseSet` must reference a currently existing `WorkoutExercise`. Both `logSet` and
-`logGroupedSet` check the slot inside the same read-write transaction that inserts the set; the
-transaction includes `workoutExercises`, so a stale logger submission and slot removal are
-serialized. A removed slot causes the logger to reject without writing a parent or child row.
+Every new `ExerciseSet` must reference a currently existing `WorkoutExercise` and its owning
+`Workout`. Both `logSet` and `logGroupedSet` read that relationship inside the same read-write
+transaction that inserts the set; the transaction includes both parent tables, so stale logger
+submissions and removal are serialized. A removed parent rejects without writing set or child rows.
+When no `logged_at` is supplied, new sets in a completed workout use its completion timestamp;
+live workouts and legacy completed workouts without a timestamp use the current time. Explicit
+timestamps retain their existing validation, and grouped child bouts inherit the parent timestamp
+unless separately authored. Backfilled/correction rows therefore belong to the selected session's
+report and calendar period without rewriting existing logs or changing historical report cutoffs.
 
 > There is no stored `is_pr` flag. Personal records are derived on demand (`findPRSetIds` in
 > `engines/strength.ts`) as a running all-time best est-1RM per exercise over working sets, so

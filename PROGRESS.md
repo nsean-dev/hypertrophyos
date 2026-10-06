@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-06 — Completed-workout logging dates (#75):** new backfill and correction sets use
+  the session date, keeping completed reports and weekly analytics aligned with the workout.
 - **2026-10-06 — Program gym ownership (#69, #86):** deleting a gym detaches linked programs
   atomically; creation and duplication reject stale gym references before saving plan rows.
 - **2026-10-06 — Workout slot ownership (#68):** stale library selections after workout deletion

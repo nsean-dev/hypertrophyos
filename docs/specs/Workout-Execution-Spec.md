@@ -285,7 +285,10 @@ The active-workout surface supports a completed edit mode for this flow. It keep
 completed status and chosen date, allows the existing rename, exercise, set, notes, effort, feedback,
 superset, and template actions, and replaces Finish/Pause with a **Done editing** return to the
 completed report. It must not call `completeWorkout` or `pauseWorkout` for an already completed
-workout. Existing logged sets remain the source of truth, and the backfill adds no schema, backup,
+workout. New ordinary, grouped, warm-up, and activity sets default to that workout's completion
+timestamp, with implicit child-bout timestamps inherited from the parent. Explicit logged timestamps
+remain authored source data; live-session entry still uses the current time. Existing logged sets
+remain the source of truth, and the backfill adds no schema, backup,
 engine, or derived-state contract.
 
 ## Verification
