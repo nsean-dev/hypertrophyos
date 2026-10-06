@@ -41,7 +41,8 @@ export async function addExerciseToWorkout(
     getExerciseFeedback(exerciseId),
   ])
   const id = newId('we')
-  await db.transaction('rw', db.workoutExercises, async () => {
+  await db.transaction('rw', db.workouts, db.workoutExercises, async () => {
+    if (!(await db.workouts.get(workoutId))) throw new Error('Workout not found.')
     const existing = await db.workoutExercises.where({ workoutId }).toArray()
     const orderIndex = existing.reduce((max, row) => Math.max(max, row.orderIndex), -1) + 1
     const we: WorkoutExercise = {
