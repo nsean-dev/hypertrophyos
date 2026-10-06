@@ -63,9 +63,9 @@ export default function ActivityLogCard({
   const rows = sets ?? []
   const loggedRounds = rows.filter((set) => !set.isWarmup).length
   const setsLoaded = sets != null
-  const [duration, setDuration] = useState(
-    durationForRound(we, loggedRounds)?.toString() ?? '',
-  )
+  const nextTargetDurationS = durationForRound(we, loggedRounds)
+  const nextTargetDurationValue = nextTargetDurationS?.toString() ?? ''
+  const [duration, setDuration] = useState(nextTargetDurationValue)
   const [distance, setDistance] = useState('')
   const [incline, setIncline] = useState('')
   const [resistance, setResistance] = useState('')
@@ -78,6 +78,8 @@ export default function ActivityLogCard({
   const timerDeadlineRef = useRef<number | null>(null)
   const [error, setError] = useState<string | null>(null)
   const autoAdvancedAfterCompletion = useRef(false)
+  const saveLock = useRef(false)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!timerRunning) return
@@ -99,8 +101,8 @@ export default function ActivityLogCard({
   useEffect(() => {
     if (!setsLoaded) return
     // oxlint-disable-next-line react/set-state-in-effect -- syncs the duration draft from rounds loaded from the database
-    setDuration(durationForRound(we, loggedRounds)?.toString() ?? '')
-  }, [loggedRounds, setsLoaded, we])
+    setDuration(nextTargetDurationValue)
+  }, [loggedRounds, setsLoaded, we.id, nextTargetDurationValue])
 
   if (!exercise || mode == null) return null
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
@@ -120,8 +122,6 @@ export default function ActivityLogCard({
     we.targetDurationS > 0
   const activityLabel = isCardio ? 'Cardio' : isStrengthTimedInterval ? 'Timed interval' : 'Timed'
   const selectionReasons = we.selectionReasons ?? []
-  const nextTargetDurationS = durationForRound(we, loggedRounds)
-  const nextTargetDurationValue = nextTargetDurationS?.toString() ?? ''
   const nextRestSeconds = restForRound(we, loggedRounds)
   const roundDurationSchedule = we.roundDurationsS?.length
     ? ` · schedule ${we.roundDurationsS.join(' / ')}s`
@@ -163,6 +163,7 @@ export default function ActivityLogCard({
   }
 
   async function add() {
+    if (saveLock.current) return
     const durationS = activityDurationFromInput(parseNonNegative(duration))
     if (durationS == null) {
       setError('Enter a positive duration before logging this activity. No activity was saved.')
@@ -170,6 +171,8 @@ export default function ActivityLogCard({
     }
     setError(null)
     const cleanNote = note.trim()
+    saveLock.current = true
+    setSaving(true)
     try {
       await logSet(we.id, {
         reps: null,
@@ -187,6 +190,9 @@ export default function ActivityLogCard({
     } catch (err) {
       reportError(err, 'Could not log activity', { label: 'Retry', onClick: () => void add() })
       return
+    } finally {
+      saveLock.current = false
+      setSaving(false)
     }
     setDuration(durationForRound(we, warmup ? loggedRounds : loggedRounds + 1)?.toString() ?? '')
     setDistance('')
@@ -290,6 +296,7 @@ export default function ActivityLogCard({
             () => removeWorkoutExercise(we.id),
           )}
           className="shrink-0 text-xs"
+          disabled={saving}
         >
           Remove
         </Button>
@@ -306,31 +313,18 @@ export default function ActivityLogCard({
             </div>
           )}
           {visibleRows.length > 0 ? (
-            <>
-              <div
-                className={`grid items-center gap-2 pb-1 text-eyebrow uppercase text-muted-deep ${
-                  isCardio
-                    ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
-                    : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
-                }`}
-              >
-                <span>Set</span>
-                <span>Duration (s)</span>
-                {isCardio && <><span>Distance (m)</span><span>Incline</span><span>Resistance</span></>}
-                <span></span>
-                <span className="col-span-full">Note</span>
-              </div>
+            <div className="divide-y divide-ink/[0.07]">
               {visibleRows.map((set, index) => (
                 <ActivitySetRow key={set.id} mode={mode} index={index} set={set} />
               ))}
-            </>
+            </div>
           ) : (
             <p className="text-xs text-muted-deep">Warm-up rows are hidden.</p>
           )}
         </div>
       )}
 
-      <div className="border-t border-ink/[0.07] px-3 py-2.5">
+      <fieldset disabled={saving || !setsLoaded} aria-busy={saving} className="min-w-0 border-t border-ink/[0.07] px-3 py-2.5">
         <div className="grid gap-2 sm:grid-cols-2">
           <label className="text-xs text-muted-deep">
             Duration (seconds)
@@ -466,7 +460,7 @@ export default function ActivityLogCard({
             Log {activityLabel}
           </Button>
         </div>
-      </div>
+      </fieldset>
       <ExerciseFeedbackControl exerciseId={exercise.id} compact />
 
       {onPrevious && onNext && (
@@ -477,7 +471,7 @@ export default function ActivityLogCard({
             radius="card"
             type="button"
             onClick={onPrevious}
-            disabled={isFirst}
+            disabled={isFirst || saving}
             className="w-full"
           >
             ← Previous exercise
@@ -488,7 +482,7 @@ export default function ActivityLogCard({
             radius="card"
             type="button"
             onClick={onNext}
-            disabled={isLast}
+            disabled={isLast || saving}
             className="w-full"
           >
             Next exercise →
@@ -510,79 +504,93 @@ function ActivitySetRow({
 }) {
   const isCardio = mode === 'cardio'
   return (
-    <div
-      className={`grid items-center gap-2 py-1 tabular-nums ${
-        isCardio
-          ? 'grid-cols-[2rem_minmax(4rem,1fr)_minmax(4rem,1fr)_minmax(3.5rem,1fr)_minmax(3.5rem,1fr)_1.5rem]'
-          : 'grid-cols-[2rem_minmax(4rem,1fr)_1.5rem]'
-      }`}
-    >
-      <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
-        {set.isWarmup ? 'W' : index + 1}
-      </span>
-      <input
-        defaultValue={set.durationS ?? ''}
-        onBlur={(event) => {
-          const patch = { durationS: activityDurationFromInput(parseNonNegative(event.target.value)) }
-          void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
-        }}
-        inputMode="numeric"
-        aria-label={`Duration for set ${index + 1}`}
-        className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
-      />
-      {isCardio && (
-        <>
+    <div className="min-w-0 py-2 tabular-nums">
+      <div className="mb-1 flex items-center justify-between gap-2">
+        <span className={`text-xs ${set.isWarmup ? 'text-brand' : 'text-muted'}`}>
+          {set.isWarmup ? 'W' : `Set ${index + 1}`}
+        </span>
+        <button
+          type="button"
+          onClick={() => surface(deleteSet(set.id), 'Could not delete activity', () => deleteSet(set.id))}
+          className="h-11 w-11 shrink-0 text-xs text-muted-deep hover:text-danger"
+          aria-label={`Delete set ${index + 1}`}
+        >
+          x
+        </button>
+      </div>
+      <div className={`grid min-w-0 gap-2 ${isCardio ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-1'}`}>
+        <label className="min-w-0 text-xs text-muted-deep">
+          Duration (s)
           <input
-            defaultValue={set.distanceM ?? ''}
+            defaultValue={set.durationS ?? ''}
             onBlur={(event) => {
-              const patch = { distanceM: parseNonNegative(event.target.value) }
+              const entered = parseNonNegative(event.target.value)
+              if (entered === (set.durationS ?? null)) return
+              const patch = { durationS: activityDurationFromInput(entered) }
               void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
             }}
-            inputMode="decimal"
-            aria-label={`Distance for set ${index + 1}`}
-            className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+            inputMode="numeric"
+            aria-label={`Duration for set ${index + 1}`}
+            className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
           />
+        </label>
+        {isCardio && (
+          <>
+            <label className="min-w-0 text-xs text-muted-deep">
+              Distance (m)
+              <input
+                defaultValue={set.distanceM ?? ''}
+                onBlur={(event) => {
+                  const patch = { distanceM: parseNonNegative(event.target.value) }
+                  void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+                }}
+                inputMode="decimal"
+                aria-label={`Distance for set ${index + 1}`}
+                className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+              />
+            </label>
+            <label className="min-w-0 text-xs text-muted-deep">
+              Incline
+              <input
+                defaultValue={set.incline ?? ''}
+                onBlur={(event) => {
+                  const patch = { incline: parseNonNegative(event.target.value) }
+                  void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+                }}
+                inputMode="decimal"
+                aria-label={`Incline for set ${index + 1}`}
+                className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+              />
+            </label>
+            <label className="min-w-0 text-xs text-muted-deep">
+              Resistance
+              <input
+                defaultValue={set.resistance ?? ''}
+                onBlur={(event) => {
+                  const patch = { resistance: parseNonNegative(event.target.value) }
+                  void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
+                }}
+                inputMode="decimal"
+                aria-label={`Resistance for set ${index + 1}`}
+                className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+              />
+            </label>
+          </>
+        )}
+        <label className="col-span-full min-w-0 text-xs text-muted-deep">
+          Note
           <input
-            defaultValue={set.incline ?? ''}
+            defaultValue={set.note ?? ''}
             onBlur={(event) => {
-              const patch = { incline: parseNonNegative(event.target.value) }
+              const patch = { note: event.target.value.trim() || null }
               void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
             }}
-            inputMode="decimal"
-            aria-label={`Incline for set ${index + 1}`}
-            className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
+            aria-label={`Note for set ${index + 1}`}
+            placeholder="Optional note"
+            className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
           />
-          <input
-            defaultValue={set.resistance ?? ''}
-            onBlur={(event) => {
-              const patch = { resistance: parseNonNegative(event.target.value) }
-              void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
-            }}
-            inputMode="decimal"
-            aria-label={`Resistance for set ${index + 1}`}
-            className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
-          />
-        </>
-      )}
-      {/* Deliberate raw exception: the x delete control occupies a fixed dense logging-grid slot. */}
-      <button
-        type="button"
-        onClick={() => surface(deleteSet(set.id), 'Could not delete activity', () => deleteSet(set.id))}
-        className="text-xs text-muted-deep hover:text-danger"
-        aria-label={`Delete set ${index + 1}`}
-      >
-        x
-      </button>
-      <input
-        defaultValue={set.note ?? ''}
-        onBlur={(event) => {
-          const patch = { note: event.target.value.trim() || null }
-          void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
-        }}
-        aria-label={`Note for set ${index + 1}`}
-              placeholder="Optional note"
-        className="col-span-full w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
-      />
+        </label>
+      </div>
     </div>
   )
 }
