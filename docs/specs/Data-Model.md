@@ -321,7 +321,12 @@ future-dated rows remain local source data but are excluded from current weekly 
 Volume Mix, Top Exercises, Recent PRs, and Cycle Comparison until their `logged_at` time arrives.
 Each asynchronous derived-data pipeline captures one finite evaluation timestamp before its reads
 and threads that same value through range selection, future-row filtering, calculation, and any
-relative date label. A dashboard-wide frozen clock is deliberately not persisted: each Dexie live
+relative date label. Mounted analytics refresh on a shared one-minute foreground clock and on
+focus, visibility, or page restoration; eligible future rows and calendar rollovers therefore update
+without a source write. Hydrating edited custom exercise definitions also invalidates their derived
+analytics, including edits from another tab. Local weekly-history query windows subtract calendar
+weeks rather than fixed elapsed milliseconds so the oldest week stays complete across DST.
+A dashboard-wide frozen clock is deliberately not persisted: each Dexie live
 query may refresh independently when its source rows change, while paired values within one card
 (for example current Strength plus its trend, or recovery plus the controlled-top-set prompt) share
 one snapshot boundary. Next Workout and On-demand Workout are deliberate exceptions because they

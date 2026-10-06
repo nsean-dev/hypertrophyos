@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useAnalyticsQuery } from './useAnalyticsQuery'
 import { db, DEFAULT_SETTINGS, DEFAULT_PLAN } from '../db/db'
 import { setSegmentsBySet } from '../db/operations'
 import { getExercise } from '../db/content'
@@ -98,7 +99,7 @@ export function usePlanConfig(): PlanConfig {
 
 /** Reactive timestamps used by replacement ranking; includes future rows for delayed eligibility. */
 export function useRecentExerciseTimestamps(): ReadonlyMap<string, readonly number[]> | undefined {
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const cutoff = now - GENERATOR_CONFIG.recentExerciseWindowDays * DAY_MS
     const sets = (await db.exerciseSets.where('loggedAt').aboveOrEqual(cutoff).toArray())
@@ -114,7 +115,7 @@ export function useRecentExerciseTimestamps(): ReadonlyMap<string, readonly numb
 export function usePreviousExercisePerformance(
   workoutExercise: Pick<WorkoutExercise, 'id' | 'workoutId' | 'exerciseId'>,
 ): PreviousExercisePerformance | null | undefined {
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const relatedSlots = await db.workoutExercises
       .where('exerciseId')
@@ -177,7 +178,7 @@ export interface RecoverySnapshot {
 export function useRecoverySnapshot(): RecoverySnapshot | undefined {
   const settings = useSettings()
   const plan = usePlanConfig()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const sets = await loadAnalyticsSets(
       undefined,
@@ -208,7 +209,7 @@ export function useRecovery(): MuscleRecoveryState[] | undefined {
 /** Reactive strength scores (est-1RM, per-muscle, overall). undefined while resolving. */
 export function useStrength(programId?: string | null): StrengthScores | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const sets = await loadAnalyticsSets(programId, now - STRENGTH_CONFIG.recencyWindowDays * DAY_MS, now)
     const map = await exerciseMapFor(sets)
@@ -221,7 +222,7 @@ export function useWeeklyTargets(programId?: string | null):
   | { muscles: MuscleTargetProgress[]; overallPct: number }
   | undefined {
   const plan = usePlanConfig()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const { start, end } = weekBounds(now)
     const sets = await loadAnalyticsSets(programId, start, now)
@@ -233,7 +234,7 @@ export function useWeeklyTargets(programId?: string | null):
 /** Reactive current-week external-load versus bodyweight-proxy volume for a dashboard scope. */
 export function useVolumeMix(programId?: string | null): VolumeMixSummary | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const { start } = weekBounds(now)
     const sets = await loadAnalyticsSets(programId, start, now)
@@ -248,7 +249,7 @@ export function useVolumeMix(programId?: string | null): VolumeMixSummary | unde
 /** Reactive current-week top exercises, ranked by derived volume for a dashboard scope. */
 export function useTopExercises(programId?: string | null): TopExerciseSummary[] | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const { start } = weekBounds(now)
     const sets = await loadAnalyticsSets(programId, start, now)
@@ -273,10 +274,12 @@ export function useWeeklyTargetHistory(
   programId?: string | null,
 ): WeeklyTargetSummary[] | undefined {
   const plan = usePlanConfig()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const { start } = weekBounds(now)
-    const oldestStart = start - Math.max(0, weeks - 1) * 7 * DAY_MS
+    const oldestWeek = new Date(start)
+    oldestWeek.setDate(oldestWeek.getDate() - Math.max(0, Math.floor(weeks) - 1) * 7)
+    const oldestStart = oldestWeek.getTime()
     const sets = await loadAnalyticsSets(programId, oldestStart, now)
     const map = await exerciseMapFor(sets)
     return computeWeeklyTargetHistory(sets, map, {
@@ -293,7 +296,7 @@ export function useStrengthSeries(
   programId?: string | null,
 ): StrengthPoint[] | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     // Each active-day point uses its own trailing recency window, so load that much extra.
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
@@ -309,7 +312,7 @@ export function useStrengthTrend(
   programId?: string | null,
 ): { strength: StrengthScores; series: StrengthPoint[] } | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
     const sets = await loadAnalyticsSets(programId, now - backDays * DAY_MS, now)
@@ -324,7 +327,7 @@ export function useStrengthTrend(
 /** Reactive active-training-day score trend for one muscle group over `weeks`. */
 export function useMuscleScoreSeries(muscleId: number, weeks: number): SeriesPoint[] | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
     const sets = await loadAnalyticsSets(undefined, now - backDays * DAY_MS, now)
@@ -340,7 +343,7 @@ export function useExercise1RMSeries(
   refreshKey?: number,
 ): SeriesPoint[] | undefined {
   const settings = useSettings()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     if (!exerciseId) return []
     const now = Date.now()
     const backDays = weeks * 7 + STRENGTH_CONFIG.recencyWindowDays
@@ -355,7 +358,7 @@ export function useExercise1RMSeries(
 /** Reactive achievements (total workouts, streak, weekly goal, badges). */
 export function useAchievements(): Achievements | undefined {
   const plan = usePlanConfig()
-  return useLiveQuery(async () => {
+  return useAnalyticsQuery(async () => {
     const now = Date.now()
     const workouts = await db.workouts.where('status').equals('completed').toArray()
     return computeAchievements(workouts, { workoutsPerWeek: plan.workoutsPerWeek, now })
