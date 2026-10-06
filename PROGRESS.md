@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-06 — Program gym ownership (#69, #86):** deleting a gym detaches linked programs
+  atomically; creation and duplication reject stale gym references before saving plan rows.
 - **2026-10-06 — Workout slot ownership (#68):** stale library selections after workout deletion
   reject atomically, keeping source relationships and full backups valid.
 - **2026-10-04 — iPhone rotation safe areas:** the app shell clears the side cutout in landscape;

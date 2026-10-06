@@ -37,7 +37,7 @@ ProgramDeloadMode
 } from '../../types'
 import { GOAL_VALUES,SPLIT_VALUES,uniqueStringIds,uniqueWholeNumbers } from './backupFields'
 import { getCurrentGeneratorInput } from './generatedWorkouts'
-import { sanitizeBarWeight,sanitizeEquipmentList,sanitizeLoadingIncrement,sanitizePlateList,sanitizeWeightList } from './gymProfiles'
+import { assertGymProfileExists,sanitizeBarWeight,sanitizeEquipmentList,sanitizeLoadingIncrement,sanitizePlateList,sanitizeWeightList } from './gymProfiles'
 import { PROGRAM_DELOAD_VALUES,copyRoundSchedule,copyWarmupPrescriptions,sanitizeNote,sanitizeWholeNonNegative } from './shared'
 import { applyProgramCycleOverrides } from './templatePrescriptions'
 import { DEFAULT_PROGRAM_REVISION,assertProgramCanBeRegenerated,buildGeneratedProgramRecords,buildProgramRecordsFromTemplates,buildRegeneratedProgramRecords,buildStarterProgramRecords,buildWorkoutRecordsFromTemplate,isCurrentProgramTemplate,normalizeProgramRevision,orderedTemplateExercises,programRevisionOf,templateProgramRevision } from './templateRecords'
@@ -664,7 +664,10 @@ export async function createProgramFromScratch(input: ProgramInput): Promise<str
     currentCycleIndex: 0,
     currentTemplateIndex: 0,
   })
-  await db.programs.add(program)
+  await db.transaction('rw', db.programs, db.gymProfiles, async () => {
+    await assertGymProfileExists(program.gymProfileId)
+    await db.programs.add(program)
+  })
   return program.id
 }
 
@@ -698,7 +701,8 @@ export async function createGeneratedProgram(input: GeneratedProgramInput): Prom
     },
     generatedWorkouts,
   )
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, db.gymProfiles, async () => {
+    await assertGymProfileExists(program.gymProfileId)
     await db.programs.add(program)
     await db.workoutTemplates.bulkAdd(workoutTemplates)
     await db.templateExercises.bulkAdd(templateExercises)
@@ -827,7 +831,8 @@ export async function createStarterProgram(
         emphasis.focusExerciseIds ?? (plan.focusExercisesEnabled ? plan.focusExerciseIds : []),
     },
   )
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, db.gymProfiles, async () => {
+    await assertGymProfileExists(program.gymProfileId)
     await db.programs.add(program)
     await db.workoutTemplates.bulkAdd(workoutTemplates)
     await db.templateExercises.bulkAdd(templateExercises)
@@ -865,7 +870,8 @@ export async function createProgramFromTemplates(input: ProgramFromTemplatesInpu
     sourceTemplates,
     sourceExercises,
   )
-  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, async () => {
+  await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, db.gymProfiles, async () => {
+    await assertGymProfileExists(program.gymProfileId)
     await db.programs.add(program)
     await db.workoutTemplates.bulkAdd(workoutTemplates)
     await db.templateExercises.bulkAdd(templateExercises)

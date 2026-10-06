@@ -4,6 +4,15 @@
 from standalone saved workouts to ordered multi-day plans without weakening the logged-set
 source-of-truth invariant.*
 
+## Gym-profile ownership
+
+A program may reference a named local gym or have no gym link. Creation and duplication check
+that a selected gym still exists inside the transaction that writes the program and its days;
+deletion during authoring or generation rejects before any new source rows are saved. Deleting
+a gym clears the optional link on existing programs without changing their prescriptions,
+copied settings, or workout history. These writes share the gym/program transaction boundary,
+so concurrent creation or duplication cannot reintroduce a deleted gym reference.
+
 ## Goal
 
 Let a user keep a local library of structured programs, set one as active, start the next planned
