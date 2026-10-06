@@ -71,9 +71,12 @@ describe('activity logging integrity with IndexedDB', () => {
     await addExerciseToWorkout(workoutId, bench)
     await addExerciseToWorkout(workoutId, squat)
     await addExerciseToWorkout(workoutId, 'Bicycling')
-    render(<MemoryRouter initialEntries={[`/workout/${workoutId}`]}>
-      <Routes><Route path="/workout/:workoutId" element={<ActiveWorkout />} /></Routes>
-    </MemoryRouter>)
+    await act(async () => {
+      render(<MemoryRouter initialEntries={[`/workout/${workoutId}`]}>
+        <Routes><Route path="/workout/:workoutId" element={<ActiveWorkout />} /></Routes>
+      </MemoryRouter>)
+      await new Promise(resolve => setTimeout(resolve, 50))
+    })
     await screen.findByLabelText('Duration (seconds)')
     await settle()
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '137' } })

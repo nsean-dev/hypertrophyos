@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-06 — Activity logging reliability (#77, #80, #82, #83):** rapid taps save once,
+  unrelated grouping preserves drafts, unchanged imported durations stay intact, and saved fields
+  fit narrow iPhone screens with a full-size delete target.
 - **2026-10-06 — CSV import integrity (#70, #76):** imported sessions complete at their last
   retained set; duplicate detection preserves distinct unilateral sides and legacy compatibility.
 - **2026-10-06 — Completed-workout logging dates (#75):** new backfill and correction sets use
