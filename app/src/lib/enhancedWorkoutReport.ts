@@ -2,6 +2,7 @@ import { db } from '../db/db'
 import { setSegmentsBySet } from '../db/operations'
 import { getExercise } from '../db/content'
 import { formatWeight, kgToDisplay } from './units'
+import { formatActivityDuration } from './activity'
 import { totalVolumeKg, type SetSegmentsBySet } from './volume'
 import { estimateCalories, workoutDurationMin } from '../engines/calories'
 import { findPRSetIds, setEst1RM, STRENGTH_CONFIG } from '../engines/strength'
@@ -96,6 +97,10 @@ export interface ExerciseSummary {
     setType?: ExerciseSet['setType']
     rir?: number | null
     hitFailure?: boolean | null
+    durationS?: number | null
+    distanceM?: number | null
+    incline?: number | null
+    resistance?: number | null
   }[]
 }
 
@@ -365,6 +370,7 @@ export async function buildEnhancedWorkoutReport(
     name: exercise?.name ?? 'Unknown Exercise',
     sets: sets.map((set) => {
       const setType = reportSetType(set)
+      const durationS = finitePositive(set.durationS)
       return {
         reps: positiveWhole(set.reps),
         weightKg: finiteNonNegative(set.weightKg),
@@ -374,6 +380,12 @@ export async function buildEnhancedWorkoutReport(
         setType,
         rir: finiteNonNegative(set.rir),
         hitFailure: set.hitFailure === true,
+        ...(durationS == null ? {} : {
+          durationS,
+          distanceM: finiteNonNegative(set.distanceM),
+          incline: finiteNonNegative(set.incline),
+          resistance: finiteNonNegative(set.resistance),
+        }),
       }
     }),
   }))
@@ -739,12 +751,21 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
       const multiplierValue = finitePositive(set.multiplier) ?? 1
       const multiplier = multiplierValue !== 1 ? ` (x${multiplierValue})` : ''
       const typeLabel = setType !== 'normal' ? ` · ${SET_TYPE_LABELS[setType]}` : ''
+      const durationS = finitePositive(set.durationS)
+      const performance = durationS == null
+        ? `${reps}${partialReps}${weight}${multiplier}`
+        : formatActivityDuration(durationS)
+      const activityMetrics = durationS == null ? [] : [
+        finiteNonNegative(set.distanceM) != null ? `${set.distanceM} m` : '',
+        finiteNonNegative(set.incline) != null ? `Incline ${set.incline}%` : '',
+        finiteNonNegative(set.resistance) != null ? `Resistance ${set.resistance}` : '',
+      ].filter(Boolean)
       const rir = finiteNonNegative(set.rir)
       const effort = [
         rir != null ? `RIR ${Math.round(rir)}` : '',
         set.hitFailure === true ? 'failure' : '',
       ].filter(Boolean)
-      lines.push(`  ${slot}. ${reps}${partialReps}${weight}${multiplier}${typeLabel}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
+      lines.push(`  ${slot}. ${performance}${activityMetrics.length > 0 ? ` · ${activityMetrics.join(' · ')}` : ''}${typeLabel}${effort.length > 0 ? ` - ${effort.join(', ')}` : ''}`)
     })
   }
 
