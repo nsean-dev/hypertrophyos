@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { saveExportText, saveExportBlob } from '../../lib/saveExport'
 import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { liveQuery } from 'dexie'
 import { Link, useNavigate, useParams } from 'react-router'
 import { db } from '../../db/db'
 import { getExercise } from '../../db/content'
@@ -151,22 +152,24 @@ export default function WorkoutDetail() {
     let cancelled = false
     setReportLoading(true)
     setReportStatus(null)
-    Promise.resolve(buildEnhancedWorkoutReport(reportWorkoutId))
-      .then((report) => {
-        if (!cancelled) setEnhancedReport(report ?? null)
-      })
-      .catch((err) => {
+    const subscription = liveQuery(() => buildEnhancedWorkoutReport(reportWorkoutId)).subscribe({
+      next: (report) => {
+        if (cancelled) return
+        setEnhancedReport(report ?? null)
+        setReportLoading(false)
+      },
+      error: (err) => {
         if (cancelled) return
         reportError(err, 'Could not build workout report')
         setEnhancedReport(null)
         setReportStatus('Report unavailable. Your workout details remain available below; try again from this page.')
-      })
-      .finally(() => {
-        if (!cancelled) setReportLoading(false)
-      })
+        setReportLoading(false)
+      },
+    })
 
     return () => {
       cancelled = true
+      subscription.unsubscribe()
     }
   }, [reportWorkoutId, reportCompletedAt])
 
@@ -204,7 +207,7 @@ export default function WorkoutDetail() {
 
   async function reportText(): Promise<string> {
     if (workout.completedAt != null) {
-      const report = enhancedReport ?? (await buildEnhancedWorkoutReport(workout.id))
+      const report = await buildEnhancedWorkoutReport(workout.id)
       if (!report) throw new Error('Workout report is unavailable.')
       return enhancedReportToText(report)
     }

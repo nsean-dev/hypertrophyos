@@ -42,6 +42,11 @@ rows; this explanation does not drive report calculations or replace the logged 
 
 Report PR values use the strength engine's canonical est-1RM calculation, including bodyweight
 proxy loads and the configured rep cap.
+The mounted completed report subscribes to the source reads used by its full calculation, including
+selected sets, grouped bouts, and prior history. Editing an existing row refreshes derived sections
+without requiring a new row or navigation. Copy/share calculates a fresh report at invocation.
+Shared activity details carry the actual logged duration as minutes:seconds and optional distance,
+incline, and resistance, including warm-up activity rows; rep-based text retains its usual format.
 
 For a planned or in-progress workout, the share summary contains the workout status, exercise order,
 target sets/reps or duration, optional rep bounds, target load, rest, target RIR, set-type default,
