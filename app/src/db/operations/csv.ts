@@ -43,7 +43,7 @@ export interface ImportResult {
 /**
  * Identity of a logged set for duplicate detection. CSV dates carry whole seconds, so time is
  * compared at second precision; weight is compared to the gram so export rounding cannot split a
- * match.
+ * match. A unilateral side remains part of the row identity; absent legacy sides normalize to null.
  */
 function setIdentity(
   exerciseId: string,
@@ -52,9 +52,10 @@ function setIdentity(
   weightKg: number | null,
   durationS: number | null,
   setType: string,
+  side: ExerciseSet['side'],
 ): string {
   const weight = weightKg == null ? '' : Math.round(weightKg * 1000)
-  return `${exerciseId}|${Math.floor(loggedAt / 1000)}|${reps ?? ''}|${weight}|${durationS ?? 0}|${setType}`
+  return `${exerciseId}|${Math.floor(loggedAt / 1000)}|${reps ?? ''}|${weight}|${durationS ?? 0}|${setType}|${normalizeExerciseSetSide(side) ?? ''}`
 }
 
 /**
@@ -117,7 +118,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
       status: 'completed',
       source: 'import',
       startedAt: session.loggedAt,
-      completedAt: session.loggedAt,
+      completedAt: sessionSets.reduce((latest, set) => Math.max(latest, set.loggedAt), session.loggedAt),
       programId: null,
       programTemplateId: null,
       programCycleIndex: null,
@@ -154,14 +155,14 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
       for (const set of nearby) {
         const exerciseId = exerciseByWe.get(set.workoutExerciseId)
         if (!exerciseId) continue
-        existing.add(setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, effectiveSetType(set)))
+        existing.add(setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, effectiveSetType(set), set.side))
       }
     }
     let duplicateSetsSkipped = 0
     const fresh = rows.filter((r) => {
       const match = findExerciseByName(r.exercise)
       if (!match) return true
-      const duplicate = existing.has(setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r)))
+      const duplicate = existing.has(setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r), r.side))
       if (duplicate) duplicateSetsSkipped++
       return !duplicate
     })
