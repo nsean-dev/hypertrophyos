@@ -49,6 +49,15 @@ the base target/rest value when that schedule is blank.
 
 ## Source-of-truth contract
 
+Activity submission locks immediately and disables entry controls until persistence settles, so
+rapid repeat taps create one source row and one rest event. Failed writes preserve the draft and
+unlock retry. Duration drafts follow the next round's actual duration prescription and round count,
+not unrelated slot-object refreshes such as grouping another exercise.
+
+Saved activity fields use labeled columns that fit narrow touch screens; the delete control keeps
+its own 44px target. An unchanged duration blur preserves valid imported source values above the
+entry/timer limit, while authored duration changes keep the normal entry validation.
+
 No new activity-specific entity, table, Dexie version, or backup version is needed. The optional schedule fields live
 on existing workout/template source records and old exports default them to null. `logSet` writes activity rows with
 `reps = null` and `weightKg = null`, preserving the existing `durationS`, `distanceM`, `incline`,
