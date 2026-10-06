@@ -492,7 +492,7 @@ describe('database mutation atomicity', () => {
     expect(await atomicDb.templateExercises.count()).toBe(0)
     expect(await atomicDb.workouts.count()).toBe(0)
     expect(await atomicDb.exerciseSets.count()).toBe(0)
-    expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates', 'templateExercises'])
+    expect(atomicTransactionTables()).toEqual(['programs', 'workoutTemplates', 'templateExercises', 'gymProfiles'])
   })
 
   it('skips CSV rows already in history, so re-importing an export adds nothing', async () => {

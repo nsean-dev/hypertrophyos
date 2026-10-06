@@ -31,6 +31,7 @@ ProgramCycleOverride,Program,Exercise
 import { ensurePortableCustomExerciseDefinitions,parseProgramExportJson,parseWorkoutTemplateExportJson } from './backupNormalize'
 import { assertPersistedCustomExerciseBatchNamesAvailable } from './customExercises'
 import { generateAndCreateWorkout } from './generatedWorkouts'
+import { assertGymProfileExists } from './gymProfiles'
 import { listCurrentProgramTemplates,withNormalizedProgramEmphasis } from './programs'
 import { BACKUP_APP,PROGRAM_EXPORT_KIND,PROGRAM_EXPORT_VERSION,TEMPLATE_EXPORT_KIND,TEMPLATE_EXPORT_VERSION,canonicalTimedPrescriptionFields } from './shared'
 import type { HypertrophyOSProgramExport,HypertrophyOSWorkoutTemplateExport } from './shared'
@@ -1051,10 +1052,12 @@ export async function duplicateProgram(programId: string): Promise<string> {
   await db.transaction(
     'rw',
     db.programs,
+    db.gymProfiles,
     db.workoutTemplates,
     db.templateExercises,
     db.programCycleOverrides,
     async () => {
+    await assertGymProfileExists(built.program.gymProfileId)
     await db.programs.add(built.program)
     if (built.workoutTemplates.length > 0) await db.workoutTemplates.bulkAdd(built.workoutTemplates)
     if (built.templateExercises.length > 0) await db.templateExercises.bulkAdd(built.templateExercises)

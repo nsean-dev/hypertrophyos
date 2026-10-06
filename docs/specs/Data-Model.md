@@ -185,6 +185,10 @@ included in full JSON backup/restore. Applying a profile copies its equipment/lo
 Any operation that applies, summarizes, or uses a named profile captures its `GymProfile` parent and
 `GymEquipment` children in one transaction; saving a profile also reads the source `PlanConfig` in
 the same write boundary, so profile metadata and equipment cannot be mixed across concurrent edits.
+Deleting a profile clears its optional links from `PlanConfig` and every `Program` in the same
+transaction, preserving copied equipment settings, program prescriptions, and logged history.
+Every program-creation and duplication path validates a non-null gym link inside its write
+transaction shared with gym deletion; a missing profile rejects the entire program graph.
 
 ### GymProfile
 | Field | Type | Notes |

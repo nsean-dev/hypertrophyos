@@ -165,10 +165,22 @@ export async function applyGymProfile(profileId: string): Promise<void> {
   })
 }
 
+/** Check a program's parent inside the caller's gym/program write transaction. */
+export async function assertGymProfileExists(profileId: string | null | undefined): Promise<void> {
+  if (profileId != null && !(await db.gymProfiles.get(profileId))) {
+    throw new Error('Gym profile not found.')
+  }
+}
+
 export async function deleteGymProfile(profileId: string): Promise<void> {
-  await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, async () => {
+  await db.transaction('rw', db.gymProfiles, db.gymEquipment, db.planConfig, db.programs, async () => {
     await db.gymEquipment.where({ gymProfileId: profileId }).delete()
     await db.gymProfiles.delete(profileId)
+    const linkedPrograms = (await db.programs.toArray()).filter((program) => program.gymProfileId === profileId)
+    if (linkedPrograms.length > 0) {
+      const updatedAt = Date.now()
+      await db.programs.bulkPut(linkedPrograms.map((program) => ({ ...program, gymProfileId: null, updatedAt })))
+    }
     const current = await getPlanConfig()
     if (current.activeGymProfileId === profileId) {
       await db.planConfig.put({ ...current, activeGymProfileId: null })
