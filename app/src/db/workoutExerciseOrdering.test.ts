@@ -4,7 +4,7 @@ import 'fake-indexeddb/auto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { db } from './db'
 import { EXERCISES, hydrateCustomExercises } from './content'
-import { addExerciseToWorkout } from './operations'
+import { addExerciseToWorkout, createWorkout } from './operations'
 import type { WorkoutExercise } from '../types'
 
 function slot(id: string, workoutId: string, orderIndex: number): WorkoutExercise {
@@ -36,7 +36,7 @@ describe('manual workout exercise ordering', () => {
   })
 
   it('appends after gaps and serializes concurrent additions', async () => {
-    const workoutId = 'w-exercise-ordering'
+    const workoutId = await createWorkout('Exercise ordering')
     await db.workoutExercises.bulkPut([
       slot('we-first', workoutId, 0),
       slot('we-gap', workoutId, 2),

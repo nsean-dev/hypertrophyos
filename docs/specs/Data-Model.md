@@ -346,6 +346,11 @@ edit is wholly before or after adaptation rather than mixing an old slot with ne
 ### WorkoutExercise
 An exercise slot within a workout, in order.
 
+New manual slots verify that their owning workout still exists inside the same read-write
+transaction that inserts the slot. The transaction includes both `workouts` and
+`workoutExercises`, so a stale library selection after workout deletion rejects without
+creating an orphan slot or making the full backup unrestorable.
+
 Library frequency is a derived view, not a field on this slot or the Exercise record. It counts
 distinct `Workout.id` values with `status = completed` for each `exercise_id` when a linked
 `WorkoutExercise` owns at least one non-warm-up `ExerciseSet` with positive reps, duration, or

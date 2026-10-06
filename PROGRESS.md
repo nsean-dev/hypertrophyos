@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-06 — Workout slot ownership (#68):** stale library selections after workout deletion
+  reject atomically, keeping source relationships and full backups valid.
 - **2026-10-04 — iPhone rotation safe areas:** the app shell clears the side cutout in landscape;
   error alerts stay above the bottom tabs and clear all insets. Simulator verification measures
   the production layout in portrait and both landscape orientations.
