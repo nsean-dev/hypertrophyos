@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-06 — Completed-report integrity (#79, #81):** displayed reports react to set and
+  grouped-bout edits; fresh shared text retains actual activity duration and cardio measurements.
 - **2026-10-06 — Activity logging reliability (#77, #80, #82, #83):** rapid taps save once,
   unrelated grouping preserves drafts, unchanged imported durations stay intact, and saved fields
   fit narrow iPhone screens with a full-size delete target.
