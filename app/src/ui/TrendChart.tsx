@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import Sparkline from './Sparkline'
 import EmptyState from './EmptyState'
 import LoadingState from './LoadingState'
@@ -26,7 +25,6 @@ export default function TrendChart({
   onWeeks: (weeks: number) => void
   format?: (v: number) => string
 }) {
-  const id = useId()
   const values = (series ?? []).map((p) => p.value)
   const current = values.length ? values[values.length - 1] : 0
   const pr = values.reduce((m, v) => Math.max(m, v), 0)
@@ -48,18 +46,13 @@ export default function TrendChart({
               size="xs"
               radius="md"
               aria-pressed={weeks === t.weeks}
-              aria-describedby={`${id}-range-${t.weeks}`}
+              aria-label={`${t.label}, ${t.description.toLowerCase()}`}
               onClick={() => onWeeks(t.weeks)}
             >
               {t.label}
             </Button>
           ))}
         </div>
-        {TIMEFRAMES.map((t) => (
-          <span key={t.weeks} id={`${id}-range-${t.weeks}`} className="sr-only">
-            {t.description}
-          </span>
-        ))}
       </div>
 
       {series === undefined ? (
