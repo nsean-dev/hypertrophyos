@@ -285,6 +285,13 @@ export default function RestTimer({
             {requestingAlerts ? 'Enabling alerts...' : isNativeApp() ? 'Enable alerts' : 'Enable browser alerts'}
           </Button>
         )}
+        {notificationPermission === 'denied' && (
+          <span className="ol-secondary text-muted-deep" role="status">
+            {isNativeApp()
+              ? 'Alerts are off. Turn on notifications for HypertrophyOS in device Settings.'
+              : 'Alerts are off. Allow notifications in your browser settings.'}
+          </span>
+        )}
         {notificationPermission === 'granted' && (
           <span className="ol-secondary text-muted-deep" aria-label={isNativeApp() ? 'Alerts enabled' : 'Browser alerts enabled'}>
             Alerts on

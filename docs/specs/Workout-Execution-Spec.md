@@ -97,6 +97,9 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   a wall-clock deadline so a throttled/background tab catches up on its next available callback;
   reliable delivery after the page is terminated or a future scheduled reminder is not promised.
   These signals must never block logging or workout progress.
+- On native iOS, only the explicit **Enable alerts** action may request notification permission. If
+  permission is denied, the countdown stays usable and the timer explains that alerts can be enabled
+  in device Settings.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 
