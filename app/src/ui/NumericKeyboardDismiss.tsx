@@ -61,8 +61,11 @@ export default function NumericKeyboardDismiss() {
 
   return (
     <div
-      className="fixed inset-x-0 z-[60] flex justify-end border-t border-ink/10 bg-base-deep px-[max(1rem,env(safe-area-inset-left))] py-2 pr-[max(1rem,env(safe-area-inset-right))] shadow-[0_-8px_24px_rgba(0,0,0,0.35)]"
-      style={{ bottom: `${keyboardInset}px` }}
+      className="fixed inset-x-0 z-[60] flex justify-end border-t border-ink/10 bg-base-deep px-[max(1rem,env(safe-area-inset-left))] pt-2 pr-[max(1rem,env(safe-area-inset-right))] shadow-[0_-8px_24px_rgba(0,0,0,0.35)]"
+      style={{
+        bottom: `${keyboardInset}px`,
+        paddingBottom: keyboardInset > 0 ? '0.5rem' : 'max(0.5rem, env(safe-area-inset-bottom))',
+      }}
     >
       <button
         type="button"
