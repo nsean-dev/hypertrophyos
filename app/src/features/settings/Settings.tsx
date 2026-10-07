@@ -262,8 +262,11 @@ export default function Settings({
     const confirmationFollowUp = native
       ? ''
       : ' Close other HypertrophyOS tabs first.'
+    const unaffectedResources = native
+      ? 'Other devices, downloaded backups, host logs, and the app’s bundled files are not deleted.'
+      : 'Other devices, downloaded backups, host logs, and cached public app assets are not deleted.'
     if (!confirm(
-      `Erase all locally stored HypertrophyOS data from ${storageLocation}, including workouts and sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos?${confirmationFollowUp} This cannot be undone without a downloaded backup. Other devices, downloaded backups, host logs, and cached public app assets are not deleted.`,
+      `Erase all locally stored HypertrophyOS data from ${storageLocation}, including workouts and sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos?${confirmationFollowUp} This cannot be undone without a downloaded backup. ${unaffectedResources}`,
     )) return
 
     erasePendingRef.current = true
@@ -625,6 +628,7 @@ export default function Settings({
             Export a backup first if you want to keep your records. This removes all local user
             records, including workouts, saved programs, gym profiles, and photos. It cannot remove
             downloaded backups, other devices' data, or host logs.
+            {native ? ' The app’s bundled files remain installed.' : ''}
             {native ? '' : ' Close other HypertrophyOS tabs first.'}
           </p>
           <Button

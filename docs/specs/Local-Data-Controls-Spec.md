@@ -36,9 +36,10 @@ product description, not a jurisdiction-specific legal privacy policy.*
   and retrying in iOS. A pending action cannot be submitted twice. A blocked IndexedDB deletion can
   wait without rejecting; after 10 seconds show platform-appropriate guidance, leave the operation
   pending, and never report success until it resolves.
-- This action cannot delete exported files, another browser/device's data, hosting logs, or public
-  service-worker/app assets. The notice and confirmation must say so; users can separately clear
-  all browser site data for this origin.
+- This action cannot delete exported files, another browser/device's data, or hosting logs. In a
+  browser, it cannot clear public service-worker assets; users can separately clear all site data
+  for this origin. In iOS, bundled app files remain installed until the app itself is deleted. The
+  notice and confirmation must distinguish these platform details.
 
 ## Compatibility and verification
 

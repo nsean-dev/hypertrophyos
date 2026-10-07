@@ -932,7 +932,9 @@ describe('Settings in the native iOS app', () => {
 
     await user.click(screen.getByRole('button', { name: 'Erase local data' }))
     expect(confirmMock.mock.calls[0]?.[0]).toContain('from the HypertrophyOS app on this iPhone')
+    expect(confirmMock.mock.calls[0]?.[0]).toContain('the app’s bundled files are not deleted')
     expect(confirmMock.mock.calls[0]?.[0]).not.toContain('browser')
+    expect(confirmMock.mock.calls[0]?.[0]).not.toContain('cached public app assets')
     expect(mocks.eraseLocalData).not.toHaveBeenCalled()
   })
 
