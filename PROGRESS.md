@@ -24,12 +24,15 @@ transcripts — CI and commit messages record those.*
 - **Anonymity before public release** (2026-10-03): no personal name or competitor names in tracked
   files; publish as a fresh repository so history carries neither.
 - **Tailwind CSS 4** (#32, 2026-10-03): migrated; theme tokens live in `@theme` in `src/index.css`.
-- **Privacy operator details** (2026-10-04): operator "the HypertrophyOS project", web hosting on
-  GitHub Pages (GitHub's request logs; the project keeps none), contact via public GitHub issues.
+- **Privacy operator details** (2026-10-04; hosting status updated 2026-10-07): operator "the
+  HypertrophyOS project", contact via public GitHub issues. The web preview is local/Tailscale;
+  public hosting is not enabled yet.
 - **Open for the owner**: branch protection on `main` (#14).
 
 ## Recent
 
+- **2026-10-07 — Privacy hosting status:** update the notice to describe the private preview and
+  leave public-provider details for the web launch.
 - **2026-10-07 — App Store privacy copy (#113):** correct the operator/contact status and clarify
   public policy hosting remains a launch step.
 - **2026-10-07 — Native rest-alert recovery (#112):** explain Settings recovery after denial and
@@ -80,8 +83,8 @@ transcripts — CI and commit messages record those.*
   workout's alert.
 - **2026-10-04 — Rest cleanup on data replacement:** successful backup restore and data erasure
   end the previous timer and cancel its native alert; a failed restore preserves the active session.
-- **2026-10-04 — Privacy notice completed:** operator, GitHub Pages hosting, "collects nothing",
-  children, contact, and change policy in `privacy.html` and `docs/PRIVACY.md`.
+- **2026-10-04 — Privacy notice completed:** operator, local-data handling, children, contact, and
+  change policy in `privacy.html` and `docs/PRIVACY.md`; hosting status updated on 2026-10-07.
 - **2026-10-03 — iOS export/rest verification:** allow local blob images for PNG cards and photo
   previews; preserve deliberately extended rest time on relaunch and keep onboarding clear of
   iPhone safe areas. Add opt-in simulator runtime

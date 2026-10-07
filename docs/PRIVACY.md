@@ -45,20 +45,21 @@ The App Store build runs the same app inside a native iOS shell (`docs/NATIVE_IO
 HypertrophyOS is not a medical device and does not provide medical advice.
 Recovery estimates and workout prescriptions are general training heuristics.
 
-## Operator, hosting, and contact (effective 2026-10-04)
+## Operator, hosting, and contact (effective 2026-10-07)
 
 - **Operator:** the HypertrophyOS project (a free, open-source project; no company).
-- **Web hosting:** GitHub Pages serves the static files. GitHub may record request
-  metadata (IP address, user agent, requested paths) to deliver and protect the site,
-  under the [GitHub General Privacy Statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement).
-  The project does not receive, view, or retain those logs and runs no analytics or cookies.
+- **Web hosting:** public web hosting is not enabled yet. The current local/Tailscale preview is
+  for owner testing, not a public service. Before public web launch, this notice will identify the
+  selected host and the technical request metadata it may collect. The app sends no workout records
+  to the project.
 - **iPhone app:** distributed by Apple's App Store under Apple's privacy policy.
 - **What the project collects:** nothing. There is no account or server receiving user data.
 - **Children:** the app collects no personal information, so it does not knowingly
   collect information from children.
 - **Contact:** open an issue on the project's public GitHub repository. Issues are public;
   do not include personal or health details.
-- **Changes:** updates are published at `/privacy.html` with a new effective date.
+- **Changes:** updates are included at `/privacy.html` with a new effective date. Before public web
+  or App Store launch, the current notice will also be published at a public policy URL.
 
 If you self-host the app, your hosting provider may receive ordinary HTTP
 metadata such as the request IP address and user agent; you become the operator
