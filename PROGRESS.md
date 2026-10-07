@@ -30,6 +30,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Export cancellation feedback:** distinguish a dismissed native share sheet from a completed backup or export.
 - **2026-10-07 — Completed report touch targets:** make exercise-history links full-height rows that are easier to open on a phone.
 - **2026-10-07 — Onboarding privacy tap target:** give the data-handling link its own 44px touch row on phone setup.
 - **2026-10-07 — Plan shortcuts on compact phones:** show all four section links in a two-column

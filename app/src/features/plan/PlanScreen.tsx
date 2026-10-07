@@ -227,12 +227,14 @@ export default function PlanScreen() {
     try {
       const json = await exportProgramJson(id)
       const day = localDayKey(Date.now())
-      await saveExportText(
+      const exportResult = await saveExportText(
         `hypertrophyos-program-${safeFileNamePart(name)}-${day}.json`,
         json,
         'application/json',
       )
-      setProgramMessage('Program exported.')
+      setProgramMessage(exportResult === 'completed'
+        ? 'Program exported.'
+        : 'Export canceled. No file was shared.')
     } catch (err) {
       reportError(err, 'Could not export program', { label: 'Retry', onClick: () => void exportProgram(id, name) })
     } finally {
