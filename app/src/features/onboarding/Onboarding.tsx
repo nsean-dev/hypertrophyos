@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { completeOnboarding } from '../../db/db'
 import { EQUIPMENT } from '../../db/content'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
@@ -38,8 +38,10 @@ function Segmented<T extends string>({
       {options.map((o) => (
         <Button
           key={o.value}
+          type="button"
           size="sm"
           variant={value === o.value ? 'primary' : 'secondary'}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
         >
           {o.label}
@@ -58,12 +60,16 @@ function Field({
   hint?: string
   children: React.ReactNode
 }) {
+  const hintId = useId()
   return (
-    <label className="flex flex-col gap-1.5">
-      <span className="ol-row-label text-ink">{label}</span>
-      {hint && <span className="ol-secondary font-normal text-muted">{hint}</span>}
+    <fieldset
+      aria-describedby={hint ? hintId : undefined}
+      className="flex min-w-0 flex-col gap-1.5"
+    >
+      <legend className="ol-row-label text-ink">{label}</legend>
+      {hint && <p id={hintId} className="ol-secondary font-normal text-muted">{hint}</p>}
       {children}
-    </label>
+    </fieldset>
   )
 }
 
@@ -76,13 +82,7 @@ function ChoiceField({
   hint?: string
   children: React.ReactNode
 }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="ol-row-label text-ink">{label}</span>
-      {hint && <span className="ol-secondary font-normal text-muted">{hint}</span>}
-      {children}
-    </div>
-  )
+  return <Field label={label} hint={hint}>{children}</Field>
 }
 
 function NumberField({
@@ -100,9 +100,12 @@ function NumberField({
   step?: number
   onChange: (value: number) => void
 }) {
+  const inputId = useId()
   return (
-    <Field label={label}>
+    <div className="flex min-w-0 flex-col gap-1.5">
+      <label htmlFor={inputId} className="ol-row-label text-ink">{label}</label>
       <input
+        id={inputId}
         type="number"
         inputMode="decimal"
         min={min}
@@ -112,7 +115,7 @@ function NumberField({
         onChange={(e) => onChange(parseNonNegative(e.target.value) ?? min)}
         className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
       />
-    </Field>
+    </div>
   )
 }
 
@@ -329,8 +332,7 @@ export default function Onboarding() {
                 onChange={setSessionDurationMin}
               />
             </div>
-            <div>
-              <p className="mb-2 text-sm font-medium text-ink">Training days</p>
+            <Field label="Training days">
               <div className="grid grid-cols-7 gap-1.5">
                 {DAY_OPTIONS.map((day) => {
                   const on = scheduleDays.includes(day.value)
@@ -354,7 +356,7 @@ export default function Onboarding() {
                   onMatch={() => setWorkoutsPerWeek(scheduleDays.length)}
                 />
               </div>
-            </div>
+            </Field>
             <Field label="Units">
               <Segmented<Units>
                 value={units}
@@ -379,6 +381,8 @@ export default function Onboarding() {
         {step === 2 && (
           <section className="flex flex-col gap-5">
             <button
+              type="button"
+              aria-pressed={bodyweightOnly}
               onClick={() => setBodyweightOnly((v) => !v)}
               className="flex items-center justify-between rounded-card border border-ink/[0.07] bg-surface p-4 text-left"
             >

@@ -23,6 +23,7 @@ export function Segmented<T extends string>({
           key={o.value}
           type="button"
           variant={value === o.value ? 'primary' : 'secondary'}
+          aria-pressed={value === o.value}
           size="sm"
           radius="lg"
           onClick={() => onChange(o.value)}
