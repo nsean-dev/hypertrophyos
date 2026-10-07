@@ -84,10 +84,10 @@ describe('TrendChart', () => {
     render(<TrendChart title="Strength score over time" series={SERIES} weeks={26} onWeeks={onWeeks} />)
 
     const buttons = [
-      screen.getByRole('button', { name: '1M' }),
-      screen.getByRole('button', { name: '3M' }),
-      screen.getByRole('button', { name: '6M' }),
-      screen.getByRole('button', { name: '1Y' }),
+      screen.getByRole('button', { name: '1M, last month' }),
+      screen.getByRole('button', { name: '3M, last 3 months' }),
+      screen.getByRole('button', { name: '6M, last 6 months' }),
+      screen.getByRole('button', { name: '1Y, last year' }),
     ]
 
     expect(buttons[0]).toHaveClass('text-muted')
