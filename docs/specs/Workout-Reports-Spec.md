@@ -60,7 +60,8 @@ prescription summary.
 prescription-only plain-text summary for a planned or in-progress workout. It uses the browser Web
 Share API when available and falls back to the clipboard on browsers that do not expose it. In the
 Capacitor iOS app, it opens the native share sheet with the report text; dismissing the sheet is
-reported as cancellation. “Copy Report” remains available as an explicit clipboard action. Both
+reported as cancellation. “Copy Report” writes to the system clipboard with Capacitor on iOS and
+uses the browser Clipboard API on the web. Both actions remain explicit user requests, and both
 payloads contain workout/report information only; they do not include body metrics, plan settings,
 or backup data.
 
@@ -115,7 +116,8 @@ workout untouched and surface a short status message.
 - Rasterize and download the same completed-report card as PNG without external requests, while
   retaining SVG download when browser canvas/image APIs are unavailable.
 - Use Web Share in browsers when available, with clipboard fallback; use the Capacitor share sheet
-  for native iOS and retain explicit share-cancellation status.
+  for native iOS and retain explicit share-cancellation status. Copy reports through the native
+  clipboard plugin on iOS and through the browser Clipboard API on the web.
 - Offer the completed-report full-backup action, including dated download, success/failure status,
   retryability, and the Settings link.
 - Keep loading, missing, empty, and report-failure states usable.

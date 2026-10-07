@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Clipboard } from '@capacitor/clipboard'
 import { saveExportText, saveExportBlob, shareText } from '../../lib/saveExport'
 import { isNativeApp } from '../../lib/platform'
 import { plural } from '../../lib/plural'
@@ -240,15 +241,19 @@ export default function WorkoutDetail() {
   }
 
   async function copyReport() {
-    if (!navigator.clipboard) {
-      setCopyStatus('Copy unavailable. Your workout is safe; use Share or export the card.')
-      return
-    }
     try {
-      await navigator.clipboard.writeText(await reportText())
+      const textReport = await reportText()
+      if (native) {
+        await Clipboard.write({ string: textReport })
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(textReport)
+      } else {
+        setCopyStatus('Copy unavailable. Your workout is safe; use Share or export the card.')
+        return
+      }
       setCopyStatus('Copied')
     } catch (err) {
-      reportError(err, 'Could not prepare workout report', { label: 'Retry', onClick: () => void copyReport() })
+      reportError(err, 'Could not copy workout report', { label: 'Retry', onClick: () => void copyReport() })
       setCopyStatus('Report copy failed. Your workout and report data are safe; try again.')
     }
   }
