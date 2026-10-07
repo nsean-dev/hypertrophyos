@@ -147,6 +147,25 @@ const BY_ALIAS = new Map<string, Exercise>()
 const BY_ALIAS_NORM = new Map<string, Exercise>()
 export const EQUIPMENT: string[] = []
 
+let contentRevision = 0
+let customSignature = '[]'
+const contentListeners = new Set<() => void>()
+
+export const exerciseContentRevision = () => contentRevision
+export function subscribeExerciseContent(listener: () => void): () => void {
+  contentListeners.add(listener)
+  return () => { contentListeners.delete(listener) }
+}
+
+function notifyCustomContentChange(): void {
+  const signature = JSON.stringify(EXERCISES.filter(exercise => exercise.isCustom)
+    .sort((a, b) => a.id.localeCompare(b.id)))
+  if (signature === customSignature) return
+  customSignature = signature
+  contentRevision += 1
+  contentListeners.forEach(listener => listener())
+}
+
 /**
  * Normalize free text for SUBSTRING search: lowercase, turn any run of non-alphanumerics into a
  * single space, and trim.
@@ -226,6 +245,7 @@ export function hydrateCustomExercises(customExercises: Exercise[]): void {
   )
   EXERCISES.splice(0, EXERCISES.length, ...BUNDLED_EXERCISES, ...safeCustom)
   rebuildIndexes()
+  notifyCustomContentChange()
 }
 
 /** Add or replace one local custom row after a successful write. */
@@ -235,6 +255,7 @@ export function upsertCustomExercise(exercise: Exercise): void {
   if (index >= 0) EXERCISES[index] = exercise
   else EXERCISES.push(exercise)
   rebuildIndexes()
+  notifyCustomContentChange()
 }
 
 /** Remove one local custom row after a successful delete. */
@@ -243,6 +264,7 @@ export function removeCustomExercise(id: string): void {
   if (index < 0) return
   EXERCISES.splice(index, 1)
   rebuildIndexes()
+  notifyCustomContentChange()
 }
 
 export function getExercise(id: string): Exercise | undefined {

@@ -24,6 +24,9 @@ vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: mocks.useLiveQuery,
 }))
 
+// These unit tests capture pure query callbacks; mounted clock/content behavior has IndexedDB coverage.
+vi.mock('./useAnalyticsQuery', () => ({ useAnalyticsQuery: mocks.useLiveQuery }))
+
 vi.mock('../db/db', () => ({
   db: mocks.db,
   /*

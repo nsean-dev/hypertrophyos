@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const testRunner = fileURLToPath(new URL('./run-tests.mjs', import.meta.url))
-const testFiles = ['src/engines/targets.test.ts', 'src/features/targets/Targets.test.tsx']
+const testFiles = ['src/engines/targets.test.ts', 'src/features/targets/Targets.test.tsx', 'src/ui/analyticsIntegrity.test.tsx']
 const child = spawn(process.execPath, [testRunner, 'run', ...testFiles], {
   stdio: 'inherit',
   env: { ...process.env, TZ: 'America/New_York' },
