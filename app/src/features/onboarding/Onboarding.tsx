@@ -205,11 +205,14 @@ export default function Onboarding() {
         <p className="eyebrow text-accent">HypertrophyOS setup</p>
         <h1 className="ol-screen-title mt-2 text-ink">Set up your first workout.</h1>
         <p className="mt-2 text-xs leading-5 text-muted-deep">
-          {isNativeApp() ? 'Your training data stays on this iPhone.' : 'Your training data stays in this browser.'}{' '}
-          <a href="/privacy.html" className="text-accent underline underline-offset-2">
-            How your data is handled
-          </a>
+          {isNativeApp() ? 'Your training data stays on this iPhone.' : 'Your training data stays in this browser.'}
         </p>
+        <a
+          href="/privacy.html"
+          className="mt-0.5 flex min-h-11 w-fit items-center text-xs text-accent underline underline-offset-2"
+        >
+          How your data is handled
+        </a>
         <div className="mt-4 grid grid-cols-4 gap-1.5">
           {steps.map((name, index) => (
             <div key={name} className="flex flex-col gap-1">

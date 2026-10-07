@@ -104,8 +104,9 @@ describe('Onboarding defaults and completion', () => {
   it('offers the same-origin data notice before the first choice', () => {
     render(<Onboarding />)
 
-    expect(screen.getByRole('link', { name: 'How your data is handled' }))
-      .toHaveAttribute('href', '/privacy.html')
+    const privacyLink = screen.getByRole('link', { name: 'How your data is handled' })
+    expect(privacyLink).toHaveAttribute('href', '/privacy.html')
+    expect(privacyLink).toHaveClass('flex', 'min-h-11', 'items-center')
   })
 
   it('keeps one training day selected when the user tries to clear the required schedule', async () => {
