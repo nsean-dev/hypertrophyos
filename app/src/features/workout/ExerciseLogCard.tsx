@@ -32,6 +32,7 @@ import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import GroupedSetDraftEditor from './GroupedSetDraftEditor'
 import SetSegmentEditor from './SetSegmentEditor'
+import ExerciseRemovalConfirmation from './ExerciseRemovalConfirmation'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 import { resolveLoggedRepsAndWeight } from './setDraft'
@@ -88,6 +89,9 @@ export default function ExerciseLogCard({
   const [showWarmups, setShowWarmups] = useState(true)
   const [replaceOpen, setReplaceOpen] = useState(false)
   const [replaceBusy, setReplaceBusy] = useState(false)
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
+  const [removingExercise, setRemovingExercise] = useState(false)
+  const removeLock = useRef(false)
 
   const replacementAsOf = Date.now()
   const replacementCandidates = useMemo(() => {
@@ -103,6 +107,7 @@ export default function ExerciseLogCard({
 
   if (!exercise) return null
   const rows = sets ?? []
+  const groupedBoutCount = rows.reduce((count, set) => count + (segmentsBySet.get(set.id)?.length ?? 0), 0)
   const lastWorking = [...rows].reverse().find((s) => {
     const setType = effectiveSetType(s)
     return setType !== 'warmup' && setType !== 'timed'
@@ -286,6 +291,32 @@ export default function ExerciseLogCard({
     }
   }
 
+  async function removeExercise() {
+    if (removeLock.current || saveLock.current) return
+    removeLock.current = true
+    setRemovingExercise(true)
+    try {
+      await removeWorkoutExercise(we.id)
+    } catch (err) {
+      reportError(err, 'Could not remove exercise', {
+        label: 'Retry',
+        onClick: () => void removeExercise(),
+      })
+    } finally {
+      removeLock.current = false
+      setRemovingExercise(false)
+    }
+  }
+
+  function requestRemoveExercise() {
+    if (saveLock.current) return
+    if (rows.length > 0) {
+      setRemoveConfirmOpen(true)
+      return
+    }
+    void removeExercise()
+  }
+
   function prefillFromLast() {
     if (!lastWorking) return
     setReps(lastWorking.reps != null ? String(lastWorking.reps) : '')
@@ -422,17 +453,27 @@ export default function ExerciseLogCard({
             size="none"
             radius="md"
             type="button"
-            onClick={() => surface(
-              removeWorkoutExercise(we.id),
-              'Could not remove exercise',
-              () => removeWorkoutExercise(we.id),
-            )}
+            onClick={requestRemoveExercise}
             className="shrink-0 text-xs"
+            disabled={sets == null || saving || removingExercise}
+            title={sets == null ? 'Checking logged sets...' : undefined}
           >
             Remove
           </Button>
         </div>
       </div>
+
+      {removeConfirmOpen && rows.length > 0 && (
+        <ExerciseRemovalConfirmation
+          exerciseName={exercise.name}
+          description={`This permanently removes ${rows.length} logged ${rows.length === 1 ? 'set' : 'sets'}, including warm-ups${groupedBoutCount > 0 ? ` and ${groupedBoutCount} grouped ${groupedBoutCount === 1 ? 'bout' : 'bouts'}` : ''} from this workout.`}
+          confirmLabel="Remove exercise and sets"
+          busy={removingExercise}
+          disabled={saving}
+          onCancel={() => setRemoveConfirmOpen(false)}
+          onConfirm={() => void removeExercise()}
+        />
+      )}
 
       <PreviousPerformance performance={previousPerformance} units={units} />
 

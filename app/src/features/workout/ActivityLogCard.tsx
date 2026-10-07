@@ -17,6 +17,7 @@ import { reportError, surface } from '../../ui/errors'
 import type { ExerciseSet, WorkoutExercise } from '../../types'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
+import ExerciseRemovalConfirmation from './ExerciseRemovalConfirmation'
 
 interface ActivityLogCardProps {
   we: WorkoutExercise
@@ -80,6 +81,9 @@ export default function ActivityLogCard({
   const autoAdvancedAfterCompletion = useRef(false)
   const saveLock = useRef(false)
   const [saving, setSaving] = useState(false)
+  const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
+  const [removingExercise, setRemovingExercise] = useState(false)
+  const removeLock = useRef(false)
 
   useEffect(() => {
     if (!timerRunning) return
@@ -129,6 +133,32 @@ export default function ActivityLogCard({
 
   function clearError() {
     if (error) setError(null)
+  }
+
+  async function removeExercise() {
+    if (removeLock.current || saveLock.current) return
+    removeLock.current = true
+    setRemovingExercise(true)
+    try {
+      await removeWorkoutExercise(we.id)
+    } catch (err) {
+      reportError(err, 'Could not remove exercise', {
+        label: 'Retry',
+        onClick: () => void removeExercise(),
+      })
+    } finally {
+      removeLock.current = false
+      setRemovingExercise(false)
+    }
+  }
+
+  function requestRemoveExercise() {
+    if (saveLock.current) return
+    if (rows.length > 0) {
+      setRemoveConfirmOpen(true)
+      return
+    }
+    void removeExercise()
   }
 
   function startOrPauseTimer() {
@@ -290,17 +320,26 @@ export default function ActivityLogCard({
           size="none"
           radius="md"
           type="button"
-          onClick={() => surface(
-            removeWorkoutExercise(we.id),
-            'Could not remove exercise',
-            () => removeWorkoutExercise(we.id),
-          )}
+          onClick={requestRemoveExercise}
           className="shrink-0 text-xs"
-          disabled={saving}
+          disabled={!setsLoaded || saving || removingExercise}
+          title={!setsLoaded ? 'Checking logged activity...' : undefined}
         >
           Remove
         </Button>
       </div>
+
+      {removeConfirmOpen && rows.length > 0 && (
+        <ExerciseRemovalConfirmation
+          exerciseName={exercise.name}
+          description={`This permanently removes ${rows.length} logged ${rows.length === 1 ? 'activity entry' : 'activity entries'}${rows.some((set) => set.isWarmup) ? ', including warm-up rows' : ''} from this workout.`}
+          confirmLabel="Remove exercise and entries"
+          busy={removingExercise}
+          disabled={saving}
+          onCancel={() => setRemoveConfirmOpen(false)}
+          onConfirm={() => void removeExercise()}
+        />
+      )}
 
       {rows.length > 0 && (
         <div className="px-3 py-2">
