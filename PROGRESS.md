@@ -31,8 +31,12 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
-- **2026-10-07 — Workout number-pad Done action (#126):** dismiss iOS numeric keyboards without
-  logging a draft set.
+- **2026-10-07 — Visible numeric-keyboard dismissal (#129):** add an iOS Done control that blurs the
+  active field without submitting or discarding its draft.
+- **2026-10-07 — App-wide numeric input hints (#127):** extend numeric keyboard hints to app forms;
+  the supported iOS dismissal control follows in #129.
+- **2026-10-07 — Workout numeric input hints (#126):** add return-key hints; the supported iOS
+  dismissal control follows in #129.
 - **2026-10-07 — Onboarding bodyweight guidance:** explain how current bodyweight informs starting loads and strength scores.
 - **2026-10-07 — Dashboard trend accessibility:** expose strength, weight, and body-fat sparkline direction and endpoints to VoiceOver.
 - **2026-10-07 — Trend-chart accessibility:** expose each selected series as a VoiceOver chart summary with its direction and endpoints.
