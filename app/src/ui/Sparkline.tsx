@@ -4,11 +4,13 @@ export default function Sparkline({
   width = 280,
   height = 56,
   color = '#86B0FF',
+  ariaLabel,
 }: {
   values: number[]
   width?: number
   height?: number
   color?: string
+  ariaLabel?: string
 }) {
   /*
    * Drop non-finite points before anything else.
@@ -39,7 +41,14 @@ export default function Sparkline({
   })
   const last = pts[pts.length - 1].split(',')
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none" style={{ width: '100%', height }}>
+    <svg
+      viewBox={`0 0 ${width} ${height}`}
+      preserveAspectRatio="none"
+      style={{ width: '100%', height }}
+      role={ariaLabel ? 'img' : undefined}
+      aria-label={ariaLabel}
+      aria-hidden={ariaLabel ? undefined : true}
+    >
       <polyline
         points={pts.join(' ')}
         fill="none"

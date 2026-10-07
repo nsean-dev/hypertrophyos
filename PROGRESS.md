@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Dashboard trend accessibility:** expose strength, weight, and body-fat sparkline direction and endpoints to VoiceOver.
 - **2026-10-07 — Trend-chart accessibility:** expose each selected series as a VoiceOver chart summary with its direction and endpoints.
 - **2026-10-07 — Trend-range accessibility:** give VoiceOver full period names and the selected state for analytics controls.
 - **2026-10-07 — Bottom-tab icon accessibility:** hide decorative line art from VoiceOver so tab labels stay clear.

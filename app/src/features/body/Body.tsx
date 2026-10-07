@@ -22,6 +22,7 @@ import { parseNonNegative } from '../../lib/num'
 import { cmToDisplay, displayToCm, displayToKg, formatWeight, kgToDisplay, lengthUnit } from '../../lib/units'
 import { surface, reportError } from '../../ui/errors'
 import Sparkline from '../../ui/Sparkline'
+import { sparklineAccessibleName } from '../../ui/sparklineAccessibleName'
 import EmptyState from '../../ui/EmptyState'
 import LoadingState from '../../ui/LoadingState'
 import BodyMap from './BodyMap'
@@ -285,7 +286,8 @@ function BodyCompositionView() {
   const [latestWeightKg, previousWeightKg] = latestPair(metrics, 'bodyweightKg')
   const [latestBodyFat, previousBodyFat] = latestPair(metrics, 'bodyFatPct')
   const [latestWaist, previousWaist] = latestPair(metrics, 'waistCm')
-  const weightValues = metricSeries(metrics, 'bodyweightKg').map((kg) => kgToDisplay(kg, units))
+  const weightKgValues = metricSeries(metrics, 'bodyweightKg')
+  const weightValues = weightKgValues.map((kg) => kgToDisplay(kg, units))
   const bodyFatValues = metricSeries(metrics, 'bodyFatPct')
   const latest = metrics[0]
 
@@ -387,7 +389,16 @@ function BodyCompositionView() {
           <div>
             <p className="mb-2 text-xs font-medium text-muted">Weight</p>
             {weightValues.length >= 2 ? (
-              <Sparkline values={weightValues} color="#86B0FF" />
+              <Sparkline
+                values={weightValues}
+                color="#86B0FF"
+                ariaLabel={sparklineAccessibleName(
+                  'Weight',
+                  weightKgValues,
+                  'snapshots',
+                  (kg) => formatWeight(kg, units, 1),
+                )}
+              />
             ) : (
               <EmptyState
                 className="mt-2"
@@ -400,7 +411,16 @@ function BodyCompositionView() {
           <div>
             <p className="mb-2 text-xs font-medium text-muted">Body fat</p>
             {bodyFatValues.length >= 2 ? (
-              <Sparkline values={bodyFatValues} color="#5BD58A" />
+              <Sparkline
+                values={bodyFatValues}
+                color="#5BD58A"
+                ariaLabel={sparklineAccessibleName(
+                  'Body fat',
+                  bodyFatValues,
+                  'snapshots',
+                  (value) => `${Number(value.toFixed(1))}%`,
+                )}
+              />
             ) : (
               <EmptyState
                 className="mt-2"
@@ -865,7 +885,15 @@ function StrengthView() {
       ) : values.length >= 2 ? (
         <div className="ol-card p-4">
           <p className="eyebrow mb-2">Trend · recent workouts</p>
-          <Sparkline values={values} />
+          <Sparkline
+            values={values}
+            ariaLabel={sparklineAccessibleName(
+              'Overall strength score over recent workouts',
+              values,
+              'workouts',
+              (value) => String(Math.round(value)),
+            )}
+          />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
               <p className="ol-numeric-readout text-ink">{strength.overall}</p>
