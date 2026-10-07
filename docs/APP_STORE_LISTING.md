@@ -56,9 +56,10 @@ workout,gym,log,lifting,strength,hypertrophy,tracker,offline,planner,sets,reps,p
   crash-reporting SDKs and sends no user data off the device. Workouts, body metrics, and progress
   photos stay in the app's local storage; backups are files the user exports themselves.
 - **Tracking:** No.
-- **Privacy policy URL:** required by Apple even when no data is collected. The in-app
-  `privacy.html` must be hosted at a public URL; `docs/PRIVACY.md` still lists the open
-  operator identity/contact text (see "Open for the owner" in `PROGRESS.md`).
+- **Privacy policy URL:** required by Apple even when no data is collected. The project operator
+  and contact details are documented in `docs/PRIVACY.md`; publish `privacy.html` at a public URL
+  before App Store submission. Hosting the policy publicly remains a release step in
+  `docs/NATIVE_IOS.md`.
 
 ## Review notes for Apple
 

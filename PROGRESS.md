@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — App Store privacy copy (#113):** correct the operator/contact status and clarify
+  public policy hosting remains a launch step.
 - **2026-10-07 — Native rest-alert recovery (#112):** explain Settings recovery after denial and
   reschedule an active rest when permission is enabled.
 - **2026-10-07 — CSV date validation (#111):** reject impossible calendar dates and count malformed import rows as skipped.
