@@ -681,7 +681,7 @@ describe('PlanScreen plan input edges', () => {
     })
     const view = render(<PlanScreen />)
 
-    expect(screen.queryByRole('option', { name: customExercise.name })).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: customExercise.name })).not.toBeInTheDocument()
 
     try {
       mocks.exercises.push(customExercise)
@@ -691,7 +691,7 @@ describe('PlanScreen plan input edges', () => {
       await user.type(screen.getByRole('searchbox', { name: 'Search focus exercises' }), 'personal machine')
 
       expect(screen.getByRole('button', { name: `Select ${customExercise.name} as focus exercise` })).toBeVisible()
-      expect(screen.getByRole('option', { name: customExercise.name })).toBeInTheDocument()
+      expect(screen.getByRole('checkbox', { name: customExercise.name })).toBeInTheDocument()
     } finally {
       mocks.exercises.pop()
     }
@@ -776,6 +776,104 @@ describe('PlanScreen plan input edges', () => {
         availableWeightsKg: [10, 20, 30],
       })],
     }))
+  })
+
+  it('maps machine exercises with touch checkboxes and moves an exercise between stations', async () => {
+    const machineExercises = [
+      { id: 'machine-press', name: 'Machine Press', category: 'strength', equipment: 'machine' },
+      { id: 'machine-cable', name: 'Machine Cable Row', category: 'strength', equipment: 'machine' },
+    ]
+    mocks.exercises.push(...machineExercises)
+    mocks.plan = makePlan({
+      machineStationProfiles: [
+        {
+          id: 'row-station',
+          name: 'Row station',
+          exerciseIds: ['machine-row', 'machine-press'],
+          availableWeightsKg: [20, 40],
+          loadingIncrementKg: null,
+        },
+        {
+          id: 'cable-station',
+          name: 'Cable station',
+          exerciseIds: ['machine-cable'],
+          availableWeightsKg: [],
+          loadingIncrementKg: null,
+        },
+      ],
+    })
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+      const rowStation = screen.getByRole('group', { name: 'Machine exercises for Row station' })
+      const cableStation = screen.getByRole('group', { name: 'Machine exercises for Cable station' })
+      const moveRowHere = within(cableStation).getByRole('checkbox', { name: 'Machine Row' })
+
+      expect(moveRowHere).not.toBeChecked()
+      await user.click(moveRowHere)
+
+      expect(mocks.updatePlanConfig).toHaveBeenCalledWith(expect.objectContaining({
+        activeGymProfileId: null,
+        machineStationProfiles: [
+          expect.objectContaining({ id: 'row-station', exerciseIds: ['machine-press'] }),
+          expect.objectContaining({ id: 'cable-station', exerciseIds: ['machine-cable', 'machine-row'] }),
+        ],
+      }))
+      expect(within(cableStation).getByRole('checkbox', { name: 'Machine Row' })).toBeChecked()
+      expect(within(rowStation).getByRole('checkbox', { name: 'Machine Press' })).toBeDisabled()
+      expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+    } finally {
+      mocks.exercises.splice(mocks.exercises.length - machineExercises.length, machineExercises.length)
+    }
+  })
+
+  it('confirms before moving a station’s last exercise and removing its stack settings', async () => {
+    mocks.plan = makePlan({
+      machineStationProfiles: [
+        {
+          id: 'row-station',
+          name: 'Row station',
+          exerciseIds: ['machine-row'],
+          availableWeightsKg: [20, 40],
+          loadingIncrementKg: 2.5,
+        },
+        {
+          id: 'cable-station',
+          name: 'Cable station',
+          exerciseIds: ['machine-cable'],
+          availableWeightsKg: [],
+          loadingIncrementKg: null,
+        },
+      ],
+    })
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    mocks.updatePlanConfig.mockClear()
+    const user = userEvent.setup()
+
+    try {
+      render(<PlanScreen />)
+      const cableStation = screen.getByRole('group', { name: 'Machine exercises for Cable station' })
+      const moveRowHere = within(cableStation).getByRole('checkbox', { name: 'Machine Row' })
+
+      await user.click(moveRowHere)
+      expect(confirmMock).toHaveBeenCalledWith(
+        'This is the only exercise mapped to Row station. Moving it will remove that station and its stack settings. Continue?',
+      )
+      expect(mocks.updatePlanConfig).not.toHaveBeenCalled()
+
+      confirmMock.mockReturnValue(true)
+      await user.click(moveRowHere)
+      expect(mocks.updatePlanConfig).toHaveBeenCalledWith(expect.objectContaining({
+        machineStationProfiles: [expect.objectContaining({
+          id: 'cable-station',
+          exerciseIds: ['machine-cable', 'machine-row'],
+        })],
+      }))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('saves the current gym setup after a name is entered', async () => {

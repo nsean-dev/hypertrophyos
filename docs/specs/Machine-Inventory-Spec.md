@@ -42,11 +42,15 @@ categories.
 ## UI and persistence
 
 My Plan exposes optional named machine stations, machine-exercise mapping, exact stack checkpoints,
-and a station increment. The machine selector includes the current bundled and hydrated custom
-content library, so a custom machine exercise created or restored after the screen module loads is
-available on the next render. The Workout tab reports the count of configured stations in the active
-profile context. Editing inline plan station data clears the active profile link, matching other
-direct equipment edits; switching profiles changes only `PlanConfig`.
+and a station increment. Exercise mapping is a searchable, touch-friendly checklist capped at 20
+exercises per station; an exercise can belong to one station, and selecting it in another station
+moves the mapping there. Moving a station's last mapped exercise confirms before removing that
+station and its stack settings.
+The machine selector includes the current bundled and hydrated custom content library, so a custom
+machine exercise created or restored after the screen module loads is available on the next render.
+The Workout tab reports the count of configured stations in the active profile context. Editing
+inline plan station data clears the active profile link, matching other direct equipment edits;
+switching profiles changes only `PlanConfig`.
 
 Station metadata is additive nested source data on the existing `PlanConfig` and `GymProfile` rows.
 There is no new Dexie table, migration, backup version, CSV field, logged-set field, or derived
