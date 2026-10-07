@@ -58,9 +58,11 @@ prescription summary.
 
 “Share Report” generates the enhanced plain-text report for a completed workout and the
 prescription-only plain-text summary for a planned or in-progress workout. It uses the browser Web
-Share API when available and falls back to the clipboard on browsers that do not expose it. “Copy
-Report” remains available as an explicit clipboard action. Both payloads contain workout/report
-information only; they do not include body metrics, plan settings, or backup data.
+Share API when available and falls back to the clipboard on browsers that do not expose it. In the
+Capacitor iOS app, it opens the native share sheet with the report text; dismissing the sheet is
+reported as cancellation. “Copy Report” remains available as an explicit clipboard action. Both
+payloads contain workout/report information only; they do not include body metrics, plan settings,
+or backup data.
 
 ### Workout card export
 
@@ -112,7 +114,8 @@ workout untouched and surface a short status message.
 - Build an escaped, bounded SVG card and download it from the completed report.
 - Rasterize and download the same completed-report card as PNG without external requests, while
   retaining SVG download when browser canvas/image APIs are unavailable.
-- Use Web Share when available and retain clipboard fallback behavior.
+- Use Web Share in browsers when available, with clipboard fallback; use the Capacitor share sheet
+  for native iOS and retain explicit share-cancellation status.
 - Offer the completed-report full-backup action, including dated download, success/failure status,
   retryability, and the Settings link.
 - Keep loading, missing, empty, and report-failure states usable.
