@@ -477,7 +477,7 @@ export default function WorkoutDetail() {
           <div key={we.id} className="ol-card p-3">
             <Link
               to={`/exercise/${we.exerciseId}/history`}
-              className="text-sm font-semibold text-ink"
+              className="flex min-h-11 items-center text-sm font-semibold text-ink"
             >
               {exercise?.name ?? we.exerciseId}
             </Link>

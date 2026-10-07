@@ -34,7 +34,9 @@ vi.mock('dexie-react-hooks', () => ({
 }))
 
 vi.mock('react-router', () => ({
-  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+  Link: ({ to, children, className }: { to: string; children: ReactNode; className?: string }) => (
+    <a href={to} className={className}>{children}</a>
+  ),
   useNavigate: () => routerMocks.navigate,
   useParams: () => routerMocks.params,
 }))
@@ -490,10 +492,9 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('315 kcal')).toBeVisible()
     await user.click(screen.getByText('Why this workout?', { exact: true }))
     expect(screen.getByText('Built for Upper Day using the split and current recovery.')).toBeVisible()
-    expect(screen.getByRole('link', { name: BENCH.name })).toHaveAttribute(
-      'href',
-      `/exercise/${BENCH.id}/history`,
-    )
+    const benchLink = screen.getByRole('link', { name: BENCH.name })
+    expect(benchLink).toHaveAttribute('href', `/exercise/${BENCH.id}/history`)
+    expect(benchLink).toHaveClass('flex', 'min-h-11', 'items-center')
     expect(screen.getByRole('link', { name: ROW.name })).toBeVisible()
 
     const benchCard = screen.getByRole('link', { name: BENCH.name }).parentElement
