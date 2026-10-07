@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Progress-photo upload guidance (#130):** disclose accepted formats, size limit, local storage, and the selected filename.
 - **2026-10-07 — Feature-build review evidence (#128):** require implementation/spec evidence for product claims and platform-specific support.
 - **2026-10-07 — Visible numeric-keyboard dismissal (#129):** add an iOS Done control that blurs the
   active field without submitting or discarding its draft.
