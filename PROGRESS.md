@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Body tabs at phone width:** keep the four views in a two-row layout until their
+  labels and touch targets fit in one row without horizontal overflow.
 - **2026-10-07 — Offline license notices (#73):** the required service-worker shell caches generated
   third-party notices so a first Settings visit works offline.
 - **2026-10-07 — Ordered focus lifts (#78):** the generator puts the first eligible configured lift
