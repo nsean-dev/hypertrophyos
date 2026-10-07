@@ -3,6 +3,10 @@ import { STATIC_FAILURE_COPY, formatErrorMessage, reportError, subscribeError, s
 import { newBoutDraft, parseBoutDraft } from '../lib/groupedSet'
 import { WorkoutRequestBlockedError } from '../lib/workoutRequestError'
 
+const platformMocks = vi.hoisted(() => ({ native: false }))
+
+vi.mock('../lib/platform', () => ({ isNativeApp: () => platformMocks.native }))
+
 describe('error surface helpers', () => {
   beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -226,6 +230,40 @@ describe('errors: no exception detail can reach the user', () => {
       const withAction = formatErrorMessage(new Error('boom'), context, action)
       expect(withAction, `context=${String(context)}`).toMatch(/Tap Retry\.$/)
     }
+  })
+})
+
+describe('native export error copy', () => {
+  afterEach(() => {
+    platformMocks.native = false
+  })
+
+  it('directs native exports to the iOS share sheet without browser download advice', () => {
+    platformMocks.native = true
+    const exportContexts = [
+      'Could not export template',
+      'Could not export PNG workout card',
+      'Could not export workout card',
+      'Could not export backup',
+      'Could not export workout CSV',
+      'Could not export program',
+    ]
+
+    for (const context of exportContexts) {
+      const message = formatErrorMessage(new Error('native write failed'), context, {
+        label: 'Retry',
+        onClick: () => undefined,
+      })
+      expect(message, context).toContain('iOS share sheet')
+      expect(message, context).toMatch(/Tap Retry\.$/)
+      expect(message, context).not.toMatch(/browser|download/i)
+    }
+  })
+
+  it('keeps the browser download hint in web exports', () => {
+    expect(formatErrorMessage(new Error('write failed'), 'Could not export backup')).toBe(
+      'The backup was not exported. Your local data is still on this device; check browser downloads. Try again.',
+    )
   })
 })
 
