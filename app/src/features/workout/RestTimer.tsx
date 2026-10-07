@@ -82,6 +82,7 @@ export default function RestTimer({
   const [paused, setPaused] = useState(false)
   const [done, setDone] = useState(false)
   const [notificationPermission, setNotificationPermission] = useState(getBrowserNotificationPermission)
+  const notificationPermissionRef = useRef(notificationPermission)
   const [requestingAlerts, setRequestingAlerts] = useState(false)
   const [restoredElapsedSeconds, setRestoredElapsedSeconds] = useState<number | null>(null)
   const remainingRef = useRef(0)
@@ -181,22 +182,28 @@ export default function RestTimer({
     setDone(true)
   }, [workoutId])
 
-  // The OS owns the native permission; read it once (the browser value is synchronous).
+  // The OS owns native permission, so refresh it when the app returns from Settings.
   useEffect(() => {
     if (!isNativeApp()) return
     let cancelled = false
-    const refreshPermission = async () => {
+    const refreshPermission = async (resumed = false) => {
+      const previousPermission = notificationPermissionRef.current
       const permission = await getNativeAlertPermission()
       if (cancelled) return
+      notificationPermissionRef.current = permission
       setNotificationPermission(permission)
-      // If the user enabled alerts in Settings while this app was backgrounded, bring the
-      // currently running rest back in sync with the OS when they return.
-      if (permission === 'granted' && deadlineRef.current != null) {
+      // If permission changed to granted in Settings, bring the current rest back in sync with OS.
+      if (
+        resumed &&
+        previousPermission !== 'granted' &&
+        permission === 'granted' &&
+        deadlineRef.current != null
+      ) {
         void scheduleNativeRestAlert(deadlineRef.current, workoutId)
       }
     }
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') void refreshPermission()
+      if (document.visibilityState === 'visible') void refreshPermission(true)
     }
     void refreshPermission()
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -249,6 +256,7 @@ export default function RestTimer({
     const permission = isNativeApp()
       ? await requestNativeAlertPermission()
       : await requestBrowserNotificationPermission()
+    notificationPermissionRef.current = permission
     setNotificationPermission(permission)
     setRequestingAlerts(false)
     // A rest already running when alerts are enabled should still alert at its deadline.
