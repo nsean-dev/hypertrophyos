@@ -1,5 +1,7 @@
 # PROGRESS — Build Handoff Log
 
+2026-10-07 — Native rest alert permission: only the explicit Enable alerts action can prompt iOS.
+
 2026-10-07 — Exercise-removal safety: return focus and keep stale retry actions from bypassing confirmation.
 
 2026-10-07 — Logged exercise removal: confirm before removing logged strength or activity rows.
