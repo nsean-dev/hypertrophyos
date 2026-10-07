@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Native rest-alert recovery (#112):** explain Settings recovery after denial and
+  reschedule an active rest when permission is enabled.
 - **2026-10-07 — CSV date validation (#111):** reject impossible calendar dates and count malformed import rows as skipped.
 - **2026-10-07 — Native rest alert permission (#109):** only the explicit Enable alerts action can prompt iOS.
 - **2026-10-07 — Exercise-removal safety (#110):** return focus and prevent stale retry actions from bypassing confirmation.
