@@ -31,6 +31,7 @@ describe('native rest alerts', () => {
     for (const fn of [mocks.schedule, mocks.cancel, mocks.checkPermissions, mocks.requestPermissions]) {
       fn.mockReset().mockResolvedValue(undefined)
     }
+    mocks.checkPermissions.mockResolvedValue({ display: 'granted' })
   })
 
   it('replaces the single pending alert with one at the new deadline', async () => {
