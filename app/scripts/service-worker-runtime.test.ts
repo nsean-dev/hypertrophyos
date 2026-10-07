@@ -210,6 +210,7 @@ describe('service worker install', () => {
     expect(addedAll).toHaveLength(1)
     expect(addedAll[0]).toContain('/')
     expect(addedAll[0]).toContain('/privacy.html')
+    expect(addedAll[0]).toContain('/third-party-notices.txt')
     expect(addedAll[0]).toEqual(expect.arrayContaining(['/assets/index-old.js', '/assets/index-old.css']))
     expect(addedAll[0].some((path) => path.includes('/exercise-images/'))).toBe(false)
     expect(added).toEqual(['/exercise-images/e0/0.jpg', '/exercise-images/e1/0.jpg'])
@@ -274,7 +275,12 @@ describe('service worker install', () => {
       cachesByName.set(name, entries)
       return {
         addAll: vi.fn(async (paths: string[]) => {
-          for (const path of paths) entries.set(new URL(path, 'https://example.test').href, new Response(`${name}:${path}`))
+          for (const path of paths) {
+            const body = path === '/third-party-notices.txt'
+              ? 'Third-party software notices\nApache License'
+              : `${name}:${path}`
+            entries.set(new URL(path, 'https://example.test').href, new Response(body))
+          }
         }),
         add: vi.fn(async (path: string) => {
           entries.set(new URL(path, 'https://example.test').href, new Response(`${name}:${path}`))
@@ -360,6 +366,16 @@ describe('service worker install', () => {
     })
     await vi.waitFor(() => expect(privacyResponse).toBeDefined())
     expect(await privacyResponse!.text()).toBe('hypertrophyos-shell-old:/privacy.html')
+
+    let licensesResponse: Promise<Response> | undefined
+    oldFetch({
+      waitUntil: vi.fn(),
+      request: { method: 'GET', mode: 'cors', url: 'https://example.test/third-party-notices.txt' } as Request,
+      respondWith: (promise) => { licensesResponse = promise },
+    })
+    await expect(licensesResponse).resolves.toBeInstanceOf(Response)
+    expect(await licensesResponse!.then(response => response.text())).toContain('Apache License')
+    expect(networkFetch).not.toHaveBeenCalled()
 
     online = true
     networkFetch.mockClear()

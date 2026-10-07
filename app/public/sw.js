@@ -20,6 +20,7 @@ const OFFLINE_NAVIGATION_BODY =
 const APP_SHELL = [
   '/',
   '/privacy.html',
+  '/third-party-notices.txt',
   '/manifest.webmanifest',
   // Exercise instructions are fetched on demand rather than bundled (they were 77.6% of the
   // catalog and cost ~202 KB gzip on every cold start). Precaching them here is what keeps the

@@ -261,6 +261,10 @@ assert(
 const serviceWorker = readFileSync(requireFile('sw.js'), 'utf8')
 assert(serviceWorker.includes('OFFLINE_NAVIGATION_BODY'), 'service worker needs an offline navigation response')
 assert(serviceWorker.includes("'/privacy.html'"), 'service worker must precache the privacy notice')
+assert(
+  serviceWorker.includes("'/third-party-notices.txt'"),
+  'service worker must precache the third-party license notices',
+)
 const cacheBuildId = serviceWorker.match(/const CACHE_BUILD_ID = '([0-9a-f]{12})'/)?.[1]
 assert(cacheBuildId, 'service worker must contain a content-derived build id')
 assert(
