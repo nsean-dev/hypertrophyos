@@ -2,6 +2,7 @@ import { useStrengthTrend } from '../hooks'
 import { muscleName } from '../../lib/muscleMap'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import Sparkline from '../Sparkline'
+import { sparklineAccessibleName } from '../sparklineAccessibleName'
 import LoadingState from '../LoadingState'
 import EmptyState from '../EmptyState'
 
@@ -111,7 +112,15 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
 
       <div className="mt-3">
         <div className="h-20">
-          <Sparkline values={sparklineValues} />
+          <Sparkline
+            values={sparklineValues}
+            ariaLabel={sparklineAccessibleName(
+              `Overall strength score for ${scopeLabel}`,
+              sparklineValues,
+              'training days',
+              (value) => String(Math.round(value)),
+            )}
+          />
         </div>
         
         <div className="mt-3">

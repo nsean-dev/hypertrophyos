@@ -1,4 +1,5 @@
 import Sparkline from './Sparkline'
+import { sparklineAccessibleName } from './sparklineAccessibleName'
 import EmptyState from './EmptyState'
 import LoadingState from './LoadingState'
 import { Button } from './Button'
@@ -33,14 +34,6 @@ export default function TrendChart({
   const formattedCurrent = hasTrend ? format(current) : ''
   const formattedAverage = hasTrend ? format(avg) : ''
   const formattedPersonalRecord = hasTrend ? format(pr) : ''
-  const formattedStart = hasTrend ? format(values[0]) : ''
-  const direction = current > values[0] ? 'rose' : current < values[0] ? 'fell' : null
-  const trendChangeSummary = direction
-    ? `${direction} from ${formattedStart} to ${formattedCurrent}`
-    : `stayed level at ${formattedCurrent}`
-  const chartLabel = hasTrend
-    ? `${title} line chart. ${values.length} training days; ${trendChangeSummary}.`
-    : ''
 
   return (
     <div className="ol-card p-4">
@@ -81,9 +74,10 @@ export default function TrendChart({
         />
       ) : (
         <>
-          <div role="img" aria-label={chartLabel}>
-            <Sparkline values={values} />
-          </div>
+          <Sparkline
+            values={values}
+            ariaLabel={sparklineAccessibleName(title, values, 'training days', format)}
+          />
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
               <p className="ol-numeric-readout text-ink">{formattedCurrent}</p>
