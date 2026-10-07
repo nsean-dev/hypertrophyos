@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Plan form accessibility:** expose My Plan and program setting labels and hints as native field groups for VoiceOver.
 - **2026-10-07 — Privacy hosting status:** update the notice to describe the private preview and
   leave public-provider details for the web launch.
 - **2026-10-07 — App Store privacy copy (#113):** correct the operator/contact status and clarify

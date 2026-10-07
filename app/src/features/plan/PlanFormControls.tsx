@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { Button } from '../../ui'
 import type { Units } from '../../types'
 import { DAY_OPTIONS,kgForEditing,parseWeightListToKg,unitWord } from './planShared'
@@ -36,12 +37,16 @@ export function Segmented<T extends string>({
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
+  const hintId = useId()
   return (
-    <div className="flex flex-col gap-1.5">
-      <label className="ol-row-label text-ink">{label}</label>
-      {hint && <p className="text-xs text-muted-deep">{hint}</p>}
+    <fieldset
+      aria-describedby={hint ? hintId : undefined}
+      className="flex min-w-0 flex-col gap-1.5"
+    >
+      <legend className="ol-row-label text-ink">{label}</legend>
+      {hint && <p id={hintId} className="text-xs text-muted-deep">{hint}</p>}
       {children}
-    </div>
+    </fieldset>
   )
 }
 
