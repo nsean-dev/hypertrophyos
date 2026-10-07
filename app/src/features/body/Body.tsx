@@ -651,6 +651,7 @@ function ProgressPhotosView() {
             ref={fileRef}
             type="file"
             aria-label="Photo file"
+            aria-describedby="progress-photo-file-help"
             accept="image/png,image/jpeg,image/webp,image/gif"
             onChange={(e) => onFileChange(e.target.files?.[0] ?? null)}
             className="rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-muted file:mr-3 file:rounded-md file:border-0 file:bg-accent file:px-3 file:py-1.5 file:text-sm file:font-semibold file:text-accent-ink"
@@ -667,6 +668,14 @@ function ProgressPhotosView() {
               </option>
             ))}
           </select>
+          <p id="progress-photo-file-help" className="text-xs leading-5 text-muted-deep sm:col-span-2">
+            Choose a PNG, JPEG, WebP, or GIF image up to 6 MB. Photos stay in this app&apos;s local data.
+          </p>
+          {selectedFile && (
+            <p className="min-w-0 break-all text-xs text-ink sm:col-span-2" aria-live="polite">
+              Selected photo: {selectedFile.name}
+            </p>
+          )}
         </div>
         <textarea
           value={form.note}
