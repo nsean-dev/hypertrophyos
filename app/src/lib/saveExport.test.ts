@@ -23,7 +23,7 @@ describe('saveExport', () => {
 
   it('downloads through a link in the browser', async () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
-    await saveExportText('backup.json', '{}', 'application/json')
+    await expect(saveExportText('backup.json', '{}', 'application/json')).resolves.toBe('completed')
     expect(click).toHaveBeenCalledOnce()
     expect(mocks.writeFile).not.toHaveBeenCalled()
     click.mockRestore()
@@ -31,20 +31,21 @@ describe('saveExport', () => {
 
   it('writes the file and opens the share sheet in the native app', async () => {
     mocks.native = true
-    await saveExportText('backup.json', '{"a":1}', 'application/json')
+    await expect(saveExportText('backup.json', '{"a":1}', 'application/json')).resolves.toBe('completed')
     expect(mocks.writeFile).toHaveBeenCalledWith({ path: 'backup.json', data: '{"a":1}', directory: 'CACHE', encoding: 'utf8' })
     expect(mocks.share).toHaveBeenCalledWith({ title: 'backup.json', files: ['file:///cache/backup.json'] })
   })
 
   it('writes binary exports as base64 in the native app', async () => {
     mocks.native = true
-    await saveExportBlob('card.png', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' }))
+    await expect(saveExportBlob('card.png', new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' })))
+      .resolves.toBe('completed')
     expect(mocks.writeFile).toHaveBeenCalledWith({ path: 'card.png', data: 'AQID', directory: 'CACHE' })
   })
 
-  it('treats a dismissed share sheet as done, not as an error', async () => {
+  it('reports a dismissed native share sheet without treating it as an error', async () => {
     mocks.native = true
     mocks.share.mockRejectedValueOnce(new Error('Share canceled'))
-    await expect(saveExportText('a.csv', 'x', 'text/csv')).resolves.toBeUndefined()
+    await expect(saveExportText('a.csv', 'x', 'text/csv')).resolves.toBe('cancelled')
   })
 })

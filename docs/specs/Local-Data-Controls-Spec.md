@@ -16,6 +16,8 @@ product description, not a jurisdiction-specific legal privacy policy.*
   separately downloaded files remain the user's responsibility, and a chosen host may process
   ordinary HTTP metadata. A public operator must supply its own identity, contact, and host-specific
   legal policy before launch; the app must not invent those details.
+- In the native app, dismissing the share sheet is a normal cancellation, not an export error. Keep
+  it distinct from success so Settings never implies a backup was saved when no share action finished.
 
 ## Erasure
 

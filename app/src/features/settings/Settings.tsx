@@ -208,9 +208,11 @@ export default function Settings({
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
-      await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      const exportResult = await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setResult(null)
-      setMessage('Backup exported.')
+      setMessage(exportResult === 'completed'
+        ? 'Backup exported.'
+        : 'Backup export canceled. No file was shared or saved.')
     } catch (err) {
       fail('Could not export backup', err, { label: 'Retry', onClick: () => void doBackup() })
     }

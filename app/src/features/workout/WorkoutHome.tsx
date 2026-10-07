@@ -330,12 +330,14 @@ export default function WorkoutHome() {
     try {
       const json = await exportWorkoutTemplateJson(id)
       const day = localDayKey(Date.now())
-      await saveExportText(
+      const exportResult = await saveExportText(
         `hypertrophyos-template-${safeFileNamePart(name)}-${day}.json`,
         json,
         'application/json',
       )
-      setTemplateMessage('Saved workout exported.')
+      setTemplateMessage(exportResult === 'completed'
+        ? 'Saved workout exported.'
+        : 'Export canceled. No file was shared.')
     } catch (err) {
       reportError(err, 'Could not export template', { label: 'Retry', onClick: () => void exportTpl(id, name) })
     } finally {

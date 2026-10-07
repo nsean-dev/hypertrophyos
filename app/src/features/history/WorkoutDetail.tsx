@@ -309,11 +309,11 @@ export default function WorkoutDetail() {
         })),
       })
       if (format === 'png') {
-        await saveExportBlob(cardFileName(workout.name, 'png'), await svgToPngBlob(svg))
-        setCardStatus('PNG card downloaded')
+        const exportResult = await saveExportBlob(cardFileName(workout.name, 'png'), await svgToPngBlob(svg))
+        setCardStatus(exportResult === 'completed' ? 'PNG card downloaded' : 'Export canceled. No file was shared.')
       } else {
-        await saveExportBlob(cardFileName(workout.name), new Blob([svg], { type: 'image/svg+xml' }))
-        setCardStatus('Card downloaded')
+        const exportResult = await saveExportBlob(cardFileName(workout.name), new Blob([svg], { type: 'image/svg+xml' }))
+        setCardStatus(exportResult === 'completed' ? 'Card downloaded' : 'Export canceled. No file was shared.')
       }
     } catch (err) {
       reportError(
@@ -350,8 +350,10 @@ export default function WorkoutDetail() {
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
-      await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
-      setBackupStatus('Backup downloaded')
+      const exportResult = await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
+      setBackupStatus(exportResult === 'completed'
+        ? 'Backup downloaded'
+        : 'Backup export canceled. No file was shared or saved.')
     } catch (err) {
       reportError(err, 'Could not export backup', { label: 'Retry', onClick: () => void exportBackup() })
       setBackupStatus('Backup export failed. Your local data is still on this device; try again.')

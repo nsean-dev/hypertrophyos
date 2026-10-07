@@ -17,6 +17,9 @@ const mocks = vi.hoisted(() => ({
   native: false,
   exportBackup: vi.fn<() => Promise<string>>(),
   exportCsv: vi.fn<() => Promise<string>>(),
+  saveExportTextOverride: undefined as (
+    (filename: string, text: string, type: string) => Promise<'completed' | 'cancelled'>
+  ) | undefined,
   clearImportedWorkouts: vi.fn<() => Promise<number>>(),
   importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
@@ -50,6 +53,16 @@ vi.mock('react-router', () => ({
 }))
 
 vi.mock('../../lib/platform', () => ({ isNativeApp: () => mocks.native }))
+
+vi.mock('../../lib/saveExport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/saveExport')>()
+  return {
+    ...actual,
+    saveExportText: (...args: Parameters<typeof actual.saveExportText>) => mocks.saveExportTextOverride
+      ? mocks.saveExportTextOverride(...args)
+      : actual.saveExportText(...args),
+  }
+})
 
 vi.mock('../../db/db', () => ({
   eraseLocalUserData: mocks.eraseLocalData,
@@ -129,6 +142,7 @@ async function renderSettingsAndWaitForStorage() {
 
 describe('Settings backup controls', () => {
   beforeEach(() => {
+    mocks.saveExportTextOverride = undefined
     mocks.exportBackup.mockReset()
     mocks.exportCsv.mockReset().mockResolvedValue('Date,Exercise\n')
     mocks.clearImportedWorkouts.mockReset().mockResolvedValue(0)
@@ -207,6 +221,17 @@ describe('Settings backup controls', () => {
     expect(anchor.download).toBe(`hypertrophyos-backup-${localDayKey(localEvening)}.json`)
     expect(anchor.href).toBe('blob:hypertrophyos-backup')
     expect(revokeObjectURL).toHaveBeenCalledWith('blob:hypertrophyos-backup')
+  })
+
+  it('does not report backup success when the native share sheet is canceled', async () => {
+    mocks.saveExportTextOverride = vi.fn().mockResolvedValue('cancelled')
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    await user.click(screen.getByRole('button', { name: 'Export backup' }))
+
+    expect(screen.getByText('Backup export canceled. No file was shared or saved.')).toBeVisible()
+    expect(screen.queryByText('Backup exported.')).not.toBeInTheDocument()
   })
 
   it('shows an error when backup export fails', async () => {

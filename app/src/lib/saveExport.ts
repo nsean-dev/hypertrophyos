@@ -5,6 +5,8 @@ import { Capacitor } from '@capacitor/core'
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 
+export type ExportResult = 'completed' | 'cancelled'
+
 function blobToBase64(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -26,31 +28,33 @@ function browserDownload(filename: string, blob: Blob): void {
   window.setTimeout(() => URL.revokeObjectURL(url), 0)
 }
 
-async function nativeShare(filename: string, write: () => Promise<{ uri: string }>): Promise<void> {
+async function nativeShare(filename: string, write: () => Promise<{ uri: string }>): Promise<ExportResult> {
   const { uri } = await write()
   try {
     await Share.share({ title: filename, files: [uri] })
+    return 'completed'
   } catch (err) {
-    // Dismissing the share sheet is not a failure the lifter needs to hear about.
-    if (err instanceof Error && /cancel/i.test(err.message)) return
+    // Dismissing the share sheet is a normal outcome, but callers must not report that a file
+    // was shared or saved when the lifter cancelled it.
+    if (err instanceof Error && /cancel/i.test(err.message)) return 'cancelled'
     throw err
   }
 }
 
-export async function saveExportText(filename: string, text: string, type: string): Promise<void> {
+export async function saveExportText(filename: string, text: string, type: string): Promise<ExportResult> {
   if (!Capacitor.isNativePlatform()) {
     browserDownload(filename, new Blob([text], { type }))
-    return
+    return 'completed'
   }
-  await nativeShare(filename, () =>
+  return nativeShare(filename, () =>
     Filesystem.writeFile({ path: filename, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 }))
 }
 
-export async function saveExportBlob(filename: string, blob: Blob): Promise<void> {
+export async function saveExportBlob(filename: string, blob: Blob): Promise<ExportResult> {
   if (!Capacitor.isNativePlatform()) {
     browserDownload(filename, blob)
-    return
+    return 'completed'
   }
   const data = await blobToBase64(blob)
-  await nativeShare(filename, () => Filesystem.writeFile({ path: filename, data, directory: Directory.Cache }))
+  return nativeShare(filename, () => Filesystem.writeFile({ path: filename, data, directory: Directory.Cache }))
 }
