@@ -27,7 +27,11 @@ const mocks = vi.hoisted(() => ({
   getExerciseFeedback: vi.fn(),
   saveExerciseFeedback: vi.fn(),
   reportError: vi.fn(),
+  saveExportTextOverride: undefined as ((filename: string, text: string, type: string) => Promise<'completed' | 'cancelled'>) | undefined,
+  saveExportBlobOverride: undefined as ((filename: string, blob: Blob) => Promise<'completed' | 'cancelled'>) | undefined,
 }))
+
+const platformMocks = vi.hoisted(() => ({ native: false }))
 
 vi.mock('dexie-react-hooks', () => ({
   useLiveQuery: vi.fn(),
@@ -57,6 +61,21 @@ vi.mock('../../db/operations', () => ({
 vi.mock('../../ui/errors', () => ({
   reportError: mocks.reportError,
 }))
+
+vi.mock('../../lib/platform', () => ({ isNativeApp: () => platformMocks.native }))
+
+vi.mock('../../lib/saveExport', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../lib/saveExport')>()
+  return {
+    ...actual,
+    saveExportText: (...args: Parameters<typeof actual.saveExportText>) => mocks.saveExportTextOverride
+      ? mocks.saveExportTextOverride(...args)
+      : actual.saveExportText(...args),
+    saveExportBlob: (...args: Parameters<typeof actual.saveExportBlob>) => mocks.saveExportBlobOverride
+      ? mocks.saveExportBlobOverride(...args)
+      : actual.saveExportBlob(...args),
+  }
+})
 
 vi.mock('../../ui/hooks', () => ({
   useSettings: vi.fn(),
@@ -464,6 +483,9 @@ describe('WorkoutDetail', () => {
     mocks.getExerciseFeedback.mockReset()
     mocks.saveExerciseFeedback.mockReset()
     mocks.reportError.mockReset()
+    mocks.saveExportTextOverride = undefined
+    mocks.saveExportBlobOverride = undefined
+    platformMocks.native = false
   })
 
   afterEach(() => {
@@ -916,6 +938,27 @@ describe('WorkoutDetail', () => {
     expect(screen.getByText('Backup downloaded')).toBeVisible()
 
     click.mockRestore()
+  })
+
+  it('uses app storage and share-sheet language for native report exports', async () => {
+    platformMocks.native = true
+    vi.mocked(useLiveQuery).mockReturnValue(COMPLETED_DATA)
+    mocks.exportBackup.mockResolvedValue('{"app":"HypertrophyOS"}')
+    mocks.saveExportTextOverride = vi.fn().mockResolvedValue('completed')
+    mocks.saveExportBlobOverride = vi.fn().mockResolvedValue('completed')
+    const user = userEvent.setup()
+
+    renderDetail()
+
+    expect(screen.getByText(/Your log stays in this app on this iPhone/)).toBeVisible()
+    expect(screen.queryByText(/Your log stays in this browser|clearing browser data/i)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Export full backup' }))
+    expect(await screen.findByText('Backup exported')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Export card' }))
+    expect(await screen.findByText('Card exported')).toBeVisible()
+    expect(mocks.saveExportTextOverride).toHaveBeenCalledOnce()
+    expect(mocks.saveExportBlobOverride).toHaveBeenCalledOnce()
   })
 
   it('keeps the report usable when a post-workout backup fails', async () => {

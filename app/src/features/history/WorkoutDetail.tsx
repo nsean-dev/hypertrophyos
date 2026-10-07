@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { saveExportText, saveExportBlob } from '../../lib/saveExport'
+import { isNativeApp } from '../../lib/platform'
 import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { liveQuery } from 'dexie'
@@ -106,6 +107,7 @@ export default function WorkoutDetail() {
   const { workoutId } = useParams()
   const navigate = useNavigate()
   const settings = useSettings()
+  const native = isNativeApp()
   const [copyStatus, setCopyStatus] = useState<string | null>(null)
   const [shareStatus, setShareStatus] = useState<string | null>(null)
   const [cardStatus, setCardStatus] = useState<string | null>(null)
@@ -310,10 +312,14 @@ export default function WorkoutDetail() {
       })
       if (format === 'png') {
         const exportResult = await saveExportBlob(cardFileName(workout.name, 'png'), await svgToPngBlob(svg))
-        setCardStatus(exportResult === 'completed' ? 'PNG card downloaded' : 'Export canceled. No file was shared.')
+        setCardStatus(exportResult === 'completed'
+          ? native ? 'PNG card exported' : 'PNG card downloaded'
+          : 'Export canceled. No file was shared.')
       } else {
         const exportResult = await saveExportBlob(cardFileName(workout.name), new Blob([svg], { type: 'image/svg+xml' }))
-        setCardStatus(exportResult === 'completed' ? 'Card downloaded' : 'Export canceled. No file was shared.')
+        setCardStatus(exportResult === 'completed'
+          ? native ? 'Card exported' : 'Card downloaded'
+          : 'Export canceled. No file was shared.')
       }
     } catch (err) {
       reportError(
@@ -352,7 +358,7 @@ export default function WorkoutDetail() {
       const day = localDayKey(Date.now())
       const exportResult = await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setBackupStatus(exportResult === 'completed'
-        ? 'Backup downloaded'
+        ? native ? 'Backup exported' : 'Backup downloaded'
         : 'Backup export canceled. No file was shared or saved.')
     } catch (err) {
       reportError(err, 'Could not export backup', { label: 'Retry', onClick: () => void exportBackup() })
@@ -454,9 +460,10 @@ export default function WorkoutDetail() {
             Protect your workout history
           </h2>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
-            Your log stays in this browser on this device. Keep a full JSON backup before clearing
-            browser data or moving devices. This download includes local app data and is separate
-            from the report text or share card.
+            {native
+              ? 'Your log stays in this app on this iPhone. Keep a full JSON backup before deleting the app or moving devices.'
+              : 'Your log stays in this browser on this device. Keep a full JSON backup before clearing browser data or moving devices.'}
+            {' '}This export includes local app data and is separate from the report text or share card.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
