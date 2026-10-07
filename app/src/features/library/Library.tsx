@@ -597,8 +597,8 @@ export default function Library({
       </div>
 
       {/* Region Filter */}
-      <div>
-        <label className="ol-row-label mb-2 block text-muted-deep">Movement pattern</label>
+      <fieldset className="min-w-0">
+        <legend className="ol-row-label mb-2 text-muted-deep">Movement pattern</legend>
         <div className="flex flex-wrap gap-2">
           {(['push', 'pull', 'legs', 'core'] as Region[]).map((reg) => (
             <Button
@@ -613,7 +613,7 @@ export default function Library({
             </Button>
           ))}
         </div>
-      </div>
+      </fieldset>
       </div>
 
       {/* Results */}

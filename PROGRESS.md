@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Library filter accessibility:** expose movement-pattern toggles as a named group with announced selection states.
 - **2026-10-07 — Onboarding accessibility:** label choice groups, associate numeric inputs, and announce selected options and bodyweight-only state.
 - **2026-10-07 — Plan form accessibility:** expose My Plan and program setting labels and hints as native field groups for VoiceOver.
 - **2026-10-07 — Privacy hosting status:** update the notice to describe the private preview and
