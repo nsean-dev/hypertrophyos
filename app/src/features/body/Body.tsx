@@ -911,7 +911,7 @@ export default function Body() {
     <div className="flex flex-col gap-5 px-4 py-6">
       <div>
         <h1 className="ol-screen-title text-ink">Body</h1>
-        <div className="mt-3 grid w-full grid-cols-2 gap-1 rounded-xl bg-surface p-1 min-[375px]:inline-flex min-[375px]:w-auto">
+        <div className="mt-3 grid w-full grid-cols-2 gap-1 rounded-xl bg-surface p-1 min-[412px]:inline-flex min-[412px]:w-auto">
           {(['recovery', 'strength', 'composition', 'photos'] as const).map((v) => (
             <Button
               key={v}
@@ -920,7 +920,7 @@ export default function Body() {
               radius="lg"
               aria-pressed={view === v}
               onClick={() => setView(v)}
-              className="w-full min-[375px]:w-auto"
+              className="w-full min-[412px]:w-auto"
             >
               {/* Title Case in the text itself, not via CSS, so screen readers announce "Strength". */}
               {v.charAt(0).toUpperCase() + v.slice(1)}

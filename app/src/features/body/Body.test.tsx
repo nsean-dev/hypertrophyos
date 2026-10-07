@@ -144,6 +144,14 @@ function renderBody({ withMuscleDetail = false, initialEntry = '/body' }: { with
 }
 
 describe('Body recovery and muscle navigation', () => {
+  it('wraps the four body views at phone widths before using the single-row layout', () => {
+    renderBody()
+
+    const viewSwitcher = screen.getByRole('button', { name: 'Recovery' }).parentElement
+    expect(viewSwitcher).toHaveClass('grid-cols-2', 'w-full', 'min-[412px]:inline-flex')
+    expect(screen.getByRole('button', { name: 'Photos' })).toHaveClass('w-full', 'min-[412px]:w-auto')
+  })
+
   it('shows a loading state while recovery data is unresolved', () => {
     vi.mocked(useRecovery).mockReturnValue(undefined)
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
