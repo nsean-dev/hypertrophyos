@@ -53,6 +53,7 @@ function enqueue(operation: () => Promise<void>): Promise<void> {
   return run
 }
 
+/** Schedule a rest alert only after permission was granted by an explicit user action. */
 export function scheduleNativeRestAlert(deadlineMs: number, workoutId: string | null = null): Promise<void> {
   if (!isNativeApp() || !Number.isFinite(deadlineMs) || deadlineMs <= Date.now()) return Promise.resolve()
   alertWorkoutId = workoutId
@@ -60,6 +61,8 @@ export function scheduleNativeRestAlert(deadlineMs: number, workoutId: string | 
   return enqueue(async () => {
     if (generation !== alertGeneration) return
     await LocalNotifications.cancel({ notifications: [{ id: REST_ALERT_NOTIFICATION_ID }] })
+    if (generation !== alertGeneration) return
+    if (await getNativeAlertPermission() !== 'granted') return
     if (generation !== alertGeneration) return
     await LocalNotifications.schedule({
       notifications: [{
