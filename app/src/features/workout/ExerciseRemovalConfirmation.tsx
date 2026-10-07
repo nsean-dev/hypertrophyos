@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { Button } from '../../ui'
 
 export default function ExerciseRemovalConfirmation({
@@ -19,6 +19,11 @@ export default function ExerciseRemovalConfirmation({
   onConfirm: () => void
 }) {
   const id = useId()
+  const keepExerciseRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    keepExerciseRef.current?.focus()
+  }, [])
 
   return (
     <section
@@ -39,6 +44,7 @@ export default function ExerciseRemovalConfirmation({
           size="xs"
           radius="lg"
           type="button"
+          ref={keepExerciseRef}
           onClick={onCancel}
           disabled={busy || disabled}
         >
