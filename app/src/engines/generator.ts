@@ -1773,7 +1773,9 @@ export function generateWorkout(input: GeneratorInput): GeneratedWorkout {
   if (input.plan.focusExercisesEnabled && primaryMuscle != null) {
     const selectedFocusIds = new Set(input.plan.focusExerciseIds ?? [])
     const focus =
-      built.find((e) => selectedFocusIds.has(e.exerciseId)) ??
+      (input.plan.focusExerciseIds ?? [])
+        .map((id) => built.find((exercise) => exercise.exerciseId === id))
+        .find((exercise) => exercise != null) ??
       built.find(
         (e) => isCompound(e.exerciseId) && isPrimaryFor(getExercise(e.exerciseId)!, primaryMuscle),
       )

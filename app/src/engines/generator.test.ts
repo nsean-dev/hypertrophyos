@@ -1057,6 +1057,23 @@ describe('generator', () => {
     expect(gen.exercises[0].exerciseId).not.toBe('missing-focus-lift')
   })
 
+  it.each([
+    ['Barbell_Squat', 'Barbell_Bench_Press_-_Medium_Grip'],
+    ['Barbell_Bench_Press_-_Medium_Grip', 'Barbell_Squat'],
+    ['missing-focus-lift', 'Barbell_Squat', 'Barbell_Bench_Press_-_Medium_Grip'],
+  ])('uses the first eligible lift in the configured focus order %j', (...focusExerciseIds) => {
+    const expected = focusExerciseIds.find(id => id !== 'missing-focus-lift')!
+    const gen = generateWorkout(input({ day: 'full', plan: {
+      ...PLAN, equipment: ['barbell', 'body only'], sessionDurationMin: 90,
+      warmupSetsEnabled: false, circuitsSupersetsEnabled: false, focusExerciseIds,
+    } }))
+
+    expect(gen.exercises.map(exercise => exercise.exerciseId))
+      .toEqual(expect.arrayContaining(['Barbell_Squat', 'Barbell_Bench_Press_-_Medium_Grip']))
+    expect(gen.exercises[0]).toMatchObject({ exerciseId: expected, isFocus: true })
+    expect(gen.exercises.filter(exercise => exercise.isFocus)).toHaveLength(1)
+  })
+
   it('keeps prescriptions within sane bounds', () => {
     const gen = generateWorkout(input({ day: 'legs' }))
     for (const e of gen.exercises) {
