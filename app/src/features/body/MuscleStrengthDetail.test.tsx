@@ -130,7 +130,7 @@ describe('MuscleStrengthDetail', () => {
     const user = userEvent.setup()
     renderDetail()
 
-    await user.click(screen.getByRole('button', { name: '1Y' }))
+    await user.click(screen.getByRole('button', { name: '1Y, last year' }))
 
     expect(trendChartMocks.props).toEqual({ title: 'Strength score over time', weeks: 52 })
   })
