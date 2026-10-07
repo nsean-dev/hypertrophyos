@@ -111,7 +111,7 @@ export default function BodyMap({ recovery }: { recovery: MuscleRecoveryState[] 
         <Figure shapes={FRONT} byId={byId} label="Front" />
         <Figure shapes={BACK} byId={byId} label="Back" />
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted" aria-label="Recovery color key">
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted" role="group" aria-label="Recovery color key">
         <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: recoveryColor(0) }} aria-hidden="true" />Fatigued</span>
         <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: recoveryColor(50) }} aria-hidden="true" />Recovering</span>
         <span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-full" style={{ backgroundColor: recoveryColor(100) }} aria-hidden="true" />Ready</span>

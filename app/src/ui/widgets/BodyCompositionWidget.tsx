@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
@@ -54,6 +55,12 @@ function MetricTrend({
   color: string
 }) {
   const delta = formatDelta(trend.latest, trend.previous, suffix, toDisplay)
+  const trendDescriptionId = useId()
+  const firstTrendValue = trend.series[0]
+  const lastTrendValue = trend.series[trend.series.length - 1]
+  const trendDescription = firstTrendValue == null || lastTrendValue == null
+    ? `${label} trend`
+    : `${label} trend across ${trend.series.length} snapshots, from ${formatValue(firstTrendValue)} to ${formatValue(lastTrendValue)}`
   return (
     <div className="min-w-0 rounded-lg bg-base-deep p-3">
       <div className="flex items-baseline justify-between gap-2">
@@ -64,9 +71,17 @@ function MetricTrend({
         {trend.latest == null ? '—' : formatValue(trend.latest)}
       </p>
       {trend.series.length >= 2 ? (
-        <div className="mt-2 h-10" aria-label={`${label} trend`}>
-          <Sparkline values={trend.series} height={40} color={color} />
-        </div>
+        <>
+          <span id={trendDescriptionId} className="sr-only">{trendDescription}</span>
+          <div
+            className="mt-2 h-10"
+            role="img"
+            aria-label={`${label} trend`}
+            aria-describedby={trendDescriptionId}
+          >
+            <Sparkline values={trend.series} height={40} color={color} />
+          </div>
+        </>
       ) : (
         <p className="ol-secondary mt-2 text-muted-deep">Add another snapshot for a trend.</p>
       )}

@@ -410,7 +410,7 @@ export default function WorkoutHome() {
         <p className="eyebrow text-accent">Today</p>
         <h1 className="ol-screen-title mt-1 text-ink">Train</h1>
         <p className="mt-1 text-sm text-muted">Build a workout and log your sets.</p>
-        <div className="mt-3 flex flex-wrap items-center gap-2" aria-label="Today's plan schedule">
+        <div className="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Today's plan schedule">
           <span
             className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${
               scheduleContext.isTrainingDay
@@ -580,7 +580,7 @@ export default function WorkoutHome() {
               {sessionEquipmentMode === 'custom' && (
                 <div className="mt-3 rounded-lg border border-ink/8 bg-base-deep p-3">
                   <p className="text-xs text-muted-deep">Choose one or more equipment types for this workout only.</p>
-                  <div className="mt-2 flex flex-wrap gap-1.5" aria-label="Custom workout equipment choices">
+                  <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Custom workout equipment choices">
                     {sessionEquipmentOptions.map((equipment) => {
                       const selected = sessionEquipment.includes(equipment)
                       return (
