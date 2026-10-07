@@ -22,21 +22,24 @@ product description, not a jurisdiction-specific legal privacy policy.*
 ## Erasure
 
 - Settings offers a clearly destructive, explicitly confirmed action to erase user-owned training,
-  plan, settings, custom-exercise, body-metric, and progress-photo records on this browser origin.
-  It also clears the local rest-timer state and cancels the native rest alert after successful
-  deletion. Export remains available before erasure.
+  plan, settings, custom-exercise, body-metric, and progress-photo records from the active local
+  store. In a browser, identify it as this browser's data; in the iOS app, identify it as the app's
+  data on this iPhone. It also clears the local rest-timer state and cancels the native rest alert
+  after successful deletion. Export remains available before erasure.
 - Await any in-flight one-time legacy migration, clear the rest-timer key, remove the old
   `workout-app` database, then remove the current `hypertrophyos` database. If timer or legacy
   deletion fails, leave the current database
   intact so a later launch cannot silently re-import old data after a nominally successful wipe.
   Deleting the whole current database includes future user tables without a hard-coded table list.
 - On success, reload the app into first-run onboarding to clear in-memory custom content. On error,
-  do not claim success; advise closing other tabs and retrying. A pending action cannot be submitted
-  twice. A blocked IndexedDB deletion can wait without rejecting; after 10 seconds show a
-  close-other-tabs status, leave the operation pending, and never report success until it resolves.
-- This action cannot delete exported files, another browser/device's data, hosting logs, or public
-  service-worker/app assets. The notice and confirmation must say so; users can separately clear
-  all browser site data for this origin.
+  do not claim success; advise closing other tabs and retrying in a browser, or restarting the app
+  and retrying in iOS. A pending action cannot be submitted twice. A blocked IndexedDB deletion can
+  wait without rejecting; after 10 seconds show platform-appropriate guidance, leave the operation
+  pending, and never report success until it resolves.
+- This action cannot delete exported files, another browser/device's data, or hosting logs. In a
+  browser, it cannot clear public service-worker assets; users can separately clear all site data
+  for this origin. In iOS, bundled app files remain installed until the app itself is deleted. The
+  notice and confirmation must distinguish these platform details.
 
 ## Compatibility and verification
 
