@@ -30,6 +30,10 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Offline license notices (#73):** the required service-worker shell caches generated
+  third-party notices so a first Settings visit works offline.
+- **2026-10-07 — Ordered focus lifts (#78):** the generator puts the first eligible configured lift
+  first and keeps its existing fallback when no configured lift survives.
 - **2026-10-06 — Reactive analytics (#71, #72, #84):** mounted metrics refresh as time passes
   and custom definitions change; weekly-history windows follow the local calendar across DST.
 - **2026-10-06 — Completed-report integrity (#79, #81):** displayed reports react to set and

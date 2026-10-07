@@ -38,6 +38,9 @@ product description, not a jurisdiction-specific legal privacy policy.*
 
 ## Compatibility and verification
 
+- Settings' **Open-source licenses** page loads the generated third-party notices from the same
+  origin, and the service worker includes them in the required offline shell so a first visit works
+  offline.
 - A successful full-backup restore replaces the dataset and ends the previous rest session:
   clear the persisted timer and cancel its native alert, even if the restored workout has the same
   id or no timer record remains. Rejected backups and rolled-back restore transactions preserve
