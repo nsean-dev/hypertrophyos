@@ -87,6 +87,7 @@ function ChoiceField({
 
 function NumberField({
   label,
+  hint,
   value,
   min,
   max,
@@ -94,6 +95,7 @@ function NumberField({
   onChange,
 }: {
   label: string
+  hint?: string
   value: number
   min: number
   max: number
@@ -101,11 +103,14 @@ function NumberField({
   onChange: (value: number) => void
 }) {
   const inputId = useId()
+  const hintId = useId()
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label htmlFor={inputId} className="ol-row-label text-ink">{label}</label>
+      {hint && <p id={hintId} className="text-xs leading-5 text-muted-deep">{hint}</p>}
       <input
         id={inputId}
+        aria-describedby={hint ? hintId : undefined}
         type="number"
         inputMode="decimal"
         min={min}
@@ -369,6 +374,7 @@ export default function Onboarding() {
             </Field>
             <NumberField
               label={`Bodyweight (${units === 'kg' ? 'kilograms' : 'pounds'})`}
+              hint="Some starting loads for weighted lifts use this value when you have no history. Strength scores also account for bodyweight. Update it in Body as it changes."
               value={bodyweightDisplay()}
               min={0}
               max={units === 'kg' ? 1000 : 2205}
