@@ -84,6 +84,7 @@ export default function ActivityLogCard({
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
   const [removingExercise, setRemovingExercise] = useState(false)
   const removeLock = useRef(false)
+  const removeButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!timerRunning) return
@@ -107,6 +108,14 @@ export default function ActivityLogCard({
     // oxlint-disable-next-line react/set-state-in-effect -- syncs the duration draft from rounds loaded from the database
     setDuration(nextTargetDurationValue)
   }, [loggedRounds, setsLoaded, we.id, nextTargetDurationValue])
+
+  useEffect(() => {
+    if (rows.length === 0 && removeConfirmOpen) {
+      removeButtonRef.current?.focus()
+      // oxlint-disable-next-line react/set-state-in-effect -- clears the confirmation when its logged rows disappear
+      setRemoveConfirmOpen(false)
+    }
+  }, [removeConfirmOpen, rows.length])
 
   if (!exercise || mode == null) return null
   const lastWorking = [...rows].reverse().find((set) => !set.isWarmup)
@@ -142,10 +151,7 @@ export default function ActivityLogCard({
     try {
       await removeWorkoutExercise(we.id)
     } catch (err) {
-      reportError(err, 'Could not remove exercise', {
-        label: 'Retry',
-        onClick: () => void removeExercise(),
-      })
+      reportError(err, 'Could not remove exercise')
     } finally {
       removeLock.current = false
       setRemovingExercise(false)
@@ -159,6 +165,11 @@ export default function ActivityLogCard({
       return
     }
     void removeExercise()
+  }
+
+  function cancelRemoveExercise() {
+    setRemoveConfirmOpen(false)
+    removeButtonRef.current?.focus()
   }
 
   function startOrPauseTimer() {
@@ -320,6 +331,7 @@ export default function ActivityLogCard({
           size="none"
           radius="md"
           type="button"
+          ref={removeButtonRef}
           onClick={requestRemoveExercise}
           className="shrink-0 text-xs"
           disabled={!setsLoaded || saving || removingExercise}
@@ -336,7 +348,7 @@ export default function ActivityLogCard({
           confirmLabel="Remove exercise and entries"
           busy={removingExercise}
           disabled={saving}
-          onCancel={() => setRemoveConfirmOpen(false)}
+          onCancel={cancelRemoveExercise}
           onConfirm={() => void removeExercise()}
         />
       )}
