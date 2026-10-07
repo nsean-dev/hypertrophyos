@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import {
+MAX_MACHINE_EXERCISES_PER_STATION,
 MAX_MACHINE_STATION_PROFILES,
 normalizeMachineStationProfiles,
 } from '../../lib/machineStations'
@@ -59,6 +60,37 @@ export function MachineStationEditor({
 
   function updateStation(id: string, patch: Partial<MachineStationProfile>) {
     update(profiles.map((profile) => profile.id === id ? { ...profile, ...patch } : profile))
+  }
+
+  function toggleMachineExercise(stationId: string, exerciseId: string, checked: boolean) {
+    const profile = profiles.find((item) => item.id === stationId)
+    if (!profile) return
+
+    if (!checked) {
+      if (profile.exerciseIds.length <= 1) return
+      updateStation(stationId, {
+        exerciseIds: profile.exerciseIds.filter((id) => id !== exerciseId),
+      })
+      return
+    }
+
+    if (profile.exerciseIds.includes(exerciseId)
+      || profile.exerciseIds.length >= MAX_MACHINE_EXERCISES_PER_STATION) return
+
+    const previousStation = profiles.find((item) =>
+      item.id !== stationId && item.exerciseIds.includes(exerciseId),
+    )
+    if (previousStation?.exerciseIds.length === 1
+      && !confirm(
+        `This is the only exercise mapped to ${previousStation.name}. Moving it will remove that station and its stack settings. Continue?`,
+      )) return
+
+    update(profiles.map((item) => ({
+      ...item,
+      exerciseIds: item.id === stationId
+        ? [...item.exerciseIds, exerciseId]
+        : item.exerciseIds.filter((id) => id !== exerciseId),
+    })))
   }
 
   return (
@@ -129,25 +161,47 @@ export function MachineStationEditor({
                 Remove
               </Button>
             </div>
-            <label className="mt-3 block text-xs font-semibold text-ink" htmlFor={`machine-station-exercises-${profile.id}`}>
-              Machine exercises
-            </label>
-            <select
-              id={`machine-station-exercises-${profile.id}`}
-              multiple
-              size={Math.min(6, Math.max(3, stationExercises.length))}
-              value={profile.exerciseIds}
-              onChange={(event) => updateStation(profile.id, {
-                exerciseIds: Array.from(event.currentTarget.selectedOptions, (option) => option.value),
-              })}
-              aria-label={`Machine exercises for ${profile.name}`}
-              className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-2 py-1 text-sm text-ink"
+            <fieldset
+              className="mt-3"
+              aria-describedby={`machine-station-exercise-hint-${profile.id}`}
             >
-              {stationExercises.map((exercise) => (
-                <option key={exercise.id} value={exercise.id}>{exercise.name}</option>
-              ))}
-            </select>
-            <p className="ol-secondary mt-1 leading-4 text-muted-deep">Hold Ctrl/Command to select more than one exercise. A mapped exercise is removed from any later station.</p>
+              <legend className="text-xs font-semibold text-ink">
+                Machine exercises for {profile.name}
+              </legend>
+              <div className="mt-1 max-h-48 overflow-y-auto rounded-lg border border-ink/10 bg-base-deep p-1">
+                {stationExercises.map((exercise) => {
+                  const selected = profile.exerciseIds.includes(exercise.id)
+                  const disabled = selected
+                    ? profile.exerciseIds.length <= 1
+                    : profile.exerciseIds.length >= MAX_MACHINE_EXERCISES_PER_STATION
+                  return (
+                    <label
+                      key={exercise.id}
+                      className={`flex min-h-11 items-center gap-3 rounded-md px-2.5 text-sm ${
+                        disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-surface-2'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selected}
+                        disabled={disabled}
+                        onChange={(event) => toggleMachineExercise(profile.id, exercise.id, event.target.checked)}
+                        className="h-5 w-5 shrink-0 accent-brand"
+                      />
+                      <span className="min-w-0 flex-1 text-ink">{exercise.name}</span>
+                    </label>
+                  )
+                })}
+              </div>
+              <p
+                id={`machine-station-exercise-hint-${profile.id}`}
+                className="ol-secondary mt-1 leading-4 text-muted-deep"
+              >
+                {profile.exerciseIds.length} selected. Choose up to {MAX_MACHINE_EXERCISES_PER_STATION};
+                an exercise can belong to one station, and selecting it here moves it from another.
+                Moving a station’s last exercise asks before removing its stack settings.
+              </p>
+            </fieldset>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               <div>
                 <label className="text-xs font-semibold text-ink" htmlFor={`machine-station-loads-${profile.id}`}>
