@@ -1406,6 +1406,10 @@ describe('PlanScreen plan input edges', () => {
 
       expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move day up' })).toBeDisabled()
       expect(rowFor('Day 3: Accessory day').getByRole('button', { name: 'Move day down' })).toBeDisabled()
+      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Move day down' }))
+        .toHaveClass('h-11', 'w-11')
+      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Delete day' }))
+        .toHaveClass('h-11', 'w-11')
 
       await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Edit exercises' }))
       expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
@@ -1542,6 +1546,10 @@ describe('PlanScreen plan input edges', () => {
 
       await user.click(screen.getByRole('button', { name: 'Days' }))
       await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+      expect(screen.getByRole('button', { name: 'Move Barbell Bench Press down' }))
+        .toHaveClass('h-11', 'w-11')
+      expect(screen.getByRole('button', { name: 'Remove Barbell Bench Press from program day' }))
+        .toHaveClass('h-11', 'w-11')
       await user.click(screen.getByRole('button', { name: 'Move Barbell Bench Press down' }))
       await waitFor(() => {
         expect(mocks.moveProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1', 1)
