@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, DEFAULT_SETTINGS, migrateLegacyDatabase } from './db/db'
 import Layout from './ui/Layout'
 import LoadingState from './ui/LoadingState'
+import NumericKeyboardDismiss from './ui/NumericKeyboardDismiss'
 
 const WorkoutHome = lazy(() => import('./features/workout/WorkoutHome'))
 const ActiveWorkout = lazy(() => import('./features/workout/ActiveWorkout'))
@@ -68,8 +69,12 @@ function AppContent() {
   const effectiveSettings = settings
     ? { ...DEFAULT_SETTINGS, ...settings, id: 'singleton' as const }
     : DEFAULT_SETTINGS
-  if (effectiveSettings.onboardingCompletedAt == null) return <Onboarding />
-  return <RouterProvider router={router} />
+  return (
+    <>
+      {effectiveSettings.onboardingCompletedAt == null ? <Onboarding /> : <RouterProvider router={router} />}
+      <NumericKeyboardDismiss />
+    </>
+  )
 }
 
 export default function App() {
