@@ -62,6 +62,11 @@ PWA and as the Capacitor App Store app built from the same code (`../NATIVE_IOS.
 Keep the PWA responsive and offline-capable across devices; do not silently convert
 the web app to a different native stack.
 
+**Mobile numeric entry:** numeric inputs throughout onboarding, workouts, planning, body tracking,
+exercise preferences, and Settings expose a **Done** action on iOS. Done dismisses the number pad by
+blurring the field; it does not submit a new record. Existing edits retain their current blur-to-save
+behavior, while unsaved form drafts remain explicit until the user activates their save action.
+
 ```
 ┌─────────────────────────────────────────────┐
 │ UI layer  (4 tabs + plan config + logging)   │

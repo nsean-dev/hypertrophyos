@@ -30,7 +30,7 @@ import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
 import { endRestForWorkout } from '../../lib/restSession'
 import { hapticSetLogged } from '../../lib/haptics'
-import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
 const UNRESOLVED_WORKOUT = Symbol('unresolved active workout')

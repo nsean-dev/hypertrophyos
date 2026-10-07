@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import {
 MAX_MACHINE_EXERCISES_PER_STATION,
 MAX_MACHINE_STATION_PROFILES,
@@ -224,6 +225,8 @@ export function MachineStationEditor({
                   id={`machine-station-step-${profile.id}`}
                   type="number"
                   inputMode="decimal"
+                  enterKeyHint="done"
+                  onKeyDown={dismissNumericKeyboardOnEnter}
                   min={kgForEditing(0.25, units)}
                   max={kgForEditing(50, units)}
                   step={units === 'kg' ? 0.25 : 0.5}

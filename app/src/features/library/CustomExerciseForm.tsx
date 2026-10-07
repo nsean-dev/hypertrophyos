@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { EQUIPMENT } from '../../db/content'
 import { createCustomExercise, updateCustomExercise } from '../../db/operations'
 import { MUSCLE_GROUPS } from '../../lib/muscleMap'
@@ -254,6 +255,8 @@ export default function CustomExerciseForm({ initial, onSaved, onCancel }: Custo
               max="125"
               step="0.5"
               inputMode="decimal"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               value={bodyweightPercent}
               onChange={(event) => setBodyweightPercent(event.target.value)}
               placeholder="Default"

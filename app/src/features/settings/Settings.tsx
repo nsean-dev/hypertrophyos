@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { Link } from 'react-router'
 import { isNativeApp } from '../../lib/platform'
 import { saveExportText } from '../../lib/saveExport'
@@ -357,6 +358,8 @@ export default function Settings({
           <input
             type="number"
             inputMode="decimal"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label="Default rest (seconds)"
             min={0}
             max={3600}
@@ -379,6 +382,8 @@ export default function Settings({
             key={settings.units}
             type="number"
             inputMode="decimal"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}
             min={0}
             max={settings.units === 'kg' ? 1000 : 2205}

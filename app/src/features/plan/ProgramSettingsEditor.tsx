@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { MAX_FOCUS_EXERCISES } from '../../db/db'
 import {
 PROGRAM_DEPRIORITIZED_LIMIT,
@@ -66,6 +67,8 @@ export function ProgramSettingsEditor({
             aria-label={`Program cycles for ${program.name}`}
             type="number"
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             min={1}
             max={52}
             value={cycleCount}
@@ -79,6 +82,8 @@ export function ProgramSettingsEditor({
             aria-label={`Program workouts per week for ${program.name}`}
             type="number"
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             min={1}
             max={14}
             value={workoutsPerWeek}
@@ -95,6 +100,8 @@ export function ProgramSettingsEditor({
             aria-label={`Program workout time budget for ${program.name}`}
             type="number"
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             min={10}
             max={180}
             step={5}

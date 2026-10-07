@@ -1,7 +1,7 @@
 import { newBoutDraft, type BoutDraft, type GroupedSetType } from '../../lib/groupedSet'
 import type { Units } from '../../types'
 import { Button } from '../../ui'
-import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 
 export function BoutFields({ draft, onChange, context, units }: {
   draft: BoutDraft

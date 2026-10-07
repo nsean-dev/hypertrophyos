@@ -23,7 +23,7 @@ import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import GroupedSetDraftEditor from './GroupedSetDraftEditor'
 import SetSegmentEditor from './SetSegmentEditor'
-import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 import { resolveLoggedRepsAndWeight } from './setDraft'
 

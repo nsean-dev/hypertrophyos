@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
 import type {
   ProgramPrescriptionScope,
   TemplateExercisePrescriptionPatch,
@@ -247,6 +248,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={1}
           step={1}
           value={draft.targetSets}
@@ -260,6 +263,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={0}
           max={10}
           step={1}
@@ -276,6 +281,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={1}
           step={1}
           value={draft.targetReps}
@@ -290,6 +297,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={1}
           step={1}
           value={draft.minReps}
@@ -305,6 +314,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={1}
           step={1}
           value={draft.maxReps}
@@ -361,6 +372,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={0}
           step={0.25}
           value={draft.targetWeightKg}
@@ -384,6 +397,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={1}
           step={1}
           value={draft.targetDurationS}
@@ -426,6 +441,8 @@ export function TemplatePrescriptionForm({
                     <input
                       type="number"
                       inputMode="decimal"
+                      enterKeyHint="done"
+                      onKeyDown={dismissNumericKeyboardOnEnter}
                       min={1}
                       step={1}
                       value={warmup.reps}
@@ -444,6 +461,8 @@ export function TemplatePrescriptionForm({
                     <input
                       type="number"
                       inputMode="decimal"
+                      enterKeyHint="done"
+                      onKeyDown={dismissNumericKeyboardOnEnter}
                       min={0}
                       step={0.25}
                       value={warmup.weightKg}
@@ -483,6 +502,8 @@ export function TemplatePrescriptionForm({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={0}
           step={5}
           value={draft.restSeconds}
@@ -498,6 +519,8 @@ export function TemplatePrescriptionForm({
             <input
               type="text"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               value={draft.roundDurationsS}
               aria-label={`Round durations for ${exerciseName}`}
               onChange={(e) => change('roundDurationsS', e.target.value)}
@@ -510,6 +533,8 @@ export function TemplatePrescriptionForm({
             <input
               type="text"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               value={draft.roundRestSeconds}
               aria-label={`Round rest for ${exerciseName}`}
               onChange={(e) => change('roundRestSeconds', e.target.value)}
