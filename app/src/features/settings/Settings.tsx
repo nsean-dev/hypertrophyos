@@ -256,10 +256,14 @@ export default function Settings({
     }
   }
 
-  async function eraseThisBrowserData() {
+  async function eraseLocalData() {
     if (erasePendingRef.current) return
+    const storageLocation = native ? 'the HypertrophyOS app on this iPhone' : 'this browser'
+    const confirmationFollowUp = native
+      ? ''
+      : ' Close other HypertrophyOS tabs first.'
     if (!confirm(
-      'Erase all locally stored HypertrophyOS data from this browser, including workouts and sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos? Close other HypertrophyOS tabs first. This cannot be undone without a downloaded backup. Other devices, downloaded backups, host logs, and cached public app assets are not deleted.',
+      `Erase all locally stored HypertrophyOS data from ${storageLocation}, including workouts and sets, plans, saved programs and templates, gym profiles and equipment, exercise feedback, settings, custom exercises, body measurements, and progress photos?${confirmationFollowUp} This cannot be undone without a downloaded backup. Other devices, downloaded backups, host logs, and cached public app assets are not deleted.`,
     )) return
 
     erasePendingRef.current = true
@@ -273,7 +277,9 @@ export default function Settings({
       await eraseLocalUserData()
     } catch (err) {
       reportError(err, 'Could not erase local data')
-      setEraseMessage('Could not finish erasing local data. Close other HypertrophyOS tabs, check this browser’s data, and retry or clear this site’s data in browser settings.')
+      setEraseMessage(native
+        ? 'Could not finish erasing app data. Restart HypertrophyOS, then retry.'
+        : 'Could not finish erasing local data. Close other HypertrophyOS tabs, check this browser’s data, and retry or clear this site’s data in browser settings.')
       setEraseWaiting(false)
       erasePendingRef.current = false
       setErasingLocalData(false)
@@ -601,8 +607,9 @@ export default function Settings({
       <section className="flex flex-col gap-3" aria-labelledby="data-privacy-heading">
         <h2 id="data-privacy-heading" className="ol-card-title text-muted">Your data &amp; privacy</h2>
         <p className="text-xs leading-5 text-muted-deep">
-          Training and body data are stored in this browser. You can download a backup; full
-          backups include progress photos. Read the same-origin data notice for storage and hosting details.
+          Training and body data are stored {native ? 'inside this app on this iPhone' : 'in this browser'}.
+          {' '}You can download a backup; full backups include progress photos. Read the data handling
+          notice for storage and hosting details.
         </p>
         <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
           How HypertrophyOS handles data
@@ -611,18 +618,21 @@ export default function Settings({
           Open-source licenses
         </Link>
         <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
-          <h3 className="text-sm font-semibold text-ink">Erase this browser’s data</h3>
+          <h3 className="text-sm font-semibold text-ink">
+            {native ? 'Erase this app’s data' : 'Erase this browser’s data'}
+          </h3>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
             Export a backup first if you want to keep your records. This removes all local user
             records, including workouts, saved programs, gym profiles, and photos. It cannot remove
-            downloaded backups, other devices' data, or host logs. Close other HypertrophyOS tabs first.
+            downloaded backups, other devices' data, or host logs.
+            {native ? '' : ' Close other HypertrophyOS tabs first.'}
           </p>
           <Button
             variant="danger"
             size="sm"
             radius="lg"
             type="button"
-            onClick={() => void eraseThisBrowserData()}
+            onClick={() => void eraseLocalData()}
             disabled={erasingLocalData}
             className="mt-3"
           >
@@ -630,8 +640,9 @@ export default function Settings({
           </Button>
           {eraseWaiting && (
             <p role="status" className="mt-2 text-xs text-muted-deep">
-              Still waiting for this browser to release the data. Close other HypertrophyOS tabs
-              and keep this one open; the erase will finish when the browser allows it.
+              {native
+                ? 'Still waiting for app storage to release the data. Keep this screen open; the erase will finish when storage allows it.'
+                : 'Still waiting for this browser to release the data. Close other HypertrophyOS tabs and keep this one open; the erase will finish when the browser allows it.'}
             </p>
           )}
           {eraseMessage && <p role="alert" className="mt-2 text-xs text-danger">{eraseMessage}</p>}

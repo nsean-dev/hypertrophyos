@@ -917,4 +917,39 @@ describe('Settings in the native iOS app', () => {
     expect(screen.queryByRole('button', { name: 'Clear saved exercise photos' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Export backup' })).toBeVisible()
   })
+
+  it('uses app-specific privacy and erase copy in the iPhone app', async () => {
+    mocks.native = true
+    const confirmMock = vi.fn().mockReturnValue(false)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+    render(<Settings />)
+
+    expect(screen.getByText(/Training and body data are stored inside this app on this iPhone/)).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Erase this app’s data' })).toBeVisible()
+    expect(screen.getByText(/It cannot remove downloaded backups, other devices' data, or host logs\./)).toBeVisible()
+    expect(screen.queryByText(/this browser|other HypertrophyOS tabs|browser settings/i)).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Erase local data' }))
+    expect(confirmMock.mock.calls[0]?.[0]).toContain('from the HypertrophyOS app on this iPhone')
+    expect(confirmMock.mock.calls[0]?.[0]).not.toContain('browser')
+    expect(mocks.eraseLocalData).not.toHaveBeenCalled()
+  })
+
+  it('gives app-specific guidance when native erasure fails', async () => {
+    mocks.native = true
+    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
+    mocks.eraseLocalData.mockRejectedValueOnce(new Error('database blocked'))
+    const onErased = vi.fn()
+    const user = userEvent.setup()
+    render(<Settings onLocalDataErased={onErased} />)
+
+    await user.click(screen.getByRole('button', { name: 'Erase local data' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not finish erasing app data. Restart HypertrophyOS, then retry.',
+    )
+    expect(screen.getByRole('alert')).not.toHaveTextContent(/browser|tabs/i)
+    expect(onErased).not.toHaveBeenCalled()
+  })
 })
