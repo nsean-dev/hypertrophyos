@@ -18,7 +18,7 @@ import type { ExerciseSet, WorkoutExercise } from '../../types'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import ExerciseRemovalConfirmation from './ExerciseRemovalConfirmation'
-import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 
 interface ActivityLogCardProps {
   we: WorkoutExercise

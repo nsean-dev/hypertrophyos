@@ -1,4 +1,5 @@
 import { useRef, useState, type ChangeEvent } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { saveExportText } from '../../lib/saveExport'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useNavigate, NavLink } from 'react-router'
@@ -550,6 +551,8 @@ export default function WorkoutHome() {
                   <input
                     type="number"
                     inputMode="decimal"
+                    enterKeyHint="done"
+                    onKeyDown={dismissNumericKeyboardOnEnter}
                     min={10}
                     max={180}
                     step={5}

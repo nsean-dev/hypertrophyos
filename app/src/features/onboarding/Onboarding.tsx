@@ -1,4 +1,5 @@
 import { useId, useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { completeOnboarding } from '../../db/db'
 import { EQUIPMENT } from '../../db/content'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
@@ -113,6 +114,8 @@ function NumberField({
         aria-describedby={hint ? hintId : undefined}
         type="number"
         inputMode="decimal"
+        enterKeyHint="done"
+        onKeyDown={dismissNumericKeyboardOnEnter}
         min={min}
         max={max}
         step={step}

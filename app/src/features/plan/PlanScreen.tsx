@@ -1,4 +1,5 @@
 import { useEffect,useRef,useState,type ChangeEvent } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { saveExportText } from '../../lib/saveExport'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { usePlanConfig,useSettings } from '../../ui/hooks'
@@ -471,6 +472,8 @@ export default function PlanScreen() {
             <input
               type="number"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               aria-label="Workouts per week"
               min={1}
               max={14}
@@ -486,6 +489,8 @@ export default function PlanScreen() {
             <input
               type="number"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               aria-label="Workout time budget (minutes)"
               min={10}
               max={180}
@@ -690,6 +695,8 @@ export default function PlanScreen() {
             key={`${units}:${plan.loadingIncrementKg}`}
             type="number"
             inputMode="decimal"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label={`Loading increment (${unitName})`}
             min={toDisplay(0.25)}
             max={toDisplay(50)}
@@ -810,6 +817,8 @@ export default function PlanScreen() {
               key={`${units}:${plan.barWeightKg}`}
               type="number"
               inputMode="decimal"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               aria-label={`Bar weight (${unitName})`}
               min={toDisplay(1)}
               max={toDisplay(100)}

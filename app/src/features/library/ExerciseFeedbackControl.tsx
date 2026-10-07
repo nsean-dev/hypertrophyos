@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import {
   getExerciseFeedback,
@@ -137,6 +138,8 @@ export default function ExerciseFeedbackControl({
               max={MAX_REST_SECONDS}
               step={15}
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               value={restDraft}
               onChange={(event) => setRestDraft(event.target.value)}
               placeholder="Use Settings default"

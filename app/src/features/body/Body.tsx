@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { Link, useSearchParams } from 'react-router'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../../db/db'
@@ -253,6 +254,8 @@ function BodyMetricInputField({
         <input
           type="number"
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           min={0}
           max={max}
           step={0.1}

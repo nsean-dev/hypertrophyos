@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import {
 createGeneratedProgram,
 createProgramFromScratch,
@@ -181,6 +182,8 @@ export function ProgramCreator({
           <input
             type="number"
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label="New program cycles"
             min={1}
             max={52}
@@ -252,6 +255,8 @@ export function ProgramCreator({
           <input
             type="number"
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label="New program workouts per week"
             min={1}
             max={14}
@@ -267,6 +272,8 @@ export function ProgramCreator({
           <input
             type="number"
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label="New program workout time budget (minutes)"
             min={10}
             max={180}
