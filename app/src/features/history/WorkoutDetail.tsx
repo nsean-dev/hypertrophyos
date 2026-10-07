@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { saveExportText, saveExportBlob } from '../../lib/saveExport'
+import { saveExportText, saveExportBlob, shareText } from '../../lib/saveExport'
 import { isNativeApp } from '../../lib/platform'
 import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -256,6 +256,11 @@ export default function WorkoutDetail() {
   async function shareReport() {
     try {
       const textReport = await reportText()
+      if (native) {
+        const result = await shareText(`${workout.name} report`, textReport)
+        setShareStatus(result === 'completed' ? 'Shared' : 'Share canceled')
+        return
+      }
       const shareNavigator = navigator as Navigator & {
         share?: (data: { title: string; text: string }) => Promise<void>
       }

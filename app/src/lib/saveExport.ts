@@ -41,6 +41,17 @@ async function nativeShare(filename: string, write: () => Promise<{ uri: string 
   }
 }
 
+/** Share user-requested plain text through the native share sheet (for example, a workout report). */
+export async function shareText(title: string, text: string): Promise<ExportResult> {
+  try {
+    await Share.share({ title, text })
+    return 'completed'
+  } catch (err) {
+    if (err instanceof Error && /cancel/i.test(err.message)) return 'cancelled'
+    throw err
+  }
+}
+
 export async function saveExportText(filename: string, text: string, type: string): Promise<ExportResult> {
   if (!Capacitor.isNativePlatform()) {
     browserDownload(filename, new Blob([text], { type }))
