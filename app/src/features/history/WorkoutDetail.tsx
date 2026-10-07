@@ -241,8 +241,16 @@ export default function WorkoutDetail() {
   }
 
   async function copyReport() {
+    let textReport: string
     try {
-      const textReport = await reportText()
+      textReport = await reportText()
+    } catch (err) {
+      reportError(err, 'Could not prepare workout report', { label: 'Retry', onClick: () => void copyReport() })
+      setCopyStatus('Report copy failed. Your workout and report data are safe; try again.')
+      return
+    }
+
+    try {
       if (native) {
         await Clipboard.write({ string: textReport })
       } else if (navigator.clipboard) {
