@@ -119,10 +119,10 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 
 ## Numeric keyboard dismissal
 
-- On iOS, numeric set, activity, grouped-bout, and rest-override fields offer a **Done** keyboard
-  action. Activating it blurs the focused field and dismisses the number pad; it does not submit a
-  new set. Existing logged-row edits still save on blur, and new set drafts remain explicit until
-  the lifter taps the logging action.
+- On iOS, numeric fields expose a visible **Done** control above the number pad because the decimal
+  and number keypads do not provide a return key. Tapping it blurs the focused field and dismisses
+  the keyboard; it does not submit a new set. Existing logged-row edits still save on blur, and new
+  set drafts remain explicit until the lifter taps the logging action.
 
 ## Target RIR during logging
 
