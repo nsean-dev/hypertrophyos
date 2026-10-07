@@ -29,6 +29,18 @@ export default function TrendChart({
   const current = values.length ? values[values.length - 1] : 0
   const pr = values.reduce((m, v) => Math.max(m, v), 0)
   const avg = values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0
+  const hasTrend = series !== undefined && values.length >= 2
+  const formattedCurrent = hasTrend ? format(current) : ''
+  const formattedAverage = hasTrend ? format(avg) : ''
+  const formattedPersonalRecord = hasTrend ? format(pr) : ''
+  const formattedStart = hasTrend ? format(values[0]) : ''
+  const direction = current > values[0] ? 'rose' : current < values[0] ? 'fell' : null
+  const trendChangeSummary = direction
+    ? `${direction} from ${formattedStart} to ${formattedCurrent}`
+    : `stayed level at ${formattedCurrent}`
+  const chartLabel = hasTrend
+    ? `${title} line chart. ${values.length} training days; ${trendChangeSummary}.`
+    : ''
 
   return (
     <div className="ol-card p-4">
@@ -69,18 +81,20 @@ export default function TrendChart({
         />
       ) : (
         <>
-          <Sparkline values={values} />
+          <div role="img" aria-label={chartLabel}>
+            <Sparkline values={values} />
+          </div>
           <div className="mt-3 grid grid-cols-3 gap-2 text-center">
             <div>
-              <p className="ol-numeric-readout text-ink">{format(current)}</p>
+              <p className="ol-numeric-readout text-ink">{formattedCurrent}</p>
               <p className="ol-secondary text-muted">Current</p>
             </div>
             <div>
-              <p className="ol-numeric-readout text-ink">{format(avg)}</p>
+              <p className="ol-numeric-readout text-ink">{formattedAverage}</p>
               <p className="ol-secondary text-muted">Average</p>
             </div>
             <div>
-              <p className="ol-numeric-readout text-brand">{format(pr)}</p>
+              <p className="ol-numeric-readout text-brand">{formattedPersonalRecord}</p>
               <p className="ol-secondary text-muted">Personal record</p>
             </div>
           </div>
