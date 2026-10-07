@@ -374,7 +374,7 @@ export default function Onboarding() {
             </Field>
             <NumberField
               label={`Bodyweight (${units === 'kg' ? 'kilograms' : 'pounds'})`}
-              hint="Used to estimate starting loads for bodyweight lifts and calculate strength scores. Update it in Body as it changes."
+              hint="Some starting loads for weighted lifts use this value when you have no history. Strength scores also account for bodyweight. Update it in Body as it changes."
               value={bodyweightDisplay()}
               min={0}
               max={units === 'kg' ? 1000 : 2205}
