@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Feature-build review evidence (#128):** require implementation/spec evidence for product claims and platform-specific support.
 - **2026-10-07 — Visible numeric-keyboard dismissal (#129):** add an iOS Done control that blurs the
   active field without submitting or discarding its draft.
 - **2026-10-07 — App-wide numeric input hints (#127):** extend numeric keyboard hints to app forms;
