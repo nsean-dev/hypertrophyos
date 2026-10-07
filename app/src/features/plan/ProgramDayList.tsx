@@ -267,7 +267,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                           : template.isRestDay === true ? 'Mark training day' : 'Mark rest day'}
                       </Button>
                     )}
-                  {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
+                  {/* Icon-only actions keep 44px hit areas for touch use. */}
                   <button
                     type="button"
                     onClick={() => {
@@ -276,11 +276,10 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     disabled={disabled || index === 0}
                     aria-label="Move day up"
                     title="Move day up"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
                   >
                     <ChevronUpIcon className="h-4 w-4" />
                   </button>
-                  {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
                   <button
                     type="button"
                     onClick={() => {
@@ -289,7 +288,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     disabled={disabled || index === days.length - 1}
                     aria-label="Move day down"
                     title="Move day down"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
                   >
                     <ChevronDownIcon className="h-4 w-4" />
                   </button>
@@ -315,7 +314,6 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                   >
                     {busyDay === `rename:${template.id}` ? 'Renaming...' : 'Rename'}
                   </Button>
-                  {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
                   <button
                     type="button"
                     onClick={() => {
@@ -324,7 +322,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     disabled={disabled || days.length <= 1}
                     aria-label="Delete day"
                     title="Delete day"
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-danger disabled:opacity-30"
+                    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-danger disabled:opacity-30"
                   >
                     <TrashIcon className="h-4 w-4" />
                   </button>
