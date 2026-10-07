@@ -105,6 +105,15 @@ const num = parseFinite
 /** Finite, non-negative decimal or null (reps, weight, distance, duration). */
 const nonNeg = parseNonNegative
 
+/** Reject dates whose month/day pair is invalid instead of letting Date.parse normalize them. */
+function isValidCalendarDate(year: number, month: number, day: number): boolean {
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false
+  if (month < 1 || month > 12 || day < 1) return false
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+  const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+  return day <= daysInMonth[month - 1]
+}
+
 /**
  * Parse an exported date "2026-06-23 23:00:45 +0000" into epoch ms, or null
  * if unparseable. Returning null (not 0) lets the importer skip-and-count bad
@@ -116,18 +125,33 @@ export function parseExportDate(raw: string): number | null {
   // Convert "YYYY-MM-DD HH:MM:SS +0000" -> ISO "YYYY-MM-DDTHH:MM:SS+00:00"
   const m = t.match(/^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) ([+-]\d{2})(\d{2})$/)
   if (m) {
+    const dateParts = m[1].match(/^(\d{4})-(\d{2})-(\d{2})$/)
+    if (!dateParts || !isValidCalendarDate(Number(dateParts[1]), Number(dateParts[2]), Number(dateParts[3]))) {
+      return null
+    }
     const iso = `${m[1]}T${m[2]}${m[3]}:${m[4]}`
     const ms = Date.parse(iso)
     if (Number.isFinite(ms)) return ms
+    return null
   }
   // Only trust the lenient Date.parse fallback when the string actually LOOKS like
   // a date (ISO YYYY-MM-DD or slash M/D/Y). Otherwise bare tokens like "1970",
   // "70", or "0" sneak through Date.parse into a phantom ~1970 session, uncounted.
-  if (/\d{4}-\d{1,2}-\d{1,2}/.test(t) || /\d{1,2}\/\d{1,2}\/\d{2,4}/.test(t)) {
-    const fallback = Date.parse(t)
-    if (Number.isFinite(fallback)) return fallback
+  const isoDate = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?=$|[T\s])/)
+  if (isoDate) {
+    if (!isValidCalendarDate(Number(isoDate[1]), Number(isoDate[2]), Number(isoDate[3]))) return null
+  } else {
+    const slashDate = t.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?=$|[,\sT])/)
+    if (!slashDate) return null
+    const shortYear = slashDate[3].length === 2
+    const rawYear = Number(slashDate[3])
+    // Date.parse maps slash-form years 00–49 to 2000–2049 and 50–99 to 1950–1999.
+    const year = shortYear ? (rawYear <= 49 ? 2000 + rawYear : 1900 + rawYear) : rawYear
+    if (!isValidCalendarDate(year, Number(slashDate[1]), Number(slashDate[2]))) return null
   }
-  return null
+
+  const fallback = Date.parse(t)
+  return Number.isFinite(fallback) ? fallback : null
 }
 
 /** Format epoch ms back to the export's "YYYY-MM-DD HH:MM:SS +0000" (UTC). */
