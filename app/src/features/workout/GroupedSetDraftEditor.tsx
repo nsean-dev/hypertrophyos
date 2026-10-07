@@ -1,6 +1,7 @@
 import { newBoutDraft, type BoutDraft, type GroupedSetType } from '../../lib/groupedSet'
 import type { Units } from '../../types'
 import { Button } from '../../ui'
+import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
 
 export function BoutFields({ draft, onChange, context, units }: {
   draft: BoutDraft
@@ -24,6 +25,8 @@ export function BoutFields({ draft, onChange, context, units }: {
             value={draft[field]}
             onChange={(event) => onChange({ ...draft, [field]: event.target.value })}
             inputMode={inputMode}
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             className="mt-1 min-h-11 w-full min-w-0 rounded-lg border border-ink/10 bg-base-deep px-2 py-2 text-sm text-ink"
           />
         </label>

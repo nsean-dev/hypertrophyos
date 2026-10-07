@@ -117,6 +117,13 @@ set that would still have neither reps nor weight is refused rather than stored 
 Guided quick-log buttons keep their explicit values (for example "8 reps (no weight)").
 Implemented once in `features/workout/setDraft.ts` and used by both the standard and guided cards.
 
+## Numeric keyboard dismissal
+
+- On iOS, numeric set, activity, grouped-bout, and rest-override fields offer a **Done** keyboard
+  action. Activating it blurs the focused field and dismisses the number pad; it does not submit a
+  new set. Existing logged-row edits still save on blur, and new set drafts remain explicit until
+  the lifter taps the logging action.
+
 ## Target RIR during logging
 
 - A rep-based workout slot may carry one optional `targetRir` from 0 through 10 for each
