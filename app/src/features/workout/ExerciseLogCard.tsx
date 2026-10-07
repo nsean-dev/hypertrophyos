@@ -1,4 +1,4 @@
-import { Fragment, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link } from 'react-router'
 import { db } from '../../db/db'
@@ -92,6 +92,7 @@ export default function ExerciseLogCard({
   const [removeConfirmOpen, setRemoveConfirmOpen] = useState(false)
   const [removingExercise, setRemovingExercise] = useState(false)
   const removeLock = useRef(false)
+  const removeButtonRef = useRef<HTMLButtonElement>(null)
 
   const replacementAsOf = Date.now()
   const replacementCandidates = useMemo(() => {
@@ -105,8 +106,16 @@ export default function ExerciseLogCard({
     })
   }, [exercise, feedbackRows, plan, recentExerciseTimestampsById, replacementAsOf])
 
-  if (!exercise) return null
   const rows = sets ?? []
+  useEffect(() => {
+    if (rows.length === 0 && removeConfirmOpen) {
+      removeButtonRef.current?.focus()
+      // oxlint-disable-next-line react/set-state-in-effect -- clears the confirmation when its logged rows disappear
+      setRemoveConfirmOpen(false)
+    }
+  }, [removeConfirmOpen, rows.length])
+
+  if (!exercise) return null
   const groupedBoutCount = rows.reduce((count, set) => count + (segmentsBySet.get(set.id)?.length ?? 0), 0)
   const lastWorking = [...rows].reverse().find((s) => {
     const setType = effectiveSetType(s)
@@ -298,10 +307,7 @@ export default function ExerciseLogCard({
     try {
       await removeWorkoutExercise(we.id)
     } catch (err) {
-      reportError(err, 'Could not remove exercise', {
-        label: 'Retry',
-        onClick: () => void removeExercise(),
-      })
+      reportError(err, 'Could not remove exercise')
     } finally {
       removeLock.current = false
       setRemovingExercise(false)
@@ -315,6 +321,11 @@ export default function ExerciseLogCard({
       return
     }
     void removeExercise()
+  }
+
+  function cancelRemoveExercise() {
+    setRemoveConfirmOpen(false)
+    removeButtonRef.current?.focus()
   }
 
   function prefillFromLast() {
@@ -453,6 +464,7 @@ export default function ExerciseLogCard({
             size="none"
             radius="md"
             type="button"
+            ref={removeButtonRef}
             onClick={requestRemoveExercise}
             className="shrink-0 text-xs"
             disabled={sets == null || saving || removingExercise}
@@ -470,7 +482,7 @@ export default function ExerciseLogCard({
           confirmLabel="Remove exercise and sets"
           busy={removingExercise}
           disabled={saving}
-          onCancel={() => setRemoveConfirmOpen(false)}
+          onCancel={cancelRemoveExercise}
           onConfirm={() => void removeExercise()}
         />
       )}
