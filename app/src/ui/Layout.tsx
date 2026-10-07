@@ -122,7 +122,10 @@ export default function Layout() {
 
       {/* The bottom tab bar is the one control iOS's home indicator overlaps. Pad by the
           safe-area inset so the tap targets clear it; resolves to 0 on devices without one. */}
-      <nav className="[view-transition-name:app-tabs] grid grid-cols-4 border-t border-ink/[0.07] bg-base-deep pb-[env(safe-area-inset-bottom)]">
+      <nav
+        aria-label="Main navigation"
+        className="[view-transition-name:app-tabs] grid grid-cols-4 border-t border-ink/[0.07] bg-base-deep pb-[env(safe-area-inset-bottom)]"
+      >
         {tabs.map(({ to, label, Icon, end }) => (
           <NavLink
             key={to}
