@@ -139,7 +139,9 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
   return db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
     // Skip rows already in history, so importing your own export (or the same file twice) does not
     // double-count recovery, targets, and records.
-    const existing = new Set<string>()
+    // Keep multiplicity: one stored row should suppress only one matching CSV row, even when the
+    // import contains several legitimate sets with identical values and second-level timestamps.
+    const existingSetCounts = new Map<string, number>()
     if (rows.length > 0) {
       let lo = Infinity
       let hi = -Infinity
@@ -155,16 +157,20 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
       for (const set of nearby) {
         const exerciseId = exerciseByWe.get(set.workoutExerciseId)
         if (!exerciseId) continue
-        existing.add(setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, effectiveSetType(set), set.side))
+        const identity = setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, effectiveSetType(set), set.side)
+        existingSetCounts.set(identity, (existingSetCounts.get(identity) ?? 0) + 1)
       }
     }
     let duplicateSetsSkipped = 0
     const fresh = rows.filter((r) => {
       const match = findExerciseByName(r.exercise)
       if (!match) return true
-      const duplicate = existing.has(setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r), r.side))
-      if (duplicate) duplicateSetsSkipped++
-      return !duplicate
+      const identity = setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r), r.side)
+      const existingCount = existingSetCounts.get(identity) ?? 0
+      if (existingCount === 0) return true
+      existingSetCounts.set(identity, existingCount - 1)
+      duplicateSetsSkipped++
+      return false
     })
 
     const sessions = groupRowsIntoSessions(fresh)
