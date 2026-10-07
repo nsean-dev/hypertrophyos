@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Bottom-tab icon accessibility:** hide decorative line art from VoiceOver so tab labels stay clear.
 - **2026-10-07 — Primary navigation accessibility:** name the app's bottom navigation landmark for VoiceOver.
 - **2026-10-07 — Rest-timer accessibility:** expose the countdown as a named timer without announcing every second.
 - **2026-10-07 — Accessible content regions:** give labeled chart, filter, and workout groups semantic roles; expose the rest-alert status to assistive technology.
