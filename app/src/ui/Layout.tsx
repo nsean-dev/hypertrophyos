@@ -10,14 +10,26 @@ const svg = 'fill-none stroke-current'
 
 function IconDumbbell({ className = '' }: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" className={`${svg} ${className}`}>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={`${svg} ${className}`}
+    >
       <path d="M6.5 6.5v11M3.5 9v6M17.5 6.5v11M20.5 9v6M6.5 12h11" />
     </svg>
   )
 }
 function IconBody({ className = '' }: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" className={`${svg} ${className}`}>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={`${svg} ${className}`}
+    >
       <circle cx="12" cy="6" r="3" />
       <path d="M5 20c0-4 3-7 7-7s7 3 7 7" />
     </svg>
@@ -25,7 +37,7 @@ function IconBody({ className = '' }: IconProps) {
 }
 function IconTarget({ className = '' }: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" strokeWidth="2" className={`${svg} ${className}`}>
+    <svg aria-hidden="true" viewBox="0 0 24 24" strokeWidth="2" className={`${svg} ${className}`}>
       <circle cx="12" cy="12" r="8" />
       <circle cx="12" cy="12" r="3.5" />
     </svg>
@@ -33,7 +45,13 @@ function IconTarget({ className = '' }: IconProps) {
 }
 function IconLog({ className = '' }: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" strokeWidth="2" strokeLinecap="round" className={`${svg} ${className}`}>
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      strokeWidth="2"
+      strokeLinecap="round"
+      className={`${svg} ${className}`}
+    >
       <path d="M5 7h14M5 12h14M5 17h9" />
     </svg>
   )
