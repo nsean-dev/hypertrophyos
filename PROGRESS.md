@@ -30,6 +30,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Plan shortcuts on compact phones:** show all four section links in a two-column
+  touch grid below 375px; keep the single-row navigation when it fits.
 - **2026-10-07 — Body tabs at phone width:** keep the four views in a two-row layout until their
   labels and touch targets fit in one row without horizontal overflow.
 - **2026-10-07 — Offline license notices (#73):** the required service-worker shell caches generated

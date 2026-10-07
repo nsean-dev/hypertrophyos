@@ -378,7 +378,7 @@ export default function PlanScreen() {
         * Jump links: the form runs about twelve phone screens, so each group is one tap away.
         * Everything stays rendered (not collapsed) so no setting is hidden from search or tests.
         */}
-      <nav aria-label="Plan sections" className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-base/95 px-4 py-2 backdrop-blur-sm">
+      <nav aria-label="Plan sections" className="sticky top-0 z-10 -mx-4 flex gap-2 overflow-x-auto bg-base/95 px-4 py-2 backdrop-blur-sm max-[374px]:grid max-[374px]:grid-cols-2 max-[374px]:gap-1.5 max-[374px]:overflow-x-hidden">
         {PLAN_SECTIONS.map(({ id, label }) => (
           <a
             key={id}
@@ -388,7 +388,7 @@ export default function PlanScreen() {
               const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true
               document.getElementById(id)?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' })
             }}
-            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-ink/10 px-3 text-xs font-semibold text-muted"
+            className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-ink/10 px-3 text-xs font-semibold text-muted max-[374px]:justify-center"
           >
             {label}
           </a>
