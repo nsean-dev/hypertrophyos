@@ -1,3 +1,8 @@
+---
+name: feature-build
+description: Implement or polish user-visible HypertrophyOS features with its existing React, offline, and Capacitor architecture.
+---
+
 # Feature build
 
 Use this skill to implement or polish a user-visible HypertrophyOS feature.
