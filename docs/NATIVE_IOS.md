@@ -104,5 +104,7 @@ scrolling content, and tabs clear the side cutout; error alerts clear the insets
 with dismissal still reachable after rotation.
 
 Use the device acceptance checklist in `IOS_RELEASE.md` for Files reimport via the system picker,
-denied notification permission, locked/terminated device alerts, camera, haptics, and TestFlight
-upgrades. Simulator delivery does not establish physical-device timing or tactile feedback.
+denied notification permission (the timer stays usable, guides the user to Settings, and reschedules
+an active rest after permission is enabled), locked/terminated device alerts, camera, haptics, and
+TestFlight upgrades. Simulator delivery does not establish physical-device timing or tactile
+feedback.

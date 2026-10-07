@@ -100,7 +100,9 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - On native iOS, a rest alert is scheduled only when OS notification permission is already granted.
   The rest timer never requests permission while logging, starting, or adjusting a rest period;
   the explicit **Enable alerts** action is the only flow that may request it and then schedule the
-  current deadline.
+  current deadline. If permission is denied, the countdown stays usable and the timer explains that
+  alerts can be enabled in device Settings. When the user enables permission in Settings and returns
+  to the app, the timer refreshes permission and schedules the current rest if it is still running.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 

@@ -1,17 +1,5 @@
 # PROGRESS — Build Handoff Log
 
-2026-10-07 — Native rest alert permission: only the explicit Enable alerts action can prompt iOS.
-
-2026-10-07 — Exercise-removal safety: return focus and keep stale retry actions from bypassing confirmation.
-
-2026-10-07 — Logged exercise removal: confirm before removing logged strength or activity rows.
-
-2026-10-07 — CSV import multiplicity (#107): each existing set suppresses only one identical imported row.
-
-2026-10-06 — Native workout report sharing: open the iOS share sheet for report text and report share cancellation accurately.
-
-2026-10-06 — Native report copy: use Capacitor Clipboard so iOS Copy Report writes to the system clipboard reliably.
-
 *Shared between Cowork (design) and the build agents. Newest at top. One short entry per merged
 PR: what changed and any decision made (AGENTS.md rule 6). No test counts or verification
 transcripts — CI and commit messages record those.*
@@ -42,6 +30,15 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Native rest-alert recovery (#112):** explain Settings recovery after denial and
+  reschedule an active rest when permission is enabled.
+- **2026-10-07 — CSV date validation (#111):** reject impossible calendar dates and count malformed import rows as skipped.
+- **2026-10-07 — Native rest alert permission (#109):** only the explicit Enable alerts action can prompt iOS.
+- **2026-10-07 — Exercise-removal safety (#110):** return focus and prevent stale retry actions from bypassing confirmation.
+- **2026-10-07 — Logged exercise removal (#108):** confirm before removing logged strength or activity rows.
+- **2026-10-07 — CSV import multiplicity (#107):** each existing set suppresses only one identical imported row.
+- **2026-10-06 — Native workout report sharing (#105):** open the iOS share sheet for report text and report share cancellation accurately.
+- **2026-10-06 — Native report copy (#106):** use Capacitor Clipboard so iOS Copy Report writes to the system clipboard reliably.
 - **2026-10-06 — Program-editor touch targets:** size day and exercise reorder/remove controls for 44px phone interaction.
 - **2026-10-06 — Machine-station mapping on iPhone:** replace modifier-key multi-select with a searchable touch checklist and explicit one-station assignments.
 - **2026-10-06 — Native export guidance:** use iOS share-sheet instructions and app-on-iPhone wording for workout-report exports.
