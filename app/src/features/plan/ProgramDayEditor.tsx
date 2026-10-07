@@ -221,36 +221,34 @@ export function ProgramDayEditor({
                     >
                       {replacementSlot === slot.id ? 'Close' : 'Replace'}
                     </Button>
-                    {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-7/w-7 geometry. */}
+                    {/* Icon-only actions keep 44px hit areas for touch use. */}
                     <button
                       type="button"
                       onClick={() => void moveSlot(slot.id, -1)}
                       disabled={disabled || index === 0}
                       aria-label={`Move ${exerciseName} up`}
                       title="Move exercise up"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
                     >
                       <ChevronUpIcon className="h-4 w-4" />
                     </button>
-                    {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-7/w-7 geometry. */}
                     <button
                       type="button"
                       onClick={() => void moveSlot(slot.id, 1)}
                       disabled={disabled || index === exercises.length - 1}
                       aria-label={`Move ${exerciseName} down`}
                       title="Move exercise down"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
                     >
                       <ChevronDownIcon className="h-4 w-4" />
                     </button>
-                    {/* Deliberate raw exception: icon-only reorder/remove controls own fixed h-7/w-7 geometry. */}
                     <button
                       type="button"
                       onClick={() => void removeSlot(slot.id, exerciseName)}
                       disabled={disabled}
                       aria-label={`Remove ${exerciseName} from program day`}
                       title="Remove exercise"
-                      className="inline-flex h-7 w-7 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
                     >
                       <TrashIcon className="h-4 w-4" />
                     </button>

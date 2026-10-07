@@ -32,6 +32,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-06 — Program-editor touch targets:** size day and exercise reorder/remove controls for 44px phone interaction.
 - **2026-10-06 — Machine-station mapping on iPhone:** replace modifier-key multi-select with a searchable touch checklist and explicit one-station assignments.
 - **2026-10-06 — Native export guidance:** use iOS share-sheet instructions and app-on-iPhone wording for workout-report exports.
 - **2026-10-06 — Native Settings privacy copy:** describe local data and erasure as app data on this iPhone, with app-specific pending and retry guidance.
