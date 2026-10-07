@@ -412,6 +412,7 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     const nav = screen.getByRole('navigation', { name: 'Plan sections' })
+    expect(nav).toHaveClass('max-[374px]:grid', 'max-[374px]:grid-cols-2', 'max-[374px]:overflow-x-hidden')
     expect(within(nav).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '#plan-schedule', '#plan-equipment', '#plan-muscles', '#plan-programs',
     ])
