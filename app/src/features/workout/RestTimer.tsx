@@ -316,7 +316,11 @@ export default function RestTimer({
           </span>
         )}
         {notificationPermission === 'granted' && (
-          <span className="ol-secondary text-muted-deep" aria-label={isNativeApp() ? 'Alerts enabled' : 'Browser alerts enabled'}>
+          <span
+            className="ol-secondary text-muted-deep"
+            role="status"
+            aria-label={isNativeApp() ? 'Alerts enabled' : 'Browser alerts enabled'}
+          >
             Alerts on
           </span>
         )}

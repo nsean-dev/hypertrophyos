@@ -539,7 +539,7 @@ export default function PlanScreen() {
             placeholder="Search strength exercises"
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
-          <div aria-label="Focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          <div role="group" aria-label="Focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
             {visibleFocusExercises.map((exercise) => {
               const selected = selectedFocusIds.has(exercise.id)
               return (

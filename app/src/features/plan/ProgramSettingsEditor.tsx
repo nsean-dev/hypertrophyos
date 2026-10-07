@@ -370,7 +370,7 @@ export function ProgramFocusExerciseFields({
         disabled={disabled}
         className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink disabled:opacity-50"
       />
-      <div aria-label="Program focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
+      <div role="group" aria-label="Program focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
         {visibleExercises.map((exercise) => {
           const selected = selectedIds.has(exercise.id)
           return (

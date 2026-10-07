@@ -496,7 +496,7 @@ export default function ExerciseLogCard({
       )}
 
       {replaceOpen && rows.length === 0 && (
-        <div className="border-b border-ink/[0.07] bg-base-deep/50 px-3 py-2.5" aria-label="Replace exercise">
+        <div className="border-b border-ink/[0.07] bg-base-deep/50 px-3 py-2.5" role="group" aria-label="Replace exercise">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
             <Button
