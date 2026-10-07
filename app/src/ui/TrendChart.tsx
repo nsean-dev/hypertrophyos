@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import Sparkline from './Sparkline'
 import EmptyState from './EmptyState'
 import LoadingState from './LoadingState'
@@ -5,10 +6,10 @@ import { Button } from './Button'
 import type { SeriesPoint } from '../engines/strength'
 
 const TIMEFRAMES = [
-  { label: '1M', weeks: 5 },
-  { label: '3M', weeks: 13 },
-  { label: '6M', weeks: 26 },
-  { label: '1Y', weeks: 52 },
+  { label: '1M', description: 'Last month', weeks: 5 },
+  { label: '3M', description: 'Last 3 months', weeks: 13 },
+  { label: '6M', description: 'Last 6 months', weeks: 26 },
+  { label: '1Y', description: 'Last year', weeks: 52 },
 ]
 
 /** A trend card: timeframe tabs + sparkline + Current / Average / Personal-record. */
@@ -25,6 +26,7 @@ export default function TrendChart({
   onWeeks: (weeks: number) => void
   format?: (v: number) => string
 }) {
+  const id = useId()
   const values = (series ?? []).map((p) => p.value)
   const current = values.length ? values[values.length - 1] : 0
   const pr = values.reduce((m, v) => Math.max(m, v), 0)
@@ -34,19 +36,30 @@ export default function TrendChart({
     <div className="ol-card p-4">
       <div className="mb-3 flex items-center justify-between">
         <p className="eyebrow">{title}</p>
-        <div className="inline-flex rounded-lg bg-base-deep p-0.5">
+        <div
+          role="group"
+          aria-label="Trend range"
+          className="inline-flex rounded-lg bg-base-deep p-0.5"
+        >
           {TIMEFRAMES.map((t) => (
             <Button
               key={t.weeks}
               variant={weeks === t.weeks ? 'primary' : 'ghost'}
               size="xs"
               radius="md"
+              aria-pressed={weeks === t.weeks}
+              aria-describedby={`${id}-range-${t.weeks}`}
               onClick={() => onWeeks(t.weeks)}
             >
               {t.label}
             </Button>
           ))}
         </div>
+        {TIMEFRAMES.map((t) => (
+          <span key={t.weeks} id={`${id}-range-${t.weeks}`} className="sr-only">
+            {t.description}
+          </span>
+        ))}
       </div>
 
       {series === undefined ? (
