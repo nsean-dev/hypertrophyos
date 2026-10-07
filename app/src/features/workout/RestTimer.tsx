@@ -185,11 +185,26 @@ export default function RestTimer({
   useEffect(() => {
     if (!isNativeApp()) return
     let cancelled = false
-    void getNativeAlertPermission().then((permission) => {
-      if (!cancelled) setNotificationPermission(permission)
-    })
-    return () => { cancelled = true }
-  }, [])
+    const refreshPermission = async () => {
+      const permission = await getNativeAlertPermission()
+      if (cancelled) return
+      setNotificationPermission(permission)
+      // If the user enabled alerts in Settings while this app was backgrounded, bring the
+      // currently running rest back in sync with the OS when they return.
+      if (permission === 'granted' && deadlineRef.current != null) {
+        void scheduleNativeRestAlert(deadlineRef.current, workoutId)
+      }
+    }
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') void refreshPermission()
+    }
+    void refreshPermission()
+    document.addEventListener('visibilitychange', onVisibilityChange)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibilityChange)
+    }
+  }, [workoutId])
 
   // Auto-start when a new set is logged.
   //
