@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-07 — Rest-timer accessibility:** expose the countdown as a named timer without announcing every second.
 - **2026-10-07 — Accessible content regions:** give labeled chart, filter, and workout groups semantic roles; expose the rest-alert status to assistive technology.
 - **2026-10-07 — Library filter accessibility:** expose movement-pattern toggles as a named group with announced selection states.
 - **2026-10-07 — Onboarding accessibility:** label choice groups, associate numeric inputs, and announce selected options and bodyweight-only state.

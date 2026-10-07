@@ -349,7 +349,7 @@ export default function RestTimer({
             </Button>
           </>
         )}
-        <span className="ol-numeric-readout font-mono" aria-label={`${fmt(remaining)} remaining`}>
+        <span className="ol-numeric-readout font-mono" role="timer" aria-label={`${fmt(remaining)} remaining`}>
           {fmt(remaining)}
         </span>
         {done ? (
