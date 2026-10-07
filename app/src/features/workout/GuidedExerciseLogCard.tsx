@@ -6,6 +6,7 @@ import { getExercise } from '../../db/content'
 import { deleteSet, logGroupedSet, logSet, updateSet } from '../../db/operations'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
+import { remainingWarmupPrescriptions } from '../../lib/warmupPrescriptions'
 import {
   effectiveSetType,
   SET_TYPE_LABELS,
@@ -163,10 +164,15 @@ export default function GuidedExerciseLogCard({
         { reps: 3, weightKg: we.targetWeightKg * 0.75 },
       ]
       : []
-  const warmupPrescriptions =
-    !hasWarmups && !hasWorkingSets
-      ? we.warmupSets && we.warmupSets.length > 0 ? we.warmupSets : legacyWarmupPrescriptions
-      : []
+  const authoredWarmupPrescriptions = we.warmupSets?.length ? we.warmupSets : null
+  let warmupPrescriptions: WarmupSetPrescription[] = []
+  if (!hasWorkingSets) {
+    if (authoredWarmupPrescriptions) {
+      warmupPrescriptions = remainingWarmupPrescriptions(authoredWarmupPrescriptions, rows)
+    } else if (!hasWarmups) {
+      warmupPrescriptions = legacyWarmupPrescriptions
+    }
+  }
   const prescribedWorkingSetCount =
     typeof we.targetSets === 'number' && Number.isFinite(we.targetSets) && we.targetSets > 0
       ? Math.max(1, Math.round(we.targetSets))
@@ -261,10 +267,13 @@ export default function GuidedExerciseLogCard({
   }
 
   async function addWarmupSet(warmup: WarmupSetPrescription) {
+    if (saveLock.current) return
     if (isUnilateral && !side) {
       reportError(new Error('Choose left or right before logging a unilateral warm-up.'), 'Could not log warm-up')
       return
     }
+    saveLock.current = true
+    setSaving(true)
     try {
       await logSet(we.id, {
         reps: warmup.reps,
@@ -277,6 +286,9 @@ export default function GuidedExerciseLogCard({
       })
     } catch (err) {
       reportError(err, 'Could not log warm-up', { label: 'Retry', onClick: () => void addWarmupSet(warmup) })
+    } finally {
+      saveLock.current = false
+      setSaving(false)
     }
   }
 
@@ -482,7 +494,7 @@ export default function GuidedExerciseLogCard({
                 type="button"
                 key={`${warmup.reps}-${warmup.weightKg ?? 'bodyweight'}-${index}`}
                 onClick={() => addWarmupSet(warmup)}
-                disabled={isUnilateral && !side}
+                disabled={saving || (isUnilateral && !side)}
                 title={isUnilateral && !side ? 'Choose a side before logging a unilateral warm-up' : undefined}
               >
                 {warmup.reps} @ {warmup.weightKg == null

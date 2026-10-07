@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -297,6 +297,55 @@ describe('ExerciseLogCard generated warm-ups', () => {
       })
     })
     expect(onSetLogged).not.toHaveBeenCalled()
+  })
+
+  it('keeps unperformed authored warm-up ramps available after logging an earlier ramp', async () => {
+    const prescribed = {
+      ...workoutExercise,
+      warmupSets: [
+        { reps: 4, weightKg: 37.5 },
+        { reps: 2, weightKg: null },
+      ],
+    }
+    vi.mocked(useLiveQuery).mockReturnValue([
+      makeSet({ id: 'first-ramp', reps: 4, weightKg: 37.5, isWarmup: true }),
+    ])
+    const user = userEvent.setup()
+    renderCard(prescribed)
+
+    expect(screen.queryByRole('button', { name: '4 @ 37.5 kg' })).not.toBeInTheDocument()
+    const remainingRamp = screen.getByRole('button', { name: '2 @ bodyweight' })
+    expect(remainingRamp).toBeEnabled()
+    await user.click(remainingRamp)
+
+    await waitFor(() => {
+      expect(mocks.logSet).toHaveBeenCalledWith(prescribed.id, {
+        reps: 2,
+        weightKg: null,
+        isWarmup: true,
+        multiplier: 1,
+        rir: null,
+        hitFailure: false,
+      })
+    })
+  })
+
+  it('guards a warm-up ramp against rapid duplicate taps', async () => {
+    const prescribed = {
+      ...workoutExercise,
+      warmupSets: [{ reps: 4, weightKg: 37.5 }],
+    }
+    let finishSave!: (setId: string) => void
+    mocks.logSet.mockReturnValue(new Promise<string>(resolve => { finishSave = resolve }))
+    renderCard(prescribed)
+
+    const ramp = screen.getByRole('button', { name: '4 @ 37.5 kg' })
+    fireEvent.click(ramp)
+    expect(ramp).toBeDisabled()
+    fireEvent.click(ramp)
+    expect(mocks.logSet).toHaveBeenCalledOnce()
+
+    await act(async () => { finishSave('warmup-set') })
   })
 
   it('shows the compact feedback control during active strength logging', () => {

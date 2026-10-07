@@ -160,7 +160,10 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 
 - Saved-workout and program exercise prescriptions may carry up to four ordered warm-up ramps. Each
   ramp has positive reps and an optional non-negative kg load; the active standard and guided cards
-  offer each ramp as an explicit action rather than auto-logging it.
+  offer each unperformed ramp as an explicit action rather than auto-logging it. A logged warm-up
+  with the same reps and load completes one matching ramp, including when a plan repeats a ramp;
+  remaining actions stay available until a working set is logged. Rapid taps on a ramp produce at
+  most one logged row while its save is pending.
 - Logging a ramp creates the existing atomic `ExerciseSet` with `isWarmup = true`, `setType =
   warmup`, and no RIR. Unperformed ramps never become source rows. Warm-up plans are copied into a
   newly started future workout, remain outside derived strength/volume/recovery/target math, and
