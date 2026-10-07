@@ -5,6 +5,7 @@
 // the user what happened without leaking storage or browser internals. main.tsx
 // also forwards unhandledrejection as a net.
 import { GroupedSetValidationError } from '../lib/groupedSet'
+import { isNativeApp } from '../lib/platform'
 import { WorkoutRequestBlockedError } from '../lib/workoutRequestError'
 
 export interface ErrorAction {
@@ -193,6 +194,15 @@ export const STATIC_FAILURE_COPY: Record<string, string> = {
   'Could not clear saved exercise photos': 'Saved exercise photos were not cleared. Workouts and backups are unchanged.',
 }
 
+const NATIVE_EXPORT_FAILURE_COPY: Record<string, string> = {
+  'Could not export template': 'The saved workout was not exported. Your templates are safe; retry and choose a destination in the iOS share sheet.',
+  'Could not export PNG workout card': 'The PNG workout card was not exported. Your workout and logged sets are safe; retry and choose a destination in the iOS share sheet.',
+  'Could not export workout card': 'The workout card was not exported. Your workout and logged sets are safe; retry and choose a destination in the iOS share sheet.',
+  'Could not export backup': 'The backup was not exported. Your local data is still on this device; retry and choose a destination in the iOS share sheet.',
+  'Could not export workout CSV': 'The workout CSV was not exported. Your local data is still on this device; retry and choose a destination in the iOS share sheet.',
+  'Could not export program': 'The program was not exported. Your programs and workout history are safe; retry and choose a destination in the iOS share sheet.',
+}
+
 /** Format a safe user message while keeping the original detail in the console only. */
 export function formatErrorMessage(
   err: unknown,
@@ -230,7 +240,9 @@ export function formatErrorMessage(
     )
   }
 
-  const staticCopy = context == null ? undefined : STATIC_FAILURE_COPY[context]
+  const staticCopy = context == null
+    ? undefined
+    : (isNativeApp() ? NATIVE_EXPORT_FAILURE_COPY[context] : undefined) ?? STATIC_FAILURE_COPY[context]
   if (staticCopy) return withNextStep(staticCopy, action)
 
   if (context?.startsWith('Exercise replaced for this workout')) {
