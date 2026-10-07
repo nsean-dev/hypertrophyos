@@ -22,6 +22,9 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
   `orderIndex` is one greater than the current maximum for that workout, not merely the row count,
   so deleted-slot gaps remain safe and concurrent additions cannot receive the same position.
 - Removing a slot remains an atomic cascade over the slot, its logged sets, and grouped child bouts.
+  When logged rows exist, the active logger first asks for confirmation and shows how many rows will
+  be removed; strength cards also disclose grouped child bouts. Cancel keeps every source row, and a
+  failed removal leaves the confirmation available for retry. Empty slots can be removed directly.
   Existing `orderIndex` values are not compacted: stable positions preserve program provenance and
   source matching for the remaining rows; later additions append after the maximum.
 

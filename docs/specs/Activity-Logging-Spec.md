@@ -58,6 +58,9 @@ Saved activity fields use labeled columns that fit narrow touch screens; the del
 its own 44px target. An unchanged duration blur preserves valid imported source values above the
 entry/timer limit, while authored duration changes keep the normal entry validation.
 
+Removing an activity slot with logged entries requires confirmation that states how many entries
+will be deleted. Cancel preserves the slot and its entries; an empty slot can be removed directly.
+
 No new activity-specific entity, table, Dexie version, or backup version is needed. The optional schedule fields live
 on existing workout/template source records and old exports default them to null. `logSet` writes activity rows with
 `reps = null` and `weightKg = null`, preserving the existing `durationS`, `distanceM`, `incline`,

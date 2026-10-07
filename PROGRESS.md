@@ -1,5 +1,9 @@
 # PROGRESS — Build Handoff Log
 
+2026-10-07 — Logged exercise removal: confirm before removing logged strength or activity rows.
+
+2026-10-07 — CSV import multiplicity (#107): each existing set suppresses only one identical imported row.
+
 2026-10-06 — Native workout report sharing: open the iOS share sheet for report text and report share cancellation accurately.
 
 2026-10-06 — Native report copy: use Capacitor Clipboard so iOS Copy Report writes to the system clipboard reliably.
