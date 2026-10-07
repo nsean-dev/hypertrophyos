@@ -16,6 +16,7 @@ const native = vi.hoisted(() => ({
 vi.mock('../lib/platform', () => ({ isNativeApp: () => true }))
 vi.mock('@capacitor/local-notifications', () => ({
   LocalNotifications: {
+    checkPermissions: async () => ({ display: 'granted' }),
     schedule: async ({ notifications }: { notifications: { id: number }[] }) => {
       for (const notification of notifications) native.pending.add(notification.id)
     },
