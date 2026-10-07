@@ -54,6 +54,8 @@ on the existing GitHub repository (no new service):
       opens the iOS share sheet (`@capacitor/share`), because WKWebView ignores `<a download>`;
       workout-report text uses that native share sheet too. Verify Save to Files on the
       simulator/device.
+- [x] Workout-report copying uses `@capacitor/clipboard` to write directly to the iOS system
+      clipboard instead of relying on WebKit's browser Clipboard API.
 - [x] App privacy manifest `App/PrivacyInfo.xcprivacy` (no tracking, no collected data; Capacitor
       and plugins ship their own required-reason entries). Confirm App Store Connect raises no
       missing-reason warnings on the first upload.

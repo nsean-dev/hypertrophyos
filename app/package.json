@@ -19,6 +19,7 @@
     "ios:sync": "npm run build && cap sync ios"
   },
   "dependencies": {
+    "@capacitor/clipboard": "^8.0.1",
     "@capacitor/core": "^8.5.2",
     "@capacitor/filesystem": "^8.1.4",
     "@capacitor/haptics": "^8.0.2",

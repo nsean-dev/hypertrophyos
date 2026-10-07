@@ -2,6 +2,8 @@
 
 2026-10-06 — Native workout report sharing: open the iOS share sheet for report text and report share cancellation accurately.
 
+2026-10-06 — Native report copy: use Capacitor Clipboard so iOS Copy Report writes to the system clipboard reliably.
+
 *Shared between Cowork (design) and the build agents. Newest at top. One short entry per merged
 PR: what changed and any decision made (AGENTS.md rule 6). No test counts or verification
 transcripts — CI and commit messages record those.*
