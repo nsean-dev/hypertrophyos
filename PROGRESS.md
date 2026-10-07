@@ -1,5 +1,7 @@
 # PROGRESS — Build Handoff Log
 
+2026-10-07 — Native rest alert permission: only the explicit Enable alerts action can prompt iOS.
+
 2026-10-07 — Logged exercise removal: confirm before removing logged strength or activity rows.
 
 2026-10-07 — CSV import multiplicity (#107): each existing set suppresses only one identical imported row.
