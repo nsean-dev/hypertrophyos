@@ -23,6 +23,7 @@ import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import GroupedSetDraftEditor from './GroupedSetDraftEditor'
 import SetSegmentEditor from './SetSegmentEditor'
+import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
 import { resolveLoggedRepsAndWeight } from './setDraft'
 
@@ -597,6 +598,8 @@ export default function GuidedExerciseLogCard({
                           <input
                             type="number"
                             inputMode="decimal"
+                            enterKeyHint="done"
+                            onKeyDown={dismissNumericKeyboardOnEnter}
                             min={0}
                             step={1}
                             value={editDraft.reps}
@@ -610,6 +613,8 @@ export default function GuidedExerciseLogCard({
                           <input
                             type="number"
                             inputMode="decimal"
+                            enterKeyHint="done"
+                            onKeyDown={dismissNumericKeyboardOnEnter}
                             min={0}
                             step={1}
                             value={editDraft.partialReps}
@@ -623,6 +628,8 @@ export default function GuidedExerciseLogCard({
                           <input
                             type="number"
                             inputMode="decimal"
+                            enterKeyHint="done"
+                            onKeyDown={dismissNumericKeyboardOnEnter}
                             min={0}
                             step="any"
                             value={editDraft.weight}
@@ -671,6 +678,8 @@ export default function GuidedExerciseLogCard({
                           <input
                             type="number"
                             inputMode="decimal"
+                            enterKeyHint="done"
+                            onKeyDown={dismissNumericKeyboardOnEnter}
                             min={0}
                             step="any"
                             value={editDraft.multiplier}
@@ -685,6 +694,8 @@ export default function GuidedExerciseLogCard({
                           <input
                             type="number"
                             inputMode="decimal"
+                            enterKeyHint="done"
+                            onKeyDown={dismissNumericKeyboardOnEnter}
                             min={0}
                             max={10}
                             step={1}
@@ -840,6 +851,8 @@ export default function GuidedExerciseLogCard({
               value={reps}
               onChange={(e) => setReps(e.target.value)}
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
@@ -853,6 +866,8 @@ export default function GuidedExerciseLogCard({
               value={partialReps}
               onChange={(e) => setPartialReps(e.target.value)}
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder="0"
               aria-label="Partial reps"
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
@@ -865,6 +880,8 @@ export default function GuidedExerciseLogCard({
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
               inputMode="decimal"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
@@ -876,6 +893,8 @@ export default function GuidedExerciseLogCard({
               value={multiplier}
               onChange={(event) => setMultiplier(event.target.value)}
               inputMode="decimal"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder="1"
               className="mt-1 w-full min-w-0 rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
@@ -905,6 +924,8 @@ export default function GuidedExerciseLogCard({
               value={rir}
               onChange={(e) => setRir(e.target.value)}
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
               aria-label="Reps in reserve"
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"

@@ -18,6 +18,7 @@ import type { ExerciseSet, WorkoutExercise } from '../../types'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import ExerciseRemovalConfirmation from './ExerciseRemovalConfirmation'
+import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
 
 interface ActivityLogCardProps {
   we: WorkoutExercise
@@ -387,6 +388,8 @@ export default function ActivityLogCard({
                 clearError()
               }}
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={nextTargetDurationValue || 'e.g. 60'}
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
@@ -399,6 +402,8 @@ export default function ActivityLogCard({
                 value={distance}
                 onChange={(event) => setDistance(event.target.value)}
                 inputMode="decimal"
+                enterKeyHint="done"
+                onKeyDown={dismissNumericKeyboardOnEnter}
                 placeholder="optional"
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
@@ -412,6 +417,8 @@ export default function ActivityLogCard({
                 value={incline}
                 onChange={(event) => setIncline(event.target.value)}
                 inputMode="decimal"
+                enterKeyHint="done"
+                onKeyDown={dismissNumericKeyboardOnEnter}
                 placeholder="optional"
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
@@ -425,6 +432,8 @@ export default function ActivityLogCard({
                 value={resistance}
                 onChange={(event) => setResistance(event.target.value)}
                 inputMode="decimal"
+                enterKeyHint="done"
+                onKeyDown={dismissNumericKeyboardOnEnter}
                 placeholder="optional"
                 className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
               />
@@ -581,6 +590,8 @@ function ActivitySetRow({
               void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
             }}
             inputMode="numeric"
+            enterKeyHint="done"
+            onKeyDown={dismissNumericKeyboardOnEnter}
             aria-label={`Duration for set ${index + 1}`}
             className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
           />
@@ -596,6 +607,8 @@ function ActivitySetRow({
                   void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
                 }}
                 inputMode="decimal"
+                enterKeyHint="done"
+                onKeyDown={dismissNumericKeyboardOnEnter}
                 aria-label={`Distance for set ${index + 1}`}
                 className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
               />
@@ -609,6 +622,8 @@ function ActivitySetRow({
                   void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
                 }}
                 inputMode="decimal"
+                enterKeyHint="done"
+                onKeyDown={dismissNumericKeyboardOnEnter}
                 aria-label={`Incline for set ${index + 1}`}
                 className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
               />
@@ -622,6 +637,8 @@ function ActivitySetRow({
                   void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
                 }}
                 inputMode="decimal"
+                enterKeyHint="done"
+                onKeyDown={dismissNumericKeyboardOnEnter}
                 aria-label={`Resistance for set ${index + 1}`}
                 className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
               />

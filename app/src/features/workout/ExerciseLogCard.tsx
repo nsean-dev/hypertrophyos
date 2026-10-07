@@ -32,6 +32,7 @@ import PreviousPerformance from './PreviousPerformance'
 import WarmupVisibilityToggle from './WarmupVisibilityToggle'
 import GroupedSetDraftEditor from './GroupedSetDraftEditor'
 import SetSegmentEditor from './SetSegmentEditor'
+import { dismissNumericKeyboardOnEnter } from './numericKeyboard'
 import ExerciseRemovalConfirmation from './ExerciseRemovalConfirmation'
 import ExerciseFeedbackControl from '../library/ExerciseFeedbackControl'
 import type { ExerciseSet, ExerciseSetSide, SetType, Units, WarmupSetPrescription, WorkoutExercise } from '../../types'
@@ -613,6 +614,8 @@ export default function ExerciseLogCard({
               // The visible field label is CSS-generated content, not document text.
               aria-label="Reps for new set"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
             />
@@ -624,6 +627,8 @@ export default function ExerciseLogCard({
               onChange={(e) => setPartialReps(e.target.value)}
               aria-label="Partial reps for new set"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder="0"
               title="partial reps"
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -636,6 +641,8 @@ export default function ExerciseLogCard({
               onChange={(e) => setWeight(e.target.value)}
               aria-label={`Weight for new set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
               inputMode="decimal"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
             />
@@ -647,6 +654,8 @@ export default function ExerciseLogCard({
               onChange={(e) => setMultiplier(e.target.value)}
               aria-label="Multiplier for new set"
               inputMode="decimal"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder="1"
               title="multiplier"
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -659,6 +668,8 @@ export default function ExerciseLogCard({
               onChange={(e) => setRir(e.target.value)}
               aria-label="RIR for new set"
               inputMode="numeric"
+              enterKeyHint="done"
+              onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
               title="reps in reserve"
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -788,6 +799,8 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           inputMode="numeric"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           aria-label={`Reps for set ${index + 1}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
@@ -801,6 +814,8 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           inputMode="numeric"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           placeholder="0"
           title="partial reps"
           aria-label={`Partial reps for set ${index + 1}`}
@@ -817,6 +832,8 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           /*
            * The unit has to be here. This field's visible label is a `data-label` attribute drawn
            * by CSS, not text in the document, so this aria-label is the ONLY accessible name the
@@ -839,6 +856,8 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           inputMode="decimal"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           placeholder="1"
           title={`${Math.round(load)} kg-reps`}
           aria-label={`Multiplier for set ${index + 1}`}
@@ -854,6 +873,8 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           inputMode="numeric"
+          enterKeyHint="done"
+          onKeyDown={dismissNumericKeyboardOnEnter}
           placeholder="—"
           title="reps in reserve"
           aria-label={`RIR for set ${index + 1}`}
