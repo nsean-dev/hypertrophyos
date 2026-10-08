@@ -496,6 +496,9 @@ export default function GuidedExerciseLogCard({
                 key={`${warmup.reps}-${warmup.weightKg ?? 'bodyweight'}-${index}`}
                 onClick={() => addWarmupSet(warmup)}
                 disabled={saving || (isUnilateral && !side)}
+                aria-label={`Log warm-up for ${exercise.name}: ${warmup.reps} reps at ${warmup.weightKg == null
+                  ? 'bodyweight'
+                  : `${Number(kgToDisplay(warmup.weightKg, units).toFixed(1))} ${units}`}`}
                 title={isUnilateral && !side ? 'Choose a side before logging a unilateral warm-up' : undefined}
               >
                 {warmup.reps} @ {warmup.weightKg == null

@@ -237,8 +237,10 @@ describe('ExerciseLogCard generated warm-ups', () => {
     renderCard()
 
     expect(screen.getByText('Warm-ups')).toBeVisible()
-    expect(screen.getByRole('button', { name: '5 @ 40 kg' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: '3 @ 60 kg' })).toBeEnabled()
+    const firstRamp = screen.getByRole('button', { name: 'Log warm-up for Bench Press: 5 reps at 40 kg' })
+    expect(firstRamp).toBeEnabled()
+    expect(firstRamp).toHaveTextContent('5 @ 40 kg')
+    expect(screen.getByRole('button', { name: 'Log warm-up for Bench Press: 3 reps at 60 kg' })).toBeEnabled()
   })
 
   it('hides completed warm-up rows without hiding working rows', async () => {
@@ -297,8 +299,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     )
 
     expect(screen.getByText('Warm-up plan')).toBeVisible()
-    expect(screen.queryByRole('button', { name: '5 @ 40 kg' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '4 @ 37.5 kg' }))
+    expect(screen.queryByRole('button', { name: 'Log warm-up for Bench Press: 5 reps at 40 kg' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Log warm-up for Bench Press: 4 reps at 37.5 kg' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(prescribed.id, {
@@ -327,8 +329,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
     renderCard(prescribed)
 
-    expect(screen.queryByRole('button', { name: '4 @ 37.5 kg' })).not.toBeInTheDocument()
-    const remainingRamp = screen.getByRole('button', { name: '2 @ bodyweight' })
+    expect(screen.queryByRole('button', { name: 'Log warm-up for Bench Press: 4 reps at 37.5 kg' })).not.toBeInTheDocument()
+    const remainingRamp = screen.getByRole('button', { name: 'Log warm-up for Bench Press: 2 reps at bodyweight' })
     expect(remainingRamp).toBeEnabled()
     await user.click(remainingRamp)
 
@@ -353,7 +355,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     mocks.logSet.mockReturnValue(new Promise<string>(resolve => { finishSave = resolve }))
     renderCard(prescribed)
 
-    const ramp = screen.getByRole('button', { name: '4 @ 37.5 kg' })
+    const ramp = screen.getByRole('button', { name: 'Log warm-up for Bench Press: 4 reps at 37.5 kg' })
     fireEvent.click(ramp)
     expect(ramp).toBeDisabled()
     fireEvent.click(ramp)
@@ -634,7 +636,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    await user.click(screen.getByRole('button', { name: '5 @ 40 kg' }))
+    await user.click(screen.getByRole('button', { name: 'Log warm-up for Bench Press: 5 reps at 40 kg' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -654,7 +656,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
     const { rerender } = renderCard()
 
-    await user.click(screen.getByRole('button', { name: '5 @ 40 kg' }))
+    await user.click(screen.getByRole('button', { name: 'Log warm-up for Bench Press: 5 reps at 40 kg' }))
 
     vi.mocked(useLiveQuery).mockReturnValue([
       makeSet({ id: 'warmup-generated', reps: 5, weightKg: 40, isWarmup: true }),
@@ -669,8 +671,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByDisplayValue('5')).toBeVisible()
     expect(screen.getByDisplayValue('40')).toBeVisible()
     expect(screen.getAllByTitle('0 kg-reps')).toHaveLength(2)
-    expect(screen.queryByRole('button', { name: '5 @ 40 kg' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: '3 @ 60 kg' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log warm-up for Bench Press: 5 reps at 40 kg' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Log warm-up for Bench Press: 3 reps at 60 kg' })).not.toBeInTheDocument()
   })
 
   it('does not treat a saved warm-up as a working set for Copy', () => {
