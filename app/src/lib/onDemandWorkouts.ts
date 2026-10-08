@@ -41,6 +41,17 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
     ],
   },
   {
+    slug: 'quick-bodyweight-strength',
+    name: 'Quick Bodyweight Strength',
+    description: 'A short no-equipment strength session with squats, pushups, and bridges.',
+    durationMin: 10,
+    exercises: [
+      { exerciseName: 'Bodyweight Squat', targetSets: 2, targetReps: 10, restSeconds: 45 },
+      { exerciseName: 'Pushups', targetSets: 2, targetReps: 8, restSeconds: 45 },
+      { exerciseName: 'Butt Lift (Bridge)', targetSets: 2, targetReps: 12, restSeconds: 30 },
+    ],
+  },
+  {
     slug: 'minimal-upper-body',
     name: 'Minimal Upper Body',
     description: 'Push, pull, and trunk work using bodyweight movements.',

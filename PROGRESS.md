@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — Quick bodyweight strength (#151):** add a 10-minute no-equipment strength session to the offline workout catalog.
 - **2026-10-08 — Program exercise slot names (#150):** include exercise position in controls and prescription fields.
 - **2026-10-08 — Saved workout editor touch targets (#149):** make slot controls 44px and name them by exercise.
 - **2026-10-08 — Program-day action names (#148):** include each day’s ordinal and name in VoiceOver controls.

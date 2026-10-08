@@ -11,6 +11,7 @@ describe('on-demand workout catalog', () => {
   it('keeps the authored slugs stable and unique', () => {
     expect(ON_DEMAND_WORKOUTS.map((workout) => workout.slug)).toEqual([
       'bodyweight-foundation',
+      'quick-bodyweight-strength',
       'minimal-upper-body',
       'lower-body-core',
       'dumbbell-foundation',
