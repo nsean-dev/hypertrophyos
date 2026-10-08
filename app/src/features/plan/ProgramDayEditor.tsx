@@ -103,19 +103,19 @@ export function ProgramDayEditor({
     }
   }
 
-  async function removeSlot(id: string, exerciseName: string) {
+  async function removeSlot(id: string, exerciseLabel: string) {
     if (
       structuralBusy ||
       replacementBusy ||
       exerciseBusy ||
-      !window.confirm(`Remove ${exerciseName} from this program day? Existing workout history stays unchanged.`)
+      !window.confirm(`Remove ${exerciseLabel} from this program day? Existing workout history stays unchanged.`)
     ) return
     setStructuralBusy(id)
     try {
       await removeProgramTemplateExercise(program.id, id)
       setReplacementSlot(null)
     } catch (err) {
-      reportError(err, 'Could not remove program exercise', { label: 'Retry', onClick: () => void removeSlot(id, exerciseName) })
+      reportError(err, 'Could not remove program exercise', { label: 'Retry', onClick: () => void removeSlot(id, exerciseLabel) })
     } finally {
       setStructuralBusy(null)
     }
@@ -196,6 +196,7 @@ export function ProgramDayEditor({
           {exercises.map((slot, index) => {
             const exercise = getExercise(slot.exerciseId)
             const exerciseName = exercise?.name ?? slot.exerciseId
+            const exerciseLabel = `Exercise ${index + 1}: ${exerciseName}`
             const replacementCandidates = exercise
               ? listReplacementCandidates(exercise, {
                   plan,
@@ -217,7 +218,9 @@ export function ProgramDayEditor({
                       radius="md"
                       onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
                       disabled={disabled}
-                      aria-label={`Replace ${exerciseName}`}
+                      aria-label={replacementSlot === slot.id
+                        ? `Close replacement options for ${exerciseLabel}`
+                        : `Replace ${exerciseLabel}`}
                     >
                       {replacementSlot === slot.id ? 'Close' : 'Replace'}
                     </Button>
@@ -226,8 +229,8 @@ export function ProgramDayEditor({
                       type="button"
                       onClick={() => void moveSlot(slot.id, -1)}
                       disabled={disabled || index === 0}
-                      aria-label={`Move ${exerciseName} up`}
-                      title="Move exercise up"
+                      aria-label={`Move ${exerciseLabel} up`}
+                      title={`Move ${exerciseLabel} up`}
                       className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
                     >
                       <ChevronUpIcon className="h-4 w-4" />
@@ -236,18 +239,18 @@ export function ProgramDayEditor({
                       type="button"
                       onClick={() => void moveSlot(slot.id, 1)}
                       disabled={disabled || index === exercises.length - 1}
-                      aria-label={`Move ${exerciseName} down`}
-                      title="Move exercise down"
+                      aria-label={`Move ${exerciseLabel} down`}
+                      title={`Move ${exerciseLabel} down`}
                       className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
                     >
                       <ChevronDownIcon className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
-                      onClick={() => void removeSlot(slot.id, exerciseName)}
+                      onClick={() => void removeSlot(slot.id, exerciseLabel)}
                       disabled={disabled}
-                      aria-label={`Remove ${exerciseName} from program day`}
-                      title="Remove exercise"
+                      aria-label={`Remove ${exerciseLabel} from program day`}
+                      title={`Remove ${exerciseLabel} from program day`}
                       className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
                     >
                       <TrashIcon className="h-4 w-4" />
@@ -259,6 +262,7 @@ export function ProgramDayEditor({
                   key={`${slot.id}:${slot.exerciseId}:${cycleIndex}`}
                   slot={slot}
                   exerciseName={exerciseName}
+                  exerciseContext={exerciseLabel}
                   disabled={disabled}
                   supportsWarmup={exercise?.category == null || exercise.category === 'strength'}
                   programScoped
@@ -268,13 +272,13 @@ export function ProgramDayEditor({
                 {replacementSlot === slot.id && (
                   <div
                     className="mt-2 border-t border-ink/[0.07] pt-2"
-                    aria-label={`Replace ${exerciseName}`}
+                    aria-label={`Replace ${exerciseLabel}`}
                   >
                     <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
                     <div
                       className="mt-2 flex flex-wrap items-center gap-1.5"
                       role="group"
-                      aria-label={`Replacement scope for ${exerciseName}`}
+                      aria-label={`Replacement scope for ${exerciseLabel}`}
                     >
                       <span className="ol-secondary text-muted-deep">Apply to:</span>
                       <Button

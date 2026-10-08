@@ -1617,7 +1617,7 @@ describe('PlanScreen plan input edges', () => {
       {
         id: 'te-2',
         templateId: template.id,
-        exerciseId: 'squat',
+        exerciseId: 'bench',
         orderIndex: 1,
         isFocus: false,
         supersetGroup: null,
@@ -1644,18 +1644,23 @@ describe('PlanScreen plan input edges', () => {
 
       await user.click(screen.getByRole('button', { name: 'Days' }))
       await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Day 1' }))
-      expect(screen.getByRole('button', { name: 'Move Barbell Bench Press down' }))
+      expect(screen.getByRole('button', { name: 'Move Exercise 1: Barbell Bench Press down' }))
         .toHaveClass('h-11', 'w-11')
-      expect(screen.getByRole('button', { name: 'Remove Barbell Bench Press from program day' }))
+      expect(screen.getByRole('button', { name: 'Remove Exercise 1: Barbell Bench Press from program day' }))
         .toHaveClass('h-11', 'w-11')
-      await user.click(screen.getByRole('button', { name: 'Move Barbell Bench Press down' }))
+      expect(screen.getByRole('button', { name: 'Move Exercise 2: Barbell Bench Press up' })).toBeEnabled()
+      expect(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: Barbell Bench Press' })).toBeVisible()
+      expect(screen.getByRole('spinbutton', { name: 'Sets for Exercise 2: Barbell Bench Press' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Save prescription for Exercise 1: Barbell Bench Press' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Save prescription for Exercise 2: Barbell Bench Press' })).toBeVisible()
+      await user.click(screen.getByRole('button', { name: 'Move Exercise 1: Barbell Bench Press down' }))
       await waitFor(() => {
         expect(mocks.moveProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1', 1)
       })
-      await user.click(screen.getByRole('button', { name: 'Remove Barbell Bench Press from program day' }))
+      await user.click(screen.getByRole('button', { name: 'Remove Exercise 1: Barbell Bench Press from program day' }))
       await waitFor(() => {
         expect(confirmMock).toHaveBeenCalledWith(
-          'Remove Barbell Bench Press from this program day? Existing workout history stays unchanged.',
+          'Remove Exercise 1: Barbell Bench Press from this program day? Existing workout history stays unchanged.',
         )
         expect(mocks.removeProgramTemplateExercise).toHaveBeenCalledWith('prog-1', 'te-1')
       })
@@ -1722,11 +1727,11 @@ describe('PlanScreen plan input edges', () => {
 
     await user.click(screen.getByRole('button', { name: 'Days' }))
     await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Upper day' }))
-    const programDayRow = screen.getByRole('button', { name: 'Replace Barbell Bench Press' }).closest('li')
+    const programDayRow = screen.getByRole('button', { name: 'Replace Exercise 1: Barbell Bench Press' }).closest('li')
     const programDayTitle = programDayRow?.querySelector('p.text-sm')
     expect(programDayTitle).toHaveClass('min-w-0', 'wrap-break-word')
     expect(programDayTitle).not.toHaveClass('truncate')
-    await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Exercise 1: Barbell Bench Press' }))
     const replacementPicker = screen.getByText('Choose a similar exercise').parentElement
     if (!replacementPicker) throw new Error('Replacement picker was not rendered')
     expect(mocks.listReplacementCandidates).toHaveBeenCalledWith(
@@ -1739,7 +1744,7 @@ describe('PlanScreen plan input edges', () => {
     })
 
     mocks.replaceProgramTemplateExercise.mockClear()
-    await user.click(screen.getByRole('button', { name: 'Replace Barbell Bench Press' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Exercise 1: Barbell Bench Press' }))
     const cycleReplacementPicker = screen.getByText('Choose a similar exercise').parentElement
     if (!cycleReplacementPicker) throw new Error('Current-cycle replacement picker was not rendered')
     await user.click(within(cycleReplacementPicker).getByRole('button', { name: 'Cycle 1 only' }))
@@ -1749,30 +1754,30 @@ describe('PlanScreen plan input edges', () => {
       expect(mocks.replaceProgramTemplateExercise).not.toHaveBeenCalled()
     })
 
-    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Sets for Barbell Bench Press' }), '5')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Reps for Barbell Bench Press' }), '6')
-    await user.type(screen.getByRole('spinbutton', { name: 'Minimum reps for Barbell Bench Press' }), '6')
-    await user.type(screen.getByRole('spinbutton', { name: 'Maximum reps for Barbell Bench Press' }), '10')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: Barbell Bench Press' }), '5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Exercise 1: Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Reps for Exercise 1: Barbell Bench Press' }), '6')
+    await user.type(screen.getByRole('spinbutton', { name: 'Minimum reps for Exercise 1: Barbell Bench Press' }), '6')
+    await user.type(screen.getByRole('spinbutton', { name: 'Maximum reps for Exercise 1: Barbell Bench Press' }), '10')
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Progression mode for Barbell Bench Press' }),
+      screen.getByRole('combobox', { name: 'Progression mode for Exercise 1: Barbell Bench Press' }),
       'weight_first',
     )
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Set type for Barbell Bench Press' }),
+      screen.getByRole('combobox', { name: 'Set type for Exercise 1: Barbell Bench Press' }),
       'backoff',
     )
-    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Barbell Bench Press' }), '82.5')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Target RIR for Barbell Bench Press' }), '2')
-    await user.type(screen.getByRole('textbox', { name: 'Tempo notes for Barbell Bench Press' }), ' 3-1-1 ')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Rest for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Rest for Barbell Bench Press' }), '150')
-    await user.click(screen.getByRole('button', { name: 'Add warm-up ramp for Barbell Bench Press' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Warm-up 1 weight for Barbell Bench Press' }), '40')
-    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Exercise 1: Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Exercise 1: Barbell Bench Press' }), '82.5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Target RIR for Exercise 1: Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Target RIR for Exercise 1: Barbell Bench Press' }), '2')
+    await user.type(screen.getByRole('textbox', { name: 'Tempo notes for Exercise 1: Barbell Bench Press' }), ' 3-1-1 ')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Rest for Exercise 1: Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Rest for Exercise 1: Barbell Bench Press' }), '150')
+    await user.click(screen.getByRole('button', { name: 'Add warm-up ramp for Exercise 1: Barbell Bench Press' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Warm-up 1 weight for Exercise 1: Barbell Bench Press' }), '40')
+    await user.click(screen.getByRole('button', { name: 'Save prescription for Exercise 1: Barbell Bench Press' }))
 
     await waitFor(() => {
       expect(mocks.updateProgramTemplateExercisePrescription).toHaveBeenCalledWith('prog-1', 'te-1', {
@@ -1795,11 +1800,11 @@ describe('PlanScreen plan input edges', () => {
 
     mocks.updateProgramTemplateExercisePrescription.mockClear()
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Apply prescription for Barbell Bench Press' }),
+      screen.getByRole('combobox', { name: 'Apply prescription for Exercise 1: Barbell Bench Press' }),
       'all_program',
     )
-    await user.type(screen.getByRole('spinbutton', { name: 'Duration for Barbell Bench Press' }), '45')
-    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Duration for Exercise 1: Barbell Bench Press' }), '45')
+    await user.click(screen.getByRole('button', { name: 'Save prescription for Exercise 1: Barbell Bench Press' }))
 
     await waitFor(() => {
       expect(mocks.updateProgramTemplateExercisePrescription).toHaveBeenCalledWith('prog-1', 'te-1', {
@@ -1822,10 +1827,10 @@ describe('PlanScreen plan input edges', () => {
 
     mocks.updateProgramTemplateExercisePrescription.mockClear()
     await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Apply prescription for Barbell Bench Press' }),
+      screen.getByRole('combobox', { name: 'Apply prescription for Exercise 1: Barbell Bench Press' }),
       'current_cycle',
     )
-    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+    await user.click(screen.getByRole('button', { name: 'Save prescription for Exercise 1: Barbell Bench Press' }))
     await waitFor(() => {
       expect(mocks.updateProgramTemplateExercisePrescription).toHaveBeenCalledWith(
         'prog-1',
@@ -1867,7 +1872,7 @@ describe('PlanScreen plan input edges', () => {
     await user.click(screen.getByRole('button', { name: 'Days' }))
     await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Upper day' }))
 
-    const replace = screen.getByRole('button', { name: `Replace ${longExerciseName}` })
+    const replace = screen.getByRole('button', { name: `Replace Exercise 1: ${longExerciseName}` })
     const row = replace.closest('li')
     const title = row?.querySelector('p.text-sm')
     expect(title).toHaveTextContent(longExerciseName)
