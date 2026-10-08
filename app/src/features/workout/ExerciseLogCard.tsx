@@ -707,7 +707,7 @@ export default function ExerciseLogCard({
             type="button"
             onClick={add}
             className="workout-log-add"
-            aria-label="Log set"
+            aria-label={`Log set for ${exercise.name}`}
           >
             {/*
               * "+" alone read as "add a row" and was announced as "plus"; this button saves the set.
