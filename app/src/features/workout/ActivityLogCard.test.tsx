@@ -145,6 +145,13 @@ describe('ActivityLogCard', () => {
     expect(screen.getByRole('button', { name: 'Log Cardio for Treadmill' })).toBeVisible()
   })
 
+  it('labels a saved activity delete action with its exercise and set number', () => {
+    setRows = [makeSet({ id: 'saved-cardio-set', setIndex: 0 })]
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Delete set 1 for Treadmill' })).toBeVisible()
+  })
+
   it('logs cardio duration and optional machine metrics through the existing set operation', async () => {
     const onSetLogged = vi.fn()
     const user = userEvent.setup()

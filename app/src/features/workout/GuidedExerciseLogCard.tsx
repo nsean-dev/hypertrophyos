@@ -571,7 +571,7 @@ export default function GuidedExerciseLogCard({
                           variant="tertiary" size="none" className="text-xs"
                           type="button"
                           onClick={() => startEditing(s)}
-                          aria-label={`Edit set ${i + 1}`}
+                          aria-label={`Edit set ${i + 1} for ${exercise.name}`}
                         >
                           Edit
                         </Button>
@@ -585,7 +585,7 @@ export default function GuidedExerciseLogCard({
                             setEditDraft(null)
                             setDeleteConfirmId(s.id)
                           }}
-                          aria-label={`Delete set ${i + 1}`}
+                          aria-label={`Delete set ${i + 1} for ${exercise.name}`}
                           className="text-xs"
                         >
                           Delete
@@ -738,7 +738,7 @@ export default function GuidedExerciseLogCard({
                           radius="lg"
                           type="button"
                           onClick={cancelEditing}
-                          aria-label={`Cancel editing set ${i + 1}`}
+                          aria-label={`Cancel editing set ${i + 1} for ${exercise.name}`}
                         >
                           Cancel
                         </Button>
@@ -746,7 +746,7 @@ export default function GuidedExerciseLogCard({
                           size="sm"
                           type="button"
                           onClick={() => void saveEditing(s)}
-                          aria-label={`Save set ${i + 1}`}
+                          aria-label={`Save set ${i + 1} for ${exercise.name}`}
                         >
                           Save
                         </Button>
@@ -764,7 +764,7 @@ export default function GuidedExerciseLogCard({
                           radius="lg"
                           type="button"
                           onClick={() => void deleteLoggedSet(s)}
-                          aria-label={`Confirm delete set ${i + 1}`}
+                          aria-label={`Confirm delete set ${i + 1} for ${exercise.name}`}
                         >
                           Delete set
                         </Button>
@@ -774,7 +774,7 @@ export default function GuidedExerciseLogCard({
                           radius="lg"
                           type="button"
                           onClick={() => setDeleteConfirmId(null)}
-                          aria-label={`Keep set ${i + 1}`}
+                          aria-label={`Keep set ${i + 1} for ${exercise.name}`}
                         >
                           Keep set
                         </Button>

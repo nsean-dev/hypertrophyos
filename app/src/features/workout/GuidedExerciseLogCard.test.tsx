@@ -296,7 +296,7 @@ describe('GuidedExerciseLogCard', () => {
 
     expect(screen.getByText('Warm-up rows hidden')).toBeVisible()
     expect(screen.getByText('Warm-up rows are hidden.')).toBeVisible()
-    expect(screen.queryByRole('button', { name: 'Edit set 1' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' })).not.toBeInTheDocument()
   })
 
   it('edits and deletes a guided logged set through source operations', async () => {
@@ -314,7 +314,9 @@ describe('GuidedExerciseLogCard', () => {
 
     renderCard({ units: 'lb' })
 
-    await user.click(screen.getByRole('button', { name: 'Edit set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
+    expect(screen.getByRole('button', { name: 'Cancel editing set 1 for Incline Dumbbell Press' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Save set 1 for Incline Dumbbell Press' })).toBeVisible()
     const repsInput = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
     const partialRepsInput = screen.getByRole('spinbutton', { name: 'Partial reps for set 1' })
     const weightInput = screen.getByRole('spinbutton', { name: 'Weight for set 1 in pounds' })
@@ -337,7 +339,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(noteInput, 'new cue')
     await user.selectOptions(setTypeInput, 'backoff')
     await user.click(screen.getByRole('checkbox', { name: 'Failure for set 1' }))
-    await user.click(screen.getByRole('button', { name: 'Save set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Save set 1 for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledOnce())
     expect(mocks.updateSet).toHaveBeenCalledWith('guided-set', expect.objectContaining({
@@ -352,9 +354,10 @@ describe('GuidedExerciseLogCard', () => {
     const patch = mocks.updateSet.mock.calls[0]?.[1]
     expect(patch.weightKg).toBeCloseTo(220.5 * 0.45359237, 8)
 
-    await user.click(screen.getByRole('button', { name: 'Delete set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Delete set 1 for Incline Dumbbell Press' }))
+    expect(screen.getByRole('button', { name: 'Keep set 1 for Incline Dumbbell Press' })).toBeVisible()
     expect(screen.getByText(/Delete this logged set\?/)).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1 for Incline Dumbbell Press' }))
     await waitFor(() => expect(mocks.deleteSet).toHaveBeenCalledWith('guided-set'))
   })
 
@@ -948,8 +951,8 @@ describe('GuidedExerciseLogCard - the weight unit is in the accessible name', ()
   it('names the unit the lifter is actually working in', () => {
     renderCard({ units: 'lb' })
 
-    expect(screen.getByRole('button', { name: 'Edit set 1' })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Edit set 1' }))
+    expect(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
 
     // Follows the setting rather than stating a fixed unit, because this value is displayed in
     // whichever units the lifter chose.
@@ -960,7 +963,7 @@ describe('GuidedExerciseLogCard - the weight unit is in the accessible name', ()
   it('names kilograms when that is what is being shown', () => {
     renderCard({ units: 'kg' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit set 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
 
     expect(screen.getByRole('spinbutton', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
   })
@@ -982,11 +985,11 @@ describe('GuidedExerciseLogCard when a set edit fails', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Edit set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
     const reps = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
     await user.clear(reps)
     await user.type(reps, '12')
-    await user.click(screen.getByRole('button', { name: 'Save set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Save set 1 for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
       expect.any(Error),
@@ -1002,8 +1005,8 @@ describe('GuidedExerciseLogCard when a set edit fails', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Delete set 1' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Delete set 1 for Incline Dumbbell Press' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1 for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
       expect.any(Error),
