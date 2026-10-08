@@ -37,7 +37,7 @@ describe.each(['standard', 'guided'] as const)('%s grouped set logging', (mode) 
     return <MemoryRouter>{mode === 'standard' ? <ExerciseLogCard {...props} /> : <GuidedExerciseLogCard {...props} onPrevious={() => {}} onNext={mocks.onNext} isFirst isLast={false} />}</MemoryRouter>
   }
   const submit = () => screen.getByRole('button', { name: mode === 'standard' ? 'Log grouped set' : 'Log set for Test lift' })
-  const copy = () => screen.getByRole('button', { name: mode === 'standard' ? 'Copy' : 'Copy last' })
+  const copy = () => screen.getByRole('button', { name: 'Copy last set for Test lift' })
   const warmup = () => screen.getByTitle('warm-up set')
 
   beforeEach(() => {

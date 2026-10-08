@@ -972,6 +972,7 @@ export default function GuidedExerciseLogCard({
               onClick={prefillFromLast}
               disabled={!lastWorking}
               title="Copy last set"
+              aria-label={`Copy last set for ${exercise.name}`}
             >
               Copy last
             </Button>

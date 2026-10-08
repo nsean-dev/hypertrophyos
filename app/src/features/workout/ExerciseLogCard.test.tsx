@@ -219,10 +219,11 @@ describe('ExerciseLogCard generated warm-ups', () => {
     }
   })
 
-  it('labels the set logging action with the exercise name', () => {
+  it('labels manual logging actions with the exercise name', () => {
     renderCard()
 
     expect(screen.getByRole('button', { name: 'Log set for Bench Press' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Copy last set for Bench Press' })).toBeVisible()
   })
 
   it('shows generated warm-up options while saved sets are still loading', () => {
@@ -672,7 +673,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     renderCard()
 
-    const copyButton = screen.getByRole('button', { name: 'Copy' })
+    const copyButton = screen.getByRole('button', { name: 'Copy last set for Bench Press' })
     expect(copyButton).toBeDisabled()
     expect(screen.getAllByTitle('0 kg-reps')).toHaveLength(2)
   })
@@ -850,7 +851,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     renderCard()
 
-    const copyButton = screen.getByRole('button', { name: 'Copy' })
+    const copyButton = screen.getByRole('button', { name: 'Copy last set for Bench Press' })
     expect(copyButton).toBeEnabled()
     await user.click(copyButton)
 
@@ -909,7 +910,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const copyButton = screen.getByRole('button', { name: 'Copy' })
+    const copyButton = screen.getByRole('button', { name: 'Copy last set for Bench Press' })
     await user.click(copyButton)
     const entryControls = copyButton.parentElement
     if (!entryControls) throw new Error('Entry controls were not rendered')

@@ -212,6 +212,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard()
 
     expect(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' })).toBeVisible()
   })
 
   it('allows a long exercise title to wrap in the guided workout header', () => {
@@ -290,7 +291,7 @@ describe('GuidedExerciseLogCard', () => {
 
     renderCard()
 
-    expect(screen.getByRole('button', { name: 'Copy last' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' })).toBeDisabled()
     await user.click(screen.getByRole('button', { name: 'Hide warm-ups' }))
 
     expect(screen.getByText('Warm-up rows hidden')).toBeVisible()
@@ -503,7 +504,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard({ units: 'lb', onSetLogged })
 
     const [repsInput, weightInput] = screen.getAllByRole('textbox')
-    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
     expect(repsInput).toHaveValue('8')
     expect(weightInput).toHaveValue('220.5')
 
@@ -556,7 +557,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(note, 'stale cue')
     await user.type(multiplier, '2')
     await user.type(rir, '3')
-    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
 
     expect(reps).toHaveValue('')
     expect(partialReps).toHaveValue(2)
@@ -582,7 +583,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
 
     renderCard({ we: { ...workoutExercise, exerciseId: customExercise.id } })
-    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
 
     expect(screen.getByRole('combobox', { name: 'Side for new set' })).toHaveValue(expected)
   })
@@ -625,7 +626,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onSetLogged })
 
-    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
     await user.click(screen.getByTitle('warm-up set'))
     await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
@@ -750,7 +751,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard()
 
     const noteInput = screen.getByRole('textbox', { name: 'Set note' })
-    await user.click(screen.getByRole('button', { name: 'Copy last' }))
+    await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
     expect(noteInput).toHaveValue('Previous cue')
 
     await user.clear(noteInput)

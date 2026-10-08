@@ -587,6 +587,7 @@ export default function ExerciseLogCard({
             onClick={prefillFromLast}
             disabled={!lastWorking}
             title="Copy last set"
+            aria-label={`Copy last set for ${exercise.name}`}
             className="workout-log-copy text-xs"
           >
             Copy
