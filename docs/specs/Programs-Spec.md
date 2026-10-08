@@ -698,7 +698,8 @@ First program UI should stay utilitarian:
   offers only standalone templates with at least one exercise. Empty saved templates remain
   available in the saved-workout surface but are explained as unavailable program-day sources.
   Programs with history expose archive rather than destructive delete. Each program-day action
-  names its day ordinal and name for screen-reader navigation. Icon-only day and exercise
+  names its day ordinal and name for screen-reader navigation. Day editor controls and prescription
+  fields also name the exercise slot ordinal and exercise. Icon-only day and exercise
   reorder/remove controls use at least 44px touch targets.
 
 Do not build a social program marketplace in the local-first core.
