@@ -999,7 +999,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
       expect(mocks.updateSet).toHaveBeenCalledWith('saved-set', { hitFailure: true })
     })
 
-    const savedNoteInput = screen.getByLabelText('Note for set 1')
+    const savedNoteInput = screen.getByLabelText('Note for Bench Press set 1')
     await user.clear(savedNoteInput)
     await user.type(savedNoteInput, '  shoulder felt stable  ')
     await user.tab()
@@ -1022,7 +1022,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in kilograms' })
     await user.clear(weightInput)
     await user.tab()
 
@@ -1037,7 +1037,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in kilograms' })
     await user.clear(weightInput)
     await user.type(weightInput, '0')
     await user.tab()
@@ -1052,7 +1052,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in kilograms' })
     await user.clear(weightInput)
     await user.type(weightInput, 'not-a-weight')
     await user.tab()
@@ -1069,8 +1069,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const warmupWeight = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
-    const workingWeight = screen.getByRole('textbox', { name: 'Weight for set 2 in kilograms' })
+    const warmupWeight = screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in kilograms' })
+    const workingWeight = screen.getByRole('textbox', { name: 'Weight for Bench Press set 2 in kilograms' })
     const warmupRow = warmupWeight.closest('.workout-log-grid--row')
     const workingRow = workingWeight.closest('.workout-log-grid--row')
     if (!(warmupRow instanceof HTMLElement) || !(workingRow instanceof HTMLElement)) {
@@ -1115,7 +1115,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const weightInput = screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })
+    const weightInput = screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in kilograms' })
     await user.clear(weightInput)
     await user.type(weightInput, '85')
     await user.tab()
@@ -1156,7 +1156,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    const noteInput = screen.getByLabelText('Note for set 1')
+    const noteInput = screen.getByLabelText('Note for Bench Press set 1')
     await user.clear(noteInput)
     await user.type(noteInput, '  retry this exact cue  ')
     await user.tab()
@@ -1179,6 +1179,24 @@ describe('ExerciseLogCard generated warm-ups', () => {
 })
 
 describe('ExerciseLogCard saved-set actions', () => {
+  it('names saved-set fields with their exercise and set number', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet({ id: 'saved-set', setIndex: 0 })])
+    renderCard()
+
+    for (const name of [
+      'Reps for Bench Press set 1',
+      'Partial reps for Bench Press set 1',
+      'Weight for Bench Press set 1 in kilograms',
+      'Multiplier for Bench Press set 1',
+      'RIR for Bench Press set 1',
+      'Failure for Bench Press set 1',
+      'Set type for Bench Press set 1',
+      'Note for Bench Press set 1',
+    ]) {
+      expect(screen.getByLabelText(name)).toBeVisible()
+    }
+  })
+
   it('names the compact delete action with its exercise and set number', () => {
     vi.mocked(useLiveQuery).mockReturnValue([makeSet({ id: 'saved-set', setIndex: 0 })])
     renderCard()
@@ -1204,8 +1222,8 @@ describe('ExerciseLogCard - the weight unit is in the accessible name', () => {
 
     renderCard({}, { units: 'lb' })
 
-    expect(screen.getByRole('textbox', { name: 'Weight for set 1 in pounds' })).toBeVisible()
-    expect(screen.queryByRole('textbox', { name: 'Weight for set 1' })).toBeNull()
+    expect(screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in pounds' })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: 'Weight for Bench Press set 1' })).toBeNull()
   })
 
   it('names kilograms when the lifter is working in kilograms', () => {
@@ -1213,7 +1231,7 @@ describe('ExerciseLogCard - the weight unit is in the accessible name', () => {
 
     renderCard({}, { units: 'kg' })
 
-    expect(screen.getByRole('textbox', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Weight for Bench Press set 1 in kilograms' })).toBeVisible()
   })
 })
 

@@ -102,7 +102,7 @@ describe('activity logging integrity with IndexedDB', () => {
     const [set] = await db.exerciseSets.toArray()
     const we = (await db.workoutExercises.get(set.workoutExerciseId))!
     render(<MemoryRouter><ActivityLogCard we={we} onSetLogged={vi.fn()} /></MemoryRouter>)
-    const duration = await screen.findByLabelText('Duration for set 1')
+    const duration = await screen.findByLabelText('Duration for Bicycling set 1')
     expect(duration).toHaveValue('100000')
     fireEvent.focus(duration)
     fireEvent.blur(duration)

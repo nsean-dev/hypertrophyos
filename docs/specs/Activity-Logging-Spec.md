@@ -62,6 +62,9 @@ duration changes keep the normal entry validation.
 New activity-entry fields include the exercise name in their accessible names while retaining the
 short visible labels used by the compact card.
 
+Saved activity-row fields include both the activity name and set number in their accessible names,
+while their visible labels remain short enough for the compact card.
+
 Removing an activity slot with logged entries requires confirmation that states how many entries
 will be deleted. Cancel preserves the slot and its entries; an empty slot can be removed directly.
 

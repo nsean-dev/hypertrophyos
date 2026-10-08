@@ -335,15 +335,15 @@ describe('GuidedExerciseLogCard', () => {
     await user.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
     expect(screen.getByRole('button', { name: 'Cancel editing set 1 for Incline Dumbbell Press' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Save set 1 for Incline Dumbbell Press' })).toBeVisible()
-    const repsInput = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
-    const partialRepsInput = screen.getByRole('spinbutton', { name: 'Partial reps for set 1' })
-    const weightInput = screen.getByRole('spinbutton', { name: 'Weight for set 1 in pounds' })
-    const rirInput = screen.getByRole('spinbutton', { name: 'RIR for set 1' })
-    const setTypeInput = screen.getByRole('combobox', { name: 'Set type for set 1' })
-    const noteInput = screen.getByRole('textbox', { name: 'Note for set 1' })
+    const repsInput = screen.getByRole('spinbutton', { name: 'Reps for Incline Dumbbell Press set 1' })
+    const partialRepsInput = screen.getByRole('spinbutton', { name: 'Partial reps for Incline Dumbbell Press set 1' })
+    const weightInput = screen.getByRole('spinbutton', { name: 'Weight for Incline Dumbbell Press set 1 in pounds' })
+    const rirInput = screen.getByRole('spinbutton', { name: 'RIR for Incline Dumbbell Press set 1' })
+    const setTypeInput = screen.getByRole('combobox', { name: 'Set type for Incline Dumbbell Press set 1' })
+    const noteInput = screen.getByRole('textbox', { name: 'Note for Incline Dumbbell Press set 1' })
     expect(repsInput).toHaveValue(8)
     expect(weightInput).toHaveValue(220.46)
-    expect(screen.getByRole('spinbutton', { name: 'Multiplier for set 1' })).toHaveValue(1.5)
+    expect(screen.getByRole('spinbutton', { name: 'Multiplier for Incline Dumbbell Press set 1' })).toHaveValue(1.5)
 
     await user.clear(repsInput)
     await user.type(repsInput, '10')
@@ -356,7 +356,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.clear(noteInput)
     await user.type(noteInput, 'new cue')
     await user.selectOptions(setTypeInput, 'backoff')
-    await user.click(screen.getByRole('checkbox', { name: 'Failure for set 1' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Failure for Incline Dumbbell Press set 1' }))
     await user.click(screen.getByRole('button', { name: 'Save set 1 for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.updateSet).toHaveBeenCalledOnce())
@@ -974,8 +974,8 @@ describe('GuidedExerciseLogCard - the weight unit is in the accessible name', ()
 
     // Follows the setting rather than stating a fixed unit, because this value is displayed in
     // whichever units the lifter chose.
-    expect(screen.getByRole('spinbutton', { name: 'Weight for set 1 in pounds' })).toBeVisible()
-    expect(screen.queryByRole('spinbutton', { name: 'Weight for set 1' })).toBeNull()
+    expect(screen.getByRole('spinbutton', { name: 'Weight for Incline Dumbbell Press set 1 in pounds' })).toBeVisible()
+    expect(screen.queryByRole('spinbutton', { name: 'Weight for Incline Dumbbell Press set 1' })).toBeNull()
   })
 
   it('names kilograms when that is what is being shown', () => {
@@ -983,7 +983,7 @@ describe('GuidedExerciseLogCard - the weight unit is in the accessible name', ()
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
 
-    expect(screen.getByRole('spinbutton', { name: 'Weight for set 1 in kilograms' })).toBeVisible()
+    expect(screen.getByRole('spinbutton', { name: 'Weight for Incline Dumbbell Press set 1 in kilograms' })).toBeVisible()
   })
 })
 
@@ -1004,7 +1004,7 @@ describe('GuidedExerciseLogCard when a set edit fails', () => {
     renderCard()
 
     await user.click(screen.getByRole('button', { name: 'Edit set 1 for Incline Dumbbell Press' }))
-    const reps = screen.getByRole('spinbutton', { name: 'Reps for set 1' })
+    const reps = screen.getByRole('spinbutton', { name: 'Reps for Incline Dumbbell Press set 1' })
     await user.clear(reps)
     await user.type(reps, '12')
     await user.click(screen.getByRole('button', { name: 'Save set 1 for Incline Dumbbell Press' }))
@@ -1015,7 +1015,7 @@ describe('GuidedExerciseLogCard when a set edit fails', () => {
       expect.objectContaining({ label: 'Retry', onClick: expect.any(Function) }),
     ))
     // Still open, still holding the 12 that was typed - retry is one press, not a retype.
-    expect(screen.getByRole('spinbutton', { name: 'Reps for set 1' })).toHaveValue(12)
+    expect(screen.getByRole('spinbutton', { name: 'Reps for Incline Dumbbell Press set 1' })).toHaveValue(12)
   })
 
   it('keeps the delete confirmation open when the delete fails', async () => {

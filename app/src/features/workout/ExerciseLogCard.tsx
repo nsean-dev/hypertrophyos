@@ -807,7 +807,7 @@ function SetRow({
               const patch = { side: e.target.value === '' ? null : e.target.value as ExerciseSetSide }
               void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
             }}
-            aria-label={`Side for set ${index + 1}`}
+            aria-label={`Side for ${exerciseName} set ${index + 1}`}
             className="w-full rounded-md border border-transparent bg-base-deep px-1 py-1 text-xs text-ink focus:border-ink/10"
           >
             <option value="">—</option>
@@ -827,7 +827,7 @@ function SetRow({
           inputMode="numeric"
           enterKeyHint="done"
           onKeyDown={dismissNumericKeyboardOnEnter}
-          aria-label={`Reps for set ${index + 1}`}
+          aria-label={`Reps for ${exerciseName} set ${index + 1}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
       </label>
@@ -844,7 +844,7 @@ function SetRow({
           onKeyDown={dismissNumericKeyboardOnEnter}
           placeholder="0"
           title="partial reps"
-          aria-label={`Partial reps for set ${index + 1}`}
+          aria-label={`Partial reps for ${exerciseName} set ${index + 1}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
       </label>
@@ -869,7 +869,7 @@ function SetRow({
            * The value follows the lifter's display units (kgToDisplay in, displayToKg out), so the
            * name follows them too rather than stating a fixed unit.
            */
-          aria-label={`Weight for set ${index + 1} in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
+          aria-label={`Weight for ${exerciseName} set ${index + 1} in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
       </label>
@@ -886,7 +886,7 @@ function SetRow({
           onKeyDown={dismissNumericKeyboardOnEnter}
           placeholder="1"
           title={`${Math.round(load)} kg-reps`}
-          aria-label={`Multiplier for set ${index + 1}`}
+          aria-label={`Multiplier for ${exerciseName} set ${index + 1}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
       </label>
@@ -903,7 +903,7 @@ function SetRow({
           onKeyDown={dismissNumericKeyboardOnEnter}
           placeholder="—"
           title="reps in reserve"
-          aria-label={`RIR for set ${index + 1}`}
+          aria-label={`RIR for ${exerciseName} set ${index + 1}`}
           disabled={setType === 'warmup' || setType === 'timed'}
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
         />
@@ -918,7 +918,7 @@ function SetRow({
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
           title="failure / no more reps"
-          aria-label={`Failure for set ${index + 1}`}
+          aria-label={`Failure for ${exerciseName} set ${index + 1}`}
           className="mx-auto h-4 w-4 accent-brand"
         />
       </label>
@@ -930,7 +930,7 @@ function SetRow({
             const patch = { setType: e.target.value as SetType }
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
-          aria-label={`Set type for set ${index + 1}`}
+          aria-label={`Set type for ${exerciseName} set ${index + 1}`}
           className="w-full rounded-md border border-transparent bg-base-deep px-1 py-1 text-xs text-ink focus:border-ink/10"
         >
           {SET_TYPE_VALUES.map((value) => (
@@ -958,7 +958,7 @@ function SetRow({
             const patch = { note: e.target.value.trim() || null }
             void surface(updateSet(set.id, patch), 'Could not save set', () => updateSet(set.id, patch))
           }}
-          aria-label={`Note for set ${index + 1}`}
+          aria-label={`Note for ${exerciseName} set ${index + 1}`}
           placeholder="optional note"
           className="w-full rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
         />
