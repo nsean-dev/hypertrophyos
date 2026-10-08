@@ -457,6 +457,7 @@ export default function ExerciseLogCard({
             onClick={() => setReplaceOpen((open) => !open)}
             disabled={rows.length > 0}
             title={rows.length > 0 ? 'Replacement is disabled after a set is logged' : 'Choose a similar exercise'}
+            aria-label={`Replace ${exercise.name}`}
           >
             Replace
           </Button>
@@ -470,6 +471,7 @@ export default function ExerciseLogCard({
             className="shrink-0 text-xs"
             disabled={sets == null || saving || removingExercise}
             title={sets == null ? 'Checking logged sets...' : undefined}
+            aria-label={`Remove ${exercise.name}`}
           >
             Remove
           </Button>
