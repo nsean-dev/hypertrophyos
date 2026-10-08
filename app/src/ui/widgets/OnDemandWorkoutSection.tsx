@@ -22,11 +22,16 @@ export function OnDemandWorkoutSection({
   const startingWorkout = workouts.find((workout) => workout.slug === startingSlug)
   const normalizedQuery = query.trim().toLowerCase()
   const visibleWorkouts = normalizedQuery
-    ? workouts.filter((workout) =>
-      `${workout.name} ${workout.description} ${workout.exercises.map((exercise) => exercise.exerciseName).join(' ')}`
-        .toLowerCase()
-        .includes(normalizedQuery),
-    )
+    ? workouts.filter((workout) => {
+      const searchableText = [
+        workout.name,
+        workout.description,
+        `${workout.durationMin} minutes`,
+        ...workout.exercises.map((exercise) => exercise.exerciseName),
+      ].join(' ').toLowerCase()
+
+      return searchableText.includes(normalizedQuery)
+    })
     : workouts
 
   return (
@@ -55,7 +60,7 @@ export function OnDemandWorkoutSection({
             type="search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Find a workout or exercise"
+            placeholder="Workout, exercise, or minutes"
             className="min-h-11 w-full rounded-sm border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
           />
           {visibleWorkouts.length === 0 ? (

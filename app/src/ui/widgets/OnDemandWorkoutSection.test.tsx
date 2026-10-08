@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { listOnDemandWorkouts } from '../../lib/onDemandWorkouts'
 import { OnDemandWorkoutSection } from './OnDemandWorkoutSection'
@@ -51,6 +51,28 @@ describe('OnDemandWorkoutSection', () => {
 
     expect(screen.getByRole('button', { name: 'Start Resistance Band Basics' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Start Pull + Arms' })).not.toBeInTheDocument()
+  })
+
+  it('matches the displayed approximate duration', () => {
+    const workouts = listOnDemandWorkouts()
+    const expected = workouts.filter((workout) => workout.durationMin === 30)
+
+    render(
+      <OnDemandWorkoutSection
+        workouts={workouts}
+        onStartWorkout={vi.fn()}
+      />,
+    )
+
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search on-demand workouts' }), {
+      target: { value: '30 minutes' },
+    })
+
+    const results = within(screen.getByRole('list'))
+    expect(results.getAllByRole('button')).toHaveLength(expected.length)
+    for (const workout of expected) {
+      expect(results.getByRole('button', { name: `Start ${workout.name}` })).toBeInTheDocument()
+    }
   })
 
   it('offers a clear action when a search has no matches', () => {
