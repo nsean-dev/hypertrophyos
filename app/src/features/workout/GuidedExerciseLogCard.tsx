@@ -1039,7 +1039,7 @@ export default function GuidedExerciseLogCard({
         </Button>
       </div>
 
-      <ExerciseFeedbackControl exerciseId={exercise.id} compact />
+      <ExerciseFeedbackControl exerciseId={exercise.id} exerciseName={exercise.name} compact />
     </div>
   )
 }

@@ -574,7 +574,11 @@ export default function WorkoutDetail() {
                 )
               })}
             </div>
-            <ExerciseFeedbackControl exerciseId={we.exerciseId} compact />
+            <ExerciseFeedbackControl
+              exerciseId={we.exerciseId}
+              exerciseName={exercise?.name ?? we.exerciseId}
+              compact
+            />
           </div>
         ))}
       </div>

@@ -522,7 +522,7 @@ export default function ActivityLogCard({
           </Button>
         </div>
       </fieldset>
-      <ExerciseFeedbackControl exerciseId={exercise.id} compact />
+      <ExerciseFeedbackControl exerciseId={exercise.id} exerciseName={exercise.name} compact />
 
       {onPrevious && onNext && (
         <div className="grid grid-cols-2 gap-3 px-3 pb-3">

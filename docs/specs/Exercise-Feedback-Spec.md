@@ -73,6 +73,8 @@ compact in workout surfaces):
 
 - five rating buttons;
 - `Recommend more`, `Neutral`, `Recommend less`, and `Exclude` choices;
+- the rating and recommendation buttons include the exercise name in their accessible names, so
+  feedback remains identifiable when multiple exercise cards are present;
 - on the full library detail surface, an optional exercise rest default in seconds;
 - an explicit saved status and non-blocking error handling.
 

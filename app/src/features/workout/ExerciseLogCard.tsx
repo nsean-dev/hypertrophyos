@@ -757,7 +757,7 @@ export default function ExerciseLogCard({
           </div>
         )}
       </fieldset>
-      <ExerciseFeedbackControl exerciseId={exercise.id} compact />
+      <ExerciseFeedbackControl exerciseId={exercise.id} exerciseName={exercise.name} compact />
     </div>
   )
 }

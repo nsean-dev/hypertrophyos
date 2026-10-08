@@ -22,11 +22,13 @@ const RECOMMENDATIONS: { value: ExerciseFeedbackRecommendation | null; label: st
 
 interface ExerciseFeedbackControlProps {
   exerciseId: string
+  exerciseName: string
   compact?: boolean
 }
 
 export default function ExerciseFeedbackControl({
   exerciseId,
+  exerciseName,
   compact = false,
 }: ExerciseFeedbackControlProps) {
   const feedback = useLiveQuery(() => getExerciseFeedback(exerciseId), [exerciseId])
@@ -83,7 +85,7 @@ export default function ExerciseFeedbackControl({
         {status && <span role="status" className="text-xs text-muted-deep">{status}</span>}
       </div>
 
-      <div className="mt-2 flex items-center gap-1" role="group" aria-label="Exercise rating">
+      <div className="mt-2 flex items-center gap-1" role="group" aria-label={`Exercise rating for ${exerciseName}`}>
         <span className="mr-1 text-xs text-muted-deep">Rate</span>
         {RATINGS.map((rating) => {
           const selected = feedback?.rating === rating
@@ -94,7 +96,7 @@ export default function ExerciseFeedbackControl({
               size="xs"
               radius="md"
               type="button"
-              aria-label={`${rating} of 5`}
+              aria-label={`${rating} of 5 for ${exerciseName}`}
               aria-pressed={selected}
               disabled={saving}
               onClick={() => save({ rating: selected ? null : rating })}
@@ -106,7 +108,7 @@ export default function ExerciseFeedbackControl({
         })}
       </div>
 
-      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Recommendation preference">
+      <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label={`Recommendation preference for ${exerciseName}`}>
         {RECOMMENDATIONS.map(({ value, label }) => {
           const selected = feedback?.recommendation === value
           return (
@@ -116,6 +118,7 @@ export default function ExerciseFeedbackControl({
               size="xs"
               radius="md"
               type="button"
+              aria-label={`${label} for ${exerciseName}`}
               aria-pressed={selected}
               disabled={saving}
               onClick={() => save({ recommendation: selected ? null : value })}

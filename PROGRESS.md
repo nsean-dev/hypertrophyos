@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — Exercise-specific feedback actions (#140):** identify the lift behind each rating and recommendation choice.
 - **2026-10-08 — Exercise-specific grouped logging (#139):** identify the lift in each grouped-set submit action.
 - **2026-10-08 — Exercise-specific replace/remove actions (#138):** identify each strength card's exercise before acting.
 - **2026-10-08 — Exercise-specific copy actions (#137):** identify the strength exercise when copying its last set.

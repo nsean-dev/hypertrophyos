@@ -291,7 +291,7 @@ export default function ExerciseDetail() {
       )}
 
       {/* Preferences last: they tune future recommendations, not how to do the lift today. */}
-      <ExerciseFeedbackControl exerciseId={exercise.id} />
+      <ExerciseFeedbackControl exerciseId={exercise.id} exerciseName={exercise.name} />
     </div>
   )
 }

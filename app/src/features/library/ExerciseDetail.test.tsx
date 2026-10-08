@@ -475,7 +475,7 @@ describe('ExerciseDetail', () => {
     const add = screen.getByRole('button', { name: 'Add to workout' })
     const follows = (el: Element) => add.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING
     expect(follows(await screen.findByRole('heading', { name: 'Instructions' }))).toBeTruthy()
-    expect(follows(screen.getByRole('button', { name: 'Recommend more' }))).toBeTruthy()
+    expect(follows(screen.getByRole('button', { name: 'Recommend more for Incline Dumbbell Press' }))).toBeTruthy()
   })
 })
 
