@@ -10,6 +10,7 @@ import { useMuscleScoreSeries, useRecovery, useStrength, useStrengthSeries } fro
 import {
   createBodyMetric,
   createProgressPhoto,
+  deleteBodyMetric,
   deleteProgressPhoto,
   MAX_PROGRESS_PHOTO_FILE_BYTES,
 } from '../../db/operations'
@@ -33,6 +34,7 @@ beforeEach(() => {
   vi.mocked(useMuscleScoreSeries).mockReset().mockReturnValue(undefined)
   vi.mocked(createBodyMetric).mockReset().mockResolvedValue('bm-test')
   vi.mocked(createProgressPhoto).mockReset().mockResolvedValue('pp-test')
+  vi.mocked(deleteBodyMetric).mockReset().mockResolvedValue(undefined)
   vi.mocked(deleteProgressPhoto).mockReset().mockResolvedValue(undefined)
   vi.mocked(reportError).mockReset()
   vi.mocked(surface).mockReset()
@@ -441,6 +443,27 @@ describe('Body metric and date input boundaries', () => {
     expect(screen.getByText('Entries').nextElementSibling).toHaveTextContent('1')
     expect(screen.getAllByText('99 kg')).toHaveLength(2)
   })
+
+  it('distinguishes delete actions for recent body snapshots', async () => {
+    const user = userEvent.setup()
+    mockCompositionQueries([
+      metric('older-snapshot', 1_000, 75),
+      metric('newer-snapshot', 2_000, 80),
+    ], 'kg')
+    vi.stubGlobal('confirm', vi.fn(() => true))
+
+    renderBody({ initialEntry: '/body?view=composition' })
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^Delete body snapshot/ })
+    expect(deleteButtons).toHaveLength(2)
+    expect(deleteButtons[0]).toHaveAccessibleName(/^Delete body snapshot 1 from/)
+    expect(deleteButtons[1]).toHaveAccessibleName(/^Delete body snapshot 2 from/)
+    expect(deleteButtons[0]).toHaveTextContent('Delete')
+
+    await user.click(deleteButtons[0]!)
+
+    expect(deleteBodyMetric).toHaveBeenCalledWith('newer-snapshot')
+  })
 })
 
 describe('Body progress photos', () => {
@@ -465,10 +488,25 @@ describe('Body progress photos', () => {
     expect(screen.getByRole('img', { name: /^Front progress photo from/ })).toBeVisible()
     expect(screen.getByText('No front comparison yet')).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Delete' }))
+    await user.click(screen.getByRole('button', { name: /^Delete progress photo 1: Front,/ }))
 
     expect(deleteProgressPhoto).toHaveBeenCalledWith('only')
     expect(surface).toHaveBeenCalledWith(expect.anything(), 'Could not delete progress photo', expect.any(Function))
+  })
+
+  it('distinguishes delete actions for photos that share a pose and calendar date', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([
+      photo('older-front', 100, 'front'),
+      photo('newer-front', 200, 'front'),
+    ])
+
+    renderBody({ initialEntry: '/body?view=photos' })
+
+    const deleteButtons = screen.getAllByRole('button', { name: /^Delete progress photo/ })
+    expect(deleteButtons).toHaveLength(2)
+    expect(deleteButtons[0]).toHaveAccessibleName(/^Delete progress photo 1: Front,/)
+    expect(deleteButtons[1]).toHaveAccessibleName(/^Delete progress photo 2: Front,/)
+    expect(deleteButtons[0]).toHaveTextContent('Delete')
   })
 
   it('compares the oldest and newest visible photos in the selected pose', async () => {

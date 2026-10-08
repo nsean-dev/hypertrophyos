@@ -500,7 +500,7 @@ function BodyCompositionView() {
           />
         ) : (
           <ul className="flex flex-col gap-2">
-            {metrics.slice(0, 8).map((m) => (
+            {metrics.slice(0, 8).map((m, index) => (
               <li key={m.id} className="ol-card p-3">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -514,6 +514,7 @@ function BodyCompositionView() {
                     variant="danger"
                     size="sm"
                     radius="md"
+                    aria-label={`Delete body snapshot ${index + 1} from ${formatDate(m.loggedAt)}`}
                     onClick={() => {
                       if (confirm('Delete this snapshot?')) {
                         surface(deleteBodyMetric(m.id), 'Could not delete body metric', () => deleteBodyMetric(m.id))
@@ -734,8 +735,8 @@ function ProgressPhotosView() {
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
-          {visiblePhotos.map((photo) => (
-            <ProgressPhotoCard key={photo.id} photo={photo} />
+          {visiblePhotos.map((photo, index) => (
+            <ProgressPhotoCard key={photo.id} photo={photo} index={index} />
           ))}
         </ul>
       )}
@@ -759,7 +760,7 @@ function ProgressPhotoCompareImage({ label, photo }: { label: string; photo: Pro
   )
 }
 
-function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
+function ProgressPhotoCard({ photo, index }: { photo: ProgressPhoto; index: number }) {
   return (
     <li className="ol-card overflow-hidden">
       <img
@@ -779,6 +780,7 @@ function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
           variant="danger"
           size="sm"
           radius="md"
+          aria-label={`Delete progress photo ${index + 1}: ${formatPose(photo.pose)}, ${formatDate(photo.takenAt)}`}
           onClick={() => {
             if (confirm('Delete this photo?')) {
               surface(deleteProgressPhoto(photo.id), 'Could not delete progress photo', () => deleteProgressPhoto(photo.id))
