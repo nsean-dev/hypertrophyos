@@ -208,6 +208,12 @@ describe('GuidedExerciseLogCard', () => {
     expect(previousSets).toHaveTextContent('2')
   })
 
+  it('labels the set logging action with the exercise name', () => {
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' })).toBeVisible()
+  })
+
   it('allows a long exercise title to wrap in the guided workout header', () => {
     const longName = 'Single-Arm Chest-Supported Neutral-Grip Dumbbell Row'
     mocks.getExercise.mockReturnValue({ ...exercise, name: longName })
@@ -248,7 +254,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(reps, '9')
     await user.clear(weight)
     await user.type(weight, '82.5')
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
       reps: 9,
@@ -505,7 +511,7 @@ describe('GuidedExerciseLogCard', () => {
     await user.type(repsInput, '10')
     await user.clear(weightInput)
     await user.type(weightInput, '220.5')
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledOnce())
     const loggedData = mocks.logSet.mock.calls[0]?.[1]
@@ -590,7 +596,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onNext, isLast: false })
 
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledOnce()
@@ -607,7 +613,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onNext, isLast: true })
 
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledOnce())
     expect(onNext).not.toHaveBeenCalled()
@@ -621,7 +627,7 @@ describe('GuidedExerciseLogCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Copy last' }))
     await user.click(screen.getByTitle('warm-up set'))
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -647,7 +653,7 @@ describe('GuidedExerciseLogCard', () => {
 
     await user.clear(rirInput)
     await user.type(rirInput, '3')
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     // Blank reps and weight log the prescription shown in the fields (8 @ 80 kg).
     await waitFor(() => {
@@ -675,7 +681,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard()
 
     await user.type(screen.getByRole('spinbutton', { name: 'Partial reps' }), '2')
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -716,7 +722,7 @@ describe('GuidedExerciseLogCard', () => {
     const [repsInput, weightInput] = screen.getAllByRole('textbox')
     await user.type(repsInput, '-2')
     await user.type(weightInput, '-5')
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     expect(mocks.logSet).not.toHaveBeenCalled()
     expect(mocks.reportError).toHaveBeenCalledWith(
@@ -729,7 +735,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ we: { ...workoutExercise, targetReps: null, targetWeightKg: null } })
 
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     expect(mocks.logSet).not.toHaveBeenCalled()
     expect(mocks.reportError).toHaveBeenCalledWith(
@@ -749,7 +755,7 @@ describe('GuidedExerciseLogCard', () => {
 
     await user.clear(noteInput)
     await user.type(noteInput, '  Brace hard  ')
-    await user.click(screen.getByRole('button', { name: 'Log Set' }))
+    await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {

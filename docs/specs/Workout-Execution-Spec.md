@@ -124,6 +124,12 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
   the keyboard; it does not submit a new set. Existing logged-row edits still save on blur, and new
   set drafts remain explicit until the lifter taps the logging action.
 
+## Exercise-specific set logging actions
+
+- The primary manual set logging action in both the standard and guided exercise cards includes
+  the exercise name in its accessible name (for example, **Log set for Bench Press**). This keeps
+  repeated actions distinguishable to VoiceOver while preserving the visible button label.
+
 ## Target RIR during logging
 
 - A rep-based workout slot may carry one optional `targetRir` from 0 through 10 for each

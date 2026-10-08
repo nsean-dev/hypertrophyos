@@ -1005,6 +1005,7 @@ export default function GuidedExerciseLogCard({
             radius="lg"
             type="button"
             onClick={() => add()}
+            aria-label={`Log set for ${exercise.name}`}
           >
             Log Set
           </Button>
