@@ -28,6 +28,52 @@ describe('OnDemandWorkoutSection', () => {
     expect(onStartWorkout).toHaveBeenCalledWith(workout.slug)
   })
 
+  it('searches workout names, descriptions, and exercise names locally', () => {
+    render(
+      <OnDemandWorkoutSection
+        workouts={listOnDemandWorkouts()}
+        onStartWorkout={vi.fn()}
+      />,
+    )
+
+    const search = screen.getByRole('searchbox', { name: 'Search on-demand workouts' })
+    fireEvent.change(search, { target: { value: '  dumbbell foundation ' } })
+
+    expect(screen.getByRole('button', { name: 'Start Dumbbell Foundation' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start Bodyweight Foundation' })).not.toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'gym-friendly' } })
+
+    expect(screen.getByRole('button', { name: 'Start Pull + Arms' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start Bodyweight Foundation' })).not.toBeInTheDocument()
+
+    fireEvent.change(search, { target: { value: 'Band Good Morning' } })
+
+    expect(screen.getByRole('button', { name: 'Start Resistance Band Basics' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Start Pull + Arms' })).not.toBeInTheDocument()
+  })
+
+  it('offers a clear action when a search has no matches', () => {
+    render(
+      <OnDemandWorkoutSection
+        workouts={listOnDemandWorkouts()}
+        onStartWorkout={vi.fn()}
+      />,
+    )
+
+    const search = screen.getByRole('searchbox', { name: 'Search on-demand workouts' })
+    fireEvent.change(search, { target: { value: 'no matching workout' } })
+
+    expect(screen.getByRole('status')).toHaveTextContent('No on-demand workouts match “no matching workout”.')
+    expect(screen.queryByRole('list')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+
+    expect(search).toHaveValue('')
+    expect(screen.getByRole('button', { name: 'Start Bodyweight Foundation' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(listOnDemandWorkouts().length)
+  })
+
   it('disables every card while a session start is in flight', () => {
     const workouts = listOnDemandWorkouts().slice(0, 2)
 
