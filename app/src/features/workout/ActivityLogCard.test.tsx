@@ -139,6 +139,12 @@ describe('ActivityLogCard', () => {
     vi.unstubAllGlobals()
   })
 
+  it('labels the activity logging action with the exercise name', () => {
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Log Cardio for Treadmill' })).toBeVisible()
+  })
+
   it('logs cardio duration and optional machine metrics through the existing set operation', async () => {
     const onSetLogged = vi.fn()
     const user = userEvent.setup()
@@ -149,7 +155,7 @@ describe('ActivityLogCard', () => {
     await user.type(screen.getByLabelText('Incline (percent)'), '3')
     await user.type(screen.getByLabelText('Resistance'), '6')
     await user.type(screen.getByLabelText('Set note'), '  easy pace  ')
-    await user.click(screen.getByRole('button', { name: 'Log Cardio' }))
+    await user.click(screen.getByRole('button', { name: 'Log Cardio for Treadmill' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -212,12 +218,12 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
     expect(screen.getByText('Enter a positive duration before logging this activity. No activity was saved.')).toBeVisible()
     expect(mocks.logSet).not.toHaveBeenCalled()
 
     await user.type(screen.getByLabelText('Duration (seconds)'), '45')
-    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -251,7 +257,7 @@ describe('ActivityLogCard', () => {
 
     expect(screen.getByText(/target 30s/)).toBeVisible()
     expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(timedWorkoutExercise.id, {
@@ -287,7 +293,7 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText('1 of 3 rounds logged · 2 remaining')).toBeVisible()
     expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
 
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(
@@ -320,7 +326,7 @@ describe('ActivityLogCard', () => {
 
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '38' } })
 
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(
@@ -360,7 +366,7 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText(/target 30s/)).toBeVisible()
 
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '22' } })
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenNthCalledWith(
         1,
@@ -376,7 +382,7 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText(/target 45s/)).toBeVisible()
 
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '39' } })
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenNthCalledWith(
         2,
@@ -392,7 +398,7 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText(/target 60s/)).toBeVisible()
 
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '54' } })
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenNthCalledWith(
         3,
@@ -426,7 +432,7 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard({ we: timedWorkoutExercise, onNext, isLast: false })
 
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledOnce()
@@ -520,7 +526,7 @@ describe('ActivityLogCard', () => {
     renderCard({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false })
 
     fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '31' } })
-    await user.click(screen.getByRole('button', { name: 'Log Timed interval' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
       expect(mocks.reportError).toHaveBeenCalledWith(
@@ -581,7 +587,7 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
 
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Enter a positive duration before logging this activity. No activity was saved.',
@@ -606,11 +612,11 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
     expect(screen.getByRole('alert')).toBeInTheDocument()
 
     await user.type(screen.getByLabelText('Duration (seconds)'), '45')
-    await user.click(screen.getByRole('button', { name: 'Log Timed' }))
+    await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
 
     /*
      * "No activity was saved" left on screen after a save that DID happen is worse than no message:

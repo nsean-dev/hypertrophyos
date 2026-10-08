@@ -126,9 +126,10 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 
 ## Exercise-specific set logging actions
 
-- The primary manual set logging action in both the standard and guided exercise cards includes
-  the exercise name in its accessible name (for example, **Log set for Bench Press**). This keeps
-  repeated actions distinguishable to VoiceOver while preserving the visible button label.
+- The primary manual logging action in both standard/guided strength and activity cards includes
+  the exercise name in its accessible name (for example, **Log set for Bench Press** or **Log
+  Cardio for Treadmill**). This keeps repeated actions distinguishable to VoiceOver while
+  preserving the visible button label.
 
 ## Target RIR during logging
 

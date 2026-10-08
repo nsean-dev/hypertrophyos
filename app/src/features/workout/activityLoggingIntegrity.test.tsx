@@ -39,7 +39,7 @@ describe('activity logging integrity with IndexedDB', () => {
 
   it('persists one activity and starts rest once for a rapid double tap', async () => {
     const { slotId, onSetLogged } = await renderCard()
-    const submit = screen.getByRole('button', { name: 'Log Cardio' })
+    const submit = screen.getByRole('button', { name: 'Log Cardio for Bicycling' })
     fireEvent.click(submit)
     fireEvent.click(submit)
     await waitFor(() => expect(onSetLogged).toHaveBeenCalled())
@@ -53,13 +53,13 @@ describe('activity logging integrity with IndexedDB', () => {
   it('retains the draft and allows retry after a failed save', async () => {
     const { slotId, onSetLogged } = await renderCard()
     vi.spyOn(db.exerciseSets, 'add').mockRejectedValueOnce(new Error('Activity write failed'))
-    fireEvent.click(screen.getByRole('button', { name: 'Log Cardio' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log Cardio for Bicycling' }))
     await settle()
 
     expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
     expect(onSetLogged).not.toHaveBeenCalled()
     expect(await db.exerciseSets.count()).toBe(0)
-    fireEvent.click(screen.getByRole('button', { name: 'Log Cardio' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Log Cardio for Bicycling' }))
     await waitFor(() => expect(onSetLogged).toHaveBeenCalledTimes(1))
     expect(await db.exerciseSets.where({ workoutExerciseId: slotId }).count()).toBe(1)
   })
