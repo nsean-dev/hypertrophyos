@@ -140,6 +140,9 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
   identifiable in VoiceOver.
 - Saved-set edit, save, cancel, delete, and keep actions include both the exercise name and set
   number. The standard card's compact delete control also has an explicit exercise-specific name.
+- Saved strength-row fields include both the exercise name and set number in their accessible
+  names; weight fields continue to announce the lifter's selected units. Their visible labels stay
+  compact.
 - Each offered warm-up ramp in standard and guided cards includes the exercise name, reps, and load
   in its accessible action name, while the visible ramp prescription remains compact.
 

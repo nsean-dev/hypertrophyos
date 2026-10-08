@@ -607,7 +607,7 @@ export default function GuidedExerciseLogCard({
                             step={1}
                             value={editDraft.reps}
                             onChange={(e) => setEditDraft({ ...editDraft, reps: e.target.value })}
-                            aria-label={`Reps for set ${i + 1}`}
+                            aria-label={`Reps for ${exercise.name} set ${i + 1}`}
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                           />
                         </label>
@@ -622,7 +622,7 @@ export default function GuidedExerciseLogCard({
                             step={1}
                             value={editDraft.partialReps}
                             onChange={(e) => setEditDraft({ ...editDraft, partialReps: e.target.value })}
-                            aria-label={`Partial reps for set ${i + 1}`}
+                            aria-label={`Partial reps for ${exercise.name} set ${i + 1}`}
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                           />
                         </label>
@@ -644,7 +644,7 @@ export default function GuidedExerciseLogCard({
                              * user. Here the unit genuinely varies with the lifter's setting, so
                              * they cannot fall back on assuming one.
                              */
-                            aria-label={`Weight for set ${i + 1} in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
+                            aria-label={`Weight for ${exercise.name} set ${i + 1} in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                           />
                         </label>
@@ -654,7 +654,7 @@ export default function GuidedExerciseLogCard({
                             <select
                               value={editDraft.side}
                               onChange={(e) => setEditDraft({ ...editDraft, side: e.target.value as ExerciseSetSide | '' })}
-                              aria-label={`Side for set ${i + 1}`}
+                              aria-label={`Side for ${exercise.name} set ${i + 1}`}
                               className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                             >
                               <option value="">Choose side</option>
@@ -668,7 +668,7 @@ export default function GuidedExerciseLogCard({
                           <select
                             value={editDraft.setType}
                             onChange={(e) => setEditDraft({ ...editDraft, setType: e.target.value as SetType })}
-                            aria-label={`Set type for set ${i + 1}`}
+                            aria-label={`Set type for ${exercise.name} set ${i + 1}`}
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                           >
                             {SET_TYPE_VALUES.map((value) => (
@@ -687,7 +687,7 @@ export default function GuidedExerciseLogCard({
                             step="any"
                             value={editDraft.multiplier}
                             onChange={(e) => setEditDraft({ ...editDraft, multiplier: e.target.value })}
-                            aria-label={`Multiplier for set ${i + 1}`}
+                            aria-label={`Multiplier for ${exercise.name} set ${i + 1}`}
                             placeholder="1"
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                           />
@@ -704,7 +704,7 @@ export default function GuidedExerciseLogCard({
                             step={1}
                             value={editDraft.rir}
                             onChange={(e) => setEditDraft({ ...editDraft, rir: e.target.value })}
-                            aria-label={`RIR for set ${i + 1}`}
+                            aria-label={`RIR for ${exercise.name} set ${i + 1}`}
                             disabled={editDraft.setType === 'warmup' || editDraft.setType === 'timed'}
                             placeholder="—"
                             className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink disabled:opacity-40"
@@ -715,7 +715,7 @@ export default function GuidedExerciseLogCard({
                             type="checkbox"
                             checked={editDraft.hitFailure}
                             onChange={(e) => setEditDraft({ ...editDraft, hitFailure: e.target.checked })}
-                            aria-label={`Failure for set ${i + 1}`}
+                            aria-label={`Failure for ${exercise.name} set ${i + 1}`}
                             className="h-4 w-4 accent-brand"
                           />
                           Failure
@@ -726,7 +726,7 @@ export default function GuidedExerciseLogCard({
                         <input
                           value={editDraft.note}
                           onChange={(e) => setEditDraft({ ...editDraft, note: e.target.value })}
-                          aria-label={`Note for set ${i + 1}`}
+                          aria-label={`Note for ${exercise.name} set ${i + 1}`}
                           placeholder="Technique cue or set context"
                           className="mt-1 w-full rounded-lg border border-ink/10 bg-surface px-2 py-1.5 text-sm text-ink"
                         />

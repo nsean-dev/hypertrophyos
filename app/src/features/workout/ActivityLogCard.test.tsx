@@ -164,6 +164,21 @@ describe('ActivityLogCard', () => {
     expect(screen.getByRole('button', { name: 'Delete set 1 for Treadmill' })).toBeVisible()
   })
 
+  it('names saved activity fields with their activity and set number', () => {
+    setRows = [makeSet({ id: 'saved-cardio-set', setIndex: 0 })]
+    renderCard()
+
+    for (const name of [
+      'Duration for Treadmill set 1',
+      'Distance for Treadmill set 1',
+      'Incline for Treadmill set 1',
+      'Resistance for Treadmill set 1',
+      'Note for Treadmill set 1',
+    ]) {
+      expect(screen.getByLabelText(name)).toBeVisible()
+    }
+  })
+
   it('logs cardio duration and optional machine metrics through the existing set operation', async () => {
     const onSetLogged = vi.fn()
     const user = userEvent.setup()
@@ -570,13 +585,13 @@ describe('ActivityLogCard', () => {
     expect(screen.getByLabelText('Distance for Treadmill in meters')).toHaveValue('1000')
     expect(screen.getByLabelText('Note for Treadmill activity')).toHaveValue('same pace')
 
-    fireEvent.blur(screen.getByLabelText('Duration for set 1'), { target: { value: '180' } })
+    fireEvent.blur(screen.getByLabelText('Duration for Treadmill set 1'), { target: { value: '180' } })
     await waitFor(() => {
       expect(mocks.updateSet).toHaveBeenCalledWith('set-1', { durationS: 180 })
     })
 
-    fireEvent.change(screen.getByLabelText('Note for set 1'), { target: { value: '  kept cadence  ' } })
-    fireEvent.blur(screen.getByLabelText('Note for set 1'))
+    fireEvent.change(screen.getByLabelText('Note for Treadmill set 1'), { target: { value: '  kept cadence  ' } })
+    fireEvent.blur(screen.getByLabelText('Note for Treadmill set 1'))
     await waitFor(() => {
       expect(mocks.updateSet).toHaveBeenCalledWith('set-1', { note: 'kept cadence' })
     })

@@ -602,7 +602,7 @@ function ActivitySetRow({
             inputMode="numeric"
             enterKeyHint="done"
             onKeyDown={dismissNumericKeyboardOnEnter}
-            aria-label={`Duration for set ${index + 1}`}
+            aria-label={`Duration for ${exerciseName} set ${index + 1}`}
             className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
           />
         </label>
@@ -619,7 +619,7 @@ function ActivitySetRow({
                 inputMode="decimal"
                 enterKeyHint="done"
                 onKeyDown={dismissNumericKeyboardOnEnter}
-                aria-label={`Distance for set ${index + 1}`}
+                aria-label={`Distance for ${exerciseName} set ${index + 1}`}
                 className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
               />
             </label>
@@ -634,7 +634,7 @@ function ActivitySetRow({
                 inputMode="decimal"
                 enterKeyHint="done"
                 onKeyDown={dismissNumericKeyboardOnEnter}
-                aria-label={`Incline for set ${index + 1}`}
+                aria-label={`Incline for ${exerciseName} set ${index + 1}`}
                 className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
               />
             </label>
@@ -649,7 +649,7 @@ function ActivitySetRow({
                 inputMode="decimal"
                 enterKeyHint="done"
                 onKeyDown={dismissNumericKeyboardOnEnter}
-                aria-label={`Resistance for set ${index + 1}`}
+                aria-label={`Resistance for ${exerciseName} set ${index + 1}`}
                 className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-sm text-ink focus:border-ink/10"
               />
             </label>
@@ -663,7 +663,7 @@ function ActivitySetRow({
               const patch = { note: event.target.value.trim() || null }
               void surface(updateSet(set.id, patch), 'Could not save activity', () => updateSet(set.id, patch))
             }}
-            aria-label={`Note for set ${index + 1}`}
+            aria-label={`Note for ${exerciseName} set ${index + 1}`}
             placeholder="Optional note"
             className="mt-1 w-full min-w-0 rounded-md border border-transparent bg-base-deep px-2 py-1 text-xs text-ink focus:border-ink/10"
           />
