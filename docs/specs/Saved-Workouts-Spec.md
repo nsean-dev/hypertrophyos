@@ -220,6 +220,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   only the future template plan; existing workouts and logs are never rewritten. Each slot also has a ranked
   `Replace` picker using the current plan's equipment/experience/limitation rules and exercise
   feedback; replacement preserves the slot structure while clearing exercise-specific load advice.
+  Each exercise editor action and prescription control names its current slot ordinal and exercise
+  for screen-reader navigation. Icon-only reorder and remove controls use at least 44px touch
+  targets.
   Template import/export also lives here: the section stays visible with zero saved workouts so a
   fresh install can import one, per-row export downloads `hypertrophyos-template-<name>-<day>.json`,
   duplicate creates an independent local copy, and import accepts the portable template JSON file as
