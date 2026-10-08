@@ -89,6 +89,19 @@ export const ON_DEMAND_WORKOUTS: readonly OnDemandWorkoutDefinition[] = [
     ],
   },
   {
+    slug: 'resistance-band-basics',
+    name: 'Resistance Band Basics',
+    description: 'A compact home session pairing banded squats, hinges, and shoulder work with pushups.',
+    durationMin: 30,
+    exercises: [
+      { exerciseName: 'Squats - With Bands', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Pushups', targetSets: 3, targetReps: 8, restSeconds: 75 },
+      { exerciseName: 'Band Good Morning', targetSets: 3, targetReps: 10, restSeconds: 75 },
+      { exerciseName: 'Shoulder Press - With Bands', targetSets: 3, targetReps: 10, restSeconds: 60 },
+      { exerciseName: 'Band Pull Apart', targetSets: 3, targetReps: 12, restSeconds: 45 },
+    ],
+  },
+  {
     slug: 'barbell-basics',
     name: 'Barbell Basics',
     description: 'A simple barbell session built around squat, press, pull, and hinge patterns.',
