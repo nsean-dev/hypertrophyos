@@ -607,7 +607,7 @@ export default function ExerciseLogCard({
             <label className="workout-log-field workout-log-side">
               <span data-label="Side" className="workout-log-field-label text-eyebrow uppercase tracking-label text-muted-deep" />
               <select
-                aria-label="Side for new set"
+                aria-label={`Side for new ${exercise.name} set`}
                 value={side}
                 onChange={(e) => setSide(e.target.value as ExerciseSetSide | '')}
                 className="w-full rounded-md border border-ink/10 bg-base-deep px-1 py-1.5 text-xs text-ink"
@@ -624,7 +624,7 @@ export default function ExerciseLogCard({
               value={reps}
               onChange={(e) => setReps(e.target.value)}
               // The visible field label is CSS-generated content, not document text.
-              aria-label="Reps for new set"
+              aria-label={`Reps for new ${exercise.name} set`}
               inputMode="numeric"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
@@ -637,7 +637,7 @@ export default function ExerciseLogCard({
             <input
               value={partialReps}
               onChange={(e) => setPartialReps(e.target.value)}
-              aria-label="Partial reps for new set"
+              aria-label={`Partial reps for new ${exercise.name} set`}
               inputMode="numeric"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
@@ -651,7 +651,7 @@ export default function ExerciseLogCard({
             <input
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
-              aria-label={`Weight for new set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
+              aria-label={`Weight for new ${exercise.name} set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
               inputMode="decimal"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
@@ -664,7 +664,7 @@ export default function ExerciseLogCard({
             <input
               value={multiplier}
               onChange={(e) => setMultiplier(e.target.value)}
-              aria-label="Multiplier for new set"
+              aria-label={`Multiplier for new ${exercise.name} set`}
               inputMode="decimal"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
@@ -678,7 +678,7 @@ export default function ExerciseLogCard({
             <input
               value={rir}
               onChange={(e) => setRir(e.target.value)}
-              aria-label="RIR for new set"
+              aria-label={`RIR for new ${exercise.name} set`}
               inputMode="numeric"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
@@ -694,7 +694,7 @@ export default function ExerciseLogCard({
               checked={hitFailure}
               onChange={(e) => setHitFailure(e.target.checked)}
               title="failure / no more reps"
-              aria-label="Failure / no more reps"
+              aria-label={`Failure for new ${exercise.name} set`}
               className="mx-auto h-4 w-4 accent-brand"
             />
           </label>
@@ -708,7 +708,7 @@ export default function ExerciseLogCard({
                 if (e.target.checked && isGroupedSetType(workingSetType)) chooseSetType('normal')
               }}
               title="warm-up set"
-              aria-label="Warm-up set"
+              aria-label={`Warm-up for new ${exercise.name} set`}
               className="mx-auto h-4 w-4 accent-brand"
             />
           </label>
@@ -731,7 +731,7 @@ export default function ExerciseLogCard({
           <label className="workout-log-field workout-log-note text-xs text-muted-deep">
             <span data-label="Note (optional)" className="workout-log-field-label" />
             <input
-              aria-label="Set note"
+              aria-label={`Note for new ${exercise.name} set`}
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Technique cue or set context"
@@ -741,7 +741,7 @@ export default function ExerciseLogCard({
           <label className="workout-log-field workout-log-type text-xs text-muted-deep">
             <span data-label="Working set type" className="workout-log-field-label" />
             <select
-              aria-label="Working set type"
+              aria-label={`Set type for new ${exercise.name} set`}
               value={workingSetType}
               onChange={(e) => chooseSetType(e.target.value as LoggableSetType)}
               className="mt-1 w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
@@ -754,7 +754,14 @@ export default function ExerciseLogCard({
         </div>
         {isGroupedSetType(workingSetType) && (
           <div className="min-w-0 px-3 pb-3">
-            <GroupedSetDraftEditor type={workingSetType} drafts={boutDrafts} onChange={setBoutDrafts} units={units} parentWeight={weight} />
+            <GroupedSetDraftEditor
+              type={workingSetType}
+              drafts={boutDrafts}
+              onChange={setBoutDrafts}
+              units={units}
+              parentWeight={weight}
+              exerciseName={exercise.name}
+            />
             <Button
               type="button"
               onClick={add}

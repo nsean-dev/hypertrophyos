@@ -3,10 +3,11 @@ import type { Units } from '../../types'
 import { Button } from '../../ui'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 
-export function BoutFields({ draft, onChange, context, units }: {
+export function BoutFields({ draft, onChange, context, exerciseName, units }: {
   draft: BoutDraft
   onChange: (draft: BoutDraft) => void
   context: string
+  exerciseName?: string
   units: Units
 }) {
   return (
@@ -21,7 +22,7 @@ export function BoutFields({ draft, onChange, context, units }: {
         <label key={field} className="min-w-0 text-xs text-muted-deep">
           {label}
           <input
-            aria-label={`${label} for ${context}`}
+            aria-label={`${label} for ${exerciseName ? `${exerciseName}, ` : ''}${context}`}
             value={draft[field]}
             onChange={(event) => onChange({ ...draft, [field]: event.target.value })}
             inputMode={inputMode}
@@ -34,7 +35,7 @@ export function BoutFields({ draft, onChange, context, units }: {
       <label className="flex min-h-11 items-center gap-2 text-xs text-muted-deep">
         <input
           type="checkbox"
-          aria-label={`Failure for ${context}`}
+          aria-label={`Failure for ${exerciseName ? `${exerciseName}, ` : ''}${context}`}
           checked={draft.hitFailure}
           onChange={(event) => onChange({ ...draft, hitFailure: event.target.checked })}
           className="h-4 w-4 accent-brand"
@@ -45,30 +46,31 @@ export function BoutFields({ draft, onChange, context, units }: {
   )
 }
 
-export default function GroupedSetDraftEditor({ type, drafts, onChange, units, parentWeight }: {
+export default function GroupedSetDraftEditor({ type, drafts, onChange, units, parentWeight, exerciseName }: {
   type: GroupedSetType
   drafts: BoutDraft[]
   onChange: (drafts: BoutDraft[]) => void
   units: Units
   parentWeight: string
+  exerciseName?: string
 }) {
   return (
-    <section aria-label="Follow-on bouts for new set" className="min-w-0 space-y-3 rounded-lg border border-ink/10 p-3">
+    <section aria-label={exerciseName ? `Follow-on bouts for ${exerciseName}` : 'Follow-on bouts for new set'} className="min-w-0 space-y-3 rounded-lg border border-ink/10 p-3">
       <h4 className="text-sm font-semibold text-ink">Follow-on bouts</h4>
       <p className="text-xs text-muted-deep">Log the parent and all bouts together. Ordinary rest starts after the group saves.</p>
       {drafts.map((draft, index) => (
         <div key={index} className="min-w-0 border-t border-ink/10 pt-2">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h5 className="text-xs font-semibold text-ink">Bout {index + 1}</h5>
-            <Button type="button" variant="tertiary" size="sm" aria-label={`Remove draft bout ${index + 1}`}
+            <Button type="button" variant="tertiary" size="sm" aria-label={`Remove draft bout ${index + 1}${exerciseName ? ` for ${exerciseName}` : ''}`}
               onClick={() => onChange(drafts.filter((_, i) => i !== index))}>Remove draft</Button>
           </div>
-          <BoutFields draft={draft} units={units} context={`new set bout ${index + 1}`}
+          <BoutFields draft={draft} units={units} exerciseName={exerciseName} context={`new set bout ${index + 1}`}
             onChange={(next) => onChange(drafts.map((value, i) => i === index ? next : value))} />
         </div>
       ))}
       {drafts.length === 0 && <p className="text-xs text-muted-deep">Add at least one follow-on bout.</p>}
-      <Button type="button" variant="secondary" size="sm" aria-label="Add draft bout"
+      <Button type="button" variant="secondary" size="sm" aria-label={`Add draft bout${exerciseName ? ` for ${exerciseName}` : ''}`}
         onClick={() => onChange([...drafts, newBoutDraft(type, drafts.at(-1)?.weight ?? parentWeight)])}>Add bout</Button>
     </section>
   )

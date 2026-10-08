@@ -59,6 +59,9 @@ its own 44px target and names both the activity and set number for VoiceOver. An
 duration blur preserves valid imported source values above the entry/timer limit, while authored
 duration changes keep the normal entry validation.
 
+New activity-entry fields include the exercise name in their accessible names while retaining the
+short visible labels used by the compact card.
+
 Removing an activity slot with logged entries requires confirmation that states how many entries
 will be deleted. Cancel preserves the slot and its entries; an empty slot can be removed directly.
 

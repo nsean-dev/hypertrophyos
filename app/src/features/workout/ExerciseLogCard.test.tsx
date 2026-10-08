@@ -214,9 +214,19 @@ describe('ExerciseLogCard generated warm-ups', () => {
   it('names every new-set field for assistive tech, not just by title or CSS label', () => {
     renderCard()
 
-    for (const name of ['Reps for new set', 'Partial reps for new set', 'Weight for new set in kilograms', 'Multiplier for new set', 'RIR for new set']) {
+    for (const name of [
+      'Reps for new Bench Press set',
+      'Partial reps for new Bench Press set',
+      'Weight for new Bench Press set in kilograms',
+      'Multiplier for new Bench Press set',
+      'RIR for new Bench Press set',
+      'Note for new Bench Press set',
+    ]) {
       expect(screen.getByRole('textbox', { name })).toBeInTheDocument()
     }
+    expect(screen.getByRole('checkbox', { name: 'Failure for new Bench Press set' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Set type for new Bench Press set' })).toBeInTheDocument()
   })
 
   it('labels manual logging actions with the exercise name', () => {
@@ -444,7 +454,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard({ exerciseId: customExercise.id })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new set' }), selectedSide)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new Bench Press set' }), selectedSide)
     await user.clear(screen.getByPlaceholderText('8'))
     await user.type(screen.getByPlaceholderText('8'), '10')
     await user.clear(screen.getByPlaceholderText('80'))
@@ -698,7 +708,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const multiplierInput = screen.getByTitle('multiplier')
     const rirInput = screen.getByTitle('reps in reserve')
     const failureInput = screen.getByTitle('failure / no more reps')
-    const noteInput = screen.getByLabelText('Set note')
+    const noteInput = screen.getByLabelText('Note for new Bench Press set')
 
     expect(repsInput).toBeEnabled()
     expect(weightInput).toBeEnabled()
@@ -764,7 +774,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     renderCard({ progressionMode: 'weight_first', tempoNotes: ' 3-1-1 ', setType: 'backoff' })
 
     expect(screen.getByText(/3 x 8 @ 80 kg · Weight first · Back-off sets · Tempo: 3-1-1/)).toBeVisible()
-    expect(screen.getByRole('combobox', { name: 'Working set type' })).toHaveValue('backoff')
+    expect(screen.getByRole('combobox', { name: 'Set type for new Bench Press set' })).toHaveValue('backoff')
   })
 
   it('logs optional partial reps separately from full reps', async () => {
@@ -794,7 +804,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), setType)
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Set type for new Bench Press set' }), setType)
     await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
 
     await waitFor(() => {
@@ -810,8 +820,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Working set type' }), 'amrap')
-    await user.click(screen.getByRole('checkbox', { name: 'Warm-up set' }))
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Set type for new Bench Press set' }), 'amrap')
+    await user.click(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' }))
     await user.type(screen.getByTitle('reps in reserve'), '4')
     await user.type(screen.getByPlaceholderText('8'), '5')
     await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
@@ -869,7 +879,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(within(entryControls).getByTitle('multiplier')).toHaveValue('2')
     expect(within(entryControls).getByTitle('reps in reserve')).toHaveValue('3')
     expect(within(entryControls).getByTitle('failure / no more reps')).toBeChecked()
-    expect(within(entryControls).getByLabelText('Set note')).toHaveValue('steady bar path')
+    expect(within(entryControls).getByLabelText('Note for new Bench Press set')).toHaveValue('steady bar path')
 
     await user.click(within(entryControls).getByRole('button', { name: 'Log set for Bench Press' }))
 
@@ -928,8 +938,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByPlaceholderText('80')).toHaveValue('80')
     expect(within(entryControls).getByTitle('multiplier')).toHaveValue('2')
     expect(within(entryControls).getByTitle('reps in reserve')).toHaveValue('2')
-    expect(within(entryControls).getByLabelText('Set note')).toHaveValue('working cue')
-    expect(screen.getByRole('combobox', { name: 'Working set type' })).toHaveValue('backoff')
+    expect(within(entryControls).getByLabelText('Note for new Bench Press set')).toHaveValue('working cue')
+    expect(screen.getByRole('combobox', { name: 'Set type for new Bench Press set' })).toHaveValue('backoff')
   })
 
   it('keeps a draft and prior row intact when saving a new set fails', async () => {
@@ -943,7 +953,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const weightInput = screen.getByPlaceholderText('80')
     await user.type(repsInput, '10')
     await user.type(weightInput, '85')
-    await user.type(screen.getByLabelText('Set note'), ' retry this save ')
+    await user.type(screen.getByLabelText('Note for new Bench Press set'), ' retry this save ')
     await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
 
     await waitFor(() => expect(mocks.reportError).toHaveBeenCalledWith(
@@ -953,7 +963,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     ))
     expect(repsInput).toHaveValue('10')
     expect(weightInput).toHaveValue('85')
-    expect(screen.getByLabelText('Set note')).toHaveValue(' retry this save ')
+    expect(screen.getByLabelText('Note for new Bench Press set')).toHaveValue(' retry this save ')
     expect(screen.getByDisplayValue('8')).toBeVisible()
     expect(screen.getByDisplayValue('80')).toBeVisible()
     expect(screen.getByDisplayValue('saved cue')).toBeVisible()
@@ -1227,7 +1237,7 @@ describe('ExerciseLogCard blank set logging', () => {
     const user = userEvent.setup()
 
     renderCard()
-    await user.click(screen.getByRole('checkbox', { name: 'Warm-up set' }))
+    await user.click(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' }))
     await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
 
     expect(mocks.logSet).not.toHaveBeenCalled()

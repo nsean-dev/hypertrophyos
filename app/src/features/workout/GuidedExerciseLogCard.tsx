@@ -804,6 +804,7 @@ export default function GuidedExerciseLogCard({
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
             className="w-full"
+            aria-label={`Fill target reps and weight for ${exercise.name}`}
           >
             Target: {we.targetReps || 8} reps
           </Button>
@@ -816,6 +817,7 @@ export default function GuidedExerciseLogCard({
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
             className="w-full"
+            aria-label={`Fill target reps for ${exercise.name} without weight`}
           >
             {we.targetReps || 8} reps (no weight)
           </Button>
@@ -828,6 +830,7 @@ export default function GuidedExerciseLogCard({
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
             className="w-full"
+            aria-label={`Fill 5 reps for ${exercise.name}`}
           >
             5 reps
           </Button>
@@ -840,6 +843,7 @@ export default function GuidedExerciseLogCard({
             disabled={isUnilateral && !side}
             title={isUnilateral && !side ? 'Choose a side before logging a unilateral set' : undefined}
             className="w-full"
+            aria-label={`Fill 10 reps for ${exercise.name}`}
           >
             10 reps
           </Button>
@@ -850,7 +854,7 @@ export default function GuidedExerciseLogCard({
           <div>
             <label className="mb-1 block text-xs text-muted-deep">Reps</label>
             <input
-              aria-label="Reps for new set"
+              aria-label={`Reps for new ${exercise.name} set`}
               value={reps}
               onChange={(e) => setReps(e.target.value)}
               inputMode="numeric"
@@ -872,14 +876,14 @@ export default function GuidedExerciseLogCard({
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder="0"
-              aria-label="Partial reps"
+              aria-label={`Partial reps for new ${exercise.name} set`}
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>
           <div>
             <label className="mb-1 block text-xs text-muted-deep">Weight in {units === 'kg' ? 'kilograms' : 'pounds'}</label>
             <input
-              aria-label={`Weight for new set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
+              aria-label={`Weight for new ${exercise.name} set in ${units === 'kg' ? 'kilograms' : 'pounds'}`}
               value={weight}
               onChange={(e) => setWeight(e.target.value)}
               inputMode="decimal"
@@ -892,7 +896,7 @@ export default function GuidedExerciseLogCard({
           <label className="min-w-0 text-xs text-muted-deep">
             Multiplier
             <input
-              aria-label="Multiplier for new set"
+              aria-label={`Multiplier for new ${exercise.name} set`}
               value={multiplier}
               onChange={(event) => setMultiplier(event.target.value)}
               inputMode="decimal"
@@ -906,7 +910,7 @@ export default function GuidedExerciseLogCard({
             <div>
               <label className="mb-1 block text-xs text-muted-deep">Side</label>
               <select
-                aria-label="Side for new set"
+                aria-label={`Side for new ${exercise.name} set`}
                 value={side}
                 onChange={(e) => setSide(e.target.value as ExerciseSetSide | '')}
                 className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
@@ -930,7 +934,7 @@ export default function GuidedExerciseLogCard({
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
               placeholder={we.targetRir != null ? String(we.targetRir) : '—'}
-              aria-label="Reps in reserve"
+              aria-label={`RIR for new ${exercise.name} set`}
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>
@@ -939,7 +943,7 @@ export default function GuidedExerciseLogCard({
         <label className="mt-4 block text-xs text-muted-deep">
           Note (optional)
           <input
-            aria-label="Set note"
+            aria-label={`Note for new ${exercise.name} set`}
             value={note}
             onChange={(e) => setNote(e.target.value)}
             placeholder="Technique cue or set context"
@@ -949,7 +953,7 @@ export default function GuidedExerciseLogCard({
         <label className="mt-4 block text-xs text-muted-deep">
           Working set type
           <select
-            aria-label="Working set type"
+            aria-label={`Set type for new ${exercise.name} set`}
             value={workingSetType}
             onChange={(e) => chooseSetType(e.target.value as LoggableSetType)}
             className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
@@ -962,7 +966,14 @@ export default function GuidedExerciseLogCard({
 
         {isGroupedSetType(workingSetType) && (
           <div className="mt-4 min-w-0">
-            <GroupedSetDraftEditor type={workingSetType} drafts={boutDrafts} onChange={setBoutDrafts} units={units} parentWeight={weight} />
+            <GroupedSetDraftEditor
+              type={workingSetType}
+              drafts={boutDrafts}
+              onChange={setBoutDrafts}
+              units={units}
+              parentWeight={weight}
+              exerciseName={exercise.name}
+            />
           </div>
         )}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

@@ -215,6 +215,24 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' })).toBeVisible()
   })
 
+  it('names quick-log presets and entry fields with their exercise', () => {
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Fill target reps and weight for Incline Dumbbell Press' }))
+      .toHaveTextContent('Target: 8 reps')
+    expect(screen.getByRole('button', { name: 'Fill target reps for Incline Dumbbell Press without weight' }))
+      .toHaveTextContent('8 reps (no weight)')
+    expect(screen.getByRole('button', { name: 'Fill 5 reps for Incline Dumbbell Press' })).toHaveTextContent('5 reps')
+    expect(screen.getByRole('button', { name: 'Fill 10 reps for Incline Dumbbell Press' })).toHaveTextContent('10 reps')
+    expect(screen.getByRole('textbox', { name: 'Reps for new Incline Dumbbell Press set' })).toBeVisible()
+    expect(screen.getByRole('spinbutton', { name: 'Partial reps for new Incline Dumbbell Press set' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Weight for new Incline Dumbbell Press set in kilograms' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Multiplier for new Incline Dumbbell Press set' })).toBeVisible()
+    expect(screen.getByRole('spinbutton', { name: 'RIR for new Incline Dumbbell Press set' })).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Note for new Incline Dumbbell Press set' })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Set type for new Incline Dumbbell Press set' })).toBeVisible()
+  })
+
   it('allows a long exercise title to wrap in the guided workout header', () => {
     const longName = 'Single-Arm Chest-Supported Neutral-Grip Dumbbell Row'
     mocks.getExercise.mockReturnValue({ ...exercise, name: longName })
@@ -248,7 +266,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
 
     renderCard({ we: { ...workoutExercise, exerciseId: customExercise.id } })
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new set' }), 'left')
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Side for new Incline Dumbbell Press set' }), 'left')
     const reps = screen.getByPlaceholderText('8')
     const weight = screen.getByPlaceholderText('80')
     await user.clear(reps)
@@ -384,8 +402,8 @@ describe('GuidedExerciseLogCard', () => {
 
     fireEvent.change(screen.getByPlaceholderText('8'), { target: { value: '3' } })
     fireEvent.change(screen.getByPlaceholderText('80'), { target: { value: '25' } })
-    fireEvent.change(screen.getByRole('textbox', { name: 'Set note' }), { target: { value: 'quick cue' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for new Incline Dumbbell Press set' }), { target: { value: 'quick cue' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Fill target reps and weight for Incline Dumbbell Press' }))
 
     expect(mocks.logSet).not.toHaveBeenCalled()
     await act(async () => {
@@ -403,7 +421,7 @@ describe('GuidedExerciseLogCard', () => {
       note: 'quick cue',
     })
 
-    fireEvent.click(screen.getByRole('button', { name: '8 reps (no weight)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill target reps for Incline Dumbbell Press without weight' }))
     await act(async () => {
       vi.advanceTimersByTime(100)
       await Promise.resolve()
@@ -431,12 +449,12 @@ describe('GuidedExerciseLogCard', () => {
       },
     })
 
-    expect(screen.getByRole('button', { name: 'Target: 8 reps' })).toBeVisible()
-    expect(screen.getByRole('button', { name: '8 reps (no weight)' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Fill target reps and weight for Incline Dumbbell Press' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Fill target reps for Incline Dumbbell Press without weight' })).toBeVisible()
     expect(screen.getByPlaceholderText('reps')).toBeVisible()
     expect(screen.getByPlaceholderText('kg')).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill target reps and weight for Incline Dumbbell Press' }))
     await act(async () => {
       vi.advanceTimersByTime(100)
       await Promise.resolve()
@@ -452,7 +470,7 @@ describe('GuidedExerciseLogCard', () => {
       note: null,
     })
 
-    fireEvent.click(screen.getByRole('button', { name: '8 reps (no weight)' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill target reps for Incline Dumbbell Press without weight' }))
     await act(async () => {
       vi.advanceTimersByTime(100)
       await Promise.resolve()
@@ -476,7 +494,7 @@ describe('GuidedExerciseLogCard', () => {
     expect(screen.getByText(/3 x 8/)).toBeVisible()
     expect(screen.queryByText(/3 x 8.*@/)).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Target: 8 reps' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Fill target reps and weight for Incline Dumbbell Press' }))
     await act(async () => {
       vi.advanceTimersByTime(100)
       await Promise.resolve()
@@ -548,11 +566,11 @@ describe('GuidedExerciseLogCard', () => {
     renderCard()
 
     const reps = screen.getByPlaceholderText('8')
-    const partialReps = screen.getByRole('spinbutton', { name: 'Partial reps' })
+    const partialReps = screen.getByRole('spinbutton', { name: 'Partial reps for new Incline Dumbbell Press set' })
     const weight = screen.getByPlaceholderText('80')
-    const note = screen.getByRole('textbox', { name: 'Set note' })
-    const multiplier = screen.getByRole('textbox', { name: 'Multiplier for new set' })
-    const rir = screen.getByRole('spinbutton', { name: 'Reps in reserve' })
+    const note = screen.getByRole('textbox', { name: 'Note for new Incline Dumbbell Press set' })
+    const multiplier = screen.getByRole('textbox', { name: 'Multiplier for new Incline Dumbbell Press set' })
+    const rir = screen.getByRole('spinbutton', { name: 'RIR for new Incline Dumbbell Press set' })
 
     await user.type(reps, '12')
     await user.type(partialReps, '4')
@@ -588,7 +606,7 @@ describe('GuidedExerciseLogCard', () => {
     renderCard({ we: { ...workoutExercise, exerciseId: customExercise.id } })
     await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
 
-    expect(screen.getByRole('combobox', { name: 'Side for new set' })).toHaveValue(expected)
+    expect(screen.getByRole('combobox', { name: 'Side for new Incline Dumbbell Press set' })).toHaveValue(expected)
   })
 
   it('auto-advances after the final prescribed working set', async () => {
@@ -651,7 +669,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ we: { ...workoutExercise, targetRir: 2, minReps: 6, maxReps: 10 } })
 
-    const rirInput = screen.getByRole('spinbutton', { name: 'Reps in reserve' })
+    const rirInput = screen.getByRole('spinbutton', { name: 'RIR for new Incline Dumbbell Press set' })
     expect(rirInput).toHaveValue(2)
     expect(screen.getByText(/3 x 8 · 6–10 reps @ 80 kg · RIR 2/)).toBeVisible()
 
@@ -677,14 +695,14 @@ describe('GuidedExerciseLogCard', () => {
     renderCard({ we: { ...workoutExercise, progressionMode: 'reps_first', tempoNotes: '3-1-1', setType: 'amrap' } })
 
     expect(screen.getByText(/3 x 8 @ 80 kg · Reps first · AMRAP sets · Tempo: 3-1-1/)).toBeVisible()
-    expect(screen.getByRole('combobox', { name: 'Working set type' })).toHaveValue('amrap')
+    expect(screen.getByRole('combobox', { name: 'Set type for new Incline Dumbbell Press set' })).toHaveValue('amrap')
   })
 
   it('logs optional partial reps separately from full reps', async () => {
     const user = userEvent.setup()
     renderCard()
 
-    await user.type(screen.getByRole('spinbutton', { name: 'Partial reps' }), '2')
+    await user.type(screen.getByRole('spinbutton', { name: 'Partial reps for new Incline Dumbbell Press set' }), '2')
     await user.click(screen.getByRole('button', { name: 'Log set for Incline Dumbbell Press' }))
 
     await waitFor(() => {
@@ -705,8 +723,8 @@ describe('GuidedExerciseLogCard', () => {
     vi.useFakeTimers()
     renderCard()
 
-    fireEvent.change(screen.getByRole('combobox', { name: 'Working set type' }), { target: { value: 'amrap' } })
-    fireEvent.click(screen.getByRole('button', { name: '10 reps' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Set type for new Incline Dumbbell Press set' }), { target: { value: 'amrap' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Fill 10 reps for Incline Dumbbell Press' }))
 
     await act(async () => {
       vi.advanceTimersByTime(100)
@@ -753,7 +771,7 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard()
 
-    const noteInput = screen.getByRole('textbox', { name: 'Set note' })
+    const noteInput = screen.getByRole('textbox', { name: 'Note for new Incline Dumbbell Press set' })
     await user.click(screen.getByRole('button', { name: 'Copy last set for Incline Dumbbell Press' }))
     expect(noteInput).toHaveValue('Previous cue')
 
