@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — Exercise-specific activity actions (#136):** identify timed/cardio activity in active logging controls.
 - **2026-10-08 — Exercise-specific set actions (#135):** identify the exercise in active set-logging controls.
 - **2026-10-08 — On-demand duration search (#134):** match local workout presets by their displayed minutes.
 - **2026-10-08 — On-demand catalog search (#133):** filter by workout name, description, or exercise.

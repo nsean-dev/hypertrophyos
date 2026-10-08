@@ -516,6 +516,7 @@ export default function ActivityLogCard({
             radius="lg"
             type="button"
             onClick={add}
+            aria-label={`Log ${activityLabel} for ${exercise.name}`}
           >
             Log {activityLabel}
           </Button>
