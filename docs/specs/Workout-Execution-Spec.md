@@ -133,6 +133,9 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 - The **Copy** / **Copy last** action in standard and guided strength cards also includes the
   exercise name (for example, **Copy last set for Bench Press**), so lifters can choose the right
   exercise when navigating repeated actions.
+- The standard-card **Replace** and **Remove** actions also include the exercise name (for
+  example, **Replace Bench Press** and **Remove Bench Press**) so each per-exercise action is
+  identifiable in VoiceOver.
 
 ## Target RIR during logging
 

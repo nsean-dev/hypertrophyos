@@ -226,6 +226,13 @@ describe('ExerciseLogCard generated warm-ups', () => {
     expect(screen.getByRole('button', { name: 'Copy last set for Bench Press' })).toBeVisible()
   })
 
+  it('labels replace and remove actions with the exercise name', () => {
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Replace Bench Press' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Remove Bench Press' })).toBeVisible()
+  })
+
   it('shows generated warm-up options while saved sets are still loading', () => {
     renderCard()
 
@@ -490,7 +497,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
       exercise,
       expect.objectContaining({ recentExerciseTimestampsById, now: expect.any(Number) }),
     )
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Bench Press' }))
 
     expect(screen.getByText('Choose a similar exercise')).toBeVisible()
     expect(screen.getByText('Shares primary Chest · Same compound movement')).toBeVisible()
@@ -508,7 +515,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Bench Press' }))
 
     expect(screen.getByText('No eligible alternatives')).toBeVisible()
     expect(screen.getByText('Try another exercise or adjust the plan to broaden replacements.')).toBeVisible()
@@ -522,7 +529,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard()
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Bench Press' }))
     await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
 
     await waitFor(() => {
@@ -546,7 +553,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard({}, { canUpdateProgram: true })
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Bench Press' }))
     await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
 
     await waitFor(() => {
@@ -568,7 +575,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard({}, { canUpdateProgram: true })
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Bench Press' }))
     await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
 
     expect(mocks.replaceWorkoutExercise).toHaveBeenCalledWith('we-1', 'dumbbell-press')
@@ -593,7 +600,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
     const user = userEvent.setup()
 
     renderCard({}, { canUpdateProgram: true })
-    await user.click(screen.getByRole('button', { name: 'Replace' }))
+    await user.click(screen.getByRole('button', { name: 'Replace Bench Press' }))
     await user.click(screen.getByRole('button', { name: /Dumbbell Press/ }))
 
     await waitFor(() => {
@@ -618,7 +625,7 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     renderCard()
 
-    expect(screen.getByRole('button', { name: 'Replace' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Replace Bench Press' })).toBeDisabled()
     expect(screen.getByText('Replacement is available before the first set is logged.')).toBeVisible()
   })
 
