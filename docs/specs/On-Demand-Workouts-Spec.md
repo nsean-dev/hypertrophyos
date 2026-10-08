@@ -35,6 +35,7 @@ surface on top of the existing workout logger, not a second logging model.
 The bundled catalog is intentionally equipment-light and currently includes:
 
 - Bodyweight Foundation
+- Quick Bodyweight Strength
 - Minimal Upper Body
 - Lower Body + Core
 - Dumbbell Foundation
