@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — Resistance-band workout preset (#132):** add an offline band-and-bodyweight session using existing library exercises.
 - **2026-10-08 — Progress-photo gallery loading (#131):** defer off-screen image loading and decoding for smoother long galleries.
 - **2026-10-07 — Progress-photo upload guidance (#130):** disclose accepted formats, size limit, local storage, and the selected filename.
 - **2026-10-07 — Feature-build review evidence (#128):** require implementation/spec evidence for product claims and platform-specific support.
