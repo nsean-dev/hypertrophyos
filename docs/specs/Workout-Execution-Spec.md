@@ -130,6 +130,9 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
   the exercise name in its accessible name (for example, **Log set for Bench Press** or **Log
   Cardio for Treadmill**). This keeps repeated actions distinguishable to VoiceOver while
   preserving the visible button label.
+- The **Copy** / **Copy last** action in standard and guided strength cards also includes the
+  exercise name (for example, **Copy last set for Bench Press**), so lifters can choose the right
+  exercise when navigating repeated actions.
 
 ## Target RIR during logging
 
