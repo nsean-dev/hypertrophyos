@@ -136,6 +136,8 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 - The standard-card **Replace** and **Remove** actions also include the exercise name (for
   example, **Replace Bench Press** and **Remove Bench Press**) so each per-exercise action is
   identifiable in VoiceOver.
+- Each offered warm-up ramp in standard and guided cards includes the exercise name, reps, and load
+  in its accessible action name, while the visible ramp prescription remains compact.
 
 ## Target RIR during logging
 

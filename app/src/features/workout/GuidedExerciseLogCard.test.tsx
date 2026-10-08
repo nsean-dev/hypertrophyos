@@ -782,7 +782,11 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onSetLogged })
 
-    await user.click(screen.getByRole('button', { name: '5 @ 40 kg' }))
+    const warmupButton = screen.getByRole('button', {
+      name: 'Log warm-up for Incline Dumbbell Press: 5 reps at 40 kg',
+    })
+    expect(warmupButton).toHaveTextContent('5 @ 40 kg')
+    await user.click(warmupButton)
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
@@ -807,7 +811,9 @@ describe('GuidedExerciseLogCard', () => {
     renderCard({ we: prescribed, onSetLogged })
 
     expect(screen.getByText('Warm-up plan:')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: '4 @ 37.5 kg' }))
+    await user.click(screen.getByRole('button', {
+      name: 'Log warm-up for Incline Dumbbell Press: 4 reps at 37.5 kg',
+    }))
 
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenCalledWith(prescribed.id, {
@@ -834,8 +840,12 @@ describe('GuidedExerciseLogCard', () => {
     const user = userEvent.setup()
     renderCard({ we: prescribed })
 
-    expect(screen.queryByRole('button', { name: '4 @ 37.5 kg' })).not.toBeInTheDocument()
-    const remainingRamp = screen.getByRole('button', { name: '2 @ bodyweight' })
+    expect(screen.queryByRole('button', {
+      name: 'Log warm-up for Incline Dumbbell Press: 4 reps at 37.5 kg',
+    })).not.toBeInTheDocument()
+    const remainingRamp = screen.getByRole('button', {
+      name: 'Log warm-up for Incline Dumbbell Press: 2 reps at bodyweight',
+    })
     expect(remainingRamp).toBeEnabled()
     await user.click(remainingRamp)
 
@@ -860,7 +870,9 @@ describe('GuidedExerciseLogCard', () => {
     mocks.logSet.mockReturnValue(new Promise<string>(resolve => { finishSave = resolve }))
     renderCard({ we: prescribed })
 
-    const ramp = screen.getByRole('button', { name: '4 @ 37.5 kg' })
+    const ramp = screen.getByRole('button', {
+      name: 'Log warm-up for Incline Dumbbell Press: 4 reps at 37.5 kg',
+    })
     fireEvent.click(ramp)
     expect(ramp).toBeDisabled()
     fireEvent.click(ramp)
