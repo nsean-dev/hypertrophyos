@@ -31,6 +31,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — On-demand duration search (#134):** match local workout presets by their displayed minutes.
+- **2026-10-08 — On-demand catalog search (#133):** filter by workout name, description, or exercise.
 - **2026-10-08 — Resistance-band workout preset (#132):** add an offline band-and-bodyweight session using existing library exercises.
 - **2026-10-08 — Progress-photo gallery loading (#131):** defer off-screen image loading and decoding for smoother long galleries.
 - **2026-10-07 — Progress-photo upload guidance (#130):** disclose accepted formats, size limit, local storage, and the selected filename.
