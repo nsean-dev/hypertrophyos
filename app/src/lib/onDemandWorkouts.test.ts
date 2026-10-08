@@ -15,6 +15,7 @@ describe('on-demand workout catalog', () => {
       'lower-body-core',
       'dumbbell-foundation',
       'full-body-dumbbell',
+      'resistance-band-basics',
       'barbell-basics',
       'pull-and-arms',
       'kettlebell-conditioning',
