@@ -143,7 +143,9 @@ malformed direct callers. No maximum bout count or forced drop/myo load pattern 
 
 ## Accessibility and mobile behavior
 
-- Every field and action has a stable accessible name containing its parent set/bout context.
+- Every field and action for a saved child bout has a stable accessible name containing the
+  exercise, parent set number, and bout number. The new-set draft continues to identify its
+  exercise and draft bout. Visible field labels remain compact.
 - The grouped-set submit action includes the exercise name in its accessible name (for example,
   **Log grouped set for Bench Press**) so parallel exercise cards remain distinguishable.
 - Status and failure text uses the existing announced surfaces.

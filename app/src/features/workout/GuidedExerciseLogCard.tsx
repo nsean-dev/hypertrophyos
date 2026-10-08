@@ -753,7 +753,7 @@ export default function GuidedExerciseLogCard({
                       </div>
                     </div>
                   )}
-                  <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} />
+                  <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} exerciseName={exercise.name} />
                   {deleteConfirmId === s.id && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-danger/10 px-3 py-2 text-xs">
                       <span className="text-muted-deep">Delete this logged set? Derived totals will rebuild from the remaining rows.</span>

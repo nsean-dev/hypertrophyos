@@ -8,11 +8,12 @@ import { Button } from '../../ui'
 import { reportError } from '../../ui/errors'
 import { BoutFields } from './GroupedSetDraftEditor'
 
-export default function SetSegmentEditor({ parent, segments, units, setNumber }: {
+export default function SetSegmentEditor({ parent, segments, units, setNumber, exerciseName }: {
   parent: ExerciseSet
   segments: readonly SetSegment[]
   units: Units
   setNumber: number
+  exerciseName: string
 }) {
   const [editing, setEditing] = useState<{ id: string | null; draft: BoutDraft } | null>(null)
   const [deleteId, setDeleteId] = useState<string | null>(null)
@@ -21,7 +22,10 @@ export default function SetSegmentEditor({ parent, segments, units, setNumber }:
   const type = effectiveSetType(parent)
   if (!isGroupedSetType(type)) return null
   const ordered = [...segments].sort((a, b) => a.segmentIndex - b.segmentIndex || a.id.localeCompare(b.id))
-  const context = `set ${setNumber}`
+  const context = `${exerciseName} set ${setNumber}`
+  const editingBoutNumber = editing?.id == null
+    ? ordered.length + 1
+    : ordered.findIndex((segment) => segment.id === editing.id) + 1
 
   async function mutate(action: () => Promise<unknown>, message: string) {
     if (saving.current) return
@@ -42,7 +46,7 @@ export default function SetSegmentEditor({ parent, segments, units, setNumber }:
   return (
     <fieldset disabled={busy} aria-busy={busy} aria-label={`Follow-on bouts for ${context}`}
       className="my-2 min-w-0 space-y-2 rounded-lg border border-ink/10 p-3">
-      <legend className="px-1 text-xs font-semibold text-ink">Follow-on bouts · {context}</legend>
+      <legend className="px-1 text-xs font-semibold text-ink">Follow-on bouts · set {setNumber}</legend>
       {ordered.map((segment, index) => (
         <div key={segment.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-ink/10 pb-2">
           <p className="min-w-0 text-xs text-muted-deep">
@@ -63,7 +67,7 @@ export default function SetSegmentEditor({ parent, segments, units, setNumber }:
               <div className="flex flex-wrap gap-2">
                 <Button type="button" variant="danger" size="sm" aria-label={`Confirm delete ${context} bout ${index + 1}`}
                   onClick={() => void mutate(() => deleteSetSegment(segment.id), 'Could not delete bout')}>Delete bout</Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => setDeleteId(null)}>Keep bout</Button>
+                <Button type="button" variant="outline" size="sm" aria-label={`Keep ${context} bout ${index + 1}`} onClick={() => setDeleteId(null)}>Keep bout</Button>
               </div>
             </div>
           )}
@@ -73,15 +77,15 @@ export default function SetSegmentEditor({ parent, segments, units, setNumber }:
       {editing ? (
         <div className="space-y-2">
           <BoutFields draft={editing.draft} units={units}
-            context={`${context} ${editing.id == null ? 'new bout' : `bout ${ordered.findIndex((s) => s.id === editing.id) + 1}`}`}
+            context={`${context} bout ${editingBoutNumber}`}
             onChange={(draft) => setEditing({ ...editing, draft })} />
           <div className="flex flex-wrap gap-2">
-            <Button type="button" size="sm" aria-label={`Save bout for ${context}`}
+            <Button type="button" size="sm" aria-label={`Save bout ${editingBoutNumber} for ${context}`}
               onClick={() => void mutate(() => {
                 const data = parseBoutDraft(editing.draft, units, 'Bout')
                 return editing.id == null ? addSetSegment(parent.id, data) : updateSetSegment(editing.id, data)
               }, 'Could not save bout')}>{busy ? 'Saving…' : 'Save bout'}</Button>
-            <Button type="button" variant="outline" size="sm" aria-label={`Cancel bout edit for ${context}`}
+            <Button type="button" variant="outline" size="sm" aria-label={`Cancel editing bout ${editingBoutNumber} for ${context}`}
               onClick={() => setEditing(null)}>Cancel</Button>
           </div>
         </div>
