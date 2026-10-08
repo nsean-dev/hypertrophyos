@@ -39,6 +39,7 @@ The bundled catalog is intentionally equipment-light and currently includes:
 - Lower Body + Core
 - Dumbbell Foundation
 - Full-Body Dumbbell
+- Resistance Band Basics
 - Barbell Basics
 - Pull + Arms
 - Kettlebell Conditioning
