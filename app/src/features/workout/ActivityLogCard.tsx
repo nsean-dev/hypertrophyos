@@ -367,7 +367,13 @@ export default function ActivityLogCard({
           {visibleRows.length > 0 ? (
             <div className="divide-y divide-ink/[0.07]">
               {visibleRows.map((set, index) => (
-                <ActivitySetRow key={set.id} mode={mode} index={index} set={set} />
+                <ActivitySetRow
+                  key={set.id}
+                  mode={mode}
+                  index={index}
+                  set={set}
+                  exerciseName={exercise.name}
+                />
               ))}
             </div>
           ) : (
@@ -558,10 +564,12 @@ function ActivitySetRow({
   mode,
   index,
   set,
+  exerciseName,
 }: {
   mode: ActivityMode
   index: number
   set: ExerciseSet
+  exerciseName: string
 }) {
   const isCardio = mode === 'cardio'
   return (
@@ -574,7 +582,7 @@ function ActivitySetRow({
           type="button"
           onClick={() => surface(deleteSet(set.id), 'Could not delete activity', () => deleteSet(set.id))}
           className="h-11 w-11 shrink-0 text-xs text-muted-deep hover:text-danger"
-          aria-label={`Delete set ${index + 1}`}
+          aria-label={`Delete set ${index + 1} for ${exerciseName}`}
         >
           x
         </button>

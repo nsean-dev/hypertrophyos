@@ -55,8 +55,9 @@ unlock retry. Duration drafts follow the next round's actual duration prescripti
 not unrelated slot-object refreshes such as grouping another exercise.
 
 Saved activity fields use labeled columns that fit narrow touch screens; the delete control keeps
-its own 44px target. An unchanged duration blur preserves valid imported source values above the
-entry/timer limit, while authored duration changes keep the normal entry validation.
+its own 44px target and names both the activity and set number for VoiceOver. An unchanged
+duration blur preserves valid imported source values above the entry/timer limit, while authored
+duration changes keep the normal entry validation.
 
 Removing an activity slot with logged entries requires confirmation that states how many entries
 will be deleted. Cancel preserves the slot and its entries; an empty slot can be removed directly.

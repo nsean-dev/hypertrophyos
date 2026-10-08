@@ -1168,6 +1168,15 @@ describe('ExerciseLogCard generated warm-ups', () => {
   })
 })
 
+describe('ExerciseLogCard saved-set actions', () => {
+  it('names the compact delete action with its exercise and set number', () => {
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet({ id: 'saved-set', setIndex: 0 })])
+    renderCard()
+
+    expect(screen.getByRole('button', { name: 'Delete set 1 for Bench Press' })).toBeVisible()
+  })
+})
+
 /*
  * The third and last instance of a pattern found on 2026-09-07, and the worst of the three.
  *

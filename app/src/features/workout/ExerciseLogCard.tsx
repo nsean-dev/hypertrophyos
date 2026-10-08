@@ -571,7 +571,13 @@ export default function ExerciseLogCard({
               </div>
               {visibleRows.map((s, i) => (
                 <Fragment key={s.id}>
-                  <SetRow index={i} set={s} units={units} unilateral={isUnilateral} />
+                  <SetRow
+                    index={i}
+                    set={s}
+                    units={units}
+                    unilateral={isUnilateral}
+                    exerciseName={exercise.name}
+                  />
                   <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} />
                 </Fragment>
               ))}
@@ -770,11 +776,13 @@ function SetRow({
   set,
   units,
   unilateral,
+  exerciseName,
 }: {
   index: number
   set: import('../../types').ExerciseSet
   units: Units
   unilateral: boolean
+  exerciseName: string
 }) {
   const load = effectiveLoad(set)
   const setType = effectiveSetType(set)
@@ -931,6 +939,7 @@ function SetRow({
         type="button"
         onClick={() => surface(deleteSet(set.id), 'Could not delete set', () => deleteSet(set.id))}
         className="workout-log-delete text-xs text-muted-deep hover:text-danger"
+        aria-label={`Delete set ${index + 1} for ${exerciseName}`}
       >
         x
       </button>
