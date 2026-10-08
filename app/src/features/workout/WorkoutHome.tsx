@@ -432,6 +432,12 @@ export default function WorkoutHome() {
             Edit schedule
           </NavLink>
         </div>
+        <a
+          href="#on-demand-workouts"
+          className="ol-text-action mt-2 inline-flex min-h-11 items-center"
+        >
+          Jump to ready workouts
+        </a>
       </div>
 
       {/* Deliberate raw exception: the in-progress workout is a full card row with nested content. */}

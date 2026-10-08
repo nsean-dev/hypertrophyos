@@ -35,7 +35,12 @@ export function OnDemandWorkoutSection({
     : workouts
 
   return (
-    <section className="flex flex-col gap-2" aria-labelledby="on-demand-workouts-heading">
+    <section
+      id="on-demand-workouts"
+      tabIndex={-1}
+      className="flex scroll-mt-4 flex-col gap-2"
+      aria-labelledby="on-demand-workouts-heading"
+    >
       <div>
         <h2 id="on-demand-workouts-heading" className="eyebrow">On-demand workouts</h2>
         <p className="mt-1 text-sm text-muted-deep">

@@ -63,6 +63,9 @@ training plan.
 ## UI
 
 Workout Home shows an “On-demand workouts” section after the lifter's saved and recent workouts.
+The top of the screen has a 44px “Jump to ready workouts” link that scrolls directly to this
+section, keeping ready-to-start options reachable without moving the catalog ahead of the lifter's
+own workouts and history.
 The section provides a local search over workout names, descriptions, exercise names, and the
 approximate duration shown on each card, so the catalog remains easy to browse as authored entries
 grow. Duration matches the displayed `N minutes` text as well as its numeric value. Each matching
