@@ -746,7 +746,12 @@ export default function ExerciseLogCard({
         {isGroupedSetType(workingSetType) && (
           <div className="min-w-0 px-3 pb-3">
             <GroupedSetDraftEditor type={workingSetType} drafts={boutDrafts} onChange={setBoutDrafts} units={units} parentWeight={weight} />
-            <Button type="button" onClick={add} className="mt-3 w-full" aria-label="Log grouped set">
+            <Button
+              type="button"
+              onClick={add}
+              className="mt-3 w-full"
+              aria-label={`Log grouped set for ${exercise.name}`}
+            >
               {saving ? 'Saving group…' : 'Log grouped set'}
             </Button>
           </div>
