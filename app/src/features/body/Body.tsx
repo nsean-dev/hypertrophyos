@@ -765,6 +765,8 @@ function ProgressPhotoCard({ photo }: { photo: ProgressPhoto }) {
       <img
         src={photo.imageDataUrl}
         alt={`${formatPose(photo.pose)} progress photo from ${formatDate(photo.takenAt)}`}
+        loading="lazy"
+        decoding="async"
         className="aspect-3/4 w-full bg-base-deep object-cover"
       />
       <div className="flex items-start justify-between gap-3 p-3">
