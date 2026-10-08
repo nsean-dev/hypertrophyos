@@ -771,7 +771,7 @@ describe('GuidedExerciseLogCard', () => {
     })
     expect(noteInput).toHaveValue('')
 
-    await user.click(screen.getByRole('button', { name: '5 of 5' }))
+    await user.click(screen.getByRole('button', { name: '5 of 5 for Incline Dumbbell Press' }))
     await waitFor(() => {
       expect(mocks.saveExerciseFeedback).toHaveBeenCalledWith(exercise.id, { rating: 5 })
     })

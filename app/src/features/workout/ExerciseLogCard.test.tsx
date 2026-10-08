@@ -367,8 +367,8 @@ describe('ExerciseLogCard generated warm-ups', () => {
 
     expect(screen.getByText('Keep the bar path steady.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
-    expect(screen.getByRole('button', { name: '5 of 5' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Recommend more' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '5 of 5 for Bench Press' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Recommend more for Bench Press' })).toBeVisible()
   })
 
   it('shows a custom strength exercise primary tracking metric in the logger', () => {

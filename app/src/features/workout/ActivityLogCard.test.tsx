@@ -201,7 +201,7 @@ describe('ActivityLogCard', () => {
 
     expect(screen.getByText('Keep an even pace.')).toBeVisible()
     expect(screen.getByRole('heading', { name: 'Exercise feedback' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Exclude' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Exclude for Treadmill' })).toBeVisible()
   })
 
   it('shows why the generator selected the activity', async () => {

@@ -47,10 +47,10 @@ describe('ExerciseFeedbackControl', () => {
 
   it('saves a rating and recommendation preference', async () => {
     const user = userEvent.setup()
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
 
-    await user.click(screen.getByRole('button', { name: '5 of 5' }))
-    await user.click(screen.getByRole('button', { name: 'Recommend more' }))
+    await user.click(screen.getByRole('button', { name: '5 of 5 for Bench Press' }))
+    await user.click(screen.getByRole('button', { name: 'Recommend more for Bench Press' }))
 
     expect(mocks.saveExerciseFeedback).toHaveBeenNthCalledWith(1, 'bench-press', { rating: 5 })
     expect(mocks.saveExerciseFeedback).toHaveBeenNthCalledWith(2, 'bench-press', {
@@ -62,17 +62,17 @@ describe('ExerciseFeedbackControl', () => {
   it('reflects existing feedback and toggles a selected choice off', async () => {
     vi.mocked(useLiveQuery).mockReturnValue(FEEDBACK)
     const user = userEvent.setup()
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
 
-    expect(screen.getByRole('button', { name: '4 of 5' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: 'Recommend more' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: '4 of 5 for Bench Press' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Recommend more for Bench Press' })).toHaveAttribute(
       'aria-pressed',
       'true',
     )
     expect(screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' })).toHaveValue(105)
 
-    await user.click(screen.getByRole('button', { name: '4 of 5' }))
-    await user.click(screen.getByRole('button', { name: 'Recommend more' }))
+    await user.click(screen.getByRole('button', { name: '4 of 5 for Bench Press' }))
+    await user.click(screen.getByRole('button', { name: 'Recommend more for Bench Press' }))
 
     expect(mocks.saveExerciseFeedback).toHaveBeenNthCalledWith(1, 'bench-press', { rating: null })
     expect(mocks.saveExerciseFeedback).toHaveBeenNthCalledWith(2, 'bench-press', {
@@ -82,7 +82,7 @@ describe('ExerciseFeedbackControl', () => {
 
   it('saves an exercise-specific rest default', async () => {
     const user = userEvent.setup()
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
 
     await user.type(screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' }), '105')
     await user.click(screen.getByRole('button', { name: 'Save rest default' }))
@@ -101,9 +101,9 @@ describe('ExerciseFeedbackControl', () => {
     const user = userEvent.setup()
     vi.mocked(useLiveQuery).mockReturnValue(FEEDBACK)
     mocks.saveExerciseFeedback.mockRejectedValue(new Error('write failed'))
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
 
-    await user.click(screen.getByRole('button', { name: '2 of 5' }))
+    await user.click(screen.getByRole('button', { name: '2 of 5 for Bench Press' }))
 
     // Says so plainly, and does not say "Saved".
     expect(await screen.findByRole('status')).toHaveTextContent(
@@ -111,13 +111,13 @@ describe('ExerciseFeedbackControl', () => {
     )
     expect(screen.queryByText('Saved')).not.toBeInTheDocument()
     // The store still holds 4, so 4 stays pressed and the refused 2 does not.
-    expect(screen.getByRole('button', { name: '4 of 5' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByRole('button', { name: '2 of 5' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: '4 of 5 for Bench Press' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '2 of 5 for Bench Press' })).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('accepts the longest allowed rest and refuses one second more', async () => {
     const user = userEvent.setup()
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
     const field = screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' })
 
     await user.type(field, '3600')
@@ -137,7 +137,7 @@ describe('ExerciseFeedbackControl', () => {
   it('clears the rest default when the field is emptied', async () => {
     const user = userEvent.setup()
     vi.mocked(useLiveQuery).mockReturnValue(FEEDBACK)
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
 
     await user.clear(screen.getByRole('spinbutton', { name: 'Exercise rest default (seconds)' }))
     await user.click(screen.getByRole('button', { name: 'Save rest default' }))
@@ -154,9 +154,9 @@ describe('ExerciseFeedbackControl', () => {
         release = resolve
       }),
     )
-    render(<ExerciseFeedbackControl exerciseId="bench-press" />)
+    render(<ExerciseFeedbackControl exerciseId="bench-press" exerciseName="Bench Press" />)
 
-    const star = screen.getByRole('button', { name: '5 of 5' })
+    const star = screen.getByRole('button', { name: '5 of 5 for Bench Press' })
     await user.click(star)
     await user.click(star)
 
