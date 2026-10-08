@@ -127,8 +127,8 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
     }
   }
 
-  async function removeDay(templateId: string, name: string) {
-    if (busyDay || !confirm(`Delete day "${name}" from this program? Existing workouts and logs will be kept.`)) return
+  async function removeDay(templateId: string, dayLabel: string) {
+    if (busyDay || !confirm(`Delete day "${dayLabel}" from this program? Existing workouts and logs will be kept.`)) return
     setBusyDay(`delete:${templateId}`)
     try {
       await surface(
@@ -223,6 +223,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
         <ul className="flex flex-col gap-2">
           {days.map(({ template, exerciseCount }, index) => {
             const disabled = busyDay != null
+            const dayLabel = `Day ${index + 1}: ${template.name}`
             return (
               <li
                 key={template.id}
@@ -231,7 +232,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-medium text-ink">
-                      Day {index + 1}: {template.name}
+                      {dayLabel}
                     </p>
                     <p className="text-xs text-muted-deep">
                       {template.isRestDay === true
@@ -246,6 +247,11 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                       size="xs"
                       radius="md"
                       aria-expanded={expandedDayId === template.id}
+                      aria-label={expandedDayId === template.id
+                        ? `Close editor for ${dayLabel}`
+                        : template.isRestDay === true
+                          ? `View rest day for ${dayLabel}`
+                          : `Edit exercises for ${dayLabel}`}
                       onClick={() => setExpandedDayId((current) => current === template.id ? null : template.id)}
                       disabled={disabled}
                     >
@@ -259,6 +265,11 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                         variant="secondary"
                         size="xs"
                         radius="md"
+                        aria-label={busyDay === `rest:${template.id}`
+                          ? `Updating rest status for ${dayLabel}`
+                          : template.isRestDay === true
+                            ? `Mark training day for ${dayLabel}`
+                            : `Mark rest day for ${dayLabel}`}
                         onClick={() => void toggleRestDay(template.id, template.isRestDay === true)}
                         disabled={disabled}
                       >
@@ -274,8 +285,8 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                       void moveDay(template.id, -1)
                     }}
                     disabled={disabled || index === 0}
-                    aria-label="Move day up"
-                    title="Move day up"
+                    aria-label={`Move ${dayLabel} up`}
+                    title={`Move ${dayLabel} up`}
                     className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
                   >
                     <ChevronUpIcon className="h-4 w-4" />
@@ -286,8 +297,8 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                       void moveDay(template.id, 1)
                     }}
                     disabled={disabled || index === days.length - 1}
-                    aria-label="Move day down"
-                    title="Move day down"
+                    aria-label={`Move ${dayLabel} down`}
+                    title={`Move ${dayLabel} down`}
                     className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-ink disabled:opacity-30"
                   >
                     <ChevronDownIcon className="h-4 w-4" />
@@ -296,6 +307,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     variant="secondary"
                     size="xs"
                     radius="md"
+                    aria-label={busyDay === `copy:${template.id}` ? `Duplicating ${dayLabel}` : `Duplicate ${dayLabel}`}
                     onClick={() => {
                       void copyDay(template.id)
                     }}
@@ -307,6 +319,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                     variant="secondary"
                     size="xs"
                     radius="md"
+                    aria-label={busyDay === `rename:${template.id}` ? `Renaming ${dayLabel}` : `Rename ${dayLabel}`}
                     onClick={() => {
                       void renameDay(template.id, template.name)
                     }}
@@ -317,11 +330,11 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
                   <button
                     type="button"
                     onClick={() => {
-                      void removeDay(template.id, template.name)
+                      void removeDay(template.id, dayLabel)
                     }}
                     disabled={disabled || days.length <= 1}
-                    aria-label="Delete day"
-                    title="Delete day"
+                    aria-label={`Delete ${dayLabel}`}
+                    title={`Delete ${dayLabel}`}
                     className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm bg-surface-2 text-muted hover:text-danger disabled:opacity-30"
                   >
                     <TrashIcon className="h-4 w-4" />

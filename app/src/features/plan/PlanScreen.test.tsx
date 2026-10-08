@@ -1231,7 +1231,7 @@ describe('PlanScreen plan input edges', () => {
     expect(mocks.addProgramDay).toHaveBeenCalledWith('prog-1', '')
     await user.click(screen.getByRole('button', { name: 'Add rest day' }))
     expect(mocks.addProgramRestDay).toHaveBeenCalledWith('prog-1', 'Rest day')
-    const editorTrigger = screen.getByRole('button', { name: 'Edit exercises' })
+    const editorTrigger = screen.getByRole('button', { name: 'Edit exercises for Day 1: Day 1' })
     editorTrigger.focus()
     await user.keyboard('{Enter}')
     await user.selectOptions(
@@ -1317,7 +1317,7 @@ describe('PlanScreen plan input edges', () => {
 
     render(<PlanScreen />)
     await user.click(screen.getByRole('button', { name: 'Days' }))
-    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Day 1' }))
     expect(screen.getByRole('status', { name: 'Loading program-day exercises' })).toBeVisible()
   })
 
@@ -1346,11 +1346,11 @@ describe('PlanScreen plan input edges', () => {
 
     render(<PlanScreen />)
     await user.click(screen.getByRole('button', { name: 'Days' }))
-    await user.click(screen.getByRole('button', { name: 'View rest day' }))
+    await user.click(screen.getByRole('button', { name: 'View rest day for Day 1: Recovery day' }))
     expect(screen.getByText(/This slot is an explicit rest day/)).toBeVisible()
 
-    await user.click(screen.getByRole('button', { name: 'Close editor' }))
-    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.click(screen.getByRole('button', { name: 'Close editor for Day 1: Recovery day' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 2: Training day' }))
     const search = screen.getByRole('searchbox', {
       name: `Search exercises for ${program.name} ${trainingTemplate.id}`,
     })
@@ -1502,50 +1502,50 @@ describe('PlanScreen plan input edges', () => {
         return within(row)
       }
 
-      expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move day up' })).toBeDisabled()
-      expect(rowFor('Day 3: Accessory day').getByRole('button', { name: 'Move day down' })).toBeDisabled()
-      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Move day down' }))
+      expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move Day 1: Upper day up' })).toBeDisabled()
+      expect(rowFor('Day 3: Accessory day').getByRole('button', { name: 'Move Day 3: Accessory day down' })).toBeDisabled()
+      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Move Day 2: Lower day down' }))
         .toHaveClass('h-11', 'w-11')
-      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Delete day' }))
+      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Delete Day 2: Lower day' }))
         .toHaveClass('h-11', 'w-11')
 
-      await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Edit exercises' }))
-      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Edit exercises for Day 2: Lower day' }))
+      expect(rowFor('Day 2: Lower day').getByRole('button', { name: 'Close editor for Day 2: Lower day' })).toBeVisible()
 
-      await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Move day down' }))
+      await user.click(rowFor('Day 2: Lower day').getByRole('button', { name: 'Move Day 2: Lower day down' }))
       await waitFor(() => expect(mocks.moveProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b', 1))
       view.rerender(<PlanScreen />)
-      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
-      expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move day up' })).toBeDisabled()
-      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Move day down' })).toBeDisabled()
+      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Close editor for Day 3: Lower day' })).toBeVisible()
+      expect(rowFor('Day 1: Upper day').getByRole('button', { name: 'Move Day 1: Upper day up' })).toBeDisabled()
+      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Move Day 3: Lower day down' })).toBeDisabled()
 
-      await user.click(rowFor('Day 3: Lower day').getByRole('button', { name: 'Duplicate' }))
+      await user.click(rowFor('Day 3: Lower day').getByRole('button', { name: 'Duplicate Day 3: Lower day' }))
       await waitFor(() => expect(mocks.duplicateProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b'))
       view.rerender(<PlanScreen />)
-      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      expect(rowFor('Day 3: Lower day').getByRole('button', { name: 'Close editor for Day 3: Lower day' })).toBeVisible()
       expect(screen.getByText('Day 4: Lower day Copy')).toBeVisible()
 
-      await user.click(rowFor('Day 3: Lower day').getByRole('button', { name: 'Rename' }))
+      await user.click(rowFor('Day 3: Lower day').getByRole('button', { name: 'Rename Day 3: Lower day' }))
       await waitFor(() => expect(mocks.renameProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b', ' Renamed lower '))
       view.rerender(<PlanScreen />)
-      expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor for Day 3: Renamed lower' })).toBeVisible()
 
-      await user.click(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark rest day' }))
+      await user.click(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark rest day for Day 2: Accessory day' }))
       await waitFor(() => expect(mocks.setProgramDayRestStatus).toHaveBeenCalledWith('prog-days', 'wt-day-c', true))
       view.rerender(<PlanScreen />)
-      expect(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark training day' })).toBeVisible()
+      expect(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark training day for Day 2: Accessory day' })).toBeVisible()
       expect(rowFor('Day 2: Accessory day').getByText('Explicit rest day · no workout created')).toBeVisible()
 
-      await user.click(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark training day' }))
+      await user.click(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark training day for Day 2: Accessory day' }))
       await waitFor(() => expect(mocks.setProgramDayRestStatus).toHaveBeenLastCalledWith('prog-days', 'wt-day-c', false))
       view.rerender(<PlanScreen />)
-      expect(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark rest day' })).toBeVisible()
+      expect(rowFor('Day 2: Accessory day').getByRole('button', { name: 'Mark rest day for Day 2: Accessory day' })).toBeVisible()
 
-      await user.click(rowFor('Day 4: Lower day Copy').getByRole('button', { name: 'Delete day' }))
+      await user.click(rowFor('Day 4: Lower day Copy').getByRole('button', { name: 'Delete Day 4: Lower day Copy' }))
       await waitFor(() => expect(mocks.deleteProgramDay).toHaveBeenCalledWith('prog-days', 'wt-day-b-copy'))
-      expect(confirmMock).toHaveBeenCalledWith('Delete day "Lower day Copy" from this program? Existing workouts and logs will be kept.')
+      expect(confirmMock).toHaveBeenCalledWith('Delete day "Day 4: Lower day Copy" from this program? Existing workouts and logs will be kept.')
       view.rerender(<PlanScreen />)
-      expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
+      expect(rowFor('Day 3: Renamed lower').getByRole('button', { name: 'Close editor for Day 3: Renamed lower' })).toBeVisible()
       expect(screen.queryByText('Day 4: Lower day Copy')).not.toBeInTheDocument()
 
       // A used-day deletion replaces the surviving current block with fresh revision ids.
@@ -1556,14 +1556,14 @@ describe('PlanScreen plan input edges', () => {
           template: { ...summary.template, id: `${summary.template.id}-r1`, programRevision: 1, programOrderIndex: index },
         }))
       })
-      await user.click(rowFor('Day 1: Upper day').getByRole('button', { name: 'Delete day' }))
+      await user.click(rowFor('Day 1: Upper day').getByRole('button', { name: 'Delete Day 1: Upper day' }))
       await waitFor(() => expect(mocks.deleteProgramDay).toHaveBeenLastCalledWith('prog-days', 'wt-day-a'))
       view.rerender(<PlanScreen />)
       expect(screen.queryByText('Day 1: Upper day')).not.toBeInTheDocument()
-      expect(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Edit exercises' })).toBeVisible()
-      await user.click(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Edit exercises' }))
-      expect(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Close editor' })).toBeVisible()
-      await user.click(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Rename' }))
+      expect(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Edit exercises for Day 2: Renamed lower' })).toBeVisible()
+      await user.click(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Edit exercises for Day 2: Renamed lower' }))
+      expect(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Close editor for Day 2: Renamed lower' })).toBeVisible()
+      await user.click(rowFor('Day 2: Renamed lower').getByRole('button', { name: 'Rename Day 2: Renamed lower' }))
       await waitFor(() => expect(mocks.renameProgramDay).toHaveBeenLastCalledWith('prog-days', 'wt-day-b-r1', ' Renamed lower '))
     } finally {
       vi.unstubAllGlobals()
@@ -1643,7 +1643,7 @@ describe('PlanScreen plan input edges', () => {
       render(<PlanScreen />)
 
       await user.click(screen.getByRole('button', { name: 'Days' }))
-      await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+      await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Day 1' }))
       expect(screen.getByRole('button', { name: 'Move Barbell Bench Press down' }))
         .toHaveClass('h-11', 'w-11')
       expect(screen.getByRole('button', { name: 'Remove Barbell Bench Press from program day' }))
@@ -1721,7 +1721,7 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Days' }))
-    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Upper day' }))
     const programDayRow = screen.getByRole('button', { name: 'Replace Barbell Bench Press' }).closest('li')
     const programDayTitle = programDayRow?.querySelector('p.text-sm')
     expect(programDayTitle).toHaveClass('min-w-0', 'wrap-break-word')
@@ -1865,7 +1865,7 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Days' }))
-    await user.click(screen.getByRole('button', { name: 'Edit exercises' }))
+    await user.click(screen.getByRole('button', { name: 'Edit exercises for Day 1: Upper day' }))
 
     const replace = screen.getByRole('button', { name: `Replace ${longExerciseName}` })
     const row = replace.closest('li')
