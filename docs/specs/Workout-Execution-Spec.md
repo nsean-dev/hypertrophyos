@@ -126,6 +126,8 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 
 ## Exercise-specific set logging actions
 
+- New-set fields, type/effort/warm-up controls, and guided quick-log presets include the exercise
+  name in their accessible names. Their visible labels and preset text remain compact and unchanged.
 - The primary manual logging action in both standard/guided strength and activity cards includes
   the exercise name in its accessible name (for example, **Log set for Bench Press** or **Log
   Cardio for Treadmill**). This keeps repeated actions distinguishable to VoiceOver while

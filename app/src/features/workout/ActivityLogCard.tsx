@@ -387,7 +387,7 @@ export default function ActivityLogCard({
           <label className="text-xs text-muted-deep">
             Duration (seconds)
             <input
-              aria-label="Duration (seconds)"
+              aria-label={`Duration for ${exercise.name} in seconds`}
               value={duration}
               onChange={(event) => {
                 setDuration(event.target.value)
@@ -404,7 +404,7 @@ export default function ActivityLogCard({
             <label className="text-xs text-muted-deep">
               Distance (meters)
               <input
-                aria-label="Distance (meters)"
+                aria-label={`Distance for ${exercise.name} in meters`}
                 value={distance}
                 onChange={(event) => setDistance(event.target.value)}
                 inputMode="decimal"
@@ -419,7 +419,7 @@ export default function ActivityLogCard({
             <label className="text-xs text-muted-deep">
               Incline (percent)
               <input
-                aria-label="Incline (percent)"
+                aria-label={`Incline for ${exercise.name} in percent`}
                 value={incline}
                 onChange={(event) => setIncline(event.target.value)}
                 inputMode="decimal"
@@ -434,7 +434,7 @@ export default function ActivityLogCard({
             <label className="text-xs text-muted-deep">
               Resistance
               <input
-                aria-label="Resistance"
+                aria-label={`Resistance for ${exercise.name}`}
                 value={resistance}
                 onChange={(event) => setResistance(event.target.value)}
                 inputMode="decimal"
@@ -448,7 +448,7 @@ export default function ActivityLogCard({
           <label className="text-xs text-muted-deep sm:col-span-2">
             Note (optional)
             <input
-              aria-label="Set note"
+              aria-label={`Note for ${exercise.name} activity`}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               placeholder="Technique cue or activity context"
@@ -511,6 +511,7 @@ export default function ActivityLogCard({
                 type="checkbox"
                 checked={warmup}
                 onChange={(event) => setWarmup(event.target.checked)}
+                aria-label={`Warm-up for ${exercise.name} activity`}
                 className="h-4 w-4 accent-brand"
               />
               Warm-up

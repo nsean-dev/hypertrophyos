@@ -145,6 +145,18 @@ describe('ActivityLogCard', () => {
     expect(screen.getByRole('button', { name: 'Log Cardio for Treadmill' })).toBeVisible()
   })
 
+  it('names activity entry fields with their exercise while keeping visible labels', () => {
+    renderCard()
+
+    expect(screen.getByLabelText('Duration for Treadmill in seconds')).toBeVisible()
+    expect(screen.getByLabelText('Distance for Treadmill in meters')).toBeVisible()
+    expect(screen.getByLabelText('Incline for Treadmill in percent')).toBeVisible()
+    expect(screen.getByLabelText('Resistance for Treadmill')).toBeVisible()
+    expect(screen.getByLabelText('Note for Treadmill activity')).toBeVisible()
+    expect(screen.getByLabelText('Warm-up for Treadmill activity')).toBeVisible()
+    expect(screen.getByText('Duration (seconds)')).toBeVisible()
+  })
+
   it('labels a saved activity delete action with its exercise and set number', () => {
     setRows = [makeSet({ id: 'saved-cardio-set', setIndex: 0 })]
     renderCard()
@@ -157,11 +169,11 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard({ onSetLogged })
 
-    await user.type(screen.getByLabelText('Duration (seconds)'), '600')
-    await user.type(screen.getByLabelText('Distance (meters)'), '5000')
-    await user.type(screen.getByLabelText('Incline (percent)'), '3')
-    await user.type(screen.getByLabelText('Resistance'), '6')
-    await user.type(screen.getByLabelText('Set note'), '  easy pace  ')
+    await user.type(screen.getByLabelText('Duration for Treadmill in seconds'), '600')
+    await user.type(screen.getByLabelText('Distance for Treadmill in meters'), '5000')
+    await user.type(screen.getByLabelText('Incline for Treadmill in percent'), '3')
+    await user.type(screen.getByLabelText('Resistance for Treadmill'), '6')
+    await user.type(screen.getByLabelText('Note for Treadmill activity'), '  easy pace  ')
     await user.click(screen.getByRole('button', { name: 'Log Cardio for Treadmill' }))
 
     await waitFor(() => {
@@ -229,7 +241,7 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText('Enter a positive duration before logging this activity. No activity was saved.')).toBeVisible()
     expect(mocks.logSet).not.toHaveBeenCalled()
 
-    await user.type(screen.getByLabelText('Duration (seconds)'), '45')
+    await user.type(screen.getByLabelText('Duration for Hamstring Stretch in seconds'), '45')
     await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
 
     await waitFor(() => {
@@ -263,7 +275,7 @@ describe('ActivityLogCard', () => {
     renderCard({ we: timedWorkoutExercise })
 
     expect(screen.getByText(/target 30s/)).toBeVisible()
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('30')
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
@@ -298,7 +310,7 @@ describe('ActivityLogCard', () => {
     renderCard({ we: timedWorkoutExercise })
 
     expect(screen.getByText('1 of 3 rounds logged · 2 remaining')).toBeVisible()
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('30')
 
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
@@ -307,7 +319,7 @@ describe('ActivityLogCard', () => {
         timedWorkoutExercise.id,
         expect.objectContaining({ durationS: 30 }),
       )
-      expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+      expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('30')
     })
   })
 
@@ -328,10 +340,10 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard({ we: timedWorkoutExercise, onSetLogged })
 
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('45')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('45')
     expect(screen.getByText(/target 45s/)).toBeVisible()
 
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '38' } })
+    fireEvent.change(screen.getByLabelText('Duration for Plank in seconds'), { target: { value: '38' } })
 
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
@@ -341,7 +353,7 @@ describe('ActivityLogCard', () => {
         expect.objectContaining({ durationS: 38 }),
       )
       expect(onSetLogged).toHaveBeenCalledWith(20)
-      expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
+      expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('60')
       expect(screen.getByText(/target 45s/)).toBeVisible()
     })
   })
@@ -369,10 +381,10 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     const view = renderCard({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false })
 
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('30')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('30')
     expect(screen.getByText(/target 30s/)).toBeVisible()
 
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '22' } })
+    fireEvent.change(screen.getByLabelText('Duration for Plank in seconds'), { target: { value: '22' } })
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenNthCalledWith(
@@ -385,10 +397,10 @@ describe('ActivityLogCard', () => {
 
     view.rerender(cardElement({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false }))
     expect(screen.getByText('1 of 3 rounds logged · 2 remaining')).toBeVisible()
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('45')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('45')
     expect(screen.getByText(/target 45s/)).toBeVisible()
 
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '39' } })
+    fireEvent.change(screen.getByLabelText('Duration for Plank in seconds'), { target: { value: '39' } })
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenNthCalledWith(
@@ -401,10 +413,10 @@ describe('ActivityLogCard', () => {
 
     view.rerender(cardElement({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false }))
     expect(screen.getByText('2 of 3 rounds logged · 1 remaining')).toBeVisible()
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('60')
     expect(screen.getByText(/target 60s/)).toBeVisible()
 
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '54' } })
+    fireEvent.change(screen.getByLabelText('Duration for Plank in seconds'), { target: { value: '54' } })
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
     await waitFor(() => {
       expect(mocks.logSet).toHaveBeenNthCalledWith(
@@ -450,7 +462,7 @@ describe('ActivityLogCard', () => {
   it('starts, pauses, resumes, completes, and resets the optional timer', () => {
     vi.useFakeTimers()
     renderCard()
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Duration for Treadmill in seconds'), { target: { value: '10' } })
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
     expect(screen.getByText('0:10')).toBeVisible()
 
@@ -469,7 +481,7 @@ describe('ActivityLogCard', () => {
     expect(screen.getByText('0:00')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Start timer' })).toBeVisible()
 
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '7' } })
+    fireEvent.change(screen.getByLabelText('Duration for Treadmill in seconds'), { target: { value: '7' } })
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
     act(() => vi.advanceTimersByTime(1_000))
     fireEvent.click(screen.getByRole('button', { name: 'Reset timer' }))
@@ -483,7 +495,7 @@ describe('ActivityLogCard', () => {
   ])('rejects %s duration when starting the timer without saving activity', (_label, value) => {
     vi.useFakeTimers()
     renderCard()
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value } })
+    fireEvent.change(screen.getByLabelText('Duration for Treadmill in seconds'), { target: { value } })
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
 
     expect(screen.getByText('Enter a positive duration in seconds before starting the timer. No activity was saved.')).toBeVisible()
@@ -495,7 +507,7 @@ describe('ActivityLogCard', () => {
   it('catches up from a wall-clock deadline after timer callbacks are delayed', () => {
     vi.useFakeTimers()
     renderCard()
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '5' } })
+    fireEvent.change(screen.getByLabelText('Duration for Treadmill in seconds'), { target: { value: '5' } })
     fireEvent.click(screen.getByRole('button', { name: 'Start timer' }))
 
     act(() => {
@@ -532,7 +544,7 @@ describe('ActivityLogCard', () => {
     const user = userEvent.setup()
     renderCard({ we: timedWorkoutExercise, onSetLogged, onNext, isLast: false })
 
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '31' } })
+    fireEvent.change(screen.getByLabelText('Duration for Plank in seconds'), { target: { value: '31' } })
     await user.click(screen.getByRole('button', { name: 'Log Timed interval for Plank' }))
 
     await waitFor(() => {
@@ -542,7 +554,7 @@ describe('ActivityLogCard', () => {
         expect.objectContaining({ label: 'Retry' }),
       )
     })
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('31')
+    expect(screen.getByLabelText('Duration for Plank in seconds')).toHaveValue('31')
     expect(screen.getByDisplayValue('120')).toBeVisible()
     expect(screen.getByDisplayValue('previous row')).toBeVisible()
     expect(onSetLogged).not.toHaveBeenCalled()
@@ -554,9 +566,9 @@ describe('ActivityLogCard', () => {
     renderCard()
 
     await userEvent.setup().click(screen.getByRole('button', { name: 'Copy last' }))
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('120')
-    expect(screen.getByLabelText('Distance (meters)')).toHaveValue('1000')
-    expect(screen.getByLabelText('Set note')).toHaveValue('same pace')
+    expect(screen.getByLabelText('Duration for Treadmill in seconds')).toHaveValue('120')
+    expect(screen.getByLabelText('Distance for Treadmill in meters')).toHaveValue('1000')
+    expect(screen.getByLabelText('Note for Treadmill activity')).toHaveValue('same pace')
 
     fireEvent.blur(screen.getByLabelText('Duration for set 1'), { target: { value: '180' } })
     await waitFor(() => {
@@ -622,7 +634,7 @@ describe('ActivityLogCard', () => {
     await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
     expect(screen.getByRole('alert')).toBeInTheDocument()
 
-    await user.type(screen.getByLabelText('Duration (seconds)'), '45')
+    await user.type(screen.getByLabelText('Duration for Hamstring Stretch in seconds'), '45')
     await user.click(screen.getByRole('button', { name: 'Log Timed for Hamstring Stretch' }))
 
     /*

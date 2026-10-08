@@ -33,7 +33,7 @@ describe('activity logging integrity with IndexedDB', () => {
     const onSetLogged = vi.fn()
     render(<MemoryRouter><ActivityLogCard we={we} onSetLogged={onSetLogged} /></MemoryRouter>)
     await settle()
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '60' } })
+    fireEvent.change(screen.getByLabelText('Duration for Bicycling in seconds'), { target: { value: '60' } })
     return { slotId, onSetLogged }
   }
 
@@ -56,7 +56,7 @@ describe('activity logging integrity with IndexedDB', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Log Cardio for Bicycling' }))
     await settle()
 
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('60')
+    expect(screen.getByLabelText('Duration for Bicycling in seconds')).toHaveValue('60')
     expect(onSetLogged).not.toHaveBeenCalled()
     expect(await db.exerciseSets.count()).toBe(0)
     fireEvent.click(screen.getByRole('button', { name: 'Log Cardio for Bicycling' }))
@@ -77,10 +77,10 @@ describe('activity logging integrity with IndexedDB', () => {
       </MemoryRouter>)
       await new Promise(resolve => setTimeout(resolve, 50))
     })
-    await screen.findByLabelText('Duration (seconds)')
+    await screen.findByLabelText('Duration for Bicycling in seconds')
     await settle()
-    fireEvent.change(screen.getByLabelText('Duration (seconds)'), { target: { value: '137' } })
-    fireEvent.change(screen.getByLabelText('Distance (meters)'), { target: { value: '1234' } })
+    fireEvent.change(screen.getByLabelText('Duration for Bicycling in seconds'), { target: { value: '137' } })
+    fireEvent.change(screen.getByLabelText('Distance for Bicycling in meters'), { target: { value: '1234' } })
     fireEvent.click(screen.getByRole('button', { name: 'Edit supersets' }))
     for (const id of [bench, squat]) {
       fireEvent.click(screen.getByRole('button', { name: `Select ${getExercise(id)!.name} for superset` }))
@@ -92,8 +92,8 @@ describe('activity logging integrity with IndexedDB', () => {
     await screen.findByText('Superset S1 created.')
     await settle()
 
-    expect(screen.getByLabelText('Duration (seconds)')).toHaveValue('137')
-    expect(screen.getByLabelText('Distance (meters)')).toHaveValue('1234')
+    expect(screen.getByLabelText('Duration for Bicycling in seconds')).toHaveValue('137')
+    expect(screen.getByLabelText('Distance for Bicycling in meters')).toHaveValue('1234')
     expect(await db.exerciseSets.count()).toBe(0)
   })
 

@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — Exercise-specific entry fields (#143):** name each strength and activity input for its exercise.
 - **2026-10-08 — Exercise-specific saved-set actions (#142):** identify the lift and set behind row edits and deletes.
 - **2026-10-08 — Exercise-specific warm-up actions (#141):** identify the lift behind each ramp button.
 - **2026-10-08 — Exercise-specific feedback actions (#140):** identify the lift behind each rating and recommendation choice.
