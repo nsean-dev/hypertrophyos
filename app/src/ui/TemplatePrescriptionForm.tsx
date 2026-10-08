@@ -147,6 +147,7 @@ function parseRoundScheduleDraft(
 export function TemplatePrescriptionForm({
   slot,
   exerciseName,
+  exerciseContext,
   disabled,
   supportsWarmup = true,
   programScoped = false,
@@ -155,12 +156,14 @@ export function TemplatePrescriptionForm({
 }: {
   slot: TemplateExercise
   exerciseName: string
+  exerciseContext?: string
   disabled: boolean
   supportsWarmup?: boolean
   programScoped?: boolean
   currentCycleIndex?: number
   onSave: (patch: TemplateExercisePrescriptionPatch, scope: ProgramPrescriptionScope) => Promise<void>
 }) {
+  const inputContext = exerciseContext ?? exerciseName
   const [draft, setDraft] = useState(() => draftForTemplateExercise(slot, supportsWarmup))
   const [scope, setScope] = useState<ProgramPrescriptionScope>('this_day')
   const [saving, setSaving] = useState(false)
@@ -253,7 +256,7 @@ export function TemplatePrescriptionForm({
           min={1}
           step={1}
           value={draft.targetSets}
-          aria-label={`Sets for ${exerciseName}`}
+          aria-label={`Sets for ${inputContext}`}
           onChange={(e) => change('targetSets', e.target.value)}
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
@@ -270,7 +273,7 @@ export function TemplatePrescriptionForm({
           step={1}
           value={draft.targetRir}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Target RIR for ${exerciseName}`}
+          aria-label={`Target RIR for ${inputContext}`}
           onChange={(e) => change('targetRir', e.target.value)}
           placeholder="optional"
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
@@ -287,7 +290,7 @@ export function TemplatePrescriptionForm({
           step={1}
           value={draft.targetReps}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Reps for ${exerciseName}`}
+          aria-label={`Reps for ${inputContext}`}
           onChange={(e) => change('targetReps', e.target.value)}
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
@@ -303,7 +306,7 @@ export function TemplatePrescriptionForm({
           step={1}
           value={draft.minReps}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Minimum reps for ${exerciseName}`}
+          aria-label={`Minimum reps for ${inputContext}`}
           onChange={(e) => change('minReps', e.target.value)}
           placeholder="optional"
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
@@ -320,7 +323,7 @@ export function TemplatePrescriptionForm({
           step={1}
           value={draft.maxReps}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Maximum reps for ${exerciseName}`}
+          aria-label={`Maximum reps for ${inputContext}`}
           onChange={(e) => change('maxReps', e.target.value)}
           placeholder="optional"
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
@@ -331,7 +334,7 @@ export function TemplatePrescriptionForm({
         <select
           value={draft.progressionMode}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Progression mode for ${exerciseName}`}
+          aria-label={`Progression mode for ${inputContext}`}
           onChange={(e) => change('progressionMode', e.target.value)}
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         >
@@ -345,7 +348,7 @@ export function TemplatePrescriptionForm({
         <select
           value={draft.setType}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Set type for ${exerciseName}`}
+          aria-label={`Set type for ${inputContext}`}
           onChange={(e) => change('setType', e.target.value)}
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         >
@@ -361,7 +364,7 @@ export function TemplatePrescriptionForm({
           type="text"
           value={draft.tempoNotes}
           disabled={draft.targetDurationS.trim() !== ''}
-          aria-label={`Tempo notes for ${exerciseName}`}
+          aria-label={`Tempo notes for ${inputContext}`}
           onChange={(e) => change('tempoNotes', e.target.value)}
           placeholder="e.g. 3-1-1"
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
@@ -387,7 +390,7 @@ export function TemplatePrescriptionForm({
            * elsewhere in the app, so entering 225 meaning pounds prescribes 225 kg - about 496 lb.
            * The exercise name stays so several slots on one screen remain distinguishable.
            */
-          aria-label={`Weight in kilograms for ${exerciseName}`}
+          aria-label={`Weight in kilograms for ${inputContext}`}
           onChange={(e) => change('targetWeightKg', e.target.value)}
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink disabled:opacity-50"
         />
@@ -402,7 +405,7 @@ export function TemplatePrescriptionForm({
           min={1}
           step={1}
           value={draft.targetDurationS}
-          aria-label={`Duration for ${exerciseName}`}
+          aria-label={`Duration for ${inputContext}`}
           onChange={(e) => change('targetDurationS', e.target.value)}
           placeholder="optional for timed"
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
@@ -421,7 +424,7 @@ export function TemplatePrescriptionForm({
               radius="md"
               type="button"
               disabled={disabled || saving || draft.warmupSets.length >= 4}
-              aria-label={draft.warmupSets.length >= 4 ? 'Warm-up plan is full' : 'Add warm-up ramp for ' + exerciseName}
+              aria-label={draft.warmupSets.length >= 4 ? 'Warm-up plan is full' : 'Add warm-up ramp for ' + inputContext}
               onClick={() => setDraft((current) => ({
                 ...current,
                 warmupSets: [...current.warmupSets, { reps: '5', weightKg: '' }],
@@ -446,7 +449,7 @@ export function TemplatePrescriptionForm({
                       min={1}
                       step={1}
                       value={warmup.reps}
-                      aria-label={'Warm-up ' + (index + 1) + ' reps for ' + exerciseName}
+                      aria-label={'Warm-up ' + (index + 1) + ' reps for ' + inputContext}
                       onChange={(e) => setDraft((current) => ({
                         ...current,
                         warmupSets: current.warmupSets.map((item, itemIndex) =>
@@ -466,7 +469,7 @@ export function TemplatePrescriptionForm({
                       min={0}
                       step={0.25}
                       value={warmup.weightKg}
-                      aria-label={'Warm-up ' + (index + 1) + ' weight for ' + exerciseName}
+                      aria-label={'Warm-up ' + (index + 1) + ' weight for ' + inputContext}
                       onChange={(e) => setDraft((current) => ({
                         ...current,
                         warmupSets: current.warmupSets.map((item, itemIndex) =>
@@ -482,7 +485,7 @@ export function TemplatePrescriptionForm({
                     size="xs"
                     radius="md"
                     type="button"
-                    aria-label={'Remove warm-up ' + (index + 1) + ' for ' + exerciseName}
+                    aria-label={'Remove warm-up ' + (index + 1) + ' for ' + inputContext}
                     disabled={disabled || saving}
                     onClick={() => setDraft((current) => ({
                       ...current,
@@ -507,7 +510,7 @@ export function TemplatePrescriptionForm({
           min={0}
           step={5}
           value={draft.restSeconds}
-          aria-label={`Rest for ${exerciseName}`}
+          aria-label={`Rest for ${inputContext}`}
           onChange={(e) => change('restSeconds', e.target.value)}
           className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
         />
@@ -522,7 +525,7 @@ export function TemplatePrescriptionForm({
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
               value={draft.roundDurationsS}
-              aria-label={`Round durations for ${exerciseName}`}
+              aria-label={`Round durations for ${inputContext}`}
               onChange={(e) => change('roundDurationsS', e.target.value)}
               placeholder="e.g. 30, 45, 60"
               className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
@@ -536,7 +539,7 @@ export function TemplatePrescriptionForm({
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
               value={draft.roundRestSeconds}
-              aria-label={`Round rest for ${exerciseName}`}
+              aria-label={`Round rest for ${inputContext}`}
               onChange={(e) => change('roundRestSeconds', e.target.value)}
               placeholder="e.g. 15, 20, 25"
               className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
@@ -550,7 +553,7 @@ export function TemplatePrescriptionForm({
           <select
             value={scope}
             disabled={disabled || saving}
-            aria-label={`Apply prescription for ${exerciseName}`}
+            aria-label={`Apply prescription for ${inputContext}`}
             onChange={(e) => setScope(e.target.value as ProgramPrescriptionScope)}
             className="w-full rounded-sm border border-ink/10 bg-base-deep px-2 py-1.5 text-xs text-ink"
           >
@@ -567,6 +570,9 @@ export function TemplatePrescriptionForm({
         size="xs"
         radius="md"
         type="button"
+        aria-label={exerciseContext
+          ? saving ? `Saving prescription for ${inputContext}` : `Save prescription for ${inputContext}`
+          : undefined}
         onClick={() => void save()}
         disabled={disabled || saving}
         className="col-span-2 justify-self-start sm:col-span-12"

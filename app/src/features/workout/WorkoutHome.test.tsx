@@ -27,6 +27,8 @@ const mocks = vi.hoisted(() => ({
   applyGymProfile: vi.fn(),
   getExercise: vi.fn(),
   listReplacementCandidates: vi.fn(),
+  moveTemplateExercise: vi.fn(),
+  removeTemplateExercise: vi.fn(),
   replaceTemplateExercise: vi.fn(),
   skipProgramRestDay: vi.fn(),
   createWorkoutFromProgramNextDay: vi.fn(),
@@ -137,8 +139,8 @@ vi.mock('../../db/operations', () => ({
   listProgramSummaries: vi.fn(),
   listGymProfileSummaries: vi.fn(),
   listTemplateSummaries: vi.fn(),
-  moveTemplateExercise: vi.fn(),
-  removeTemplateExercise: vi.fn(),
+  moveTemplateExercise: (...args: unknown[]) => mocks.moveTemplateExercise(...args),
+  removeTemplateExercise: (...args: unknown[]) => mocks.removeTemplateExercise(...args),
   replaceTemplateExercise: (...args: unknown[]) => mocks.replaceTemplateExercise(...args),
   renameTemplate: vi.fn(),
   resumeWorkout: (...args: unknown[]) => mocks.resumeWorkout(...args),
@@ -327,6 +329,8 @@ describe('WorkoutHome paused sessions', () => {
     mocks.applyGymProfile.mockReset().mockResolvedValue(undefined)
     mocks.getExercise.mockReset().mockReturnValue(undefined)
     mocks.listReplacementCandidates.mockReset().mockReturnValue([])
+    mocks.moveTemplateExercise.mockReset().mockResolvedValue(undefined)
+    mocks.removeTemplateExercise.mockReset().mockResolvedValue(undefined)
     mocks.replaceTemplateExercise.mockReset().mockResolvedValue(undefined)
     mocks.skipProgramRestDay.mockReset().mockResolvedValue(undefined)
     mocks.createWorkoutFromProgramNextDay.mockReset().mockResolvedValue('program-workout')
@@ -1190,15 +1194,15 @@ describe('WorkoutHome paused sessions', () => {
     expect(regenerateSpans[1]).toHaveClass('bg-accent')
     expect(regenerateSpans[2]).toHaveClass('left-[22px]')
 
-    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for bench' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Sets for bench' }), '5')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Reps for bench' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Reps for bench' }), '10')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for bench' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Weight in kilograms for bench' }), '82.5')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Rest for bench' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Rest for bench' }), '120')
-    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: bench' }), '5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Reps for Exercise 1: bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Reps for Exercise 1: bench' }), '10')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Exercise 1: bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Weight in kilograms for Exercise 1: bench' }), '82.5')
+    await user.clear(screen.getByRole('spinbutton', { name: 'Rest for Exercise 1: bench' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Rest for Exercise 1: bench' }), '120')
+    await user.click(screen.getByRole('button', { name: 'Save prescription for Exercise 1: bench' }))
 
     expect(mocks.updateTemplateExercisePrescription).toHaveBeenCalledWith('te-bench', {
       targetSets: 5,
@@ -1216,6 +1220,90 @@ describe('WorkoutHome paused sessions', () => {
       warmupSets: [{ reps: 5, weightKg: 40 }],
       restSeconds: 120,
     })
+  })
+
+  it('names saved exercise controls by slot and keeps reorder/remove targets touch sized', async () => {
+    const savedTemplate: TemplateSummary = {
+      template: {
+        id: 'wt-repeated-exercise',
+        name: 'Repeated lift day',
+        notes: null,
+        source: 'manual',
+        sourceWorkoutId: null,
+        programId: null,
+        programOrderIndex: null,
+        createdAt: 1,
+        updatedAt: 2,
+      },
+      exerciseCount: 2,
+    }
+    const slots: TemplateExercise[] = [
+      {
+        id: 'te-bench-1',
+        templateId: 'wt-repeated-exercise',
+        exerciseId: 'bench',
+        orderIndex: 0,
+        isFocus: false,
+        supersetGroup: null,
+        targetSets: 3,
+        targetReps: 8,
+        targetWeightKg: 80,
+        restSeconds: 90,
+      },
+      {
+        id: 'te-bench-2',
+        templateId: 'wt-repeated-exercise',
+        exerciseId: 'bench',
+        orderIndex: 1,
+        isFocus: false,
+        supersetGroup: null,
+        targetSets: 2,
+        targetReps: 12,
+        targetWeightKg: 60,
+        restSeconds: 90,
+      },
+    ]
+    mocks.getExercise.mockReturnValue({ id: 'bench', name: 'Bench Press' })
+    vi.mocked(useLiveQuery).mockImplementation(((query: unknown) => {
+      const source = String(query)
+      if (source.includes('listTemplateSummaries')) return [savedTemplate]
+      if (source.includes('getTemplateExercises')) return slots
+      return []
+    }) as never)
+    const confirmMock = vi.fn().mockReturnValue(true)
+    vi.stubGlobal('confirm', confirmMock)
+    const user = userEvent.setup()
+
+    try {
+      render(<WorkoutHome />)
+      await user.click(screen.getByRole('button', { name: 'Edit' }))
+
+      const moveFirstDown = screen.getByRole('button', { name: 'Move Exercise 1: Bench Press down' })
+      const moveSecondUp = screen.getByRole('button', { name: 'Move Exercise 2: Bench Press up' })
+      const removeSecond = screen.getByRole('button', { name: 'Remove Exercise 2: Bench Press from saved workout' })
+      expect(screen.getByRole('button', { name: 'Replace Exercise 1: Bench Press' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Replace Exercise 2: Bench Press' })).toBeVisible()
+      expect(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: Bench Press' })).toBeVisible()
+      expect(screen.getByRole('spinbutton', { name: 'Sets for Exercise 2: Bench Press' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Save prescription for Exercise 1: Bench Press' })).toBeVisible()
+      expect(screen.getByRole('button', { name: 'Save prescription for Exercise 2: Bench Press' })).toBeVisible()
+      expect(moveFirstDown).toHaveClass('h-11', 'w-11')
+      expect(moveSecondUp).toHaveClass('h-11', 'w-11')
+      expect(removeSecond).toHaveClass('h-11', 'w-11')
+      expect(screen.getByRole('button', { name: 'Move Exercise 1: Bench Press up' })).toBeDisabled()
+      expect(screen.getByRole('button', { name: 'Move Exercise 2: Bench Press down' })).toBeDisabled()
+
+      await user.click(screen.getByRole('button', { name: 'Replace Exercise 2: Bench Press' }))
+      expect(screen.getByRole('button', { name: 'Close replacement options for Exercise 2: Bench Press' })).toBeVisible()
+      await user.click(moveFirstDown)
+      await waitFor(() => expect(mocks.moveTemplateExercise).toHaveBeenCalledWith('te-bench-1', 1))
+
+      await user.click(removeSecond)
+      expect(confirmMock).toHaveBeenCalledWith('Remove "Exercise 2: Bench Press" from the saved workout?')
+      await waitFor(() => expect(mocks.removeTemplateExercise).toHaveBeenCalledWith('te-bench-2'))
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('authors fixed timed rounds through a saved workout editor', async () => {
@@ -1258,12 +1346,12 @@ describe('WorkoutHome paused sessions', () => {
 
     render(<WorkoutHome />)
     await user.click(screen.getByRole('button', { name: 'Edit' }))
-    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for treadmill' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Sets for treadmill' }), '6')
-    await user.type(screen.getByRole('spinbutton', { name: 'Duration for treadmill' }), '45')
-    await user.type(screen.getByRole('textbox', { name: 'Round durations for treadmill' }), '30, 45, 60, 45, 30, 30')
-    await user.type(screen.getByRole('textbox', { name: 'Round rest for treadmill' }), '15, 20, 25, 20, 15, 15')
-    await user.click(screen.getByRole('button', { name: 'Save prescription' }))
+    await user.clear(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: treadmill' }))
+    await user.type(screen.getByRole('spinbutton', { name: 'Sets for Exercise 1: treadmill' }), '6')
+    await user.type(screen.getByRole('spinbutton', { name: 'Duration for Exercise 1: treadmill' }), '45')
+    await user.type(screen.getByRole('textbox', { name: 'Round durations for Exercise 1: treadmill' }), '30, 45, 60, 45, 30, 30')
+    await user.type(screen.getByRole('textbox', { name: 'Round rest for Exercise 1: treadmill' }), '15, 20, 25, 20, 15, 15')
+    await user.click(screen.getByRole('button', { name: 'Save prescription for Exercise 1: treadmill' }))
 
     expect(mocks.updateTemplateExercisePrescription).toHaveBeenCalledWith('te-cardio', {
       targetSets: 6,
@@ -1332,7 +1420,7 @@ describe('WorkoutHome paused sessions', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const row = screen.getByText('Bench Press').closest('li')
     if (!row) throw new Error('Saved exercise row was not rendered')
-    await user.click(within(row).getByRole('button', { name: 'Replace' }))
+    await user.click(within(row).getByRole('button', { name: 'Replace Exercise 1: Bench Press' }))
 
     expect(screen.getByText('Choose a similar exercise')).toBeVisible()
     expect(mocks.listReplacementCandidates).toHaveBeenCalledWith(
@@ -1399,7 +1487,7 @@ describe('WorkoutHome paused sessions', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const row = screen.getByText('Bench Press').closest('li')
     if (!row) throw new Error('Saved exercise row was not rendered')
-    await user.click(within(row).getByRole('button', { name: 'Replace' }))
+    await user.click(within(row).getByRole('button', { name: 'Replace Exercise 1: Bench Press' }))
     await user.click(screen.getByRole('button', { name: /Incline Press/ }))
 
     await waitFor(() => {
@@ -1465,10 +1553,10 @@ describe('WorkoutHome paused sessions', () => {
     await user.click(screen.getByRole('button', { name: 'Edit' }))
     const row = screen.getByText('Unknown exercise').closest('li')
     if (!row) throw new Error('Saved exercise row was not rendered')
-    await user.click(within(row).getByRole('button', { name: 'Replace' }))
+    await user.click(within(row).getByRole('button', { name: 'Replace Exercise 1: Unknown exercise' }))
 
     expect(screen.getByText('No eligible alternatives')).toBeVisible()
-    await user.click(within(row).getByRole('button', { name: 'Close' }))
+    await user.click(within(row).getByRole('button', { name: 'Close replacement options for Exercise 1: Unknown exercise' }))
     expect(screen.queryByText('No eligible alternatives')).not.toBeInTheDocument()
   })
 })

@@ -1048,8 +1048,8 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
     }
   }
 
-  async function removeSlot(id: string) {
-    if (editingSlot || replacementBusy || !window.confirm('Remove this exercise from the saved workout?')) return
+  async function removeSlot(id: string, exerciseLabel: string) {
+    if (editingSlot || replacementBusy || !window.confirm(`Remove "${exerciseLabel}" from the saved workout?`)) return
     setEditingSlot(id)
     try {
       await surface(removeTemplateExercise(id), 'Could not remove exercise', () => removeTemplateExercise(id))
@@ -1091,6 +1091,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
       {exercises.map((slot, index) => {
         const exercise = getExercise(slot.exerciseId)
         const exerciseName = exercise?.name ?? slot.exerciseId
+        const exerciseLabel = `Exercise ${index + 1}: ${exerciseName}`
         const replacementCandidates = exercise
           ? listReplacementCandidates(exercise, {
               plan,
@@ -1109,6 +1110,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 key={`${slot.id}:${slot.exerciseId}`}
                 slot={slot}
                 exerciseName={exerciseName}
+                exerciseContext={exerciseLabel}
                 disabled={disabled}
                 supportsWarmup={exercise?.category == null || exercise.category === 'strength'}
                 onSave={(patch) => updateTemplateExercisePrescription(slot.id, patch)}
@@ -1116,7 +1118,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
               {replacementSlot === slot.id && (
                 <div
                   className="mt-2 border-t border-ink/[0.07] pt-2"
-                  aria-label={`Replace ${exerciseName}`}
+                  aria-label={`Replace ${exerciseLabel}`}
                 >
                   <p className="text-xs font-semibold text-ink">Choose a similar exercise</p>
                   {replacementCandidates.length === 0 ? (
@@ -1149,7 +1151,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 </div>
               )}
             </div>
-            {/* Deliberate raw exceptions: these icon-only reorder/remove controls own fixed h-8/w-8 geometry. */}
+            {/* Deliberate raw exceptions: these icon-only controls use 44px touch targets. */}
             <div className="flex shrink-0 gap-1.5">
               <Button
                 variant="subtle"
@@ -1158,6 +1160,9 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                 type="button"
                 onClick={() => setReplacementSlot((current) => current === slot.id ? null : slot.id)}
                 disabled={disabled}
+                aria-label={replacementSlot === slot.id
+                  ? `Close replacement options for ${exerciseLabel}`
+                  : `Replace ${exerciseLabel}`}
               >
                 {replacementSlot === slot.id ? 'Close' : 'Replace'}
               </Button>
@@ -1167,9 +1172,9 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                   void moveSlot(slot.id, -1)
                 }}
                 disabled={disabled || index === 0}
-                aria-label="Move exercise up"
-                title="Move exercise up"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                aria-label={`Move ${exerciseLabel} up`}
+                title={`Move ${exerciseLabel} up`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
               >
                 <ChevronUpIcon className="h-4 w-4" />
               </button>
@@ -1179,21 +1184,21 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
                   void moveSlot(slot.id, 1)
                 }}
                 disabled={disabled || index === exercises.length - 1}
-                aria-label="Move exercise down"
-                title="Move exercise down"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
+                aria-label={`Move ${exerciseLabel} down`}
+                title={`Move ${exerciseLabel} down`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-ink disabled:opacity-30"
               >
                 <ChevronDownIcon className="h-4 w-4" />
               </button>
               <button
                 type="button"
                 onClick={() => {
-                  void removeSlot(slot.id)
+                  void removeSlot(slot.id, exerciseLabel)
                 }}
                 disabled={disabled || exercises.length <= 1}
-                aria-label="Remove exercise"
-                title="Remove exercise"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
+                aria-label={`Remove ${exerciseLabel} from saved workout`}
+                title={`Remove ${exerciseLabel} from saved workout`}
+                className="inline-flex h-11 w-11 items-center justify-center rounded-sm bg-base-deep text-muted hover:text-danger disabled:opacity-30"
               >
                 <TrashIcon className="h-4 w-4" />
               </button>

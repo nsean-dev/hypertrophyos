@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-08 — Saved workout editor touch targets (#149):** make slot controls 44px and name them by exercise.
 - **2026-10-08 — Program-day action names (#148):** include each day’s ordinal and name in VoiceOver controls.
 - **2026-10-08 — Body record delete names (#147):** distinguish saved snapshots and photos in VoiceOver.
 - **2026-10-08 — Exercise-specific grouped bouts (#146):** identify the lift, set, and bout in saved child controls.
