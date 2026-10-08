@@ -144,6 +144,8 @@ malformed direct callers. No maximum bout count or forced drop/myo load pattern 
 ## Accessibility and mobile behavior
 
 - Every field and action has a stable accessible name containing its parent set/bout context.
+- The grouped-set submit action includes the exercise name in its accessible name (for example,
+  **Log grouped set for Bench Press**) so parallel exercise cards remain distinguishable.
 - Status and failure text uses the existing announced surfaces.
 - Add/Save/Delete actions expose busy state and meet the app's 44-pixel coarse-pointer target.
 - The child editor uses a stacked phone layout and must not widen the active-workout viewport at
