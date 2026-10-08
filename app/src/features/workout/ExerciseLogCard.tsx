@@ -578,7 +578,7 @@ export default function ExerciseLogCard({
                     unilateral={isUnilateral}
                     exerciseName={exercise.name}
                   />
-                  <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} />
+                  <SetSegmentEditor parent={s} segments={segmentsBySet.get(s.id) ?? []} units={units} setNumber={i + 1} exerciseName={exercise.name} />
                 </Fragment>
               ))}
             </>

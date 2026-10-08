@@ -163,25 +163,37 @@ describe.each(['standard', 'guided'] as const)('%s grouped set logging', (mode) 
     mocks.rows = [parent]
     const view = render(card([child]))
     const user = userEvent.setup()
-    await user.click(screen.getByRole('button', { name: 'Edit set 1 bout 1' }))
-    await user.clear(screen.getByLabelText('Reps for set 1 bout 1'))
-    await user.type(screen.getByLabelText('Reps for set 1 bout 1'), '6')
+    expect(screen.getByRole('group', { name: 'Follow-on bouts for Test lift set 1' })).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Edit Test lift set 1 bout 1' }))
+    for (const name of [
+      'Reps for Test lift set 1 bout 1',
+      'Weight (kg) for Test lift set 1 bout 1',
+      'Partial reps for Test lift set 1 bout 1',
+      'RIR for Test lift set 1 bout 1',
+      'Rest before (seconds) for Test lift set 1 bout 1',
+      'Failure for Test lift set 1 bout 1',
+    ]) {
+      expect(screen.getByLabelText(name)).toBeVisible()
+    }
+    expect(screen.getByRole('button', { name: 'Cancel editing bout 1 for Test lift set 1' })).toBeVisible()
+    await user.clear(screen.getByLabelText('Reps for Test lift set 1 bout 1'))
+    await user.type(screen.getByLabelText('Reps for Test lift set 1 bout 1'), '6')
     mocks.updateSetSegment.mockRejectedValueOnce(new Error('Write failed'))
-    await user.click(screen.getByRole('button', { name: 'Save bout for set 1' }))
-    expect(screen.getByLabelText('Reps for set 1 bout 1')).toHaveValue('6')
-    await user.click(screen.getByRole('button', { name: 'Save bout for set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Save bout 1 for Test lift set 1' }))
+    expect(screen.getByLabelText('Reps for Test lift set 1 bout 1')).toHaveValue('6')
+    await user.click(screen.getByRole('button', { name: 'Save bout 1 for Test lift set 1' }))
     expect(mocks.updateSetSegment).toHaveBeenLastCalledWith('b1', expect.objectContaining({ reps: 6, weightKg: 50, restSeconds: 15 }))
-    await user.click(screen.getByRole('button', { name: 'Delete set 1 bout 1' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Test lift set 1 bout 1' }))
     expect(mocks.deleteSetSegment).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Keep bout' }))
+    await user.click(screen.getByRole('button', { name: 'Keep Test lift set 1 bout 1' }))
     expect(mocks.deleteSetSegment).not.toHaveBeenCalled()
-    await user.click(screen.getByRole('button', { name: 'Delete set 1 bout 1' }))
-    await user.click(screen.getByRole('button', { name: 'Confirm delete set 1 bout 1' }))
+    await user.click(screen.getByRole('button', { name: 'Delete Test lift set 1 bout 1' }))
+    await user.click(screen.getByRole('button', { name: 'Confirm delete Test lift set 1 bout 1' }))
     expect(mocks.deleteSetSegment).toHaveBeenCalledExactlyOnceWith('b1')
     view.rerender(card([]))
-    await user.click(screen.getByRole('button', { name: 'Add bout to set 1' }))
-    await user.type(screen.getByLabelText('Reps for set 1 new bout'), '3')
-    await user.click(screen.getByRole('button', { name: 'Save bout for set 1' }))
+    await user.click(screen.getByRole('button', { name: 'Add bout to Test lift set 1' }))
+    await user.type(screen.getByLabelText('Reps for Test lift set 1 bout 1'), '3')
+    await user.click(screen.getByRole('button', { name: 'Save bout 1 for Test lift set 1' }))
     expect(mocks.addSetSegment).toHaveBeenCalledWith('s1', expect.objectContaining({ reps: 3, weightKg: 60, restSeconds: 15 }))
     expect(mocks.logGroupedSet).not.toHaveBeenCalled()
     expect(mocks.onSetLogged).not.toHaveBeenCalled()
