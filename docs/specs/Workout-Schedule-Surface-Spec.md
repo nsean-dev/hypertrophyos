@@ -21,6 +21,8 @@ derived display rather than a new source record.
   - `Training day · {N} min` when today is selected;
   - `Rest day · next {Weekday}` when today is not selected and a next day exists;
   - `Rest day · no days set` when the schedule has no valid days.
+- Recalculate the chip when local midnight passes and when the app returns to the foreground, so
+  it always describes the current local day without persisted “today” state.
 - Show a 44px `Edit schedule` link to Plan beside the status.
 - The paired `My plan` shortcut beside `Start blank` has a minimum 44px height on touch devices.
 - The surface is informational. It does not create workouts, mark days complete, send reminders,

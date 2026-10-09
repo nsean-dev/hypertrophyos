@@ -42,6 +42,7 @@ import { getWorkoutScheduleContext } from '../../lib/workoutSchedule'
 import { listReplacementCandidates } from '../../engines/replacement'
 import type { DashboardAnalyticsScope } from '../../lib/analyticsScope'
 import { Button, LinkButton } from '../../ui'
+import { useLocalToday } from '../../ui/useLocalToday'
 import { reportError, surface } from '../../ui/errors'
 import { WorkoutRequestBlockedError } from '../../lib/workoutRequestError'
 import { recoveryStatus } from '../../lib/recoveryThreshold'
@@ -85,6 +86,7 @@ export default function WorkoutHome() {
   const navigate = useNavigate()
   const plan = usePlanConfig()
   const settings = useSettings()
+  const today = useLocalToday()
   const templateFileRef = useRef<HTMLInputElement>(null)
   const [startingBlank, setStartingBlank] = useState(false)
   const [generating, setGenerating] = useState(false)
@@ -383,7 +385,7 @@ export default function WorkoutHome() {
   const gymProfileList: GymProfileSummary[] = gymProfiles ?? []
   const activeGymProfile = gymProfileList.find(({ profile }) => profile.id === plan.activeGymProfileId) ?? null
   const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
-  const scheduleContext = getWorkoutScheduleContext(activeProgram?.program ?? plan)
+  const scheduleContext = getWorkoutScheduleContext(activeProgram?.program ?? plan, today.getTime())
   const activeProgramDays = useLiveQuery(
     () => activeProgram ? listProgramDaySummaries(activeProgram.program.id) : Promise.resolve([]),
     [activeProgram?.program.id],
