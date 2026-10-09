@@ -306,6 +306,15 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 - Starting a new session remains possible while paused sessions exist; if another workout is already
   `in_progress`, paused rows remain visible but cannot be resumed until that session is left.
 
+## Active-session display
+
+When an in-progress workout is open, the app best-effort requests the platform Screen Wake Lock so
+the display stays on while the lifter logs sets and follows the rest timer. It releases the lock
+when the session is paused or completed, the workout screen closes, or the app is backgrounded; it
+requests a new lock after the app returns to the foreground. Unsupported or denied wake locks leave
+the platform's normal screen timeout in effect and never block workout logging. No preference or
+persistent record is added.
+
 ## Persistence and compatibility
 
 This slice adds only optional planned-slot and logged-set type metadata. It adds no table, Dexie
