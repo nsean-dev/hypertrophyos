@@ -128,6 +128,18 @@ function summarizeTemplateExercise(slot: TemplateExercise, units: Units, labelSa
   return targets.join(' · ')
 }
 
+function activeProgramActionName(
+  programName: string,
+  dayName: string | undefined,
+  isRestDay: boolean,
+  isBusy: boolean,
+): string {
+  const verb = isBusy ? (isRestDay ? 'Skipping' : 'Starting') : (isRestDay ? 'Skip' : 'Start')
+  const action = isRestDay ? `${verb} rest day` : verb
+  const day = dayName ?? 'next workout'
+  return `${action} ${day} in ${programName}`
+}
+
 export default function WorkoutHome() {
   const navigate = useNavigate()
   const plan = usePlanConfig()
@@ -554,6 +566,14 @@ export default function WorkoutHome() {
                   size="sm"
                   radius="lg"
                   type="button"
+                  aria-label={activeProgramActionName(
+                    activeProgram.program.name,
+                    activeProgramDay?.template.name,
+                    activeProgramDay?.template.isRestDay === true,
+                    activeProgramDay?.template.isRestDay === true
+                      ? skippingProgram === activeProgram.program.id
+                      : startingProgram === activeProgram.program.id,
+                  )}
                   onClick={() => {
                     if (activeProgramDay?.template.isRestDay === true) {
                       void skipCurrentProgramRestDay(activeProgram.program.id)

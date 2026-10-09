@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Program action VoiceOver names:** identify the current day and program when starting or skipping.
 - **2026-10-09 — Saved-workout previews:** show ordered exercise targets on start cards before launching a template.
 - **2026-10-09 — On-demand workout prescriptions:** show each exercise's set, rep or duration, and rest targets before starting.
 - **2026-10-09 — Phone focus-muscle controls:** expand My Plan and program emphasis buttons to touch targets.
