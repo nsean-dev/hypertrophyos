@@ -184,6 +184,9 @@ replace.
 
 **Averages:** "Your Average" = mean of the score series over the selected timeframe; "Personal Record" = series max. Both are computed from the derived series.
 
+On the Body tab, each muscle score row is a link to that muscle's trend detail and has a minimum
+44px touch height on phones.
+
 ---
 
 ## 5. How it feeds the generator (closing the loop)

@@ -930,7 +930,11 @@ function StrengthView() {
         render={(id, name) => {
           const score = byId.get(id) ?? 0
           return (
-            <Link key={id} to={`/body/muscle/${id}`} className="block rounded-card px-1 hover:bg-surface-2">
+            <Link
+              key={id}
+              to={`/body/muscle/${id}`}
+              className="flex min-h-11 items-center rounded-card px-1 hover:bg-surface-2"
+            >
               <Bar name={name} pct={score} label={score > 0 ? String(score) : '—'} />
             </Link>
           )
