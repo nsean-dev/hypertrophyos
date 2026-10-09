@@ -434,7 +434,7 @@ export default function WorkoutHome() {
         </div>
         <a
           href="#on-demand-workouts"
-          className="ol-text-action mt-2 inline-flex min-h-11 items-center"
+          className="ol-text-action mt-2"
         >
           Jump to ready workouts
         </a>
