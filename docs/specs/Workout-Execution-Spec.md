@@ -133,6 +133,9 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 
 ## Exercise-specific set logging actions
 
+- In guided mode, the current position is a polite live status that names the exercise as well as its
+  position in the sequence. Manual navigation and automatic advancement after the final prescribed
+  set or round therefore announce the next exercise to VoiceOver without moving focus.
 - New-set fields, type/effort/warm-up controls, and guided quick-log presets include the exercise
   name in their accessible names. Their visible labels and preset text remain compact and unchanged.
 - The primary manual logging action in both standard/guided strength and activity cards includes
