@@ -424,6 +424,7 @@ export default function RestTimer({
               size="xs"
               radius="md"
               type="button"
+              className="pointer-coarse:min-w-11 justify-center"
               onClick={() => {
                 // Skipped rest is over: no alert, and no "finished while closed" after a relaunch.
                 forgetDeadline()
