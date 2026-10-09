@@ -2,7 +2,15 @@ import { useState } from 'react'
 import { dayKeyYMD } from '../../lib/date'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons'
 
-const WEEKDAYS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+const WEEKDAYS = [
+  { short: 'S', full: 'Sunday' },
+  { short: 'M', full: 'Monday' },
+  { short: 'T', full: 'Tuesday' },
+  { short: 'W', full: 'Wednesday' },
+  { short: 'T', full: 'Thursday' },
+  { short: 'F', full: 'Friday' },
+  { short: 'S', full: 'Saturday' },
+]
 
 /** Monthly calendar with a dot on days that have a completed workout. */
 export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) {
@@ -19,6 +27,9 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
   const cells: (number | null)[] = []
   for (let i = 0; i < startDow; i++) cells.push(null)
   for (let d = 1; d <= daysInMonth; d++) cells.push(d)
+  while (cells.length % 7 !== 0) cells.push(null)
+  const weeks: (number | null)[][] = []
+  for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
 
   function shift(delta: number) {
     const nm = ym.m + delta
@@ -36,7 +47,13 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
         >
           <ChevronLeftIcon className="h-4 w-4" />
         </button>
-        <span className="text-sm font-medium text-ink">{monthLabel}</span>
+        <span
+          aria-live="polite"
+          aria-atomic="true"
+          className="text-sm font-medium text-ink"
+        >
+          {monthLabel}
+        </span>
         <button
           onClick={() => shift(1)}
           aria-label="Next month"
@@ -46,29 +63,57 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
           <ChevronRightIcon className="h-4 w-4" />
         </button>
       </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-eyebrow text-muted-deep">
-        {WEEKDAYS.map((d, i) => (
-          <span key={i}>{d}</span>
-        ))}
-      </div>
-      <div className="mt-1 grid grid-cols-7 gap-1">
-        {cells.map((d, i) => {
-          if (d == null) return <span key={i} />
-          const key = dayKeyYMD(ym.y, ym.m, d)
-          const has = workoutDays.has(key)
-          const isToday = key === todayKey
-          return (
-            <div
-              key={i}
-              className={`flex aspect-square flex-col items-center justify-center rounded-md text-xs ${
-                isToday ? 'ring-1 ring-accent' : ''
-              } ${has ? 'bg-accent/15 font-medium text-accent' : 'text-muted-deep'}`}
-            >
-              {d}
-              {has && <span className="mt-0.5 h-1 w-1 rounded-full bg-accent" />}
+      <div role="table" aria-label={`${monthLabel} workout calendar`}>
+        <div role="rowgroup">
+          <div role="row" className="grid grid-cols-7 gap-1 text-center text-eyebrow text-muted-deep">
+            {WEEKDAYS.map(({ short, full }) => (
+              <span key={full} role="columnheader" aria-label={full}>
+                {short}
+              </span>
+            ))}
+          </div>
+        </div>
+        <div role="rowgroup" className="mt-1 space-y-1">
+          {weeks.map((week, weekIndex) => (
+            <div key={weekIndex} role="row" className="grid grid-cols-7 gap-1">
+              {week.map((d, cellIndex) => {
+                if (d == null) {
+                  return <span key={`${weekIndex}-${cellIndex}`} role="cell" aria-hidden="true" />
+                }
+                const key = dayKeyYMD(ym.y, ym.m, d)
+                const has = workoutDays.has(key)
+                const isToday = key === todayKey
+                const dateLabel = new Date(ym.y, ym.m, d).toLocaleDateString(undefined, {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                  year: 'numeric',
+                })
+                const status = [has ? 'Completed workout' : '', isToday ? 'Today' : '']
+                  .filter(Boolean)
+                  .join(', ')
+                return (
+                  <div
+                    key={`${weekIndex}-${cellIndex}`}
+                    role="cell"
+                    aria-label={status ? `${dateLabel}, ${status}` : dateLabel}
+                    className={`flex aspect-square flex-col items-center justify-center rounded-md text-xs ${
+                      isToday ? 'ring-1 ring-accent' : ''
+                    } ${has ? 'bg-accent/15 font-medium text-accent' : 'text-muted-deep'}`}
+                  >
+                    {d}
+                    {has && (
+                      <span
+                        aria-hidden="true"
+                        className="mt-0.5 h-1 w-1 rounded-full bg-accent"
+                      />
+                    )}
+                  </div>
+                )
+              })}
             </div>
-          )
-        })}
+          ))}
+        </div>
       </div>
     </div>
   )

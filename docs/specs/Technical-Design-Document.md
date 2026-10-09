@@ -32,6 +32,7 @@ A free, open-source, local-first strength-training app — manual + generated st
 - `Gym-Profile-Surface-Spec.md` - visible Workout-tab equipment context and fast profile switching.
 - `Machine-Inventory-Spec.md` - named machine stations and per-exercise loading precedence.
 - `Workout-Schedule-Surface-Spec.md` - derived current-day schedule context on Workout Home.
+- `Workout-Calendar-Spec.md` - local-date workout history and calendar accessibility semantics.
 - `Set-Notes-Spec.md` - local per-set notes through active logging and history surfaces.
 - `Grouped-Set-Logging-Spec.md` - atomic drop-set/myo-rep entry, child-bout correction, and rest-timer semantics.
 - `Focus-Exercise-Spec.md` - explicit cornerstone-lift selection and generator priority behavior.
