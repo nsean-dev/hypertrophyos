@@ -37,7 +37,7 @@ export default function TrendChart({
 
   return (
     <div className="ol-card p-4">
-      <div className="mb-3 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <p className="eyebrow">{title}</p>
         <div
           role="group"
@@ -50,6 +50,7 @@ export default function TrendChart({
               variant={weeks === t.weeks ? 'primary' : 'ghost'}
               size="xs"
               radius="md"
+              className="pointer-coarse:min-w-11 justify-center"
               aria-pressed={weeks === t.weeks}
               aria-label={`${t.label}, ${t.description.toLowerCase()}`}
               onClick={() => onWeeks(t.weeks)}
