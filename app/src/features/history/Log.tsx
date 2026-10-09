@@ -26,6 +26,7 @@ interface Summary {
   setCount: number
   volumeKg: number
   calories: number
+  durationMin: number | undefined
   preview: string[]
 }
 
@@ -82,6 +83,7 @@ export default function Log() {
     for (const w of workouts) {
       const wes = (wesByWorkout.get(w.id) ?? []).sort((a, b) => a.orderIndex - b.orderIndex)
       const sets = wes.flatMap((e) => setsByWe.get(e.id) ?? [])
+      const durationMin = workoutDurationMin(w.startedAt, w.completedAt)
       result.push({
         id: w.id,
         name: w.name,
@@ -92,7 +94,8 @@ export default function Log() {
           (sum, set) => sum + effectiveLoad(set, segmentsBySet.get(set.id) ?? [], now),
           0,
         ),
-        calories: estimateCalories(sets, settings.bodyweightKg, workoutDurationMin(w.startedAt, w.completedAt)),
+        calories: estimateCalories(sets, settings.bodyweightKg, durationMin),
+        durationMin,
         preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
       })
     }
@@ -108,7 +111,19 @@ export default function Log() {
   const hiddenCount = list.length - visible.length
 
   const earnedBadges = (ach?.badges ?? []).filter((b) => b.earned)
-  const workoutDays = new Set(list.map((s) => localDayKey(s.date)))
+  const workoutDays = new Set<string>()
+  const workoutMinutesByDay = new Map<string, number>()
+  const daysWithUnknownDuration = new Set<string>()
+  for (const workout of list) {
+    const key = localDayKey(workout.date)
+    workoutDays.add(key)
+    if (workout.durationMin == null) {
+      daysWithUnknownDuration.add(key)
+    } else {
+      workoutMinutesByDay.set(key, (workoutMinutesByDay.get(key) ?? 0) + workout.durationMin)
+    }
+  }
+  for (const key of daysWithUnknownDuration) workoutMinutesByDay.delete(key)
 
   async function savePastWorkout() {
     if (pastSaving) return
@@ -174,7 +189,7 @@ export default function Log() {
         </div>
       )}
 
-      <Calendar workoutDays={workoutDays} />
+      <Calendar workoutDays={workoutDays} workoutMinutesByDay={workoutMinutesByDay} />
 
       {/*
         The 34px serif "History" leaves roughly 120px beside it at 375px, which is not enough for
