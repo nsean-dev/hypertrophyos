@@ -335,6 +335,9 @@ are still normalized before display or generation.
 The Log history query also refreshes at the nearest future workout start/completion or set-log
 timestamp and when the app returns to the foreground, so future-dated workouts and sets enter history
 at their boundary without requiring another database write.
+Workout Home's recent-workout query follows future completed-workout start/completion timestamps and
+also refreshes when the app returns to the foreground, so eligible sessions appear without another
+database write.
 Historical workout reports use the selected report's completion time as their boundary for both
 the selected session rows and the derived report sections; live or legacy incomplete rows use the
 current evaluation time. Exact-boundary logged sets remain eligible.
