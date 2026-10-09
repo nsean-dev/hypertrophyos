@@ -218,7 +218,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
   names and saved set/repetition or timed targets, load in the selected unit, rest, and authored
   warm-up count before the user starts it. A regeneration choice replaces the saved exercise
   preview with an explanation of the current-plan generation; a weight adaptation labels shown
-  loads as saved-template targets and explains the selected adaptation. Per-row rename (prompt,
+  loads as saved-template targets and explains the selected adaptation. The regeneration toggle
+  exposes its pressed state to assistive technology. Per-row rename (prompt,
   null = no-op), duplicate, and delete (confirm). In-flight
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
   up/down/remove controls for existing exercise slots plus an explicit prescription form for target
