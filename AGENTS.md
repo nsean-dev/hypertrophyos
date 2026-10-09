@@ -78,9 +78,9 @@ Design docs live in **`docs/specs/`**. Private competitor research lives in `doc
 - ✅ **P2 — Smart programming:** recovery model + workout generator. *(committed)*
 - ✅ **P3 — Analytics & goals:** strength scoring, weekly targets, body map, calendar, calories, achievements, est-1RM PRs, trend charts. *(committed)*
 - ⬜ **P4 — Local-first parity & PWA:** agents pick work themselves (see *Autonomous loop rules*). Background: `docs/specs/Free-First-Launch-Plan.md`; polish plan editing, structured programs/templates, saved/guided workouts, transparent progression rules, local backup/restore, progress photos, and PWA launch before account sync. The upstream exercise photos were removed (unverified rights); replacements are owner-reviewed AI images per `docs/EXERCISE_IMAGES.md`; real-device install/quota/update/eviction validation remains.
-- 🟡 **Native iOS (Capacitor):** in progress — scaffold, OS rest alerts, haptics, icon/launch art, simulator CI build done; signing/TestFlight, privacy manifest, and native file export remain (`docs/NATIVE_IOS.md`).
+- 🟡 **Native iOS (Capacitor):** in progress — scaffold, OS rest alerts, haptics, icon/launch art, simulator CI, privacy manifest, and native file export are done. Remaining: signed App Store/TestFlight build, public privacy-policy URL and screenshots, and device acceptance (`docs/NATIVE_IOS.md`).
 - ⬜ **P5 — Platform & optional sync/community:** accounts/sync, Google Play, health integrations, wearable surfaces, and optional community are deliberate later architecture decisions.
-- ⬜ **Content/data tasks:** enrich the remaining secondary-muscle rows, validate the bundled exercise-image catalog on real devices, and fill remaining instruction/mechanic/force metadata gaps.
+- ✅ **Content/data review:** all instruction/force/mechanic gaps have explicit backfill or reviewed no-link outcomes; 199 secondary-muscle links are reviewed and 73 rows intentionally remain primary-only. Add new links only with new movement evidence; image rights and real-device validation remain open (`docs/specs/Dataset-Profile.md`, `docs/EXERCISE_IMAGES.md`).
 
 Always update `PROGRESS.md` after meaningful work so the design side (Cowork) sees current state.
 

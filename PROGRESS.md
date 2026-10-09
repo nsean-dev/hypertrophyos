@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Build handoff status (#156):** align open iOS and dataset tasks with completed implementation and review ledgers.
 - **2026-10-09 — Dashboard navigation touch targets (#155):** make text-action links 44px tall across Train and Body composition.
 - **2026-10-09 — Haptic feedback preference (#154):** let users disable tactile cues while keeping rest sounds and alerts independent.
 - **2026-10-09 — Active workout screen wake lock (#153):** keep the display awake during an open session where the platform supports it.
