@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Workout backup-settings link:** give the completed-report Settings link a 44px phone touch target.
 - **2026-10-09 — Body muscle score touch rows:** make each muscle's strength-trend row at least 44px high on phones.
 - **2026-10-09 — Settings reference link targets:** give the privacy and open-source license links 44px phone touch targets.
 - **2026-10-09 — Train home Plan shortcut:** raise the `My plan` link to a 44px minimum touch target.
