@@ -872,6 +872,7 @@ export default function PlanScreen() {
                       variant="subtle"
                       size="xs"
                       radius="md"
+                      className="pointer-coarse:min-w-11"
                       aria-label={`Remove focus point from ${muscle.name}`}
                       onClick={() => setFocusPoints(muscle.id, points - 1)}
                       disabled={points === 0}
@@ -884,6 +885,7 @@ export default function PlanScreen() {
                       variant="subtle"
                       size="xs"
                       radius="md"
+                      className="pointer-coarse:min-w-11"
                       aria-label={`Add focus point to ${muscle.name}`}
                       onClick={() => setFocusPoints(muscle.id, points + 1)}
                       disabled={blocked}
