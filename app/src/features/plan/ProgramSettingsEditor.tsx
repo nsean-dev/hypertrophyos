@@ -273,6 +273,7 @@ export function ProgramEmphasisFields({
                     variant="secondary"
                     size="xs"
                     radius="md"
+                    className="pointer-coarse:min-w-11"
                     aria-label={`Remove program focus point from ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points - 1)}
                     disabled={disabled || points === 0}
@@ -285,6 +286,7 @@ export function ProgramEmphasisFields({
                     variant="secondary"
                     size="xs"
                     radius="md"
+                    className="pointer-coarse:min-w-11"
                     aria-label={`Add program focus point to ${muscle.name}`}
                     onClick={() => setFocusPoints(muscle.id, points + 1)}
                     disabled={disabled || blocked}
