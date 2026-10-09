@@ -133,6 +133,8 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 
 ## Exercise-specific set logging actions
 
+- Exercise-name links on the standard, guided, and activity logger cards open the library detail and
+  provide at least a 44px touch target on phones.
 - In guided mode, the current position is a polite live status that names the exercise as well as its
   position in the sequence. Manual navigation and automatic advancement after the final prescribed
   set or round therefore announce the next exercise to VoiceOver without moving focus.

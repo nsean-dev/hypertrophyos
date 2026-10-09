@@ -285,7 +285,10 @@ export default function ActivityLogCard({
                 S{we.supersetGroup}
               </span>
             )}
-            <Link to={`/library/${exercise.id}`} className="truncate text-sm font-semibold text-ink">
+            <Link
+              to={`/library/${exercise.id}`}
+              className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold text-ink"
+            >
               {exercise.name}
             </Link>
           </div>
