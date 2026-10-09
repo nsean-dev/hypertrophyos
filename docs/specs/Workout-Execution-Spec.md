@@ -367,6 +367,14 @@ remain authored source data; live-session entry still uses the current time. Exi
 remain the source of truth, and the backfill adds no schema, backup,
 engine, or derived-state contract.
 
+## History search
+
+The History screen searches completed workouts locally by workout name or any exercise name in the
+session, including exercises beyond the three shown in each row preview. Matching is
+case-insensitive. Search narrows the existing paged row list and count; the calendar, workout
+totals, and badges continue to use the complete history. A no-match status offers a clear-search
+action, and the visible-row limit resets when the query changes.
+
 ## Verification
 
 Pure lifecycle coverage proves that only a paused (`planned`) workout can be resumed and that its

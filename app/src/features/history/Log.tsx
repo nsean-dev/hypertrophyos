@@ -28,6 +28,7 @@ interface Summary {
   calories: number
   durationMin: number | undefined
   preview: string[]
+  searchText?: string
 }
 
 /*
@@ -55,6 +56,7 @@ export default function Log() {
   const [pastDate, setPastDate] = useState(() => localDateInputValue())
   const [pastSaving, setPastSaving] = useState(false)
   const [visibleCount, setVisibleCount] = useState(VISIBLE_STEP)
+  const [historyQuery, setHistoryQuery] = useState('')
   const [pastError, setPastError] = useState<string | null>(null)
   const [historyRevision, setHistoryRevision] = useState(0)
   const nextBoundaryRef = useRef<number | null>(null)
@@ -102,6 +104,7 @@ export default function Log() {
     const result: Summary[] = []
     for (const w of workouts) {
       const wes = (wesByWorkout.get(w.id) ?? []).sort((a, b) => a.orderIndex - b.orderIndex)
+      const exerciseNames = wes.map((exercise) => getExercise(exercise.exerciseId)?.name ?? exercise.exerciseId)
       const sets = wes.flatMap((e) => setsByWe.get(e.id) ?? [])
       const durationMin = workoutDurationMin(w.startedAt, w.completedAt)
       result.push({
@@ -117,6 +120,7 @@ export default function Log() {
         calories: estimateCalories(sets, settings.bodyweightKg, durationMin),
         durationMin,
         preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
+        searchText: [w.name, ...exerciseNames].join(' '),
       })
     }
     return result.sort((a, b) => b.date - a.date)
@@ -152,9 +156,16 @@ export default function Log() {
     return <LoadingState label="Loading workout history" />
   }
   const list = summaries
-
-  const visible = list.slice(0, visibleCount)
-  const hiddenCount = list.length - visible.length
+  const normalizedHistoryQuery = historyQuery.trim().toLowerCase()
+  const filteredList = normalizedHistoryQuery
+    ? list.filter((summary) =>
+        (summary.searchText ?? [summary.name, ...summary.preview].join(' '))
+          .toLowerCase()
+          .includes(normalizedHistoryQuery),
+      )
+    : list
+  const visible = filteredList.slice(0, visibleCount)
+  const hiddenCount = filteredList.length - visible.length
 
   const earnedBadges = (ach?.badges ?? []).filter((b) => b.earned)
   const workoutDays = new Set<string>()
@@ -247,7 +258,11 @@ export default function Log() {
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
         <h1 className="ol-screen-title text-ink">History</h1>
         <div className="flex items-center gap-2">
-          <span className="whitespace-nowrap text-xs text-muted-deep">{list.length} {list.length === 1 ? 'workout' : 'workouts'}</span>
+          <span className="whitespace-nowrap text-xs text-muted-deep">
+            {normalizedHistoryQuery
+              ? `${plural(filteredList.length, 'workout')} of ${plural(list.length, 'workout')}`
+              : plural(list.length, 'workout')}
+          </span>
           <Button
             className="whitespace-nowrap"
             size="sm"
@@ -306,6 +321,20 @@ export default function Log() {
         </form>
       )}
 
+      {list.length > 0 && (
+        <input
+          type="search"
+          aria-label="Search workout history"
+          value={historyQuery}
+          onChange={(event) => {
+            setHistoryQuery(event.target.value)
+            setVisibleCount(VISIBLE_STEP)
+          }}
+          placeholder="Workout or exercise"
+          className="min-h-11 w-full rounded-sm border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
+        />
+      )}
+
       {list.length === 0 ? (
         <EmptyState
           title="No completed workouts yet"
@@ -319,6 +348,24 @@ export default function Log() {
             </Button>
           )}
         />
+      ) : filteredList.length === 0 ? (
+        <div className="rounded-lg border border-ink/8 bg-surface p-3">
+          <p className="text-sm text-muted" role="status">
+            No workouts match “{historyQuery.trim()}”.
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="mt-2 min-h-11"
+            onClick={() => {
+              setHistoryQuery('')
+              setVisibleCount(VISIBLE_STEP)
+            }}
+          >
+            Clear search
+          </Button>
+        </div>
       ) : (
         <ul className="flex flex-col gap-2">
           {visible.map((s) => (
@@ -349,7 +396,9 @@ export default function Log() {
       {hiddenCount > 0 && (
         <div className="mt-3 flex flex-col items-center gap-2">
           <p className="ol-secondary text-muted-deep">
-            Showing your {visible.length} most recent workouts of {list.length}
+            {normalizedHistoryQuery
+              ? `Showing your ${visible.length} most recent matching workouts of ${filteredList.length}`
+              : `Showing your ${visible.length} most recent workouts of ${list.length}`}
           </p>
           <Button
             variant="secondary"
