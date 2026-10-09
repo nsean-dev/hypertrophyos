@@ -491,7 +491,7 @@ export default function WorkoutDetail() {
               disabled={backupExporting}>
               {backupExporting ? 'Exporting backup...' : 'Export full backup'}
             </Button>
-            <Link to="/settings" className="text-xs font-medium text-muted hover:text-ink">
+            <Link to="/settings" className="inline-flex min-h-11 items-center text-xs font-medium text-muted hover:text-ink">
               Backup settings
             </Link>
             {backupStatus && <span className="text-xs text-muted-deep" aria-live="polite">{backupStatus}</span>}

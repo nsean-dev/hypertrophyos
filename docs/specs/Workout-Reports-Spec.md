@@ -86,6 +86,7 @@ workout untouched and surface a short status message.
 - A completed-workout report shows a local-data reminder because the app remains local-first and
   has no required account sync. The reminder explains that the log is tied to the current browser
   and device, links to Settings, and offers a one-click **Export full backup** action.
+- The **Backup settings** link in that reminder has a minimum 44px touch height on phones.
 - The action reuses `exportHypertrophyOSBackup`, downloads the complete JSON payload with a dated
   filename, and keeps backup data separate from report text, share cards, and any external request.
   It is guarded while exporting, reports success or failure inline, and never mutates the workout
