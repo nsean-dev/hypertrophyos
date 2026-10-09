@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Calendar phone targets:** make month navigation easier to tap on iPhone.
 - **2026-10-09 — Workout-history search:** find a completed session by workout or exercise name.
 - **2026-10-09 — Saved-workout search:** find saved templates by workout or exercise name.
 - **2026-10-09 — Saved-workout toggle state:** expose the regeneration switch's on/off state to VoiceOver.

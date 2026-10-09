@@ -25,7 +25,8 @@
   date. The visual workout marker and compact minute text are decorative to assistive technology;
   the cell label carries the full duration wording.
 - Announce the displayed month when month navigation changes it. Keep the visible day number and
-  compact visual layout intact.
+  compact visual layout intact. Previous and next month controls have at least a 44px square touch
+  target on phones.
 
 ## Persistence and compatibility
 
