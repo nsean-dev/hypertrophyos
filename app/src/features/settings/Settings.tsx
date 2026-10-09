@@ -377,6 +377,30 @@ export default function Settings({
           />
         </Row>
 
+        <Row label="Haptic feedback">
+          <Button
+            variant={settings.hapticsEnabled !== false ? 'primary' : 'secondary'}
+            size="md"
+            radius="md"
+            type="button"
+            aria-label="Haptic feedback"
+            aria-pressed={settings.hapticsEnabled !== false}
+            onClick={() => {
+              const hapticsEnabled = settings.hapticsEnabled === false
+              void surface(
+                updateSettings({ hapticsEnabled }),
+                'Could not save setting',
+                () => updateSettings({ hapticsEnabled }),
+              )
+            }}
+          >
+            {settings.hapticsEnabled !== false ? 'On' : 'Off'}
+          </Button>
+        </Row>
+        <p className="-mt-2 text-xs leading-5 text-muted-deep">
+          Vibrate when a set is saved or the rest timer completes. Timer sounds and notifications are separate.
+        </p>
+
         <Row label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}>
           <input
             key={settings.units}

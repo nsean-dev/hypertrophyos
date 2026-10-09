@@ -34,9 +34,9 @@ function beep() {
   }
 }
 
-function completionFeedback() {
+function completionFeedback(hapticsEnabled: boolean) {
   beep()
-  hapticRestComplete()
+  hapticRestComplete(hapticsEnabled)
 }
 
 function normalizeSeconds(s: number): number {
@@ -71,11 +71,13 @@ export default function RestTimer({
   seconds,
   startToken,
   workoutId,
+  hapticsEnabled = true,
 }: {
   seconds: number
   startToken: number
   /** Scopes the persisted rest period so it cannot resurrect inside a different workout. */
   workoutId: string
+  hapticsEnabled?: boolean
 }) {
   const [remaining, setRemaining] = useState(0)
   const [running, setRunning] = useState(false)
@@ -86,6 +88,8 @@ export default function RestTimer({
   const [requestingAlerts, setRequestingAlerts] = useState(false)
   const [restoredElapsedSeconds, setRestoredElapsedSeconds] = useState<number | null>(null)
   const remainingRef = useRef(0)
+  const hapticsEnabledRef = useRef(hapticsEnabled)
+  hapticsEnabledRef.current = hapticsEnabled
   const secondsRef = useRef(seconds)
   const prescriptionSecondsRef = useRef(0)
   const deadlineRef = useRef<number | null>(null)
@@ -144,7 +148,7 @@ export default function RestTimer({
     setRunning(false)
     setPaused(false)
     setDone(true)
-    completionFeedback()
+    completionFeedback(hapticsEnabledRef.current)
     void showBrowserNotification('Rest complete.', {
       body: 'Your rest period is complete. Start your next round when ready.',
       tag: 'hypertrophyos-rest-complete',

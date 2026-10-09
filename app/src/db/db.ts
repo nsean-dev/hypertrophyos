@@ -105,6 +105,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultRestSeconds: 90,
   bodyweightKg: 80,
   onboardingCompletedAt: null,
+  hapticsEnabled: true,
 }
 
 const UNIT_VALUES = ['kg', 'lb'] as const
@@ -164,6 +165,9 @@ function clampSettings(s: Settings): Settings {
       1000,
     ),
     onboardingCompletedAt,
+    hapticsEnabled: typeof s.hapticsEnabled === 'boolean'
+      ? s.hapticsEnabled
+      : DEFAULT_SETTINGS.hapticsEnabled,
   }
 }
 
