@@ -194,6 +194,17 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 - When no eligible prior session exists, the panel is omitted so a first-time exercise remains
   uncluttered. **Copy Last** remains scoped to the current workout's most recent working set.
 
+## Timestamp visibility in active logging
+
+- Standard, guided, and activity logging show only current-workout set rows whose `loggedAt` is at
+  or before the current evaluation time. Future-dated source rows remain stored but do not appear
+  in set history, counts, guided progression, or current session totals until their timestamp.
+- Grouped child bouts use the same boundary. A future-dated child bout does not appear or
+  contribute to the current session total before its own `loggedAt` time.
+- The active workout refreshes at the nearest future parent-set or child-bout timestamp and when
+  the app returns to the foreground. An exact-boundary row is eligible; no new database write is
+  needed for it to become visible.
+
 ## Warm-up row visibility during logging
 
 - Standard strength, guided strength, and activity cards show persisted warm-up rows by default.

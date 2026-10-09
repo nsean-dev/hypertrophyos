@@ -24,7 +24,8 @@ import { getExercise } from '../../db/content'
 import { activityModeForWorkoutExercise } from '../../lib/activity'
 import { keepScreenAwakeWhileWorkoutIsOpen } from '../../lib/screenWakeLock'
 import { buildWorkoutSections, deriveGuidedIndex } from '../../lib/workoutSections'
-import type { WorkoutExercise } from '../../types'
+import { filterRowsAt, filterSetsAt } from '../../lib/historyTime'
+import type { SetSegment, WorkoutExercise } from '../../types'
 import ExerciseLogCard from './ExerciseLogCard'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 import ActivityLogCard from './ActivityLogCard'
@@ -35,6 +36,7 @@ import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 
 const EMPTY_EXERCISES: WorkoutExercise[] = []
 const UNRESOLVED_WORKOUT = Symbol('unresolved active workout')
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 export default function ActiveWorkout() {
   const { workoutId } = useParams()
@@ -83,6 +85,9 @@ export default function ActiveWorkout() {
     UNRESOLVED_WORKOUT,
   )
   const workout = workoutQuery === UNRESOLVED_WORKOUT ? undefined : workoutQuery
+  const [setBoundaryRevision, setSetBoundaryRevision] = useState(0)
+  const nextSetBoundaryRef = useRef<number | null>(null)
+  const nextSegmentBoundaryRef = useRef<number | null>(null)
   useEffect(() => {
     if (workout?.status !== 'in_progress') return
     return keepScreenAwakeWhileWorkoutIsOpen()
@@ -94,12 +99,62 @@ export default function ActiveWorkout() {
   const allSets = useLiveQuery(async () => {
     if (exercises == null) return undefined
     const ids = exercises.map((e) => e.id)
-    return db.exerciseSets.where('workoutExerciseId').anyOf(ids).toArray()
-  }, [exercises])
+    const now = Date.now()
+    const queriedSets = await db.exerciseSets.where('workoutExerciseId').anyOf(ids).toArray()
+    const nextBoundary = queriedSets.reduce<number>(
+      (nearest, set) => Number.isFinite(set.loggedAt) && set.loggedAt > now
+        ? Math.min(nearest, set.loggedAt)
+        : nearest,
+      Number.POSITIVE_INFINITY,
+    )
+    nextSetBoundaryRef.current = Number.isFinite(nextBoundary) ? nextBoundary : null
+    return filterSetsAt(queriedSets, now)
+  }, [exercises, setBoundaryRevision])
   const segmentsBySet = useLiveQuery(async () => {
     if (allSets == null) return undefined
-    return setSegmentsBySet(allSets.map((set) => set.id))
-  }, [allSets])
+    const queriedSegments = await setSegmentsBySet(allSets.map((set) => set.id))
+    const now = Date.now()
+    const visibleSegments = new Map<string, SetSegment[]>()
+    let nextBoundary = Number.POSITIVE_INFINITY
+    for (const [setId, segments] of queriedSegments) {
+      for (const segment of segments) {
+        if (Number.isFinite(segment.loggedAt) && segment.loggedAt > now) {
+          nextBoundary = Math.min(nextBoundary, segment.loggedAt)
+        }
+      }
+      visibleSegments.set(setId, filterRowsAt(segments, now))
+    }
+    nextSegmentBoundaryRef.current = Number.isFinite(nextBoundary) ? nextBoundary : null
+    return visibleSegments
+  }, [allSets, setBoundaryRevision])
+
+  useEffect(() => {
+    function refreshSetBoundary() {
+      if (document.visibilityState === 'hidden') return
+      setSetBoundaryRevision((revision) => revision + 1)
+    }
+
+    window.addEventListener('focus', refreshSetBoundary)
+    window.addEventListener('pageshow', refreshSetBoundary)
+    document.addEventListener('visibilitychange', refreshSetBoundary)
+    return () => {
+      window.removeEventListener('focus', refreshSetBoundary)
+      window.removeEventListener('pageshow', refreshSetBoundary)
+      document.removeEventListener('visibilitychange', refreshSetBoundary)
+    }
+  }, [])
+
+  useEffect(() => {
+    const nextBoundary = [nextSetBoundaryRef.current, nextSegmentBoundaryRef.current]
+      .filter((timestamp): timestamp is number => timestamp != null)
+      .reduce((nearest, timestamp) => Math.min(nearest, timestamp), Number.POSITIVE_INFINITY)
+    if (!Number.isFinite(nextBoundary)) return
+    const delay = Math.max(0, Math.min(MAX_TIMEOUT_MS, nextBoundary - Date.now() + 25))
+    const timeoutId = window.setTimeout(() => {
+      setSetBoundaryRevision((revision) => revision + 1)
+    }, delay)
+    return () => window.clearTimeout(timeoutId)
+  }, [allSets, segmentsBySet])
 
   const exerciseList = exercises ?? EMPTY_EXERCISES
   const workoutSections = useMemo(() => buildWorkoutSections(exerciseList), [exerciseList])

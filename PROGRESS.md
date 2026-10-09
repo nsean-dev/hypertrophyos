@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Active workout timestamp boundaries (#169):** reveal future-dated sets and grouped bouts only when they occur.
 - **2026-10-09 — Reactive recent workouts (#168):** show future-dated completed sessions at their time boundary.
 - **2026-10-09 — Live workout schedule day (#167):** refresh the Training/Rest day chip at midnight and resume.
 - **2026-10-09 — Reactive workout history (#166):** reveal future-dated workouts and sets at their timestamp boundary.
