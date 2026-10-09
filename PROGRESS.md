@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Settings reference link targets:** give the privacy and open-source license links 44px phone touch targets.
 - **2026-10-09 — Train home Plan shortcut:** raise the `My plan` link to a 44px minimum touch target.
 - **2026-10-09 — Guided workout announcements:** announce the current lift and its position to VoiceOver as guided mode advances.
 - **2026-10-09 — Build handoff status (#156):** align open iOS and dataset tasks with completed implementation and review ledgers.

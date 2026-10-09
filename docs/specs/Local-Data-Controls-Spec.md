@@ -7,6 +7,8 @@ product description, not a jurisdiction-specific legal privacy policy.*
 
 - Before onboarding is completed and from Settings, users can open a same-origin data-handling
   notice. The notice is a static, readable page included in the public build and offline app shell.
+- The Settings links to the data-handling notice and open-source licenses each provide a minimum
+  44px touch target on phones.
 - Describe the current sources precisely: user records and progress photos in IndexedDB, the
   active rest-timer deadline/workout id in localStorage, and public app/instruction assets in
   browser caches. Public builds omit inherited exercise photos while rights are unverified;
