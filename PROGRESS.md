@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Reactive workout history (#166):** reveal future-dated workouts and sets at their timestamp boundary.
 - **2026-10-09 — Calendar local-day rollover (#165):** refresh Today on midnight and iPhone resume.
 - **2026-10-09 — Daily workout duration calendar (#164):** show summed session minutes on days with complete timing data.
 - **2026-10-09 — Workout calendar VoiceOver details (#163):** expose full dates, weekday names, workout markers, and today state.

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
@@ -45,6 +45,7 @@ interface Summary {
  * would let the two drift apart the moment someone changed one of them.
  */
 const VISIBLE_STEP = 50
+const MAX_TIMEOUT_MS = 2_147_483_647
 export default function Log() {
   const navigate = useNavigate()
   const settings = useSettings()
@@ -55,7 +56,9 @@ export default function Log() {
   const [pastSaving, setPastSaving] = useState(false)
   const [visibleCount, setVisibleCount] = useState(VISIBLE_STEP)
   const [pastError, setPastError] = useState<string | null>(null)
-  const summaries = useLiveQuery(async () => {
+  const [historyRevision, setHistoryRevision] = useState(0)
+  const nextBoundaryRef = useRef<number | null>(null)
+  const summaries = useLiveQuery<Summary[]>(async () => {
     const now = Date.now()
     // Three bulk reads + in-memory grouping, instead of ~2N+1 nested queries that
     // were observably slow at hundreds of workouts.
@@ -66,6 +69,23 @@ export default function Log() {
     ])
     const workouts = queriedWorkouts.filter((workout) => isWorkoutVisibleAt(workout, now))
     const allSets = filterSetsAt(queriedSets, now)
+    const visibleWorkoutIds = new Set(workouts.map((workout) => workout.id))
+    const visibleExerciseIds = new Set(
+      allWes.filter((exercise) => visibleWorkoutIds.has(exercise.workoutId)).map((exercise) => exercise.id),
+    )
+    const nextBoundary = [
+      ...queriedWorkouts.flatMap((workout) => [workout.startedAt, workout.completedAt]),
+      ...queriedSets
+        .filter((set) => visibleExerciseIds.has(set.workoutExerciseId))
+        .map((set) => set.loggedAt),
+    ].reduce<number>(
+      (nearest, timestamp) =>
+        timestamp != null && Number.isFinite(timestamp) && timestamp > now
+          ? Math.min(nearest, timestamp)
+          : nearest,
+      Number.POSITIVE_INFINITY,
+    )
+    nextBoundaryRef.current = Number.isFinite(nextBoundary) ? nextBoundary : null
     const segmentsBySet = await setSegmentsBySet(allSets.map((set) => set.id))
     const wesByWorkout = new Map<string, typeof allWes>()
     for (const we of allWes) {
@@ -100,7 +120,33 @@ export default function Log() {
       })
     }
     return result.sort((a, b) => b.date - a.date)
-  }, [settings.bodyweightKg])
+  }, [settings.bodyweightKg, historyRevision])
+
+  useEffect(() => {
+    function refreshHistory() {
+      if (document.visibilityState === 'hidden') return
+      setHistoryRevision((revision) => revision + 1)
+    }
+
+    window.addEventListener('focus', refreshHistory)
+    window.addEventListener('pageshow', refreshHistory)
+    document.addEventListener('visibilitychange', refreshHistory)
+    return () => {
+      window.removeEventListener('focus', refreshHistory)
+      window.removeEventListener('pageshow', refreshHistory)
+      document.removeEventListener('visibilitychange', refreshHistory)
+    }
+  }, [])
+
+  useEffect(() => {
+    const nextBoundary = nextBoundaryRef.current
+    if (nextBoundary == null) return
+    const delay = Math.max(0, Math.min(MAX_TIMEOUT_MS, nextBoundary - Date.now() + 25))
+    const timeoutId = window.setTimeout(() => {
+      setHistoryRevision((revision) => revision + 1)
+    }, delay)
+    return () => window.clearTimeout(timeoutId)
+  }, [summaries])
 
   if (summaries === undefined) {
     return <LoadingState label="Loading workout history" />
