@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { dayKeyYMD } from '../../lib/date'
 import { ChevronLeftIcon, ChevronRightIcon } from '../../ui/icons'
 
@@ -21,8 +21,56 @@ export default function Calendar({
   workoutMinutesByDay?: Map<string, number>
 }) {
   // oxlint-disable-next-line react/purity -- the initial month and today marker are as of this render
-  const today = new Date()
+  const [today, setToday] = useState(() => new Date())
   const [ym, setYm] = useState({ y: today.getFullYear(), m: today.getMonth() })
+  const previousToday = useRef(today)
+
+  useEffect(() => {
+    let midnightTimer = 0
+
+    function scheduleNextMidnight() {
+      window.clearTimeout(midnightTimer)
+      const now = new Date()
+      const nextMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1)
+      midnightTimer = window.setTimeout(
+        refreshToday,
+        Math.max(0, nextMidnight.getTime() - now.getTime() + 50),
+      )
+    }
+
+    function refreshToday() {
+      setToday(new Date())
+      scheduleNextMidnight()
+    }
+
+    function refreshWhenVisible() {
+      if (document.visibilityState === 'hidden') return
+      refreshToday()
+    }
+
+    scheduleNextMidnight()
+    window.addEventListener('focus', refreshWhenVisible)
+    window.addEventListener('pageshow', refreshWhenVisible)
+    document.addEventListener('visibilitychange', refreshWhenVisible)
+    return () => {
+      window.clearTimeout(midnightTimer)
+      window.removeEventListener('focus', refreshWhenVisible)
+      window.removeEventListener('pageshow', refreshWhenVisible)
+      document.removeEventListener('visibilitychange', refreshWhenVisible)
+    }
+  }, [])
+
+  useEffect(() => {
+    const previous = previousToday.current
+    if (
+      ym.y === previous.getFullYear() &&
+      ym.m === previous.getMonth() &&
+      (today.getFullYear() !== previous.getFullYear() || today.getMonth() !== previous.getMonth())
+    ) {
+      setYm({ y: today.getFullYear(), m: today.getMonth() })
+    }
+    previousToday.current = today
+  }, [today, ym.y, ym.m])
 
   const first = new Date(ym.y, ym.m, 1)
   const startDow = first.getDay()
