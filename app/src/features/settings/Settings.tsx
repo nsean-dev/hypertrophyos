@@ -643,10 +643,10 @@ export default function Settings({
           {' '}You can download a backup; full backups include progress photos. Read the data handling
           notice for storage and hosting details.
         </p>
-        <a href="/privacy.html" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+        <a href="/privacy.html" className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent underline underline-offset-2">
           How HypertrophyOS handles data
         </a>
-        <Link to="/settings/licenses" className="self-start text-sm font-medium text-accent underline underline-offset-2">
+        <Link to="/settings/licenses" className="inline-flex min-h-11 items-center self-start text-sm font-medium text-accent underline underline-offset-2">
           Open-source licenses
         </Link>
         <div className="rounded-card border border-danger/25 bg-danger-surface p-3">
