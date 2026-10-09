@@ -11,6 +11,26 @@ interface OnDemandWorkoutSectionProps {
   errorMessage?: string | null
 }
 
+function formatDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  const remainingSeconds = seconds % 60
+  return minutes > 0
+    ? `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
+    : `${remainingSeconds}s`
+}
+
+function formatPrescription(exercise: ResolvedOnDemandWorkout['exercises'][number]): string {
+  const sets = exercise.targetSets ?? 1
+  const rounds = `${sets} ${sets === 1 ? 'round' : 'rounds'}`
+  const timedDuration = exercise.targetDurationS == null ? 'timed' : formatDuration(exercise.targetDurationS)
+  const dosage = exercise.targetReps != null
+    ? `${sets} sets × ${exercise.targetReps} reps`
+    : `${rounds} × ${timedDuration}`
+  return exercise.restSeconds > 0
+    ? `${dosage} · ${formatDuration(exercise.restSeconds)} rest`
+    : dosage
+}
+
 export function OnDemandWorkoutSection({
   workouts,
   onStartWorkout,
@@ -103,9 +123,18 @@ export function OnDemandWorkoutSection({
                         </span>
                       </div>
                       <p className="mt-1 text-sm text-muted">{workout.description}</p>
-                      <p className="mt-2 text-xs leading-5 text-muted-deep">
-                        {workout.exercises.map((exercise) => exercise.exerciseName).join(' · ')}
-                      </p>
+                      <div
+                        role="group"
+                        aria-label={`Exercises and prescriptions for ${workout.name}`}
+                        className="mt-2 space-y-1 text-xs leading-5 text-muted-deep"
+                      >
+                        {workout.exercises.map((exercise, index) => (
+                          <p key={`${exercise.exerciseId}-${index}`} className="break-words">
+                            <span className="font-medium text-ink">{exercise.exerciseName}</span>
+                            {' · '}{formatPrescription(exercise)}
+                          </p>
+                        ))}
+                      </div>
                       {hasTimedActivity && (
                         <p className="mt-2 text-xs font-semibold text-accent">
                           Timed activity{timedRounds > 1 ? ` · ${timedRounds} rounds` : ''} · actual duration logged in the workout
