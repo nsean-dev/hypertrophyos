@@ -119,7 +119,7 @@ export function DayToggleGrid({
   isDayDisabled?: (day: number, selected: boolean) => boolean
 }) {
   return (
-    <div className="grid grid-cols-7 gap-1.5">
+    <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-1.5">
       {DAY_OPTIONS.map((day) => {
         const selected = selectedDays.includes(day.value)
         return (
@@ -129,6 +129,7 @@ export function DayToggleGrid({
             variant={selected ? 'primary' : 'secondary'}
             size="xs"
             radius="lg"
+            className="pointer-coarse:min-w-11"
             aria-label={ariaLabelPrefix ? `${ariaLabelPrefix} ${day.label}` : undefined}
             aria-pressed={selected}
             onClick={() => onToggle(day.value)}
