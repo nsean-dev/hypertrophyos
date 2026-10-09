@@ -429,7 +429,10 @@ export default function GuidedExerciseLogCard({
                   S{we.supersetGroup}
                 </span>
               )}
-              <Link to={`/library/${exercise.id}`} className="ol-card-title min-w-0 flex-1 wrap-break-word text-ink">
+              <Link
+                to={`/library/${exercise.id}`}
+                className="ol-card-title inline-flex min-h-11 min-w-0 flex-1 items-center wrap-break-word text-ink"
+              >
                 {exercise.name}
               </Link>
             </div>

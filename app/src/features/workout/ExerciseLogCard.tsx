@@ -381,7 +381,10 @@ export default function ExerciseLogCard({
                 S{we.supersetGroup}
               </span>
             )}
-            <Link to={`/library/${exercise.id}`} className="min-w-0 wrap-break-word text-sm font-semibold text-ink">
+            <Link
+              to={`/library/${exercise.id}`}
+              className="inline-flex min-h-11 min-w-0 items-center wrap-break-word text-sm font-semibold text-ink"
+            >
               {exercise.name}
             </Link>
           </div>
