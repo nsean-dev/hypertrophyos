@@ -67,7 +67,7 @@ import { OnDemandWorkoutSection } from '../../ui/widgets/OnDemandWorkoutSection'
 import { GENERATOR_CONFIG } from '../../engines/generator'
 import { isNativeApp } from '../../lib/nativeRestAlert'
 import { usePlanConfig, useRecentExerciseTimestamps, useRecovery, useSettings } from '../../ui/hooks'
-import type { PlanConfig } from '../../types'
+import type { PlanConfig, TemplateExercise, Units } from '../../types'
 
 type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
 const MAX_TIMEOUT_MS = 2_147_483_647
@@ -81,6 +81,51 @@ function parseSessionDuration(raw: string): number | undefined | null {
   const parsed = parseNonNegative(raw)
   if (parsed == null || parsed < 10 || parsed > 180) return null
   return Math.round(parsed)
+}
+
+function formatPrescriptionDuration(seconds: number): string {
+  const minutes = Math.floor(seconds / 60)
+  const remainingSeconds = seconds % 60
+  return minutes > 0
+    ? `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
+    : `${remainingSeconds}s`
+}
+
+function summarizeTemplateExercise(slot: TemplateExercise, units: Units, labelSavedLoad: boolean): string {
+  const sets = slot.targetSets
+  if (slot.targetDurationS != null) {
+    const roundCount = sets ?? slot.roundDurationsS?.length ?? null
+    const durations = slot.roundDurationsS?.length
+      ? slot.roundDurationsS.map(formatPrescriptionDuration).join(' / ')
+      : roundCount != null && roundCount > 1
+        ? `${roundCount} × ${formatPrescriptionDuration(slot.targetDurationS)}`
+        : formatPrescriptionDuration(slot.targetDurationS)
+    const rests = slot.roundRestSeconds?.length
+      ? ` · rest ${slot.roundRestSeconds.map(formatPrescriptionDuration).join(' / ')}`
+      : slot.restSeconds == null ? '' : ` · ${formatPrescriptionDuration(slot.restSeconds)} rest`
+    const rounds = roundCount == null
+      ? 'Timed rounds'
+      : `${roundCount} timed ${roundCount === 1 ? 'round' : 'rounds'}`
+    return `${rounds} · ${durations}${rests}`
+  }
+
+  const targets = [
+    sets != null && slot.targetReps != null
+      ? `${sets} × ${slot.targetReps} reps`
+      : sets != null
+        ? `${sets} ${sets === 1 ? 'set' : 'sets'}`
+        : slot.targetReps != null
+          ? `${slot.targetReps} reps`
+          : 'Set and rep targets not set',
+    slot.targetWeightKg == null
+      ? null
+      : `${labelSavedLoad ? 'saved load ' : ''}${formatWeight(slot.targetWeightKg, units, units === 'kg' ? 2 : 1)}`,
+    slot.restSeconds == null ? null : `${formatPrescriptionDuration(slot.restSeconds)} rest`,
+    slot.warmupSets?.length
+      ? `${slot.warmupSets.length} warm-up ${slot.warmupSets.length === 1 ? 'ramp' : 'ramps'}`
+      : null,
+  ].filter((target): target is string => target != null)
+  return targets.join(' · ')
 }
 
 export default function WorkoutHome() {
@@ -425,6 +470,9 @@ export default function WorkoutHome() {
     activeProgramDay != null &&
     activeProgramDay.template.isRestDay !== true &&
     activeProgramDay.exerciseCount === 0
+  const templateIsRegenerating = (templateId: string) => templateOptions[templateId]?.regenerate === true
+  const templateWeightAdaptation = (templateId: string) =>
+    templateOptions[templateId]?.weightAdaptation ?? 'original_template'
   const analyticsProgramId = analyticsScope === 'active_program'
     ? activeProgram?.program.id ?? null
     : undefined
@@ -872,7 +920,7 @@ export default function WorkoutHome() {
           />
         ) : (
           <ul className="flex flex-col gap-2">
-            {templateList.map(({ template, exerciseCount }) => (
+            {templateList.map(({ template, exerciseCount, templateExercises }) => (
               <li key={template.id} className="ol-card p-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   {/* Deliberate raw exception: the saved workout starter is a full card row with nested copy. */}
@@ -930,6 +978,34 @@ export default function WorkoutHome() {
                     </Button>
                   </div>
                 </div>
+                {templateIsRegenerating(template.id) && exerciseCount > 0 ? (
+                  <p className="mt-3 border-t border-ink/[0.07] pt-3 text-xs text-muted-deep">
+                    Exercise choices and prescriptions will be generated from your current plan, recovery, and equipment when you start.
+                  </p>
+                ) : templateExercises && templateExercises.length > 0 && (
+                  <div
+                    role="group"
+                    aria-label={`Exercise prescriptions for ${template.name}`}
+                    className="mt-3 space-y-1 border-t border-ink/[0.07] pt-3 text-xs leading-5 text-muted-deep"
+                  >
+                    {templateExercises.map((slot) => (
+                      <p key={slot.id} className="break-words">
+                        <span className="font-medium text-ink">{getExercise(slot.exerciseId)?.name ?? slot.exerciseId}</span>
+                        {' · '}
+                        {summarizeTemplateExercise(
+                          slot,
+                          settings.units,
+                          templateWeightAdaptation(template.id) !== 'original_template',
+                        )}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {!templateIsRegenerating(template.id) && templateWeightAdaptation(template.id) !== 'original_template' && (
+                  <p className="mt-2 text-xs text-muted-deep">
+                    Any listed loads are saved-template targets; starting loads will use {templateWeightAdaptation(template.id) === 'latest_logged' ? 'the latest logged values where available' : 'current recommendations where available'}.
+                  </p>
+                )}
                 {expandedTemplate === template.id && (
                   <div>
                     <div className="mt-3 border-t border-ink/[0.07] pt-3">

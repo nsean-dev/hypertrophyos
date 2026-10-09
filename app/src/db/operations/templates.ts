@@ -42,18 +42,29 @@ import { buildDuplicatedProgramRecords,buildDuplicatedTemplateRecords,buildImpor
 export interface TemplateSummary {
   template: WorkoutTemplate
   exerciseCount: number
+  /** Always returned by listTemplateSummaries; optional for older callers and summary fixtures. */
+  templateExercises?: TemplateExercise[]
 }
 
-/** Templates with their exercise counts, newest first (one templates read + one grouped count). */
+/** Templates with ordered exercise previews from one consistent templates/slots read transaction. */
 export async function listTemplateSummaries(): Promise<TemplateSummary[]> {
-  const templates = (await db.workoutTemplates.orderBy('updatedAt').reverse().toArray()).filter(
-    (template) => template.programId == null,
-  )
-  if (templates.length === 0) return []
-  const tes = await db.templateExercises.toArray()
-  const counts = new Map<string, number>()
-  for (const te of tes) counts.set(te.templateId, (counts.get(te.templateId) ?? 0) + 1)
-  return templates.map((template) => ({ template, exerciseCount: counts.get(template.id) ?? 0 }))
+  return db.transaction('r', db.workoutTemplates, db.templateExercises, async () => {
+    const templates = (await db.workoutTemplates.orderBy('updatedAt').reverse().toArray()).filter(
+      (template) => template.programId == null,
+    )
+    if (templates.length === 0) return []
+    const slotsByTemplate = new Map<string, TemplateExercise[]>()
+    for (const slot of await db.templateExercises.toArray()) {
+      const slots = slotsByTemplate.get(slot.templateId) ?? []
+      slots.push(slot)
+      slotsByTemplate.set(slot.templateId, slots)
+    }
+    return templates.map((template) => {
+      const templateExercises = (slotsByTemplate.get(template.id) ?? [])
+        .sort((a, b) => a.orderIndex - b.orderIndex || a.id.localeCompare(b.id))
+      return { template, exerciseCount: templateExercises.length, templateExercises }
+    })
+  })
 }
 
 export async function getTemplateExercises(templateId: string): Promise<TemplateExercise[]> {
