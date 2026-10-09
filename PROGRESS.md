@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Guided workout announcements:** announce the current lift and its position to VoiceOver as guided mode advances.
 - **2026-10-09 — Build handoff status (#156):** align open iOS and dataset tasks with completed implementation and review ledgers.
 - **2026-10-09 — Dashboard navigation touch targets (#155):** make text-action links 44px tall across Train and Body composition.
 - **2026-10-09 — Haptic feedback preference (#154):** let users disable tactile cues while keeping rest sounds and alerts independent.
