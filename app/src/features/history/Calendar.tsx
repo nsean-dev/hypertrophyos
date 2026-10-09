@@ -62,7 +62,7 @@ export default function Calendar({
           onClick={() => shift(-1)}
           aria-label="Previous month"
           title="Previous month"
-          className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
         >
           <ChevronLeftIcon className="h-4 w-4" />
         </button>
@@ -77,7 +77,7 @@ export default function Calendar({
           onClick={() => shift(1)}
           aria-label="Next month"
           title="Next month"
-          className="grid h-8 w-8 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
+          className="grid h-11 w-11 shrink-0 place-items-center rounded-lg text-muted hover:bg-surface-2 hover:text-ink"
         >
           <ChevronRightIcon className="h-4 w-4" />
         </button>
