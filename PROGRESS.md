@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — On-demand workout prescriptions:** show each exercise's set, rep or duration, and rest targets before starting.
 - **2026-10-09 — Phone focus-muscle controls:** expand My Plan and program emphasis buttons to touch targets.
 - **2026-10-09 — Training-day touch targets:** wrap onboarding, plan, and program schedule choices into wider phone controls.
 - **2026-10-09 — Guided mode follows the current exercise:** scroll the next lift into view as the prescribed work advances.

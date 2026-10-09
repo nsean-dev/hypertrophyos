@@ -69,8 +69,10 @@ own workouts and history.
 The section provides a local search over workout names, descriptions, exercise names, and the
 approximate duration shown on each card, so the catalog remains easy to browse as authored entries
 grow. Duration matches the displayed `N minutes` text as well as its numeric value. Each matching
-card exposes the duration, description, exercise list, and a single start action. After starting,
-the user enters the existing active-workout flow and can save the session as a reusable template.
+card exposes the duration, description, ordered exercise prescriptions (sets and reps or timed
+rounds, with rest targets), and a single start action. Users can review the actual starting targets
+before choosing a workout. After starting, the user enters the existing active-workout flow and can
+save the session as a reusable template.
 Start controls have workout-specific accessible names, and the section exposes the active start as
 a busy status. If no bundled entry resolves, the section explains that no on-demand workout is
 available in that build. If a search has no matches, the section explains that and offers a
