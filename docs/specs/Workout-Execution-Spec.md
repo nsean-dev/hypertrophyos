@@ -84,6 +84,8 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - **Pause** stops the countdown without changing the displayed remaining time. **Resume** continues
   from that value; **Restart** resets the timer to the original prescription; and **Skip** dismisses
   the current rest period.
+- On narrow phone screens, the timer status and countdown share a dedicated top row, with timer
+  actions wrapping beneath them. On wider screens the status, countdown, and actions remain inline.
 - While a rest period is running or paused, **Add 15 seconds** and **Remove 15 seconds** adjust the
   transient remaining time. Removal is disabled when 15 seconds or fewer remain so **Skip** stays
   the explicit way to dismiss the period; reaching zero through the countdown still uses the normal
