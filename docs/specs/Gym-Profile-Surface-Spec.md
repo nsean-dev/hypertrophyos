@@ -25,7 +25,7 @@ session.
 
 - When profile summaries are available, Workout Home shows a compact active-profile row before
   workout actions: profile name, equipment count, configured machine-station count, and loading
-  step in the selected display unit, plus a link to the full Plan editor. Without an active
+  step in the selected display unit, plus a 44px link to the full Plan editor. Without an active
   profile, the row names the inline Plan settings without a large empty-state card.
 - Every saved profile is available as a compact switch action. The active profile is marked and
   cannot be re-applied; another profile's action is guarded against double taps and reports storage

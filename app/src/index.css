@@ -101,8 +101,9 @@
    * The underline is the affordance rather than a chevron: it is the universal link signal, it
    * survives without color perception, and unlike `::after` generated content it cannot leak a
    * stray glyph into the accessible name. Offset so it clears the descenders on letter-spaced caps.
+   * The 44px minimum height also gives every dashboard text link a reliable phone touch target.
    */
-  @apply text-xs font-semibold uppercase tracking-label text-accent underline decoration-accent/40 underline-offset-4;
+  @apply inline-flex min-h-11 items-center text-xs font-semibold uppercase tracking-label text-accent underline decoration-accent/40 underline-offset-4;
 }
 
 @utility ol-numeric-readout {
