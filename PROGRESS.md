@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Guided mode follows the current exercise:** scroll the next lift into view as the prescribed work advances.
 - **2026-10-09 — Rest timer phone layout:** keep the countdown clear above wrapping timer controls.
 - **2026-10-09 — Active workout timestamp boundaries (#169):** reveal future-dated sets and grouped bouts only when they occur.
 - **2026-10-09 — Reactive recent workouts (#168):** show future-dated completed sessions at their time boundary.

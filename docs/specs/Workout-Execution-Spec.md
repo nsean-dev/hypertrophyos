@@ -139,7 +139,8 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
   provide at least a 44px touch target on phones.
 - In guided mode, the current position is a polite live status that names the exercise as well as its
   position in the sequence. Manual navigation and automatic advancement after the final prescribed
-  set or round therefore announce the next exercise to VoiceOver without moving focus.
+  set or round therefore announce the next exercise to VoiceOver without moving focus. The current
+  exercise card also scrolls into view when the position changes, using reduced-motion-safe scrolling.
 - New-set fields, type/effort/warm-up controls, and guided quick-log presets include the exercise
   name in their accessible names. Their visible labels and preset text remain compact and unchanged.
 - The primary manual logging action in both standard/guided strength and activity cards includes
