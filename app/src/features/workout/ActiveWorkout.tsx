@@ -22,6 +22,7 @@ import { formatWeight } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { getExercise } from '../../db/content'
 import { activityModeForWorkoutExercise } from '../../lib/activity'
+import { keepScreenAwakeWhileWorkoutIsOpen } from '../../lib/screenWakeLock'
 import { buildWorkoutSections, deriveGuidedIndex } from '../../lib/workoutSections'
 import type { WorkoutExercise } from '../../types'
 import ExerciseLogCard from './ExerciseLogCard'
@@ -82,6 +83,10 @@ export default function ActiveWorkout() {
     UNRESOLVED_WORKOUT,
   )
   const workout = workoutQuery === UNRESOLVED_WORKOUT ? undefined : workoutQuery
+  useEffect(() => {
+    if (workout?.status !== 'in_progress') return
+    return keepScreenAwakeWhileWorkoutIsOpen()
+  }, [workout?.status])
   const exercises = useLiveQuery(
     () => (workoutId ? db.workoutExercises.where('workoutId').equals(workoutId).sortBy('orderIndex') : []),
     [workoutId],

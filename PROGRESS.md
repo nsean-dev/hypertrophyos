@@ -31,7 +31,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
-- **2026-10-08 — Ready-workout shortcut (#152):** add a large jump link from Train to the ready-to-start catalog.
+- **2026-10-09 — Active workout screen wake lock (#153):** keep the display awake during an open session where the platform supports it.
+- **2026-10-09 — Development dependency updates (#143):** update Node types, jsdom, and Vite within their current release lines.
+- **2026-10-09 — Ready-workout shortcut (#152):** add a large jump link from Train to the ready-to-start catalog.
 - **2026-10-08 — Quick bodyweight strength (#151):** add a 10-minute no-equipment strength session to the offline workout catalog.
 - **2026-10-08 — Program exercise slot names (#150):** include exercise position in controls and prescription fields.
 - **2026-10-08 — Saved workout editor touch targets (#149):** make slot controls 44px and name them by exercise.
