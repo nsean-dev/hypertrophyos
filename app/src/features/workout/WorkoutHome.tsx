@@ -1,4 +1,4 @@
-import { useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { saveExportText } from '../../lib/saveExport'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -70,6 +70,7 @@ import { usePlanConfig, useRecentExerciseTimestamps, useRecovery, useSettings } 
 import type { PlanConfig } from '../../types'
 
 type SessionEquipmentMode = 'plan' | 'bodyweight' | 'custom'
+const MAX_TIMEOUT_MS = 2_147_483_647
 
 function listSessionEquipmentOptions() {
   return EQUIPMENT.filter((equipment) => equipment !== 'body only')
@@ -88,6 +89,8 @@ export default function WorkoutHome() {
   const settings = useSettings()
   const today = useLocalToday()
   const templateFileRef = useRef<HTMLInputElement>(null)
+  const recentBoundaryRef = useRef<number | null>(null)
+  const [recentBoundaryRevision, setRecentBoundaryRevision] = useState(0)
   const [startingBlank, setStartingBlank] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [musclePickerOpen, setMusclePickerOpen] = useState(false)
@@ -122,13 +125,32 @@ export default function WorkoutHome() {
     async () => {
       const now = Date.now()
       const workouts = await db.workouts.where('status').equals('completed').toArray()
+      const nextBoundary = workouts
+        .flatMap((workout) => [workout.startedAt, workout.completedAt])
+        .reduce<number>(
+          (nearest, timestamp) =>
+            timestamp != null && Number.isFinite(timestamp) && timestamp > now
+              ? Math.min(nearest, timestamp)
+              : nearest,
+          Number.POSITIVE_INFINITY,
+        )
+      recentBoundaryRef.current = Number.isFinite(nextBoundary) ? nextBoundary : null
       return workouts
         .filter((workout) => isWorkoutVisibleAt(workout, now))
         .sort((a, b) => (b.completedAt ?? b.startedAt ?? 0) - (a.completedAt ?? a.startedAt ?? 0))
         .slice(0, 3)
     },
-    [],
+    [today.getTime(), recentBoundaryRevision],
   )
+  useEffect(() => {
+    const nextBoundary = recentBoundaryRef.current
+    if (nextBoundary == null) return
+    const delay = Math.max(0, Math.min(MAX_TIMEOUT_MS, nextBoundary - Date.now() + 25))
+    const timeoutId = window.setTimeout(() => {
+      setRecentBoundaryRevision((revision) => revision + 1)
+    }, delay)
+    return () => window.clearTimeout(timeoutId)
+  }, [recent])
   const templates = useLiveQuery(() => listTemplateSummaries(), [])
   const programs = useLiveQuery(() => listProgramSummaries(), [])
   const gymProfiles = useLiveQuery(() => listGymProfileSummaries(), [])
