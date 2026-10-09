@@ -295,6 +295,8 @@ export interface Settings {
   defaultRestSeconds: number
   bodyweightKg: number
   onboardingCompletedAt: number | null
+  /** Optional on older rows/backups; normalized to true. */
+  hapticsEnabled?: boolean
 }
 
 /** Local body-composition snapshot for weight, body fat, and measurements. */

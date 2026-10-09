@@ -203,7 +203,7 @@ export default function ActiveWorkout() {
     : null
 
   function onSetLogged(seconds?: number | null) {
-    hapticSetLogged()
+    hapticSetLogged(settings.hapticsEnabled !== false)
     setRestSeconds(sessionRestOverride ?? seconds ?? settings.defaultRestSeconds)
     setRestToken((t) => t + 1)
   }
@@ -837,6 +837,7 @@ export default function ActiveWorkout() {
         seconds={restSeconds ?? settings.defaultRestSeconds}
         startToken={restToken}
         workoutId={workoutId ?? ""}
+        hapticsEnabled={settings.hapticsEnabled !== false}
       />
     </div>
   )

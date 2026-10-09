@@ -13,7 +13,8 @@ function vibrate(pattern: number | number[]): void {
 }
 
 /** A firm tap confirming a set was saved. */
-export function hapticSetLogged(): void {
+export function hapticSetLogged(enabled = true): void {
+  if (!enabled) return
   if (Capacitor.isNativePlatform()) {
     void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => undefined)
     return
@@ -22,7 +23,8 @@ export function hapticSetLogged(): void {
 }
 
 /** The "rest is over" cue. */
-export function hapticRestComplete(): void {
+export function hapticRestComplete(enabled = true): void {
+  if (!enabled) return
   if (Capacitor.isNativePlatform()) {
     void Haptics.notification({ type: NotificationType.Success }).catch(() => undefined)
     return

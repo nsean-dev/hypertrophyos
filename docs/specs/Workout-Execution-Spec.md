@@ -106,6 +106,13 @@ logged `ExerciseSet` stays intact and the user can resume from the Workout tab.
 - The timer is transient UI state. It does not become a `Workout`, `ExerciseSet`, backup, or
   derived-engine record.
 
+## Haptic feedback
+
+Settings lets the user turn vibration cues on or off. When enabled (the default for older settings
+rows and backups), logging a set and completing a rest period may trigger platform haptics. Turning
+the preference off suppresses vibration only; rest audio and OS notifications remain separate.
+This optional setting adds no database migration or backup-version change.
+
 ## Blank fields log the prescription
 
 The working-set draft shows the prescribed reps and load as placeholder text, so tapping **Log

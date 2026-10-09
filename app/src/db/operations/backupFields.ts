@@ -299,5 +299,6 @@ export function normalizeBackupSettings(value: unknown): Settings {
     ),
     bodyweightKg: clamp(finiteNumberField(obj, 'bodyweightKg', 'backup.data.settings'), 0, 1000),
     onboardingCompletedAt,
+    hapticsEnabled: optionalBoolField(obj, 'hapticsEnabled', 'backup.data.settings', true),
   }
 }
