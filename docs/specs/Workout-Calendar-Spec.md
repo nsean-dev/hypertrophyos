@@ -11,6 +11,9 @@
   every workout on that local day has valid start and completion timestamps. Sum those durations
   and round the visible total to the nearest minute, with a one-minute minimum for positive values.
   If any workout duration is unknown, keep the workout marker and omit the partial daily total.
+- Recalculate today when local midnight passes and when the app returns to the foreground. If the
+  user was viewing the previous current month as midnight passes into a new month, follow into the
+  new month; keep an explicitly browsed month selected.
 - Previous and next month controls update the visible month without changing workout records.
 
 ## Accessibility
