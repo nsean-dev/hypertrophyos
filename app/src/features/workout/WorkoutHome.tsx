@@ -1339,7 +1339,13 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
 function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (v: boolean) => void }) {
   return (
     /* Deliberate raw exception: the full-row toggle owns custom switch geometry and layout. */
-    <button type="button" onClick={() => onChange(!on)} className="flex items-center justify-between py-1 text-left">
+    <button
+      type="button"
+      aria-label={label}
+      aria-pressed={on}
+      onClick={() => onChange(!on)}
+      className="flex items-center justify-between py-1 text-left"
+    >
       <span className="text-sm text-ink">{label}</span>
       <span
         className={`relative h-6 w-11 rounded-full transition ${on ? 'bg-accent' : 'bg-raised'}`}
