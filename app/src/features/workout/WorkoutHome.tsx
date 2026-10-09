@@ -168,6 +168,7 @@ export default function WorkoutHome() {
   const [resumingWorkout, setResumingWorkout] = useState<string | null>(null)
   const [switchingProfile, setSwitchingProfile] = useState<string | null>(null)
   const [templateMessage, setTemplateMessage] = useState<string | null>(null)
+  const [templateQuery, setTemplateQuery] = useState('')
   const [analyticsScope, setAnalyticsScope] = useState<DashboardAnalyticsScope>('all_workouts')
   const [insightsOpen, setInsightsOpen] = useState(false)
   const sessionEquipmentOptions = listSessionEquipmentOptions()
@@ -461,6 +462,16 @@ export default function WorkoutHome() {
     (a, b) => (b.completedAt ?? b.startedAt ?? 0) - (a.completedAt ?? a.startedAt ?? 0),
   )
   const templateList = templates ?? []
+  const normalizedTemplateQuery = templateQuery.trim().toLowerCase()
+  const filteredTemplateList = normalizedTemplateQuery
+    ? templateList.filter(({ template, templateExercises }) => {
+        const searchableNames = [
+          template.name,
+          ...(templateExercises ?? []).map((slot) => getExercise(slot.exerciseId)?.name ?? slot.exerciseId),
+        ]
+        return searchableNames.some((name) => name.toLowerCase().includes(normalizedTemplateQuery))
+      })
+    : templateList
   const gymProfileList: GymProfileSummary[] = gymProfiles ?? []
   const activeGymProfile = gymProfileList.find(({ profile }) => profile.id === plan.activeGymProfileId) ?? null
   const activeProgram = (programs ?? []).find(({ program }) => program.status === 'active') ?? null
@@ -918,6 +929,16 @@ export default function WorkoutHome() {
           className="hidden"
         />
         {templateMessage && <p className="text-xs text-muted">{templateMessage}</p>}
+        {templates !== undefined && templateList.length > 0 && (
+          <input
+            type="search"
+            aria-label="Search saved workouts"
+            value={templateQuery}
+            onChange={(event) => setTemplateQuery(event.target.value)}
+            placeholder="Workout or exercise"
+            className="min-h-11 w-full rounded-sm border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
+          />
+        )}
         {templates === undefined ? (
           <LoadingState
             label="Loading saved workouts"
@@ -938,9 +959,24 @@ export default function WorkoutHome() {
               </Button>
             )}
           />
+        ) : filteredTemplateList.length === 0 ? (
+          <div className="rounded-lg border border-ink/8 bg-surface p-3">
+            <p className="text-sm text-muted" role="status">
+              No saved workouts match “{templateQuery.trim()}”.
+            </p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="mt-2 min-h-11"
+              onClick={() => setTemplateQuery('')}
+            >
+              Clear search
+            </Button>
+          </div>
         ) : (
           <ul className="flex flex-col gap-2">
-            {templateList.map(({ template, exerciseCount, templateExercises }) => (
+            {filteredTemplateList.map(({ template, exerciseCount, templateExercises }) => (
               <li key={template.id} className="ol-card p-3">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   {/* Deliberate raw exception: the saved workout starter is a full card row with nested copy. */}

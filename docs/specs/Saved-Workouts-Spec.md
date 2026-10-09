@@ -212,7 +212,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 ## UI
 
 - **WorkoutHome**: a "Saved workouts" section backed by `useLiveQuery(() => listTemplateSummaries())`
-  (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
+  (so create/rename/delete refresh reactively). Search matches template names and the names of
+  exercises in each template; unmatched searches announce an empty-results message and offer a clear
+  search action. Tap a row → `createWorkoutFromTemplate` →
   `/workout/:id`; zero-exercise legacy/imported rows remain visible for recovery actions but their
   launch control is disabled with an explanation. Each start card previews the ordered exercise
   names and saved set/repetition or timed targets, load in the selected unit, rest, and authored
