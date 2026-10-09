@@ -107,7 +107,9 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 
 **DB ops:**
 
-- `listTemplateSummaries() → { template, exerciseCount }[]` (one templates read + one grouped count).
+- `listTemplateSummaries() → { template, exerciseCount, templateExercises }[]` (one consistent
+  templates/slots read transaction; child rows are sorted by saved order for the Workout Home
+  preview).
 - `getTemplateExercises(templateId)` — `where('templateId').sortBy('orderIndex')`.
 - `saveWorkoutAsTemplate(workoutId, name?) → templateId` — captures the workout and ordered wes in
   one read-only transaction, **throws on a missing workout or 0 exercises**, then builds the fresh
@@ -212,7 +214,12 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - **WorkoutHome**: a "Saved workouts" section backed by `useLiveQuery(() => listTemplateSummaries())`
   (so create/rename/delete refresh reactively). Tap a row → `createWorkoutFromTemplate` →
   `/workout/:id`; zero-exercise legacy/imported rows remain visible for recovery actions but their
-  launch control is disabled with an explanation. Per-row rename (prompt, null = no-op), duplicate, and delete (confirm). In-flight
+  launch control is disabled with an explanation. Each start card previews the ordered exercise
+  names and saved set/repetition or timed targets, load in the selected unit, rest, and authored
+  warm-up count before the user starts it. A regeneration choice replaces the saved exercise
+  preview with an explanation of the current-plan generation; a weight adaptation labels shown
+  loads as saved-template targets and explains the selected adaptation. Per-row rename (prompt,
+  null = no-op), duplicate, and delete (confirm). In-flight
   guard so a double-tap can't start two workouts. Edit expands the saved workout inline, with
   up/down/remove controls for existing exercise slots plus an explicit prescription form for target
   sets, target reps, optional minimum/maximum rep bounds, target weight (entered in kg), optional target duration, and rest seconds.
