@@ -22,6 +22,7 @@ derived display rather than a new source record.
   - `Rest day · next {Weekday}` when today is not selected and a next day exists;
   - `Rest day · no days set` when the schedule has no valid days.
 - Show a 44px `Edit schedule` link to Plan beside the status.
+- The paired `My plan` shortcut beside `Start blank` has a minimum 44px height on touch devices.
 - The surface is informational. It does not create workouts, mark days complete, send reminders,
   or mutate `Workout`, `WorkoutExercise`, `ExerciseSet`, `PlanConfig`, or `Program` records.
 - Program adherence remains the detailed source for completed-program history; this chip only

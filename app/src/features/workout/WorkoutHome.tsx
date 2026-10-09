@@ -647,7 +647,7 @@ export default function WorkoutHome() {
             </Button>
             <NavLink
               to="/plan"
-              className="flex-1 rounded-card border border-ink/[0.07] bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-muted"
+              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-card border border-ink/[0.07] bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-muted"
             >
               My plan
             </NavLink>
