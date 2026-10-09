@@ -71,6 +71,8 @@ export default function ActiveWorkout() {
   const discardCancelRef = useRef<HTMLButtonElement>(null)
   const dialogRef = useRef<HTMLElement>(null)
   const dialogWasOpenRef = useRef(false)
+  const guidedCardRef = useRef<HTMLDivElement>(null)
+  const lastGuidedExerciseIdRef = useRef<string | null>(null)
 
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- the route reuses this component across workout ids; drafts reset per workout
@@ -162,6 +164,7 @@ export default function ActiveWorkout() {
     () => workoutSections.flatMap((section) => section.exercises),
     [workoutSections],
   )
+  const guidedExerciseId = guidedMode ? executionExerciseList[guidedIndex]?.id ?? null : null
   const supersetGroups = useMemo(
     () =>
       [...new Set(exerciseList.flatMap((exercise) =>
@@ -184,6 +187,24 @@ export default function ActiveWorkout() {
     // oxlint-disable-next-line react/set-state-in-effect -- follows logged sets from the live database query
     setGuidedIndex(deriveGuidedIndex(executionExerciseList, allSets))
   }, [allSets, executionExerciseList, guidedMode])
+
+  useEffect(() => {
+    if (!guidedMode || guidedExerciseId == null) {
+      lastGuidedExerciseIdRef.current = null
+      return
+    }
+    const previousExerciseId = lastGuidedExerciseIdRef.current
+    lastGuidedExerciseIdRef.current = guidedExerciseId
+    if (previousExerciseId == null || previousExerciseId === guidedExerciseId) return
+
+    const card = guidedCardRef.current
+    if (!card?.scrollIntoView) return
+    const prefersReducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    card.scrollIntoView({
+      block: 'start',
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+    })
+  }, [guidedExerciseId, guidedMode])
 
   useEffect(() => {
     const dialogOpen = finishOpen || discardOpen
@@ -659,7 +680,7 @@ export default function ActiveWorkout() {
         </div>
       )}
 
-      <div className="flex flex-col gap-3">
+      <div ref={guidedCardRef} className="scroll-mt-3 flex flex-col gap-3">
         {guidedMode && currentExercise ? (
           currentActivityMode ? (
             <ActivityLogCard
