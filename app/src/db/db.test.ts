@@ -202,6 +202,7 @@ describe('early database schema upgrades', () => {
     await expect(getSettings()).resolves.toEqual({
       ...legacySettings,
       onboardingCompletedAt: null,
+      hapticsEnabled: true,
     })
   })
 
