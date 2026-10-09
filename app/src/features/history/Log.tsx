@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { plural } from '../../lib/plural'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Link, useNavigate } from 'react-router'
@@ -30,11 +30,6 @@ interface Summary {
   preview: string[]
 }
 
-interface HistorySnapshot {
-  summaries: Summary[]
-  nextBoundary: number | null
-}
-
 /*
  * Render a recent window rather than the whole log.
  *
@@ -62,7 +57,8 @@ export default function Log() {
   const [visibleCount, setVisibleCount] = useState(VISIBLE_STEP)
   const [pastError, setPastError] = useState<string | null>(null)
   const [historyRevision, setHistoryRevision] = useState(0)
-  const snapshot = useLiveQuery<HistorySnapshot>(async () => {
+  const nextBoundaryRef = useRef<number | null>(null)
+  const summaries = useLiveQuery<Summary[]>(async () => {
     const now = Date.now()
     // Three bulk reads + in-memory grouping, instead of ~2N+1 nested queries that
     // were observably slow at hundreds of workouts.
@@ -89,6 +85,7 @@ export default function Log() {
           : nearest,
       Number.POSITIVE_INFINITY,
     )
+    nextBoundaryRef.current = Number.isFinite(nextBoundary) ? nextBoundary : null
     const segmentsBySet = await setSegmentsBySet(allSets.map((set) => set.id))
     const wesByWorkout = new Map<string, typeof allWes>()
     for (const we of allWes) {
@@ -122,10 +119,7 @@ export default function Log() {
         preview: wes.slice(0, 3).map((e) => getExercise(e.exerciseId)?.name ?? '—'),
       })
     }
-    return {
-      summaries: result.sort((a, b) => b.date - a.date),
-      nextBoundary: Number.isFinite(nextBoundary) ? nextBoundary : null,
-    }
+    return result.sort((a, b) => b.date - a.date)
   }, [settings.bodyweightKg, historyRevision])
 
   useEffect(() => {
@@ -145,19 +139,19 @@ export default function Log() {
   }, [])
 
   useEffect(() => {
-    const nextBoundary = snapshot?.nextBoundary
+    const nextBoundary = nextBoundaryRef.current
     if (nextBoundary == null) return
     const delay = Math.max(0, Math.min(MAX_TIMEOUT_MS, nextBoundary - Date.now() + 25))
     const timeoutId = window.setTimeout(() => {
       setHistoryRevision((revision) => revision + 1)
     }, delay)
     return () => window.clearTimeout(timeoutId)
-  }, [snapshot?.nextBoundary])
+  }, [summaries])
 
-  if (snapshot === undefined) {
+  if (summaries === undefined) {
     return <LoadingState label="Loading workout history" />
   }
-  const list = snapshot.summaries
+  const list = summaries
 
   const visible = list.slice(0, visibleCount)
   const hiddenCount = list.length - visible.length
