@@ -469,8 +469,10 @@ export default function ActiveWorkout() {
             {guidedMode && (
               <>
                 <p role="status" aria-atomic="true" className="text-xs text-muted-deep">
-                  Exercise {guidedIndex + 1} of {executionExerciseList.length}
-                  {currentExercise && `: ${getExercise(currentExercise.exerciseId)?.name ?? 'current exercise'}`}
+                  <span>Exercise {guidedIndex + 1} of {executionExerciseList.length}</span>
+                  {currentExercise && (
+                    <span>: {getExercise(currentExercise.exerciseId)?.name ?? 'current exercise'}</span>
+                  )}
                 </p>
                 <p className="ol-secondary mt-1 leading-4 text-muted-deep">
                   The final prescribed set or round advances automatically.
