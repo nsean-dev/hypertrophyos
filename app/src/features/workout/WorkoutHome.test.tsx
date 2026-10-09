@@ -793,8 +793,12 @@ describe('WorkoutHome paused sessions', () => {
     render(<WorkoutHome />)
 
     expect(screen.getByText('Next: Recovery day · rest day')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Skip rest day' }))
-    expect(screen.getByRole('button', { name: 'Skipping...' })).toBeDisabled()
+    await user.click(screen.getByRole('button', {
+      name: 'Skip rest day Recovery day in Strength Block',
+    }))
+    expect(screen.getByRole('button', {
+      name: 'Skipping rest day Recovery day in Strength Block',
+    })).toBeDisabled()
 
     await act(async () => {
       resolveSkip()
@@ -840,10 +844,10 @@ describe('WorkoutHome paused sessions', () => {
     render(<WorkoutHome />)
 
     expect(screen.getByText('Training day · 55 minutes')).toBeVisible()
-    await user.click(screen.getByRole('button', { name: 'Start next' }))
+    await user.click(screen.getByRole('button', { name: 'Start Build day in Strength Block' }))
 
     expect(mocks.createWorkoutFromProgramNextDay).toHaveBeenCalledWith('prog-strength')
-    expect(screen.getByRole('button', { name: 'Starting...' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Starting Build day in Strength Block' })).toBeDisabled()
 
     await act(async () => {
       resolveStart('program-workout')
@@ -922,7 +926,7 @@ describe('WorkoutHome paused sessions', () => {
     expect(
       screen.getByText('Add at least one exercise in My plan before starting this day.'),
     ).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Start next' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Start Build day in Strength Block' })).toBeDisabled()
   })
 
   it('switches dashboard analytics between all workouts and the active program', async () => {
