@@ -279,14 +279,14 @@ export default function RestTimer({
 
   return (
     <div
-      className={`sticky bottom-0 z-10 flex items-center justify-between rounded-card border px-4 py-2.5 ${
+      className={`sticky bottom-0 z-10 grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-2 rounded-card border px-3 py-2.5 md:flex md:items-center md:gap-3 md:px-4 ${
         done
           ? 'animate-pulse border-success bg-success/15 text-success'
           : 'ol-card text-ink'
       }`}
     >
       <span
-        className="text-sm font-medium"
+        className="col-start-1 row-start-1 min-w-0 self-center text-sm font-medium md:order-1"
         role="status"
         aria-live={done ? 'assertive' : 'polite'}
         aria-atomic="true"
@@ -299,7 +299,14 @@ export default function RestTimer({
             ? 'Rest paused'
             : 'Resting'}
       </span>
-      <div className="flex flex-wrap items-center justify-end gap-2">
+      <span
+        className="ol-numeric-readout col-start-2 row-start-1 self-center text-right font-mono md:order-2"
+        role="timer"
+        aria-label={`${fmt(remaining)} remaining`}
+      >
+        {fmt(remaining)}
+      </span>
+      <div className="col-span-2 flex min-w-0 flex-wrap items-center justify-end gap-2 md:order-3 md:ml-auto md:col-span-1">
         {notificationPermission === 'default' && (
           <Button
             variant="secondary"
@@ -353,9 +360,6 @@ export default function RestTimer({
             </Button>
           </>
         )}
-        <span className="ol-numeric-readout font-mono" role="timer" aria-label={`${fmt(remaining)} remaining`}>
-          {fmt(remaining)}
-        </span>
         {done ? (
           <Button
             variant="primary"
