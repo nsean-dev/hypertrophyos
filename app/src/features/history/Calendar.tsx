@@ -12,8 +12,14 @@ const WEEKDAYS = [
   { short: 'S', full: 'Saturday' },
 ]
 
-/** Monthly calendar with a dot on days that have a completed workout. */
-export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) {
+/** Monthly calendar with workout markers and known total session time. */
+export default function Calendar({
+  workoutDays,
+  workoutMinutesByDay,
+}: {
+  workoutDays: Set<string>
+  workoutMinutesByDay?: Map<string, number>
+}) {
   // oxlint-disable-next-line react/purity -- the initial month and today marker are as of this render
   const today = new Date()
   const [ym, setYm] = useState({ y: today.getFullYear(), m: today.getMonth() })
@@ -83,13 +89,20 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
                 const key = dayKeyYMD(ym.y, ym.m, d)
                 const has = workoutDays.has(key)
                 const isToday = key === todayKey
+                const sessionMinutes = workoutMinutesByDay?.get(key)
+                const roundedMinutes =
+                  sessionMinutes == null ? undefined : Math.max(1, Math.round(sessionMinutes))
+                const durationLabel =
+                  roundedMinutes == null
+                    ? ''
+                    : `Training time, ${roundedMinutes} minute${roundedMinutes === 1 ? '' : 's'}`
                 const dateLabel = new Date(ym.y, ym.m, d).toLocaleDateString(undefined, {
                   weekday: 'long',
                   month: 'long',
                   day: 'numeric',
                   year: 'numeric',
                 })
-                const status = [has ? 'Completed workout' : '', isToday ? 'Today' : '']
+                const status = [has ? 'Completed workout' : '', durationLabel, isToday ? 'Today' : '']
                   .filter(Boolean)
                   .join(', ')
                 return (
@@ -103,10 +116,12 @@ export default function Calendar({ workoutDays }: { workoutDays: Set<string> }) 
                   >
                     {d}
                     {has && (
-                      <span
-                        aria-hidden="true"
-                        className="mt-0.5 h-1 w-1 rounded-full bg-accent"
-                      />
+                      <div aria-hidden="true" className="flex items-center gap-1">
+                        <span className="mt-0.5 h-1 w-1 rounded-full bg-accent" />
+                        {roundedMinutes != null && (
+                          <span className="text-[0.6rem] leading-none">{roundedMinutes}m</span>
+                        )}
+                      </div>
                     )}
                   </div>
                 )

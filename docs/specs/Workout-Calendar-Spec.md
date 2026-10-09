@@ -7,8 +7,10 @@
   counters.
 - Month boundaries and day keys use local calendar dates. The month starts on Sunday, and empty
   leading and trailing cells keep dates under their matching weekday headings.
-- A dot marks a day with a completed workout. It communicates presence, not an exact count or
-  duration; the workout list remains the source for those details.
+- A dot marks a day with a completed workout. Show total elapsed session time beside it only when
+  every workout on that local day has valid start and completion timestamps. Sum those durations
+  and round the visible total to the nearest minute, with a one-minute minimum for positive values.
+  If any workout duration is unknown, keep the workout marker and omit the partial daily total.
 - Previous and next month controls update the visible month without changing workout records.
 
 ## Accessibility
@@ -16,8 +18,9 @@
 - Expose the date layout as a static table, not an interactive grid. Weekday column headers retain
   their compact visual initials while exposing the full weekday names to assistive technology.
 - Each date cell exposes its full localized weekday, month, day, and year. Add “Completed workout”
-  when that day is marked and “Today” for the current local date. The visual workout dot is
-  decorative to assistive technology.
+  when that day is marked, its total training time when available, and “Today” for the current local
+  date. The visual workout marker and compact minute text are decorative to assistive technology;
+  the cell label carries the full duration wording.
 - Announce the displayed month when month navigation changes it. Keep the visible day number and
   compact visual layout intact.
 
