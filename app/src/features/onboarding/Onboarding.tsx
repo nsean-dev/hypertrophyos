@@ -341,7 +341,7 @@ export default function Onboarding() {
               />
             </div>
             <Field label="Training days">
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-7 sm:gap-1.5">
                 {DAY_OPTIONS.map((day) => {
                   const on = scheduleDays.includes(day.value)
                   return (
@@ -349,6 +349,7 @@ export default function Onboarding() {
                       key={day.value}
                       size="xs"
                       variant={on ? 'primary' : 'secondary'}
+                      className="pointer-coarse:min-w-11"
                       aria-pressed={on}
                       onClick={() => toggleScheduleDay(day.value)}
                     >

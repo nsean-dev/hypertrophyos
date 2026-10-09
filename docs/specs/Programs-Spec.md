@@ -685,8 +685,8 @@ First program UI should stay utilitarian:
 - Program creation: generated programs can choose weighted focus muscles, up to five deprioritized
   muscles, and up to three focus lifts without changing the global My Plan; the selected intent is
   visible in the program snapshot and travels with program export.
-- Training-day selectors shared by My Plan and program authoring wrap into a four-column grid on
-  narrow phones, with 44px minimum-width touch targets; wider layouts use one seven-day row.
+- Training-day selectors in onboarding, My Plan, and program authoring wrap into a four-column grid
+  on narrow phones, with 44px minimum-width touch targets; wider layouts use one seven-day row.
 - Program creation also offers a build-from-scratch shell. Its day editor can append blank days and
   known exercise slots before using the existing prescription editor to set sets, reps, load, RIR,
   rest, set type, tempo, and progression fields.
