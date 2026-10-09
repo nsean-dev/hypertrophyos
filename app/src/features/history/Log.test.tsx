@@ -283,8 +283,8 @@ describe('Log history windowing', () => {
  * it reads correctly, and both live inside the `useLiveQuery` callback that the suite above
  * replaces with a fixed array - so neither had ever run under test.
  *
- * NOTE: this component has no filter or search. There is no "filter matched nothing" state to tell
- * apart from an empty history, so that is not tested; `list` is the summaries straight through.
+ * History search narrows the visible rows while preserving `list` as the complete source for
+ * dashboard totals and the calendar.
  */
 describe('Log history ordering', () => {
   const NOW = new Date(2026, 7, 14, 12).getTime()
