@@ -233,4 +233,10 @@ describe('computeAchievements', () => {
       { id: 'pr', label: '3 PRs', detail: 'Personal records set', earned: true },
     ])
   })
+
+  it('uses singular wording for the first-workout and single-PR badges', () => {
+    const { badges } = computeAchievements([], { workoutsPerWeek: 3, now: Date.UTC(2026, 9, 11), prCount: 1 })
+    expect(badges.find((b) => b.id === 'w1')).toMatchObject({ label: '1 workout', detail: 'Log 1 workout' })
+    expect(badges.find((b) => b.id === 'pr')).toMatchObject({ label: '1 PR' })
+  })
 })

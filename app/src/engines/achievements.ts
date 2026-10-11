@@ -91,8 +91,8 @@ export function computeAchievements(
   for (const m of cfg.workoutMilestones) {
     badges.push({
       id: `w${m}`,
-      label: `${m} workout${m > 1 ? 's' : ''}`,
-      detail: `Log ${m} workouts`,
+      label: plural(m, 'workout'),
+      detail: `Log ${plural(m, 'workout')}`,
       earned: total >= m,
     })
   }
