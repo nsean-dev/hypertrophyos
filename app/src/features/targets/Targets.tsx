@@ -76,7 +76,7 @@ function MuscleCard({ name, t }: { name: string; t: MuscleTargetProgress | undef
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-sm font-medium text-ink">{name}</span>
+          <span className="min-w-0 flex-1 wrap-break-word text-sm font-medium text-ink">{name}</span>
           <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted">
             {met && <CheckIcon className="h-3.5 w-3.5 text-success" />}
             {formatSetCount(completed)} / {formatSetCount(target)} sets
