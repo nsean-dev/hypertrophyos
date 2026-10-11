@@ -686,6 +686,7 @@ First program UI should stay utilitarian:
 - Program creation: generated programs can choose weighted focus muscles, up to five deprioritized
   muscles, and up to three focus lifts without changing the global My Plan; the selected intent is
   visible in the program snapshot and travels with program export.
+  Saved-workout names wrap within narrow phone cards when choosing templates for a new program.
 - Training-day selectors in onboarding, My Plan, and program authoring wrap into a four-column grid
   on narrow phones, with 44px minimum-width touch targets; wider layouts use one seven-day row.
 - Muscle focus increment/decrement controls in My Plan and program editors have at least 44px

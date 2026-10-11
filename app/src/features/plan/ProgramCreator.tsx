@@ -321,7 +321,7 @@ export function ProgramCreator({
                   className="h-4 w-4 accent-accent"
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium text-ink">{template.name}</span>
+                  <span className="block wrap-break-word text-sm font-medium text-ink">{template.name}</span>
                   <span className="block text-xs text-muted-deep">
                     {available
                       ? `${exerciseCount} ${exerciseCount === 1 ? 'exercise' : 'exercises'}`
