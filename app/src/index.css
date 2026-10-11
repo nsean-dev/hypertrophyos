@@ -34,6 +34,8 @@
   --text-eyebrow--line-height: 1rem;
   --text-numeric-readout: 2rem;
   --text-numeric-readout--line-height: 2.5rem;
+  --text-numeric-readout-compact: 1.25rem;
+  --text-numeric-readout-compact--line-height: 1.75rem;
   --text-button-label: 0.875rem;
   --text-button-label--line-height: 1.25rem;
 
@@ -108,6 +110,10 @@
 
 @utility ol-numeric-readout {
   @apply font-display text-numeric-readout tabular-nums;
+}
+
+@utility ol-numeric-readout-compact {
+  @apply font-display text-numeric-readout-compact tabular-nums;
 }
 
 @utility ol-button-label {
