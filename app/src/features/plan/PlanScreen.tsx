@@ -560,7 +560,7 @@ export default function PlanScreen() {
                     selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/8 bg-base-deep text-muted'
                   }`}
                 >
-                  <span className="min-w-0 truncate">{exercise.name}</span>
+                  <span className="min-w-0 flex-1 wrap-break-word">{exercise.name}</span>
                   <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                     {selected ? 'Selected' : 'Select'}
                   </span>

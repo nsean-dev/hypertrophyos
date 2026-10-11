@@ -29,8 +29,9 @@ available; the generator's existing metadata and eligibility guards remain autho
 ## UI behavior
 
 The Plan screen exposes a searchable, mobile-friendly list of bundled and hydrated custom
-strength-family exercises. Tapping an exercise toggles it in the preference list, shows the current
-selection count, and refuses a fourth selection. The selected ids remain local and export through
+strength-family exercises. Exercise names wrap within narrow phone cards so the full name remains
+readable beside its selection state. Tapping an exercise toggles it in the preference list and
+shows the current selection count; a fourth selection is refused. The selected ids remain local and export through
 the existing PlanConfig inside full JSON backups; older backups without the field normalize to an
 empty list. The selector reads the current in-memory library so a custom exercise created, restored,
 or edited after the screen module loads is available on the next render.
