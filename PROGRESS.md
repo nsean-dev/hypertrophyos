@@ -31,6 +31,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-09 — Rest timer Skip target:** make the short action easier to tap on iPhone.
 - **2026-10-09 — Trend range phone targets:** widen timeframe chips and wrap narrow chart headers.
 - **2026-10-09 — Calendar phone targets:** make month navigation easier to tap on iPhone.
 - **2026-10-09 — Workout-history search:** find a completed session by workout or exercise name.
