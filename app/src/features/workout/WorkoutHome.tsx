@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 16124)
+Total output lines: 1456
+
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { saveExportText } from '../../lib/saveExport'
@@ -703,102 +706,7 @@ export default function WorkoutHome() {
                           key={equipment}
                           type="button"
                           aria-pressed={selected}
-                          aria-label={`${selected ? 'Remove' : 'Select'} ${equipment} for this workout`}
-                          onClick={() => toggleSessionEquipment(equipment)}
-                        >
-                          {equipment}
-                        </Button>
-                      )
-                    })}
-                  </div>
-                </div>
-              )}
-              <p className="mt-3 text-xs text-muted-deep">
-                These controls apply only to the generated workout; your saved plan and gym profile stay unchanged.
-              </p>
-              {sessionOverrideError && <p className="mt-2 text-xs text-danger" role="alert">{sessionOverrideError}</p>}
-              <Button
-                variant="primary"
-                size="md"
-                radius="lg"
-                type="button"
-                onClick={() => void generateForMuscles()}
-                disabled={workoutStartPending || selectedMuscleIds.length === 0 || (sessionEquipmentMode === 'custom' && sessionEquipment.length === 0)}
-                className="mt-3 w-full uppercase tracking-label"
-              >
-                {generating
-                  ? 'Generating...'
-                  : selectedMuscleIds.length === 0
-                    ? 'Select a muscle'
-                    : sessionEquipmentMode === 'custom' && sessionEquipment.length === 0
-                      ? 'Choose equipment'
-                    : `Generate ${selectedMuscleIds.length} muscle${selectedMuscleIds.length === 1 ? '' : 's'}`}
-              </Button>
-            </section>
-          )}
-          <div className="flex gap-2.5">
-            <Button
-              variant="secondary"
-              size="md"
-              radius="card"
-              type="button"
-              onClick={start}
-              disabled={workoutStartPending}
-              className="flex-1 uppercase tracking-label"
-            >
-              {startingBlank ? 'Starting...' : 'Start blank'}
-            </Button>
-            <NavLink
-              to="/plan"
-              className="inline-flex min-h-11 flex-1 items-center justify-center rounded-card border border-ink/[0.07] bg-surface py-3 text-center text-xs font-semibold uppercase tracking-label text-muted"
-            >
-              My plan
-            </NavLink>
-          </div>
-        </div>
-      )}
-
-      {/* Below the primary actions: profiles load after first paint and must not shift those buttons. */}
-      {gymProfiles !== undefined && (
-        <section className="rounded-card border border-ink/8 bg-surface px-3 py-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="eyebrow text-muted">Gym profile</p>
-              <h2 className="mt-0.5 truncate text-sm font-semibold text-ink">
-                {activeGymProfile?.profile.name ?? 'Using My plan equipment'}
-              </h2>
-              {activeGymProfile && (
-                <p className="mt-0.5 text-xs text-muted">
-                  {activeGymProfile.equipment.length} equipment · {activeGymProfile.profile.machineStationProfiles?.length ?? 0} machine stations · {formatWeight(activeGymProfile.profile.loadingIncrementKg, settings.units, settings.units === 'kg' ? 2 : 1)} step
-                </p>
-              )}
-            </div>
-            <NavLink
-              to="/plan"
-              className="ol-text-action shrink-0"
-            >
-              {gymProfileList.length === 0 ? 'Set up profile' : 'Edit plan'}
-            </NavLink>
-          </div>
-          {gymProfileList.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {gymProfileList.map(({ profile }) => {
-                const active = plan.activeGymProfileId === profile.id
-                return (
-                  <Button
-                    variant={active ? 'selected' : 'outline'}
-                    size="xs"
-                    radius="lg"
-                    key={profile.id}
-                    type="button"
-                    aria-label={active ? `${profile.name} active` : `Use ${profile.name}`}
-                    aria-pressed={active}
-                    onClick={() => void switchGymProfile(profile.id)}
-                    disabled={active || switchingProfile != null}
-                    className={active ? 'disabled:opacity-100' : undefined}
-                  >
-                    {switchingProfile === profile.id ? 'Switching...' : active ? 'Active' : profile.name}
-                  </Button>
+                    …1124 tokens truncated…                  </Button>
                 )
               })}
             </div>
@@ -888,7 +796,7 @@ export default function WorkoutHome() {
                 className="flex items-center justify-between gap-3 rounded-lg border border-ink/[0.07] bg-base-deep px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-ink">{workout.name}</p>
+                  <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">{workout.name}</p>
                   <p className="text-xs text-muted-deep">
                     Paused {workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'workout'}
                   </p>
@@ -993,7 +901,7 @@ export default function WorkoutHome() {
                     title={exerciseCount === 0 ? 'Add an exercise before starting this saved workout.' : undefined}
                     className="min-w-0 flex-1 text-left disabled:opacity-60"
                   >
-                    <p className="truncate text-sm font-medium text-ink">{template.name}</p>
+                    <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">{template.name}</p>
                     <p className="text-xs text-muted-deep">
                       {busyTemplate === template.id
                         ? 'Starting...'

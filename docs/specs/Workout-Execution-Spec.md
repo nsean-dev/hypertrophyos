@@ -326,7 +326,8 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 ## Workout-tab behavior
 
 - The Workout tab keeps its existing single current `in_progress` affordance.
-- It also lists all `planned` workouts newest-first under **Paused workouts**.
+- It also lists all `planned` workouts newest-first under **Paused workouts**. Paused workout names
+  wrap within narrow phone cards so they remain readable beside the Resume action.
 - Each paused row has an explicit **Resume** action. The action is guarded against double taps and
   does not create a second workout or any logged sets.
 - Starting a new session remains possible while paused sessions exist; if another workout is already
