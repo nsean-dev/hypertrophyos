@@ -231,7 +231,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">
+                    <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">
                       {dayLabel}
                     </p>
                     <p className="text-xs text-muted-deep">

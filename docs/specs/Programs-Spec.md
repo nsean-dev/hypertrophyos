@@ -696,8 +696,9 @@ First program UI should stay utilitarian:
   the start or rest-skip action's VoiceOver name includes the program and current day, and its busy
   name includes the pending action;
   an empty training day is visibly unavailable until the user adds at least one exercise in My Plan.
-- Program detail: ordered day list using template names, exercise counts, move/duplicate/delete
-  controls, an inline editor for each day's future exercise prescriptions with add, move, remove,
+- Program detail: ordered day list using template names that wrap on narrow phones, with exercise
+  counts and move/duplicate/delete controls; an inline editor for each day's future exercise
+  prescriptions with add, move, remove,
   explicit selected-day, current-cycle-only, or all-matching-program-slot apply scope, a
   cadence/goal/emphasis editor, an explicit revision-safe regenerate action for generated programs,
   a ranked replacement picker for each program-day exercise, and an add-saved-workout control that
