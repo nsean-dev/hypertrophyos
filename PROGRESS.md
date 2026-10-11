@@ -29,6 +29,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-11 — Workout search announcements:** announce matching saved and completed workouts to VoiceOver.
 - **2026-10-11 — Focus-lift rows fit 320px:** the focus and program-focus pickers no longer clip their Select labels on small iPhones.
 - **2026-10-09 — Rest timer Skip target:** make the short action easier to tap on iPhone.
 - **2026-10-09 — Trend range phone targets:** widen timeframe chips and wrap narrow chart headers.
