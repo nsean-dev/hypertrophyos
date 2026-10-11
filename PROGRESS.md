@@ -10,8 +10,6 @@ transcripts — CI and commit messages record those.*
   authorized goal without requiring an `agent-ready` tag or an existing issue.
 - **Strength rep range is 4–6** (issue #5): `GENERATOR_CONFIG.repRanges.strength` and
   `Workout-Generator-Spec.md` agree.
-- **Exercise photos are withheld from public builds** until their rights are cleared; the local
-  catalog stays checked in for review (`LICENSES.md`).
 - **No language rewrite**: stay on React + TypeScript + Vite + Dexie.
 - **Native iOS via Capacitor** (2026-10-02): an App Store app wraps the existing web app; no
   React Native/SwiftUI rewrite; builds on GitHub Actions macOS runners (`docs/NATIVE_IOS.md`).
