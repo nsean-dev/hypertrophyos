@@ -37,6 +37,7 @@ transcripts — CI and commit messages record those.*
 - **2026-10-11 — Workout search announcements:** announce matching saved and completed workouts to VoiceOver.
 - **2026-10-11 — Native screen stays awake:** the iOS app disables the idle timer during an open workout
   (`@capacitor-community/keep-awake`); browsers keep Screen Wake Lock.
+- **2026-10-11 — Targets "1 day left":** the weekly completion card no longer reads "1 days left".
 - **2026-10-11 — Focus-lift rows fit 320px:** the focus and program-focus pickers no longer clip their Select labels on small iPhones.
 - **2026-10-11 — Report stats fit one line:** post-workout Duration/Volume/Calories readouts use a compact numeric-readout token so values like "11,340 lb" no longer wrap at phone width.
 - **2026-10-09 — Rest timer Skip target:** make the short action easier to tap on iPhone.
