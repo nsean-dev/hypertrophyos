@@ -29,6 +29,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-11 — Workout search announcements:** announce matching saved and completed workouts to VoiceOver.
 - **2026-10-11 — Native screen stays awake:** the iOS app disables the idle timer during an open workout
   (`@capacitor-community/keep-awake`); browsers keep Screen Wake Lock.
 - **2026-10-11 — Focus-lift rows fit 320px:** the focus and program-focus pickers no longer clip their Select labels on small iPhones.

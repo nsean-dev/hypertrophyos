@@ -334,6 +334,11 @@ export default function Log() {
           className="min-h-11 w-full rounded-sm border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
         />
       )}
+      {normalizedHistoryQuery && filteredList.length > 0 && (
+        <p className="sr-only" role="status" aria-atomic="true">
+          Found {filteredList.length} {filteredList.length === 1 ? 'workout' : 'workouts'} matching {historyQuery.trim()}.
+        </p>
+      )}
 
       {list.length === 0 ? (
         <EmptyState

@@ -372,8 +372,9 @@ engine, or derived-state contract.
 The History screen searches completed workouts locally by workout name or any exercise name in the
 session, including exercises beyond the three shown in each row preview. Matching is
 case-insensitive. Search narrows the existing paged row list and count; the calendar, workout
-totals, and badges continue to use the complete history. A no-match status offers a clear-search
-action, and the visible-row limit resets when the query changes.
+totals, and badges continue to use the complete history. Matching result counts are announced to
+assistive technology. A no-match status offers a clear-search action, and the visible-row limit
+resets when the query changes.
 
 ## Verification
 

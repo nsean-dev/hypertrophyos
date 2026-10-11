@@ -939,6 +939,12 @@ export default function WorkoutHome() {
             className="min-h-11 w-full rounded-sm border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink placeholder:text-muted-deep"
           />
         )}
+        {normalizedTemplateQuery && filteredTemplateList.length > 0 && (
+          <p className="sr-only" role="status" aria-atomic="true">
+            Found {filteredTemplateList.length}{' '}
+            {filteredTemplateList.length === 1 ? 'saved workout' : 'saved workouts'} matching {templateQuery.trim()}.
+          </p>
+        )}
         {templates === undefined ? (
           <LoadingState
             label="Loading saved workouts"
