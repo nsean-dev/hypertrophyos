@@ -1,4 +1,5 @@
 import { formatWeight } from './units'
+import { plural } from './plural'
 import type { WorkoutReportInput } from './workoutReport'
 
 const CARD_WIDTH = 1080
@@ -78,7 +79,7 @@ export function buildWorkoutCardSvg(input: WorkoutReportInput): string {
   const durationMin = finitePositive(input.durationMin)
   const calories = finitePositive(input.calories)
   const metricLines = [
-    `${completedExerciseCount} exercises`,
+    plural(completedExerciseCount, 'exercise'),
     formatWeight(volumeKg, input.units, 0),
     ...(durationMin != null ? [`${Math.round(durationMin)} min`] : []),
     ...(calories != null ? [`${Math.round(calories)} kcal`] : []),

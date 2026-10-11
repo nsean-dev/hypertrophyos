@@ -55,7 +55,7 @@ describe('buildWorkoutCardSvg', () => {
       exercises: [BASE_INPUT.exercises[1]],
     }))
 
-    expect(svg).toContain('1 exercises')
+    expect(svg).toMatch(/\b1 exercise\b(?!s)/)
     expect(svg).not.toContain('0 min')
     expect(svg).not.toContain('0 kcal')
     expect(svg).toContain('1 timed entry')
@@ -64,7 +64,7 @@ describe('buildWorkoutCardSvg', () => {
   it('uses completed exercise count while retaining partial detail rows', () => {
     const svg = buildWorkoutCardSvg(input({ completedExerciseCount: 1 }))
 
-    expect(svg).toContain('1 exercises')
+    expect(svg).toMatch(/\b1 exercise\b(?!s)/)
     expect(svg).toContain('Barbell Bench Press')
     expect(svg).toContain('Treadmill')
     expect(svg).not.toContain('2 exercises')
