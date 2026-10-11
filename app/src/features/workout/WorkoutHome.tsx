@@ -888,7 +888,7 @@ export default function WorkoutHome() {
                 className="flex items-center justify-between gap-3 rounded-lg border border-ink/[0.07] bg-base-deep px-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-ink">{workout.name}</p>
+                  <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">{workout.name}</p>
                   <p className="text-xs text-muted-deep">
                     Paused {workout.startedAt ? new Date(workout.startedAt).toLocaleDateString() : 'workout'}
                   </p>
@@ -993,7 +993,7 @@ export default function WorkoutHome() {
                     title={exerciseCount === 0 ? 'Add an exercise before starting this saved workout.' : undefined}
                     className="min-w-0 flex-1 text-left disabled:opacity-60"
                   >
-                    <p className="truncate text-sm font-medium text-ink">{template.name}</p>
+                    <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">{template.name}</p>
                     <p className="text-xs text-muted-deep">
                       {busyTemplate === template.id
                         ? 'Starting...'
