@@ -13,6 +13,7 @@ import type { Experience, FitnessDiscipline, Goal, LimitationTag, TrainingSplit,
 import { Button } from '../../ui'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 import { isNativeApp } from '../../lib/platform'
+import { plural } from '../../lib/plural'
 
 const steps = ['Goal', 'Schedule', 'Equipment', 'Start']
 const DAY_OPTIONS = [
@@ -462,7 +463,7 @@ export default function Onboarding() {
             <p className="text-xs leading-5 text-muted-deep">{HEALTH_DISCLAIMER}</p>
             <div className="grid grid-cols-2 gap-3 text-xs text-muted">
               <div className="ol-card p-3">
-                <p className="font-semibold text-ink">{scheduleDays.length} days</p>
+                <p className="font-semibold text-ink">{plural(scheduleDays.length, 'day')}</p>
                 <p className="mt-1">per week</p>
               </div>
               <div className="ol-card p-3">
