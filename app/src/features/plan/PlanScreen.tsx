@@ -544,7 +544,7 @@ export default function PlanScreen() {
             placeholder="Search strength exercises"
             className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
           />
-          <div role="group" aria-label="Focus exercise choices" className="mt-2 grid max-h-64 gap-1.5 overflow-y-auto sm:grid-cols-2">
+          <div role="group" aria-label="Focus exercise choices" className="mt-2 grid max-h-64 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
             {visibleFocusExercises.map((exercise) => {
               const selected = selectedFocusIds.has(exercise.id)
               return (
@@ -556,7 +556,7 @@ export default function PlanScreen() {
                   aria-label={`${selected ? 'Remove' : 'Select'} ${exercise.name} as focus exercise`}
                   disabled={!selected && focusExerciseIds.length >= MAX_FOCUS_EXERCISES}
                   onClick={() => toggleFocusExercise(exercise.id)}
-                  className={`flex items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`flex min-w-0 items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left text-xs disabled:cursor-not-allowed disabled:opacity-40 ${
                     selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/8 bg-base-deep text-muted'
                   }`}
                 >

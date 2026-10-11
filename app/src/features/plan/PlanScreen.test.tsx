@@ -554,6 +554,14 @@ describe('PlanScreen plan input edges', () => {
     ).toBeVisible()
   })
 
+  it('keeps focus-lift rows inside a 320px phone by giving the list a shrinkable column', () => {
+    render(<PlanScreen />)
+    const list = screen.getByRole('group', { name: 'Focus exercise choices' })
+    // An implicit auto column grows to the longest name, so truncation never kicks in.
+    expect(list).toHaveClass('grid-cols-1')
+    expect(within(list).getAllByRole('button')[0]).toHaveClass('min-w-0')
+  })
+
   it('lists staple focus lifts first instead of re-sorting them alphabetically', () => {
     render(<PlanScreen />)
     const choices = within(screen.getByLabelText('Focus exercise choices')).getAllByRole('button')
