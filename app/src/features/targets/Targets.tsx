@@ -163,7 +163,7 @@ function Overview({ summary, daysLeft }: { summary: TargetSummary; daysLeft: num
         </h2>
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted">
           <span>{summary.goalsHit}/{summary.muscleCount} goals hit</span>
-          <span>{daysLeft} days left</span>
+          <span>{`${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`}</span>
         </div>
       </div>
     </div>

@@ -116,7 +116,7 @@ describe('Targets view', () => {
 
     renderTargets()
 
-    expect(screen.getByText('1 days left')).toBeVisible()
+    expect(screen.getByText('1 day left')).toBeVisible()
   })
 
   it('renders region and muscle completed/target values with the counting note', () => {
