@@ -29,6 +29,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-11 — Workout Home active names:** keep current workout, program, day, and profile titles readable on phones.
 - **2026-10-11 — Plan summary title wrapping:** show full gym-profile and program names on narrow phones.
 - **2026-10-11 — Focus-lift name wrapping:** keep long exercise names readable in the My Plan picker.
 - **2026-10-11 — Program day title wrapping:** show long program-day names on narrow phone lists.

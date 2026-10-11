@@ -694,6 +694,7 @@ First program UI should stay utilitarian:
   known exercise slots before using the existing prescription editor to set sets, reps, load, RIR,
   rest, set type, tempo, and progression fields.
 - Workout tab: "Next program workout" shows and starts the active program's current template;
+  program and day names wrap on narrow phones so the selected workout remains readable;
   the start or rest-skip action's VoiceOver name includes the program and current day, and its busy
   name includes the pending action;
   an empty training day is visibly unavailable until the user adds at least one exercise in My Plan.
