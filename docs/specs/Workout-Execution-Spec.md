@@ -374,7 +374,8 @@ session, including exercises beyond the three shown in each row preview. Matchin
 case-insensitive. Search narrows the existing paged row list and count; the calendar, workout
 totals, and badges continue to use the complete history. Matching result counts are announced to
 assistive technology. A no-match status offers a clear-search action, and the visible-row limit
-resets when the query changes.
+resets when the query changes. Workout titles wrap inside narrow history cards so the date remains
+visible.
 
 ## Verification
 
