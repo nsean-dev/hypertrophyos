@@ -214,7 +214,8 @@ the copy is always empty — but kept symmetric to avoid a future legacy-copy bu
 - **WorkoutHome**: a "Saved workouts" section backed by `useLiveQuery(() => listTemplateSummaries())`
   (so create/rename/delete refresh reactively). Search matches template names and the names of
   exercises in each template; matching result counts are announced to assistive technology, and
-  unmatched searches announce an empty-results message and offer a clear-search action. Tap a row →
+  unmatched searches announce an empty-results message and offer a clear-search action. Saved-workout
+  names wrap within narrow phone cards so the full user-entered title remains readable. Tap a row →
   `createWorkoutFromTemplate` →
   `/workout/:id`; zero-exercise legacy/imported rows remain visible for recovery actions but their
   launch control is disabled with an explanation. Each start card previews the ordered exercise
