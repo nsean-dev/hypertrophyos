@@ -543,7 +543,7 @@ export default function WorkoutHome() {
           className="rounded-card border border-accent/40 bg-focus p-4 text-left"
         >
           <p className="eyebrow text-accent">In progress</p>
-          <p className="ol-card-title mt-1 text-ink">{activeWorkout.name}</p>
+          <p className="ol-card-title mt-1 wrap-break-word text-ink">{activeWorkout.name}</p>
           <p className="mt-2 text-sm font-semibold text-accent">Resume workout -&gt;</p>
         </button>
       ) : (
@@ -553,11 +553,11 @@ export default function WorkoutHome() {
               <p className="eyebrow text-accent">Active program</p>
               <div className="mt-2 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div className="min-w-0">
-                  <h2 className="ol-card-title truncate text-ink">
+                  <h2 className="ol-card-title min-w-0 wrap-break-word text-ink">
                     {activeProgram.program.name}
                   </h2>
                   {activeProgramDay && (
-                    <p className="mt-1 truncate text-sm font-semibold text-ink">
+                    <p className="mt-1 min-w-0 wrap-break-word text-sm font-semibold text-ink">
                       Next: {activeProgramDay.template.isRestDay === true
                         ? `${activeProgramDay.template.name} · rest day`
                         : activeProgramDay.template.name}
@@ -764,7 +764,7 @@ export default function WorkoutHome() {
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="eyebrow text-muted">Gym profile</p>
-              <h2 className="mt-0.5 truncate text-sm font-semibold text-ink">
+              <h2 className="mt-0.5 min-w-0 wrap-break-word text-sm font-semibold text-ink">
                 {activeGymProfile?.profile.name ?? 'Using My plan equipment'}
               </h2>
               {activeGymProfile && (

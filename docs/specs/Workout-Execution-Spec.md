@@ -326,6 +326,8 @@ Implemented once in `features/workout/setDraft.ts` and used by both the standard
 ## Workout-tab behavior
 
 - The Workout tab keeps its existing single current `in_progress` affordance.
+- The in-progress workout card wraps long workout names on narrow phones while keeping the Resume
+  action visible.
 - It also lists all `planned` workouts newest-first under **Paused workouts**. Paused workout names
   wrap within narrow phone cards so they remain readable beside the Resume action.
 - Each paused row has an explicit **Resume** action. The action is guarded against double taps and
