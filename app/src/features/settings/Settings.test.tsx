@@ -749,7 +749,7 @@ describe('Settings backup controls', () => {
 
     expect(
       await screen.findByText(
-        'Restored 12 sets with 7 grouped bouts, 3 workouts, 2 programs, 4 templates, 1 current-cycle overrides, 2 custom exercises, 3 exercise feedback records, 1 gym profiles, 5 body snapshots, and 6 photos.',
+        'Restored 12 sets with 7 grouped bouts, 3 workouts, 2 programs, 4 templates, 1 current-cycle override, 2 custom exercises, 3 exercise feedback records, 1 gym profile, 5 body snapshots, and 6 photos.',
       ),
     ).toBeVisible()
     expect(screen.getByRole('button', { name: 'Restore backup' })).toBeEnabled()

@@ -36,6 +36,7 @@ transcripts — CI and commit messages record those.*
 - **2026-10-11 — Plan summary title wrapping:** show full gym-profile and program names on narrow phones.
 - **2026-10-11 — Focus-lift name wrapping:** keep long exercise names readable in the My Plan picker.
 - **2026-10-11 — Program day title wrapping:** show long program-day names on narrow phone lists.
+- **2026-10-11 — Singular counts:** onboarding ("1 day per week") and the backup-restore summary ("1 gym profile") use `plural()` instead of always-plural nouns.
 - **2026-10-11 — Workout Home title wrapping:** keep saved and paused workout names readable on narrow phones.
 - **2026-10-11 — Clearer plate loading:** the barbell hint reads "Per side: 25 + 5 lb" instead of the ambiguous "Plates: 25 · 5 per side".
 - **2026-10-11 — History title wrapping:** keep long workout names inside narrow phone cards.

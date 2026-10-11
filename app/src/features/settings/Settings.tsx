@@ -39,6 +39,7 @@ import {
 import type { Units } from '../../types'
 import { Button } from '../../ui'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
+import { plural } from '../../lib/plural'
 
 export default function Settings({
   onLocalDataErased = () => window.location.reload(),
@@ -139,14 +140,14 @@ export default function Settings({
     try {
       const restored = await restoreHypertrophyOSBackup(text)
       setMessage(
-        `Restored ${restored.setsRestored} sets with ${restored.setSegmentsRestored} grouped bouts, ` +
-        `${restored.workoutsRestored} workouts, ` +
-          `${restored.programsRestored} programs, ${restored.templatesRestored} templates, ` +
-          `${restored.programCycleOverridesRestored} current-cycle overrides, ` +
-          `${restored.customExercisesRestored} custom exercises, ` +
-          `${restored.exerciseFeedbackRestored} exercise feedback records, ` +
-          `${restored.gymProfilesRestored} gym profiles, ` +
-          `${restored.bodyMetricsRestored} body snapshots, and ${restored.progressPhotosRestored} photos.`,
+        `Restored ${plural(restored.setsRestored, 'set')} with ${plural(restored.setSegmentsRestored, 'grouped bout')}, ` +
+          `${plural(restored.workoutsRestored, 'workout')}, ` +
+          `${plural(restored.programsRestored, 'program')}, ${plural(restored.templatesRestored, 'template')}, ` +
+          `${plural(restored.programCycleOverridesRestored, 'current-cycle override')}, ` +
+          `${plural(restored.customExercisesRestored, 'custom exercise')}, ` +
+          `${plural(restored.exerciseFeedbackRestored, 'exercise feedback record')}, ` +
+          `${plural(restored.gymProfilesRestored, 'gym profile')}, ` +
+          `${plural(restored.bodyMetricsRestored, 'body snapshot')}, and ${plural(restored.progressPhotosRestored, 'photo')}.`,
       )
     } catch (err) {
       fail('Restore failed', err, { label: 'Retry', onClick: () => void restoreBackup(text) })
