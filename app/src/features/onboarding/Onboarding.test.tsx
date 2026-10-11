@@ -125,7 +125,7 @@ describe('Onboarding defaults and completion', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next' }))
     await user.click(screen.getByRole('button', { name: 'Next' }))
-    expect(screen.getByText('1 days')).toBeVisible()
+    expect(screen.getByText('1 day')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Start training' }))
 
     expect(mocks.updatePlanConfig).toHaveBeenCalledWith(
