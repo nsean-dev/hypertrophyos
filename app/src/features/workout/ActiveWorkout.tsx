@@ -643,7 +643,7 @@ export default function ActiveWorkout() {
                         selected ? 'border-accent bg-accent/10 text-ink' : 'border-ink/8 bg-base-deep text-muted'
                       }`}
                     >
-                      <span className="min-w-0 truncate">{name}</span>
+                      <span className="min-w-0 flex-1 wrap-break-word">{name}</span>
                       <span className="shrink-0 text-eyebrow uppercase tracking-wide">
                         {group != null ? `S${group}` : selected ? 'Selected' : 'Select'}
                       </span>

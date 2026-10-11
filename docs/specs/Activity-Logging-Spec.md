@@ -107,7 +107,8 @@ generated duration target; other categories use timed mode only for a positive f
 The standard and guided active-workout surfaces route cardio/stretching slots to the activity card.
 Guided navigation remains available through optional Previous/Next controls, while the existing
 quick rep card remains unchanged for strength exercises. The activity card shows the exercise
-link, category, current rows, a transient Hide warm-ups/Show warm-ups toggle when completed
+link with its full name, which wraps at narrow phone widths. The card also shows the category,
+current rows, a transient Hide warm-ups/Show warm-ups toggle when completed
 warm-up rows exist, Copy Last, timer controls, warm-up toggle, and a clear empty/error state for
 invalid activity entries. Hiding affects only row rendering; the underlying activity rows remain
 editable, deletable, and included in the existing source-of-truth flow when shown again.
