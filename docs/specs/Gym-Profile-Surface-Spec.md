@@ -21,6 +21,11 @@ session.
 - Profile summaries also read the parent and child tables in one read-only transaction, so a tab
   cannot display a profile name from one revision with an equipment count from another.
 
+## Plan-editor behavior
+
+Saved gym-profile names in My Plan wrap inside narrow phone cards so the full user-entered name
+remains readable beside profile actions.
+
 ## Workout-tab behavior
 
 - When profile summaries are available, Workout Home shows a compact active-profile row before
