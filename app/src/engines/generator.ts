@@ -9,6 +9,7 @@ import { barbellLoadingIncrementKg } from '../lib/plates'
 import { machineStationForExercise } from '../lib/machineStations'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
 import { clamp } from '../lib/num'
+import { plural } from '../lib/plural'
 import { isStapleExercise, stapleRank } from '../lib/stapleExercises'
 import { variabilityGenerationReason } from '../lib/variability'
 import { STRENGTH_CONFIG, workingWeightFromEst1RM, type StrengthConfig } from './strength'
@@ -638,7 +639,7 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
   if (totalWeeklyTarget > 0 && deliverable < totalWeeklyTarget) {
     const shortfallPct = Math.round((1 - deliverable / totalWeeklyTarget) * 100)
     reasons.push(
-      `Weekly volume warning: ${sessions} sessions of ${plan.sessionDurationMin} minutes provide about ` +
+      `Weekly volume warning: ${plural(sessions, 'session')} of ${plan.sessionDurationMin} minutes ${sessions === 1 ? 'provides' : 'provide'} about ` +
         `${weeklyWorkingSets} working sets, which covers at most ~${Math.round(deliverable)} of the ` +
         `${totalWeeklyTarget} weekly target sets across all muscles (~${shortfallPct}% short). ` +
         `Targets this size need more or longer sessions; the generator will prioritise whichever ` +
@@ -658,12 +659,12 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
    */
   if (capLimited.length > 0 && reasons.length === 0) {
     reasons.push(
-      `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,
+      `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${plural(sessions, 'workout')}/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,
     )
   }
   if (notScheduled.length > 0) {
     reasons.push(
-      `Split coverage warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week does not directly schedule ${notScheduled.join(', ')}. Any target credit for these muscles must come from secondary exercise involvement.`,
+      `Split coverage warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${plural(sessions, 'workout')}/week does not directly schedule ${notScheduled.join(', ')}. Any target credit for these muscles must come from secondary exercise involvement.`,
     )
   }
   return reasons

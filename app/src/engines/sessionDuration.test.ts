@@ -232,6 +232,12 @@ describe('weekly volume reachability', () => {
     expect(warning).toMatch(/% short/)
   })
 
+  it('uses singular wording for a one-workout week', () => {
+    const plan = { ...PLAN, workoutsPerWeek: 1, sessionDurationMin: 45 }
+    const warning = generateWorkout(input(plan, 'push')).generationReasons.find((r) => r.startsWith('Weekly volume warning'))
+    expect(warning).toMatch(/^Weekly volume warning: 1 session of 45 minutes provides about /)
+  })
+
   it('stays quiet when the schedule genuinely provides enough time', () => {
     // Long, frequent sessions: capacity stops being the obstacle, so the warning must not cry wolf.
     const roomy = { ...PLAN, workoutsPerWeek: 6, sessionDurationMin: 180 }
