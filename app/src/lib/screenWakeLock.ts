@@ -1,3 +1,6 @@
+import { KeepAwake } from '@capacitor-community/keep-awake'
+import { isNativeApp } from './platform'
+
 interface ScreenWakeLockSentinel {
   addEventListener(type: 'release', listener: () => void): void
   release(): Promise<void>
@@ -11,6 +14,14 @@ type WakeLockNavigator = Navigator & { wakeLock?: ScreenWakeLockManager }
 
 /** Keep the workout display on where Screen Wake Lock is supported. */
 export function keepScreenAwakeWhileWorkoutIsOpen(): () => void {
+  // The iOS app disables the system idle timer instead: WKWebView's Screen Wake Lock support
+  // varies by iOS version, while isIdleTimerDisabled is the platform's own switch for this.
+  if (isNativeApp()) {
+    void KeepAwake.keepAwake().catch(() => undefined)
+    return () => {
+      void KeepAwake.allowSleep().catch(() => undefined)
+    }
+  }
   if (typeof navigator === 'undefined' || typeof document === 'undefined') return () => {}
 
   const wakeLock = (navigator as WakeLockNavigator).wakeLock

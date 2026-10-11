@@ -38,6 +38,7 @@ public-build check fails if any production dependency is missing from it.
 |---|---|
 | react, react-dom, react-router | MIT |
 | @capacitor/core, ios, filesystem, haptics, local-notifications, share, splash-screen, status-bar | MIT |
+| @capacitor-community/keep-awake | MIT |
 | dexie, dexie-react-hooks | Apache-2.0 |
 | @fontsource/fraunces | OFL-1.1 |
 
