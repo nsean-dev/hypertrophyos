@@ -29,6 +29,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-11 — Report stats fit one line:** post-workout Duration/Volume/Calories readouts use a smaller size so values like "11,340 lb" no longer wrap at phone width.
 - **2026-10-11 — Workout search announcements:** announce matching saved and completed workouts to VoiceOver.
 - **2026-10-11 — Native screen stays awake:** the iOS app disables the idle timer during an open workout
   (`@capacitor-community/keep-awake`); browsers keep Screen Wake Lock.
