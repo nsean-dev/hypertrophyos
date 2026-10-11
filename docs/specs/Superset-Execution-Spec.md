@@ -30,7 +30,8 @@ two-member superset or a three-member circuit; both use the existing field and e
 - Standard active-workout mode exposes an optional local editor for manual groups. The user can
   select two or more currently ungrouped strength slots; the operation validates that every slot
   belongs to the current workout, assigns a fresh group id, and moves the selected slots together
-  at the first selected position while compacting `orderIndex`.
+  at the first selected position while compacting `orderIndex`. Exercise names in its selection
+  cards wrap on narrow phones while keeping the selection state visible.
 - Existing groups can be ungrouped from the same editor. Grouping and ungrouping change only
   `WorkoutExercise` metadata/order; they never create, rewrite, or delete `ExerciseSet` rows.
 - Grouping and ungrouping are single-flight operations: acquire a synchronous in-flight guard before

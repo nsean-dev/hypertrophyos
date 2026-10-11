@@ -287,7 +287,7 @@ export default function ActivityLogCard({
             )}
             <Link
               to={`/library/${exercise.id}`}
-              className="inline-flex min-h-11 min-w-0 items-center truncate text-sm font-semibold text-ink"
+              className="inline-flex min-h-11 min-w-0 flex-1 items-center wrap-break-word text-sm font-semibold text-ink"
             >
               {exercise.name}
             </Link>
