@@ -19,8 +19,7 @@ export default function PlateBreakdown({
   const list = platesList(r).map((p) => Number(p.toFixed(2)))
   return (
     <p className="ol-secondary mt-1 text-muted-deep">
-      Plates: <span className="text-muted">{list.join(' · ')}</span>{' '}
-      <span className="text-muted-deep">per side</span>
+      Per side: <span className="text-muted">{list.join(' + ')}</span> {units}
       {Math.abs(r.remainder) > 0.01 && (
         <span className="text-ink">
           {' '}
