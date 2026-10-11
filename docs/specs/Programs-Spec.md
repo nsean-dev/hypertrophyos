@@ -681,7 +681,8 @@ import.
 
 First program UI should stay utilitarian:
 
-- Plan tab: active program summary, set active, duplicate, export, import, archive/delete.
+- Plan tab: active program summary, set active, duplicate, export, import, archive/delete. Program
+  names wrap inside narrow phone cards so the full user-entered name stays readable beside actions.
 - Program creation: generated programs can choose weighted focus muscles, up to five deprioritized
   muscles, and up to three focus lifts without changing the global My Plan; the selected intent is
   visible in the program snapshot and travels with program export.

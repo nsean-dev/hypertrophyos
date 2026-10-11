@@ -618,7 +618,7 @@ export default function PlanScreen() {
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-ink">{profile.name}</p>
+                          <p className="min-w-0 wrap-break-word text-sm font-semibold text-ink">{profile.name}</p>
                           <p className="mt-0.5 text-xs text-muted-deep">
                             {profile.bodyweightOnly ? 'Bodyweight only' : equipment.length === 0 ? 'All equipment' : `${equipment.length} equipment`}
                             {' · '}
@@ -1018,7 +1018,7 @@ export default function PlanScreen() {
                     >
                       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold text-ink">{program.name}</p>
+                          <p className="min-w-0 wrap-break-word text-sm font-semibold text-ink">{program.name}</p>
                           <p className="mt-0.5 text-xs text-muted-deep">
                             {programStatusLabel(program.status)}
                             {' · '}
