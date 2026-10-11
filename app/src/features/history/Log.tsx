@@ -379,9 +379,9 @@ export default function Log() {
                 to={`/log/${s.id}`}
                 className="ol-card block p-3"
               >
-                <div className="flex items-baseline justify-between">
-                  <p className="text-sm font-semibold text-ink">{s.name}</p>
-                  <p className="text-xs text-muted-deep">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="min-w-0 wrap-break-word text-sm font-semibold text-ink">{s.name}</p>
+                  <p className="shrink-0 text-xs text-muted-deep">
                     {s.date ? new Date(s.date).toLocaleDateString() : ''}
                   </p>
                 </div>
