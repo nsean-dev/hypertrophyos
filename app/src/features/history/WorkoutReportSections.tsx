@@ -6,7 +6,7 @@ function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-base-deep px-3 py-2">
       <p className="eyebrow text-muted-deep">{label}</p>
-      <p className="ol-numeric-readout mt-1 text-ink">{value}</p>
+      <p className="ol-numeric-readout-compact mt-1 text-ink">{value}</p>
     </div>
   )
 }
