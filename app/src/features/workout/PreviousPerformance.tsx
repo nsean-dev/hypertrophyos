@@ -20,7 +20,7 @@ export default function PreviousPerformance({
     >
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="ol-card-title text-ink">Last workout</h3>
-        <span className="truncate text-xs text-muted-deep">
+        <span className="min-w-0 flex-1 wrap-break-word text-xs text-muted-deep">
           {performance.workoutName} · {new Date(performance.date).toLocaleDateString()}
         </span>
       </div>
