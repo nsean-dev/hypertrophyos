@@ -865,7 +865,7 @@ export default function PlanScreen() {
               const blocked = points === 0 && focusPointsUsed >= PROGRAM_FOCUS_POINT_LIMIT
               return (
                 <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
-                  <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
+                  <span className="min-w-0 flex-1 wrap-break-word text-sm text-ink">{muscle.name}</span>
                   <div className="flex items-center gap-2">
                     <Button
                       type="button"
