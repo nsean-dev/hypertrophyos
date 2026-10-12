@@ -99,9 +99,9 @@ export function MaxEffortPromptWidget() {
   return (
     <CardShell className="border-accent/30 bg-focus">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <p className="eyebrow text-accent">Controlled top set</p>
-          <h2 className="ol-card-title mt-1 truncate text-ink">
+          <h2 className="ol-card-title mt-1 wrap-break-word text-ink">
             Consider {prompt.suggestedRepMin}-{prompt.suggestedRepMax} reps on {prompt.exerciseName}
           </h2>
           <p className="mt-1 text-sm text-muted">

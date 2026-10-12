@@ -141,9 +141,9 @@ export function ProgramAdherenceWidget() {
 
         {activeProgram && (
           <div className="mt-3 p-2 rounded-lg bg-accent/5 border border-accent/20">
-            <div className="flex items-center justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-ink truncate">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <p className="wrap-break-word text-xs font-medium text-ink">
                   {activeProgram.name}
                 </p>
                 <p className="text-xs text-muted-deep">
