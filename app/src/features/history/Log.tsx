@@ -391,7 +391,7 @@ export default function Log() {
                   {s.calories > 0 && ` · ${s.calories} kcal`}
                 </p>
                 {s.preview.length > 0 && (
-                  <p className="mt-1 truncate text-xs text-muted-deep">{s.preview.join(' · ')}</p>
+                  <p className="mt-1 wrap-break-word text-xs text-muted-deep">{s.preview.join(' · ')}</p>
                 )}
               </Link>
             </li>
