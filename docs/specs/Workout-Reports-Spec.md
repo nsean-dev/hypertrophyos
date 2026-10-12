@@ -13,6 +13,7 @@ For a completed workout, the report presents:
 
 - duration, completed exercise count, working-set volume, and estimated calories;
 - personal records detected by the existing strength engine;
+- personal-record exercise names wrap on narrow phone cards so the record values stay visible;
 - weekly muscle-target progress from all logged sets in the workout's calendar week through the
   report's completion time, using the canonical 14-group, primary/secondary weighted target
   calculation;
