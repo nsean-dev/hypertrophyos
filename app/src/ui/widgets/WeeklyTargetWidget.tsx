@@ -105,11 +105,11 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
               const pct = targetCompletionPct(muscle.completed, muscle.target)
               return (
                 <div key={muscle.muscleGroupId} className="flex items-center justify-between">
-                  <span className="text-xs text-muted-deep truncate">
+                  <span className="min-w-0 flex-1 wrap-break-word text-xs text-muted-deep">
                     {muscleGroup?.name || `Muscle ${muscle.muscleGroupId}`}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-ink">
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="shrink-0 text-xs font-medium text-ink">
                       {muscle.completed}/{muscle.target}
                     </span>
                     <div className={`h-2 w-2 rounded-full ${getBgColor(pct)}`} />
@@ -124,11 +124,11 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
               const pct = targetCompletionPct(muscle.completed, muscle.target)
               return (
                 <div key={muscle.muscleGroupId} className="flex items-center justify-between">
-                  <span className="text-xs text-muted-deep truncate">
+                  <span className="min-w-0 flex-1 wrap-break-word text-xs text-muted-deep">
                     {muscleGroup?.name || `Muscle ${muscle.muscleGroupId}`}
                   </span>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-medium text-ink">
+                  <div className="flex shrink-0 items-center gap-2">
+                    <span className="shrink-0 text-xs font-medium text-ink">
                       {muscle.completed}/{muscle.target}
                     </span>
                     <div className={`h-2 w-2 rounded-full ${getBgColor(pct)}`} />
