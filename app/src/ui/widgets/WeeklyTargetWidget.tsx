@@ -70,7 +70,7 @@ export function WeeklyTargetWidget({ programId, scope = 'all_workouts' }: Weekly
           <div className="mt-1 flex items-center gap-3">
             <div className="relative">
               <div className="h-16 w-16 rounded-full border-4 border-ink/10 flex items-center justify-center">
-                <span className={`ol-numeric-readout ${getCompletionColor(overallPct)}`}>
+                <span className={`ol-numeric-readout-compact ${getCompletionColor(overallPct)}`}>
                   {Math.round(overallPct)}%
                 </span>
               </div>

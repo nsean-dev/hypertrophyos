@@ -129,8 +129,8 @@ Each canonical muscle has a base weekly working-set target scaled by the selecte
 
 Targets-tab muscle labels wrap within narrow phone cards so credited set totals remain visible. The
 Workout dashboard's weekly-target and strength-trend muscle labels also wrap so their credited-set
-counts and strength scores stay visible. Volume-mix readouts use the compact numeric scale so
-kg/lb-rep values fit dashboard cards at phone widths.
+counts and strength scores stay visible. Dashboard volume-mix values and progress-ring percentages
+use the compact numeric scale so their full readouts fit cards and rings at phone widths.
 
 ### Achievement milestones (`ACHIEVEMENTS_CONFIG`)
 Workout-count and consecutive-week badge thresholds, plus the minimum normalized weekly goal, live in one config while retaining the current defaults: workout counts **1, 10, 25, 50, 100, 250, 500, 1,000**; streaks **4, 12, 26, 52 weeks**; minimum goal **1 workout/week**. Counts derive from completed workouts only through the supplied evaluation time, and an uncompleted current week does not break a streak.
