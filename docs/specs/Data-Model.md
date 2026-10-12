@@ -516,7 +516,8 @@ The dashboard's current-week **Top Exercises** list is another derived view over
 analytics scope. It groups logged working sets by normalized exercise, ranks up to three exercises
 by the same total volume (including bodyweight-proxy volume), and displays working-set/full-rep
 counts. It excludes warm-ups, timed rows, and exercise links that cannot be resolved; it is not a
-persisted field or replacement for the source log or existing engine math.
+persisted field or replacement for the source log or existing engine math. Dashboard exercise names
+wrap within narrow cards so volume and estimated-1RM values remain visible.
 
 For an active structured program, the dashboard's **Cycle Comparison** is a derived view over the
 latest two cycle indexes that contain logged rep-based working sets. It reports distinct logged
