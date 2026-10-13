@@ -635,7 +635,7 @@ describe('enhancedWorkoutReport', () => {
       }],
     })
 
-    expect(text).toContain('1 exercises - 0 kg volume')
+    expect(text).toContain('1 exercise - 0 kg volume')
     expect(text).toContain('1. - · Timed')
     expect(text).not.toMatch(/NaN|Infinity|\+-2 partial/)
   })
@@ -987,7 +987,7 @@ describe('enhancedWorkoutReport', () => {
     } as unknown as Parameters<typeof enhancedReportToText>[0])
 
     expect(text).toContain('Not completed')
-    expect(text).toContain('1 exercises - 3,968 lb volume')
+    expect(text).toContain('1 exercise - 3,968 lb volume')
     expect(text).toContain('Bench: 5 reps x 55.1 lb (est 1RM: 220.5 lb)')
     expect(text).toContain('Behind: Shoulders')
     expect(text).toContain('Most fatigued: Chest')
@@ -1347,7 +1347,7 @@ describe('enhancedWorkoutReport', () => {
       nextSessionHints: [],
     })
     expect(report.exercises[0].sets[0]).toMatchObject({ reps: null, setType: 'timed' })
-    expect(enhancedReportToText(report)).toContain('1 exercises - 0 kg volume')
+    expect(enhancedReportToText(report)).toContain('1 exercise - 0 kg volume')
   })
 
   it('omits the calorie estimate from a mixed workout text report', async () => {

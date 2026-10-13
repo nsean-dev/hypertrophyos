@@ -1,4 +1,5 @@
 import { formatWeight, kgToDisplay } from './units'
+import { plural } from './plural'
 import { inferSetType, parseSetType, SET_TYPE_LABELS } from './setType'
 import type { SetType, Units } from '../types'
 
@@ -110,7 +111,7 @@ export function buildWorkoutReport(input: WorkoutReportInput): string {
   const lines = [
     input.workoutName,
     input.completedLabel,
-    `${exerciseCount} exercises - ${formatWeight(volumeKg, input.units, 0)} volume`,
+    `${plural(exerciseCount, 'exercise')} - ${formatWeight(volumeKg, input.units, 0)} volume`,
   ]
 
   const durationMin = positiveWhole(input.durationMin)
@@ -190,7 +191,7 @@ export function buildPlannedWorkoutReport(input: PlannedWorkoutReportInput): str
   const lines = [
     input.workoutName,
     input.statusLabel,
-    `${input.exercises.length} exercises - planned prescriptions`,
+    `${plural(input.exercises.length, 'exercise')} - planned prescriptions`,
   ]
   if (input.exercises.length === 0) lines.push('', 'No exercises planned.')
   for (const [index, exercise] of input.exercises.entries()) {

@@ -1,6 +1,7 @@
 // Achievements — total workouts, current weekly streak, this-week goal progress, and
 // milestone badges. Derived from completed workouts; pure and testable.
 import type { Workout } from '../types'
+import { plural } from '../lib/plural'
 
 const DAYS_PER_WEEK = 7
 
@@ -90,8 +91,8 @@ export function computeAchievements(
   for (const m of cfg.workoutMilestones) {
     badges.push({
       id: `w${m}`,
-      label: `${m} workout${m > 1 ? 's' : ''}`,
-      detail: `Log ${m} workouts`,
+      label: plural(m, 'workout'),
+      detail: `Log ${plural(m, 'workout')}`,
       earned: total >= m,
     })
   }
@@ -104,7 +105,7 @@ export function computeAchievements(
     })
   }
   if (opts.prCount && opts.prCount > 0) {
-    badges.push({ id: 'pr', label: `${opts.prCount} PRs`, detail: 'Personal records set', earned: true })
+    badges.push({ id: 'pr', label: plural(opts.prCount, 'PR'), detail: 'Personal records set', earned: true })
   }
 
   return {
