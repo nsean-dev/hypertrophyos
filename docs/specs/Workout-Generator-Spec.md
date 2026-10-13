@@ -51,6 +51,8 @@ The normal Generate Workout entry point chooses candidates from the training spl
 ids instead; this bypasses split-day selection while preserving every later generator stage.
 The picker does not persist a new plan or alter weekly targets. It creates one generated
 session named from the selected muscles (for example, `Chest + Triceps Workout`).
+Picker chips show each canonical muscle's recovery percentage when available; long muscle labels
+wrap beside the percentage on narrow phones.
 
 Workout Home may also supply transient controls for a Pick Muscles session: a positive
 10–180-minute duration, a selected equipment list, or bodyweight-only mode. The generator

@@ -1442,7 +1442,7 @@ function MusclePickerChips({
             onClick={() => onToggle(muscle.id)}
             className="w-full justify-between gap-2"
           >
-            <span className="truncate">{muscle.name}</span>
+            <span className="min-w-0 flex-1 wrap-break-word">{muscle.name}</span>
             {rounded != null && (
               <span aria-hidden="true" className={`shrink-0 text-xs font-normal ${recovering ? 'text-warning' : 'text-muted-deep'}`}>
                 {rounded}%
