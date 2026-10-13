@@ -692,7 +692,8 @@ First program UI should stay utilitarian:
 - Training-day selectors in onboarding, My Plan, and program authoring wrap into a four-column grid
   on narrow phones, with 44px minimum-width touch targets; wider layouts use one seven-day row.
 - Muscle focus increment/decrement controls in My Plan and program editors have at least 44px
-  touch targets on phones while keeping their compact desktop sizing.
+  touch targets on phones while keeping their compact desktop sizing. Focus-muscle labels wrap
+  within narrow rows so they remain readable beside the weighted point controls.
 - Program creation also offers a build-from-scratch shell. Its day editor can append blank days and
   known exercise slots before using the existing prescription editor to set sets, reps, load, RIR,
   rest, set type, tempo, and progression fields.
