@@ -29,6 +29,7 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-10-11 — Saved workout editor name wrapping:** keep long exercise names readable while editing templates on phones.
 - **2026-10-11 — Target muscle name wrapping:** keep longer muscle labels and weekly totals visible on phones.
 - **2026-10-11 — Active exercise name wrapping:** keep activity-card and superset-picker names readable on phones.
 - **2026-10-11 — Program template name wrapping:** show full saved-workout names when building a program on iPhone.
