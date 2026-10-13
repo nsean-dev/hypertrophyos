@@ -378,7 +378,7 @@ case-insensitive. Search narrows the existing paged row list and count; the cale
 totals, and badges continue to use the complete history. Matching result counts are announced to
 assistive technology. A no-match status offers a clear-search action, and the visible-row limit
 resets when the query changes. Workout titles wrap inside narrow history cards so the date remains
-visible.
+visible, and the exercise preview wraps so the up-to-three names remain readable.
 
 ## Verification
 
