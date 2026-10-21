@@ -33,6 +33,15 @@ describe('external workout CSV preview', () => {
     expect(set).toMatchObject({ setType: 'amrap', hitFailure: true, rir: 0 })
   })
 
+  it('honors a labeled Strong weight column over the fallback unit selection', () => {
+    const labeledKg = STRONG.replace('Set Order,Weight,Reps', 'Set Order,Weight (kg),Reps')
+    const labeledLb = STRONG.replace('Set Order,Weight,Reps', 'Set Order,Weight (lbs),Reps')
+    expect(previewExternalWorkoutCsv(labeledKg, 'lb').needsStrongWeightUnit).toBe(false)
+    expect(previewExternalWorkoutCsv(labeledKg, 'lb').sessions[1].exercises[0].rows[0].weightKg).toBe(100)
+    expect(previewExternalWorkoutCsv(labeledLb, 'kg').sessions[1].exercises[0].rows[0].weightKg)
+      .toBeCloseTo(45.359237, 6)
+  })
+
   it('rejects unknown formats and files with no valid logged set', () => {
     expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong or Hevy/i)
     expect(() => previewExternalWorkoutCsv('Date,Workout Name,Exercise Name,Set Order,Weight,Reps\n2026-10-12,Push,Bench,1,-100,8'))

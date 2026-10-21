@@ -130,6 +130,7 @@ export function previewExternalWorkoutCsv(text: string, strongWeightUnit: Strong
   })
   const source = sourceFromHeaders(headers)
   const strongWeight = column(headers, 'weightkg', 'weightlbs', 'weightlb', 'weight')
+  const strongWeightHeader = key(headerFields[strongWeight] ?? '')
   const needsStrongWeightUnit = source === 'Strong' && headers.has('weight')
   const sessions = new Map<string, GroupedSession>()
   let rowsSkipped = 0
@@ -162,7 +163,9 @@ export function previewExternalWorkoutCsv(text: string, strongWeightUnit: Strong
       : column(headers, 'distance')))
     const rawUnit = source === 'Hevy'
       ? key(headerFields[hevyWeightColumn] ?? '') === 'weightlbs' ? 'lb' : 'kg'
-      : cell(fields, column(headers, 'weightunit')) || (headers.has('weightlbs') || headers.has('weightlb') ? 'lb' : strongWeightUnit)
+      : strongWeightHeader === 'weightkg' ? 'kg'
+        : strongWeightHeader === 'weightlbs' || strongWeightHeader === 'weightlb' ? 'lb'
+          : cell(fields, column(headers, 'weightunit')) || strongWeightUnit
     const distanceUnit = source === 'Hevy'
       ? (key(headerFields[hevyDistanceColumn] ?? '') === 'distancemiles' ? 'mi'
         : key(headerFields[hevyDistanceColumn] ?? '') === 'distancemeters' ? 'm' : 'km')
