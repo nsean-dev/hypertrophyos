@@ -1,4 +1,4 @@
-import { findExerciseByName } from '../db/content'
+import { findExerciseByName, getExercise } from '../db/content'
 import { dayKey, parseExportDate, splitCsvLine, splitCsvRecords, type GroupedSession, type ParsedSetRow } from './csv'
 import { parseNonNegative } from './num'
 import { lbToKg } from './units'
@@ -15,6 +15,46 @@ export interface ExternalWorkoutPreview {
   rowsSkipped: number
   /** Strong's unlabeled Weight column uses the selected unit. */
   needsStrongWeightUnit: boolean
+}
+
+/** Explicit choices made while reviewing names that the library could not identify. */
+export type ExternalExerciseMatches = ReadonlyMap<string, string>
+
+/** Apply user-selected library ids without changing the parsed file or guessing a movement. */
+export function applyExternalExerciseMatches(
+  preview: ExternalWorkoutPreview,
+  matches: ExternalExerciseMatches,
+): ExternalWorkoutPreview {
+  if (matches.size === 0) return preview
+  const unresolved = new Set(preview.unmatchedExercises)
+  const targetIds = new Map<string, string>()
+  for (const [sourceName, exerciseId] of matches) {
+    if (!unresolved.has(sourceName)) throw new Error(`Exercise name is not waiting for a match: ${sourceName}`)
+    const target = getExercise(exerciseId)
+    if (!target) throw new Error(`Selected exercise is no longer in the library: ${sourceName}`)
+    targetIds.set(sourceName, target.id)
+  }
+
+  let newlyMatchedSets = 0
+  const sessions = preview.sessions.map((session) => ({
+    ...session,
+    exercises: session.exercises.map((exercise) => {
+      const exerciseId = targetIds.get(exercise.name)
+      if (!exerciseId) return exercise
+      newlyMatchedSets += exercise.rows.length
+      return {
+        ...exercise,
+        exerciseId,
+        rows: exercise.rows.map((row) => ({ ...row, exerciseId })),
+      }
+    }),
+  }))
+  return {
+    ...preview,
+    sessions,
+    matchedSets: preview.matchedSets + newlyMatchedSets,
+    unmatchedExercises: preview.unmatchedExercises.filter((name) => !matches.has(name)),
+  }
 }
 
 const MAX_CSV_CHARACTERS = 20 * 1024 * 1024

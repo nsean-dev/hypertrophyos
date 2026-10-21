@@ -32,8 +32,13 @@ in Settings. These are workout-history exports, not routine or full-account back
   device's local time zone; date-only values use local noon. Multiple sessions on one day remain
   separate by start, end, and title. Export order determines exercise and set order.
 - Reps, load, distance, duration, and calendar dates are validated. The preview counts malformed
-  rows and names that cannot be matched. Unmatched sets are skipped only after the user confirms.
-  A user can create a custom exercise with an exact matching name and preview the file again.
+  rows and names that cannot be matched automatically. For each unknown name, the user can search
+  the local exercise library and explicitly select the same movement. The preview then counts those
+  sets as ready to import. One selection applies to every occurrence of that source name in the file.
+  Choices are temporary for this import and do not create aliases or change the library. Names left
+  unmatched are skipped only after confirmation. Long unmatched-name lists show the first 50
+  matching names with a search box so every name remains reachable. A user can also create a custom
+  exercise with an exact matching name and preview the file again.
 - `RPE` from 1 through 10 becomes `RIR = 10 - RPE`; Hevy `failure` also sets `hitFailure`.
   Hevy `warmup` and `dropset` map to the corresponding logged-set types. Strength load is stored
   in kilograms and distance in metres.
@@ -42,7 +47,9 @@ in Settings. These are workout-history exports, not routine or full-account back
 ## Persistence and limits
 
 The same transaction and duplicate guard used by HypertrophyOS CSV adds matched workouts, exercise
-slots, and logged sets. A repeated import skips matching existing sets, and an import failure rolls
+slots, and logged sets. An explicit match stores the selected library exercise id while preserving
+the imported set values; a removed/stale target is rejected before writing. A repeated import with
+the same choices skips matching existing sets, and an import failure rolls
 back the entire write. Source records drive recovery, targets, strength, and history immediately;
 the complete JSON backup includes them. Clear imported workouts removes all workouts marked as
 imported, including older HypertrophyOS CSV imports.
@@ -51,4 +58,4 @@ CSV exports do not include saved routines or progress photos. Strong workout not
 descriptions are not stored because `Workout` has no note field. FitNotes iOS set notes are kept;
 workout titles and start/end times are unavailable in its CSV. Superset metadata is not rebuilt
 from these files. Unmatched exercises are never guessed into a muscle group because custom
-exercises require an explicit primary group. This change does not alter Dexie or backup versions.
+exercises require an explicit primary group. Explicit matching does not alter Dexie or backup versions.

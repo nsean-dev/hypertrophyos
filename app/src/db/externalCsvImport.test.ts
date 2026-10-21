@@ -64,4 +64,23 @@ describe('external workout import', () => {
     expect((await db.exerciseSets.toArray()).map((set) => set.distanceM).sort((a, b) => (a ?? 0) - (b ?? 0)))
       .toEqual([5000, 6000])
   })
+
+  it('imports a user-matched name under the selected exercise and guards its duplicates', async () => {
+    const matches = new Map([['Unknown Lift', 'Barbell_Bench_Press_-_Medium_Grip']])
+    const first = await importExternalWorkoutCsv(FITNOTES, 'kg', matches)
+    expect(first).toMatchObject({ setsImported: 3, unmatchedExercises: [], duplicateSetsSkipped: 0 })
+    const wes = await db.workoutExercises.toArray()
+    expect(wes).toHaveLength(2)
+    expect(wes.every((we) => we.exerciseId === 'Barbell_Bench_Press_-_Medium_Grip')).toBe(true)
+
+    const second = await importExternalWorkoutCsv(FITNOTES, 'kg', matches)
+    expect(second).toMatchObject({ workoutsCreated: 0, setsImported: 0, duplicateSetsSkipped: 3 })
+    expect(await db.exerciseSets.count()).toBe(3)
+  })
+
+  it('rejects a stale mapping before writing any workout', async () => {
+    await expect(importExternalWorkoutCsv(FITNOTES, 'kg', new Map([['Unknown Lift', 'missing-id']])))
+      .rejects.toThrow(/no longer in the library/)
+    expect(await db.workouts.count()).toBe(0)
+  })
 })

@@ -22,7 +22,7 @@ const mocks = vi.hoisted(() => ({
   ) | undefined,
   clearImportedWorkouts: vi.fn<() => Promise<number>>(),
   importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
-  importExternal: vi.fn<(text: string, unit: 'kg' | 'lb') => Promise<ImportResult>>(),
+  importExternal: vi.fn<(text: string, unit: 'kg' | 'lb', matches: ReadonlyMap<string, string>) => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
   clearOfflinePhotos: vi.fn<
     () => Promise<{ removed: number; unsupported: boolean }>
@@ -90,8 +90,15 @@ vi.mock('../../lib/offlineImages', () => ({
 }))
 
 vi.mock('../../db/content', () => ({
-  EXERCISES: [{ id: 'exercise-1' }],
+  EXERCISES: [
+    { id: 'exercise-1', name: 'Bench Press (Barbell)', equipment: 'barbell', category: 'strength' },
+    { id: 'exercise-2', name: 'Bicycling, Stationary', equipment: 'machine', category: 'cardio' },
+  ],
   findExerciseByName: (name: string) => name === 'Bench Press (Barbell)' ? { id: 'exercise-1' } : undefined,
+  getExercise: (id: string) => id === 'exercise-1'
+    ? { id, name: 'Bench Press (Barbell)' }
+    : id === 'exercise-2' ? { id, name: 'Bicycling, Stationary' } : undefined,
+  normalizeSearchText: (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(),
 }))
 
 vi.mock('../../ui/hooks', () => ({
@@ -732,7 +739,7 @@ describe('Settings backup controls', () => {
     expect(mocks.importExternal).not.toHaveBeenCalled()
 
     await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
-    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'lb'))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'lb', new Map()))
     expect(await screen.findByText('Imported 1 set across 1 workout.')).toBeVisible()
   })
 
@@ -747,6 +754,39 @@ describe('Settings backup controls', () => {
     expect(mocks.importExternal).not.toHaveBeenCalled()
   })
 
+  it('lets an unmatched exercise be mapped in preview before importing its sets', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const csv = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2026-10-12 07:00:00,Push,45m,Mystery Lift,1,100,8'
+    await user.upload(getExternalCsvInput(container), new File([csv], 'strong.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/0 sets match the exercise library/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Match Mystery Lift' }))
+    await user.type(screen.getByLabelText('Search library exercise for Mystery Lift'), 'bench press')
+    await user.click(screen.getByRole('button', { name: /Bench Press \(Barbell\)/ }))
+    expect(screen.getByText(/1 set matches the exercise library/)).toBeVisible()
+    expect(screen.getByText('Mystery Lift → Bench Press (Barbell)')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(
+      csv, 'kg', new Map([['Mystery Lift', 'exercise-1']]),
+    ))
+  })
+
+  it('can find an unknown exercise beyond the first 50 names in a large preview', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const header = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps'
+    const rows = Array.from({ length: 60 }, (_, index) =>
+      `2026-10-12 07:00:00,Push,45m,Mystery Lift ${index + 1},${index + 1},100,8`)
+    await user.upload(getExternalCsvInput(container), new File([[header, ...rows].join('\n')], 'strong.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/60 exercise names need a match/)).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Match Mystery Lift 59' })).not.toBeInTheDocument()
+    await user.type(screen.getByLabelText('Find an unmatched exercise'), 'Mystery Lift 59')
+    expect(screen.getByRole('button', { name: 'Match Mystery Lift 59' })).toBeVisible()
+  })
+
   it('previews a FitNotes iOS workout and imports only after confirmation', async () => {
     const user = userEvent.setup()
     const { container } = render(<Settings />)
@@ -757,7 +797,7 @@ describe('Settings backup controls', () => {
     expect(screen.queryByLabelText('Weight unit in this Strong CSV')).not.toBeInTheDocument()
     expect(mocks.importExternal).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
-    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg'))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg', new Map()))
   })
 
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {

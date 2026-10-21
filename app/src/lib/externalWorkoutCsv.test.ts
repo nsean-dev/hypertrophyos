@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { previewExternalWorkoutCsv } from './externalWorkoutCsv'
+import { applyExternalExerciseMatches, previewExternalWorkoutCsv } from './externalWorkoutCsv'
 
 const STRONG = `Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,Distance,Seconds,Notes,Workout Notes,RPE
 2026-10-12 07:00:00,Push A,45m,Bench Press (Barbell),1,100,8,,,"steady, controlled",,8
@@ -67,6 +67,23 @@ describe('external workout CSV preview', () => {
     expect(preview.sessions[1].exercises[0].rows.map((row) => row.weightKg)).toEqual([
       80, expect.closeTo(79.999, 2),
     ])
+  })
+
+  it('counts an explicit exercise choice while retaining the source name and set values', () => {
+    const original = previewExternalWorkoutCsv(FITNOTES)
+    const mapped = applyExternalExerciseMatches(original, new Map([['Unknown Ride', 'Bicycling_Stationary']]))
+    expect(original.unmatchedExercises).toEqual(['Unknown Ride'])
+    expect(original.matchedSets).toBe(3)
+    expect(mapped.unmatchedExercises).toEqual([])
+    expect(mapped.matchedSets).toBe(4)
+    expect(mapped.sessions[0].exercises[1]).toMatchObject({ name: 'Unknown Ride', exerciseId: 'Bicycling_Stationary' })
+    expect(mapped.sessions[0].exercises[1].rows[0]).toMatchObject({
+      exercise: 'Unknown Ride', exerciseId: 'Bicycling_Stationary', durationS: 1200,
+    })
+    expect(() => applyExternalExerciseMatches(original, new Map([['Not in file', 'Bicycling_Stationary']])))
+      .toThrow(/not waiting for a match/)
+    expect(() => applyExternalExerciseMatches(original, new Map([['Unknown Ride', 'missing-id']])))
+      .toThrow(/no longer in the library/)
   })
 
   it('keeps weight and time together and rejects invalid FitNotes iOS times', () => {

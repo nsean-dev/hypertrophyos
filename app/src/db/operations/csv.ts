@@ -85,7 +85,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
     const sessionSets: ExerciseSet[] = []
     let orderIndex = 0
     for (const ex of session.exercises) {
-      const match = findExerciseByName(ex.name)
+      const match = ex.exerciseId ? getExerciseContent(ex.exerciseId) : findExerciseByName(ex.name)
       if (!match) {
         unmatched.add(ex.name)
         continue
@@ -167,7 +167,7 @@ export async function importGroupedWorkoutSessions(sessions: GroupedSession[], r
     }
     let duplicateSetsSkipped = 0
     const freshRow = (r: ParsedSetRow): boolean => {
-      const match = findExerciseByName(r.exercise)
+      const match = r.exerciseId ? getExerciseContent(r.exerciseId) : findExerciseByName(r.exercise)
       if (!match) return true
       const identity = setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, r.distanceM, effectiveSetType(r), r.side)
       const existingCount = existingSetCounts.get(identity) ?? 0
