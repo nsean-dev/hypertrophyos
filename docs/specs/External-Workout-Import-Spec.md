@@ -1,0 +1,46 @@
+# Strong and Hevy workout CSV import
+
+## Scope
+
+Settings accepts completed-workout CSV exports from Strong and Hevy in addition to the existing
+HypertrophyOS CSV. Strong and Hevy are detected by their column headers; an unknown file is rejected
+before writing. Source files stay on the device. The user sees a preview and explicitly confirms
+the additive import.
+
+Strong users can export workout history from Settings → Export Data. Hevy users can export workouts
+from Profile → Settings → Export & Import Data → Export Data. These are workout-history exports, not
+routine or full-account backups. See [Hevy's export instructions](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy)
+and [Hevy's Strong import guidance](https://help.hevyapp.com/hc/en-us/articles/35687878672663-Importing-Strong-Data-into-Hevy).
+
+## Parsing and review
+
+- Strong uses `Date`, `Workout Name`, `Exercise Name`, `Set Order`, and optional `Weight`, `Weight Unit`,
+  `Reps`, `Distance`, `Distance Unit`, `Seconds`, `Duration`, `Notes`, and `RPE` fields. If a Strong
+  `Weight` value has no unit on its row, the preview offers kg or lb, defaulting to kg. Explicit
+  per-row units and labeled weight columns take precedence.
+- Hevy uses `title`, `start_time`, `end_time`, `exercise_title`, `set_index`, `set_type`, and optional
+  `weight_kg` or `weight_lbs`, `reps`, `distance_km` or `distance_miles`, `duration_seconds`,
+  `exercise_notes`, and `rpe`. The unit is read from the column name.
+- Source dates with an offset retain their instant. Source dates without one use the importing
+  device's local time zone; date-only values use local noon. Multiple sessions on one day remain
+  separate by start, end, and title. Export order determines exercise and set order.
+- Reps, load, distance, duration, and calendar dates are validated. The preview counts malformed
+  rows and names that cannot be matched. Unmatched sets are skipped only after the user confirms.
+  A user can create a custom exercise with an exact matching name and preview the file again.
+- `RPE` from 1 through 10 becomes `RIR = 10 - RPE`; Hevy `failure` also sets `hitFailure`.
+  Hevy `warmup` and `dropset` map to the corresponding logged-set types. Strength load is stored
+  in kilograms and distance in metres.
+- Files are capped at 20 MB and 100,000 data rows. Preview does not mutate IndexedDB.
+
+## Persistence and limits
+
+The same transaction and duplicate guard used by HypertrophyOS CSV adds matched workouts, exercise
+slots, and logged sets. A repeated import skips matching existing sets, and an import failure rolls
+back the entire write. Source records drive recovery, targets, strength, and history immediately;
+the complete JSON backup includes them. Clear imported workouts removes all workouts marked as
+imported, including older HypertrophyOS CSV imports.
+
+CSV exports do not include saved routines or progress photos. Strong workout notes and Hevy workout
+descriptions are not stored because `Workout` has no note field. Superset metadata is not rebuilt
+from these files. Unmatched exercises are never guessed into a muscle group because custom
+exercises require an explicit primary group. This change does not alter Dexie or backup versions.

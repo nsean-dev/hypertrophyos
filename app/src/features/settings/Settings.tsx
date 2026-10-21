@@ -6,6 +6,7 @@ import { saveExportText } from '../../lib/saveExport'
 import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
 import {
   importWorkoutCsv,
+  importExternalWorkoutCsv,
   exportWorkoutsCsv,
   exportHypertrophyOSBackup,
   restoreHypertrophyOSBackup,
@@ -29,6 +30,7 @@ import {
   type StoragePersistenceStatus,
 } from '../../ui/storagePersistence'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
+import { previewExternalWorkoutCsv, type ExternalWorkoutPreview, type StrongWeightUnit } from '../../lib/externalWorkoutCsv'
 import { formatErrorMessage, reportError, surface, type ErrorAction } from '../../ui/errors'
 import {
   getPwaInstallState,
@@ -47,11 +49,18 @@ export default function Settings({
   const settings = useSettings()
   const native = isNativeApp()
   const fileRef = useRef<HTMLInputElement>(null)
+  const externalFileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
   const csvTriggerRef = useRef<HTMLButtonElement>(null)
+  const externalTriggerRef = useRef<HTMLButtonElement>(null)
   const backupTriggerRef = useRef<HTMLButtonElement>(null)
   const erasePendingRef = useRef(false)
   const [importing, setImporting] = useState(false)
+  const [externalImporting, setExternalImporting] = useState(false)
+  const [externalFocusRequest, setExternalFocusRequest] = useState(0)
+  const [strongWeightUnit, setStrongWeightUnit] = useState<StrongWeightUnit>('kg')
+  const [externalPending, setExternalPending] = useState<{ text: string; preview: ExternalWorkoutPreview } | null>(null)
+  const [externalMessage, setExternalMessage] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
   const [importFocusRequest, setImportFocusRequest] = useState(0)
   const [restoreFocusRequest, setRestoreFocusRequest] = useState(0)
@@ -87,6 +96,11 @@ export default function Settings({
     if (importing || importFocusRequest === 0) return
     csvTriggerRef.current?.focus()
   }, [importFocusRequest, importing])
+
+  useEffect(() => {
+    if (externalImporting || externalFocusRequest === 0) return
+    externalTriggerRef.current?.focus()
+  }, [externalFocusRequest, externalImporting])
 
   useEffect(() => {
     if (restoring || restoreFocusRequest === 0) return
@@ -130,6 +144,56 @@ export default function Settings({
     } finally {
       input.value = '' // always reset so the same file can be re-selected
       setImportFocusRequest((request) => request + 1)
+    }
+  }
+
+  async function onExternalFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    setExternalPending(null)
+    setExternalMessage(null)
+    setResult(null)
+    setMessage(null)
+    try {
+      if (file.size > 20 * 1024 * 1024) throw new Error('CSV exceeds the 20 MB import limit.')
+      const text = await file.text()
+      setExternalPending({ text, preview: previewExternalWorkoutCsv(text, strongWeightUnit) })
+    } catch (err) {
+      setExternalMessage(formatErrorMessage(err, 'Could not preview workout CSV'))
+      reportError(err, 'Could not preview workout CSV')
+    } finally {
+      input.value = ''
+      setExternalFocusRequest((request) => request + 1)
+    }
+  }
+
+  function changeStrongWeightUnit(unit: StrongWeightUnit) {
+    setStrongWeightUnit(unit)
+    if (!externalPending) return
+    try {
+      setExternalPending({ text: externalPending.text, preview: previewExternalWorkoutCsv(externalPending.text, unit) })
+      setExternalMessage(null)
+    } catch (err) {
+      setExternalPending(null)
+      setExternalMessage(formatErrorMessage(err, 'Could not preview workout CSV'))
+    }
+  }
+
+  async function confirmExternalImport() {
+    if (!externalPending || externalImporting || externalPending.preview.matchedSets === 0) return
+    setExternalImporting(true)
+    setExternalMessage(null)
+    try {
+      const imported = await importExternalWorkoutCsv(externalPending.text, strongWeightUnit)
+      setExternalPending(null)
+      setResult(imported)
+      setMessage(null)
+    } catch (err) {
+      setExternalMessage(formatErrorMessage(err, 'Import failed'))
+      reportError(err, 'Import failed')
+    } finally {
+      setExternalImporting(false)
     }
   }
 
@@ -448,8 +512,8 @@ export default function Settings({
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Data</h2>
         <p className="text-xs text-muted-deep">
-          Import a portable workout CSV{' '}
-          to populate your history, or export everything you've logged.
+          Import your HypertrophyOS workout CSV, or bring over completed workouts from Strong or Hevy.
+          Your existing history stays in place. Export a full backup before a large import.
         </p>
 
         <div className="flex flex-wrap gap-2">
@@ -489,6 +553,72 @@ export default function Settings({
           </Button>
         </div>
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
+
+        <div className="rounded-card border border-ink/[0.07] bg-surface p-3">
+          <p className="text-sm font-medium text-ink">Move history from Strong or Hevy</p>
+          <p className="mt-1 text-xs leading-5 text-muted-deep">
+            Export completed workouts as CSV in the other app, then choose that file here. You can review matches before anything is saved.
+          </p>
+          <Button
+            ref={externalTriggerRef}
+            variant="secondary"
+            size="md"
+            radius="card"
+            type="button"
+            onClick={() => externalFileRef.current?.click()}
+            disabled={externalImporting}
+            className="mt-3"
+          >
+            Choose Strong or Hevy CSV
+          </Button>
+          <input ref={externalFileRef} type="file" accept=".csv,text/csv" onChange={onExternalFile} className="hidden" />
+          {externalPending && (
+            <div className="mt-3 space-y-2 text-xs text-muted" aria-live="polite">
+              <p>
+                {externalPending.preview.source} export: {plural(externalPending.preview.sessions.length, 'workout')} and{' '}
+                {plural(externalPending.preview.setsFound, 'set')} found. {plural(externalPending.preview.matchedSets, 'set')}{' '}
+                {externalPending.preview.matchedSets === 1 ? 'matches' : 'match'} the exercise library.
+              </p>
+              {externalPending.preview.needsStrongWeightUnit && (
+                <label className="flex items-center gap-2">
+                  Weight unit in this Strong CSV
+                  <select
+                    value={strongWeightUnit}
+                    onChange={(event) => changeStrongWeightUnit(event.target.value as StrongWeightUnit)}
+                    className="rounded-lg border border-ink/10 bg-base-deep px-2 py-1.5 text-ink"
+                  >
+                    <option value="kg">kg</option>
+                    <option value="lb">lb</option>
+                  </select>
+                </label>
+              )}
+              {externalPending.preview.rowsSkipped > 0 && (
+                <p className="text-brand">{plural(externalPending.preview.rowsSkipped, 'malformed or empty row')} will be skipped.</p>
+              )}
+              {externalPending.preview.unmatchedExercises.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer text-brand">
+                    {plural(externalPending.preview.unmatchedExercises.length, 'exercise name')} could not be matched; their sets will be skipped
+                  </summary>
+                  <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
+                    {externalPending.preview.unmatchedExercises.map((name) => <li key={name}>{name}</li>)}
+                  </ul>
+                  <p className="mt-1">Create custom exercises with these names in the <Link to="/library" className="text-accent underline">Library</Link>, then preview this file again.</p>
+                </details>
+              )}
+              <p>Workout notes, routines, and photos are not in these workout CSVs. Sets are added to local history and can be removed with Clear imported workouts.</p>
+              <div className="flex flex-wrap gap-2">
+                <Button onClick={() => void confirmExternalImport()} disabled={externalImporting || externalPending.preview.matchedSets === 0}>
+                  {externalImporting ? 'Importing...' : 'Import matched sets'}
+                </Button>
+                <Button variant="secondary" size="md" radius="card" onClick={() => setExternalPending(null)} disabled={externalImporting}>
+                  Cancel
+                </Button>
+              </div>
+            </div>
+          )}
+          {externalMessage && <p role="status" className="mt-2 text-xs text-muted">{externalMessage}</p>}
+        </div>
 
         {message && <p className="text-xs text-muted">{message}</p>}
         {result && (

@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   ) | undefined,
   clearImportedWorkouts: vi.fn<() => Promise<number>>(),
   importCsv: vi.fn<(text: string) => Promise<ImportResult>>(),
+  importExternal: vi.fn<(text: string, unit: 'kg' | 'lb') => Promise<ImportResult>>(),
   restoreBackup: vi.fn<(text: string) => Promise<BackupRestoreResult>>(),
   clearOfflinePhotos: vi.fn<
     () => Promise<{ removed: number; unsupported: boolean }>
@@ -75,6 +76,7 @@ vi.mock('../../db/operations', () => ({
   exportHypertrophyOSBackup: mocks.exportBackup,
   exportWorkoutsCsv: mocks.exportCsv,
   importWorkoutCsv: mocks.importCsv,
+  importExternalWorkoutCsv: mocks.importExternal,
   restoreHypertrophyOSBackup: mocks.restoreBackup,
 }))
 
@@ -84,6 +86,7 @@ vi.mock('../../lib/offlineImages', () => ({
 
 vi.mock('../../db/content', () => ({
   EXERCISES: [{ id: 'exercise-1' }],
+  findExerciseByName: (name: string) => name === 'Bench Press (Barbell)' ? { id: 'exercise-1' } : undefined,
 }))
 
 vi.mock('../../ui/hooks', () => ({
@@ -132,6 +135,12 @@ function getCsvInput(container: HTMLElement): HTMLInputElement {
   return input
 }
 
+function getExternalCsvInput(container: HTMLElement): HTMLInputElement {
+  const inputs = container.querySelectorAll<HTMLInputElement>('input[type="file"][accept=".csv,text/csv"]')
+  if (!inputs[1]) throw new Error('External CSV file input was not rendered')
+  return inputs[1]
+}
+
 async function renderSettingsAndWaitForStorage() {
   const view = render(<Settings />)
   await waitFor(() => {
@@ -149,6 +158,13 @@ describe('Settings backup controls', () => {
     mocks.importCsv.mockReset().mockResolvedValue({
       workoutsCreated: 1,
       setsImported: 3,
+      unmatchedExercises: [],
+      rowsSkipped: 0,
+      duplicateSetsSkipped: 0,
+    })
+    mocks.importExternal.mockReset().mockResolvedValue({
+      workoutsCreated: 1,
+      setsImported: 1,
       unmatchedExercises: [],
       rowsSkipped: 0,
       duplicateSetsSkipped: 0,
@@ -696,6 +712,34 @@ describe('Settings backup controls', () => {
       expect(document.activeElement).toBe(trigger)
     })
     expect(input.value).toBe('')
+  })
+
+  it('previews Strong history before changing data and uses the selected weight unit on confirmation', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const csv = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2026-10-12 07:00:00,Push,45m,Bench Press (Barbell),1,100,8'
+
+    await user.upload(getExternalCsvInput(container), new File([csv], 'strong.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/Strong export: 1 workout and 1 set found/)).toBeVisible()
+    expect(mocks.importExternal).not.toHaveBeenCalled()
+    await user.selectOptions(screen.getByLabelText('Weight unit in this Strong CSV'), 'lb')
+    expect(mocks.importExternal).not.toHaveBeenCalled()
+
+    await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'lb'))
+    expect(await screen.findByText('Imported 1 set across 1 workout.')).toBeVisible()
+  })
+
+  it('does not offer to import an external CSV when every exercise name is unmatched', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const csv = 'Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps\n2026-10-12 07:00:00,Push,45m,Mystery Lift,1,100,8'
+    await user.upload(getExternalCsvInput(container), new File([csv], 'strong.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/0 sets match the exercise library/)).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Import matched sets' })).toBeDisabled()
+    expect(mocks.importExternal).not.toHaveBeenCalled()
   })
 
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {

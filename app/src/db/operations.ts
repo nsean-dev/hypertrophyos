@@ -23,4 +23,5 @@ export type { GymProfileInput, GymProfileSummary } from './operations/gymProfile
 export { normalizeWorkoutTemplateExport, parseWorkoutTemplateExportJson, normalizeProgramExport, parseProgramExportJson } from './operations/backupNormalize'
 export { normalizeHypertrophyOSBackup, parseHypertrophyOSBackupJson, exportHypertrophyOSBackup, restoreHypertrophyOSBackup } from './operations/backup'
 export { buildImportRecords, importWorkoutCsv, exportWorkoutsCsv, clearImportedWorkouts } from './operations/csv'
+export { importExternalWorkoutCsv } from './operations/externalCsv'
 export type { ImportResult } from './operations/csv'
