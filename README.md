@@ -11,7 +11,7 @@ IndexedDB storage.
 - Set logging with kg/lb display, RIR/failure effort, rest timer, and plate loading
 - Exercise library, history, recovery, strength, volume targets, body metrics, and PRs
 - Saved workouts and structured multi-week programs with portable JSON import/export
-- Full JSON backup/restore plus HypertrophyOS CSV import/export and Strong/Hevy workout CSV import
+- Full JSON backup/restore plus HypertrophyOS CSV import/export and Strong, Hevy, and FitNotes iOS workout CSV import
 - Installable PWA behavior for static self-hosting
 
 The product is intentionally local-first: the logged set is the source of truth,

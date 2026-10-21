@@ -3,7 +3,7 @@ import { dayKey, parseExportDate, splitCsvLine, splitCsvRecords, type GroupedSes
 import { parseNonNegative } from './num'
 import { lbToKg } from './units'
 
-export type ExternalWorkoutSource = 'Strong' | 'Hevy'
+export type ExternalWorkoutSource = 'Strong' | 'Hevy' | 'FitNotes iOS'
 export type StrongWeightUnit = 'kg' | 'lb'
 
 export interface ExternalWorkoutPreview {
@@ -97,6 +97,10 @@ function distanceMeters(value: number | null, unit: string): number | null | und
     case 'km': case 'kilometer': case 'kilometers': return value * 1000
     case 'mi': case 'mile': case 'miles': return value * 1609.344
     case 'm': case 'meter': case 'meters': return value
+    case 'cm': return value / 100
+    case 'in': return value * 0.0254
+    case 'ft': return value * 0.3048
+    case 'yd': return value * 0.9144
     default: return undefined
   }
 }
@@ -111,9 +115,96 @@ function weightKg(value: number | null, unit: string): number | null | undefined
 }
 
 function sourceFromHeaders(headers: Map<string, number>): ExternalWorkoutSource {
+  if (['date', 'exercise', 'category', 'weightkg', 'weightlbs', 'reps', 'distance', 'distanceunit', 'time', 'notes', 'kind']
+    .every((name) => headers.has(name))) return 'FitNotes iOS'
   if (['title', 'starttime', 'exercisetitle', 'setindex'].every((name) => headers.has(name))) return 'Hevy'
   if (['date', 'workoutname', 'exercisename', 'setorder'].every((name) => headers.has(name))) return 'Strong'
-  throw new Error('This is not a recognized Strong or Hevy workout CSV. Use the separate HypertrophyOS CSV import for this app’s exports.')
+  throw new Error('This is not a recognized Strong, Hevy, or FitNotes iOS workout CSV. Use the separate HypertrophyOS CSV import for this app’s exports.')
+}
+
+/** FitNotes iOS writes set time as MM:SS or HH:MM:SS, unlike Strong's workout duration. */
+function fitNotesSeconds(raw: string): number | null | undefined {
+  if (!raw.trim()) return null
+  const parts = raw.trim().split(':')
+  if ((parts.length !== 2 && parts.length !== 3) ||
+      !parts.every((part, index) => /^\d+$/.test(part) && (index === 0 || part.length === 2))) return undefined
+  const numbers = parts.map(Number)
+  if (numbers.slice(1).some((part) => part > 59)) return undefined
+  const seconds = parts.length === 2
+    ? numbers[0] * 60 + numbers[1]
+    : numbers[0] * 3600 + numbers[1] * 60 + numbers[2]
+  return Number.isSafeInteger(seconds) && seconds <= 86_400 ? seconds : undefined
+}
+
+function previewFitNotesIos(records: string[], headers: Map<string, number>, headerLength: number): ExternalWorkoutPreview {
+  const sessions = new Map<string, GroupedSession>()
+  const unmatched = new Set<string>()
+  let rowsSkipped = 0
+  let setsFound = 0
+  let matchedSets = 0
+
+  for (const record of records.slice(1)) {
+    const fields = splitCsvLine(record)
+    if (fields.length !== headerLength) { rowsSkipped++; continue }
+    const dateRaw = cell(fields, column(headers, 'date'))
+    const loggedAt = externalDate(dateRaw)
+    const name = cell(fields, column(headers, 'exercise'))
+    const note = cell(fields, column(headers, 'notes'))
+    const kind = cell(fields, column(headers, 'kind')).toLowerCase()
+    const kg = optionalNumber(cell(fields, column(headers, 'weightkg')))
+    const lbs = optionalNumber(cell(fields, column(headers, 'weightlbs')))
+    const reps = optionalNumber(cell(fields, column(headers, 'reps')))
+    const distance = optionalNumber(cell(fields, column(headers, 'distance')))
+    const distanceUnit = cell(fields, column(headers, 'distanceunit'))
+    const durationS = fitNotesSeconds(cell(fields, column(headers, 'time')))
+    const convertedWeight = lbs == null || lbs === undefined ? kg : kg == null ? lbToKg(lbs) : kg
+    const convertedDistance = distance === undefined ? undefined
+      : distance === 0 && !distanceUnit ? null : distanceMeters(distance, distanceUnit)
+    if (
+      loggedAt == null || !name || name.length > 200 || note.length > 10_000 ||
+      !/^[wrdt]{1,4}$/.test(kind) || new Set(kind).size !== kind.length ||
+      kg === undefined || lbs === undefined || reps === undefined ||
+      distance === undefined || durationS === undefined || convertedDistance === undefined ||
+      (kg != null && lbs != null && Math.abs(kg - lbToKg(lbs)) > 0.02) ||
+      (reps != null && (!Number.isInteger(reps) || reps > 1000)) ||
+      (convertedWeight != null && convertedWeight > 10_000) ||
+      (convertedDistance != null && convertedDistance > 1_000_000) ||
+      (kind.includes('r') && !(reps != null && reps > 0)) ||
+      (kind.includes('d') && !(convertedDistance != null && convertedDistance > 0)) ||
+      (kind.includes('t') && !(durationS != null && durationS > 0)) ||
+      !(reps != null && reps > 0 || convertedWeight != null && convertedWeight > 0 ||
+        durationS != null && durationS > 0 || convertedDistance != null && convertedDistance > 0)
+    ) { rowsSkipped++; continue }
+
+    const key = dayKey(loggedAt)
+    let session = sessions.get(key)
+    if (!session) {
+      session = { dayKey: key, loggedAt, completedAt: loggedAt, name: 'FitNotes Workout', exercises: [] }
+      sessions.set(key, session)
+    }
+    let exercise = session.exercises.find((item) => item.name === name)
+    if (!exercise) {
+      exercise = { name, rows: [] }
+      session.exercises.push(exercise)
+    }
+    exercise.rows.push({
+      date: dateRaw, loggedAt, exercise: name, reps: reps ?? null,
+      weightKg: convertedWeight ?? null, durationS: durationS ?? null,
+      distanceM: convertedDistance ?? null, incline: null, resistance: null,
+      isWarmup: false, note: note || null, multiplier: 1,
+      setType: reps == null && (convertedWeight == null || convertedWeight === 0) && durationS != null && durationS > 0
+        ? 'timed' : 'normal',
+    })
+    setsFound++
+    if (findExerciseByName(name)) matchedSets++
+    else unmatched.add(name)
+  }
+  if (setsFound === 0) throw new Error('No valid workout sets were found in this CSV.')
+  return {
+    source: 'FitNotes iOS', sessions: [...sessions.values()].sort((a, b) => b.loggedAt - a.loggedAt),
+    setsFound, matchedSets, unmatchedExercises: [...unmatched].sort(), rowsSkipped,
+    needsStrongWeightUnit: false,
+  }
 }
 
 /** Parse third-party workout history without touching the local database. */
@@ -129,6 +220,7 @@ export function previewExternalWorkoutCsv(text: string, strongWeightUnit: Strong
     if (normalized && !headers.has(normalized)) headers.set(normalized, index)
   })
   const source = sourceFromHeaders(headers)
+  if (source === 'FitNotes iOS') return previewFitNotesIos(records, headers, headerFields.length)
   const strongWeight = column(headers, 'weightkg', 'weightlbs', 'weightlb', 'weight')
   const strongWeightHeader = key(headerFields[strongWeight] ?? '')
   const needsStrongWeightUnit = source === 'Strong' && headers.has('weight')

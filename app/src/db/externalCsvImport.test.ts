@@ -10,6 +10,11 @@ Morning,"5 Jan 2026, 07:00","5 Jan 2026, 07:45",,Bench Press (Barbell),,,0,norma
 Evening,"5 Jan 2026, 18:00","5 Jan 2026, 18:45",,Bench Press (Barbell),,,0,normal,85,6,,,9
 Evening,"5 Jan 2026, 18:00","5 Jan 2026, 18:45",,Unknown Lift,,,0,normal,20,10,,,`
 
+const FITNOTES = `Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind
+2026-10-01,Bench Press (Barbell),Chest,80,,8,,,,First,wr
+2026-10-01,Bench Press (Barbell),Chest,80,,8,,,,Second,wr
+2026-10-01,Unknown Lift,Chest,20,,10,,,,,wr`
+
 describe('external workout import', () => {
   beforeEach(async () => {
     hydrateCustomExercises([])
@@ -32,5 +37,31 @@ describe('external workout import', () => {
     expect(second).toMatchObject({ workoutsCreated: 0, setsImported: 0, duplicateSetsSkipped: 2 })
     expect(await db.workouts.count()).toBe(2)
     expect(await db.exerciseSets.count()).toBe(2)
+  })
+
+  it('keeps repeated FitNotes iOS sets in one dated workout and skips them on re-import', async () => {
+    const first = await importExternalWorkoutCsv(FITNOTES)
+    expect(first).toMatchObject({
+      workoutsCreated: 1, setsImported: 2, unmatchedExercises: ['Unknown Lift'],
+      duplicateSetsSkipped: 0,
+    })
+    expect((await db.workouts.toArray()).map((workout) => workout.name)).toEqual(['FitNotes Workout'])
+    expect((await db.exerciseSets.toArray()).sort((a, b) => a.setIndex - b.setIndex).map((set) => set.note))
+      .toEqual(['First', 'Second'])
+
+    const second = await importExternalWorkoutCsv(FITNOTES)
+    expect(second).toMatchObject({ workoutsCreated: 0, setsImported: 0, duplicateSetsSkipped: 2 })
+    expect(await db.exerciseSets.count()).toBe(2)
+  })
+
+  it('adds a new cardio distance when FitNotes time and date match an existing set', async () => {
+    const header = 'Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind'
+    const row = (distance: number) =>
+      `2026-10-02,"Running, Treadmill",Cardio,,,,${distance},km,30:00,,dt`
+    await importExternalWorkoutCsv([header, row(5)].join('\n'))
+    const second = await importExternalWorkoutCsv([header, row(5), row(6)].join('\n'))
+    expect(second).toMatchObject({ workoutsCreated: 1, setsImported: 1, duplicateSetsSkipped: 1 })
+    expect((await db.exerciseSets.toArray()).map((set) => set.distanceM).sort((a, b) => (a ?? 0) - (b ?? 0)))
+      .toEqual([5000, 6000])
   })
 })

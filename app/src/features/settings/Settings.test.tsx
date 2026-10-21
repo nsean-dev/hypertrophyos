@@ -747,6 +747,19 @@ describe('Settings backup controls', () => {
     expect(mocks.importExternal).not.toHaveBeenCalled()
   })
 
+  it('previews a FitNotes iOS workout and imports only after confirmation', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const csv = 'Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind\n2026-10-01,Bench Press (Barbell),Chest,80,,8,,,,Paused,wr'
+    await user.upload(getExternalCsvInput(container), new File([csv], 'fitnotes.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/FitNotes iOS export: 1 workout and 1 set found/)).toBeVisible()
+    expect(screen.queryByLabelText('Weight unit in this Strong CSV')).not.toBeInTheDocument()
+    expect(mocks.importExternal).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg'))
+  })
+
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {
     const confirmMock = vi.fn().mockReturnValue(false)
     vi.stubGlobal('confirm', confirmMock)

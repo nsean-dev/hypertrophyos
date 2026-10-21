@@ -10,6 +10,16 @@ Push,"5 Jan 2026, 17:00","5 Jan 2026, 18:00",,Bench Press (Barbell),,,0,failure,
 Push,"5 Jan 2026, 17:00","5 Jan 2026, 18:00",,Mystery Lift,,,0,normal,20,10,,,
 Push,"32 Jan 2026, 17:00","32 Jan 2026, 18:00",,Bench Press (Barbell),,,1,normal,100,8,,,`
 
+const FITNOTES_HEADER = 'Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,Distance Unit,Time,Notes,Kind'
+const FITNOTES = [
+  FITNOTES_HEADER,
+  ['2026-10-01', 'Bench Press (Barbell)', 'Chest', '80', '', '8', '0', '', '', 'Paused', 'wr'].join(','),
+  ['2026-10-01', 'Bench Press (Barbell)', 'Chest', '', '176.37', '6', '', '', '', 'Backoff', 'wr'].join(','),
+  ['2026-10-02', '"Running, Treadmill"', 'Cardio', '', '', '', '5', 'km', '23:59', 'Easy', 'dt'].join(','),
+  ['2026-10-02', 'Unknown Ride', 'Cardio', '', '', '', '3000', 'ft', '00:20:00', '', 'dt'].join(','),
+  ['2026-10-02', 'Bench Press (Barbell)', 'Chest', '80', '500', '8', '', '', '', '', 'wr'].join(','),
+].join('\n')
+
 describe('external workout CSV preview', () => {
   it('keeps two Strong workouts on the same day separate and converts selected weight units', () => {
     const kg = previewExternalWorkoutCsv(STRONG)
@@ -42,8 +52,38 @@ describe('external workout CSV preview', () => {
       .toBeCloseTo(45.359237, 6)
   })
 
+  it('previews FitNotes iOS sets by day with kg, lb, distance, time, and unmatched names', () => {
+    const preview = previewExternalWorkoutCsv(FITNOTES)
+    expect(preview).toMatchObject({
+      source: 'FitNotes iOS', setsFound: 4, matchedSets: 3,
+      rowsSkipped: 1, needsStrongWeightUnit: false,
+    })
+    expect(preview.sessions).toHaveLength(2)
+    expect(preview.unmatchedExercises).toEqual(['Unknown Ride'])
+    expect(preview.sessions[0].exercises[0].rows[0]).toMatchObject({
+      durationS: 1439, distanceM: 5000, setType: 'timed', note: 'Easy',
+    })
+    expect(preview.sessions[0].exercises[1].rows[0].distanceM).toBeCloseTo(914.4)
+    expect(preview.sessions[1].exercises[0].rows.map((row) => row.weightKg)).toEqual([
+      80, expect.closeTo(79.999, 2),
+    ])
+  })
+
+  it('keeps weight and time together and rejects invalid FitNotes iOS times', () => {
+    const weightAndTime = [
+      FITNOTES_HEADER,
+      ['2026-10-03', 'Bench Press (Barbell)', 'Chest', '20', '', '', '', '', '01:30', '', 'wt'].join(','),
+    ].join('\n')
+    expect(previewExternalWorkoutCsv(weightAndTime).sessions[0].exercises[0].rows[0])
+      .toMatchObject({ weightKg: 20, durationS: 90, setType: 'normal' })
+    expect(() => previewExternalWorkoutCsv(weightAndTime.replace('01:30', '01:99')))
+      .toThrow(/No valid workout sets/)
+    expect(() => previewExternalWorkoutCsv(weightAndTime.replace(',wt', ',wr')))
+      .toThrow(/No valid workout sets/)
+  })
+
   it('rejects unknown formats and files with no valid logged set', () => {
-    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong or Hevy/i)
+    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, Hevy, or FitNotes iOS/i)
     expect(() => previewExternalWorkoutCsv('Date,Workout Name,Exercise Name,Set Order,Weight,Reps\n2026-10-12,Push,Bench,1,-100,8'))
       .toThrow(/no valid workout sets/i)
   })
