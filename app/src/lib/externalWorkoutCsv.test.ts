@@ -20,6 +20,19 @@ const FITNOTES = [
   ['2026-10-02', 'Bench Press (Barbell)', 'Chest', '80', '500', '8', '', '', '', '', 'wr'].join(','),
 ].join('\n')
 
+const FITNOTES_ANDROID_HEADER = 'Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment'
+const FITNOTES_ANDROID = [
+  FITNOTES_ANDROID_HEADER,
+  ['2026-10-03', 'Bench Press (Barbell)', 'Chest', '80', 'kg', '8', '', '', '', 'Main set'].join(','),
+  ['2026-10-03', 'Bench Press (Barbell)', 'Chest', '176.37', 'lbs', '6', '', '', '', 'Backoff'].join(','),
+  ['2026-10-03', 'Bench Press (Barbell)', 'Chest', '0', '', '10', '', '', '', 'Bodyweight'].join(','),
+  ['2026-10-04', '"Running, Treadmill"', 'Cardio', '', '', '', '3', 'mi', '30:00', 'Long run'].join(','),
+  ['2026-10-04', 'Unknown Ride', 'Cardio', '', '', '', '5', 'km', '20:00', ''].join(','),
+  ['2026-10-04', 'Bench Press (Barbell)', 'Chest', '100', '', '5', '', '', '', ''].join(','),
+  ['2026-10-04', 'Bench Press (Barbell)', 'Chest', '100', 'unknown', '5', '', '', '', ''].join(','),
+  ['2026-10-04', '"Running, Treadmill"', 'Cardio', '', '', '', '2', 'km', '00:99', ''].join(','),
+].join('\n')
+
 describe('external workout CSV preview', () => {
   it('keeps two Strong workouts on the same day separate and converts selected weight units', () => {
     const kg = previewExternalWorkoutCsv(STRONG)
@@ -69,6 +82,37 @@ describe('external workout CSV preview', () => {
     ])
   })
 
+  it('previews FitNotes Android row units, notes, and cardio while rejecting ambiguous units', () => {
+    const preview = previewExternalWorkoutCsv(FITNOTES_ANDROID)
+    expect(preview).toMatchObject({
+      source: 'FitNotes Android', setsFound: 5, matchedSets: 4,
+      rowsSkipped: 3, needsStrongWeightUnit: false,
+    })
+    expect(preview.sessions).toHaveLength(2)
+    expect(preview.unmatchedExercises).toEqual(['Unknown Ride'])
+    expect(preview.sessions[0].exercises[0].rows[0]).toMatchObject({
+      distanceM: expect.closeTo(4828.032), durationS: 1800, note: 'Long run', setType: 'timed',
+    })
+    expect(preview.sessions[1].exercises[0].rows.map((row) => row.weightKg)).toEqual([
+      80, expect.closeTo(79.999, 2), null,
+    ])
+    expect(preview.sessions[1].exercises[0].rows[0].note).toBe('Main set')
+  })
+
+  it('accepts a FitNotes Android export without the optional Comment column', () => {
+    const csv = [
+      FITNOTES_ANDROID_HEADER.replace(',Comment', ''),
+      '2026-10-03,Bench Press (Barbell),Chest,80,kg,8,,,',
+    ].join('\n')
+    expect(previewExternalWorkoutCsv(csv)).toMatchObject({ source: 'FitNotes Android', setsFound: 1, rowsSkipped: 0 })
+  })
+
+  it('converts a FitNotes Android weight explicitly labeled in stone', () => {
+    const csv = [FITNOTES_ANDROID_HEADER, '2026-10-03,Bench Press (Barbell),Chest,10,st,8,,,,'].join('\n')
+    const preview = previewExternalWorkoutCsv(csv)
+    expect(preview.sessions[0].exercises[0].rows[0].weightKg).toBeCloseTo(63.5029318, 6)
+  })
+
   it('counts an explicit exercise choice while retaining the source name and set values', () => {
     const original = previewExternalWorkoutCsv(FITNOTES)
     const mapped = applyExternalExerciseMatches(original, new Map([['Unknown Ride', 'Bicycling_Stationary']]))
@@ -100,7 +144,7 @@ describe('external workout CSV preview', () => {
   })
 
   it('rejects unknown formats and files with no valid logged set', () => {
-    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, Hevy, or FitNotes iOS/i)
+    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, Hevy, or FitNotes/i)
     expect(() => previewExternalWorkoutCsv('Date,Workout Name,Exercise Name,Set Order,Weight,Reps\n2026-10-12,Push,Bench,1,-100,8'))
       .toThrow(/no valid workout sets/i)
   })

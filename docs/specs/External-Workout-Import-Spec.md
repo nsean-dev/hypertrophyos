@@ -1,18 +1,21 @@
-# Strong, Hevy, and FitNotes iOS workout CSV import
+# Strong, Hevy, and FitNotes workout CSV import
 
 ## Scope
 
-Settings accepts completed-workout CSV exports from Strong, Hevy, and FitNotes iOS in addition to the existing
+Settings accepts completed-workout CSV exports from Strong, Hevy, FitNotes iOS, and FitNotes Android in addition to the existing
 HypertrophyOS CSV. The sources are detected by their column headers; an unknown file is rejected
 before writing. Source files stay on the device. The user sees a preview and explicitly confirms
 the additive import.
 
 Strong users can export workout history from Settings → Export Data. Hevy users can export workouts
 from Profile → Settings → Export & Import Data → Export Data. FitNotes iOS users can choose Export CSV
-in Settings. These are workout-history exports, not routine or full-account backups. See
+in Settings. FitNotes Android users can choose Settings → Backup/Export → Spreadsheet Export and save
+the workout CSV. These are workout-history exports, not routine or full-account backups. See
 [Hevy's export instructions](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy),
 [Hevy's Strong import guidance](https://help.hevyapp.com/hc/en-us/articles/35687878672663-Importing-Strong-Data-into-Hevy), and
-[FitNotes iOS CSV format](https://www.getfitnotes.com/docs/migrate-from-other-apps.html).
+[FitNotes iOS CSV format](https://www.getfitnotes.com/docs/migrate-from-other-apps.html),
+[FitNotes Android export instructions](https://www.fitnotesapp.com/settings/), and
+[a documented Android CSV layout](https://github.com/stoyanov-x/fitnotes-research).
 
 ## Parsing and review
 
@@ -28,6 +31,12 @@ in Settings. These are workout-history exports, not routine or full-account back
   local noon, named “FitNotes Workout”; the CSV has no session title or time of day. Both weight
   columns are accepted when they agree after conversion. Set time reads `MM:SS` or `HH:MM:SS`;
   distance units include metres, centimetres, kilometres, inches, feet, yards, and miles.
+- FitNotes Android uses `Date`, `Exercise`, `Category`, `Weight`, `Weight Unit`, `Reps`, `Distance`,
+  `Distance Unit`, `Time`, and optional `Comment`. Each nonzero weight or distance needs its own
+  recognized unit; an ambiguous row is skipped and counted in preview, never assumed to be kg.
+  Weight units include kg, pounds, and stone (14 pounds); distance units share the iOS conversions.
+  Its date-only sets form one workout per day, as with FitNotes iOS. `Comment` becomes a set note.
+  This layout is based on published Android export research and still needs a real-device fixture.
 - Source dates with an offset retain their instant. Source dates without one use the importing
   device's local time zone; date-only values use local noon. Multiple sessions on one day remain
   separate by start, end, and title. Export order determines exercise and set order.
@@ -55,7 +64,7 @@ the complete JSON backup includes them. Clear imported workouts removes all work
 imported, including older HypertrophyOS CSV imports.
 
 CSV exports do not include saved routines or progress photos. Strong workout notes and Hevy workout
-descriptions are not stored because `Workout` has no note field. FitNotes iOS set notes are kept;
+descriptions are not stored because `Workout` has no note field. FitNotes set notes are kept;
 workout titles and start/end times are unavailable in its CSV. Superset metadata is not rebuilt
 from these files. Unmatched exercises are never guessed into a muscle group because custom
 exercises require an explicit primary group. Explicit matching does not alter Dexie or backup versions.

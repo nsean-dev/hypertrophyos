@@ -15,6 +15,11 @@ const FITNOTES = `Date,Exercise,Category,Weight (kg),Weight (lbs),Reps,Distance,
 2026-10-01,Bench Press (Barbell),Chest,80,,8,,,,Second,wr
 2026-10-01,Unknown Lift,Chest,20,,10,,,,,wr`
 
+const FITNOTES_ANDROID = `Date,Exercise,Category,Weight,Weight Unit,Reps,Distance,Distance Unit,Time,Comment
+2026-10-01,Bench Press (Barbell),Chest,80,kg,8,,,,First
+2026-10-01,Bench Press (Barbell),Chest,176.37,lbs,8,,,,Second
+2026-10-01,Unknown Lift,Chest,20,kg,10,,,,`
+
 describe('external workout import', () => {
   beforeEach(async () => {
     hydrateCustomExercises([])
@@ -52,6 +57,22 @@ describe('external workout import', () => {
     const second = await importExternalWorkoutCsv(FITNOTES)
     expect(second).toMatchObject({ workoutsCreated: 0, setsImported: 0, duplicateSetsSkipped: 2 })
     expect(await db.exerciseSets.count()).toBe(2)
+  })
+
+  it('adds FitNotes Android sets with converted load and guards duplicates on re-import', async () => {
+    const first = await importExternalWorkoutCsv(FITNOTES_ANDROID)
+    expect(first).toMatchObject({
+      workoutsCreated: 1, setsImported: 2, unmatchedExercises: ['Unknown Lift'],
+      duplicateSetsSkipped: 0,
+    })
+    expect((await db.workouts.toArray()).map((workout) => workout.name)).toEqual(['FitNotes Workout'])
+    const sets = (await db.exerciseSets.toArray()).sort((a, b) => a.setIndex - b.setIndex)
+    expect(sets.map((set) => set.note)).toEqual(['First', 'Second'])
+    expect(sets[0].weightKg).toBe(80)
+    expect(sets[1].weightKg).toBeCloseTo(80, 2)
+
+    const second = await importExternalWorkoutCsv(FITNOTES_ANDROID)
+    expect(second).toMatchObject({ workoutsCreated: 0, setsImported: 0, duplicateSetsSkipped: 2 })
   })
 
   it('adds a new cardio distance when FitNotes time and date match an existing set', async () => {

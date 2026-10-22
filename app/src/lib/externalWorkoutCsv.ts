@@ -3,7 +3,7 @@ import { dayKey, parseExportDate, splitCsvLine, splitCsvRecords, type GroupedSes
 import { parseNonNegative } from './num'
 import { lbToKg } from './units'
 
-export type ExternalWorkoutSource = 'Strong' | 'Hevy' | 'FitNotes iOS'
+export type ExternalWorkoutSource = 'Strong' | 'Hevy' | 'FitNotes iOS' | 'FitNotes Android'
 export type StrongWeightUnit = 'kg' | 'lb'
 
 export interface ExternalWorkoutPreview {
@@ -150,6 +150,7 @@ function weightKg(value: number | null, unit: string): number | null | undefined
   switch (unit.toLowerCase()) {
     case 'kg': case 'kgs': case 'kilogram': case 'kilograms': return value
     case 'lb': case 'lbs': case 'pound': case 'pounds': return lbToKg(value)
+    case 'st': case 'stone': case 'stones': return lbToKg(value * 14)
     default: return undefined
   }
 }
@@ -157,12 +158,14 @@ function weightKg(value: number | null, unit: string): number | null | undefined
 function sourceFromHeaders(headers: Map<string, number>): ExternalWorkoutSource {
   if (['date', 'exercise', 'category', 'weightkg', 'weightlbs', 'reps', 'distance', 'distanceunit', 'time', 'notes', 'kind']
     .every((name) => headers.has(name))) return 'FitNotes iOS'
+  if (['date', 'exercise', 'category', 'weight', 'weightunit', 'reps', 'distance', 'distanceunit', 'time']
+    .every((name) => headers.has(name))) return 'FitNotes Android'
   if (['title', 'starttime', 'exercisetitle', 'setindex'].every((name) => headers.has(name))) return 'Hevy'
   if (['date', 'workoutname', 'exercisename', 'setorder'].every((name) => headers.has(name))) return 'Strong'
-  throw new Error('This is not a recognized Strong, Hevy, or FitNotes iOS workout CSV. Use the separate HypertrophyOS CSV import for this app’s exports.')
+  throw new Error('This is not a recognized Strong, Hevy, or FitNotes workout CSV. Use the separate HypertrophyOS CSV import for this app’s exports.')
 }
 
-/** FitNotes iOS writes set time as MM:SS or HH:MM:SS, unlike Strong's workout duration. */
+/** FitNotes writes set time as MM:SS or HH:MM:SS, unlike Strong's workout duration. */
 function fitNotesSeconds(raw: string): number | null | undefined {
   if (!raw.trim()) return null
   const parts = raw.trim().split(':')
@@ -247,6 +250,71 @@ function previewFitNotesIos(records: string[], headers: Map<string, number>, hea
   }
 }
 
+function previewFitNotesAndroid(records: string[], headers: Map<string, number>, headerLength: number): ExternalWorkoutPreview {
+  const sessions = new Map<string, GroupedSession>()
+  const unmatched = new Set<string>()
+  let rowsSkipped = 0
+  let setsFound = 0
+  let matchedSets = 0
+
+  for (const record of records.slice(1)) {
+    const fields = splitCsvLine(record)
+    if (fields.length !== headerLength) { rowsSkipped++; continue }
+    const dateRaw = cell(fields, column(headers, 'date'))
+    const loggedAt = externalDate(dateRaw)
+    const name = cell(fields, column(headers, 'exercise'))
+    const note = cell(fields, column(headers, 'comment'))
+    const rawWeight = optionalNumber(cell(fields, column(headers, 'weight')))
+    const weightUnit = cell(fields, column(headers, 'weightunit'))
+    const reps = optionalNumber(cell(fields, column(headers, 'reps')))
+    const rawDistance = optionalNumber(cell(fields, column(headers, 'distance')))
+    const distanceUnit = cell(fields, column(headers, 'distanceunit'))
+    const durationS = fitNotesSeconds(cell(fields, column(headers, 'time')))
+    // An unlabeled zero is an empty metric; never guess the unit of a positive value.
+    const convertedWeight = rawWeight === 0 && !weightUnit ? null : weightKg(rawWeight ?? null, weightUnit)
+    const convertedDistance = rawDistance === 0 && !distanceUnit ? null : distanceMeters(rawDistance ?? null, distanceUnit)
+    if (
+      loggedAt == null || !name || name.length > 200 || note.length > 10_000 ||
+      rawWeight === undefined || reps === undefined || rawDistance === undefined || durationS === undefined ||
+      convertedWeight === undefined || convertedDistance === undefined ||
+      (reps != null && (!Number.isInteger(reps) || reps > 1000)) ||
+      (convertedWeight != null && convertedWeight > 10_000) ||
+      (convertedDistance != null && convertedDistance > 1_000_000) ||
+      !(reps != null && reps > 0 || convertedWeight != null && convertedWeight > 0 ||
+        durationS != null && durationS > 0 || convertedDistance != null && convertedDistance > 0)
+    ) { rowsSkipped++; continue }
+
+    const key = dayKey(loggedAt)
+    let session = sessions.get(key)
+    if (!session) {
+      session = { dayKey: key, loggedAt, completedAt: loggedAt, name: 'FitNotes Workout', exercises: [] }
+      sessions.set(key, session)
+    }
+    let exercise = session.exercises.find((item) => item.name === name)
+    if (!exercise) {
+      exercise = { name, rows: [] }
+      session.exercises.push(exercise)
+    }
+    exercise.rows.push({
+      date: dateRaw, loggedAt, exercise: name, reps: reps ?? null,
+      weightKg: convertedWeight ?? null, durationS: durationS ?? null,
+      distanceM: convertedDistance ?? null, incline: null, resistance: null,
+      isWarmup: false, note: note || null, multiplier: 1,
+      setType: reps == null && (convertedWeight == null || convertedWeight === 0) && durationS != null && durationS > 0
+        ? 'timed' : 'normal',
+    })
+    setsFound++
+    if (findExerciseByName(name)) matchedSets++
+    else unmatched.add(name)
+  }
+  if (setsFound === 0) throw new Error('No valid workout sets were found in this CSV.')
+  return {
+    source: 'FitNotes Android', sessions: [...sessions.values()].sort((a, b) => b.loggedAt - a.loggedAt),
+    setsFound, matchedSets, unmatchedExercises: [...unmatched].sort(), rowsSkipped,
+    needsStrongWeightUnit: false,
+  }
+}
+
 /** Parse third-party workout history without touching the local database. */
 export function previewExternalWorkoutCsv(text: string, strongWeightUnit: StrongWeightUnit = 'kg'): ExternalWorkoutPreview {
   if (text.length > MAX_CSV_CHARACTERS) throw new Error('CSV exceeds the 20 MB import limit.')
@@ -261,6 +329,7 @@ export function previewExternalWorkoutCsv(text: string, strongWeightUnit: Strong
   })
   const source = sourceFromHeaders(headers)
   if (source === 'FitNotes iOS') return previewFitNotesIos(records, headers, headerFields.length)
+  if (source === 'FitNotes Android') return previewFitNotesAndroid(records, headers, headerFields.length)
   const strongWeight = column(headers, 'weightkg', 'weightlbs', 'weightlb', 'weight')
   const strongWeightHeader = key(headerFields[strongWeight] ?? '')
   const needsStrongWeightUnit = source === 'Strong' && headers.has('weight')
