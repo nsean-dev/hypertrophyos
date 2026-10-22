@@ -1,8 +1,8 @@
-# Strong, Hevy, and FitNotes workout CSV import
+# Strong, Hevy, Fitbod, and FitNotes workout CSV import
 
 ## Scope
 
-Settings accepts completed-workout CSV exports from Strong, Hevy, FitNotes iOS, and FitNotes Android in addition to the existing
+Settings accepts completed-workout CSV exports from Strong, Hevy, Fitbod, FitNotes iOS, and FitNotes Android in addition to the existing
 HypertrophyOS CSV. The sources are detected by their column headers; an unknown file is rejected
 before writing. Source files stay on the device. The user sees a preview and explicitly confirms
 the additive import.
@@ -10,12 +10,15 @@ the additive import.
 Strong users can export workout history from Settings → Export Data. Hevy users can export workouts
 from Profile → Settings → Export & Import Data → Export Data. FitNotes iOS users can choose Export CSV
 in Settings. FitNotes Android users can choose Settings → Backup/Export → Spreadsheet Export and save
-the workout CSV. These are workout-history exports, not routine or full-account backups. See
+the workout CSV. Fitbod users can choose Log → Settings → Export Workout Data. These are
+workout-history exports, not routine or full-account backups. See
 [Hevy's export instructions](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy),
 [Hevy's Strong import guidance](https://help.hevyapp.com/hc/en-us/articles/35687878672663-Importing-Strong-Data-into-Hevy), and
 [FitNotes iOS CSV format](https://www.getfitnotes.com/docs/migrate-from-other-apps.html),
 [FitNotes Android export instructions](https://www.fitnotesapp.com/settings/), and
-[a documented Android CSV layout](https://github.com/stoyanov-x/fitnotes-research).
+[a documented Android CSV layout](https://github.com/stoyanov-x/fitnotes-research),
+[a Fitbod CSV sample](https://changemap.co/ntl/reflect/task/10488-support-fitbod-csv-import-date/), and
+[a Fitbod export reader](https://github.com/rhnfzl/fitbod-report#input-data-format).
 
 ## Parsing and review
 
@@ -26,6 +29,14 @@ the workout CSV. These are workout-history exports, not routine or full-account 
 - Hevy uses `title`, `start_time`, `end_time`, `exercise_title`, `set_index`, `set_type`, and optional
   `weight_kg` or `weight_lbs`, `reps`, `distance_km` or `distance_miles`, `duration_seconds`,
   `exercise_notes`, and `rpe`. The unit is read from the column name.
+- Fitbod uses `Date`, `Exercise`, `Reps`, `Weight(kg)`, `Duration(s)`, `Distance(m)`, `Incline`,
+  `Resistance`, `isWarmup`, `Note`, and `multiplier`. The date includes a time and often a UTC
+  offset. Weight and distance are already in kg and metres. The importer keeps the warm-up flag,
+  note, incline, resistance, and positive load multiplier. Fitbod supplies no workout id or title,
+  so sets form one “Fitbod Workout” per local calendar day without guessing session breaks.
+  Reps, load, duration, distance, and multiplier are validated before import; malformed rows are
+  counted in preview. A same-value set with a different multiplier, incline, or resistance is
+  distinct for duplicate detection. Real-device exported files are still needed for final QA.
 - FitNotes iOS uses `Date`, `Exercise`, `Category`, `Weight (kg)`, `Weight (lbs)`, `Reps`, `Distance`,
   `Distance Unit`, `Time`, `Notes`, and `Kind`. A date-only export becomes one workout per date at
   local noon, named “FitNotes Workout”; the CSV has no session title or time of day. Both weight

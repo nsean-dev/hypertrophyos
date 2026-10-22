@@ -33,6 +33,17 @@ const FITNOTES_ANDROID = [
   ['2026-10-04', '"Running, Treadmill"', 'Cardio', '', '', '', '2', 'km', '00:99', ''].join(','),
 ].join('\n')
 
+const FITBOD_HEADER = 'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier'
+const FITBOD = [
+  FITBOD_HEADER,
+  '2026-10-03 07:00:00 +0000,Bench Press (Barbell),5,20.41168092460379,0.0,0.0,0.0,0.0,true,Warmup,1.0',
+  '2026-10-03 07:01:00 +0000,Bench Press (Barbell),8,40,0.0,0.0,0.0,0.0,false,Working set,2.0',
+  '2026-10-04 08:00:00 +0000,"Running, Treadmill",0,0,1800,5000,2.5,4,false,Easy,1.0',
+  '2026-10-04 08:05:00 +0000,Unknown Lift,8,20,0,0,0,0,false,,1',
+  '2026-10-04 08:06:00 +0000,Bench Press (Barbell),8,100,0,0,0,0,false,,0',
+  '2026-02-30 08:07:00 +0000,Bench Press (Barbell),8,100,0,0,0,0,false,,1',
+].join('\n')
+
 describe('external workout CSV preview', () => {
   it('keeps two Strong workouts on the same day separate and converts selected weight units', () => {
     const kg = previewExternalWorkoutCsv(STRONG)
@@ -54,6 +65,25 @@ describe('external workout CSV preview', () => {
     const set = preview.sessions[0].exercises[0].rows[0]
     expect(set.weightKg).toBeCloseTo(102.05828325, 5)
     expect(set).toMatchObject({ setType: 'amrap', hitFailure: true, rir: 0 })
+  })
+
+  it('previews Fitbod sets with warm-up, multiplier, cardio, and malformed-row review', () => {
+    const preview = previewExternalWorkoutCsv(FITBOD)
+    expect(preview).toMatchObject({
+      source: 'Fitbod', setsFound: 4, matchedSets: 3,
+      rowsSkipped: 2, needsStrongWeightUnit: false,
+    })
+    expect(preview.sessions.map((session) => session.name)).toEqual(['Fitbod Workout', 'Fitbod Workout'])
+    expect(preview.unmatchedExercises).toEqual(['Unknown Lift'])
+    expect(preview.sessions[0].exercises[0].rows[0]).toMatchObject({
+      reps: 0, durationS: 1800, distanceM: 5000, incline: 2.5, resistance: 4,
+      setType: 'timed', note: 'Easy',
+    })
+    expect(preview.sessions[1].exercises[0].rows).toMatchObject([
+      { weightKg: 20.41168092460379, isWarmup: true, setType: 'warmup', multiplier: 1 },
+      { weightKg: 40, isWarmup: false, setType: 'normal', multiplier: 2 },
+    ])
+    expect(preview.sessions[1].completedAt! - preview.sessions[1].loggedAt).toBe(60_000)
   })
 
   it('honors a labeled Strong weight column over the fallback unit selection', () => {
@@ -144,7 +174,9 @@ describe('external workout CSV preview', () => {
   })
 
   it('rejects unknown formats and files with no valid logged set', () => {
-    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, Hevy, or FitNotes/i)
+    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, Hevy, Fitbod, or FitNotes/i)
+    expect(() => previewExternalWorkoutCsv(`${FITBOD_HEADER},partialReps,setType,side\n2026-10-03 07:00:00 +0000,Bench,8,80,0,0,0,0,false,,1,0,normal,`))
+      .toThrow(/not a recognized/i)
     expect(() => previewExternalWorkoutCsv('Date,Workout Name,Exercise Name,Set Order,Weight,Reps\n2026-10-12,Push,Bench,1,-100,8'))
       .toThrow(/no valid workout sets/i)
   })

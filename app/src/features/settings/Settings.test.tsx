@@ -743,7 +743,7 @@ describe('Settings backup controls', () => {
   it('returns focus to the CSV import trigger after a file is selected', async () => {
     const user = userEvent.setup()
     const { container } = render(<Settings />)
-    const trigger = screen.getByRole('button', { name: 'Import CSV' })
+    const trigger = screen.getByRole('button', { name: 'Import HypertrophyOS CSV' })
     const input = getCsvInput(container)
 
     trigger.focus()
@@ -843,6 +843,19 @@ describe('Settings backup controls', () => {
 
     expect(await screen.findByText(/FitNotes Android export: 1 workout and 1 set found/)).toBeVisible()
     expect(screen.queryByLabelText('Weight unit in this Strong CSV')).not.toBeInTheDocument()
+    expect(mocks.importExternal).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg', new Map()))
+  })
+
+  it('previews a Fitbod export through the other-app import control', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const csv = 'Date,Exercise,Reps,Weight(kg),Duration(s),Distance(m),Incline,Resistance,isWarmup,Note,multiplier\n2026-10-03 07:00:00 +0000,Bench Press (Barbell),8,80,0,0,0,0,false,Working set,1'
+    expect(screen.getByRole('button', { name: 'Choose other app CSV' })).toBeVisible()
+    await user.upload(getExternalCsvInput(container), new File([csv], 'WorkoutExport.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/Fitbod export: 1 workout and 1 set found/)).toBeVisible()
     expect(mocks.importExternal).not.toHaveBeenCalled()
     await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
     await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg', new Map()))

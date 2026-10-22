@@ -24,7 +24,7 @@ contracts.
 - **Log tab** - workout history, calendar, workout detail, per-exercise history,
   estimated calories, achievements, streaks, and PR indicators.
 - **Settings/data** - local rest/unit preferences, HypertrophyOS CSV import/export,
-  previewed Strong, Hevy, and FitNotes iOS/Android workout CSV import with explicit exercise matching, full JSON
+  previewed Strong, Hevy, Fitbod, and FitNotes iOS/Android workout CSV import with explicit exercise matching, full JSON
   backup/restore with read-only file checking, gym profiles, and clearing imported workouts. The latest
   logged bodyweight feeds recovery and strength math.
 - **Plate calculator** - unit-aware per-side barbell plate breakdown in the logging
