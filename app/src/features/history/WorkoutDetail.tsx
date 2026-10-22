@@ -376,7 +376,7 @@ export default function WorkoutDetail() {
       const day = localDayKey(Date.now())
       const exportResult = await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setBackupStatus(exportResult === 'completed'
-        ? native ? 'Backup exported' : 'Backup downloaded'
+        ? native ? 'Backup share finished. Check where you saved the file.' : 'Backup download started. Check Downloads and verify the file in Settings.'
         : 'Backup export canceled. No file was shared or saved.')
     } catch (err) {
       reportError(err, 'Could not export backup', { label: 'Retry', onClick: () => void exportBackup() })

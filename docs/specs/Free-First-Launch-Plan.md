@@ -48,6 +48,7 @@ Build tasks before public PWA launch:
 - Settings now reports whether the browser is protecting local storage and lets the user retry the persistence request; this is advisory only and does not replace JSON backups.
 - Settings also shows the browser's read-only origin storage usage/quota estimate with an 80% low-space warning and a manual refresh; it does not measure only workout data or guarantee protection from eviction.
 - JSON backup/restore is implemented alongside CSV; keep hardening it with real-device testing because CSV is useful but lossy for full app state.
+- Settings can check a downloaded or shared full-backup file with the restore validator without changing local data; export copy distinguishes a started browser download from a confirmed saved file.
 - Completed-workout reports now offer a one-click full JSON backup reminder, while Settings remains
   the durable backup/restore surface.
 - Settings explains that workouts, plans, settings, custom exercises, and body data stay in the current browser/device until optional account sync exists.

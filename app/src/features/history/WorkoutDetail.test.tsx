@@ -935,7 +935,7 @@ describe('WorkoutDetail', () => {
     expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob))
     expect((createObjectURL.mock.calls[0][0] as Blob).type).toBe('application/json')
     expect(clickedDownload).toHaveBeenCalledWith(expectedName)
-    expect(screen.getByText('Backup downloaded')).toBeVisible()
+    expect(screen.getByText('Backup download started. Check Downloads and verify the file in Settings.')).toBeVisible()
 
     click.mockRestore()
   })
@@ -954,7 +954,7 @@ describe('WorkoutDetail', () => {
     expect(screen.queryByText(/Your log stays in this browser|clearing browser data/i)).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Export full backup' }))
-    expect(await screen.findByText('Backup exported')).toBeVisible()
+    expect(await screen.findByText('Backup share finished. Check where you saved the file.')).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Export card' }))
     expect(await screen.findByText('Card exported')).toBeVisible()
     expect(mocks.saveExportTextOverride).toHaveBeenCalledOnce()

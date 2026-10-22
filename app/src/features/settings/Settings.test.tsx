@@ -16,6 +16,10 @@ import { standardBarbellEquipmentKg } from '../../lib/plates'
 const mocks = vi.hoisted(() => ({
   native: false,
   exportBackup: vi.fn<() => Promise<string>>(),
+  parseBackup: vi.fn<(text: string) => {
+    exportedAt: number
+    data: { workouts: unknown[]; exerciseSets: unknown[]; progressPhotos: unknown[] }
+  }>(),
   exportCsv: vi.fn<() => Promise<string>>(),
   saveExportTextOverride: undefined as (
     (filename: string, text: string, type: string) => Promise<'completed' | 'cancelled'>
@@ -79,6 +83,7 @@ vi.mock('../../db/db', () => ({
 vi.mock('../../db/operations', () => ({
   clearImportedWorkouts: mocks.clearImportedWorkouts,
   exportHypertrophyOSBackup: mocks.exportBackup,
+  parseHypertrophyOSBackupJson: mocks.parseBackup,
   exportWorkoutsCsv: mocks.exportCsv,
   importWorkoutCsv: mocks.importCsv,
   importExternalWorkoutCsv: mocks.importExternal,
@@ -134,10 +139,16 @@ const RESTORED_COUNTS: BackupRestoreResult = {
 }
 
 function getBackupInput(container: HTMLElement): HTMLInputElement {
-  const input = container.querySelector<HTMLInputElement>(
+  const input = container.querySelectorAll<HTMLInputElement>(
     'input[type="file"][accept=".json,application/json"]',
-  )
+  )[1]
   if (!input) throw new Error('Backup file input was not rendered')
+  return input
+}
+
+function getBackupCheckInput(container: HTMLElement): HTMLInputElement {
+  const input = container.querySelector<HTMLInputElement>('input[type="file"][accept=".json,application/json"]')
+  if (!input) throw new Error('Backup check input was not rendered')
   return input
 }
 
@@ -165,6 +176,10 @@ describe('Settings backup controls', () => {
   beforeEach(() => {
     mocks.saveExportTextOverride = undefined
     mocks.exportBackup.mockReset()
+    mocks.parseBackup.mockReset().mockReturnValue({
+      exportedAt: Date.UTC(2026, 9, 21, 12),
+      data: { workouts: [{}, {}], exerciseSets: [{}, {}, {}], progressPhotos: [{}] },
+    })
     mocks.exportCsv.mockReset().mockResolvedValue('Date,Exercise\n')
     mocks.clearImportedWorkouts.mockReset().mockResolvedValue(0)
     mocks.importCsv.mockReset().mockResolvedValue({
@@ -237,7 +252,7 @@ describe('Settings backup controls', () => {
     await user.click(screen.getByRole('button', { name: 'Export backup' }))
 
     expect(mocks.exportBackup).toHaveBeenCalledOnce()
-    expect(screen.getByText('Backup exported.')).toBeVisible()
+    expect(screen.getByText('Backup download started. Check Downloads, then verify the file below.')).toBeVisible()
     expect(createObjectURL).toHaveBeenCalledOnce()
 
     const blob = createObjectURL.mock.calls[0]?.[0]
@@ -259,7 +274,27 @@ describe('Settings backup controls', () => {
     await user.click(screen.getByRole('button', { name: 'Export backup' }))
 
     expect(screen.getByText('Backup export canceled. No file was shared or saved.')).toBeVisible()
-    expect(screen.queryByText('Backup exported.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Backup download started. Check Downloads, then verify the file below.')).not.toBeInTheDocument()
+  })
+
+  it('checks a saved backup file without restoring or changing local records', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const input = getBackupCheckInput(container)
+    const file = new File(['{"app":"HypertrophyOS"}'], 'saved-backup.json', { type: 'application/json' })
+
+    await user.upload(input, file)
+
+    expect(mocks.parseBackup).toHaveBeenCalledWith('{"app":"HypertrophyOS"}')
+    expect(screen.getByText(/Backup file passed restore checks \(.+\): 2 workouts, 3 sets, and 1 photo\. No data was changed\./)).toBeVisible()
+    expect(mocks.restoreBackup).not.toHaveBeenCalled()
+    expect(input.value).toBe('')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Check backup file' }))
+
+    mocks.parseBackup.mockImplementationOnce(() => { throw new Error('invalid backup') })
+    await user.upload(input, file)
+    expect(screen.getByText('This file did not pass backup checks. Choose a complete HypertrophyOS JSON backup. No data was changed.')).toBeVisible()
+    expect(mocks.restoreBackup).not.toHaveBeenCalled()
   })
 
   it('shows an error when backup export fails', async () => {

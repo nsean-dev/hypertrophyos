@@ -10,6 +10,7 @@ import {
   importExternalWorkoutCsv,
   exportWorkoutsCsv,
   exportHypertrophyOSBackup,
+  parseHypertrophyOSBackupJson,
   restoreHypertrophyOSBackup,
   clearImportedWorkouts,
   type ImportResult,
@@ -59,9 +60,11 @@ export default function Settings({
   const fileRef = useRef<HTMLInputElement>(null)
   const externalFileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
+  const backupCheckFileRef = useRef<HTMLInputElement>(null)
   const csvTriggerRef = useRef<HTMLButtonElement>(null)
   const externalTriggerRef = useRef<HTMLButtonElement>(null)
   const backupTriggerRef = useRef<HTMLButtonElement>(null)
+  const backupCheckTriggerRef = useRef<HTMLButtonElement>(null)
   const erasePendingRef = useRef(false)
   const [importing, setImporting] = useState(false)
   const [externalImporting, setExternalImporting] = useState(false)
@@ -75,8 +78,11 @@ export default function Settings({
   const [unmatchedQuery, setUnmatchedQuery] = useState('')
   const [externalMessage, setExternalMessage] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
+  const [checkingBackup, setCheckingBackup] = useState(false)
+  const [backupCheckMessage, setBackupCheckMessage] = useState<string | null>(null)
   const [importFocusRequest, setImportFocusRequest] = useState(0)
   const [restoreFocusRequest, setRestoreFocusRequest] = useState(0)
+  const [backupCheckFocusRequest, setBackupCheckFocusRequest] = useState(0)
   const [clearingOfflinePhotos, setClearingOfflinePhotos] = useState(false)
   const [erasingLocalData, setErasingLocalData] = useState(false)
   const [eraseWaiting, setEraseWaiting] = useState(false)
@@ -137,6 +143,11 @@ export default function Settings({
     if (restoring || restoreFocusRequest === 0) return
     backupTriggerRef.current?.focus()
   }, [restoreFocusRequest, restoring])
+
+  useEffect(() => {
+    if (checkingBackup || backupCheckFocusRequest === 0) return
+    backupCheckTriggerRef.current?.focus()
+  }, [backupCheckFocusRequest, checkingBackup])
 
   function fail(context: string, err: unknown, action?: ErrorAction) {
     setResult(null)
@@ -299,6 +310,29 @@ export default function Settings({
     }
   }
 
+  async function onBackupCheckFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    setCheckingBackup(true)
+    setBackupCheckMessage(null)
+    try {
+      const backup = parseHypertrophyOSBackupJson(await file.text())
+      setBackupCheckMessage(
+        `Backup file passed restore checks (${new Date(backup.exportedAt).toLocaleString()}): ` +
+          `${plural(backup.data.workouts.length, 'workout')}, ` +
+          `${plural(backup.data.exerciseSets.length, 'set')}, and ` +
+          `${plural(backup.data.progressPhotos.length, 'photo')}. No data was changed.`,
+      )
+    } catch {
+      setBackupCheckMessage('This file did not pass backup checks. Choose a complete HypertrophyOS JSON backup. No data was changed.')
+    } finally {
+      input.value = ''
+      setCheckingBackup(false)
+      setBackupCheckFocusRequest((request) => request + 1)
+    }
+  }
+
   async function loadSample() {
     // Sample rows are real imported workouts: one stray tap would feed recovery, targets, and PRs.
     if (!confirm(
@@ -321,13 +355,16 @@ export default function Settings({
   }
 
   async function doBackup() {
+    setBackupCheckMessage(null)
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
       const exportResult = await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setResult(null)
       setMessage(exportResult === 'completed'
-        ? 'Backup exported.'
+        ? native
+          ? 'Backup share finished. Check where you saved the file.'
+          : 'Backup download started. Check Downloads, then verify the file below.'
         : 'Backup export canceled. No file was shared or saved.')
     } catch (err) {
       fail('Could not export backup', err, { label: 'Retry', onClick: () => void doBackup() })
@@ -855,11 +892,23 @@ export default function Settings({
         <p className="text-xs text-muted-deep">
           Full backups include local workouts, sets, custom exercises, programs, templates, exercise feedback, plan settings, app preferences, gym profiles, body snapshots, and photos.
         </p>
+        <p className="text-xs text-muted-deep">After exporting, check the saved file here to confirm it can be read for restore. Checking does not change your data.</p>
 
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={doBackup}>
             Export backup
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
+            ref={backupCheckTriggerRef}
+            type="button"
+            onClick={() => backupCheckFileRef.current?.click()}
+            disabled={checkingBackup}
+          >
+            {checkingBackup ? 'Checking...' : 'Check backup file'}
           </Button>
           <Button
             variant="secondary"
@@ -873,6 +922,14 @@ export default function Settings({
             {restoring ? 'Restoring...' : 'Restore backup'}
           </Button>
         </div>
+        <input
+          ref={backupCheckFileRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={onBackupCheckFile}
+          className="hidden"
+        />
+        {backupCheckMessage && <p role="status" className="text-xs leading-5 text-muted-deep">{backupCheckMessage}</p>}
         <input
           ref={backupFileRef}
           type="file"
