@@ -54,7 +54,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================
-@capacitor/core@8.5.2 (MIT)
+@capacitor/core@8.5.3 (MIT)
 ================================================================
 MIT License
 
@@ -79,7 +79,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================
-@capacitor/filesystem@8.1.4 (MIT)
+@capacitor/filesystem@8.1.5 (MIT)
 ================================================================
 MIT License
 
@@ -131,7 +131,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ================================================================
-@capacitor/ios@8.5.2 (MIT)
+@capacitor/ios@8.5.3 (MIT)
 ================================================================
 MIT License
 
@@ -361,7 +361,7 @@ FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ================================================================
-dexie@4.4.6 (Apache-2.0)
+dexie@4.4.7 (Apache-2.0)
 ================================================================
 Apache License
                            Version 2.0, January 2004
@@ -788,7 +788,7 @@ Apache License
    limitations under the License.
 
 ================================================================
-react@19.3.0 (MIT)
+react@19.3.1 (MIT)
 ================================================================
 MIT License
 
@@ -813,7 +813,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================
-react-dom@19.3.0 (MIT)
+react-dom@19.3.1 (MIT)
 ================================================================
 MIT License
 
@@ -838,7 +838,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 ================================================================
-react-router@8.4.0 (MIT)
+react-router@8.5.0 (MIT)
 ================================================================
 MIT License
 
