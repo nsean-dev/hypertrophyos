@@ -786,6 +786,7 @@ describe('content / exercise matching', () => {
 
   it('matches via the curated import alias map', () => {
     expect(findExerciseByName('Lat Pulldown')?.id).toBe('Wide-Grip_Lat_Pulldown')
+    expect(findExerciseByName('Bench Press (Barbell)')?.id).toBe('Barbell_Bench_Press_-_Medium_Grip')
     expect(findExerciseByName('Dumbbell Incline Bench Press')?.id).toBe('Incline_Dumbbell_Press')
     expect(findExerciseByName('Pull Up')?.id).toBe('Pullups')
     expect(findExerciseByName('Bayesian Curl')?.id).toBe('Standing_Biceps_Cable_Curl')

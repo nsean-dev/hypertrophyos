@@ -114,11 +114,11 @@ export function buildImportRecords(sessions: GroupedSession[]): {
     if (sessionWes.length === 0) continue
     workouts.push({
       id: workoutId,
-      name: sessionName(session.exercises.map((e) => e.name)),
+      name: session.name?.trim() || sessionName(session.exercises.map((e) => e.name)),
       status: 'completed',
       source: 'import',
       startedAt: session.loggedAt,
-      completedAt: sessionSets.reduce((latest, set) => Math.max(latest, set.loggedAt), session.loggedAt),
+      completedAt: sessionSets.reduce((latest, set) => Math.max(latest, set.loggedAt), session.completedAt ?? session.loggedAt),
       programId: null,
       programTemplateId: null,
       programCycleIndex: null,
@@ -131,10 +131,9 @@ export function buildImportRecords(sessions: GroupedSession[]): {
   return { workouts, workoutExercises, exerciseSets, unmatched: [...unmatched].sort() }
 }
 
-/** Import a portable workout CSV string into Workouts / WorkoutExercises / ExerciseSets. */
-export async function importWorkoutCsv(text: string): Promise<ImportResult> {
-  const { rows, rowsSkipped } = parseWorkoutCsvWithStats(text)
-
+/** Import already-parsed sessions while preserving external workout boundaries and names. */
+export async function importGroupedWorkoutSessions(sessions: GroupedSession[], rowsSkipped: number): Promise<ImportResult> {
+  const rows = sessions.flatMap((session) => session.exercises.flatMap((exercise) => exercise.rows))
   // Fresh ids every import, so add-only: a collision rejects the whole import instead of overwriting.
   return db.transaction('rw', db.workouts, db.workoutExercises, db.exerciseSets, async () => {
     // Skip rows already in history, so importing your own export (or the same file twice) does not
@@ -162,7 +161,7 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
       }
     }
     let duplicateSetsSkipped = 0
-    const fresh = rows.filter((r) => {
+    const freshRow = (r: ParsedSetRow): boolean => {
       const match = findExerciseByName(r.exercise)
       if (!match) return true
       const identity = setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r), r.side)
@@ -171,10 +170,15 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
       existingSetCounts.set(identity, existingCount - 1)
       duplicateSetsSkipped++
       return false
-    })
+    }
+    const freshSessions = sessions.map((session) => ({
+      ...session,
+      exercises: session.exercises
+        .map((exercise) => ({ ...exercise, rows: exercise.rows.filter(freshRow) }))
+        .filter((exercise) => exercise.rows.length > 0),
+    })).filter((session) => session.exercises.length > 0)
 
-    const sessions = groupRowsIntoSessions(fresh)
-    const { workouts, workoutExercises, exerciseSets, unmatched } = buildImportRecords(sessions)
+    const { workouts, workoutExercises, exerciseSets, unmatched } = buildImportRecords(freshSessions)
     await db.workouts.bulkAdd(workouts)
     await db.workoutExercises.bulkAdd(workoutExercises)
     await db.exerciseSets.bulkAdd(exerciseSets)
@@ -186,6 +190,12 @@ export async function importWorkoutCsv(text: string): Promise<ImportResult> {
       duplicateSetsSkipped,
     }
   })
+}
+
+/** Import a portable workout CSV string into Workouts / WorkoutExercises / ExerciseSets. */
+export async function importWorkoutCsv(text: string): Promise<ImportResult> {
+  const { rows, rowsSkipped } = parseWorkoutCsvWithStats(text)
+  return importGroupedWorkoutSessions(groupRowsIntoSessions(rows), rowsSkipped)
 }
 
 function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet {
@@ -208,8 +218,8 @@ function rowToSet(weId: string, setIndex: number, r: ParsedSetRow): ExerciseSet 
     multiplier: sanitizeMultiplier(r.multiplier),
     partialReps: setType === 'timed' ? null : sanitizeWholeNonNegative(r.partialReps),
     side: normalizeExerciseSetSide(r.side),
-    rir: null,
-    hitFailure: false,
+    rir: sanitizeNonNegative(r.rir),
+    hitFailure: r.hitFailure === true,
     loggedAt: r.loggedAt,
   }
 }
