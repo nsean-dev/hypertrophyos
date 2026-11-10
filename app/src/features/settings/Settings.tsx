@@ -58,7 +58,8 @@ export default function Settings({
   const [importing, setImporting] = useState(false)
   const [externalImporting, setExternalImporting] = useState(false)
   const [externalFocusRequest, setExternalFocusRequest] = useState(0)
-  const [strongWeightUnit, setStrongWeightUnit] = useState<StrongWeightUnit>('kg')
+  // Strong exports often carry no unit; start from the lifter's own unit, the likeliest match.
+  const [strongWeightUnit, setStrongWeightUnit] = useState<StrongWeightUnit>(settings.units)
   const [externalPending, setExternalPending] = useState<{ text: string; preview: ExternalWorkoutPreview } | null>(null)
   const [externalMessage, setExternalMessage] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)

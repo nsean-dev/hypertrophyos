@@ -29,6 +29,8 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-09 — Strong/Hevy import matching:** 36 default Strong/Hevy exercise names (e.g. "Lat Pulldown (Cable)") now map to library lifts; the Strong weight-unit choice starts from the lifter's own unit.
+- **2026-10-31 — Local-first:** no GitHub write access; work continues on local `master` (merged the Oct 11–12 branches, Strong/Hevy import, dependency updates).
 - **2026-10-11 — Saved workout editor name wrapping:** keep long exercise names readable while editing templates on phones.
 - **2026-10-11 — Target muscle name wrapping:** keep longer muscle labels and weekly totals visible on phones.
 - **2026-10-11 — Active exercise name wrapping:** keep activity-card and superset-picker names readable on phones.
