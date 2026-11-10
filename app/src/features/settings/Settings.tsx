@@ -599,7 +599,7 @@ export default function Settings({
               {externalPending.preview.unmatchedExercises.length > 0 && (
                 <details>
                   <summary className="cursor-pointer text-brand">
-                    {plural(externalPending.preview.unmatchedExercises.length, 'exercise name')} could not be matched; their sets will be skipped
+                    {plural(externalPending.preview.unmatchedExercises.length, 'exercise name')} could not be matched; {externalPending.preview.unmatchedExercises.length === 1 ? 'its' : 'their'} sets will be skipped
                   </summary>
                   <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
                     {externalPending.preview.unmatchedExercises.map((name) => <li key={name}>{name}</li>)}
