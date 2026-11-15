@@ -408,6 +408,14 @@ describe('PlanScreen plan input edges', () => {
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
   })
 
+  it('offers one-tap starter programs before the custom program settings', () => {
+    render(<PlanScreen />)
+    const starters = screen.getByText('Starter programs')
+    const custom = screen.getByText('Or build your own')
+    expect(starters.compareDocumentPosition(custom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(custom.compareDocumentPosition(screen.getByText('Program muscle emphasis')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('groups the plan into named sections with jump links, programs last', () => {
     render(<PlanScreen />)
 
