@@ -15,7 +15,7 @@ import {
 import { listReplacementCandidates } from '../../engines/replacement'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
-import { remainingWarmupPrescriptions } from '../../lib/warmupPrescriptions'
+import { remainingWarmupPrescriptions,upcomingWarmups } from '../../lib/warmupPrescriptions'
 import {
   effectiveSetType,
   SET_TYPE_LABELS,
@@ -180,6 +180,16 @@ export default function ExerciseLogCard({
     }
   }
 
+  // With Warm-up checked, the draft suggests the next ramp step instead of the working target.
+  const warmupQueue = upcomingWarmups(we.warmupSets, we.targetWeightKg, rows)
+  const nextWarmup = warmup ? warmupQueue[0] ?? null : null
+  const draftTarget = nextWarmup
+    ? { targetReps: nextWarmup.reps, targetWeightKg: nextWarmup.weightKg }
+    : we
+  const draftWeightPlaceholder = nextWarmup
+    ? nextWarmup.weightKg == null ? null : Number(kgToDisplay(nextWarmup.weightKg, units).toFixed(1))
+    : targetWeightDisplay
+
   async function add() {
     if (saveLock.current) return
     const r = parseNonNegative(reps)
@@ -195,7 +205,10 @@ export default function ExerciseLogCard({
     }
     const resolved = isGroupedSetType(workingSetType) && !warmup
       ? { ok: true as const, reps: r, weightKg }
-      : resolveLoggedRepsAndWeight({ repsText: reps, weightText: weight, reps: r, weightKg, isWarmup: warmup }, we)
+      : resolveLoggedRepsAndWeight(
+        { repsText: reps, weightText: weight, reps: r, weightKg, isWarmup: warmup && !nextWarmup },
+        draftTarget,
+      )
     if (!resolved.ok) {
       reportError(new Error(resolved.message), 'Could not log set')
       return
@@ -238,6 +251,8 @@ export default function ExerciseLogCard({
     setMultiplier('')
     setRir(targetRirDefault)
     setHitFailure(false)
+    // The last suggested warm-up hands over to working sets.
+    if (warmup && warmupQueue.length <= 1) setWarmup(false)
     if (!warmup) onSetLogged(we.restSeconds)
   }
 
@@ -631,7 +646,7 @@ export default function ExerciseLogCard({
               inputMode="numeric"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
-              placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+              placeholder={draftTarget.targetReps != null ? String(draftTarget.targetReps) : 'reps'}
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
             />
           </label>
@@ -658,7 +673,7 @@ export default function ExerciseLogCard({
               inputMode="decimal"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
-              placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
+              placeholder={draftWeightPlaceholder != null ? String(draftWeightPlaceholder) : units}
               className="w-full rounded-md border border-ink/10 bg-base-deep px-2 py-1.5 text-sm text-ink"
             />
           </label>
