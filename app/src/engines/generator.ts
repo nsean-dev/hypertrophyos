@@ -337,7 +337,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   repRanges: { strength: [4, 6], build_muscle: [8, 15], endurance: [15, 20], general: [8, 15] },
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
   isolationBodyweightFactor: 0.4,
-  dumbbellStartingLoadScale: 0.5,
+  dumbbellStartingLoadScale: 0.4,
   // Conservative first-session ratios from typical relative strength between patterns: overhead
   // pressing and raises run about half a bench press, curls well under that, legs somewhat above.
   // Only no-history, no-related-lift exercises use this; one logged session replaces it.

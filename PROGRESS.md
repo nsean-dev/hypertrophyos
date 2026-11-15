@@ -30,7 +30,7 @@ transcripts — CI and commit messages record those.*
 ## Recent
 
 - **2026-11-14 — Starting weights on program days:** never-logged loaded lifts in a program day get the
-  generator's conservative cold-start weight instead of a blank box; dumbbell seeds are per dumbbell (half).
+  generator's conservative cold-start weight instead of a blank box; dumbbell seeds are per dumbbell (40%).
 
 - **2026-11-14 — Starters start immediately:** "Use starter" makes the new program active when none is
   running, so Train home offers Day 1 right away (it previously needed a second "Use" tap).

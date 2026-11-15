@@ -1923,7 +1923,7 @@ describe('staple lift preference', () => {
 })
 
 describe('startingWeightKg', () => {
-  it('seeds one dumbbell at half the whole-body load and leaves bodyweight lifts empty', () => {
+  it('seeds one dumbbell at 40% of the whole-body load and leaves bodyweight lifts empty', () => {
     const cfg = { ...GENERATOR_CONFIG, weightIncrementKg: 0.5 }
     const plan = { ...PLAN, experience: 'intermediate' as const, equipment: [], dumbbellWeightsKg: [], loadingIncrementKg: 0.5 }
     const barbell = getExercise('Barbell_Bench_Press_-_Medium_Grip')!
@@ -1931,7 +1931,7 @@ describe('startingWeightKg', () => {
     const barbellKg = startingWeightKg(barbell, plan, 80, cfg)!
     const dumbbellKg = startingWeightKg(dumbbell, plan, 80, cfg)!
     expect(dumbbellKg).toBeLessThan(barbellKg)
-    expect(dumbbellKg).toBeCloseTo(80 * 0.6 * 0.5, 0)
+    expect(dumbbellKg).toBeCloseTo(80 * 0.6 * 0.4, 0)
     expect(startingWeightKg(getExercise('Pushups')!, plan, 80, cfg)).toBeNull()
   })
 })
