@@ -833,7 +833,10 @@ export async function createStarterProgram(
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, db.gymProfiles, async () => {
     await assertGymProfileExists(program.gymProfileId)
-    await db.programs.add(program)
+    // A starter is a "start training now" choice: make it the active program unless one already
+    // runs, so Train home offers its first day without a second "Use" tap.
+    const hasActive = (await db.programs.where('status').equals('active').count()) > 0
+    await db.programs.add(hasActive ? program : { ...program, status: 'active' })
     await db.workoutTemplates.bulkAdd(workoutTemplates)
     await db.templateExercises.bulkAdd(templateExercises)
   })

@@ -174,7 +174,7 @@ export function ProgramCreator({
         <div className="rounded-lg border border-ink/10 bg-surface-2 px-3 py-2.5">
           <p className="text-sm font-semibold text-ink">Starter programs</p>
           <p className="mt-0.5 text-xs text-muted-deep">
-            Begin with a fixed, editable plan. Each starter is copied to your local program library.
+            Begin with a fixed, editable plan. Each starter is copied to your program library and becomes your active program if none is running.
           </p>
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             {starterPrograms.map((starter) => (

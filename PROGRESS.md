@@ -29,6 +29,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-14 — Starters start immediately:** "Use starter" makes the new program active when none is
+  running, so Train home offers Day 1 right away (it previously needed a second "Use" tap).
+
 - **2026-11-14 — Programs section order:** your programs list first, then one-tap starter programs, then
   custom-build options (starters and newly created programs were ~4 phone screens down).
 - **2026-11-09 — Strong/Hevy import matching:** 36 default Strong/Hevy exercise names (e.g. "Lat Pulldown (Cable)") now map to library lifts; the Strong weight-unit choice starts from the lifter's own unit.
