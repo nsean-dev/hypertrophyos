@@ -218,6 +218,8 @@ export interface GeneratorConfig {
   bodyweightStrengthFactor: Record<Experience, number>
   /** No-history isolation lifts start at this fraction of the compound bodyweight estimate. */
   isolationBodyweightFactor: number
+  /** Cold-start loads are whole-body estimates; a logged dumbbell weight is one dumbbell. */
+  dumbbellStartingLoadScale: number
   /**
    * No-history load scale by primary muscle group id, relative to a chest press (1.0). A lift uses
    * the lowest scale among its primary muscles; unlisted groups use 1.
@@ -335,6 +337,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   repRanges: { strength: [4, 6], build_muscle: [8, 15], endurance: [15, 20], general: [8, 15] },
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
   isolationBodyweightFactor: 0.4,
+  dumbbellStartingLoadScale: 0.5,
   // Conservative first-session ratios from typical relative strength between patterns: overhead
   // pressing and raises run about half a bench press, curls well under that, legs somewhat above.
   // Only no-history, no-related-lift exercises use this; one logged session replaces it.
@@ -1486,12 +1489,28 @@ function prescribe(
       ],
     }
   }
+  return { reps, weightKg: startingWeightKg(ex, input.plan, input.bodyweightKg, cfg) }
+}
+
+/**
+ * Cold-start load for a lifter with no history on this exercise: a conservative fraction of
+ * bodyweight scaled by experience, mechanic, and primary muscle, rounded to available loading.
+ * Returns null for bodyweight-only exercises.
+ */
+export function startingWeightKg(
+  ex: Exercise,
+  plan: PlanConfig,
+  bodyweightKg: number,
+  cfg: GeneratorConfig = GENERATOR_CONFIG,
+): number | null {
+  if (ex.equipment === 'body only') return null
   const muscleScales = primaryMuscles(ex.id).map((id) => cfg.bodyweightLoadScaleByPrimaryMuscle[id] ?? 1)
   const muscleScale = muscleScales.length > 0 ? Math.min(...muscleScales) : 1
-  const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
+  const factor = cfg.bodyweightStrengthFactor[plan.experience] *
     (ex.mechanic === 'compound' ? 1 : cfg.isolationBodyweightFactor) *
-    muscleScale
-  return { reps, weightKg: generatedWeightFromTarget(input.bodyweightKg * factor, loading) }
+    muscleScale *
+    (ex.equipment === 'dumbbell' ? cfg.dumbbellStartingLoadScale : 1)
+  return generatedWeightFromTarget(bodyweightKg * factor, loadingConstraintsForExercise(plan, ex))
 }
 
 function primaryMuscles(exerciseId: string): number[] {
