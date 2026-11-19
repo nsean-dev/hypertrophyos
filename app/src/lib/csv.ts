@@ -27,6 +27,9 @@ export interface ParsedSetRow {
   setType?: SetType | null
   /** Optional per-row side; absent on legacy 11/12/13-column rows. */
   side?: ExerciseSetSide | null
+  /** External CSVs may carry exertion or an explicit failure marker. */
+  rir?: number | null
+  hitFailure?: boolean
 }
 
 export const CSV_HEADER =
@@ -36,7 +39,7 @@ export const CSV_HEADER =
  * Split CSV text into logical records. Newlines inside quoted fields belong to
  * the field, while CRLF/LF outside quotes terminate a record.
  */
-function splitCsvRecords(text: string): string[] {
+export function splitCsvRecords(text: string): string[] {
   const records: string[] = []
   let cur = ''
   let inQuotes = false
@@ -70,7 +73,7 @@ function splitCsvRecords(text: string): string[] {
 }
 
 /** Split a single CSV line into fields, honoring double-quoted fields. */
-function splitCsvLine(line: string): string[] {
+export function splitCsvLine(line: string): string[] {
   const fields: string[] = []
   let cur = ''
   let inQuotes = false
@@ -315,6 +318,8 @@ export function dayKey(loggedAt: number): string {
 export interface GroupedSession {
   dayKey: string
   loggedAt: number // earliest set time in the session
+  name?: string // external exports retain their workout title
+  completedAt?: number // external exports may include a session end time
   exercises: { name: string; rows: ParsedSetRow[] }[]
 }
 

@@ -49,7 +49,8 @@ Workout Home shows at most one `Controlled top set` card. When ready, it says th
 `suggestedRepMin`–`suggestedRepMax`-rep top set may be worth considering on the named exercise and
 shows the current est-1RM, recovery, and consistency context. It explicitly says to keep technique
 strict and stop if form changes. The card does not create or mutate a workout and does not tell the
-user to attempt a one-rep maximum.
+user to attempt a one-rep maximum. Its exercise name wraps on narrow phone cards so the prompt stays
+fully readable.
 
 When no candidate is ready, the card explains that prompts require consistent recent performance,
 recovered primary muscles, and a recent non-failure history. No prompt is shown while the derived

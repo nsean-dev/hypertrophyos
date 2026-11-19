@@ -823,13 +823,13 @@ describe('ExerciseLogCard generated warm-ups', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Set type for new Bench Press set' }), 'amrap')
     await user.click(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' }))
     await user.type(screen.getByTitle('reps in reserve'), '4')
-    await user.type(screen.getByPlaceholderText('8'), '5')
+    await user.type(screen.getByPlaceholderText('5'), '6')
     await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
 
-    // A warm-up never inherits the working target weight; only what was typed is logged.
+    // A warm-up never inherits the working target weight; a blank weight takes the 50% ramp step.
     await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, {
-      reps: 5,
-      weightKg: null,
+      reps: 6,
+      weightKg: 40,
       isWarmup: true,
       multiplier: 1,
       rir: null,
@@ -1250,15 +1250,41 @@ describe('ExerciseLogCard blank set logging', () => {
     )
   })
 
-  it('refuses a blank warm-up rather than logging the working target as a warm-up', async () => {
+  it('logs a blank warm-up at the suggested ramp step, never the working target', async () => {
     vi.mocked(useLiveQuery).mockReturnValue([])
     const user = userEvent.setup()
 
     renderCard()
     await user.click(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' }))
+    expect(screen.getByRole('textbox', { name: /Weight for new Bench Press set/ })).toHaveAttribute('placeholder', '40')
     await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
 
-    expect(mocks.logSet).not.toHaveBeenCalled()
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 5,
+      weightKg: 40,
+      isWarmup: true,
+    })))
+    // More ramp remains, so the toggle stays on.
+    expect(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' })).toBeChecked()
+  })
+
+  it('switches back to working sets after the last suggested warm-up', async () => {
+    vi.mocked(useLiveQuery).mockReturnValue([makeSet({ id: 'warm-1', reps: 5, weightKg: 40, isWarmup: true })])
+    const user = userEvent.setup()
+
+    renderCard()
+    await user.click(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' }))
+    expect(screen.getByRole('textbox', { name: /Weight for new Bench Press set/ })).toHaveAttribute('placeholder', '60')
+    await user.click(screen.getByRole('button', { name: 'Log set for Bench Press' }))
+
+    await waitFor(() => expect(mocks.logSet).toHaveBeenCalledWith(workoutExercise.id, expect.objectContaining({
+      reps: 3,
+      weightKg: 60,
+      isWarmup: true,
+    })))
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: 'Warm-up for new Bench Press set' })).not.toBeChecked())
+    expect(screen.getByRole('textbox', { name: /Weight for new Bench Press set/ })).toHaveAttribute('placeholder', '80')
   })
 
   it('logs typed values over the prescription', async () => {

@@ -208,6 +208,20 @@ describe('structured program lifecycle boundaries', () => {
     expect(await atomicDb.exerciseSets.count()).toBe(0)
   })
 
+  it('seeds a cold-start weight only for unweighted loaded lifts the lifter has never logged', async () => {
+    const seeded = await seedLifecycleProgram({ id: 'prog-cold-start', status: 'active' })
+    const slot = seeded.slots[0]
+    await atomicDb.templateExercises.put({ ...slot, targetWeightKg: null })
+    await atomicDb.settings.put({ ...(await atomicDb.settings.get('singleton')), id: 'singleton', bodyweightKg: 80 } as never)
+
+    const workoutId = await createWorkoutFromProgramNextDay(seeded.program.id)
+    const [exercise] = await atomicDb.workoutExercises.where('workoutId').equals(workoutId).toArray()
+    expect(exercise.exerciseId).toBe(ATOMIC_EXERCISE_ID)
+    expect(exercise.targetWeightKg).toBeGreaterThan(0)
+    // The saved program day itself is never rewritten.
+    expect((await atomicDb.templateExercises.get(slot.id))?.targetWeightKg).toBeNull()
+  })
+
   it('completes only after the final day of the final cycle and keeps each workout provenance', async () => {
     const seeded = await seedLifecycleProgram({
       id: 'prog-multi-cycle-completion',

@@ -128,7 +128,7 @@ export function StrengthTrendWidget({ programId, scope = 'all_workouts' }: Stren
           <div className="grid grid-cols-3 gap-2">
             {topMuscles.map(muscle => (
               <div key={muscle.muscleGroupId} className="rounded-lg bg-ink/5 p-2">
-                <div className="text-xs text-muted-deep truncate">
+                <div className="break-words text-xs leading-tight text-muted-deep">
                   {muscleName(muscle.muscleGroupId)}
                 </div>
                 <div className="mt-1 text-sm font-medium text-ink">

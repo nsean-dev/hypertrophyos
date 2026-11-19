@@ -40,6 +40,7 @@ A free, open-source, local-first strength-training app — manual + generated st
 - `Movement-Limitations-Spec.md` - conservative plan-level movement filters for generation and replacement.
 - `Max-Effort-Prompt-Spec.md` - derived, conservative readiness prompts for familiar high-effort top sets.
 - `Generator-Explainability-Spec.md` - persisted, deterministic reasons for generated sessions and exercise choices.
+- `External-Workout-Import-Spec.md` - reviewable Strong/Hevy workout-history CSV migration.
 - `app/src/data/exercises.json` — the 875-exercise dataset, ready to import.
 
 ---
@@ -127,7 +128,10 @@ Est-1RM per set uses the configured formula (Epley default, Brzycki alternative 
 ### Weekly set-target accounting (`TARGETS_CONFIG`)
 Each canonical muscle has a base weekly working-set target scaled by the selected training goal. Logged sets credit primary muscles at 1.0 and secondary muscles at 0.5. The Targets screen therefore labels its weekly total "target sets credited": one logged set can credit several muscles, so the total is not a count of logged sets. The generator's target-deficit multiplier is `floor + range × unmet_fraction`; defaults of 0.5 and 1.0 make a met target read 0.5 and a wholly unmet target read 1.5. Missing custom-map entries use the configured base-set and goal-multiplier fallbacks. These values live in the pure target engine's `TARGETS_CONFIG`; the 1.0/0.5 muscle-credit rule remains the canonical taxonomy contract.
 
-Targets-tab muscle labels wrap within narrow phone cards so credited set totals remain visible.
+Targets-tab muscle labels wrap within narrow phone cards so credited set totals remain visible. The
+Workout dashboard's weekly-target and strength-trend muscle labels also wrap so their credited-set
+counts and strength scores stay visible. Dashboard volume-mix values and progress-ring percentages
+use the compact numeric scale so their full readouts fit cards and rings at phone widths.
 
 ### Achievement milestones (`ACHIEVEMENTS_CONFIG`)
 Workout-count and consecutive-week badge thresholds, plus the minimum normalized weekly goal, live in one config while retaining the current defaults: workout counts **1, 10, 25, 50, 100, 250, 500, 1,000**; streaks **4, 12, 26, 52 weeks**; minimum goal **1 workout/week**. Counts derive from completed workouts only through the supplied evaluation time, and an uncompleted current week does not break a streak.

@@ -112,13 +112,13 @@ export function RecentPRsWidget({ programId, scope = 'all_workouts' }: RecentPRs
 
       <div className="mt-3 space-y-3">
         {recentPRs.map(({ set, est1RM, exerciseName }, index) => (
-          <div key={set.id} className="flex items-center justify-between p-2 rounded-lg bg-ink/5">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
+          <div key={set.id} className="flex items-center justify-between gap-3 p-2 rounded-lg bg-ink/5">
+            <div className="min-w-0 flex-1">
+              <div className="flex min-w-0 items-center gap-2">
                 <div className="h-6 w-6 rounded-full bg-warning/20 flex items-center justify-center">
                   <span className="text-xs font-bold text-warning">{index + 1}</span>
                 </div>
-                <p className="text-sm font-medium text-ink truncate">
+                <p className="min-w-0 flex-1 wrap-break-word text-sm font-medium text-ink">
                   {exerciseName}
                 </p>
               </div>

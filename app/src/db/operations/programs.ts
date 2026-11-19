@@ -14,7 +14,7 @@ import { clamp } from '../../lib/num'
 import { normalizeMachineStationProfiles } from '../../lib/machineStations'
 import {
 generateWorkout,loadingConstraintsForExercise,
-splitDaysForTrainingSplit
+splitDaysForTrainingSplit,startingWeightKg
 } from '../../engines/generator'
 import { applyProgramDeload } from '../../engines/programDeload'
 import {
@@ -833,7 +833,10 @@ export async function createStarterProgram(
   )
   await db.transaction('rw', db.programs, db.workoutTemplates, db.templateExercises, db.gymProfiles, async () => {
     await assertGymProfileExists(program.gymProfileId)
-    await db.programs.add(program)
+    // A starter is a "start training now" choice: make it the active program unless one already
+    // runs, so Train home offers its first day without a second "Use" tap.
+    const hasActive = (await db.programs.where('status').equals('active').count()) > 0
+    await db.programs.add(hasActive ? program : { ...program, status: 'active' })
     await db.workoutTemplates.bulkAdd(workoutTemplates)
     await db.templateExercises.bulkAdd(templateExercises)
   })
@@ -1387,6 +1390,7 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
     'rw',
     [
       db.planConfig,
+      db.settings,
       db.programs,
       db.workoutTemplates,
       db.templateExercises,
@@ -1418,16 +1422,29 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
         .filter((override) => override.cycleIndex === cycleIndex)
         .toArray()
         .then((overrides) => overrides.filter((override) => currentExerciseIds.has(override.templateExerciseId)))
-      const templateExercises = applyProgramCycleOverrides(sourceTemplateExercises, cycleOverrides)
-      if (templateExercises.length === 0) throw new Error('Program day has no exercises.')
+      const prescribedExercises = applyProgramCycleOverrides(sourceTemplateExercises, cycleOverrides)
+      if (prescribedExercises.length === 0) throw new Error('Program day has no exercises.')
 
       const plan = await getPlanConfig()
       const progressionPlan = { ...plan, goal: program.goal }
       const asOf = Date.now()
       const sessionByExercise = await getLatestProgressionSessionByExercise(
-        new Set(templateExercises.map((templateExercise) => templateExercise.exerciseId)),
+        new Set(prescribedExercises.map((templateExercise) => templateExercise.exerciseId)),
         asOf,
       )
+      // A loaded lift the lifter has never logged gets the generator's conservative cold-start
+      // weight instead of an empty box. Logged history (progression) always takes precedence.
+      const { bodyweightKg } = await getSettings({ createIfMissing: false })
+      const templateExercises = prescribedExercises.map((templateExercise) => {
+        if (
+          templateExercise.targetWeightKg != null ||
+          templateExercise.targetDurationS != null ||
+          sessionByExercise.has(templateExercise.exerciseId)
+        ) return templateExercise
+        const exercise = getExerciseContent(templateExercise.exerciseId)
+        const seeded = exercise ? startingWeightKg(exercise, progressionPlan, bodyweightKg) : null
+        return seeded != null && seeded > 0 ? { ...templateExercise, targetWeightKg: seeded } : templateExercise
+      })
       const recommendations = recommendTemplateProgression(
         templateExercises,
         progressionPlan,

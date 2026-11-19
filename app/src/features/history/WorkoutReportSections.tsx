@@ -77,8 +77,8 @@ export default function WorkoutReportSections({
         ) : (
           <ul className="mt-2 flex flex-col gap-2">
             {report.prs.map((pr, index) => (
-              <li key={`${pr.exerciseId}-${pr.prType}-${index}`} className="flex items-center justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate text-ink">{pr.exerciseName}</span>
+              <li key={`${pr.exerciseId}-${pr.prType}-${index}`} className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 flex-1 wrap-break-word text-ink">{pr.exerciseName}</span>
                 <span className="shrink-0 font-semibold text-accent">
                   {prLabel(pr, report.units)}
                 </span>

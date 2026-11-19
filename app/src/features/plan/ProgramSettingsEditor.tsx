@@ -54,7 +54,10 @@ export function ProgramSettingsEditor({
   }
 
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-lg border border-accent/20 bg-focus px-3 py-3">
+    <section
+      aria-label={`Program settings for ${program.name}`}
+      className="mt-3 flex flex-col gap-3 rounded-lg border border-accent/20 bg-focus px-3 py-3"
+    >
       <div>
         <p className="text-sm font-semibold text-ink">Program settings</p>
         <p className="mt-0.5 text-xs leading-5 text-muted-deep">
@@ -190,7 +193,7 @@ export function ProgramSettingsEditor({
           Cancel
         </Button>
       </div>
-    </div>
+    </section>
   )
 }
 

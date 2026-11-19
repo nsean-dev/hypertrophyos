@@ -71,3 +71,20 @@ describe('curated exercise alias map', () => {
     }
   })
 })
+
+describe('Strong and Hevy default exercise names', () => {
+  it.each([
+    ['Lat Pulldown (Cable)', 'Wide-Grip_Lat_Pulldown'],
+    ['Leg Extension (Machine)', 'Leg_Extensions'],
+    ['Overhead Press (Barbell)', 'Standing_Military_Press'],
+    ['Romanian Deadlift (Barbell)', 'Romanian_Deadlift'],
+    ['Incline Bench Press (Barbell)', 'Barbell_Incline_Bench_Press_-_Medium_Grip'],
+    ['Hammer Curl (Dumbbell)', 'Hammer_Curls'],
+    ['Seated Leg Curl (Machine)', 'Seated_Leg_Curl'],
+    ['Triceps Rope Pushdown', 'Triceps_Pushdown_-_Rope_Attachment'],
+    ['Bench Press (Barbell)', 'Barbell_Bench_Press_-_Medium_Grip'],
+    ['Squat (Barbell)', 'Barbell_Squat'],
+  ])('matches %s to the library lift', (name, id) => {
+    expect(findExerciseByName(name)?.id).toBe(id)
+  })
+})

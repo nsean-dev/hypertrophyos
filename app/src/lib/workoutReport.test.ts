@@ -29,7 +29,7 @@ describe('buildWorkoutReport', () => {
     })
 
     expect(report).toContain('Push Day')
-    expect(report).toContain('1 exercises - 1,800 kg volume')
+    expect(report).toContain('1 exercise - 1,800 kg volume')
     expect(report).toContain('44 min')
     expect(report).toContain('W1. 8 reps x 60 kg')
     expect(report).toContain('2. 10 reps +2 partial x 80 kg - RIR 2, failure')
@@ -51,7 +51,7 @@ describe('buildWorkoutReport', () => {
       ],
     })
 
-    expect(report).toContain('1 exercises - 400 kg volume')
+    expect(report).toContain('1 exercise - 400 kg volume')
     expect(report).toContain('Completed lift')
     expect(report).toContain('Warm-up only')
     expect(report).toContain('Unlogged slot')
@@ -124,7 +124,7 @@ describe('buildWorkoutReport', () => {
       ],
     })
 
-    expect(report).toContain('1 exercises - 0 kg volume')
+    expect(report).toContain('1 exercise - 0 kg volume')
     expect(report).toContain('1. - · Timed')
     expect(report).not.toMatch(/NaN|Infinity|\+-3 partial/)
     expect(report).not.toContain(' min')
@@ -245,7 +245,7 @@ describe('workout report: nothing malformed can reach the shared text', () => {
       completedExerciseCount: 9,
       exercises: [{ name: 'Bench Press', sets: [baseSet()] }],
     })
-    expect(text).toContain('1 exercises')
+    expect(text).toMatch(/\b1 exercise\b(?!s)/)
   })
 
   it('falls back to the detail count when the caller gives no count at all', () => {

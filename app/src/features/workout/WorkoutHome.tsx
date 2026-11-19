@@ -1272,7 +1272,7 @@ function TemplateExerciseEditor({ templateId, plan }: { templateId: string; plan
         return (
           <li key={slot.id} className="flex flex-col gap-2 rounded-lg bg-surface-2 px-3 py-2 sm:flex-row sm:items-center">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium text-ink">{exerciseName}</p>
+              <p className="min-w-0 wrap-break-word text-sm font-medium text-ink">{exerciseName}</p>
             <p className="text-xs text-muted-deep">Edit the future prescription below. Weights are entered in kilograms; add a duration to use timed rounds.</p>
               <TemplatePrescriptionForm
                 key={`${slot.id}:${slot.exerciseId}`}
@@ -1442,7 +1442,7 @@ function MusclePickerChips({
             onClick={() => onToggle(muscle.id)}
             className="w-full justify-between gap-2"
           >
-            <span className="truncate">{muscle.name}</span>
+            <span className="min-w-0 flex-1 wrap-break-word">{muscle.name}</span>
             {rounded != null && (
               <span aria-hidden="true" className={`shrink-0 text-xs font-normal ${recovering ? 'text-warning' : 'text-muted-deep'}`}>
                 {rounded}%

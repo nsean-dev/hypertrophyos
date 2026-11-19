@@ -29,6 +29,20 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-15 — Warm-up toggle suggests the ramp:** with Warm-up checked, the set draft suggests the next
+  warm-up (authored plan, else 50% then 75% of the working weight, rounded to loadable equipment) and switches back to working sets after the last.
+
+- **2026-11-14 — Starting weights on program days:** never-logged loaded lifts in a program day get the
+  generator's conservative cold-start weight instead of a blank box; dumbbell seeds are per dumbbell (40%).
+
+- **2026-11-14 — Starters start immediately:** "Use starter" makes the new program active when none is
+  running, so Train home offers Day 1 right away (it previously needed a second "Use" tap).
+
+- **2026-11-14 — Programs section order:** your programs list first, then one-tap starter programs, then
+  custom-build options (starters and newly created programs were ~4 phone screens down).
+- **2026-11-09 — Strong/Hevy import matching:** 36 default Strong/Hevy exercise names (e.g. "Lat Pulldown (Cable)") now map to library lifts; the Strong weight-unit choice starts from the lifter's own unit.
+- **2026-10-31 — Local-first:** no GitHub write access; work continues on local `master` (merged the Oct 11–12 branches, Strong/Hevy import, dependency updates).
+- **2026-10-11 — Saved workout editor name wrapping:** keep long exercise names readable while editing templates on phones.
 - **2026-10-11 — Target muscle name wrapping:** keep longer muscle labels and weekly totals visible on phones.
 - **2026-10-11 — Active exercise name wrapping:** keep activity-card and superset-picker names readable on phones.
 - **2026-10-11 — Program template name wrapping:** show full saved-workout names when building a program on iPhone.

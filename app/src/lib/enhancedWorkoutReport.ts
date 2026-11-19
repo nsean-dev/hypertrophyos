@@ -1,4 +1,5 @@
 import { db } from '../db/db'
+import { plural } from './plural'
 import { setSegmentsBySet } from '../db/operations'
 import { getExercise } from '../db/content'
 import { formatWeight, kgToDisplay } from './units'
@@ -669,7 +670,7 @@ export function enhancedReportToText(report: EnhancedWorkoutReport): string {
   const lines: string[] = [
     report.workoutName,
     completedAt == null ? 'Not completed' : new Date(completedAt).toLocaleString(),
-    `${completedExerciseCount} exercises - ${formatWeight(volumeKg, report.units, 0)} volume`,
+    `${plural(completedExerciseCount, 'exercise')} - ${formatWeight(volumeKg, report.units, 0)} volume`,
   ]
 
   const durationMin = positiveWhole(report.durationMin)

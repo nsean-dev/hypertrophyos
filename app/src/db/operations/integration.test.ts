@@ -446,6 +446,9 @@ describe('database mutation atomicity', () => {
     const templates = await atomicDb.workoutTemplates.toArray() as unknown as WorkoutTemplate[]
     const slots = await atomicDb.templateExercises.toArray() as unknown as TemplateExercise[]
     expect(programs).toHaveLength(2)
+    // The first starter becomes active; a later one never displaces it.
+    expect(programs.find((program) => program.id === firstId)?.status).toBe('active')
+    expect(programs.find((program) => program.id === secondId)?.status).toBe('library')
     expect(templates).toHaveLength(definition.days.length * 2)
     expect(slots).toHaveLength(
       definition.days.reduce((total, day) => total + day.exercises.length, 0) * 2,

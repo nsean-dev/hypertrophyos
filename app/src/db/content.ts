@@ -145,6 +145,7 @@ const BY_NAME = new Map<string, Exercise>()
 const BY_NORM = new Map<string, Exercise>()
 const BY_ALIAS = new Map<string, Exercise>()
 const BY_ALIAS_NORM = new Map<string, Exercise>()
+const BY_CURATED_ALIAS_NORM = new Map<string, Exercise>()
 export const EQUIPMENT: string[] = []
 
 let contentRevision = 0
@@ -207,6 +208,7 @@ function rebuildIndexes(): void {
   BY_NORM.clear()
   BY_ALIAS.clear()
   BY_ALIAS_NORM.clear()
+  BY_CURATED_ALIAS_NORM.clear()
   for (const e of EXERCISES) {
     BY_ID.set(e.id, e)
     BY_NAME.set(e.name.toLowerCase(), e)
@@ -214,6 +216,13 @@ function rebuildIndexes(): void {
     if (!BY_NORM.has(k)) BY_NORM.set(k, e)
   }
   const curatedAliasKeys = new Set(Object.keys(EXERCISE_ALIASES).map((key) => key.toLowerCase()))
+  for (const [alias, exerciseId] of Object.entries(EXERCISE_ALIASES)) {
+    const exercise = BY_ID.get(exerciseId)
+    const normalized = normalizeExerciseName(alias)
+    if (exercise && normalized && !BY_CURATED_ALIAS_NORM.has(normalized)) {
+      BY_CURATED_ALIAS_NORM.set(normalized, exercise)
+    }
+  }
   for (const e of EXERCISES) {
     if (!e.isCustom) continue
     for (const alias of e.aliases ?? []) {
@@ -290,7 +299,7 @@ export function findExerciseByName(name: string): Exercise | undefined {
   const customAlias = BY_ALIAS.get(key)
   if (customAlias) return customAlias
   const normalized = normalizeExerciseName(name)
-  return BY_NORM.get(normalized) ?? BY_ALIAS_NORM.get(normalized)
+  return BY_NORM.get(normalized) ?? BY_ALIAS_NORM.get(normalized) ?? BY_CURATED_ALIAS_NORM.get(normalized)
 }
 
 /** Match against bundled content only, independent of the current local custom library. */

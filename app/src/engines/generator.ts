@@ -9,6 +9,7 @@ import { barbellLoadingIncrementKg } from '../lib/plates'
 import { machineStationForExercise } from '../lib/machineStations'
 import { exerciseMatchesAnyLimitation, limitationLabel } from '../lib/limitations'
 import { clamp } from '../lib/num'
+import { plural } from '../lib/plural'
 import { isStapleExercise, stapleRank } from '../lib/stapleExercises'
 import { variabilityGenerationReason } from '../lib/variability'
 import { STRENGTH_CONFIG, workingWeightFromEst1RM, type StrengthConfig } from './strength'
@@ -217,6 +218,8 @@ export interface GeneratorConfig {
   bodyweightStrengthFactor: Record<Experience, number>
   /** No-history isolation lifts start at this fraction of the compound bodyweight estimate. */
   isolationBodyweightFactor: number
+  /** Cold-start loads are whole-body estimates; a logged dumbbell weight is one dumbbell. */
+  dumbbellStartingLoadScale: number
   /**
    * No-history load scale by primary muscle group id, relative to a chest press (1.0). A lift uses
    * the lowest scale among its primary muscles; unlisted groups use 1.
@@ -334,6 +337,7 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   repRanges: { strength: [4, 6], build_muscle: [8, 15], endurance: [15, 20], general: [8, 15] },
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
   isolationBodyweightFactor: 0.4,
+  dumbbellStartingLoadScale: 0.4,
   // Conservative first-session ratios from typical relative strength between patterns: overhead
   // pressing and raises run about half a bench press, curls well under that, legs somewhat above.
   // Only no-history, no-related-lift exercises use this; one logged session replaces it.
@@ -638,7 +642,7 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
   if (totalWeeklyTarget > 0 && deliverable < totalWeeklyTarget) {
     const shortfallPct = Math.round((1 - deliverable / totalWeeklyTarget) * 100)
     reasons.push(
-      `Weekly volume warning: ${sessions} sessions of ${plan.sessionDurationMin} minutes provide about ` +
+      `Weekly volume warning: ${plural(sessions, 'session')} of ${plan.sessionDurationMin} minutes ${sessions === 1 ? 'provides' : 'provide'} about ` +
         `${weeklyWorkingSets} working sets, which covers at most ~${Math.round(deliverable)} of the ` +
         `${totalWeeklyTarget} weekly target sets across all muscles (~${shortfallPct}% short). ` +
         `Targets this size need more or longer sessions; the generator will prioritise whichever ` +
@@ -658,12 +662,12 @@ function targetReachabilityReasons(plan: PlanConfig, cfg: GeneratorConfig): stri
    */
   if (capLimited.length > 0 && reasons.length === 0) {
     reasons.push(
-      `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,
+      `Weekly target warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${plural(sessions, 'workout')}/week can only provide ${capLimited.join(', ')} under the ${cfg.maxSetsPerMuscle}-set per-muscle session cap. These targets cannot be reached by generated sessions at this frequency; add a session for the affected muscles or choose a split that trains them more often.`,
     )
   }
   if (notScheduled.length > 0) {
     reasons.push(
-      `Split coverage warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${sessions} workouts/week does not directly schedule ${notScheduled.join(', ')}. Any target credit for these muscles must come from secondary exercise involvement.`,
+      `Split coverage warning: ${TRAINING_SPLIT_LABEL[plan.trainingSplit]} at ${plural(sessions, 'workout')}/week does not directly schedule ${notScheduled.join(', ')}. Any target credit for these muscles must come from secondary exercise involvement.`,
     )
   }
   return reasons
@@ -1392,6 +1396,11 @@ function round(weight: number, increment: number): number {
   return Math.max(increment, Math.round(weight / increment) * increment)
 }
 
+/** Round a load (kg) to what this exercise can actually be loaded with on the lifter's equipment. */
+export function roundToAvailableLoad(targetKg: number, plan: PlanConfig, ex: Exercise): number {
+  return generatedWeightFromTarget(targetKg, loadingConstraintsForExercise(plan, ex))
+}
+
 /** Round a generated fallback target through exact equipment loads when available. */
 function generatedWeightFromTarget(
   targetKg: number,
@@ -1485,12 +1494,28 @@ function prescribe(
       ],
     }
   }
+  return { reps, weightKg: startingWeightKg(ex, input.plan, input.bodyweightKg, cfg) }
+}
+
+/**
+ * Cold-start load for a lifter with no history on this exercise: a conservative fraction of
+ * bodyweight scaled by experience, mechanic, and primary muscle, rounded to available loading.
+ * Returns null for bodyweight-only exercises.
+ */
+export function startingWeightKg(
+  ex: Exercise,
+  plan: PlanConfig,
+  bodyweightKg: number,
+  cfg: GeneratorConfig = GENERATOR_CONFIG,
+): number | null {
+  if (ex.equipment === 'body only') return null
   const muscleScales = primaryMuscles(ex.id).map((id) => cfg.bodyweightLoadScaleByPrimaryMuscle[id] ?? 1)
   const muscleScale = muscleScales.length > 0 ? Math.min(...muscleScales) : 1
-  const factor = cfg.bodyweightStrengthFactor[input.plan.experience] *
+  const factor = cfg.bodyweightStrengthFactor[plan.experience] *
     (ex.mechanic === 'compound' ? 1 : cfg.isolationBodyweightFactor) *
-    muscleScale
-  return { reps, weightKg: generatedWeightFromTarget(input.bodyweightKg * factor, loading) }
+    muscleScale *
+    (ex.equipment === 'dumbbell' ? cfg.dumbbellStartingLoadScale : 1)
+  return generatedWeightFromTarget(bodyweightKg * factor, loadingConstraintsForExercise(plan, ex))
 }
 
 function primaryMuscles(exerciseId: string): number[] {

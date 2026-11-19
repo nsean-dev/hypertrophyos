@@ -6,7 +6,8 @@ import { getExercise } from '../../db/content'
 import { deleteSet, logGroupedSet, logSet, updateSet } from '../../db/operations'
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
-import { remainingWarmupPrescriptions } from '../../lib/warmupPrescriptions'
+import { remainingWarmupPrescriptions,upcomingWarmups } from '../../lib/warmupPrescriptions'
+import { roundToAvailableLoad } from '../../engines/generator'
 import {
   effectiveSetType,
   SET_TYPE_LABELS,
@@ -155,14 +156,17 @@ export default function GuidedExerciseLogCard({
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
   const plateWeight = parseNonNegative(weight) ?? targetWeightDisplay
+  // Warm-up ramps land on loads the lifter's bar, plates, or dumbbells can make, never above the target.
+  const roundWarmupKg = (kg: number) =>
+    Math.min(roundToAvailableLoad(kg, plan, exercise), we.targetWeightKg ?? kg)
   const legacyWarmupPrescriptions: WarmupSetPrescription[] =
     plan.warmupSetsEnabled &&
     exercise.mechanic === 'compound' &&
     we.targetWeightKg != null &&
     we.targetWeightKg > 0
       ? [
-        { reps: 5, weightKg: we.targetWeightKg * 0.5 },
-        { reps: 3, weightKg: we.targetWeightKg * 0.75 },
+        { reps: 5, weightKg: roundWarmupKg(we.targetWeightKg * 0.5) },
+        { reps: 3, weightKg: roundWarmupKg(we.targetWeightKg * 0.75) },
       ]
       : []
   const authoredWarmupPrescriptions = we.warmupSets?.length ? we.warmupSets : null
@@ -174,6 +178,15 @@ export default function GuidedExerciseLogCard({
       warmupPrescriptions = legacyWarmupPrescriptions
     }
   }
+  // With Warm-up checked, the draft suggests the next ramp step instead of the working target.
+  const warmupQueue = upcomingWarmups(we.warmupSets, we.targetWeightKg, rows, roundWarmupKg)
+  const nextWarmup = warmup ? warmupQueue[0] ?? null : null
+  const draftTarget = nextWarmup
+    ? { targetReps: nextWarmup.reps, targetWeightKg: nextWarmup.weightKg }
+    : we
+  const draftWeightPlaceholder = nextWarmup
+    ? nextWarmup.weightKg == null ? null : Number(kgToDisplay(nextWarmup.weightKg, units).toFixed(1))
+    : targetWeightDisplay
   const prescribedWorkingSetCount =
     typeof we.targetSets === 'number' && Number.isFinite(we.targetSets) && we.targetSets > 0
       ? Math.max(1, Math.round(we.targetSets))
@@ -209,8 +222,16 @@ export default function GuidedExerciseLogCard({
     const resolved = isGroupedSetType(draft.setType) && !draft.isWarmup
       ? { ok: true as const, reps: r, weightKg }
       : resolveLoggedRepsAndWeight(
-        { repsText: String(draft.reps), weightText: String(draft.weight), reps: r, weightKg, isWarmup: draft.isWarmup },
-        draft.usePrescriptionForBlanks === true ? we : { targetReps: null, targetWeightKg: null },
+        {
+          repsText: String(draft.reps),
+          weightText: String(draft.weight),
+          reps: r,
+          weightKg,
+          isWarmup: draft.isWarmup && !(draft.usePrescriptionForBlanks === true && nextWarmup),
+        },
+        draft.usePrescriptionForBlanks !== true
+          ? { targetReps: null, targetWeightKg: null }
+          : draft.isWarmup ? draftTarget : we,
       )
     if (!resolved.ok) {
       reportError(new Error(resolved.message), 'Could not log set')
@@ -254,6 +275,8 @@ export default function GuidedExerciseLogCard({
     setMultiplier('')
     setRir(targetRirDefault)
     setHitFailure(false)
+    // The last suggested warm-up hands over to working sets.
+    if (draft.isWarmup && warmupQueue.length <= 1) setWarmup(false)
     if (!draft.isWarmup) {
       onSetLogged(we.restSeconds)
       const completesPrescription =
@@ -863,7 +886,7 @@ export default function GuidedExerciseLogCard({
               inputMode="numeric"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
-              placeholder={we.targetReps != null ? String(we.targetReps) : 'reps'}
+              placeholder={draftTarget.targetReps != null ? String(draftTarget.targetReps) : 'reps'}
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>
@@ -892,7 +915,7 @@ export default function GuidedExerciseLogCard({
               inputMode="decimal"
               enterKeyHint="done"
               onKeyDown={dismissNumericKeyboardOnEnter}
-              placeholder={targetWeightDisplay != null ? String(targetWeightDisplay) : units}
+              placeholder={draftWeightPlaceholder != null ? String(draftWeightPlaceholder) : units}
               className="w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink"
             />
           </div>

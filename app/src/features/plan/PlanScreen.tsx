@@ -865,7 +865,7 @@ export default function PlanScreen() {
               const blocked = points === 0 && focusPointsUsed >= PROGRAM_FOCUS_POINT_LIMIT
               return (
                 <div key={muscle.id} className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2">
-                  <span className="min-w-0 truncate text-sm text-ink">{muscle.name}</span>
+                  <span className="min-w-0 flex-1 wrap-break-word text-sm text-ink">{muscle.name}</span>
                   <div className="flex items-center gap-2">
                     <Button
                       type="button"
@@ -975,33 +975,13 @@ export default function PlanScreen() {
           hint="Structured programs stored on this device."
         >
           <div className="flex flex-col gap-2 rounded-card border border-ink/[0.07] p-3">
-            <Button
-              ref={programImportTriggerRef}
-              size="sm"
-              className="self-start"
-              onClick={() => programFileRef.current?.click()}
-              disabled={importingProgram}
-            >
-              {importingProgram ? 'Importing...' : 'Import program'}
-            </Button>
-            <input
-              ref={programFileRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={onProgramFile}
-              className="hidden"
-            />
-            <ProgramCreator
-              plan={plan}
-              templates={templates}
-              onCreated={() => setProgramMessage('Program created.')}
-            />
+            {/* Your programs first: a newly created one used to appear below the whole creator. */}
             {programMessage && <p className="text-xs text-muted">{programMessage}</p>}
             {programList.length === 0 ? (
               <EmptyState
                 className="mt-2"
                 title="No structured programs yet"
-                description="Create or import a program above to organize your workout days."
+                description="Use a starter below, or create or import a program, to organize your workout days."
               />
             ) : (
               <div className="flex flex-col gap-2">
@@ -1178,6 +1158,27 @@ export default function PlanScreen() {
                 })}
               </div>
             )}
+            <Button
+              ref={programImportTriggerRef}
+              size="sm"
+              className="self-start"
+              onClick={() => programFileRef.current?.click()}
+              disabled={importingProgram}
+            >
+              {importingProgram ? 'Importing...' : 'Import program'}
+            </Button>
+            <input
+              ref={programFileRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={onProgramFile}
+              className="hidden"
+            />
+            <ProgramCreator
+              plan={plan}
+              templates={templates}
+              onCreated={() => setProgramMessage('Program created.')}
+            />
           </div>
         </Field>
       </section>

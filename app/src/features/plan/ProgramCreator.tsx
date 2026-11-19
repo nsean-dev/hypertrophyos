@@ -169,6 +169,38 @@ export function ProgramCreator({
 
   return (
     <div className="flex flex-col gap-3 border-b border-ink/[0.07] pb-3">
+      {/* One-tap starters first: they used to sit below every custom-generation setting, ~4 phone screens down. */}
+      {starterPrograms.length > 0 && (
+        <div className="rounded-lg border border-ink/10 bg-surface-2 px-3 py-2.5">
+          <p className="text-sm font-semibold text-ink">Starter programs</p>
+          <p className="mt-0.5 text-xs text-muted-deep">
+            Begin with a fixed, editable plan. Each starter is copied to your program library and becomes your active program if none is running.
+          </p>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2">
+            {starterPrograms.map((starter) => (
+              <div key={starter.slug} className="rounded-lg border border-ink/8 bg-base-deep px-3 py-2.5">
+                <p className="text-sm font-semibold text-ink">{starter.name}</p>
+                <p className="mt-0.5 text-xs text-muted-deep">
+                  {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} minutes
+                </p>
+                <p className="mt-1 text-xs leading-5 text-muted-deep">{starter.description}</p>
+                <Button
+                  size="sm" className="mt-2"
+                  type="button"
+                  onClick={() => {
+                    void createStarter(starter.slug)
+                  }}
+                  disabled={creating}
+                  aria-label={`Use starter: ${starter.name}`}
+                >
+                  {creating ? 'Creating...' : 'Use starter'}
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="eyebrow pt-1">Or build your own</p>
       <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_7rem]">
         <Field label="New program">
           <input
@@ -331,36 +363,6 @@ export function ProgramCreator({
               </label>
             )
           })}
-        </div>
-      )}
-      {starterPrograms.length > 0 && (
-        <div className="rounded-lg border border-ink/10 bg-surface-2 px-3 py-2.5">
-          <p className="text-sm font-semibold text-ink">Starter programs</p>
-          <p className="mt-0.5 text-xs text-muted-deep">
-            Begin with a fixed, editable plan. Each starter is copied to your local program library.
-          </p>
-          <div className="mt-2 grid gap-2 sm:grid-cols-2">
-            {starterPrograms.map((starter) => (
-              <div key={starter.slug} className="rounded-lg border border-ink/8 bg-base-deep px-3 py-2.5">
-                <p className="text-sm font-semibold text-ink">{starter.name}</p>
-                <p className="mt-0.5 text-xs text-muted-deep">
-                  {starter.days.length} days · {starter.cycleCount} cycles · {starter.sessionDurationMin} minutes
-                </p>
-                <p className="mt-1 text-xs leading-5 text-muted-deep">{starter.description}</p>
-                <Button
-                  size="sm" className="mt-2"
-                  type="button"
-                  onClick={() => {
-                    void createStarter(starter.slug)
-                  }}
-                  disabled={creating}
-                  aria-label={`Use starter: ${starter.name}`}
-                >
-                  {creating ? 'Creating...' : 'Use starter'}
-                </Button>
-              </div>
-            ))}
-          </div>
         </div>
       )}
       <div className="rounded-lg border border-ink/10 bg-surface-2 px-3 py-2.5">

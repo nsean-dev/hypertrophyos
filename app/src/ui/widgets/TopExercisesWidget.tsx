@@ -19,12 +19,12 @@ function formatVolume(valueKg: number, units: 'kg' | 'lb'): string {
 function ExerciseRow({ item, rank, units }: { item: TopExerciseSummary; rank: number; units: 'kg' | 'lb' }) {
   return (
     <div className="flex items-center justify-between gap-3 rounded-lg bg-ink/5 p-3">
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 flex-1 items-start gap-3">
         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-accent/10 text-xs font-bold text-accent">
           {rank}
         </span>
-        <div className="min-w-0">
-          <p className="truncate text-sm font-medium text-ink">{item.exerciseName}</p>
+        <div className="min-w-0 flex-1">
+          <p className="wrap-break-word text-sm font-medium text-ink">{item.exerciseName}</p>
           <p className="mt-1 text-xs text-muted-deep">
             {item.workingSets} working set{item.workingSets === 1 ? '' : 's'} · {item.reps} reps
           </p>

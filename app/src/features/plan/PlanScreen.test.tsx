@@ -408,6 +408,14 @@ describe('PlanScreen plan input edges', () => {
     vi.mocked(useLiveQuery).mockReturnValue(undefined)
   })
 
+  it('offers one-tap starter programs before the custom program settings', () => {
+    render(<PlanScreen />)
+    const starters = screen.getByText('Starter programs')
+    const custom = screen.getByText('Or build your own')
+    expect(starters.compareDocumentPosition(custom) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(custom.compareDocumentPosition(screen.getByText('Program muscle emphasis')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('groups the plan into named sections with jump links, programs last', () => {
     render(<PlanScreen />)
 
@@ -1920,7 +1928,8 @@ describe('PlanScreen plan input edges', () => {
     render(<PlanScreen />)
 
     await user.click(screen.getByRole('button', { name: 'Edit settings' }))
-    const programMuscleButtons = screen.getAllByRole('button', {
+    const editor = within(screen.getByRole('region', { name: /^Program settings for / }))
+    const programMuscleButtons = editor.getAllByRole('button', {
       name: 'Add program focus point to Chest',
     })
     const programMuscleRow = programMuscleButtons[programMuscleButtons.length - 1]?.parentElement?.parentElement
@@ -1928,32 +1937,32 @@ describe('PlanScreen plan input edges', () => {
     expect(programMuscleLabel).toHaveClass('min-w-0', 'flex-1', 'wrap-break-word')
     expect(programMuscleLabel).not.toHaveClass('truncate')
 
-    const programFocusSearches = screen.getAllByRole('searchbox', {
+    const programFocusSearches = editor.getAllByRole('searchbox', {
       name: 'Search program focus exercises',
     })
     await user.type(programFocusSearches[programFocusSearches.length - 1], 'deadlift')
-    const programFocusChoices = screen.getAllByRole('button', {
+    const programFocusChoices = editor.getAllByRole('button', {
       name: 'Select Barbell Deadlift as program focus exercise',
     })
     const programFocusName = programFocusChoices[programFocusChoices.length - 1]?.querySelector('span')
     expect(programFocusName).toHaveClass('min-w-0', 'flex-1', 'wrap-break-word')
     expect(programFocusName).not.toHaveClass('truncate')
     await user.click(programFocusChoices[programFocusChoices.length - 1])
-    await user.clear(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Program cycles for Strength block' }), '6')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }), '5')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Program workout time budget for Strength block' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Program workout time budget for Strength block' }), '60')
-    await user.click(screen.getByRole('button', { name: 'Program Strength block training day Sun' }))
+    await user.clear(editor.getByRole('spinbutton', { name: 'Program cycles for Strength block' }))
+    await user.type(editor.getByRole('spinbutton', { name: 'Program cycles for Strength block' }), '6')
+    await user.clear(editor.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }))
+    await user.type(editor.getByRole('spinbutton', { name: 'Program workouts per week for Strength block' }), '5')
+    await user.clear(editor.getByRole('spinbutton', { name: 'Program workout time budget for Strength block' }))
+    await user.type(editor.getByRole('spinbutton', { name: 'Program workout time budget for Strength block' }), '60')
+    await user.click(editor.getByRole('button', { name: 'Program Strength block training day Sun' }))
 
-    await user.click(screen.getByRole('button', {
+    await user.click(editor.getByRole('button', {
       name: 'Program Strength block training split: Push / Pull / Legs',
     }))
-    await user.click(screen.getByRole('button', {
+    await user.click(editor.getByRole('button', {
       name: 'Program Strength block goal: Endurance',
     }))
-    const programFocusButtons = screen.getAllByRole('button', {
+    const programFocusButtons = editor.getAllByRole('button', {
       name: 'Add program focus point to Chest',
     })
     await user.click(programFocusButtons[programFocusButtons.length - 1])

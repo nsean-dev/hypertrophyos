@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { plural } from '../../lib/plural'
 import { PlayIcon } from '../icons'
 import { Button } from '../index'
 import type { ResolvedOnDemandWorkout } from '../../lib/onDemandWorkouts'
@@ -24,7 +25,7 @@ function formatPrescription(exercise: ResolvedOnDemandWorkout['exercises'][numbe
   const rounds = `${sets} ${sets === 1 ? 'round' : 'rounds'}`
   const timedDuration = exercise.targetDurationS == null ? 'timed' : formatDuration(exercise.targetDurationS)
   const dosage = exercise.targetReps != null
-    ? `${sets} sets × ${exercise.targetReps} reps`
+    ? `${plural(sets, 'set')} × ${exercise.targetReps} reps`
     : `${rounds} × ${timedDuration}`
   return exercise.restSeconds > 0
     ? `${dosage} · ${formatDuration(exercise.restSeconds)} rest`

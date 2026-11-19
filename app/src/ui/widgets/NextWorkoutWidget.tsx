@@ -68,10 +68,10 @@ export function NextWorkoutWidget({
 
   return (
     <div className="rounded-card border border-accent/30 bg-focus p-4">
-      <div className="flex items-center justify-between">
-        <div className="min-w-0">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
           <p className="eyebrow text-accent">Next workout</p>
-          <h3 className="ol-card-title mt-1 truncate text-ink">{nextWorkoutDay.template.name}</h3>
+          <h3 className="ol-card-title mt-1 wrap-break-word text-ink">{nextWorkoutDay.template.name}</h3>
           <p className="mt-1 text-sm text-muted">
             {isRestDay
               ? `${activeProgram.name} • Rest day`

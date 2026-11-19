@@ -20,6 +20,7 @@ import {
   exerciseTimestampsByIdFromHistory,
   recentExerciseIdsFromHistory,
   GENERATOR_CONFIG,
+  startingWeightKg,
   type GeneratorInput,
   type GeneratedExercise,
 } from './generator'
@@ -1918,5 +1919,27 @@ describe('staple lift preference', () => {
     // "Recommend more" on a niche curl beats every untouched staple.
     const moreDrag = firstPickFor(7, { exerciseFeedbackById: new Map([['Drag_Curl', feedback('Drag_Curl', 'more')]]) })
     expect(moreDrag).toBe('Drag_Curl')
+  })
+})
+
+describe('startingWeightKg', () => {
+  it('seeds one dumbbell at 40% of the whole-body load and leaves bodyweight lifts empty', () => {
+    const cfg = { ...GENERATOR_CONFIG, weightIncrementKg: 0.5 }
+    const plan = { ...PLAN, experience: 'intermediate' as const, equipment: [], dumbbellWeightsKg: [], loadingIncrementKg: 0.5 }
+    const barbell = getExercise('Barbell_Bench_Press_-_Medium_Grip')!
+    const dumbbell = getExercise('Dumbbell_Bench_Press')!
+    const barbellKg = startingWeightKg(barbell, plan, 80, cfg)!
+    const dumbbellKg = startingWeightKg(dumbbell, plan, 80, cfg)!
+    expect(dumbbellKg).toBeLessThan(barbellKg)
+    expect(dumbbellKg).toBeCloseTo(80 * 0.6 * 0.4, 0)
+    expect(startingWeightKg(getExercise('Pushups')!, plan, 80, cfg)).toBeNull()
+  })
+})
+
+describe('roundToAvailableLoad', () => {
+  it('snaps to the lifter dumbbells when a list is set', async () => {
+    const { roundToAvailableLoad } = await import('./generator')
+    const plan = { ...PLAN, dumbbellWeightsKg: [10, 12.5, 15] }
+    expect(roundToAvailableLoad(13.4, plan, getExercise('Dumbbell_Bench_Press')!)).toBe(12.5)
   })
 })
