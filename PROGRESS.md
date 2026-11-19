@@ -25,7 +25,8 @@ transcripts — CI and commit messages record those.*
 - **Privacy operator details** (2026-10-04; hosting status updated 2026-10-07): operator "the
   HypertrophyOS project", contact via public GitHub issues. The web preview is local/Tailscale;
   public hosting is not enabled yet.
-- **Open for the owner**: branch protection on `main` (#14).
+- **Branch protection on `main`** (#14, closed 2026-11-19): a ruleset requires a PR (squash
+  merge) and the `verify` check, and blocks force pushes and deletion.
 
 ## Recent
 
