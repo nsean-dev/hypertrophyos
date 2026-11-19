@@ -11,6 +11,7 @@ import {
 getExercise as getExerciseContent
 } from '../content'
 import { clamp } from '../../lib/num'
+import { plannedMuscleSets } from '../../lib/programMuscleSets'
 import { normalizeMachineStationProfiles } from '../../lib/machineStations'
 import {
 generateWorkout,loadingConstraintsForExercise,
@@ -93,6 +94,8 @@ export interface ProgramSummary {
 export interface ProgramDaySummary {
   template: WorkoutTemplate
   exerciseCount: number
+  /** Planned sets per muscle id (primary 1, secondary 0.5) from the day's saved prescription. */
+  muscleSets: Map<number, number>
 }
 
 type ProgramGenerationPlanInput = Pick<
@@ -906,13 +909,23 @@ export async function listProgramDaySummaries(programId: string): Promise<Progra
   const templates = await listCurrentProgramTemplates(program)
   if (templates.length === 0) return []
   const templateIds = new Set(templates.map((template) => template.id))
-  const counts = new Map<string, number>()
+  const slotsByTemplate = new Map<string, TemplateExercise[]>()
   for (const exercise of await db.templateExercises.toArray()) {
     if (templateIds.has(exercise.templateId)) {
-      counts.set(exercise.templateId, (counts.get(exercise.templateId) ?? 0) + 1)
+      const slots = slotsByTemplate.get(exercise.templateId) ?? []
+      slots.push(exercise)
+      slotsByTemplate.set(exercise.templateId, slots)
     }
   }
-  return templates.map((template) => ({ template, exerciseCount: counts.get(template.id) ?? 0 }))
+  const musclesFor = (exerciseId: string) => getExerciseContent(exerciseId)?.muscles ?? []
+  return templates.map((template) => {
+    const slots = slotsByTemplate.get(template.id) ?? []
+    return {
+      template,
+      exerciseCount: slots.length,
+      muscleSets: template.isRestDay === true ? new Map() : plannedMuscleSets(slots, musclesFor),
+    }
+  })
 }
 
 export async function renameProgram(programId: string, name: string): Promise<void> {
