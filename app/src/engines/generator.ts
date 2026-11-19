@@ -1396,6 +1396,11 @@ function round(weight: number, increment: number): number {
   return Math.max(increment, Math.round(weight / increment) * increment)
 }
 
+/** Round a load (kg) to what this exercise can actually be loaded with on the lifter's equipment. */
+export function roundToAvailableLoad(targetKg: number, plan: PlanConfig, ex: Exercise): number {
+  return generatedWeightFromTarget(targetKg, loadingConstraintsForExercise(plan, ex))
+}
+
 /** Round a generated fallback target through exact equipment loads when available. */
 function generatedWeightFromTarget(
   targetKg: number,

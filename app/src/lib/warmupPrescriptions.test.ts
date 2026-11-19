@@ -42,3 +42,11 @@ describe('upcomingWarmups', () => {
     expect(upcomingWarmups(plan, 100, [warm(10, 20)])).toEqual(plan.slice(1))
   })
 })
+
+describe('upcomingWarmups rounding', () => {
+  it('rounds the default ramp to loadable weights without exceeding the working target', () => {
+    const toFive = (kg: number) => Math.round(kg / 5) * 5
+    expect(upcomingWarmups(null, 57, [], toFive)).toEqual([{ reps: 5, weightKg: 30 }, { reps: 3, weightKg: 45 }])
+    expect(upcomingWarmups(null, 10, [], () => 20)).toEqual([{ reps: 5, weightKg: 10 }, { reps: 3, weightKg: 10 }])
+  })
+})

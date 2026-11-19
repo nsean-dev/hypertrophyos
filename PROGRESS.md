@@ -30,7 +30,7 @@ transcripts — CI and commit messages record those.*
 ## Recent
 
 - **2026-11-15 — Warm-up toggle suggests the ramp:** with Warm-up checked, the set draft suggests the next
-  warm-up (authored plan, else 50% then 75% of the working weight) and switches back to working sets after the last.
+  warm-up (authored plan, else 50% then 75% of the working weight, rounded to loadable equipment) and switches back to working sets after the last.
 
 - **2026-11-14 — Starting weights on program days:** never-logged loaded lifts in a program day get the
   generator's conservative cold-start weight instead of a blank box; dumbbell seeds are per dumbbell (40%).

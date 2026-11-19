@@ -1935,3 +1935,11 @@ describe('startingWeightKg', () => {
     expect(startingWeightKg(getExercise('Pushups')!, plan, 80, cfg)).toBeNull()
   })
 })
+
+describe('roundToAvailableLoad', () => {
+  it('snaps to the lifter dumbbells when a list is set', async () => {
+    const { roundToAvailableLoad } = await import('./generator')
+    const plan = { ...PLAN, dumbbellWeightsKg: [10, 12.5, 15] }
+    expect(roundToAvailableLoad(13.4, plan, getExercise('Dumbbell_Bench_Press')!)).toBe(12.5)
+  })
+})

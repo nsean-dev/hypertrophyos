@@ -32,6 +32,7 @@ export function upcomingWarmups(
   authored: readonly WarmupSetPrescription[] | null | undefined,
   targetWeightKg: number | null | undefined,
   loggedSets: readonly Pick<ExerciseSet, 'reps' | 'weightKg' | 'isWarmup'>[],
+  roundKg: (kg: number) => number = (kg) => kg,
 ): WarmupSetPrescription[] {
   if (loggedSets.some((set) => !set.isWarmup)) return []
   if (authored && authored.length > 0) return remainingWarmupPrescriptions(authored, loggedSets)
@@ -39,6 +40,6 @@ export function upcomingWarmups(
   const logged = loggedSets.filter((set) => set.isWarmup).length
   return DEFAULT_WARMUP_RAMP.slice(logged).map(({ reps, fraction }) => ({
     reps,
-    weightKg: targetWeightKg * fraction,
+    weightKg: Math.min(roundKg(targetWeightKg * fraction), targetWeightKg),
   }))
 }

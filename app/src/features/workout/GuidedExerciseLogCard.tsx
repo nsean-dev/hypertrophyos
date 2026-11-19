@@ -7,6 +7,7 @@ import { deleteSet, logGroupedSet, logSet, updateSet } from '../../db/operations
 import { displayToKg, kgToDisplay } from '../../lib/units'
 import { parseNonNegative } from '../../lib/num'
 import { remainingWarmupPrescriptions,upcomingWarmups } from '../../lib/warmupPrescriptions'
+import { roundToAvailableLoad } from '../../engines/generator'
 import {
   effectiveSetType,
   SET_TYPE_LABELS,
@@ -155,14 +156,17 @@ export default function GuidedExerciseLogCard({
   // Plate calculator: for barbell lifts, break down the entered (or prescribed) weight.
   const isBarbell = exercise.equipment === 'barbell' || exercise.equipment === 'e-z curl bar'
   const plateWeight = parseNonNegative(weight) ?? targetWeightDisplay
+  // Warm-up ramps land on loads the lifter's bar, plates, or dumbbells can make, never above the target.
+  const roundWarmupKg = (kg: number) =>
+    Math.min(roundToAvailableLoad(kg, plan, exercise), we.targetWeightKg ?? kg)
   const legacyWarmupPrescriptions: WarmupSetPrescription[] =
     plan.warmupSetsEnabled &&
     exercise.mechanic === 'compound' &&
     we.targetWeightKg != null &&
     we.targetWeightKg > 0
       ? [
-        { reps: 5, weightKg: we.targetWeightKg * 0.5 },
-        { reps: 3, weightKg: we.targetWeightKg * 0.75 },
+        { reps: 5, weightKg: roundWarmupKg(we.targetWeightKg * 0.5) },
+        { reps: 3, weightKg: roundWarmupKg(we.targetWeightKg * 0.75) },
       ]
       : []
   const authoredWarmupPrescriptions = we.warmupSets?.length ? we.warmupSets : null
@@ -175,7 +179,7 @@ export default function GuidedExerciseLogCard({
     }
   }
   // With Warm-up checked, the draft suggests the next ramp step instead of the working target.
-  const warmupQueue = upcomingWarmups(we.warmupSets, we.targetWeightKg, rows)
+  const warmupQueue = upcomingWarmups(we.warmupSets, we.targetWeightKg, rows, roundWarmupKg)
   const nextWarmup = warmup ? warmupQueue[0] ?? null : null
   const draftTarget = nextWarmup
     ? { targetReps: nextWarmup.reps, targetWeightKg: nextWarmup.weightKg }
