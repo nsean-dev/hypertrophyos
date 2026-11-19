@@ -29,6 +29,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-18 — Program weekly sets per muscle:** a program's day list shows planned weekly sets per muscle
+  (primary 1, secondary 0.5) against the goal's weekly target, flagging low/high (MacroFactor April 2026 parity).
+
 - **2026-11-15 — Warm-up toggle suggests the ramp:** with Warm-up checked, the set draft suggests the next
   warm-up (authored plan, else 50% then 75% of the working weight, rounded to loadable equipment) and switches back to working sets after the last.
 

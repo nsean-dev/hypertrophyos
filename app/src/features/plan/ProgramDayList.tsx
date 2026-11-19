@@ -14,6 +14,7 @@ import type {
 PlanConfig,Program
 } from '../../types'
 import { ProgramDayEditor } from './ProgramDayEditor'
+import { ProgramMuscleSetSummary } from './ProgramMuscleSetSummary'
 
 export function ProgramDayList({ program, plan }: { program: Program; plan: PlanConfig }) {
   const programId = program.id
@@ -220,6 +221,8 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
           description="Add a blank day, rest day, or saved workout above to make this program startable."
         />
       ) : (
+        <>
+        <ProgramMuscleSetSummary program={program} days={days} />
         <ul className="flex flex-col gap-2">
           {days.map(({ template, exerciseCount }, index) => {
             const disabled = busyDay != null
@@ -353,6 +356,7 @@ export function ProgramDayList({ program, plan }: { program: Program; plan: Plan
             )
           })}
         </ul>
+        </>
       )}
     </div>
   )
