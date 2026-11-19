@@ -29,6 +29,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-18 — Program rep schemes:** programs can use Static, Linear, Reverse linear, or Undulating reps;
+  load follows the rep target by estimated 1RM (MacroFactor Sept 2026 parity). Optional `Program.repScheme`.
+
 - **2026-11-18 — Program weekly sets per muscle:** a program's day list shows planned weekly sets per muscle
   (primary 1, secondary 0.5) against the goal's weekly target, flagging low/high (MacroFactor April 2026 parity).
 

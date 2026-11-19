@@ -282,9 +282,13 @@ export interface Program {
   focusExerciseIds?: string[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
+  /** How rep targets move across cycles or days; absent on legacy rows = 'static'. */
+  repScheme?: ProgramRepScheme
   createdAt: number
   updatedAt: number
 }
+
+export type ProgramRepScheme = 'static' | 'linear' | 'reverse_linear' | 'undulating'
 
 export type Units = 'kg' | 'lb'
 
