@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-19 — Program effort ramp:** optional per-program RIR ramp (3 to 1 across cycles, 4 on a deload
+  cycle) for slots without their own RIR target. Optional `Program.rirRamp`.
+
 - **2026-11-18 — Starter volume gaps fixed:** starters now give every major muscle at least 40% of the weekly
   target (PPL chest was 3/17 sets; Bodyweight Base had no back work); a test enforces it.
 

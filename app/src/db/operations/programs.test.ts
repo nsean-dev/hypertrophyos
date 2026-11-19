@@ -18,7 +18,7 @@ deleteProgramDay,duplicateProgram,
 duplicateProgramDay,programRevisionOf,
 normalizeProgramRevision,listProgramDaySummaries,moveProgramDay,moveProgramTemplateExercise,normalizeProgramFocusExerciseIds,removeProgramTemplateExercise,renameProgram,restartCompletedProgram,
 restoreProgram,renameProgramDay,replaceProgramTemplateExercise,setActiveProgram,
-setProgramDayRestStatus,setProgramRepScheme,updateProgramTemplateExercisePrescription
+setProgramDayRestStatus,setProgramRepScheme,setProgramRirRamp,updateProgramTemplateExercisePrescription
 } from '../operations'
 import { EXERCISES } from '../content'
 import { DEFAULT_PLAN } from '../db'
@@ -239,6 +239,29 @@ describe('structured program lifecycle boundaries', () => {
     expect(exercise.targetWeightKg).toBeGreaterThan(60)
     expect((exercise.progressionReasons as string[] | undefined)?.join(' ')).toMatch(/Linear rep scheme/)
     await expect(setProgramRepScheme(seeded.program.id, 'bogus' as never)).rejects.toThrow(/rep scheme/i)
+  })
+
+  it('ramps target RIR across cycles for slots without their own RIR, and eases on a deload cycle', async () => {
+    const seeded = await seedLifecycleProgram({
+      id: 'prog-rir-ramp', status: 'active', cycleCount: 3, currentCycleIndex: 2, currentTemplateIndex: 0,
+    })
+    await setProgramRirRamp(seeded.program.id, true)
+    await atomicDb.templateExercises.put({ ...seeded.slots[0], targetRir: null })
+
+    const lastCycleId = await createWorkoutFromProgramNextDay(seeded.program.id)
+    const [lastCycle] = await atomicDb.workoutExercises.where('workoutId').equals(lastCycleId).toArray()
+    expect(lastCycle.targetRir).toBe(1)
+    // The saved program day keeps no RIR of its own.
+    expect((await atomicDb.templateExercises.get(seeded.slots[0].id))?.targetRir).toBeNull()
+
+    const deload = await seedLifecycleProgram({
+      id: 'prog-rir-deload', status: 'active', cycleCount: 3, currentCycleIndex: 2, currentTemplateIndex: 0, deloadMode: 'last_cycle',
+    })
+    await setProgramRirRamp(deload.program.id, true)
+    await atomicDb.templateExercises.put({ ...deload.slots[0], targetRir: null })
+    const deloadId = await createWorkoutFromProgramNextDay(deload.program.id)
+    const [deloadExercise] = await atomicDb.workoutExercises.where('workoutId').equals(deloadId).toArray()
+    expect(deloadExercise.targetRir).toBe(4)
   })
 
   it('completes only after the final day of the final cycle and keeps each workout provenance', async () => {

@@ -19,6 +19,8 @@ splitDaysForTrainingSplit,startingWeightKg
 } from '../../engines/generator'
 import { applyProgramDeload } from '../../engines/programDeload'
 import { PROGRAM_REP_SCHEME_VALUES,applyRepScheme } from '../../engines/repScheme'
+import { rampedRir } from '../../engines/rirRamp'
+import { isProgramDeloadCycle } from '../../engines/programDeload'
 import {
 resolveStarterProgram
 } from '../../lib/starterPrograms'
@@ -995,6 +997,14 @@ export async function setProgramRepScheme(
   })
 }
 
+export async function setProgramRirRamp(programId: string, enabled: boolean): Promise<void> {
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    await db.programs.put({ ...program, rirRamp: enabled === true, updatedAt: Date.now() })
+  })
+}
+
 export async function setProgramDeloadMode(
   programId: string,
   deloadMode: ProgramDeloadMode,
@@ -1449,7 +1459,15 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
         .filter((override) => override.cycleIndex === cycleIndex)
         .toArray()
         .then((overrides) => overrides.filter((override) => currentExerciseIds.has(override.templateExerciseId)))
-      const prescribedExercises = applyProgramCycleOverrides(sourceTemplateExercises, cycleOverrides)
+      const overriddenExercises = applyProgramCycleOverrides(sourceTemplateExercises, cycleOverrides)
+      // Effort ramp: slots without an authored RIR take this cycle's ramped target.
+      const rampRir = program.rirRamp === true
+        ? rampedRir(cycleIndex, cycleCount, isProgramDeloadCycle(program.deloadMode ?? 'none', cycleIndex, cycleCount))
+        : null
+      const prescribedExercises = rampRir == null
+        ? overriddenExercises
+        : overriddenExercises.map((slot) =>
+          slot.targetDurationS == null && slot.targetRir == null ? { ...slot, targetRir: rampRir } : slot)
       if (prescribedExercises.length === 0) throw new Error('Program day has no exercises.')
 
       const plan = await getPlanConfig()

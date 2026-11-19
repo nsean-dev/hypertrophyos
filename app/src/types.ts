@@ -284,6 +284,8 @@ export interface Program {
   deloadMode: ProgramDeloadMode
   /** How rep targets move across cycles or days; absent on legacy rows = 'static'. */
   repScheme?: ProgramRepScheme
+  /** When true, slots without their own RIR target follow the program effort ramp; absent = off. */
+  rirRamp?: boolean
   createdAt: number
   updatedAt: number
 }
