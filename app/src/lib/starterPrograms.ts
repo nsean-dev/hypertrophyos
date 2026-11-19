@@ -46,7 +46,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
     cycleCount: 4,
     workoutsPerWeek: 3,
     scheduleDays: [1, 3, 5],
-    sessionDurationMin: 40,
+    sessionDurationMin: 45,
     trainingSplit: 'full_body',
     goal: 'build_muscle',
     days: [
@@ -56,6 +56,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
           { exerciseName: 'Bodyweight Squat', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Pushups', targetSets: 3, targetReps: 8, restSeconds: 75 },
           { exerciseName: 'One-Arm Dumbbell Row', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Romanian Deadlift', targetSets: 3, targetReps: 10, restSeconds: 90 },
           { exerciseName: 'Crunches', targetSets: 3, targetReps: 12, restSeconds: 45 },
         ],
       },
@@ -66,6 +67,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
           { exerciseName: 'Dumbbell Bench Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
           { exerciseName: 'Wide-Grip Lat Pulldown', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Standing Dumbbell Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Dumbbell Bicep Curl', targetSets: 3, targetReps: 12, restSeconds: 60 },
         ],
       },
       {
@@ -74,6 +76,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
           { exerciseName: 'Barbell Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
           { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 5, restSeconds: 120 },
           { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Triceps Pushdown', targetSets: 3, targetReps: 12, restSeconds: 60 },
           { exerciseName: 'Reverse Crunch', targetSets: 3, targetReps: 12, restSeconds: 45 },
         ],
       },
@@ -86,7 +89,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
     cycleCount: 4,
     workoutsPerWeek: 3,
     scheduleDays: [1, 3, 5],
-    sessionDurationMin: 30,
+    sessionDurationMin: 35,
     trainingSplit: 'full_body',
     goal: 'build_muscle',
     days: [
@@ -95,6 +98,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
         exercises: [
           { exerciseName: 'Bodyweight Squat', targetSets: 3, targetReps: 12, restSeconds: 60 },
           { exerciseName: 'Pushups', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Inverted Row', targetSets: 3, targetReps: 8, restSeconds: 60 },
           { exerciseName: 'Glute Kickback', targetSets: 3, targetReps: 10, restSeconds: 45 },
           { exerciseName: 'Crunches', targetSets: 3, targetReps: 12, restSeconds: 45 },
         ],
@@ -104,6 +108,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
         exercises: [
           { exerciseName: 'Bodyweight Walking Lunge', targetSets: 3, targetReps: 8, restSeconds: 60 },
           { exerciseName: 'Push-Up Wide', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Inverted Row', targetSets: 3, targetReps: 8, restSeconds: 60 },
           { exerciseName: 'Single Leg Glute Bridge', targetSets: 3, targetReps: 10, restSeconds: 45 },
           { exerciseName: 'Reverse Crunch', targetSets: 3, targetReps: 12, restSeconds: 45 },
         ],
@@ -113,6 +118,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
         exercises: [
           { exerciseName: 'Bodyweight Squat', targetSets: 3, targetReps: 10, restSeconds: 60 },
           { exerciseName: 'Push-Ups - Close Triceps Position', targetSets: 3, targetReps: 8, restSeconds: 60 },
+          { exerciseName: 'Inverted Row', targetSets: 3, targetReps: 8, restSeconds: 60 },
           { exerciseName: 'Hyperextensions With No Hyperextension Bench', targetSets: 3, targetReps: 10, restSeconds: 45 },
           { exerciseName: '3/4 Sit-Up', targetSets: 3, targetReps: 10, restSeconds: 45 },
         ],
@@ -133,8 +139,9 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
       {
         name: 'Upper A',
         exercises: [
-          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 6, restSeconds: 120 },
+          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 4, targetReps: 6, restSeconds: 120 },
           { exerciseName: 'Pullups', targetSets: 3, targetReps: 5, restSeconds: 90 },
+          { exerciseName: 'Incline Dumbbell Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
           { exerciseName: 'Standing Dumbbell Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Dumbbell Bicep Curl', targetSets: 3, targetReps: 10, restSeconds: 60 },
         ],
@@ -146,6 +153,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
           { exerciseName: 'Barbell Deadlift', targetSets: 3, targetReps: 5, restSeconds: 150 },
           { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
           { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+          { exerciseName: 'Hanging Leg Raise', targetSets: 3, targetReps: 10, restSeconds: 60 },
         ],
       },
       {
@@ -153,6 +161,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
         exercises: [
           { exerciseName: 'Dumbbell Bench Press', targetSets: 3, targetReps: 10, restSeconds: 90 },
           { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
+          { exerciseName: 'Bent Over Barbell Row', targetSets: 3, targetReps: 8, restSeconds: 90 },
           { exerciseName: 'Cable Shoulder Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Cable Rope Overhead Triceps Extension', targetSets: 3, targetReps: 12, restSeconds: 60 },
         ],
@@ -164,6 +173,7 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
           { exerciseName: 'Stiff-Legged Barbell Deadlift', targetSets: 3, targetReps: 8, restSeconds: 120 },
           { exerciseName: 'Dumbbell Rear Lunge', targetSets: 3, targetReps: 8, restSeconds: 75 },
           { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
+          { exerciseName: 'Cable Crunch', targetSets: 3, targetReps: 12, restSeconds: 60 },
         ],
       },
     ],
@@ -182,7 +192,8 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
       {
         name: 'Push',
         exercises: [
-          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 3, targetReps: 6, restSeconds: 120 },
+          { exerciseName: 'Barbell Bench Press - Medium Grip', targetSets: 4, targetReps: 6, restSeconds: 120 },
+          { exerciseName: 'Incline Dumbbell Press', targetSets: 4, targetReps: 10, restSeconds: 90 },
           { exerciseName: 'Cable Shoulder Press', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Cable Seated Lateral Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
           { exerciseName: 'Cable Rope Overhead Triceps Extension', targetSets: 3, targetReps: 12, restSeconds: 60 },
@@ -195,13 +206,15 @@ export const STARTER_PROGRAMS: readonly StarterProgramDefinition[] = [
           { exerciseName: 'Wide-Grip Lat Pulldown', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Seated Cable Rows', targetSets: 3, targetReps: 10, restSeconds: 75 },
           { exerciseName: 'Dumbbell Bicep Curl', targetSets: 3, targetReps: 10, restSeconds: 60 },
+          { exerciseName: 'Hanging Leg Raise', targetSets: 3, targetReps: 10, restSeconds: 60 },
         ],
       },
       {
         name: 'Legs',
         exercises: [
-          { exerciseName: 'Barbell Squat', targetSets: 3, targetReps: 5, restSeconds: 120 },
+          { exerciseName: 'Barbell Squat', targetSets: 4, targetReps: 5, restSeconds: 120 },
           { exerciseName: 'Stiff-Legged Barbell Deadlift', targetSets: 3, targetReps: 8, restSeconds: 120 },
+          { exerciseName: 'Barbell Hip Thrust', targetSets: 3, targetReps: 10, restSeconds: 90 },
           { exerciseName: 'Dumbbell Lunges', targetSets: 3, targetReps: 8, restSeconds: 75 },
           { exerciseName: 'Standing Barbell Calf Raise', targetSets: 3, targetReps: 12, restSeconds: 60 },
         ],

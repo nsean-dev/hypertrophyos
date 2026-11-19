@@ -74,6 +74,13 @@ The current catalog includes `Starter Full Body`, `Bodyweight Base`, `Upper / Lo
 who starts with bodyweight-only onboarding or a home/travel setup has a complete three-day program
 path without needing to edit equipment-dependent prescriptions first.
 
+Starter volume is checked by `lib/starterProgramVolume.test.ts`: at the program's workouts per
+week, every major muscle (chest, shoulders, triceps, upper back, biceps, quadriceps, hamstrings,
+glutes) gets at least 40% of the goal's weekly set target, and no muscle exceeds 150%. Starters are
+deliberately below full target so a new lifter can add volume. `Bodyweight Base` is exempt for
+shoulders and biceps: without equipment there is no beginner-appropriate direct movement (inverted
+rows load the back; handstand push-ups are expert-level).
+
 ## Build-from-scratch programs
 
 Build-from-scratch is the manual authoring path for users who want the same structured program
