@@ -333,7 +333,7 @@ function highestLoggedWeight(performance: ProgressionSetPerformance[]): number |
   return highest > 0 ? highest : null
 }
 
-function repRangeForTemplateExercise(
+export function repRangeForTemplateExercise(
   templateExercise: TemplateExercise,
   plan: PlanConfig,
 ): readonly [number, number] {

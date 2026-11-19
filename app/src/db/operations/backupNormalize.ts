@@ -1,3 +1,4 @@
+import { PROGRAM_REP_SCHEME_VALUES } from '../../engines/repScheme'
 import {
 DEFAULT_PLAN,
 MAX_FOCUS_EXERCISES
@@ -726,6 +727,10 @@ export function normalizeBackupProgram(value: unknown, label: string): Program {
     ),
     gymProfileId: optionalNullableStringField(obj, 'gymProfileId', label),
     deloadMode: obj.deloadMode == null ? 'none' : oneOf(obj.deloadMode, PROGRAM_DELOAD_VALUES, `${label}.deloadMode`),
+    // Optional: legacy rows/backups omit it (static), and stay byte-identical on round trip.
+    ...(obj.repScheme == null
+      ? {}
+      : { repScheme: oneOf(obj.repScheme, PROGRAM_REP_SCHEME_VALUES, `${label}.repScheme`) }),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
   }

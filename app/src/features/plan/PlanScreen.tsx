@@ -16,8 +16,9 @@ regenerateGeneratedProgram,
 restartCompletedProgram,
 restoreProgram,
 savePlanAsGymProfile,
-setActiveProgram,setProgramDeloadMode,updateProgramSettings
+setActiveProgram,setProgramDeloadMode,setProgramRepScheme,updateProgramSettings
 } from '../../db/operations'
+import { PROGRAM_REP_SCHEME_VALUES,REP_SCHEME_DESCRIPTIONS,REP_SCHEME_LABELS } from '../../engines/repScheme'
 import { EQUIPMENT } from '../../db/content'
 import { localDayKey } from '../../lib/date'
 import { LIMITATION_OPTIONS,normalizeLimitationTags } from '../../lib/limitations'
@@ -38,7 +39,7 @@ import type {
 Experience,
 FitnessDiscipline,
 Goal,
-LimitationTag,ProgramDeloadMode,TrainingSplit,
+LimitationTag,ProgramDeloadMode,ProgramRepScheme,TrainingSplit,
 Variability
 } from '../../types'
 import { FrequencyMismatchNote } from './FrequencyMismatchNote'
@@ -252,6 +253,20 @@ export default function PlanScreen() {
       setProgramMessage('Scheduled deload updated.')
     } catch (err) {
       reportError(err, 'Could not update scheduled deload', { label: 'Retry', onClick: () => void changeProgramDeloadMode(id, deloadMode) })
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
+  async function changeProgramRepScheme(id: string, repScheme: ProgramRepScheme) {
+    if (busyProgram) return
+    setBusyProgram(`reps:${id}`)
+    setProgramMessage(null)
+    try {
+      await setProgramRepScheme(id, repScheme)
+      setProgramMessage(`Rep scheme updated. ${REP_SCHEME_DESCRIPTIONS[repScheme]}`)
+    } catch (err) {
+      reportError(err, 'Could not update rep scheme', { label: 'Retry', onClick: () => void changeProgramRepScheme(id, repScheme) })
     } finally {
       setBusyProgram(null)
     }
@@ -1025,6 +1040,23 @@ export default function PlanScreen() {
                               <option value="none">None</option>
                               <option value="first_cycle">First cycle</option>
                               <option value="last_cycle">Last cycle</option>
+                            </select>
+                          </label>
+                          <label className="mt-2 flex items-center gap-2 text-xs text-muted-deep">
+                            <span>Rep scheme</span>
+                            <select
+                              aria-label={`Rep scheme for ${program.name}`}
+                              value={program.repScheme ?? 'static'}
+                              onChange={(e) => {
+                                void changeProgramRepScheme(program.id, e.target.value as ProgramRepScheme)
+                              }}
+                              disabled={busyProgram != null}
+                              title={REP_SCHEME_DESCRIPTIONS[program.repScheme ?? 'static']}
+                              className="rounded-sm border border-ink/10 bg-base-deep px-2 py-1 text-xs text-ink disabled:opacity-50"
+                            >
+                              {PROGRAM_REP_SCHEME_VALUES.map((scheme) => (
+                                <option key={scheme} value={scheme}>{REP_SCHEME_LABELS[scheme]}</option>
+                              ))}
                             </select>
                           </label>
                         </div>

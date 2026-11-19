@@ -18,6 +18,7 @@ generateWorkout,loadingConstraintsForExercise,
 splitDaysForTrainingSplit,startingWeightKg
 } from '../../engines/generator'
 import { applyProgramDeload } from '../../engines/programDeload'
+import { PROGRAM_REP_SCHEME_VALUES,applyRepScheme } from '../../engines/repScheme'
 import {
 resolveStarterProgram
 } from '../../lib/starterPrograms'
@@ -26,6 +27,7 @@ applyProgramEmphasisToPlan,
 normalizeProgramEmphasis,
 } from '../../lib/programEmphasis'
 import type {
+ProgramRepScheme,
 GymProfile,
 GymEquipment,PlanConfig,
 PlanMuscleFocus,TrainingSplit,
@@ -43,7 +45,7 @@ import { PROGRAM_DELOAD_VALUES,copyRoundSchedule,copyWarmupPrescriptions,sanitiz
 import { applyProgramCycleOverrides } from './templatePrescriptions'
 import { DEFAULT_PROGRAM_REVISION,assertProgramCanBeRegenerated,buildGeneratedProgramRecords,buildProgramRecordsFromTemplates,buildRegeneratedProgramRecords,buildStarterProgramRecords,buildWorkoutRecordsFromTemplate,isCurrentProgramTemplate,normalizeProgramRevision,orderedTemplateExercises,programRevisionOf,templateProgramRevision } from './templateRecords'
 import type { BuilderOptions } from './templateRecords'
-import { getLatestProgressionSessionByExercise,getTemplateExercises,recommendTemplateProgression } from './templates'
+import { getLatestProgressionSessionByExercise,getTemplateExercises,recommendTemplateProgression,repRangeForTemplateExercise } from './templates'
 
 // ---- Structured programs ---------------------------------------------------
 
@@ -981,6 +983,18 @@ export async function updateProgramSettings(
   )
 }
 
+export async function setProgramRepScheme(
+  programId: string,
+  repScheme: ProgramRepScheme,
+): Promise<void> {
+  if (!PROGRAM_REP_SCHEME_VALUES.includes(repScheme)) throw new Error('Invalid program rep scheme.')
+  await db.transaction('rw', db.programs, async () => {
+    const program = await db.programs.get(programId)
+    if (!program) throw new Error('Program not found.')
+    await db.programs.put({ ...program, repScheme, updatedAt: Date.now() })
+  })
+}
+
 export async function setProgramDeloadMode(
   programId: string,
   deloadMode: ProgramDeloadMode,
@@ -1475,9 +1489,22 @@ export async function createWorkoutFromProgramNextDay(programId: string): Promis
           ] as const
         }),
       )
-      const progressionByTemplateExerciseId = applyProgramDeload(
+      // Rep scheme first (where in the rep range this cycle/day sits), then any scheduled deload.
+      const schemed = applyRepScheme(
         templateExercises,
         recommendations,
+        new Map(templateExercises.map((slot) => [slot.id, repRangeForTemplateExercise(slot, progressionPlan)] as const)),
+        loadingByTemplateExerciseId,
+        {
+          scheme: program.repScheme ?? 'static',
+          cycleIndex,
+          cycleCount,
+          trainingDayIndex: templates.slice(0, dayIndex).filter((day) => day.isRestDay !== true).length,
+        },
+      )
+      const progressionByTemplateExerciseId = applyProgramDeload(
+        templateExercises,
+        schemed,
         loadingByTemplateExerciseId,
         {
           mode: program.deloadMode ?? 'none',

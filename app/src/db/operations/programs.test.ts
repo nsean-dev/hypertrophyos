@@ -18,7 +18,7 @@ deleteProgramDay,duplicateProgram,
 duplicateProgramDay,programRevisionOf,
 normalizeProgramRevision,listProgramDaySummaries,moveProgramDay,moveProgramTemplateExercise,normalizeProgramFocusExerciseIds,removeProgramTemplateExercise,renameProgram,restartCompletedProgram,
 restoreProgram,renameProgramDay,replaceProgramTemplateExercise,setActiveProgram,
-setProgramDayRestStatus,updateProgramTemplateExercisePrescription
+setProgramDayRestStatus,setProgramRepScheme,updateProgramTemplateExercisePrescription
 } from '../operations'
 import { EXERCISES } from '../content'
 import { DEFAULT_PLAN } from '../db'
@@ -220,6 +220,25 @@ describe('structured program lifecycle boundaries', () => {
     expect(exercise.targetWeightKg).toBeGreaterThan(0)
     // The saved program day itself is never rewritten.
     expect((await atomicDb.templateExercises.get(slot.id))?.targetWeightKg).toBeNull()
+  })
+
+  it('aims a linear rep scheme at the bottom of the range in the last cycle with a matched heavier load', async () => {
+    const seeded = await seedLifecycleProgram({
+      id: 'prog-linear-reps',
+      status: 'active',
+      cycleCount: 4,
+      currentCycleIndex: 3,
+      currentTemplateIndex: 0,
+    })
+    await setProgramRepScheme(seeded.program.id, 'linear')
+    await atomicDb.templateExercises.put({ ...seeded.slots[0], minReps: 6, maxReps: 12, targetReps: 10, targetWeightKg: 60 })
+
+    const workoutId = await createWorkoutFromProgramNextDay(seeded.program.id)
+    const [exercise] = await atomicDb.workoutExercises.where('workoutId').equals(workoutId).toArray()
+    expect(exercise.targetReps).toBe(6)
+    expect(exercise.targetWeightKg).toBeGreaterThan(60)
+    expect((exercise.progressionReasons as string[] | undefined)?.join(' ')).toMatch(/Linear rep scheme/)
+    await expect(setProgramRepScheme(seeded.program.id, 'bogus' as never)).rejects.toThrow(/rep scheme/i)
   })
 
   it('completes only after the final day of the final cycle and keeps each workout provenance', async () => {

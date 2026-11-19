@@ -616,6 +616,7 @@ workout; the logged sets from that workout remain the only performance source of
 | focus_exercise_ids | string[]? | optional ordered program-generation focus-lift intent; normalized unique strength-exercise ids, including hydrated custom rows, capped at three; legacy rows default to empty |
 | gym_profile_id | FK? | optional selected gym profile |
 | deload_mode | enum | none / first_cycle / last_cycle; applies a one-set, 10% load reduction to rep-based slots in the selected boundary cycle |
+| rep_scheme | enum? | static / linear / reverse_linear / undulating; absent = static. Moves each rep-based slot's target through its rep range across cycles (linear, reverse_linear) or training days (undulating) |
 | created_at / updated_at | datetime | |
 
 Program-owned `WorkoutTemplate` rows are the day plans. Standalone saved workouts keep

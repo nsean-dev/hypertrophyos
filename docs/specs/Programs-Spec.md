@@ -238,6 +238,7 @@ export interface Program {
   focusExerciseIds?: string[]
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
+  repScheme?: ProgramRepScheme // absent = 'static'
   revision?: number
   createdAt: number
   updatedAt: number
@@ -362,6 +363,20 @@ available, the load is held and the workout explanation says so. Slots without a
 timed activities are unchanged. A program with one cycle treats that cycle as both the first and
 last boundary. Scheduled deloads affect only the newly instantiated `WorkoutExercise` rows; the
 program template and logged sets remain untouched.
+
+`Program.repScheme` (optional; absent means `static`) sets where each rep-based slot's target sits in
+its rep range (`minReps`-`maxReps`, else the program goal's generator range):
+
+- `static` keeps the progression engine's targets unchanged (double progression).
+- `linear` moves from the top of the range in the first cycle to the bottom in the last.
+- `reverse_linear` moves from the bottom of the range to the top.
+- `undulating` rotates training days (rest days excluded) through the top, middle, and bottom of the
+  range (`REP_SCHEME_CONFIG.undulatingPositions`).
+
+When the scheme changes a slot's reps, a known target load moves to the load of equal estimated 1RM
+at the new reps (the strength engine's estimator), rounded down to loadable equipment, and the
+workout explanation names the scheme. The scheme runs after the normal progression recommendation
+and before a scheduled deload. Like deloads, it changes only the new `WorkoutExercise` rows.
 
 Timed program-day slots may also carry optional exact per-round duration and rest schedules. The
 arrays are copied into the fresh `WorkoutExercise` without mutating the program template; the active
