@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-18 — Starter volume gaps fixed:** starters now give every major muscle at least 40% of the weekly
+  target (PPL chest was 3/17 sets; Bodyweight Base had no back work); a test enforces it.
+
 - **2026-11-18 — Program rep schemes:** programs can use Static, Linear, Reverse linear, or Undulating reps;
   load follows the rep target by estimated 1RM (MacroFactor Sept 2026 parity). Optional `Program.repScheme`.
 
