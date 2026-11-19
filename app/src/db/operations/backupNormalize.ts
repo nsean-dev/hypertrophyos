@@ -731,6 +731,7 @@ export function normalizeBackupProgram(value: unknown, label: string): Program {
     ...(obj.repScheme == null
       ? {}
       : { repScheme: oneOf(obj.repScheme, PROGRAM_REP_SCHEME_VALUES, `${label}.repScheme`) }),
+    ...(obj.rirRamp == null ? {} : { rirRamp: boolField(obj, 'rirRamp', label) }),
     createdAt: validLoggedAt(finiteNumberField(obj, 'createdAt', label)),
     updatedAt: validLoggedAt(finiteNumberField(obj, 'updatedAt', label)),
   }

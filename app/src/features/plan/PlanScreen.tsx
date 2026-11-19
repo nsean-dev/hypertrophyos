@@ -16,7 +16,7 @@ regenerateGeneratedProgram,
 restartCompletedProgram,
 restoreProgram,
 savePlanAsGymProfile,
-setActiveProgram,setProgramDeloadMode,setProgramRepScheme,updateProgramSettings
+setActiveProgram,setProgramDeloadMode,setProgramRepScheme,setProgramRirRamp,updateProgramSettings
 } from '../../db/operations'
 import { PROGRAM_REP_SCHEME_VALUES,REP_SCHEME_DESCRIPTIONS,REP_SCHEME_LABELS } from '../../engines/repScheme'
 import { EQUIPMENT } from '../../db/content'
@@ -267,6 +267,22 @@ export default function PlanScreen() {
       setProgramMessage(`Rep scheme updated. ${REP_SCHEME_DESCRIPTIONS[repScheme]}`)
     } catch (err) {
       reportError(err, 'Could not update rep scheme', { label: 'Retry', onClick: () => void changeProgramRepScheme(id, repScheme) })
+    } finally {
+      setBusyProgram(null)
+    }
+  }
+
+  async function changeProgramRirRamp(id: string, enabled: boolean) {
+    if (busyProgram) return
+    setBusyProgram(`rir:${id}`)
+    setProgramMessage(null)
+    try {
+      await setProgramRirRamp(id, enabled)
+      setProgramMessage(enabled
+        ? 'Effort ramp on: exercises without their own RIR go from RIR 3 to RIR 1 across cycles.'
+        : 'Effort ramp off.')
+    } catch (err) {
+      reportError(err, 'Could not update effort ramp', { label: 'Retry', onClick: () => void changeProgramRirRamp(id, enabled) })
     } finally {
       setBusyProgram(null)
     }
@@ -1058,6 +1074,19 @@ export default function PlanScreen() {
                                 <option key={scheme} value={scheme}>{REP_SCHEME_LABELS[scheme]}</option>
                               ))}
                             </select>
+                          </label>
+                          <label className="mt-2 flex min-h-11 items-center gap-2 text-xs text-muted-deep">
+                            <input
+                              type="checkbox"
+                              checked={program.rirRamp === true}
+                              onChange={(e) => {
+                                void changeProgramRirRamp(program.id, e.target.checked)
+                              }}
+                              disabled={busyProgram != null}
+                              aria-label={`Effort ramp for ${program.name}`}
+                              className="h-4 w-4 accent-brand"
+                            />
+                            <span>Effort ramp (RIR 3 to RIR 1 across cycles)</span>
                           </label>
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-1.5">

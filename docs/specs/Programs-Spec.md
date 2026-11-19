@@ -246,6 +246,7 @@ export interface Program {
   gymProfileId: string | null
   deloadMode: ProgramDeloadMode
   repScheme?: ProgramRepScheme // absent = 'static'
+  rirRamp?: boolean // absent = off
   revision?: number
   createdAt: number
   updatedAt: number
@@ -384,6 +385,11 @@ When the scheme changes a slot's reps, a known target load moves to the load of 
 at the new reps (the strength engine's estimator), rounded down to loadable equipment, and the
 workout explanation names the scheme. The scheme runs after the normal progression recommendation
 and before a scheduled deload. Like deloads, it changes only the new `WorkoutExercise` rows.
+
+`Program.rirRamp` (optional; absent means off) is an effort ramp: when true, every rep-based slot
+without its own `targetRir` gets the cycle's ramped target, from `RIR_RAMP_CONFIG.startRir` (3) in
+the first cycle to `endRir` (1) in the last, rounded to whole reps; a scheduled deload cycle uses
+`deloadRir` (4). Authored slot RIR always wins, and the program template is never rewritten.
 
 Timed program-day slots may also carry optional exact per-round duration and rest schedules. The
 arrays are copied into the fresh `WorkoutExercise` without mutating the program template; the active
