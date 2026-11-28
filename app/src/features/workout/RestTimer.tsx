@@ -13,6 +13,7 @@ import {
   scheduleNativeRestAlert,
 } from '../../lib/nativeRestAlert'
 import { hapticRestComplete } from '../../lib/haptics'
+import { endRestActivity, showRestActivity } from '../../lib/nativeRestActivity'
 import { Button } from '../../ui'
 
 function beep() {
@@ -93,6 +94,9 @@ export default function RestTimer({
   const secondsRef = useRef(seconds)
   const prescriptionSecondsRef = useRef(0)
   const deadlineRef = useRef<number | null>(null)
+  // When this rest period began; kept across +/- adjustments so the Lock Screen progress ring
+  // continues instead of restarting.
+  const restStartedAtRef = useRef<number | null>(null)
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Keep the latest prescription available for the next start token without allowing
@@ -115,11 +119,15 @@ export default function RestTimer({
       maxRemainingSeconds: Math.max(totalSeconds, Math.ceil((deadlineMs - Date.now()) / 1000)),
     })
     void scheduleNativeRestAlert(deadlineMs, workoutId)
+    const startedAt = Math.min(restStartedAtRef.current ?? Date.now(), Date.now())
+    void showRestActivity(startedAt, deadlineMs, workoutId)
   }
 
   function forgetDeadline() {
     clearRestTimer()
     void cancelNativeRestAlert()
+    restStartedAtRef.current = null
+    void endRestActivity(workoutId)
   }
 
   function startCountdown(duration: number) {
@@ -128,6 +136,7 @@ export default function RestTimer({
     remainingRef.current = initial
     const deadline = Date.now() + initial * 1000
     deadlineRef.current = deadline
+    restStartedAtRef.current = Date.now()
     // Persist so an iOS app kill mid-rest does not silently lose the rest period.
     persistDeadline(deadline, initial)
     setRemaining(initial)
@@ -170,6 +179,8 @@ export default function RestTimer({
     if (restored.status === 'running') {
       remainingRef.current = restored.remainingSeconds
       deadlineRef.current = Date.now() + restored.remainingSeconds * 1000
+      // The Live Activity survived the relaunch on its own; keep its start for later adjustments.
+      restStartedAtRef.current = deadlineRef.current - restored.totalSeconds * 1000
       setRemaining(restored.remainingSeconds)
       setRunning(true)
       setPaused(false)

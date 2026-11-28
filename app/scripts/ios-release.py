@@ -16,12 +16,16 @@ import zipfile
 
 
 UUID_PATTERN = r"[A-Fa-f0-9]{8}(?:-[A-Fa-f0-9]{4}){3}-[A-Fa-f0-9]{12}"
+# The rest-timer Live Activity widget extension; its bundle id must extend the app's.
+WIDGET_SUFFIX = ".RestTimerWidget"
+WIDGET_APPEX = "RestTimerWidgetExtension.appex"
 
 
 def release_config(env, require_credentials=True):
     required = ["IOS_VERSION", "IOS_BUNDLE_ID", "APPLE_TEAM_ID"]
     if require_credentials:
-        required += ["IOS_DISTRIBUTION_P12_BASE64", "IOS_DISTRIBUTION_P12_PASSWORD", "IOS_PROVISION_PROFILE_BASE64"]
+        required += ["IOS_DISTRIBUTION_P12_BASE64", "IOS_DISTRIBUTION_P12_PASSWORD", "IOS_PROVISION_PROFILE_BASE64",
+                     "IOS_WIDGET_PROVISION_PROFILE_BASE64"]
     upload = env.get("IOS_UPLOAD_TO_TESTFLIGHT", "false")
     if upload not in ("true", "false"):
         raise ValueError("IOS_UPLOAD_TO_TESTFLIGHT must be true or false")
@@ -54,14 +58,15 @@ def release_config(env, require_credentials=True):
             "team": env["APPLE_TEAM_ID"], "upload": upload == "true"}
 
 
-def validate_profile(profile, config, now=None):
+def validate_profile(profile, config, now=None, bundle=None):
+    bundle = bundle or config["bundle"]
     entitlements = profile.get("Entitlements", {})
     if profile.get("TeamIdentifier") != [config["team"]] or entitlements.get("com.apple.developer.team-identifier") != config["team"]:
         raise ValueError("Provisioning profile does not match APPLE_TEAM_ID")
     # Older Apple accounts can have an App ID prefix different from their Team ID.
-    identifiers = [prefix + "." + config["bundle"] for prefix in profile.get("ApplicationIdentifierPrefix", [])]
+    identifiers = [prefix + "." + bundle for prefix in profile.get("ApplicationIdentifierPrefix", [])]
     if entitlements.get("application-identifier") not in identifiers:
-        raise ValueError("Provisioning profile does not match IOS_BUNDLE_ID exactly")
+        raise ValueError("Provisioning profile does not match " + bundle + " exactly")
     if entitlements.get("get-task-allow") is not False or "ProvisionedDevices" in profile or profile.get("ProvisionsAllDevices"):
         raise ValueError("Use an App Store distribution profile, not a development, ad hoc, or enterprise profile")
     expires = profile.get("ExpirationDate")
@@ -83,10 +88,10 @@ def signing_identity(profile, identities):
     raise ValueError("The imported distribution certificate does not match the provisioning profile or is not valid")
 
 
-def export_options(config, uuid, identity):
+def export_options(config, uuid, identity, widget_uuid):
     return {"method": "app-store-connect", "destination": "export", "signingStyle": "manual",
             "teamID": config["team"], "signingCertificate": identity,
-            "provisioningProfiles": {config["bundle"]: uuid},
+            "provisioningProfiles": {config["bundle"]: uuid, config["bundle"] + WIDGET_SUFFIX: widget_uuid},
             "manageAppVersionAndBuildNumber": False, "stripSwiftSymbols": True}
 
 
@@ -106,7 +111,8 @@ def profile_paths(uuid):
 def prepare(env, directory):
     config = release_config(env)
     directory.mkdir(parents=True, exist_ok=True, mode=0o700)
-    for name, key in [("distribution.p12", "IOS_DISTRIBUTION_P12_BASE64"), ("profile.mobileprovision", "IOS_PROVISION_PROFILE_BASE64")]:
+    for name, key in [("distribution.p12", "IOS_DISTRIBUTION_P12_BASE64"), ("profile.mobileprovision", "IOS_PROVISION_PROFILE_BASE64"),
+                      ("widget.mobileprovision", "IOS_WIDGET_PROVISION_PROFILE_BASE64")]:
         try:
             content = base64.b64decode("".join(env[key].split()), validate=True)
         except ValueError:
@@ -117,12 +123,17 @@ def prepare(env, directory):
 
     profile = plistlib.loads(security("cms", "-D", "-i", str(directory / "profile.mobileprovision")))
     uuid = validate_profile(profile, config)
+    widget_profile = plistlib.loads(security("cms", "-D", "-i", str(directory / "widget.mobileprovision")))
+    widget_uuid = validate_profile(widget_profile, config, bundle=config["bundle"] + WIDGET_SUFFIX)
+    if widget_uuid == uuid:
+        raise ValueError("The widget extension needs its own provisioning profile")
     # Record installed file names before copying so cleanup also handles partial failures.
-    (directory / "profile-uuid.txt").write_text(uuid)
-    for path in profile_paths(uuid):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(directory / "profile.mobileprovision", path)
-        path.chmod(0o600)
+    (directory / "profile-uuid.txt").write_text(uuid + "\n" + widget_uuid + "\n")
+    for source, profile_uuid in [("profile.mobileprovision", uuid), ("widget.mobileprovision", widget_uuid)]:
+        for path in profile_paths(profile_uuid):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(directory / source, path)
+            path.chmod(0o600)
 
     keychain = str(directory / "signing.keychain-db")
     password = secrets.token_urlsafe(32)
@@ -134,14 +145,23 @@ def prepare(env, directory):
     security("set-key-partition-list", "-S", "apple-tool:,apple:,codesign:", "-s", "-k", password, keychain)
     existing = shlex.split(security("list-keychains", "-d", "user").decode())
     security("list-keychains", "-d", "user", "-s", keychain, *existing)
-    identity = signing_identity(profile, security("find-identity", "-v", "-p", "codesigning", keychain).decode())
+    identities = security("find-identity", "-v", "-p", "codesigning", keychain).decode()
+    identity = signing_identity(profile, identities)
+    try:
+        same_certificate = signing_identity(widget_profile, identities) == identity
+    except ValueError:
+        same_certificate = False
+    if not same_certificate:
+        raise ValueError("The app and widget provisioning profiles must use the same distribution certificate")
 
+    # Applied to every target: the project derives each target's bundle id and profile from these
+    # HOS_* values (App: HOS_BUNDLE_ID; widget: HOS_BUNDLE_ID + WIDGET_SUFFIX).
     settings = {"CODE_SIGN_STYLE": "Manual", "DEVELOPMENT_TEAM": config["team"],
-                "CODE_SIGN_IDENTITY": identity, "PROVISIONING_PROFILE_SPECIFIER": uuid,
-                "PRODUCT_BUNDLE_IDENTIFIER": config["bundle"], "MARKETING_VERSION": config["version"],
-                "CURRENT_PROJECT_VERSION": config["build"]}
+                "CODE_SIGN_IDENTITY": identity, "HOS_BUNDLE_ID": config["bundle"],
+                "HOS_APP_PROFILE": uuid, "HOS_WIDGET_PROFILE": widget_uuid,
+                "MARKETING_VERSION": config["version"], "CURRENT_PROJECT_VERSION": config["build"]}
     (directory / "Signing.xcconfig").write_text("".join(key + " = " + value + "\n" for key, value in settings.items()))
-    (directory / "ExportOptions.plist").write_bytes(plistlib.dumps(export_options(config, uuid, identity)))
+    (directory / "ExportOptions.plist").write_bytes(plistlib.dumps(export_options(config, uuid, identity, widget_uuid)))
     if config["upload"]:
         key_path = Path.home() / ".appstoreconnect/private_keys" / ("AuthKey_" + env["ASC_API_KEY_ID"] + ".p8")
         key_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -164,6 +184,16 @@ def verify_ipa(path, config):
             raise ValueError("Exported IPA identity, version, build number, or encryption declaration does not match the release")
         if infos[0].replace("Info.plist", "PrivacyInfo.xcprivacy") not in names:
             raise ValueError("The exported IPA is missing the app privacy manifest")
+        if info.get("NSSupportsLiveActivities") is not True:
+            raise ValueError("The exported IPA does not declare Live Activity support")
+        widget_plist = infos[0].replace("Info.plist", "PlugIns/" + WIDGET_APPEX + "/Info.plist")
+        if widget_plist not in names:
+            raise ValueError("The exported IPA is missing the rest-timer widget extension")
+        widget = plistlib.loads(archive.read(widget_plist))
+        widget_expected = {"CFBundleIdentifier": config["bundle"] + WIDGET_SUFFIX,
+                           "CFBundleShortVersionString": config["version"], "CFBundleVersion": config["build"]}
+        if any(widget.get(key) != value for key, value in widget_expected.items()):
+            raise ValueError("The widget extension's identity or version does not match the app")
         camera_purpose = info.get("NSCameraUsageDescription")
         if not isinstance(camera_purpose, str) or not camera_purpose.strip():
             raise ValueError("The exported IPA is missing the camera purpose text required by the progress-photo picker")
@@ -177,8 +207,9 @@ def cleanup(directory):
     finally:
         uuid_file = directory / "profile-uuid.txt"
         if uuid_file.exists():
-            for path in profile_paths(uuid_file.read_text()):
-                path.unlink(missing_ok=True)
+            for uuid in uuid_file.read_text().split():
+                for path in profile_paths(uuid):
+                    path.unlink(missing_ok=True)
         api_key_file = directory / "api-key-path.txt"
         if api_key_file.exists():
             Path(api_key_file.read_text()).unlink(missing_ok=True)
@@ -203,7 +234,7 @@ def main():
         verify_ipa(paths[0], release_config(os.environ, require_credentials=False))
         with open(os.environ["GITHUB_ENV"], "a") as output:
             output.write("IOS_IPA_PATH=" + str(paths[0]) + "\n")
-        print("Verified exported IPA identity, version, encryption declaration, privacy manifest, and camera purpose text.")
+        print("Verified exported IPA identity, version, widget extension, encryption declaration, privacy manifest, and camera purpose text.")
     else:
         raise ValueError("Unknown iOS release action")
 

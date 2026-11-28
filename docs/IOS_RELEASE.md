@@ -15,6 +15,9 @@ release-validation tests, and the public-build content check before installing s
    explicit bundle ID in [Certificates, Identifiers & Profiles](https://developer.apple.com/account/resources/identifiers/list).
    `com.hypertrophyos.app` is a default, not a claim that this ID has been registered. Use the same ID
    throughout signing and App Store Connect; changing it after release creates a different app.
+   Also register the rest-timer widget extension's explicit ID: the app ID plus `.RestTimerWidget`
+   (for example `com.hypertrophyos.app.RestTimerWidget`). It draws the Lock Screen and Dynamic
+   Island rest countdown (Live Activity) and needs no extra capabilities.
 2. Create the HypertrophyOS app record in [App Store Connect](https://appstoreconnect.apple.com/),
    choosing that bundle ID. Set the primary language, SKU, and required account/contact details.
 3. Create an **Apple Distribution** certificate with its private key and export a password-protected
@@ -37,7 +40,8 @@ release-validation tests, and the public-build content check before installing s
    Keep the private key, `.p12`, and passwords privately backed up. The export password is the
    password used by the workflow; it can differ from the private-key password.
 4. Create an **App Store Connect distribution provisioning profile** for the explicit bundle ID
-   and that certificate, and download the `.mobileprovision` file. Development, ad hoc, wildcard,
+   and that certificate, and download the `.mobileprovision` file. Create a second one, with the
+   same certificate, for the widget extension's ID. Development, ad hoc, wildcard,
    and enterprise profiles are rejected. Renew expired profiles/certificates before building.
 5. For TestFlight upload, create a **team App Store Connect API key** under Users and Access →
    Integrations, with an App Manager or Admin role. Save its key ID, issuer UUID, and downloaded
@@ -55,6 +59,7 @@ Add these environment variables and secrets. No credential belongs in source con
 | Secret | `IOS_DISTRIBUTION_P12_BASE64` | Base64-encoded password-protected distribution `.p12`, including its private key |
 | Secret | `IOS_DISTRIBUTION_P12_PASSWORD` | Nonempty `.p12` export password |
 | Secret | `IOS_PROVISION_PROFILE_BASE64` | Base64-encoded App Store distribution `.mobileprovision` |
+| Secret | `IOS_WIDGET_PROVISION_PROFILE_BASE64` | Base64-encoded App Store distribution `.mobileprovision` for `<bundle ID>.RestTimerWidget` |
 | Secret, upload only | `ASC_API_KEY_ID` | App Store Connect API key ID (10 characters) |
 | Secret, upload only | `ASC_API_ISSUER_ID` | Team API key issuer UUID |
 | Secret, upload only | `ASC_API_PRIVATE_KEY` | Full `.p8` file contents, including header/footer and newlines |
@@ -65,6 +70,7 @@ the environment secrets without printing their contents:
 ```bash
 base64 < distribution.p12 | gh secret set IOS_DISTRIBUTION_P12_BASE64 --env ios-release --repo OWNER/REPO
 base64 < profile.mobileprovision | gh secret set IOS_PROVISION_PROFILE_BASE64 --env ios-release --repo OWNER/REPO
+base64 < widget.mobileprovision | gh secret set IOS_WIDGET_PROVISION_PROFILE_BASE64 --env ios-release --repo OWNER/REPO
 gh secret set ASC_API_PRIVATE_KEY --env ios-release --repo OWNER/REPO < AuthKey_YOURKEYID.p8
 ```
 
@@ -85,7 +91,11 @@ From Actions → **iOS release** → Run workflow, select the reviewed branch/co
   after reviewing the release source and configuration.
 
 The workflow overrides bundle ID/version/build through a generated Xcode configuration, and uses
-the same bundle ID for the Capacitor config. It preserves those numbers on export. It checks the
+the same bundle ID for the Capacitor config. That configuration sets `HOS_BUNDLE_ID`,
+`HOS_APP_PROFILE`, and `HOS_WIDGET_PROFILE` rather than `PRODUCT_BUNDLE_IDENTIFIER`, because a
+command-line configuration applies to every target: the project derives the app's and the widget
+extension's bundle IDs and profiles from those values. The IPA check also requires the embedded
+widget extension with the matching ID, version, and build. It preserves those numbers on export. It checks the
 actual exported IPA metadata, bundled privacy manifest, and camera purpose text before saving the
 IPA and debug symbols as a GitHub Actions artifact (retained for seven days). The signing files are
 excluded from artifacts.

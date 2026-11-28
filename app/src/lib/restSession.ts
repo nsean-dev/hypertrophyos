@@ -1,9 +1,11 @@
 import { cancelNativeRestAlert, cancelNativeRestAlertForWorkout } from './nativeRestAlert'
+import { endRestActivity } from './nativeRestActivity'
 import { clearRestTimer, clearRestTimerForWorkout } from './restTimerPersistence'
 
 /** Data replacement or erasure invalidates the rest session, regardless of its workout id. */
 export function endRestSession(): Promise<void> {
   clearRestTimer()
+  void endRestActivity()
   // The OS may still have an alert even if persistence failed or its record was already removed.
   return cancelNativeRestAlert()
 }
@@ -15,4 +17,5 @@ export function endRestSession(): Promise<void> {
 export function endRestForWorkout(workoutId: string): void {
   const clearedRecord = clearRestTimerForWorkout(workoutId)
   void cancelNativeRestAlertForWorkout(workoutId, clearedRecord)
+  void endRestActivity(workoutId)
 }
