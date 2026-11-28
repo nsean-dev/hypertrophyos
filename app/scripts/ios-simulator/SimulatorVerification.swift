@@ -92,6 +92,15 @@ final class SimulatorVerification: XCTestCase {
         }
         expectText("Alerts on")
         expectText("Pending alerts: 1")
+        expectText("Live activities: 1")
+        // Evidence for the Lock Screen / Dynamic Island countdown while the app is in the background.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        let springboardShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        springboardShot.name = "Live-Activity-rest-countdown"
+        springboardShot.lifetime = .keepAlways
+        add(springboardShot)
+        app.activate()
         tap("Add 15 seconds")
         // Time spent accepting permission can shorten the requested extension slightly.
         app.terminate()
@@ -99,18 +108,25 @@ final class SimulatorVerification: XCTestCase {
         tap("rest")
         expectText("Resting")
         expectText("Pending alerts: 1")
+        // The Live Activity outlives the app process, like the OS alert.
+        expectText("Live activities: 1")
         tap("Pause rest timer")
         expectText("Pending alerts: 0")
         expectText("Persisted: no")
+        expectText("Live activities: 0")
         tap("Resume rest timer")
         expectText("Pending alerts: 1")
+        expectText("Live activities: 1")
         tap("Skip")
         expectText("Pending alerts: 0")
+        expectText("Live activities: 0")
         tap("Start long rest")
         expectText("Pending alerts: 1")
+        expectText("Live activities: 1")
         tap("End workout rest")
         expectText("Pending alerts: 0")
         expectText("Persisted: no")
+        expectText("Live activities: 0")
         tap("Skip")
         tap("Start rest without storage")
         expectText("Pending alerts: 1")

@@ -14,6 +14,7 @@ public class RestTimerActivityPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "isAvailable", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "start", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "active", returnType: CAPPluginReturnPromise),
     ]
 
     @objc func isAvailable(_ call: CAPPluginCall) {
@@ -62,6 +63,24 @@ public class RestTimerActivityPlugin: CAPPlugin, CAPBridgedPlugin {
             }
             call.resolve()
         }
+    }
+
+    /// The rest countdowns currently on screen (active or past their deadline but not ended).
+    /// Used by the simulator verification to observe the lifecycle from the web layer.
+    @objc func active(_ call: CAPPluginCall) {
+        guard #available(iOS 16.2, *) else {
+            call.resolve(["activities": []])
+            return
+        }
+        let activities = Activity<RestTimerAttributes>.activities
+            .filter { $0.activityState == .active || $0.activityState == .stale }
+            .map { activity -> [String: Any] in
+                [
+                    "workoutId": activity.attributes.workoutId,
+                    "endsAt": activity.content.state.endsAt.timeIntervalSince1970 * 1000,
+                ]
+            }
+        call.resolve(["activities": activities])
     }
 
     @available(iOS 16.2, *)

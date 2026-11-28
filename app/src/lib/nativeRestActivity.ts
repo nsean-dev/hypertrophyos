@@ -13,6 +13,8 @@ export interface RestTimerActivityPlugin {
   isAvailable(): Promise<{ available: boolean }>
   start(options: { startedAt: number; endsAt: number; workoutId: string; detail?: string }): Promise<{ started: boolean }>
   end(options: { workoutId?: string }): Promise<void>
+  /** Countdowns currently shown; used by the simulator verification. */
+  active(): Promise<{ activities: { workoutId: string; endsAt: number }[] }>
 }
 
 /** Implemented in Swift by `RestTimerActivityPlugin` (ios/App/App), registered by MainViewController. */
