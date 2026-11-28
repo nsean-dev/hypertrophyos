@@ -48,14 +48,15 @@ final class SimulatorVerification: XCTestCase {
 
     func testReportPngThroughProductionComponent() {
         tap("report")
+        // Closing the share sheet is a cancel: the app says so, and the file it wrote stays readable.
         tap("Export PNG")
         dismissShare()
-        expectText("PNG card downloaded")
+        expectText("Export canceled")
         tap("Check PNG bytes")
         expectText("PASS PNG bytes")
         tap("Export card")
         dismissShare()
-        expectText("Card downloaded")
+        expectText("Export canceled")
         tap("Check SVG bytes")
         expectText("PASS SVG bytes")
     }
@@ -86,9 +87,15 @@ final class SimulatorVerification: XCTestCase {
         let enable = app.buttons["Enable alerts"]
         if enable.waitForExistence(timeout: 3) {
             enable.tap()
-            let allow = app.alerts.buttons["Allow"].firstMatch
-            // XCTest's default interruption handler may already have accepted this prompt.
-            if allow.waitForExistence(timeout: 2) { allow.tap() }
+            // The notification prompt belongs to SpringBoard on current iOS; older runtimes surfaced it
+            // through the app. XCTest's default interruption handler may also have accepted it already.
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            for allow in [springboard.alerts.buttons["Allow"].firstMatch, app.alerts.buttons["Allow"].firstMatch] {
+                if allow.waitForExistence(timeout: 3) {
+                    allow.tap()
+                    break
+                }
+            }
         }
         expectText("Alerts on")
         expectText("Pending alerts: 1")
