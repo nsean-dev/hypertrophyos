@@ -1943,3 +1943,25 @@ describe('roundToAvailableLoad', () => {
     expect(roundToAvailableLoad(13.4, plan, getExercise('Dumbbell_Bench_Press')!)).toBe(12.5)
   })
 })
+
+describe('hinge/squat and five-day splits', () => {
+  it('rotates the new splits in order and counts direct muscle frequency', () => {
+    expect(splitDaysForTrainingSplit('push_pull_hinge_squat', 4)).toEqual(['push', 'pull', 'hinge', 'squat'])
+    expect(splitDaysForTrainingSplit('push_pull_legs_upper_lower', 5)).toEqual(['push', 'pull', 'legs', 'upper', 'lower'])
+    const frequency = weeklyMuscleFrequencyForSplit('push_pull_hinge_squat', 4)
+    expect(frequency.get(11)).toBe(2) // glutes on hinge and squat days
+    expect(frequency.get(10)).toBe(1) // hamstrings on the hinge day
+    expect(frequency.get(9)).toBe(1) // quadriceps on the squat day
+    expect(weeklyMuscleFrequencyForSplit('push_pull_legs_upper_lower', 5).get(1)).toBe(2) // chest: push + upper
+  })
+
+  it('builds a hinge day from hinge muscles only', () => {
+    const generated = generateWorkout(input({ day: 'hinge' }))
+    expect(generated.exercises.length).toBeGreaterThan(0)
+    const hinge = new Set([10, 11, 5, 14])
+    for (const slot of generated.exercises) {
+      const primaries = getExercise(slot.exerciseId)!.muscles.filter((m) => m.role === 'primary').map((m) => m.muscleGroupId)
+      expect(primaries.some((id) => hinge.has(id))).toBe(true)
+    }
+  })
+})

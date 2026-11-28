@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-27 — More splits:** Push/Pull/Hinge/Squat and Push/Pull/Legs/Upper/Lower for the generator,
+  plan, and generated programs (MacroFactor Sept 2026 parity). New `TrainingSplit` values; backups accept them.
+
 - **2026-11-19 — Program effort ramp:** optional per-program RIR ramp (3 to 1 across cycles, 4 on a deload
   cycle) for slots without their own RIR target. Optional `Program.rirRamp`.
 

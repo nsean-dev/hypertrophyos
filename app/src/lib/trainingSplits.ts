@@ -26,6 +26,18 @@ const TRAINING_SPLIT_OPTIONS_BY_VALUE = Object.freeze({
     description: 'Cycles pressing, pulling, and leg emphasis.',
     tradeoff: 'Creates the narrowest sessions, but each emphasis returns less often when training fewer than three days per week.',
   },
+  push_pull_hinge_squat: {
+    value: 'push_pull_hinge_squat',
+    label: 'Push / Pull / Hinge / Squat',
+    description: 'Splits leg work into a hip-hinge day and a squat day.',
+    tradeoff: 'Gives legs two focused days, so it fits four or more workouts per week; fewer leaves some days out each week.',
+  },
+  push_pull_legs_upper_lower: {
+    value: 'push_pull_legs_upper_lower',
+    label: 'Push / Pull / Legs / Upper / Lower',
+    description: 'A five-day rotation: push, pull, legs, then an upper and a lower day.',
+    tradeoff: 'Hits each region about twice a week at five workouts; with fewer, the rotation spills into the next week.',
+  },
 } satisfies Record<TrainingSplit, TrainingSplitOption>)
 
 /** Shared user-facing explanations for the split patterns supported by the generator. */

@@ -395,7 +395,12 @@ export interface MuscleRecoveryState {
   lastTrainedAt: number | null
 }
 
-export type TrainingSplit = 'full_body' | 'upper_lower' | 'push_pull_legs'
+export type TrainingSplit =
+  | 'full_body'
+  | 'upper_lower'
+  | 'push_pull_legs'
+  | 'push_pull_hinge_squat'
+  | 'push_pull_legs_upper_lower'
 export type Goal = 'build_muscle' | 'strength' | 'endurance' | 'general'
 export type Variability = 'consistent' | 'balanced' | 'varied'
 export type FitnessDiscipline =
