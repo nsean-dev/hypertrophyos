@@ -231,6 +231,12 @@ export interface GeneratorConfig {
    * the lowest scale among its primary muscles; unlisted groups use 1.
    */
   bodyweightLoadScaleByPrimaryMuscle: Record<number, number>
+  /**
+   * Per-exercise cold-start scale that replaces the primary-muscle scale where the dataset's
+   * muscle tags misjudge the load pattern (the deadlift family is tagged lower back, like a good
+   * morning, but is lifted far heavier).
+   */
+  startingLoadScaleByExerciseId: Readonly<Record<string, number>>
   /** Fallback bump when detailed progression history is not available. */
   progressionStep: number
   weightIncrementKg: number
@@ -346,6 +352,15 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
   bodyweightStrengthFactor: { beginner: 0.4, intermediate: 0.6, advanced: 0.8 },
   isolationBodyweightFactor: 0.4,
   dumbbellStartingLoadScale: 0.4,
+  // Typical starting ratio bench 1 : squat 1.2 : deadlift 1.5. Rack pulls and deficit pulls sit
+  // just above and below the conventional pull.
+  startingLoadScaleByExerciseId: {
+    Barbell_Deadlift: 1.5,
+    Sumo_Deadlift: 1.5,
+    Trap_Bar_Deadlift: 1.5,
+    Deficit_Deadlift: 1.35,
+    Rack_Pulls: 1.6,
+  },
   // Conservative first-session ratios from typical relative strength between patterns: overhead
   // pressing and raises run about half a bench press, curls well under that, legs somewhat above.
   // Only no-history, no-related-lift exercises use this; one logged session replaces it.
@@ -1520,7 +1535,8 @@ export function startingWeightKg(
 ): number | null {
   if (ex.equipment === 'body only') return null
   const muscleScales = primaryMuscles(ex.id).map((id) => cfg.bodyweightLoadScaleByPrimaryMuscle[id] ?? 1)
-  const muscleScale = muscleScales.length > 0 ? Math.min(...muscleScales) : 1
+  const muscleScale = cfg.startingLoadScaleByExerciseId[ex.id] ??
+    (muscleScales.length > 0 ? Math.min(...muscleScales) : 1)
   const factor = cfg.bodyweightStrengthFactor[plan.experience] *
     (ex.mechanic === 'compound' ? 1 : cfg.isolationBodyweightFactor) *
     muscleScale *

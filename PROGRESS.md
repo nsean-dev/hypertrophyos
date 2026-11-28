@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-28 — Deadlift starting weight:** cold-start loads keep bench 1 : squat 1.2 : deadlift 1.5 via a small
+  per-exercise override (the deadlift had started below the squat).
+
 - **2026-11-28 — Lock Screen next-set line:** the rest Live Activity shows what follows the rest ("Next: Bench
   Press, set 3 of 4", the next exercise, or "All sets logged").
 
