@@ -1936,6 +1936,25 @@ describe('startingWeightKg', () => {
   })
 })
 
+describe('cold-start deadlift ratio', () => {
+  it('starts the deadlift above the squat, and the squat above the bench press', () => {
+    const cfg = { ...GENERATOR_CONFIG, weightIncrementKg: 0.5 }
+    const plan = { ...PLAN, experience: 'intermediate' as const, loadingIncrementKg: 0.5, barWeightKg: 20 }
+    const load = (id: string) => startingWeightKg(getExercise(id)!, plan, 80, cfg)!
+    const bench = load('Barbell_Bench_Press_-_Medium_Grip')
+    const squat = load('Barbell_Squat')
+    const deadlift = load('Barbell_Deadlift')
+    expect(squat).toBeGreaterThan(bench)
+    expect(deadlift).toBeGreaterThan(squat)
+    expect(deadlift / bench).toBeCloseTo(1.5, 1)
+    // The override is exercise-specific: a good morning (also lower-back primary) stays moderate.
+    expect(load('Good_Morning')).toBeLessThan(squat)
+    for (const id of Object.keys(GENERATOR_CONFIG.startingLoadScaleByExerciseId)) {
+      expect(getExercise(id), id).toBeDefined()
+    }
+  })
+})
+
 describe('roundToAvailableLoad', () => {
   it('snaps to the lifter dumbbells when a list is set', async () => {
     const { roundToAvailableLoad } = await import('./generator')
