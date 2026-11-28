@@ -49,6 +49,10 @@ on the existing GitHub repository (no new service):
       `RestTimerWidget/` (WidgetKit extension), `Shared/RestTimerAttributes.swift`, the in-app
       `RestTimerActivityPlugin` registered by `MainViewController`, and `lib/nativeRestActivity.ts`.
       Compiled by CI; verify on a device (it needs the second provisioning profile to sign).
+- [x] Optional, write-only Apple Health: finished workouts saved as Traditional Strength Training
+      with duration and estimated active energy (`AppleHealthPlugin`, `lib/appleHealth.ts`,
+      Settings > Save workouts to Apple Health). Needs HealthKit on the App ID; verify on a device
+      (unsigned simulator builds carry no HealthKit entitlement).
 - [x] Haptics on set logging and rest completion (`lib/haptics.ts`).
 - [x] Screen stays on during an open workout: `lib/screenWakeLock.ts` disables the iOS idle timer
       through `@capacitor-community/keep-awake` (the browser keeps using Screen Wake Lock).

@@ -18,6 +18,9 @@ release-validation tests, and the public-build content check before installing s
    Also register the rest-timer widget extension's explicit ID: the app ID plus `.RestTimerWidget`
    (for example `com.hypertrophyos.app.RestTimerWidget`). It draws the Lock Screen and Dynamic
    Island rest countdown (Live Activity) and needs no extra capabilities.
+   On the **app** ID (not the widget), enable the **HealthKit** capability: the app signs with the
+   HealthKit entitlement for the optional "Save workouts to Apple Health" setting. Create or
+   regenerate the app profile after enabling it; the release check rejects a profile without it.
 2. Create the HypertrophyOS app record in [App Store Connect](https://appstoreconnect.apple.com/),
    choosing that bundle ID. Set the primary language, SKU, and required account/contact details.
 3. Create an **Apple Distribution** certificate with its private key and export a password-protected

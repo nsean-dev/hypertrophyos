@@ -56,6 +56,10 @@ workout,gym,log,lifting,strength,hypertrophy,tracker,offline,planner,sets,reps,p
   crash-reporting SDKs and sends no user data off the device. Workouts, body metrics, and progress
   photos stay in the app's local storage; backups are files the user exports themselves.
 - **Tracking:** No.
+- **HealthKit:** optional, write-only (workouts and active energy), off until the user turns it on
+  in Settings. Health data stays on the device under Apple Health; nothing is collected by the
+  developer, so the label remains Data Not Collected. Review note: turn it on in Settings, finish a
+  workout, and the workout appears in the Health app.
 - **Privacy policy URL:** required by Apple even when no data is collected. The project operator
   and contact details are documented in `docs/PRIVACY.md`; publish `privacy.html` at a public URL
   before App Store submission. Hosting the policy publicly remains a release step in
@@ -65,7 +69,8 @@ workout,gym,log,lifting,strength,hypertrophy,tracker,offline,planner,sets,reps,p
 
 - No login is required; all features work offline.
 - Native features: OS-scheduled rest-complete notifications (`@capacitor/local-notifications`),
-  haptics, and local storage. Notification permission is requested only from the rest timer's
+  haptics, a Lock Screen / Dynamic Island rest countdown (Live Activity), optional write-only Apple
+  Health workouts (HealthKit), and local storage. Notification permission is requested only from the rest timer's
   "Enable alerts" control.
 - Exercise demonstration photos are intentionally not included (rights review pending); exercises
   show written instructions.

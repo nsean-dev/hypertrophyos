@@ -303,6 +303,11 @@ export interface Settings {
   onboardingCompletedAt: number | null
   /** Optional on older rows/backups; normalized to true. */
   hapticsEnabled?: boolean
+  /**
+   * Save finished workouts to Apple Health (iOS app). Device-local: Health permission belongs to
+   * this device, so backups do not restore it. Absent = off.
+   */
+  appleHealthEnabled?: boolean
 }
 
 /** Local body-composition snapshot for weight, body fat, and measurements. */

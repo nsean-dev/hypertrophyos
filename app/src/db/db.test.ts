@@ -698,3 +698,14 @@ describe('settings and plan config writes', () => {
     },
   )
 })
+
+describe('Apple Health setting', () => {
+  it('stores the opt-in only when on, and drops malformed values', async () => {
+    await updateSettings({ appleHealthEnabled: true })
+    expect((await getSettings()).appleHealthEnabled).toBe(true)
+    await updateSettings({ appleHealthEnabled: false })
+    expect('appleHealthEnabled' in (await getSettings())).toBe(false)
+    await updateSettings({ appleHealthEnabled: 'yes' as unknown as boolean })
+    expect('appleHealthEnabled' in (await getSettings())).toBe(false)
+  })
+})

@@ -32,6 +32,7 @@ import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
 import { restActivityDetail } from '../../lib/restActivityDetail'
 import { endRestForWorkout } from '../../lib/restSession'
+import { healthWorkoutSample, saveWorkoutToAppleHealth } from '../../lib/appleHealth'
 import { hapticSetLogged } from '../../lib/haptics'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 
@@ -351,7 +352,19 @@ export default function ActiveWorkout() {
     }
     finishingRef.current = false
     setFinishing(false)
+    if (settings.appleHealthEnabled === true) void sendToAppleHealth(workout!.id)
     navigate(`/log/${workout!.id}`)
+  }
+
+  /** Best-effort: the workout is already saved here; Health only gets a copy. */
+  async function sendToAppleHealth(id: string) {
+    try {
+      const finished = await db.workouts.get(id)
+      if (!finished) return
+      await saveWorkoutToAppleHealth(id, healthWorkoutSample(finished, allSets ?? [], settings.bodyweightKg))
+    } catch {
+      // Health is optional; a failure here never affects the finished workout.
+    }
   }
 
   async function discard() {

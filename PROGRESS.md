@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-28 — Apple Health (iOS):** optional, write-only; finished workouts are saved as strength training
+  with duration and estimated calories. Device-local opt-in (not restored from backups); App ID needs HealthKit.
+
 - **2026-11-28 — Deadlift starting weight:** cold-start loads keep bench 1 : squat 1.2 : deadlift 1.5 via a small
   per-exercise override (the deadlift had started below the squat).
 

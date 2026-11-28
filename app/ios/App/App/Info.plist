@@ -26,6 +26,8 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSHealthUpdateUsageDescription</key>
+	<string>When you turn on Save workouts to Apple Health in Settings, HypertrophyOS adds each finished workout there as strength training with its duration and estimated calories. It never reads your Health data.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>

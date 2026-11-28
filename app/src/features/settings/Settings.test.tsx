@@ -54,6 +54,11 @@ vi.mock('react-router', () => ({
 }))
 
 vi.mock('../../lib/platform', () => ({ isNativeApp: () => mocks.native }))
+const health = vi.hoisted(() => ({ available: false, granted: true, connect: vi.fn() }))
+vi.mock('../../lib/appleHealth', () => ({
+  appleHealthAvailable: async () => health.available,
+  connectAppleHealth: (...args: unknown[]) => health.connect(...args),
+}))
 
 vi.mock('../../lib/saveExport', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/saveExport')>()
@@ -997,5 +1002,43 @@ describe('Settings in the native iOS app', () => {
     )
     expect(screen.getByRole('alert')).not.toHaveTextContent(/browser|tabs/i)
     expect(onErased).not.toHaveBeenCalled()
+  })
+})
+
+describe('Settings Apple Health', () => {
+  beforeEach(() => {
+    vi.mocked(updateSettings).mockReset().mockResolvedValue(undefined)
+    health.available = false
+    health.granted = true
+    health.connect.mockReset().mockImplementation(async () => health.granted)
+  })
+  afterEach(() => {
+    health.available = false
+  })
+
+  it('is hidden where Apple Health is unavailable (web, iPad without Health)', async () => {
+    render(<Settings />)
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: 'Save workouts to Apple Health' })).toBeNull()
+  })
+
+  it('asks Health for permission before saving the opt-in', async () => {
+    health.available = true
+    render(<Settings />)
+    const toggle = await screen.findByRole('button', { name: 'Save workouts to Apple Health' })
+    expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    fireEvent.click(toggle)
+    await waitFor(() => expect(updateSettings).toHaveBeenCalledWith({ appleHealthEnabled: true }))
+    expect(health.connect).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText('Finished workouts will be saved to Apple Health.')).toBeVisible()
+  })
+
+  it('leaves it off and explains how to allow it when Health refuses', async () => {
+    health.available = true
+    health.granted = false
+    render(<Settings />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Save workouts to Apple Health' }))
+    expect(await screen.findByText(/did not allow saving workouts/)).toBeVisible()
+    expect(updateSettings).not.toHaveBeenCalledWith({ appleHealthEnabled: true })
   })
 })
