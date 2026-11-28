@@ -39,6 +39,13 @@ The App Store build runs the same app inside a native iOS shell (`docs/NATIVE_IO
 - The progress-photo system picker can offer "Take Photo". Choosing it asks for camera permission;
   saved progress photos stay in the app's on-device storage. Choosing an existing photo uses the
   system picker without granting the app access to your whole photo library.
+- **Apple Health (optional, off by default).** If you turn on "Save workouts to Apple Health" in
+  Settings and allow it in the iOS prompt, each finished workout is written to Apple Health on your
+  iPhone as strength training, with its start and end time and estimated active calories. The app
+  only writes; it never reads your Health data. Health data is not sent to the project, used for
+  advertising, or shared with anyone; Apple Health manages it under your Health settings (including
+  any iCloud sync you have chosen). Turning the setting off stops new writes; workouts already in
+  Health stay there until you delete them in the Health app. The setting is not included in backups.
 - The app's privacy manifest (`app/ios/App/App/PrivacyInfo.xcprivacy`) declares no tracking and no
   collected data.
 

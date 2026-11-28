@@ -58,9 +58,13 @@ def release_config(env, require_credentials=True):
             "team": env["APPLE_TEAM_ID"], "upload": upload == "true"}
 
 
-def validate_profile(profile, config, now=None, bundle=None):
+def validate_profile(profile, config, now=None, bundle=None, require_healthkit=False):
     bundle = bundle or config["bundle"]
     entitlements = profile.get("Entitlements", {})
+    # The app signs with the HealthKit entitlement (optional Apple Health write-through), so its
+    # profile must carry the capability or the archive fails with an opaque Xcode error.
+    if require_healthkit and entitlements.get("com.apple.developer.healthkit") is not True:
+        raise ValueError("The app provisioning profile lacks HealthKit; enable HealthKit on the App ID and regenerate the profile")
     if profile.get("TeamIdentifier") != [config["team"]] or entitlements.get("com.apple.developer.team-identifier") != config["team"]:
         raise ValueError("Provisioning profile does not match APPLE_TEAM_ID")
     # Older Apple accounts can have an App ID prefix different from their Team ID.
@@ -122,7 +126,7 @@ def prepare(env, directory):
         path.chmod(0o600)
 
     profile = plistlib.loads(security("cms", "-D", "-i", str(directory / "profile.mobileprovision")))
-    uuid = validate_profile(profile, config)
+    uuid = validate_profile(profile, config, require_healthkit=True)
     widget_profile = plistlib.loads(security("cms", "-D", "-i", str(directory / "widget.mobileprovision")))
     widget_uuid = validate_profile(widget_profile, config, bundle=config["bundle"] + WIDGET_SUFFIX)
     if widget_uuid == uuid:

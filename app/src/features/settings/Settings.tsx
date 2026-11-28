@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { Link } from 'react-router'
 import { isNativeApp } from '../../lib/platform'
+import { appleHealthAvailable, connectAppleHealth } from '../../lib/appleHealth'
 import { saveExportText } from '../../lib/saveExport'
 import { eraseLocalUserData, updatePlanConfig, updateSettings } from '../../db/db'
 import {
@@ -467,6 +468,8 @@ export default function Settings({
           Vibrate when a set is saved or the rest timer completes. Timer sounds and notifications are separate.
         </p>
 
+        <AppleHealthSetting enabled={settings.appleHealthEnabled === true} />
+
         <Row label={`Bodyweight (${settings.units === 'kg' ? 'kilograms' : 'pounds'})`}>
           <input
             key={settings.units}
@@ -920,5 +923,69 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
       <span className="text-sm text-muted">{label}</span>
       {children}
     </div>
+  )
+}
+
+/**
+ * Optional Apple Health write-through, shown only in the iOS app on a device with Health.
+ * Turning it on asks iOS for write permission first; the setting is saved only once granted.
+ */
+function AppleHealthSetting({ enabled }: { enabled: boolean }) {
+  const [available, setAvailable] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState<string | null>(null)
+  useEffect(() => {
+    let active = true
+    void appleHealthAvailable().then((value) => { if (active) setAvailable(value) })
+    return () => { active = false }
+  }, [])
+  if (!available) return null
+
+  async function toggle() {
+    if (busy) return
+    setBusy(true)
+    setMessage(null)
+    try {
+      if (enabled) {
+        await updateSettings({ appleHealthEnabled: false })
+        setMessage('Workouts already in Apple Health stay there; new ones are no longer added.')
+        return
+      }
+      const granted = await connectAppleHealth()
+      if (!granted) {
+        setMessage('Apple Health did not allow saving workouts. To allow it, open the Health app, tap your profile, then Apps, then HypertrophyOS.')
+        return
+      }
+      await updateSettings({ appleHealthEnabled: true })
+      setMessage('Finished workouts will be saved to Apple Health.')
+    } catch (err) {
+      reportError(err, 'Could not change Apple Health setting')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <>
+      <Row label="Save workouts to Apple Health">
+        <Button
+          variant={enabled ? 'primary' : 'secondary'}
+          size="md"
+          radius="md"
+          type="button"
+          aria-label="Save workouts to Apple Health"
+          aria-pressed={enabled}
+          disabled={busy}
+          onClick={() => void toggle()}
+        >
+          {enabled ? 'On' : 'Off'}
+        </Button>
+      </Row>
+      <p className="-mt-2 text-xs leading-5 text-muted-deep">
+        Adds each finished workout to Apple Health as strength training, with its duration and estimated calories.
+        HypertrophyOS only writes to Health; it never reads your Health data.
+      </p>
+      {message && <p role="status" className="-mt-1 text-xs leading-5 text-accent">{message}</p>}
+    </>
   )
 }

@@ -151,7 +151,9 @@ export async function getSettings(
 }
 
 /** Clamp settings to sane ranges so bad input can't break the timer or load math. */
-function clampSettings(s: Settings): Settings {
+function clampSettings(input: Settings): Settings {
+  // Apple Health is opt-in and stored only when on; anything else (absent, false, malformed) is off.
+  const { appleHealthEnabled, ...s } = input
   const onboardingCompletedAt =
     s.onboardingCompletedAt == null || !Number.isFinite(s.onboardingCompletedAt)
       ? null
@@ -174,6 +176,7 @@ function clampSettings(s: Settings): Settings {
     hapticsEnabled: typeof s.hapticsEnabled === 'boolean'
       ? s.hapticsEnabled
       : DEFAULT_SETTINGS.hapticsEnabled,
+    ...(appleHealthEnabled === true ? { appleHealthEnabled: true } : {}),
   }
 }
 

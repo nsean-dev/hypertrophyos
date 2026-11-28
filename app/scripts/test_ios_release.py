@@ -34,7 +34,8 @@ class ReleaseValidationTests(unittest.TestCase):
             "ExpirationDate": (self.now + timedelta(days=30)).replace(tzinfo=None),
             "DeveloperCertificates": [b"a distribution certificate"],
             "Entitlements": {"application-identifier": "OLD1234567.com.example.hypertrophyos",
-                             "com.apple.developer.team-identifier": "AB12345678", "get-task-allow": False},
+                             "com.apple.developer.team-identifier": "AB12345678", "get-task-allow": False,
+                             "com.apple.developer.healthkit": True},
         }
         self.widget_profile = deepcopy(self.profile)
         self.widget_profile["UUID"] = "87654321-4321-4321-4321-210987654321"
@@ -73,6 +74,16 @@ class ReleaseValidationTests(unittest.TestCase):
 
     def test_app_id_prefix_can_differ_from_team_id(self):
         self.assertEqual(release.validate_profile(self.profile, self.config, self.now), self.profile["UUID"])
+
+    def test_app_profile_must_include_healthkit(self):
+        self.assertEqual(release.validate_profile(self.profile, self.config, self.now, require_healthkit=True),
+                         self.profile["UUID"])
+        profile = deepcopy(self.profile)
+        del profile["Entitlements"]["com.apple.developer.healthkit"]
+        with self.assertRaisesRegex(ValueError, "HealthKit"):
+            release.validate_profile(profile, self.config, self.now, require_healthkit=True)
+        # The widget extension needs no HealthKit.
+        self.assertEqual(release.validate_profile(profile, self.config, self.now), profile["UUID"])
 
     def test_widget_profile_must_match_the_widget_bundle_id(self):
         widget_bundle = self.config["bundle"] + release.WIDGET_SUFFIX
