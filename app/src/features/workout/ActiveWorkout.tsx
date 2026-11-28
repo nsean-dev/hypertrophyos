@@ -30,6 +30,7 @@ import ExerciseLogCard from './ExerciseLogCard'
 import GuidedExerciseLogCard from './GuidedExerciseLogCard'
 import ActivityLogCard from './ActivityLogCard'
 import RestTimer from './RestTimer'
+import { restActivityDetail } from '../../lib/restActivityDetail'
 import { endRestForWorkout } from '../../lib/restSession'
 import { hapticSetLogged } from '../../lib/haptics'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
@@ -277,6 +278,16 @@ export default function ActiveWorkout() {
       currentExercise,
     )
     : null
+
+  // What comes after this rest, for the Lock Screen countdown.
+  const restDetail = restActivityDetail(
+    executionExerciseList.map((we) => ({
+      id: we.id,
+      name: getExercise(we.exerciseId)?.name ?? 'Exercise',
+      targetSets: we.targetSets,
+    })),
+    allSets ?? [],
+  )
 
   function onSetLogged(seconds?: number | null) {
     hapticSetLogged(settings.hapticsEnabled !== false)
@@ -915,6 +926,7 @@ export default function ActiveWorkout() {
       <RestTimer
         seconds={restSeconds ?? settings.defaultRestSeconds}
         startToken={restToken}
+        detail={restDetail}
         workoutId={workoutId ?? ""}
         hapticsEnabled={settings.hapticsEnabled !== false}
       />

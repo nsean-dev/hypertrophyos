@@ -73,12 +73,15 @@ export default function RestTimer({
   startToken,
   workoutId,
   hapticsEnabled = true,
+  detail = '',
 }: {
   seconds: number
   startToken: number
   /** Scopes the persisted rest period so it cannot resurrect inside a different workout. */
   workoutId: string
   hapticsEnabled?: boolean
+  /** One line under the Lock Screen countdown, such as the next set. */
+  detail?: string
 }) {
   const [remaining, setRemaining] = useState(0)
   const [running, setRunning] = useState(false)
@@ -97,6 +100,8 @@ export default function RestTimer({
   // When this rest period began; kept across +/- adjustments so the Lock Screen progress ring
   // continues instead of restarting.
   const restStartedAtRef = useRef<number | null>(null)
+  const detailRef = useRef(detail)
+  detailRef.current = detail
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   // Keep the latest prescription available for the next start token without allowing
@@ -120,7 +125,7 @@ export default function RestTimer({
     })
     void scheduleNativeRestAlert(deadlineMs, workoutId)
     const startedAt = Math.min(restStartedAtRef.current ?? Date.now(), Date.now())
-    void showRestActivity(startedAt, deadlineMs, workoutId)
+    void showRestActivity(startedAt, deadlineMs, workoutId, detailRef.current)
   }
 
   function forgetDeadline() {
@@ -227,6 +232,14 @@ export default function RestTimer({
       document.removeEventListener('visibilitychange', onVisibilityChange)
     }
   }, [workoutId])
+
+  // The just-logged set reaches the database after the rest starts; refresh the Lock Screen line
+  // once the next-set detail catches up, without touching the countdown itself.
+  useEffect(() => {
+    const deadline = deadlineRef.current
+    if (!running || deadline == null || restStartedAtRef.current == null) return
+    void showRestActivity(restStartedAtRef.current, deadline, workoutId, detail)
+  }, [detail, running, workoutId])
 
   // Auto-start when a new set is logged.
   //

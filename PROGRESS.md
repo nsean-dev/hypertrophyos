@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-28 — Lock Screen next-set line:** the rest Live Activity shows what follows the rest ("Next: Bench
+  Press, set 3 of 4", the next exercise, or "All sets logged").
+
 - **2026-11-27 — Lock Screen rest timer (iOS):** Live Activity + Dynamic Island countdown via a WidgetKit
   extension and an in-app Capacitor plugin. Release signing now needs a second (widget) provisioning profile.
 
