@@ -57,13 +57,16 @@ describe('BodyMap', () => {
     expect(map).toHaveTextContent('Ready')
     expect(screen.getByRole('img', { name: 'Front muscle recovery' }).querySelectorAll('rect[data-muscle]')).toHaveLength(0)
     expect(screen.getByRole('img', { name: 'Front muscle recovery' }).querySelector('[data-muscle="1"]')).toHaveAttribute('fill', 'hsl(38 66% 60%)')
+    // Compare channels, not serialized strings: DOM implementations round HSL-to-RGB conversion
+    // differently (jsdom 31 gives 167 where jsdom 30 gave 168 for the same color).
     const keyColors = [...screen.getByLabelText('Recovery color key').querySelectorAll('i')]
-      .map((swatch) => swatch.getAttribute('style'))
-    expect(keyColors).toEqual([
-      'background-color: rgb(223, 88, 73);',
-      'background-color: rgb(220, 171, 86);',
-      'background-color: rgb(168, 155, 144);',
-    ])
+      .map((swatch) => (swatch.style.backgroundColor.match(/\d+/g) ?? []).map(Number))
+    const expected = [[223, 88, 73], [220, 171, 86], [168, 155, 144]]
+    expect(keyColors).toHaveLength(expected.length)
+    keyColors.forEach((channels, swatch) => {
+      expect(channels).toHaveLength(3)
+      channels.forEach((value, channel) => expect(Math.abs(value - expected[swatch][channel])).toBeLessThanOrEqual(1))
+    })
   })
 })
 
