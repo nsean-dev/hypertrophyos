@@ -37,7 +37,7 @@ import type {
   ExerciseSet,
 } from '../types'
 
-export type SplitDay = 'push' | 'pull' | 'legs' | 'upper' | 'lower' | 'full'
+export type SplitDay = 'push' | 'pull' | 'legs' | 'hinge' | 'squat' | 'upper' | 'lower' | 'full'
 
 /** Transient controls for one Workout Home generation; never persisted to PlanConfig. */
 export interface GeneratorSessionOverrides {
@@ -98,6 +98,8 @@ const DAY_MUSCLES: Record<SplitDay, number[]> = {
   push: [1, 2, 3], // Chest, Shoulders, Triceps
   pull: [4, 7, 6, 8, 5], // Upper Back, Biceps, Traps, Forearms, Lower Back
   legs: [9, 10, 11, 12, 13, 14], // Quads, Hams, Glutes, Calves, Hips, Abs
+  hinge: [10, 11, 5, 14], // Hams, Glutes, Lower Back, Abs
+  squat: [9, 11, 12, 13, 14], // Quads, Glutes, Calves, Hips, Abs
   upper: [1, 2, 3, 4, 7, 6, 8], // push + pull
   lower: [9, 10, 11, 12, 13, 14],
   full: [1, 2, 4, 7, 9, 10, 11, 14], // balanced across regions
@@ -107,6 +109,8 @@ const SPLIT_DAYS: Record<TrainingSplit, SplitDay[]> = {
   full_body: ['full'],
   upper_lower: ['upper', 'lower'],
   push_pull_legs: ['push', 'pull', 'legs'],
+  push_pull_hinge_squat: ['push', 'pull', 'hinge', 'squat'],
+  push_pull_legs_upper_lower: ['push', 'pull', 'legs', 'upper', 'lower'],
 }
 
 /** Expand the configured split into the ordered weekly sessions a program should contain. */
@@ -141,6 +145,8 @@ const DAY_NAME: Record<SplitDay, string> = {
   push: 'Push Day',
   pull: 'Pull Day',
   legs: 'Leg Day',
+  hinge: 'Hinge Day',
+  squat: 'Squat Day',
   upper: 'Upper Body',
   lower: 'Lower Body',
   full: 'Full Body',
@@ -317,6 +323,8 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
     push: { 1: 1, 2: 1, 3: 1 },
     pull: { 4: 1, 7: 1, 6: 0.75, 8: 0.5, 5: 0.5 },
     legs: { 9: 1, 10: 1, 11: 1, 12: 0.75, 13: 0.75, 14: 0.5 },
+    hinge: { 10: 1, 11: 1, 5: 0.75, 14: 0.5 },
+    squat: { 9: 1, 11: 1, 12: 0.75, 13: 0.75, 14: 0.5 },
     upper: { 1: 1, 2: 1, 3: 1, 4: 1, 7: 1, 6: 0.75, 8: 0.5 },
     lower: { 9: 1, 10: 1, 11: 1, 12: 0.75, 13: 0.75, 14: 0.5 },
     full: { 1: 1, 2: 1, 4: 1, 7: 1, 9: 1, 10: 1, 11: 1, 14: 0.5 },
@@ -592,6 +600,8 @@ const TRAINING_SPLIT_LABEL: Record<TrainingSplit, string> = {
   full_body: 'Full Body',
   upper_lower: 'Upper/Lower',
   push_pull_legs: 'Push/Pull/Legs',
+  push_pull_hinge_squat: 'Push/Pull/Hinge/Squat',
+  push_pull_legs_upper_lower: 'Push/Pull/Legs/Upper/Lower',
 }
 
 /** Explain hard target ceilings or direct split-coverage gaps before the workout starts. */

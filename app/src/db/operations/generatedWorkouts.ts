@@ -96,7 +96,7 @@ export interface GenerateWorkoutOptions extends GeneratorSessionOverrides {
   muscleGroupIds?: number[]
 }
 
-const SPLIT_DAY_VALUES = new Set<SplitDay>(['push', 'pull', 'legs', 'upper', 'lower', 'full'])
+const SPLIT_DAY_VALUES = new Set<SplitDay>(['push', 'pull', 'legs', 'hinge', 'squat', 'upper', 'lower', 'full'])
 
 /** Validate transient generator controls before reading history or opening a write path. */
 function normalizeGenerateWorkoutOptions(

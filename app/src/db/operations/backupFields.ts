@@ -17,7 +17,9 @@ import { BACKUP_TABLE_INTRODUCED_IN_VERSION } from './shared'
 
 const UNIT_VALUES: Units[] = ['kg', 'lb']
 export const EXPERIENCE_VALUES: Experience[] = ['beginner', 'intermediate', 'advanced']
-export const SPLIT_VALUES: TrainingSplit[] = ['full_body', 'upper_lower', 'push_pull_legs']
+export const SPLIT_VALUES: TrainingSplit[] = [
+  'full_body', 'upper_lower', 'push_pull_legs', 'push_pull_hinge_squat', 'push_pull_legs_upper_lower',
+]
 export const GOAL_VALUES: Goal[] = ['build_muscle', 'strength', 'endurance', 'general']
 export const FITNESS_DISCIPLINE_VALUES: FitnessDiscipline[] = [
   'general_fitness',

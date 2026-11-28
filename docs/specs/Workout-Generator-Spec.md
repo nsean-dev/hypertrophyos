@@ -67,7 +67,8 @@ muscle, the request fails without creating an empty workout shell.
 
 The generated-program entry point reuses the same single-session pipeline for an ordered weekly
 block. It expands the configured split pattern to `PlanConfig.workoutsPerWeek` days (repeating the
-single Full Body day, alternating Upper/Lower, or cycling Push/Pull/Legs) and snapshots each pure
+single Full Body day, alternating Upper/Lower, or cycling Push/Pull/Legs, Push/Pull/Hinge/Squat, or
+Push/Pull/Legs/Upper/Lower) and snapshots each pure
 generator result into a program template. It uses one current recovery/history context for the
 block; stored program goal intent is applied before goal-sensitive weekly-target and progression
 context is derived. Regeneration rehydrates a non-null stored gym profile's equipment and loading
@@ -77,8 +78,10 @@ day.
 
 Combine the **training split** (what's nominally scheduled) with **recovery** (what's actually ready).
 
-The onboarding and Plan surfaces use the same three supported split options as the pure
-generator (`full_body`, `upper_lower`, and `push_pull_legs`). Each option must show both its
+The onboarding and Plan surfaces use the same five supported split options as the pure
+generator (`full_body`, `upper_lower`, `push_pull_legs`, `push_pull_hinge_squat`, and
+`push_pull_legs_upper_lower`). The hinge day's candidates are Hamstrings, Glutes, Lower Back, and
+Abs; the squat day's are Quadriceps, Glutes, Calves, Hips/Adductors, and Abs. Each option must show both its
 session pattern and its practical frequency/focus tradeoff so the saved choice is explainable;
 the copy is UI guidance only and does not alter the split or recovery math.
 

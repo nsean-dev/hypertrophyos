@@ -110,7 +110,13 @@ export const DEFAULT_SETTINGS: Settings = {
 
 const UNIT_VALUES = ['kg', 'lb'] as const
 const EXPERIENCE_VALUES = ['beginner', 'intermediate', 'advanced'] as const
-const TRAINING_SPLIT_VALUES = ['full_body', 'upper_lower', 'push_pull_legs'] as const
+const TRAINING_SPLIT_VALUES = [
+  'full_body',
+  'upper_lower',
+  'push_pull_legs',
+  'push_pull_hinge_squat',
+  'push_pull_legs_upper_lower',
+] as const
 const GOAL_VALUES = ['build_muscle', 'strength', 'endurance', 'general'] as const
 const FITNESS_DISCIPLINE_VALUES = [
   'general_fitness',
