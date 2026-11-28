@@ -45,6 +45,10 @@ on the existing GitHub repository (no new service):
 ## Open work
 
 - [x] Native rest-timer notifications (`lib/nativeRestAlert.ts`).
+- [x] Lock Screen and Dynamic Island rest countdown (Live Activity, iOS 16.2+):
+      `RestTimerWidget/` (WidgetKit extension), `Shared/RestTimerAttributes.swift`, the in-app
+      `RestTimerActivityPlugin` registered by `MainViewController`, and `lib/nativeRestActivity.ts`.
+      Compiled by CI; verify on a device (it needs the second provisioning profile to sign).
 - [x] Haptics on set logging and rest completion (`lib/haptics.ts`).
 - [x] Screen stays on during an open workout: `lib/screenWakeLock.ts` disables the iOS idle timer
       through `@capacitor-community/keep-awake` (the browser keeps using Screen Wake Lock).

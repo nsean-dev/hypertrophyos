@@ -24,7 +24,8 @@ class ReleaseValidationTests(unittest.TestCase):
         self.env = {"IOS_VERSION": "1.0.0", "IOS_BUNDLE_ID": "com.example.hypertrophyos",
                     "APPLE_TEAM_ID": "AB12345678", "GITHUB_RUN_NUMBER": "12", "GITHUB_RUN_ATTEMPT": "2",
                     "IOS_DISTRIBUTION_P12_BASE64": "fake-p12", "IOS_DISTRIBUTION_P12_PASSWORD": "secret-value",
-                    "IOS_PROVISION_PROFILE_BASE64": "fake-profile"}
+                    "IOS_PROVISION_PROFILE_BASE64": "fake-profile",
+                    "IOS_WIDGET_PROVISION_PROFILE_BASE64": "fake-widget-profile"}
         self.config = release.release_config(self.env)
         self.now = datetime(2026, 10, 3, tzinfo=timezone.utc)
         self.profile = {
@@ -35,6 +36,9 @@ class ReleaseValidationTests(unittest.TestCase):
             "Entitlements": {"application-identifier": "OLD1234567.com.example.hypertrophyos",
                              "com.apple.developer.team-identifier": "AB12345678", "get-task-allow": False},
         }
+        self.widget_profile = deepcopy(self.profile)
+        self.widget_profile["UUID"] = "87654321-4321-4321-4321-210987654321"
+        self.widget_profile["Entitlements"]["application-identifier"] = "OLD1234567.com.example.hypertrophyos.RestTimerWidget"
 
     def test_archive_only_does_not_need_app_store_connect_key(self):
         self.assertFalse(self.config["upload"])
@@ -70,6 +74,22 @@ class ReleaseValidationTests(unittest.TestCase):
     def test_app_id_prefix_can_differ_from_team_id(self):
         self.assertEqual(release.validate_profile(self.profile, self.config, self.now), self.profile["UUID"])
 
+    def test_widget_profile_must_match_the_widget_bundle_id(self):
+        widget_bundle = self.config["bundle"] + release.WIDGET_SUFFIX
+        self.assertEqual(release.validate_profile(self.widget_profile, self.config, self.now, bundle=widget_bundle),
+                         self.widget_profile["UUID"])
+        # Neither profile can stand in for the other.
+        with self.assertRaises(ValueError):
+            release.validate_profile(self.widget_profile, self.config, self.now)
+        with self.assertRaises(ValueError):
+            release.validate_profile(self.profile, self.config, self.now, bundle=widget_bundle)
+
+    def test_widget_profile_is_required_for_signing(self):
+        env = {key: value for key, value in self.env.items() if key != "IOS_WIDGET_PROVISION_PROFILE_BASE64"}
+        with self.assertRaisesRegex(ValueError, "IOS_WIDGET_PROVISION_PROFILE_BASE64"):
+            release.release_config(env)
+        self.assertEqual(release.release_config(env, require_credentials=False)["bundle"], self.config["bundle"])
+
     def test_rejects_incompatible_or_expired_profiles(self):
         cases = [("TeamIdentifier", ["ZZ12345678"]), ("ProvisionedDevices", []),
                  ("ProvisionsAllDevices", True), ("ExpirationDate", self.now - timedelta(seconds=1)),
@@ -94,25 +114,45 @@ class ReleaseValidationTests(unittest.TestCase):
                 release.signing_identity(self.profile, identities)
 
     def test_export_preserves_verified_version_and_exact_profile_mapping(self):
-        options = release.export_options(self.config, self.profile["UUID"], "F" * 40)
+        options = release.export_options(self.config, self.profile["UUID"], "F" * 40, self.widget_profile["UUID"])
         self.assertEqual(plistlib.loads(plistlib.dumps(options)), options)
         self.assertEqual(options["method"], "app-store-connect")
-        self.assertEqual(options["provisioningProfiles"], {self.config["bundle"]: self.profile["UUID"]})
+        self.assertEqual(options["provisioningProfiles"], {
+            self.config["bundle"]: self.profile["UUID"],
+            self.config["bundle"] + ".RestTimerWidget": self.widget_profile["UUID"],
+        })
         self.assertFalse(options["manageAppVersionAndBuildNumber"])
 
     def test_exported_ipa_checks_actual_bundled_metadata_and_manifest(self):
         info = {"CFBundleIdentifier": self.config["bundle"], "CFBundleShortVersionString": "1.0.0",
                 "CFBundleVersion": "12.2", "ITSAppUsesNonExemptEncryption": False,
-                "NSCameraUsageDescription": "Take a progress photo when you choose."}
+                "NSCameraUsageDescription": "Take a progress photo when you choose.",
+                "NSSupportsLiveActivities": True}
+        widget = {"CFBundleIdentifier": self.config["bundle"] + ".RestTimerWidget",
+                  "CFBundleShortVersionString": "1.0.0", "CFBundleVersion": "12.2"}
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "App.ipa"
-            def write_ipa(metadata, manifest=True):
+            def write_ipa(metadata, manifest=True, widget_metadata=widget):
                 with zipfile.ZipFile(path, "w") as archive:
                     archive.writestr("Payload/App.app/Info.plist", plistlib.dumps(metadata))
+                    if widget_metadata is not None:
+                        archive.writestr("Payload/App.app/PlugIns/RestTimerWidgetExtension.appex/Info.plist",
+                                         plistlib.dumps(widget_metadata))
                     if manifest:
                         archive.writestr("Payload/App.app/PrivacyInfo.xcprivacy", plistlib.dumps({}))
             write_ipa(info)
             release.verify_ipa(path, self.config)
+            write_ipa(info, widget_metadata=None)
+            with self.assertRaisesRegex(ValueError, "widget extension"):
+                release.verify_ipa(path, self.config)
+            for key, value in [("CFBundleIdentifier", self.config["bundle"]), ("CFBundleVersion", "12.1"),
+                               ("CFBundleShortVersionString", "0.9.0")]:
+                write_ipa(info, widget_metadata={**widget, key: value})
+                with self.subTest(widget_key=key), self.assertRaisesRegex(ValueError, "widget extension"):
+                    release.verify_ipa(path, self.config)
+            write_ipa({**info, "NSSupportsLiveActivities": False})
+            with self.assertRaisesRegex(ValueError, "Live Activity"):
+                release.verify_ipa(path, self.config)
             for key, value in [("CFBundleIdentifier", "com.wrong.app"), ("CFBundleVersion", "1"),
                                ("CFBundleShortVersionString", "1.1.0"), ("ITSAppUsesNonExemptEncryption", True)]:
                 write_ipa({**info, key: value})
@@ -140,12 +180,15 @@ class ReleaseValidationTests(unittest.TestCase):
                "ASC_API_ISSUER_ID": self.profile["UUID"],
                "ASC_API_PRIVATE_KEY": "-----BEGIN PRIVATE KEY-----\nfake\n-----END PRIVATE KEY-----",
                "IOS_DISTRIBUTION_P12_BASE64": base64.b64encode(b"fake p12").decode(),
-               "IOS_PROVISION_PROFILE_BASE64": base64.b64encode(b"fake mobileprovision").decode()}
-        profile = {**self.profile, "ExpirationDate": datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)}
+               "IOS_PROVISION_PROFILE_BASE64": base64.b64encode(b"fake mobileprovision").decode(),
+               "IOS_WIDGET_PROVISION_PROFILE_BASE64": base64.b64encode(b"fake widget mobileprovision").decode()}
+        expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)
+        profile = {**self.profile, "ExpirationDate": expires}
+        widget_profile = {**self.widget_profile, "ExpirationDate": expires}
         digest = hashlib.sha1(profile["DeveloperCertificates"][0]).hexdigest().upper()
         def security_result(*args):
             if args[0] == "cms":
-                return plistlib.dumps(profile)
+                return plistlib.dumps(widget_profile if args[-1].endswith("widget.mobileprovision") else profile)
             if args[0] == "find-identity":
                 return f'{digest} "Apple Distribution: Example"'.encode()
             if args[0] == "list-keychains" and "-s" not in args:
@@ -154,22 +197,55 @@ class ReleaseValidationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             signing = root / "signing"
-            paths = [root / "legacy/profile.mobileprovision", root / "current/profile.mobileprovision"]
+            paths_by_uuid = {uuid: [root / "legacy" / (uuid + ".mobileprovision"), root / "current" / (uuid + ".mobileprovision")]
+                             for uuid in (profile["UUID"], widget_profile["UUID"])}
+            paths = [path for group in paths_by_uuid.values() for path in group]
             output = io.StringIO()
             with patch.object(release, "security", side_effect=security_result) as security_mock, \
-                    patch.object(release, "profile_paths", return_value=paths), \
+                    patch.object(release, "profile_paths", side_effect=paths_by_uuid.__getitem__), \
                     patch.object(release.Path, "home", return_value=root), redirect_stdout(output):
                 release.prepare(env, signing)
             options = plistlib.loads((signing / "ExportOptions.plist").read_bytes())
             self.assertEqual(options["signingCertificate"], digest)
+            self.assertEqual(set(options["provisioningProfiles"].values()), {profile["UUID"], widget_profile["UUID"]})
             settings = (signing / "Signing.xcconfig").read_text()
-            self.assertIn("PRODUCT_BUNDLE_IDENTIFIER = com.example.hypertrophyos\n", settings)
+            # Per-target values are derived in the project; a global PRODUCT_BUNDLE_IDENTIFIER or
+            # PROVISIONING_PROFILE_SPECIFIER would also be forced onto the widget extension.
+            self.assertIn("HOS_BUNDLE_ID = com.example.hypertrophyos\n", settings)
+            self.assertIn("HOS_APP_PROFILE = " + profile["UUID"] + "\n", settings)
+            self.assertIn("HOS_WIDGET_PROFILE = " + widget_profile["UUID"] + "\n", settings)
+            self.assertNotIn("PRODUCT_BUNDLE_IDENTIFIER", settings)
+            self.assertNotIn("PROVISIONING_PROFILE_SPECIFIER", settings)
             self.assertIn("CURRENT_PROJECT_VERSION = 12.2\n", settings)
             self.assertNotIn("secret-value", settings + output.getvalue())
             api_key = root / ".appstoreconnect/private_keys/AuthKey_KEY1234567.p8"
-            for path in [signing / "distribution.p12", signing / "profile.mobileprovision", api_key, *paths]:
+            for path in [signing / "distribution.p12", signing / "profile.mobileprovision",
+                         signing / "widget.mobileprovision", api_key, *paths]:
                 self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             security_mock.assert_any_call("list-keychains", "-d", "user", "-s", str(signing / "signing.keychain-db"), "/path with spaces/login.keychain-db")
+
+    def test_prepare_rejects_a_reused_or_differently_signed_widget_profile(self):
+        env = {**self.env, "IOS_DISTRIBUTION_P12_BASE64": base64.b64encode(b"p12").decode(),
+               "IOS_PROVISION_PROFILE_BASE64": base64.b64encode(b"app").decode(),
+               "IOS_WIDGET_PROVISION_PROFILE_BASE64": base64.b64encode(b"widget").decode()}
+        expires = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(days=30)
+        profile = {**self.profile, "ExpirationDate": expires}
+        digest = hashlib.sha1(profile["DeveloperCertificates"][0]).hexdigest().upper()
+        other_cert = {**self.widget_profile, "ExpirationDate": expires, "DeveloperCertificates": [b"another certificate"]}
+        reused_uuid = {**self.widget_profile, "ExpirationDate": expires, "UUID": profile["UUID"]}
+        for widget_profile, message in [(other_cert, "same distribution certificate"), (reused_uuid, "its own provisioning profile")]:
+            def security_result(*args, widget_profile=widget_profile):
+                if args[0] == "cms":
+                    return plistlib.dumps(widget_profile if args[-1].endswith("widget.mobileprovision") else profile)
+                if args[0] == "find-identity":
+                    return f'{digest} "Apple Distribution: Example"'.encode()
+                return b""
+            with tempfile.TemporaryDirectory() as directory, self.subTest(message=message):
+                root = Path(directory)
+                with patch.object(release, "security", side_effect=security_result), \
+                        patch.object(release, "profile_paths", side_effect=lambda uuid: [root / (uuid + ".mobileprovision")]), \
+                        redirect_stdout(io.StringIO()), self.assertRaisesRegex(ValueError, message):
+                    release.prepare(env, root / "signing")
 
     def test_bad_base64_is_rejected_without_installing_signing_credentials(self):
         with tempfile.TemporaryDirectory() as directory, patch.object(release, "security") as security_mock:
@@ -183,16 +259,20 @@ class ReleaseValidationTests(unittest.TestCase):
             signing = root / "signing"
             signing.mkdir()
             (signing / "signing.keychain-db").touch()
-            (signing / "profile-uuid.txt").write_text(self.profile["UUID"])
+            (signing / "profile-uuid.txt").write_text(self.profile["UUID"] + "\n" + self.widget_profile["UUID"] + "\n")
             profile = root / "profile.mobileprovision"
             profile.touch()
+            widget = root / "widget.mobileprovision"
+            widget.touch()
+            installed = {self.profile["UUID"]: [profile], self.widget_profile["UUID"]: [widget]}
             api_key = root / "key.p8"
             api_key.touch()
             (signing / "api-key-path.txt").write_text(str(api_key))
-            with patch.object(release, "profile_paths", return_value=[profile]), patch.object(release, "security", side_effect=ValueError("failure")):
+            with patch.object(release, "profile_paths", side_effect=installed.__getitem__), patch.object(release, "security", side_effect=ValueError("failure")):
                 with self.assertRaises(ValueError):
                     release.cleanup(signing)
             self.assertFalse(profile.exists())
+            self.assertFalse(widget.exists())
             self.assertFalse(api_key.exists())
             self.assertFalse(signing.exists())
 

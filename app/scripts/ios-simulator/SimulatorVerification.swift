@@ -48,14 +48,15 @@ final class SimulatorVerification: XCTestCase {
 
     func testReportPngThroughProductionComponent() {
         tap("report")
+        // Closing the share sheet is a cancel: the app says so, and the file it wrote stays readable.
         tap("Export PNG")
         dismissShare()
-        expectText("PNG card downloaded")
+        expectText("Export canceled")
         tap("Check PNG bytes")
         expectText("PASS PNG bytes")
         tap("Export card")
         dismissShare()
-        expectText("Card downloaded")
+        expectText("Export canceled")
         tap("Check SVG bytes")
         expectText("PASS SVG bytes")
     }
@@ -86,12 +87,27 @@ final class SimulatorVerification: XCTestCase {
         let enable = app.buttons["Enable alerts"]
         if enable.waitForExistence(timeout: 3) {
             enable.tap()
-            let allow = app.alerts.buttons["Allow"].firstMatch
-            // XCTest's default interruption handler may already have accepted this prompt.
-            if allow.waitForExistence(timeout: 2) { allow.tap() }
+            // The notification prompt belongs to SpringBoard on current iOS; older runtimes surfaced it
+            // through the app. XCTest's default interruption handler may also have accepted it already.
+            let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+            for allow in [springboard.alerts.buttons["Allow"].firstMatch, app.alerts.buttons["Allow"].firstMatch] {
+                if allow.waitForExistence(timeout: 3) {
+                    allow.tap()
+                    break
+                }
+            }
         }
         expectText("Alerts on")
         expectText("Pending alerts: 1")
+        expectText("Live activities: 1")
+        // Evidence for the Lock Screen / Dynamic Island countdown while the app is in the background.
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        let springboardShot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        springboardShot.name = "Live-Activity-rest-countdown"
+        springboardShot.lifetime = .keepAlways
+        add(springboardShot)
+        app.activate()
         tap("Add 15 seconds")
         // Time spent accepting permission can shorten the requested extension slightly.
         app.terminate()
@@ -99,18 +115,25 @@ final class SimulatorVerification: XCTestCase {
         tap("rest")
         expectText("Resting")
         expectText("Pending alerts: 1")
+        // The Live Activity outlives the app process, like the OS alert.
+        expectText("Live activities: 1")
         tap("Pause rest timer")
         expectText("Pending alerts: 0")
         expectText("Persisted: no")
+        expectText("Live activities: 0")
         tap("Resume rest timer")
         expectText("Pending alerts: 1")
+        expectText("Live activities: 1")
         tap("Skip")
         expectText("Pending alerts: 0")
+        expectText("Live activities: 0")
         tap("Start long rest")
         expectText("Pending alerts: 1")
+        expectText("Live activities: 1")
         tap("End workout rest")
         expectText("Pending alerts: 0")
         expectText("Persisted: no")
+        expectText("Live activities: 0")
         tap("Skip")
         tap("Start rest without storage")
         expectText("Pending alerts: 1")

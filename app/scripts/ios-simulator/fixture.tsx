@@ -8,6 +8,7 @@ import { db, DEFAULT_SETTINGS, DEFAULT_PLAN } from '../../src/db/db'
 import { exportHypertrophyOSBackup, restoreHypertrophyOSBackup, exportWorkoutsCsv, importWorkoutCsv } from '../../src/db/operations'
 import { saveExportText } from '../../src/lib/saveExport'
 import { endRestForWorkout } from '../../src/lib/restSession'
+import { RestTimerActivity } from '../../src/lib/nativeRestActivity'
 import { REST_TIMER_STORAGE_KEY } from '../../src/lib/restTimerPersistence'
 import RestTimer from '../../src/features/workout/RestTimer'
 import WorkoutDetail from '../../src/features/history/WorkoutDetail'
@@ -101,9 +102,11 @@ export function Fixture() {
     let active = true
     async function refresh() {
       try {
-        const [pending, delivered] = await Promise.all([LocalNotifications.getPending(), LocalNotifications.getDeliveredNotifications()])
+        const [pending, delivered, live] = await Promise.all([
+          LocalNotifications.getPending(), LocalNotifications.getDeliveredNotifications(), RestTimerActivity.active(),
+        ])
         const record = JSON.parse(localStorage.getItem(REST_TIMER_STORAGE_KEY) ?? 'null')
-        if (active) setProbe(`Pending alerts: ${pending.notifications.length}; Delivered alerts: ${delivered.notifications.length}; Persisted: ${record ? 'yes' : 'no'}; Rest bound: ${record?.maxRemainingSeconds ?? record?.totalSeconds ?? 0}`)
+        if (active) setProbe(`Pending alerts: ${pending.notifications.length}; Delivered alerts: ${delivered.notifications.length}; Persisted: ${record ? 'yes' : 'no'}; Rest bound: ${record?.maxRemainingSeconds ?? record?.totalSeconds ?? 0}; Live activities: ${live.activities.length}`)
       } catch (error) {
         if (active) setProbe(`FAIL ${String(error)}`)
       }
