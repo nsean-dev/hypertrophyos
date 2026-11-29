@@ -21,6 +21,7 @@ import {
   recentExerciseIdsFromHistory,
   GENERATOR_CONFIG,
   startingWeightKg,
+  equipmentPreferenceBonus,
   type GeneratorInput,
   type GeneratedExercise,
 } from './generator'
@@ -1981,6 +1982,46 @@ describe('hinge/squat and five-day splits', () => {
     for (const slot of generated.exercises) {
       const primaries = getExercise(slot.exerciseId)!.muscles.filter((m) => m.role === 'primary').map((m) => m.muscleGroupId)
       expect(primaries.some((id) => hinge.has(id))).toBe(true)
+    }
+  })
+})
+
+describe('equipment preference', () => {
+  const families = (plan: typeof PLAN) => {
+    const generated = generateWorkout(input({ day: 'push', plan }))
+    const equipment = generated.exercises.map((slot) => getExercise(slot.exerciseId)?.equipment ?? '')
+    return {
+      machine: equipment.filter((e) => e === 'machine' || e === 'cable').length,
+      free: equipment.filter((e) => ['barbell', 'dumbbell', 'e-z curl bar', 'kettlebells'].includes(e)).length,
+      total: equipment.length,
+    }
+  }
+
+  it('scores the preferred family up, the other down, and neutral gear unchanged', () => {
+    const bonus = GENERATOR_CONFIG.selectionScoring.equipmentPreferenceBonus
+    expect(equipmentPreferenceBonus({ equipment: 'machine' }, 'machines')).toBe(bonus)
+    expect(equipmentPreferenceBonus({ equipment: 'barbell' }, 'machines')).toBe(-bonus)
+    expect(equipmentPreferenceBonus({ equipment: 'body only' }, 'machines')).toBe(0)
+    expect(equipmentPreferenceBonus({ equipment: 'dumbbell' }, 'free_weights')).toBe(bonus)
+    expect(equipmentPreferenceBonus({ equipment: 'cable' }, 'free_weights')).toBe(-bonus)
+    expect(equipmentPreferenceBonus({ equipment: 'machine' }, undefined)).toBe(0)
+  })
+
+  it('leans a generated push day toward the preferred family', () => {
+    const neutral = families(PLAN)
+    const machines = families({ ...PLAN, equipmentPreference: 'machines' })
+    const free = families({ ...PLAN, equipmentPreference: 'free_weights' })
+    expect(machines.machine).toBeGreaterThan(neutral.machine)
+    expect(machines.machine).toBeGreaterThan(machines.free)
+    expect(free.machine).toBe(0)
+    expect(free.free).toBeGreaterThanOrEqual(neutral.free)
+  })
+
+  it('never selects equipment the plan does not allow', () => {
+    const generated = generateWorkout(input({ day: 'push', plan: { ...PLAN, equipment: ['dumbbell'], equipmentPreference: 'machines' } }))
+    expect(generated.exercises.length).toBeGreaterThan(0)
+    for (const slot of generated.exercises) {
+      expect(['dumbbell', 'body only']).toContain(getExercise(slot.exerciseId)?.equipment)
     }
   })
 })

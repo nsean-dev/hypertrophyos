@@ -400,6 +400,9 @@ export interface MuscleRecoveryState {
   lastTrainedAt: number | null
 }
 
+/** Lean exercise selection toward free weights or machines; absent = no preference. */
+export type EquipmentPreference = 'free_weights' | 'machines'
+
 export type TrainingSplit =
   | 'full_body'
   | 'upper_lower'
@@ -438,6 +441,8 @@ export interface PlanConfig {
   goal: Goal
   /** Training discipline preset; specializes exercise selection without replacing goal rep ranges. */
   fitnessDiscipline: FitnessDiscipline
+  /** Optional; absent means no preference. Only reorders among equipment the plan allows. */
+  equipmentPreference?: EquipmentPreference
   exerciseVariability: Variability
   focusExercisesEnabled: boolean
   /** Ordered normalized strength-lift ids, including hydrated custom rows; capped at three. */

@@ -616,6 +616,7 @@ workout; the logged sets from that workout remain the only performance source of
 | focus_exercise_ids | string[]? | optional ordered program-generation focus-lift intent; normalized unique strength-exercise ids, including hydrated custom rows, capped at three; legacy rows default to empty |
 | gym_profile_id | FK? | optional selected gym profile |
 | deload_mode | enum | none / first_cycle / last_cycle; applies a one-set, 10% load reduction to rep-based slots in the selected boundary cycle |
+| equipment_preference | enum? | PlanConfig: free_weights / machines; absent = no preference. Ranking lean only, within allowed equipment |
 | rir_ramp | bool? | absent/false = off. When true, rep-based slots without their own RIR target get RIR 3 in the first cycle down to RIR 1 in the last (RIR 4 on a scheduled deload cycle) |
 | rep_scheme | enum? | static / linear / reverse_linear / undulating; absent = static. Moves each rep-based slot's target through its rep range across cycles (linear, reverse_linear) or training days (undulating) |
 | created_at / updated_at | datetime | |

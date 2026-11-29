@@ -86,6 +86,9 @@ export function normalizeBackupPlan(value: unknown): PlanConfig {
     experience: oneOf(obj.experience, EXPERIENCE_VALUES, 'backup.data.planConfig.experience'),
     trainingSplit: oneOf(obj.trainingSplit, SPLIT_VALUES, 'backup.data.planConfig.trainingSplit'),
     goal: oneOf(obj.goal, GOAL_VALUES, 'backup.data.planConfig.goal'),
+    ...(obj.equipmentPreference == null
+      ? {}
+      : { equipmentPreference: oneOf(obj.equipmentPreference, ['free_weights', 'machines'] as const, 'backup.data.planConfig.equipmentPreference') }),
     fitnessDiscipline: obj.fitnessDiscipline == null
       ? DEFAULT_PLAN.fitnessDiscipline
       : oneOf(
