@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { dismissNumericKeyboardOnEnter } from '../../ui/numericKeyboard'
 import { Link } from 'react-router'
 import { isNativeApp } from '../../lib/platform'
@@ -10,12 +10,13 @@ import {
   importExternalWorkoutCsv,
   exportWorkoutsCsv,
   exportHypertrophyOSBackup,
+  parseHypertrophyOSBackupJson,
   restoreHypertrophyOSBackup,
   clearImportedWorkouts,
   type ImportResult,
 } from '../../db/operations'
 import { usePlanConfig, useSettings } from '../../ui/hooks'
-import { EXERCISES } from '../../db/content'
+import { EXERCISES, getExercise, normalizeSearchText } from '../../db/content'
 import { localDayKey } from '../../lib/date'
 import { parseNonNegative } from '../../lib/num'
 import { displayToKg, kgToDisplay } from '../../lib/units'
@@ -31,7 +32,12 @@ import {
   type StoragePersistenceStatus,
 } from '../../ui/storagePersistence'
 import { buildSampleWorkoutCsv } from '../../data/sampleWorkoutExport'
-import { previewExternalWorkoutCsv, type ExternalWorkoutPreview, type StrongWeightUnit } from '../../lib/externalWorkoutCsv'
+import {
+  applyExternalExerciseMatches,
+  previewExternalWorkoutCsv,
+  type ExternalWorkoutPreview,
+  type StrongWeightUnit,
+} from '../../lib/externalWorkoutCsv'
 import { formatErrorMessage, reportError, surface, type ErrorAction } from '../../ui/errors'
 import {
   getPwaInstallState,
@@ -44,6 +50,8 @@ import { Button } from '../../ui'
 import { HEALTH_DISCLAIMER } from '../../lib/healthDisclaimer'
 import { plural } from '../../lib/plural'
 
+const MAX_VISIBLE_UNMATCHED_EXERCISES = 50
+
 export default function Settings({
   onLocalDataErased = () => window.location.reload(),
 }: { onLocalDataErased?: () => void } = {}) {
@@ -52,9 +60,11 @@ export default function Settings({
   const fileRef = useRef<HTMLInputElement>(null)
   const externalFileRef = useRef<HTMLInputElement>(null)
   const backupFileRef = useRef<HTMLInputElement>(null)
+  const backupCheckFileRef = useRef<HTMLInputElement>(null)
   const csvTriggerRef = useRef<HTMLButtonElement>(null)
   const externalTriggerRef = useRef<HTMLButtonElement>(null)
   const backupTriggerRef = useRef<HTMLButtonElement>(null)
+  const backupCheckTriggerRef = useRef<HTMLButtonElement>(null)
   const erasePendingRef = useRef(false)
   const [importing, setImporting] = useState(false)
   const [externalImporting, setExternalImporting] = useState(false)
@@ -62,10 +72,17 @@ export default function Settings({
   // Strong exports often carry no unit; start from the lifter's own unit, the likeliest match.
   const [strongWeightUnit, setStrongWeightUnit] = useState<StrongWeightUnit>(settings.units)
   const [externalPending, setExternalPending] = useState<{ text: string; preview: ExternalWorkoutPreview } | null>(null)
+  const [externalMatches, setExternalMatches] = useState<Map<string, string>>(() => new Map())
+  const [matchingName, setMatchingName] = useState<string | null>(null)
+  const [matchQuery, setMatchQuery] = useState('')
+  const [unmatchedQuery, setUnmatchedQuery] = useState('')
   const [externalMessage, setExternalMessage] = useState<string | null>(null)
   const [restoring, setRestoring] = useState(false)
+  const [checkingBackup, setCheckingBackup] = useState(false)
+  const [backupCheckMessage, setBackupCheckMessage] = useState<string | null>(null)
   const [importFocusRequest, setImportFocusRequest] = useState(0)
   const [restoreFocusRequest, setRestoreFocusRequest] = useState(0)
+  const [backupCheckFocusRequest, setBackupCheckFocusRequest] = useState(0)
   const [clearingOfflinePhotos, setClearingOfflinePhotos] = useState(false)
   const [erasingLocalData, setErasingLocalData] = useState(false)
   const [eraseWaiting, setEraseWaiting] = useState(false)
@@ -80,6 +97,24 @@ export default function Settings({
   // Offer to swap only a standard setup for the other unit's standard setup; custom plates are left alone.
   const barbellPreset = matchingBarbellPreset(plan)
   const barbellUnitMismatch = barbellPreset != null && barbellPreset !== settings.units
+  const externalPreview = useMemo(
+    () => externalPending ? applyExternalExerciseMatches(externalPending.preview, externalMatches) : null,
+    [externalPending, externalMatches],
+  )
+  const filteredUnmatchedExercises = useMemo(() => {
+    const names = externalPreview?.unmatchedExercises ?? []
+    if (names.length <= MAX_VISIBLE_UNMATCHED_EXERCISES) return names
+    const query = normalizeSearchText(unmatchedQuery)
+    return query ? names.filter((name) => normalizeSearchText(name).includes(query)) : names
+  }, [externalPreview, unmatchedQuery])
+  const matchCandidates = useMemo(() => {
+    const query = normalizeSearchText(matchQuery)
+    if (query.length < 2) return []
+    const terms = query.split(' ')
+    return EXERCISES.filter((exercise) => terms.every((term) => normalizeSearchText(exercise.name).includes(term)))
+      .sort((a, b) => Number(normalizeSearchText(b.name).startsWith(query)) - Number(normalizeSearchText(a.name).startsWith(query)) || a.name.localeCompare(b.name))
+      .slice(0, 12)
+  }, [matchQuery])
 
   useEffect(() => {
     let mounted = true
@@ -108,6 +143,11 @@ export default function Settings({
     if (restoring || restoreFocusRequest === 0) return
     backupTriggerRef.current?.focus()
   }, [restoreFocusRequest, restoring])
+
+  useEffect(() => {
+    if (checkingBackup || backupCheckFocusRequest === 0) return
+    backupCheckTriggerRef.current?.focus()
+  }, [backupCheckFocusRequest, checkingBackup])
 
   function fail(context: string, err: unknown, action?: ErrorAction) {
     setResult(null)
@@ -154,6 +194,10 @@ export default function Settings({
     const file = input.files?.[0]
     if (!file) return
     setExternalPending(null)
+    setExternalMatches(new Map())
+    setMatchingName(null)
+    setMatchQuery('')
+    setUnmatchedQuery('')
     setExternalMessage(null)
     setResult(null)
     setMessage(null)
@@ -183,12 +227,13 @@ export default function Settings({
   }
 
   async function confirmExternalImport() {
-    if (!externalPending || externalImporting || externalPending.preview.matchedSets === 0) return
+    if (!externalPending || !externalPreview || externalImporting || externalPreview.matchedSets === 0) return
     setExternalImporting(true)
     setExternalMessage(null)
     try {
-      const imported = await importExternalWorkoutCsv(externalPending.text, strongWeightUnit)
+      const imported = await importExternalWorkoutCsv(externalPending.text, strongWeightUnit, externalMatches)
       setExternalPending(null)
+      setExternalMatches(new Map())
       setResult(imported)
       setMessage(null)
     } catch (err) {
@@ -197,6 +242,20 @@ export default function Settings({
     } finally {
       setExternalImporting(false)
     }
+  }
+
+  function selectExternalExercise(sourceName: string, exerciseId: string) {
+    setExternalMatches((current) => new Map(current).set(sourceName, exerciseId))
+    setMatchingName(null)
+    setMatchQuery('')
+  }
+
+  function removeExternalExerciseMatch(sourceName: string) {
+    setExternalMatches((current) => {
+      const next = new Map(current)
+      next.delete(sourceName)
+      return next
+    })
   }
 
   async function restoreBackup(text: string) {
@@ -251,6 +310,29 @@ export default function Settings({
     }
   }
 
+  async function onBackupCheckFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const input = e.target
+    const file = input.files?.[0]
+    if (!file) return
+    setCheckingBackup(true)
+    setBackupCheckMessage(null)
+    try {
+      const backup = parseHypertrophyOSBackupJson(await file.text())
+      setBackupCheckMessage(
+        `Backup file passed restore checks (${new Date(backup.exportedAt).toLocaleString()}): ` +
+          `${plural(backup.data.workouts.length, 'workout')}, ` +
+          `${plural(backup.data.exerciseSets.length, 'set')}, and ` +
+          `${plural(backup.data.progressPhotos.length, 'photo')}. No data was changed.`,
+      )
+    } catch {
+      setBackupCheckMessage('This file did not pass backup checks. Choose a complete HypertrophyOS JSON backup. No data was changed.')
+    } finally {
+      input.value = ''
+      setCheckingBackup(false)
+      setBackupCheckFocusRequest((request) => request + 1)
+    }
+  }
+
   async function loadSample() {
     // Sample rows are real imported workouts: one stray tap would feed recovery, targets, and PRs.
     if (!confirm(
@@ -273,13 +355,16 @@ export default function Settings({
   }
 
   async function doBackup() {
+    setBackupCheckMessage(null)
     try {
       const json = await exportHypertrophyOSBackup()
       const day = localDayKey(Date.now())
       const exportResult = await saveExportText(`hypertrophyos-backup-${day}.json`, json, 'application/json')
       setResult(null)
       setMessage(exportResult === 'completed'
-        ? 'Backup exported.'
+        ? native
+          ? 'Backup share finished. Check where you saved the file.'
+          : 'Backup download started. Check Downloads, then verify the file below.'
         : 'Backup export canceled. No file was shared or saved.')
     } catch (err) {
       fail('Could not export backup', err, { label: 'Retry', onClick: () => void doBackup() })
@@ -516,7 +601,7 @@ export default function Settings({
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Data</h2>
         <p className="text-xs text-muted-deep">
-          Import your HypertrophyOS workout CSV, or bring over completed workouts from Strong or Hevy.
+          Import your HypertrophyOS workout CSV, or bring over completed workouts from Strong, StrongLifts, Hevy, Fitbod, or FitNotes on iPhone and Android.
           Your existing history stays in place. Export a full backup before a large import.
         </p>
 
@@ -525,7 +610,7 @@ export default function Settings({
             ref={csvTriggerRef}
             onClick={() => fileRef.current?.click()}
             disabled={importing}>
-            {importing ? 'Importing...' : 'Import CSV'}
+            {importing ? 'Importing...' : 'Import HypertrophyOS CSV'}
           </Button>
           <Button
             variant="secondary"
@@ -559,7 +644,7 @@ export default function Settings({
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
 
         <div className="rounded-card border border-ink/[0.07] bg-surface p-3">
-          <p className="text-sm font-medium text-ink">Move history from Strong or Hevy</p>
+          <p className="text-sm font-medium text-ink">Move history from Strong, StrongLifts, Hevy, Fitbod, or FitNotes</p>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
             Export completed workouts as CSV in the other app, then choose that file here. You can review matches before anything is saved.
           </p>
@@ -573,17 +658,17 @@ export default function Settings({
             disabled={externalImporting}
             className="mt-3"
           >
-            Choose Strong or Hevy CSV
+            Choose other app CSV
           </Button>
           <input ref={externalFileRef} type="file" accept=".csv,text/csv" onChange={onExternalFile} className="hidden" />
-          {externalPending && (
+          {externalPending && externalPreview && (
             <div className="mt-3 space-y-2 text-xs text-muted" aria-live="polite">
               <p>
-                {externalPending.preview.source} export: {plural(externalPending.preview.sessions.length, 'workout')} and{' '}
-                {plural(externalPending.preview.setsFound, 'set')} found. {plural(externalPending.preview.matchedSets, 'set')}{' '}
-                {externalPending.preview.matchedSets === 1 ? 'matches' : 'match'} the exercise library.
+                {externalPreview.source} export: {plural(externalPreview.sessions.length, 'workout')} and{' '}
+                {plural(externalPreview.setsFound, 'set')} found. {plural(externalPreview.matchedSets, 'set')}{' '}
+                {externalPreview.matchedSets === 1 ? 'matches' : 'match'} the exercise library.
               </p>
-              {externalPending.preview.needsStrongWeightUnit && (
+              {externalPreview.needsStrongWeightUnit && (
                 <label className="flex items-center gap-2">
                   Weight unit in this Strong CSV
                   <select
@@ -596,26 +681,89 @@ export default function Settings({
                   </select>
                 </label>
               )}
-              {externalPending.preview.rowsSkipped > 0 && (
-                <p className="text-brand">{plural(externalPending.preview.rowsSkipped, 'malformed or empty row')} will be skipped.</p>
+              {externalPreview.rowsSkipped > 0 && (
+                <p className="text-brand">{plural(externalPreview.rowsSkipped, 'entry')} could not be read and will be skipped.</p>
               )}
-              {externalPending.preview.unmatchedExercises.length > 0 && (
-                <details>
-                  <summary className="cursor-pointer text-brand">
-                    {plural(externalPending.preview.unmatchedExercises.length, 'exercise name')} could not be matched; {externalPending.preview.unmatchedExercises.length === 1 ? 'its' : 'their'} sets will be skipped
-                  </summary>
-                  <ul className="mt-1 max-h-40 overflow-y-auto pl-4 text-muted-deep">
-                    {externalPending.preview.unmatchedExercises.map((name) => <li key={name}>{name}</li>)}
+              {externalPreview.unmatchedExercises.length > 0 && (
+                <div className="rounded-lg border border-ink/10 p-2">
+                  <p className="font-medium text-brand">
+                    {plural(externalPreview.unmatchedExercises.length, 'exercise name')}{' '}
+                    {externalPreview.unmatchedExercises.length === 1 ? 'needs' : 'need'} a match. Sets left unmatched will be skipped.
+                  </p>
+                  {externalPreview.unmatchedExercises.length > MAX_VISIBLE_UNMATCHED_EXERCISES && (
+                    <label className="mt-2 block">
+                      Find an unmatched exercise
+                      <input type="search" value={unmatchedQuery} onChange={(event) => setUnmatchedQuery(event.target.value)}
+                        placeholder="Search names in this file" className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink" />
+                    </label>
+                  )}
+                  <ul className="mt-2 max-h-44 space-y-2 overflow-y-auto text-muted-deep">
+                    {filteredUnmatchedExercises.slice(0, MAX_VISIBLE_UNMATCHED_EXERCISES).map((name) => (
+                      <li key={name} className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="min-w-0 break-words">{name}</span>
+                        <Button variant="secondary" size="sm" radius="card" type="button" aria-label={`Match ${name}`}
+                          onClick={() => { setMatchingName(name); setMatchQuery('') }}>
+                          Match
+                        </Button>
+                      </li>
+                    ))}
                   </ul>
-                  <p className="mt-1">Create custom exercises with these names in the <Link to="/library" className="text-accent underline">Library</Link>, then preview this file again.</p>
-                </details>
+                  {filteredUnmatchedExercises.length > MAX_VISIBLE_UNMATCHED_EXERCISES && (
+                    <p className="mt-2">Showing the first {MAX_VISIBLE_UNMATCHED_EXERCISES} names. Search this file to find another.</p>
+                  )}
+                  {filteredUnmatchedExercises.length === 0 && <p className="mt-2">No names in this file match that search.</p>}
+                  {matchingName && externalPreview.unmatchedExercises.includes(matchingName) && (
+                    <div className="mt-3 border-t border-ink/10 pt-3">
+                      <p className="font-medium text-ink">Match “{matchingName}” to an exercise</p>
+                      <label className="mt-2 block">
+                        Search library exercise for {matchingName}
+                        <input type="search" value={matchQuery} onChange={(event) => setMatchQuery(event.target.value)}
+                          placeholder="Search exercises" className="mt-1 w-full rounded-lg border border-ink/10 bg-base-deep px-3 py-2 text-sm text-ink" />
+                      </label>
+                      {normalizeSearchText(matchQuery).length >= 2 && (
+                        matchCandidates.length > 0 ? (
+                          <ul className="mt-2 max-h-52 space-y-1 overflow-y-auto">
+                            {matchCandidates.map((exercise) => (
+                              <li key={exercise.id}>
+                                <button type="button" className="w-full rounded-lg border border-ink/10 px-3 py-2 text-left text-ink"
+                                  onClick={() => selectExternalExercise(matchingName, exercise.id)}>
+                                  <span className="block text-sm">{exercise.name}</span>
+                                  <span className="block text-xs text-muted-deep">{exercise.equipment ?? exercise.category}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        ) : <p className="mt-2">No library exercises found. Try another search.</p>
+                      )}
+                      <p className="mt-2">Choose only the same movement. You can add a custom exercise in the <Link to="/library" className="text-accent underline">Library</Link> and preview the file again.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+              {externalMatches.size > 0 && (
+                <div className="rounded-lg border border-ink/10 p-2">
+                  <p className="font-medium text-ink">Your exercise matches</p>
+                  <ul className="mt-2 space-y-2">
+                    {[...externalMatches].map(([name, exerciseId]) => (
+                      <li key={name} className="flex min-w-0 items-center justify-between gap-2">
+                        <span className="min-w-0 break-words">{name} → {getExercise(exerciseId)?.name}</span>
+                        <Button variant="secondary" size="sm" radius="card" type="button" aria-label={`Remove match for ${name}`}
+                          onClick={() => removeExternalExerciseMatch(name)}>Remove</Button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               )}
               <p>Workout notes, routines, and photos are not in these workout CSVs. Sets are added to local history and can be removed with Clear imported workouts.</p>
               <div className="flex flex-wrap gap-2">
-                <Button onClick={() => void confirmExternalImport()} disabled={externalImporting || externalPending.preview.matchedSets === 0}>
+                <Button onClick={() => void confirmExternalImport()} disabled={externalImporting || externalPreview.matchedSets === 0}>
                   {externalImporting ? 'Importing...' : 'Import matched sets'}
                 </Button>
-                <Button variant="secondary" size="md" radius="card" onClick={() => setExternalPending(null)} disabled={externalImporting}>
+                <Button variant="secondary" size="md" radius="card" onClick={() => {
+                  setExternalPending(null)
+                  setExternalMatches(new Map())
+                  setMatchingName(null)
+                }} disabled={externalImporting}>
                   Cancel
                 </Button>
               </div>
@@ -744,11 +892,23 @@ export default function Settings({
         <p className="text-xs text-muted-deep">
           Full backups include local workouts, sets, custom exercises, programs, templates, exercise feedback, plan settings, app preferences, gym profiles, body snapshots, and photos.
         </p>
+        <p className="text-xs text-muted-deep">After exporting, check the saved file here to confirm it can be read for restore. Checking does not change your data.</p>
 
         <div className="flex flex-wrap gap-2">
           <Button
             onClick={doBackup}>
             Export backup
+          </Button>
+          <Button
+            variant="secondary"
+            size="md"
+            radius="card"
+            ref={backupCheckTriggerRef}
+            type="button"
+            onClick={() => backupCheckFileRef.current?.click()}
+            disabled={checkingBackup}
+          >
+            {checkingBackup ? 'Checking...' : 'Check backup file'}
           </Button>
           <Button
             variant="secondary"
@@ -762,6 +922,14 @@ export default function Settings({
             {restoring ? 'Restoring...' : 'Restore backup'}
           </Button>
         </div>
+        <input
+          ref={backupCheckFileRef}
+          type="file"
+          accept=".json,application/json"
+          onChange={onBackupCheckFile}
+          className="hidden"
+        />
+        {backupCheckMessage && <p role="status" className="text-xs leading-5 text-muted-deep">{backupCheckMessage}</p>}
         <input
           ref={backupFileRef}
           type="file"

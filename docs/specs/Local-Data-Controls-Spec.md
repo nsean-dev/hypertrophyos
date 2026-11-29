@@ -20,6 +20,11 @@ product description, not a jurisdiction-specific legal privacy policy.*
   legal policy before launch; the app must not invent those details.
 - In the native app, dismissing the share sheet is a normal cancellation, not an export error. Keep
   it distinct from success so Settings never implies a backup was saved when no share action finished.
+- A browser download click only starts a backup download; it does not prove the file reached disk.
+  Settings and the completed-workout report say so. Settings offers a read-only backup-file check:
+  users select the saved JSON, the same parser and link validation used by restore run locally, and
+  the app reports its date and counts without replacing data. A failed check never claims a usable
+  backup. A completed iOS share action also directs users to check the destination file.
 
 ## Erasure
 

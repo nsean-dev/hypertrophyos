@@ -40,7 +40,7 @@ A free, open-source, local-first strength-training app — manual + generated st
 - `Movement-Limitations-Spec.md` - conservative plan-level movement filters for generation and replacement.
 - `Max-Effort-Prompt-Spec.md` - derived, conservative readiness prompts for familiar high-effort top sets.
 - `Generator-Explainability-Spec.md` - persisted, deterministic reasons for generated sessions and exercise choices.
-- `External-Workout-Import-Spec.md` - reviewable Strong/Hevy workout-history CSV migration.
+- `External-Workout-Import-Spec.md` - reviewable Strong, StrongLifts, Hevy, Fitbod, and FitNotes iOS/Android workout-history CSV migration.
 - `app/src/data/exercises.json` — the 875-exercise dataset, ready to import.
 
 ---

@@ -43,7 +43,10 @@ export interface ImportResult {
 /**
  * Identity of a logged set for duplicate detection. CSV dates carry whole seconds, so time is
  * compared at second precision; weight is compared to the gram so export rounding cannot split a
- * match. A unilateral side remains part of the row identity; absent legacy sides normalize to null.
+ * match. Distance is compared to the millimetre so same-duration cardio sets with different
+ * distances stay distinct. Incline, resistance, and multiplier distinguish sets whose load or
+ * conditions differ. A unilateral side remains part of the row identity; absent legacy sides
+ * normalize to null.
  */
 function setIdentity(
   exerciseId: string,
@@ -51,11 +54,23 @@ function setIdentity(
   reps: number | null,
   weightKg: number | null,
   durationS: number | null,
+  distanceM: number | null,
+  incline: number | null,
+  resistance: number | null,
+  multiplier: number,
   setType: string,
   side: ExerciseSet['side'],
 ): string {
-  const weight = weightKg == null ? '' : Math.round(weightKg * 1000)
-  return `${exerciseId}|${Math.floor(loggedAt / 1000)}|${reps ?? ''}|${weight}|${durationS ?? 0}|${setType}|${normalizeExerciseSetSide(side) ?? ''}`
+  // Timed rows drop zero-valued rep/load placeholders at the DB boundary.
+  const normalizedReps = setType === 'timed' ? null : reps
+  const normalizedWeight = setType === 'timed' ? null : weightKg
+  const weight = normalizedWeight == null ? '' : Math.round(normalizedWeight * 1000)
+  // The portable export writes absent distance as 0, so both mean the same set.
+  const distance = Math.round((distanceM ?? 0) * 1000)
+  const inclineValue = Math.round((incline ?? 0) * 1000)
+  const resistanceValue = Math.round((resistance ?? 0) * 1000)
+  const multiplierValue = Math.round((multiplier ?? 1) * 1000)
+  return `${exerciseId}|${Math.floor(loggedAt / 1000)}|${normalizedReps ?? ''}|${weight}|${durationS ?? 0}|${distance}|${inclineValue}|${resistanceValue}|${multiplierValue}|${setType}|${normalizeExerciseSetSide(side) ?? ''}`
 }
 
 /**
@@ -80,7 +95,7 @@ export function buildImportRecords(sessions: GroupedSession[]): {
     const sessionSets: ExerciseSet[] = []
     let orderIndex = 0
     for (const ex of session.exercises) {
-      const match = findExerciseByName(ex.name)
+      const match = ex.exerciseId ? getExerciseContent(ex.exerciseId) : findExerciseByName(ex.name)
       if (!match) {
         unmatched.add(ex.name)
         continue
@@ -156,15 +171,15 @@ export async function importGroupedWorkoutSessions(sessions: GroupedSession[], r
       for (const set of nearby) {
         const exerciseId = exerciseByWe.get(set.workoutExerciseId)
         if (!exerciseId) continue
-        const identity = setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, effectiveSetType(set), set.side)
+        const identity = setIdentity(exerciseId, set.loggedAt, set.reps, set.weightKg, set.durationS, set.distanceM, set.incline, set.resistance, set.multiplier, effectiveSetType(set), set.side)
         existingSetCounts.set(identity, (existingSetCounts.get(identity) ?? 0) + 1)
       }
     }
     let duplicateSetsSkipped = 0
     const freshRow = (r: ParsedSetRow): boolean => {
-      const match = findExerciseByName(r.exercise)
+      const match = r.exerciseId ? getExerciseContent(r.exerciseId) : findExerciseByName(r.exercise)
       if (!match) return true
-      const identity = setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, effectiveSetType(r), r.side)
+      const identity = setIdentity(match.id, r.loggedAt, r.reps, r.weightKg, r.durationS, r.distanceM, r.incline, r.resistance, r.multiplier, effectiveSetType(r), r.side)
       const existingCount = existingSetCounts.get(identity) ?? 0
       if (existingCount === 0) return true
       existingSetCounts.set(identity, existingCount - 1)

@@ -30,6 +30,13 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-29 — More workout imports (recovered work):** FitNotes (iOS/Android), Fitbod, and StrongLifts CSV import,
+  manual exercise matching for unrecognized names, labeled Strong units, and verified JSON backups before restore.
+  Landed from an unmerged Oct 21 Codex branch; its optional cloud account sync (Supabase) was left out.
+
+- **2026-11-29 — Gym shorthand + stash close-out:** search and import match BB/DB/KB/BW/Alt/RDL shorthand; the
+  generator treats no-equipment exercises as bodyweight. Old July stashes reviewed: the rest was superseded.
+
 - **2026-11-29 — Equipment preference:** My plan can lean exercise selection toward free weights or machines
   (within allowed equipment). Optional `PlanConfig.equipmentPreference` (MacroFactor roadmap parity).
 

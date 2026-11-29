@@ -12,6 +12,8 @@ export interface ParsedSetRow {
   date: string // raw date string from the file
   loggedAt: number // parsed epoch ms
   exercise: string
+  /** Explicit library choice for an external name; never written to the portable CSV. */
+  exerciseId?: string
   reps: number | null
   weightKg: number | null
   durationS: number | null
@@ -320,7 +322,7 @@ export interface GroupedSession {
   loggedAt: number // earliest set time in the session
   name?: string // external exports retain their workout title
   completedAt?: number // external exports may include a session end time
-  exercises: { name: string; rows: ParsedSetRow[] }[]
+  exercises: { name: string; exerciseId?: string; rows: ParsedSetRow[] }[]
 }
 
 /** Group flat rows into one session per calendar day, sets bucketed by exercise. */

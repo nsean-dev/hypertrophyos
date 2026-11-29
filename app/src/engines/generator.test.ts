@@ -2025,3 +2025,12 @@ describe('equipment preference', () => {
     }
   })
 })
+
+describe('bodyweight-classed starting load', () => {
+  it('gives no external load to an exercise with no equipment listed, like body-only lifts', () => {
+    const noEquipment = { ...getExercise('Barbell_Squat')!, equipment: null }
+    expect(startingWeightKg(noEquipment, PLAN, 80)).toBeNull()
+    expect(startingWeightKg({ ...noEquipment, equipment: 'body only' }, PLAN, 80)).toBeNull()
+    expect(startingWeightKg(getExercise('Barbell_Squat')!, PLAN, 80)).toBeGreaterThan(0)
+  })
+})
