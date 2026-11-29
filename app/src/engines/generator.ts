@@ -22,6 +22,7 @@ import {
   type ProgressionSetPerformance,
 } from './progression'
 import { maxWeeklySetsForFrequency, targetsFor } from './targets'
+import { isBodyweightExercise } from '../lib/bodyweightLoad'
 import type {
   Exercise,
   EquipmentPreference,
@@ -1538,7 +1539,9 @@ function prescribe(
       ],
     }
   }
-  if (ex.equipment === 'body only') return { reps, weightKg: null }
+  // Bodyweight-classed lifts (explicit 'body only' or no equipment listed, the rule the strength
+  // and recovery engines share) carry no external load prescription.
+  if (isBodyweightExercise(ex)) return { reps, weightKg: null }
   const related = findRelatedLiftEst1RM(ex, input.est1RMByExercise)
   if (related) {
     const estimatedWeight = workingWeightFromEst1RM(
@@ -1568,7 +1571,7 @@ export function startingWeightKg(
   bodyweightKg: number,
   cfg: GeneratorConfig = GENERATOR_CONFIG,
 ): number | null {
-  if (ex.equipment === 'body only') return null
+  if (isBodyweightExercise(ex)) return null
   const muscleScales = primaryMuscles(ex.id).map((id) => cfg.bodyweightLoadScaleByPrimaryMuscle[id] ?? 1)
   const muscleScale = cfg.startingLoadScaleByExerciseId[ex.id] ??
     (muscleScales.length > 0 ? Math.min(...muscleScales) : 1)

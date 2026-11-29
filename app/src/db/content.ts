@@ -179,12 +179,34 @@ function notifyCustomContentChange(): void {
  * Measured in the running app, `Close-Grip` returned 15 results while `close grip` returned 0.
  */
 export function normalizeSearchText(text: string): string {
-  return text
-    .normalize('NFKD')
-    .toLowerCase()
-    .replace(/([\p{Script=Latin}])\p{M}+/gu, '$1')
-    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
-    .trim()
+  return expandGymAbbreviations(
+    text
+      .normalize('NFKD')
+      .toLowerCase()
+      .replace(/([\p{Script=Latin}])\p{M}+/gu, '$1')
+      .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+      .trim()
+      .split(' '),
+  ).join(' ')
+}
+
+/**
+ * Whole-word gym shorthand lifters type and other apps export ("BB Curl", "DB Press", "RDL").
+ * Applied to both the query and the indexed names, so a library name that itself uses one (e.g.
+ * "Incline DB Bench Press") still matches either spelling. Only unambiguous, whole-token forms:
+ * none of these appears as a real word in an exercise name.
+ */
+export const GYM_ABBREVIATIONS: Readonly<Record<string, string>> = {
+  bb: 'barbell',
+  db: 'dumbbell',
+  kb: 'kettlebell',
+  bw: 'bodyweight',
+  alt: 'alternating',
+  rdl: 'romanian deadlift',
+}
+
+function expandGymAbbreviations(tokens: readonly string[]): string[] {
+  return tokens.flatMap((token) => (GYM_ABBREVIATIONS[token] ?? token).split(' '))
 }
 /**
  * Normalize a name to a token multiset: lowercase, strip punctuation,
@@ -192,11 +214,13 @@ export function normalizeSearchText(text: string): string {
  * and "Dumbbell Incline Bench Press" == "Incline Dumbbell Bench Press".
  */
 export function normalizeExerciseName(name: string): string {
-  return name
-    .toLowerCase()
-    .replace(/[^a-z0-9 ]/g, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
+  return expandGymAbbreviations(
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9 ]/g, ' ')
+      .split(/\s+/)
+      .filter(Boolean),
+  )
     .map((w) => w.replace(/s$/, ''))
     .sort()
     .join(' ')
