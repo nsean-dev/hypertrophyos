@@ -39,7 +39,7 @@ import type {
 Experience,
 FitnessDiscipline,
 Goal,
-LimitationTag,ProgramDeloadMode,ProgramRepScheme,TrainingSplit,
+EquipmentPreference,LimitationTag,ProgramDeloadMode,ProgramRepScheme,TrainingSplit,
 Variability
 } from '../../types'
 import { FrequencyMismatchNote } from './FrequencyMismatchNote'
@@ -467,6 +467,21 @@ export default function PlanScreen() {
               { value: 'bodybuilding', label: 'Bodybuilding' },
               { value: 'powerlifting', label: 'Powerlifting' },
               { value: 'olympic_weightlifting', label: 'Olympic' },
+            ]}
+          />
+        </Field>
+
+        <Field
+          label="Equipment preference"
+          hint="Leans exercise choices toward free weights or machines, among the equipment you have."
+        >
+          <Segmented<'none' | EquipmentPreference>
+            value={plan.equipmentPreference ?? 'none'}
+            onChange={(v) => save({ equipmentPreference: v === 'none' ? undefined : v })}
+            options={[
+              { value: 'none', label: 'No preference' },
+              { value: 'free_weights', label: 'Free weights' },
+              { value: 'machines', label: 'Machines' },
             ]}
           />
         </Field>

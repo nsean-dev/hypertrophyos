@@ -24,6 +24,7 @@ import {
 import { maxWeeklySetsForFrequency, targetsFor } from './targets'
 import type {
   Exercise,
+  EquipmentPreference,
   Experience,
   Goal,
   MuscleRecoveryState,
@@ -187,6 +188,8 @@ export interface ExerciseSelectionScoringConfig {
   stapleExerciseBonus: number
   /** Tiny per-position deduction so list order (squat before lunge) settles ties among staples. */
   stapleOrderStep: number
+  equipmentPreferenceBonus: number
+  equipmentPreferenceGroups: Readonly<Record<EquipmentPreference, readonly string[]>>
 }
 
 export interface GeneratorConfig {
@@ -310,6 +313,13 @@ export const GENERATOR_CONFIG: GeneratorConfig = {
     // compound bonus still orders staples, and feedback overrides staple status (rankExercise).
     stapleExerciseBonus: 65,
     stapleOrderStep: 0.01,
+    // Large enough to swap a staple barbell lift for its machine counterpart (and back), but it
+    // only reorders candidates the plan's equipment already allows.
+    equipmentPreferenceBonus: 40,
+    equipmentPreferenceGroups: {
+      free_weights: ['barbell', 'dumbbell', 'e-z curl bar', 'kettlebells'],
+      machines: ['machine', 'cable'],
+    },
   },
   weeklyTargetCreditPerWorkingSet: 2,
   avgSetSeconds: 40,
@@ -957,6 +967,21 @@ export function findRelatedLiftEst1RM(
   return candidates[0] ?? null
 }
 
+/** +bonus for the preferred equipment family, -bonus for the other one, 0 for neutral gear. */
+export function equipmentPreferenceBonus(
+  ex: Pick<Exercise, 'equipment'>,
+  preference: EquipmentPreference | undefined,
+  cfg: GeneratorConfig = GENERATOR_CONFIG,
+): number {
+  if (preference == null) return 0
+  const groups = cfg.selectionScoring.equipmentPreferenceGroups
+  const equipment = ex.equipment ?? ''
+  const other: EquipmentPreference = preference === 'free_weights' ? 'machines' : 'free_weights'
+  if (groups[preference].includes(equipment)) return cfg.selectionScoring.equipmentPreferenceBonus
+  if (groups[other].includes(equipment)) return -cfg.selectionScoring.equipmentPreferenceBonus
+  return 0
+}
+
 export function rankExercise(
   ex: Exercise,
   recent: Set<string>,
@@ -966,6 +991,7 @@ export function rankExercise(
   cfg: GeneratorConfig,
   focusOrder?: ReadonlyMap<string, number>,
   targetMuscleId?: number,
+  equipmentPreference?: EquipmentPreference,
 ): number {
   let score = ex.mechanic === 'compound' ? cfg.selectionScoring.compoundBonus : 0
   score += cfg.selectionScoring.equipmentTierByType[ex.equipment ?? ''] ??
@@ -975,6 +1001,7 @@ export function rankExercise(
   score += cfg.primaryMuscleFocusBonus * primaryMuscleInvolvementShare(ex, targetMuscleId)
   score += primaryForceAlignment(ex, targetMuscleId, cfg)
   score += fitnessDisciplineBonus(ex, discipline, cfg)
+  score += equipmentPreferenceBonus(ex, equipmentPreference, cfg)
   // Staple status is a default the lifter's own feedback overrides: "recommend less" removes it,
   // "recommend more" grants it, so a liked niche lift still outranks an untouched staple.
   const recommendation = feedbackById?.get(ex.id)?.recommendation
@@ -1180,6 +1207,7 @@ function selectExercises(
         cfg,
         focusOrder,
         muscleId,
+        input.plan.equipmentPreference,
       ) - rankExercise(
         a,
         input.recentExerciseIds,
@@ -1189,6 +1217,7 @@ function selectExercises(
         cfg,
         focusOrder,
         muscleId,
+        input.plan.equipmentPreference,
       )
       return d !== 0 ? d : a.id.localeCompare(b.id)
     })
@@ -1395,6 +1424,9 @@ function selectActivityExercises(input: GeneratorInput, cfg: GeneratorConfig): A
         input.exerciseFeedbackById,
         input.plan.fitnessDiscipline,
         cfg,
+        undefined,
+        undefined,
+        input.plan.equipmentPreference,
       ) - rankExercise(
         a,
         input.recentExerciseIds,
@@ -1402,6 +1434,9 @@ function selectActivityExercises(input: GeneratorInput, cfg: GeneratorConfig): A
         input.exerciseFeedbackById,
         input.plan.fitnessDiscipline,
         cfg,
+        undefined,
+        undefined,
+        input.plan.equipmentPreference,
       )
       return d !== 0 ? d : a.id.localeCompare(b.id)
     })

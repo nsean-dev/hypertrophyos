@@ -193,6 +193,11 @@ For each muscle needing sets, pick exercises from the DB.
   patterns; `olympic_weightlifting` favors compound work and clean/snatch/jerk patterns. These
   are ranking preferences only: recovery, equipment, experience, feedback, and deduplication
   filters still win, and `goal` continues to control rep ranges.
+- **Equipment preference:** optional `equipment_preference` (`free_weights` or `machines`; absent =
+  no preference). Candidates in the preferred family (free weights: barbell, dumbbell, EZ bar,
+  kettlebells; machines: machine, cable) gain `equipmentPreferenceBonus` (40) and the other family
+  loses it; bodyweight, bands, and other gear are neutral. Sized to swap a staple barbell lift for
+  its machine counterpart, but it only reorders exercises the plan's equipment already allows.
 - **Variability:** `exercise_variability` controls how much we rotate.
   - *Consistent* → favor exercises with a non-warmup set in the recent-exercise window
     (progression continuity).

@@ -540,7 +540,9 @@ function clampAvailablePlates(value: unknown): number[] {
 }
 
 /** Clamp plan numerics to sane ranges so bad input can't break generation. */
-function clampPlan(p: PlanConfig): PlanConfig {
+function clampPlan(input: PlanConfig): PlanConfig {
+  // Optional and stored only when valid; anything else means no preference.
+  const { equipmentPreference, ...p } = input
   const focusMuscleTargets = clampPlanFocus(p.focusMuscleTargets)
   const focusIds = new Set(focusMuscleTargets.map((item) => item.muscleGroupId))
   return {
@@ -602,6 +604,9 @@ function clampPlan(p: PlanConfig): PlanConfig {
     machineStationProfiles: normalizeMachineStationProfiles(p.machineStationProfiles),
     barWeightKg: clampBarWeight(p.barWeightKg),
     availablePlatesKg: clampAvailablePlates(p.availablePlatesKg),
+    ...(equipmentPreference === 'free_weights' || equipmentPreference === 'machines'
+      ? { equipmentPreference }
+      : {}),
   }
 }
 

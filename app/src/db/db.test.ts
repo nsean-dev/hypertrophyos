@@ -709,3 +709,14 @@ describe('Apple Health setting', () => {
     expect('appleHealthEnabled' in (await getSettings())).toBe(false)
   })
 })
+
+describe('equipment preference', () => {
+  it('stores a valid preference, clears it with no preference, and drops malformed values', async () => {
+    await updatePlanConfig({ equipmentPreference: 'machines' })
+    expect((await getPlanConfig()).equipmentPreference).toBe('machines')
+    await updatePlanConfig({ equipmentPreference: undefined })
+    expect('equipmentPreference' in (await getPlanConfig())).toBe(false)
+    await updatePlanConfig({ equipmentPreference: 'kettlebells' as never })
+    expect('equipmentPreference' in (await getPlanConfig())).toBe(false)
+  })
+})

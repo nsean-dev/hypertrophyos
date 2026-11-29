@@ -30,6 +30,9 @@ transcripts — CI and commit messages record those.*
 
 ## Recent
 
+- **2026-11-29 — Equipment preference:** My plan can lean exercise selection toward free weights or machines
+  (within allowed equipment). Optional `PlanConfig.equipmentPreference` (MacroFactor roadmap parity).
+
 - **2026-11-28 — Apple Health (iOS):** optional, write-only; finished workouts are saved as strength training
   with duration and estimated calories. Device-local opt-in (not restored from backups); App ID needs HealthKit.
 
