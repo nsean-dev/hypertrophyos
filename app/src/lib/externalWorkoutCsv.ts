@@ -3,7 +3,7 @@ import { dayKey, parseExportDate, splitCsvLine, splitCsvRecords, type GroupedSes
 import { parseFinite, parseNonNegative } from './num'
 import { lbToKg } from './units'
 
-export type ExternalWorkoutSource = 'Strong' | 'Hevy' | 'Fitbod' | 'FitNotes iOS' | 'FitNotes Android'
+export type ExternalWorkoutSource = 'Strong' | 'StrongLifts' | 'Hevy' | 'Fitbod' | 'FitNotes iOS' | 'FitNotes Android'
 export type StrongWeightUnit = 'kg' | 'lb'
 
 export interface ExternalWorkoutPreview {
@@ -155,7 +155,30 @@ function weightKg(value: number | null, unit: string): number | null | undefined
   }
 }
 
+/** StrongLifts exports a local YYYY/MM/DD date and a separate h:mm AM/PM clock. */
+function strongLiftsDate(dateRaw: string, timeRaw: string): number | null {
+  const date = dateRaw.trim().match(/^(\d{4})[/-](\d{1,2})[/-](\d{1,2})$/)
+  const time = timeRaw.trim().match(/^(\d{1,2}):(\d{2})\s*(am|pm)?$/i)
+  if (!date || !time) return null
+  const year = Number(date[1])
+  const month = Number(date[2])
+  const day = Number(date[3])
+  const rawHour = Number(time[1])
+  const minute = Number(time[2])
+  if (month < 1 || month > 12 || day < 1 || day > 31 || minute > 59 ||
+      rawHour > (time[3] ? 12 : 23) || (time[3] && rawHour < 1)) return null
+  const hour = time[3] ? rawHour % 12 + (time[3].toLowerCase() === 'pm' ? 12 : 0) : rawHour
+  const parsed = new Date(year, month - 1, day, hour, minute)
+  return parsed.getFullYear() === year && parsed.getMonth() === month - 1 &&
+    parsed.getDate() === day && parsed.getHours() === hour && parsed.getMinutes() === minute
+    ? parsed.getTime() : null
+}
+
 function sourceFromHeaders(headers: Map<string, number>): ExternalWorkoutSource {
+  if (['dateyyyymmdd', 'workoutname', 'exercise', 'set1reps']
+    .every((name) => headers.has(name)) &&
+    (headers.has('starttimehmm') || headers.has('starttimehhmm')) &&
+    ['set1kg', 'set1lb', 'set1lbs'].some((name) => headers.has(name))) return 'StrongLifts'
   if (['date', 'exercise', 'category', 'weightkg', 'weightlbs', 'reps', 'distance', 'distanceunit', 'time', 'notes', 'kind']
     .every((name) => headers.has(name))) return 'FitNotes iOS'
   if (['date', 'exercise', 'category', 'weight', 'weightunit', 'reps', 'distance', 'distanceunit', 'time']
@@ -164,7 +187,97 @@ function sourceFromHeaders(headers: Map<string, number>): ExternalWorkoutSource 
     .every((name) => headers.has(name)) && !['partialreps', 'settype', 'side'].some((name) => headers.has(name))) return 'Fitbod'
   if (['title', 'starttime', 'exercisetitle', 'setindex'].every((name) => headers.has(name))) return 'Hevy'
   if (['date', 'workoutname', 'exercisename', 'setorder'].every((name) => headers.has(name))) return 'Strong'
-  throw new Error('This is not a recognized Strong, Hevy, Fitbod, or FitNotes workout CSV. Use the separate HypertrophyOS CSV import for this app’s exports.')
+  throw new Error('This is not a recognized Strong, StrongLifts, Hevy, Fitbod, or FitNotes workout CSV. Use the separate HypertrophyOS CSV import for this app’s exports.')
+}
+
+/** StrongLifts has one exercise per CSV row and numbered weight/rep column pairs. */
+function previewStrongLifts(records: string[], headers: Map<string, number>, headerLength: number): ExternalWorkoutPreview {
+  const setNumbers = [...headers.keys()]
+    .map((name) => name.match(/^set(\d+)reps$/))
+    .filter((match): match is RegExpMatchArray => match != null)
+    .map((match) => Number(match[1]))
+    .sort((a, b) => a - b)
+  const orphanWeightColumn = [...headers.keys()].some((name) => {
+    const match = name.match(/^set(\d+)(?:kg|lb|lbs)$/)
+    return match != null && !headers.has(`set${match[1]}reps`)
+  })
+  if (orphanWeightColumn || setNumbers.length > 100 || setNumbers.some((set) => set < 1 ||
+      column(headers, `set${set}kg`, `set${set}lb`, `set${set}lbs`) < 0)) {
+    throw new Error('StrongLifts CSV has too many sets or a set without a labeled weight column.')
+  }
+  const sessions = new Map<string, GroupedSession>()
+  const unmatched = new Set<string>()
+  let rowsSkipped = 0
+  let setsFound = 0
+  let matchedSets = 0
+
+  for (const record of records.slice(1)) {
+    const fields = splitCsvLine(record)
+    if (fields.length !== headerLength) { rowsSkipped++; continue }
+    const dateRaw = cell(fields, column(headers, 'dateyyyymmdd'))
+    const start = strongLiftsDate(dateRaw, cell(fields, column(headers, 'starttimehmm', 'starttimehhmm')))
+    const name = cell(fields, column(headers, 'exercise'))
+    const title = cell(fields, column(headers, 'workoutname')) || 'StrongLifts Workout'
+    const durationRaw = cell(fields, column(headers, 'durationhours'))
+    const hours = durationRaw ? parseNonNegative(durationRaw) : 0
+    if (start == null || !name || name.length > 200 || title.length > 200 ||
+        hours == null || hours > 24) { rowsSkipped++; continue }
+
+    const rows: ParsedSetRow[] = []
+    const skippedBefore = rowsSkipped
+    for (const set of setNumbers) {
+      const repsColumn = column(headers, `set${set}reps`)
+      const kgColumn = column(headers, `set${set}kg`)
+      const lbColumn = column(headers, `set${set}lb`, `set${set}lbs`)
+      if (repsColumn < 0) continue
+      const repsRaw = cell(fields, repsColumn)
+      if (!repsRaw) continue // An unlogged, prescribed set is not a completed set.
+      const reps = parseNonNegative(repsRaw)
+      const kgRaw = cell(fields, kgColumn)
+      const lbRaw = cell(fields, lbColumn)
+      const kg = optionalNumber(kgRaw)
+      const lb = optionalNumber(lbRaw)
+      const convertedWeight = kgRaw ? kg : lbRaw && lb != null ? lbToKg(lb) : null
+      if (reps == null || !Number.isInteger(reps) || reps < 1 || reps > 1000 ||
+          kg === undefined || lb === undefined ||
+          (kg != null && lb != null && Math.abs(kg - lbToKg(lb)) > 0.02) ||
+          (convertedWeight != null && convertedWeight > 10_000)) {
+        rowsSkipped++
+        continue
+      }
+      rows.push({
+        date: dateRaw, loggedAt: start, exercise: name, reps, weightKg: convertedWeight ?? null,
+        durationS: null, distanceM: null, incline: null, resistance: null,
+        isWarmup: false, note: null, multiplier: 1, setType: 'normal',
+      })
+    }
+    if (rows.length === 0) {
+      if (rowsSkipped === skippedBefore) rowsSkipped++
+      continue
+    }
+    const end = start + Math.round(hours * 3_600_000)
+    const sessionKey = `${start}|${end}|${title}`
+    let session = sessions.get(sessionKey)
+    if (!session) {
+      session = { dayKey: dayKey(start), loggedAt: start, completedAt: end, name: title, exercises: [] }
+      sessions.set(sessionKey, session)
+    }
+    let exercise = session.exercises.find((item) => item.name === name)
+    if (!exercise) {
+      exercise = { name, rows: [] }
+      session.exercises.push(exercise)
+    }
+    exercise.rows.push(...rows)
+    setsFound += rows.length
+    if (findExerciseByName(name)) matchedSets += rows.length
+    else unmatched.add(name)
+  }
+  if (setsFound === 0) throw new Error('No valid workout sets were found in this CSV.')
+  return {
+    source: 'StrongLifts', sessions: [...sessions.values()].sort((a, b) => b.loggedAt - a.loggedAt),
+    setsFound, matchedSets, unmatchedExercises: [...unmatched].sort(), rowsSkipped,
+    needsStrongWeightUnit: false,
+  }
 }
 
 function previewFitbod(records: string[], headers: Map<string, number>, headerLength: number): ExternalWorkoutPreview {
@@ -401,6 +514,7 @@ export function previewExternalWorkoutCsv(text: string, strongWeightUnit: Strong
     if (normalized && !headers.has(normalized)) headers.set(normalized, index)
   })
   const source = sourceFromHeaders(headers)
+  if (source === 'StrongLifts') return previewStrongLifts(records, headers, headerFields.length)
   if (source === 'FitNotes iOS') return previewFitNotesIos(records, headers, headerFields.length)
   if (source === 'FitNotes Android') return previewFitNotesAndroid(records, headers, headerFields.length)
   if (source === 'Fitbod') return previewFitbod(records, headers, headerFields.length)

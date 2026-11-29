@@ -601,7 +601,7 @@ export default function Settings({
       <section className="flex flex-col gap-3">
         <h2 className="ol-card-title text-muted">Data</h2>
         <p className="text-xs text-muted-deep">
-          Import your HypertrophyOS workout CSV, or bring over completed workouts from Strong, Hevy, Fitbod, or FitNotes on iPhone and Android.
+          Import your HypertrophyOS workout CSV, or bring over completed workouts from Strong, StrongLifts, Hevy, Fitbod, or FitNotes on iPhone and Android.
           Your existing history stays in place. Export a full backup before a large import.
         </p>
 
@@ -644,7 +644,7 @@ export default function Settings({
         <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
 
         <div className="rounded-card border border-ink/[0.07] bg-surface p-3">
-          <p className="text-sm font-medium text-ink">Move history from Strong, Hevy, Fitbod, or FitNotes</p>
+          <p className="text-sm font-medium text-ink">Move history from Strong, StrongLifts, Hevy, Fitbod, or FitNotes</p>
           <p className="mt-1 text-xs leading-5 text-muted-deep">
             Export completed workouts as CSV in the other app, then choose that file here. You can review matches before anything is saved.
           </p>
@@ -682,7 +682,7 @@ export default function Settings({
                 </label>
               )}
               {externalPreview.rowsSkipped > 0 && (
-                <p className="text-brand">{plural(externalPreview.rowsSkipped, 'malformed or empty row')} will be skipped.</p>
+                <p className="text-brand">{plural(externalPreview.rowsSkipped, 'entry')} could not be read and will be skipped.</p>
               )}
               {externalPreview.unmatchedExercises.length > 0 && (
                 <div className="rounded-lg border border-ink/10 p-2">

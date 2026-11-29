@@ -5,6 +5,17 @@ const STRONG = `Date,Workout Name,Duration,Exercise Name,Set Order,Weight,Reps,D
 2026-10-12 07:00:00,Push A,45m,Bench Press (Barbell),1,100,8,,,"steady, controlled",,8
 2026-10-12 18:00:00,Legs,1h 5m,Barbell Squat,1,120,5,,,,,9`
 
+const STRONGLIFTS_HEADER = [
+  'Date (yyyy/mm/dd)', 'Start Time (h:mm)', 'Workout Name', 'Duration (hours)', 'Exercise',
+  ...Array.from({ length: 5 }, (_, index) => [`Set ${index + 1} (KG)`, `Set ${index + 1} (Reps)`]).flat(),
+].join(',')
+const STRONGLIFTS = [
+  STRONGLIFTS_HEADER,
+  ['2026/10/03', '7:00 AM', 'A', '0.75', 'Bench Press (Barbell)', '80', '5', '80', '5', '', '', 'oops', '5', '', ''].join(','),
+  ['2026/10/03', '7:00 AM', 'A', '0.75', 'Unknown Lift', '20', '10', '', '', '', '', '', '', '', ''].join(','),
+  ['2026/02/30', '7:00 AM', 'A', '0.75', 'Bench Press (Barbell)', '90', '5', '', '', '', '', '', '', '', ''].join(','),
+].join('\n')
+
 const HEVY = `title,start_time,end_time,description,exercise_title,superset_id,exercise_notes,set_index,set_type,weight_lbs,reps,distance_miles,duration_seconds,rpe
 Push,"5 Jan 2026, 17:00","5 Jan 2026, 18:00",,Bench Press (Barbell),,,0,failure,225,5,,,10
 Push,"5 Jan 2026, 17:00","5 Jan 2026, 18:00",,Mystery Lift,,,0,normal,20,10,,,
@@ -55,6 +66,43 @@ describe('external workout CSV preview', () => {
 
     const lb = previewExternalWorkoutCsv(STRONG, 'lb')
     expect(lb.sessions[1].exercises[0].rows[0].weightKg).toBeCloseTo(45.359237, 6)
+  })
+
+  it('unpacks StrongLifts numbered sets and reviews malformed entries before import', () => {
+    const preview = previewExternalWorkoutCsv(STRONGLIFTS)
+    expect(preview).toMatchObject({
+      source: 'StrongLifts', setsFound: 3, matchedSets: 2,
+      rowsSkipped: 2, needsStrongWeightUnit: false,
+    })
+    expect(preview.sessions).toHaveLength(1)
+    expect(preview.unmatchedExercises).toEqual(['Unknown Lift'])
+    expect(preview.sessions[0].name).toBe('A')
+    expect(preview.sessions[0].completedAt! - preview.sessions[0].loggedAt).toBe(45 * 60_000)
+    expect(preview.sessions[0].exercises[0].rows.map((row) => [row.reps, row.weightKg])).toEqual([[5, 80], [5, 80]])
+    expect(new Date(preview.sessions[0].loggedAt).getHours()).toBe(7)
+  })
+
+  it('converts StrongLifts pounds and accepts numbered sets beyond five', () => {
+    const csv = [
+      'Date (yyyy/mm/dd),Start Time (h:mm),Workout Name,Duration (hours),Exercise,Set 1 (LBS),Set 1 (Reps),Set 6 (LBS),Set 6 (Reps)',
+      '2026/10/03,12:30 PM,B,1,Bench Press (Barbell),176.37,5,176.37,3',
+    ].join('\n')
+    const preview = previewExternalWorkoutCsv(csv)
+    expect(preview).toMatchObject({ source: 'StrongLifts', setsFound: 2, rowsSkipped: 0 })
+    expect(preview.sessions[0].exercises[0].rows.map((row) => row.weightKg))
+      .toEqual([expect.closeTo(80, 2), expect.closeTo(80, 2)])
+    expect(new Date(preview.sessions[0].loggedAt).getHours()).toBe(12)
+    expect(() => previewExternalWorkoutCsv(csv.replace('2026/10/03', '2026/02/30')))
+      .toThrow(/No valid workout sets/)
+  })
+
+  it('counts one malformed StrongLifts set once when its exercise has no other valid sets', () => {
+    const csv = [
+      'Date (yyyy/mm/dd),Start Time (h:mm),Workout Name,Exercise,Set 1 (KG),Set 1 (Reps)',
+      '2026/10/03,7:00 AM,A,Bench Press (Barbell),80,5',
+      '2026/10/03,7:00 AM,A,Unknown Lift,80,invalid',
+    ].join('\n')
+    expect(previewExternalWorkoutCsv(csv)).toMatchObject({ setsFound: 1, rowsSkipped: 1 })
   })
 
   it('reads Hevy pounds, failure sets, and explicit unmatched names while skipping invalid dates', () => {
@@ -174,7 +222,7 @@ describe('external workout CSV preview', () => {
   })
 
   it('rejects unknown formats and files with no valid logged set', () => {
-    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, Hevy, Fitbod, or FitNotes/i)
+    expect(() => previewExternalWorkoutCsv('Date,Exercise,Reps\n2026-10-12,Bench,8')).toThrow(/not a recognized Strong, StrongLifts, Hevy, Fitbod, or FitNotes/i)
     expect(() => previewExternalWorkoutCsv(`${FITBOD_HEADER},partialReps,setType,side\n2026-10-03 07:00:00 +0000,Bench,8,80,0,0,0,0,false,,1,0,normal,`))
       .toThrow(/not a recognized/i)
     expect(() => previewExternalWorkoutCsv('Date,Workout Name,Exercise Name,Set Order,Weight,Reps\n2026-10-12,Push,Bench,1,-100,8'))

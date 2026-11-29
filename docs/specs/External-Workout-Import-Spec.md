@@ -1,17 +1,20 @@
-# Strong, Hevy, Fitbod, and FitNotes workout CSV import
+# Strong, StrongLifts, Hevy, Fitbod, and FitNotes workout CSV import
 
 ## Scope
 
-Settings accepts completed-workout CSV exports from Strong, Hevy, Fitbod, FitNotes iOS, and FitNotes Android in addition to the existing
+Settings accepts completed-workout CSV exports from Strong, StrongLifts, Hevy, Fitbod, FitNotes iOS, and FitNotes Android in addition to the existing
 HypertrophyOS CSV. The sources are detected by their column headers; an unknown file is rejected
 before writing. Source files stay on the device. The user sees a preview and explicitly confirms
 the additive import.
 
-Strong users can export workout history from Settings → Export Data. Hevy users can export workouts
+Strong users can export workout history from Settings → Export Data. StrongLifts users can choose
+Settings → Export Data and share the CSV. Hevy users can export workouts
 from Profile → Settings → Export & Import Data → Export Data. FitNotes iOS users can choose Export CSV
 in Settings. FitNotes Android users can choose Settings → Backup/Export → Spreadsheet Export and save
 the workout CSV. Fitbod users can choose Log → Settings → Export Workout Data. These are
 workout-history exports, not routine or full-account backups. See
+[StrongLifts' export instructions](https://support.stronglifts.com/article/131-export),
+[a first-hand StrongLifts CSV converter](https://gist.github.com/erees1/13bd21795715dfdf83fb751f993ac07e),
 [Hevy's export instructions](https://help.hevyapp.com/hc/en-us/articles/43708290987415-Exporting-Your-Data-from-Hevy),
 [Hevy's Strong import guidance](https://help.hevyapp.com/hc/en-us/articles/35687878672663-Importing-Strong-Data-into-Hevy), and
 [FitNotes iOS CSV format](https://www.getfitnotes.com/docs/migrate-from-other-apps.html),
@@ -26,6 +29,15 @@ workout-history exports, not routine or full-account backups. See
   `Reps`, `Distance`, `Distance Unit`, `Seconds`, `Duration`, `Notes`, and `RPE` fields. If a Strong
   `Weight` value has no unit on its row, the preview offers kg or lb, defaulting to kg. Explicit
   per-row units and labeled weight columns take precedence.
+- StrongLifts uses `Date (yyyy/mm/dd)`, `Start Time (h:mm)`, `Workout Name`, `Duration (hours)`,
+  `Exercise`, and numbered `Set N (KG)` or `Set N (LBS)` plus `Set N (Reps)` pairs. The local
+  date and clock form the session start, and decimal hours set the end. Each completed positive-rep
+  pair becomes a set; blank reps are unlogged planned sets and are ignored. Invalid rep or weight
+  entries are skipped and counted, while other valid sets on the same exercise remain available.
+  Header-labeled pounds convert to kg; an unlabeled positive weight is not guessed. Numbered pairs
+  are read in order, including sets beyond five, up to 100 numbered sets. Separate same-day sessions keep
+  their source title and time. This layout comes from a published converter and still needs a real
+  StrongLifts export for final QA.
 - Hevy uses `title`, `start_time`, `end_time`, `exercise_title`, `set_index`, `set_type`, and optional
   `weight_kg` or `weight_lbs`, `reps`, `distance_km` or `distance_miles`, `duration_seconds`,
   `exercise_notes`, and `rpe`. The unit is read from the column name.
@@ -52,7 +64,7 @@ workout-history exports, not routine or full-account backups. See
   device's local time zone; date-only values use local noon. Multiple sessions on one day remain
   separate by start, end, and title. Export order determines exercise and set order.
 - Reps, load, distance, duration, and calendar dates are validated. The preview counts malformed
-  rows and names that cannot be matched automatically. For each unknown name, the user can search
+  entries (a CSV row or an individual StrongLifts set) and names that cannot be matched automatically. For each unknown name, the user can search
   the local exercise library and explicitly select the same movement. The preview then counts those
   sets as ready to import. One selection applies to every occurrence of that source name in the file.
   Choices are temporary for this import and do not create aliases or change the library. Names left

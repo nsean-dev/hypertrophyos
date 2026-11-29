@@ -861,6 +861,20 @@ describe('Settings backup controls', () => {
     await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg', new Map()))
   })
 
+  it('previews a StrongLifts export before importing its numbered sets', async () => {
+    const user = userEvent.setup()
+    const { container } = render(<Settings />)
+    const csv = 'Date (yyyy/mm/dd),Start Time (h:mm),Workout Name,Duration (hours),Exercise,Set 1 (KG),Set 1 (Reps)\n' +
+      '2026/10/03,7:00 AM,A,0.75,Bench Press (Barbell),80,5'
+    await user.upload(getExternalCsvInput(container), new File([csv], 'stronglifts.csv', { type: 'text/csv' }))
+
+    expect(await screen.findByText(/StrongLifts export: 1 workout and 1 set found/)).toBeVisible()
+    expect(screen.queryByLabelText('Weight unit in this Strong CSV')).not.toBeInTheDocument()
+    expect(mocks.importExternal).not.toHaveBeenCalled()
+    await user.click(screen.getByRole('button', { name: 'Import matched sets' }))
+    await waitFor(() => expect(mocks.importExternal).toHaveBeenCalledWith(csv, 'kg', new Map()))
+  })
+
   it('asks for confirmation and does not restore when the destructive restore is cancelled', async () => {
     const confirmMock = vi.fn().mockReturnValue(false)
     vi.stubGlobal('confirm', confirmMock)
