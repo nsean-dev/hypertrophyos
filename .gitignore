@@ -51,10 +51,12 @@ dist-ssr/
 
 # Local agent/workspace handoff files and automation state are not part of the public project.
 .agents/
-.claude/*
+# Depth-independent: a bare `.claude/*` is anchored to this file's directory, so a
+# nested one (app/.claude/) escaped it and showed up as untracked.
+**/.claude/*
 # The cloud-session setup hook is shared; everything else under .claude/ stays local.
-!.claude/settings.json
-!.claude/hooks/
+!**/.claude/settings.json
+!**/.claude/hooks/
 CLAUDE.md
 .hermes/
 .hermes_backup/
