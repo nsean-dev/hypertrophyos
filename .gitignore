@@ -55,8 +55,11 @@ dist-ssr/
 # nested one (app/.claude/) escaped it and showed up as untracked.
 **/.claude/*
 # The cloud-session setup hook is shared; everything else under .claude/ stays local.
-!**/.claude/settings.json
-!**/.claude/hooks/
+# Anchored to the repo root on purpose: these two are shared, but a nested
+# .claude/ is exactly the local tooling the rule above is meant to ignore, so
+# app/.claude/settings.json must NOT be re-included.
+!/.claude/settings.json
+!/.claude/hooks/
 CLAUDE.md
 .hermes/
 .hermes_backup/
